@@ -3,24 +3,41 @@
 
 using System.Net;
 using System.Text.Json;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Testing;
 using Moq;
+using Moq.Protected;
 using NCode.Identity.Dispatch;
+using NCode.Identity.OpenId.Authentication.Clients;
 using NCode.Identity.OpenId.Authentication.Endpoints.BackchannelAuthentication.Delivery;
+using NCode.Identity.OpenId.Authentication.Endpoints.Token.Ciba;
+using NCode.Identity.OpenId.Authentication.Endpoints.Token.Grants;
+using NCode.Identity.OpenId.Authentication.Endpoints.Token.Messages;
 using NCode.Identity.OpenId.Authentication.Logging;
 using NCode.Identity.OpenId.Authentication.OutboundHttp;
+using NCode.Identity.OpenId.Authentication.Persistence;
+using NCode.Identity.OpenId.Authentication.Tokens.Models;
+using NCode.Identity.OpenId.Contexts;
 using NCode.Identity.OpenId.Core.Tests.OutboundHttp;
+using NCode.Identity.OpenId.Persistence.Tenants;
 using Xunit;
 
 namespace NCode.Identity.OpenId.Core.Tests.Endpoints.BackchannelAuthentication;
 
 public class CibaDeliveryJobHandlerTests : BaseTests
 {
+    private const string TenantId = "tenant-1";
     private const string AuthReqId = "auth-req-id";
     private const string NotificationToken = "notify-token";
     private const string Endpoint = "https://client.test/ciba";
 
     private Mock<IHttpClientFactory> MockHttpClientFactory { get; }
+    private Mock<IAmbientTenantAccessor> MockAmbientTenantAccessor { get; }
+    private Mock<IOpenIdContextFactory> MockOpenIdContextFactory { get; }
+    private Mock<IPersistedGrantService> MockPersistedGrantService { get; }
+    private Mock<IOpenIdClientResolver> MockClientResolver { get; }
+    private Mock<ICibaTokenResponseService> MockTokenResponseService { get; }
+    private ServiceProvider RootServiceProvider { get; }
     private RecordingHttpMessageHandler Handler { get; }
     private FakeLogger<CibaDeliveryJobHandler> Logger { get; } = new();
     private CibaDeliveryJobHandler Subject { get; }
@@ -29,7 +46,22 @@ public class CibaDeliveryJobHandlerTests : BaseTests
     {
         MockHttpClientFactory = CreateStrictMock<IHttpClientFactory>();
         Handler = new RecordingHttpMessageHandler();
-        Subject = new CibaDeliveryJobHandler(MockHttpClientFactory.Object, Logger);
+        MockAmbientTenantAccessor = CreateStrictMock<IAmbientTenantAccessor>();
+        MockOpenIdContextFactory = CreateStrictMock<IOpenIdContextFactory>();
+        MockPersistedGrantService = CreateStrictMock<IPersistedGrantService>();
+        MockClientResolver = CreateStrictMock<IOpenIdClientResolver>();
+        MockTokenResponseService = CreateStrictMock<ICibaTokenResponseService>();
+        RootServiceProvider = new ServiceCollection().BuildServiceProvider();
+        Subject = new CibaDeliveryJobHandler(
+            MockHttpClientFactory.Object,
+            RootServiceProvider.GetRequiredService<IServiceScopeFactory>(),
+            MockAmbientTenantAccessor.Object,
+            MockOpenIdContextFactory.Object,
+            MockPersistedGrantService.Object,
+            MockClientResolver.Object,
+            MockTokenResponseService.Object,
+            Logger
+        );
     }
 
     private sealed class RecordingHttpMessageHandler(HttpStatusCode statusCode = HttpStatusCode.OK)
@@ -91,6 +123,7 @@ public class CibaDeliveryJobHandlerTests : BaseTests
         new()
         {
             DeliveryMode = OpenIdProtocol.BackchannelTokenDeliveryModes.Ping,
+            TenantId = TenantId,
             ClientId = "client-1",
             EndpointUrl = endpointUrl,
             ClientNotificationToken = NotificationToken,
@@ -120,6 +153,7 @@ public class CibaDeliveryJobHandlerTests : BaseTests
         var job = new CibaDeliveryJob
         {
             DeliveryMode = OpenIdProtocol.BackchannelTokenDeliveryModes.Ping,
+            TenantId = TenantId,
             ClientId = "client-1",
             EndpointUrl = Endpoint,
             ClientNotificationToken = NotificationToken,
@@ -137,6 +171,7 @@ public class CibaDeliveryJobHandlerTests : BaseTests
         var job = new CibaDeliveryJob
         {
             DeliveryMode = OpenIdProtocol.BackchannelTokenDeliveryModes.Ping,
+            TenantId = TenantId,
             ClientId = "client-1",
             EndpointUrl = Endpoint,
             ClientNotificationToken = NotificationToken,
@@ -154,67 +189,148 @@ public class CibaDeliveryJobHandlerTests : BaseTests
         Assert.False(root.TryGetProperty(OpenIdProtocol.Parameters.AccessToken, out _));
     }
 
-    [Fact]
-    public async Task HandleAsync_WhenPush_PostsTokenResponse()
-    {
-        SetupHttpClient();
-
-        var job = new CibaDeliveryJob
+    private static CibaDeliveryJob CreatePushJob() =>
+        new()
         {
             DeliveryMode = OpenIdProtocol.BackchannelTokenDeliveryModes.Push,
+            TenantId = TenantId,
             ClientId = "client-1",
             EndpointUrl = Endpoint,
             ClientNotificationToken = NotificationToken,
             AuthReqId = AuthReqId,
-            AccessToken = "access-token-value",
-            TokenType = OpenIdProtocol.TokenTypes.Bearer,
-            ExpiresInSeconds = 3600,
-            IdToken = "id-token-value",
-            Scope = "openid api",
         };
 
-        await Subject.HandleAsync(job, Context(), CancellationToken.None);
+    private Mock<OpenIdContext> SetupPushContext(
+        PersistedGrantStatus? grantStatus,
+        string payloadStatus = DeviceAuthorizationStatus.Approved
+    )
+    {
+        var mockContext = CreateStrictMock<OpenIdContext>();
+        mockContext
+            .Protected()
+            .Setup<ValueTask>("DisposeAsyncCore")
+            .Returns(ValueTask.CompletedTask)
+            .Verifiable();
 
-        var jsonElement = JsonElement.Parse(Handler.RequestBody!);
-        var root = jsonElement;
+        MockAmbientTenantAccessor
+            .Setup(x => x.BeginScope(TenantId))
+            .Returns(Mock.Of<IDisposable>())
+            .Verifiable(Times.Once);
+        MockOpenIdContextFactory
+            .Setup(x =>
+                x.CreateForBackgroundAsync(
+                    It.IsAny<IServiceProvider>(),
+                    TenantId,
+                    CancellationToken.None
+                )
+            )
+            .ReturnsAsync(mockContext.Object)
+            .Verifiable(Times.Once);
+
+        var grantId = new PersistedGrantId
+        {
+            TenantId = TenantId,
+            GrantType = OpenIdConstants.PersistedGrantTypes.Ciba,
+            HashedKey = AuthReqId,
+        };
+        MockPersistedGrantService
+            .Setup(x =>
+                x.CreateGrantId(TenantId, OpenIdConstants.PersistedGrantTypes.Ciba, AuthReqId)
+            )
+            .Returns(grantId)
+            .Verifiable();
+
+        PersistedGrant<CibaGrant>? grant = grantStatus is null
+            ? null
+            : new PersistedGrant<CibaGrant>
+            {
+                Status = grantStatus.Value,
+                TenantId = TenantId,
+                ClientId = "client-1",
+                SubjectId = null,
+                SessionId = null,
+                Payload = new CibaGrant
+                {
+                    ClientId = "client-1",
+                    Scopes = ["api"],
+                    Status = payloadStatus,
+                    DeliveryMode = OpenIdProtocol.BackchannelTokenDeliveryModes.Push,
+                },
+            };
+        MockPersistedGrantService
+            .Setup(x =>
+                x.GetOrDefaultAsync<CibaGrant>(mockContext.Object, grantId, CancellationToken.None)
+            )
+            .ReturnsAsync(grant)
+            .Verifiable();
+
+        return mockContext;
+    }
+
+    private Mock<OpenIdClient> SetupPushClient(Mock<OpenIdContext> mockContext)
+    {
+        var mockClient = CreateStrictMock<OpenIdClient>();
+        MockClientResolver
+            .Setup(x =>
+                x.ResolveClientOrDefaultAsync(
+                    mockContext.Object,
+                    "client-1",
+                    CancellationToken.None
+                )
+            )
+            .Returns(new ValueTask<OpenIdClient?>(mockClient.Object))
+            .Verifiable();
+        return mockClient;
+    }
+
+    [Fact]
+    public async Task HandleAsync_WhenPush_IssuesAndPostsTheTokenResponse()
+    {
+        SetupHttpClient();
+        var mockContext = SetupPushContext(PersistedGrantStatus.Active);
+        var mockClient = SetupPushClient(mockContext);
+
+        var mockTokenResponse = CreateStrictMock<ITokenResponse>();
+        mockTokenResponse.SetupGet(x => x.AccessToken).Returns("access-token-value").Verifiable();
+        mockTokenResponse
+            .SetupGet(x => x.TokenType)
+            .Returns(OpenIdProtocol.TokenTypes.Bearer)
+            .Verifiable();
+        mockTokenResponse.SetupGet(x => x.ExpiresIn).Returns(TimeSpan.FromHours(1)).Verifiable();
+        mockTokenResponse.SetupGet(x => x.RefreshToken).Returns("refresh-token-value").Verifiable();
+        mockTokenResponse
+            .SetupGet(x => x.RefreshTokenExpiresIn)
+            .Returns(TimeSpan.FromDays(30))
+            .Verifiable();
+        mockTokenResponse.SetupGet(x => x.IdToken).Returns("id-token-value").Verifiable();
+        mockTokenResponse.SetupGet(x => x.Scopes).Returns(["openid", "api"]).Verifiable();
+
+        MockTokenResponseService
+            .Setup(x =>
+                x.CreateTokenResponseAsync(
+                    mockContext.Object,
+                    mockClient.Object,
+                    It.IsAny<CibaGrant>(),
+                    ProofOfPossessionBinding.Unbound,
+                    CancellationToken.None
+                )
+            )
+            .Returns(new ValueTask<ITokenResponse>(mockTokenResponse.Object))
+            .Verifiable(Times.Once);
+
+        await Subject.HandleAsync(CreatePushJob(), Context(), CancellationToken.None);
+
+        var root = JsonElement.Parse(Handler.RequestBody!);
         Assert.Equal(AuthReqId, root.GetProperty(OpenIdProtocol.Parameters.AuthReqId).GetString());
         Assert.Equal(
             "access-token-value",
             root.GetProperty(OpenIdProtocol.Parameters.AccessToken).GetString()
         );
-        Assert.Equal(3600, root.GetProperty(OpenIdProtocol.Parameters.ExpiresIn).GetInt64());
         Assert.Equal(
-            "id-token-value",
-            root.GetProperty(OpenIdProtocol.Parameters.IdToken).GetString()
+            OpenIdProtocol.TokenTypes.Bearer,
+            root.GetProperty(OpenIdProtocol.Parameters.TokenType).GetString()
         );
-        Assert.Equal("openid api", root.GetProperty(OpenIdProtocol.Parameters.Scope).GetString());
-        Assert.False(root.TryGetProperty(OpenIdProtocol.Parameters.RefreshToken, out _));
-        Assert.False(root.TryGetProperty(OpenIdProtocol.Parameters.RefreshTokenExpiresIn, out _));
-    }
-
-    [Fact]
-    public async Task HandleAsync_WhenPushWithRefreshToken_PostsTheRefreshTokenAndItsLineageLifetime()
-    {
-        SetupHttpClient();
-
-        var job = new CibaDeliveryJob
-        {
-            DeliveryMode = OpenIdProtocol.BackchannelTokenDeliveryModes.Push,
-            ClientId = "client-1",
-            EndpointUrl = Endpoint,
-            ClientNotificationToken = NotificationToken,
-            AuthReqId = AuthReqId,
-            AccessToken = "access-token-value",
-            TokenType = OpenIdProtocol.TokenTypes.Bearer,
-            ExpiresInSeconds = 3600,
-            RefreshToken = "refresh-token-value",
-            RefreshTokenExpiresInSeconds = 2_592_000,
-        };
-
-        await Subject.HandleAsync(job, Context(), CancellationToken.None);
-
-        var jsonElement = JsonElement.Parse(Handler.RequestBody!);
-        var root = jsonElement;
+        Assert.Equal(3600, root.GetProperty(OpenIdProtocol.Parameters.ExpiresIn).GetInt64());
         Assert.Equal(
             "refresh-token-value",
             root.GetProperty(OpenIdProtocol.Parameters.RefreshToken).GetString()
@@ -223,6 +339,51 @@ public class CibaDeliveryJobHandlerTests : BaseTests
             2_592_000,
             root.GetProperty(OpenIdProtocol.Parameters.RefreshTokenExpiresIn).GetInt64()
         );
+        Assert.Equal(
+            "id-token-value",
+            root.GetProperty(OpenIdProtocol.Parameters.IdToken).GetString()
+        );
+        Assert.Equal("openid api", root.GetProperty(OpenIdProtocol.Parameters.Scope).GetString());
+    }
+
+    [Fact]
+    public async Task HandleAsync_WhenPushAndTheRequestIsNoLongerApproved_IssuesNoTokensAndPostsNothing()
+    {
+        SetupPushContext(PersistedGrantStatus.Active, DeviceAuthorizationStatus.Denied);
+
+        await Subject.HandleAsync(CreatePushJob(), Context(), CancellationToken.None);
+
+        Assert.Null(Handler.RequestBody);
+    }
+
+    [Fact]
+    public async Task HandleAsync_WhenPushAndTheGrantIsGone_IssuesNoTokensAndPostsNothing()
+    {
+        SetupPushContext(grantStatus: null);
+
+        await Subject.HandleAsync(CreatePushJob(), Context(), CancellationToken.None);
+
+        Assert.Null(Handler.RequestBody);
+    }
+
+    [Fact]
+    public async Task HandleAsync_WhenPushAndTheClientNoLongerResolves_IssuesNoTokensAndPostsNothing()
+    {
+        var mockContext = SetupPushContext(PersistedGrantStatus.Active);
+        MockClientResolver
+            .Setup(x =>
+                x.ResolveClientOrDefaultAsync(
+                    mockContext.Object,
+                    "client-1",
+                    CancellationToken.None
+                )
+            )
+            .Returns(new ValueTask<OpenIdClient?>((OpenIdClient?)null))
+            .Verifiable();
+
+        await Subject.HandleAsync(CreatePushJob(), Context(), CancellationToken.None);
+
+        Assert.Null(Handler.RequestBody);
     }
 
     [Fact]
@@ -233,6 +394,7 @@ public class CibaDeliveryJobHandlerTests : BaseTests
         var job = new CibaDeliveryJob
         {
             DeliveryMode = OpenIdProtocol.BackchannelTokenDeliveryModes.Push,
+            TenantId = TenantId,
             ClientId = "client-1",
             EndpointUrl = Endpoint,
             ClientNotificationToken = NotificationToken,
@@ -264,6 +426,7 @@ public class CibaDeliveryJobHandlerTests : BaseTests
         var job = new CibaDeliveryJob
         {
             DeliveryMode = OpenIdProtocol.BackchannelTokenDeliveryModes.Ping,
+            TenantId = TenantId,
             ClientId = "client-1",
             EndpointUrl = Endpoint,
             ClientNotificationToken = NotificationToken,

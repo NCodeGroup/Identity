@@ -87,7 +87,11 @@ poll, ping or push.**
    - Ping `POST`s `auth_req_id` to `client_notification_endpoint`, with `client_notification_token` as the bearer
      credential.
    - Push `POST`s the token response from `ICibaTokenResponseService`, the same tokens a poll issues, to the same
-     endpoint with the same credential.
+     endpoint with the same credential. The job carries identifiers only, the tenant, the client and the `auth_req_id`,
+     so no token exists until `CibaDeliveryJobHandler` delivers: it issues the tokens in the tenant of the request when
+     it runs, and only for a request that is still `Approved`, so an approval that never commits issues none and a
+     persisted job holds none. A delivery attempt that fails leaves tokens that were never disclosed, which expire with
+     their lifetimes.
 9. **A denial reaches a ping or push client once.** Only the call that decides a request notifies: `DenyAsync`, also
    when it denies a refused approval, dispatches a `CibaDeliveryJob` only when its own update decided the request. A
    call that finds the request decided already dispatches nothing. The update that decides the request, an approval's or
@@ -135,7 +139,7 @@ poll, ping or push.**
   `unknown_user_id`, which is the secure default.
 - CIBA and the device flow share the pending-request model and `UpdatePayloadAsync`. A third such grant would justify
   promoting the shared shape into a helper; two do not.
-- A durable dispatcher persists no tokens for a denial, because the job carries only the error.
+- A durable dispatcher persists no token for any delivery, because a job carries identifiers and the error only.
 - A ping or push client learns of a denial at once and stops waiting for the request.
 - A client that redeems another client's `auth_req_id`, or a push client that polls, gets an error without consuming the
   request.

@@ -4,11 +4,9 @@
 using NCode.Identity.Dispatch;
 using NCode.Identity.OpenId.Authentication.Clients;
 using NCode.Identity.OpenId.Authentication.Endpoints.BackchannelAuthentication.Delivery;
-using NCode.Identity.OpenId.Authentication.Endpoints.Token.Ciba;
 using NCode.Identity.OpenId.Authentication.Endpoints.Token.Grants;
 using NCode.Identity.OpenId.Authentication.Persistence;
 using NCode.Identity.OpenId.Authentication.Subject;
-using NCode.Identity.OpenId.Authentication.Tokens.Models;
 using NCode.Identity.OpenId.Contexts;
 using NCode.Identity.OpenId.Messages;
 using NCode.Identity.OpenId.Settings;
@@ -19,16 +17,13 @@ namespace NCode.Identity.OpenId.Authentication.Endpoints.BackchannelAuthenticati
 /// <summary>
 /// Provides a default implementation of <see cref="ICibaRequestService"/> that records the out-of-band approve/deny
 /// decision on the pending CIBA grant and, for ping or push delivery, creates a durable, retryable
-/// <see cref="CibaDeliveryJob"/> that notifies the client (ping), delivers the issued tokens (push), or tells the
-/// client its request was denied. The decision dispatches the job in its unit of work.
+/// <see cref="CibaDeliveryJob"/> that notifies the client (ping), delivers the tokens that the delivery issues (push),
+/// or tells the client its request was denied. The decision dispatches the job in its unit of work.
 /// </summary>
-internal sealed class DefaultCibaRequestService(
-    IPersistedGrantService persistedGrantService,
-    ICibaTokenResponseService tokenResponseService
-) : ICibaRequestService
+internal sealed class DefaultCibaRequestService(IPersistedGrantService persistedGrantService)
+    : ICibaRequestService
 {
     private IPersistedGrantService PersistedGrantService { get; } = persistedGrantService;
-    private ICibaTokenResponseService TokenResponseService { get; } = tokenResponseService;
 
     /// <inheritdoc />
     public async ValueTask<bool> ApproveAsync(
@@ -43,8 +38,8 @@ internal sealed class DefaultCibaRequestService(
         if (!pendingOrNull.HasValue)
             return false;
 
-        // The approving subject is validated before the approval is recorded: push delivery issues the tokens at
-        // approval, and a refused approval denies the request. See ADR-1225.
+        // The approving subject is validated before the approval is recorded: a refused approval denies the request.
+        // See ADR-1225.
         if (
             !await IsSubjectValidAsync(
                 openIdContext,
@@ -64,127 +59,57 @@ internal sealed class DefaultCibaRequestService(
             authReqId
         );
 
-        // Only the call that decides a pending request delivers, and the delivery commits with the decision. A lost
-        // race runs the decision again, so the job, whose push tokens are issued once, is created on the first attempt
-        // that finds the request pending and reused by the attempts that follow. See ADR-1222 and ADR-1558.
-        CibaDeliveryJob? job = null;
-        var isJobCreated = false;
+        // Only the call that decides a pending request delivers, and the delivery commits with the decision. The job
+        // carries identifiers only: a push delivery issues its tokens when it runs, so no token exists for an approval
+        // that does not commit. See ADR-1085 and ADR-1558.
         return await PersistedGrantService.UpdatePayloadAsync<CibaGrant>(
             openIdContext,
             grantId,
-            async (stored, token) =>
-            {
-                if (stored.Payload.Status != DeviceAuthorizationStatus.Pending)
-                    return null;
-
-                var payload = stored.Payload with
-                {
-                    Status = DeviceAuthorizationStatus.Approved,
-                    SubjectAuthentication = subjectAuthentication,
-                };
-
-                if (!isJobCreated)
-                {
-                    job = await CreateApprovalJobAsync(
-                        openIdContext,
-                        openIdClient,
-                        authReqId,
-                        payload,
-                        token
-                    );
-                    isJobCreated = true;
-                }
-
-                return new PersistedGrantUpdate<CibaGrant>
-                {
-                    Payload = payload,
-                    Jobs = job is null ? null : [job],
-                };
-            },
+            stored =>
+                stored.Payload.Status == DeviceAuthorizationStatus.Pending
+                    ? new PersistedGrantUpdate<CibaGrant>
+                    {
+                        Payload = stored.Payload with
+                        {
+                            Status = DeviceAuthorizationStatus.Approved,
+                            SubjectAuthentication = subjectAuthentication,
+                        },
+                        Jobs = CreateJobs(openIdContext, openIdClient, authReqId, stored.Payload),
+                    }
+                    : null,
             cancellationToken
         );
     }
 
-    /// <summary>
-    /// Creates the durable, retryable job that delivers an approval to the client's notification endpoint, so a failed
-    /// delivery is retried out of band: a ping for ping delivery and the issued tokens for push delivery. Poll delivery
-    /// has no job.
-    /// </summary>
-    /// <param name="openIdContext">The <see cref="OpenIdContext"/> associated with the current request.</param>
-    /// <param name="openIdClient">The client the request belongs to.</param>
-    /// <param name="authReqId">The <c>auth_req_id</c> of the approved request.</param>
-    /// <param name="payload">The approved request.</param>
-    /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous
-    /// operation.</param>
-    /// <returns>The job, or <c>null</c> when the client is notified by no job.</returns>
-    private async ValueTask<CibaDeliveryJob?> CreateApprovalJobAsync(
+    private static IReadOnlyList<IDispatchJob>? CreateJobs(
         OpenIdContext openIdContext,
         OpenIdClient openIdClient,
         string authReqId,
-        CibaGrant payload,
-        CancellationToken cancellationToken
-    )
-    {
-        if (CreateDeliveryJob(openIdClient, authReqId, payload) is not { } job)
-            return null;
-
-        if (
-            string.Equals(
-                job.DeliveryMode,
-                OpenIdProtocol.BackchannelTokenDeliveryModes.Push,
-                StringComparison.Ordinal
-            )
-        )
-        {
-            // Issue the tokens now; a push-mode client never polls the token endpoint (CIBA §10.3). Push delivery has
-            // no token-endpoint request, so there is no proof of possession to bind — the tokens are plain bearer.
-            var tokenResponse = await TokenResponseService.CreateTokenResponseAsync(
-                openIdContext,
-                openIdClient,
-                payload,
-                ProofOfPossessionBinding.Unbound,
-                cancellationToken
-            );
-
-            job = job with
-            {
-                AccessToken = tokenResponse.AccessToken,
-                TokenType = tokenResponse.TokenType,
-                ExpiresInSeconds = tokenResponse.ExpiresIn is { } expiresIn
-                    ? (long)expiresIn.TotalSeconds
-                    : null,
-                RefreshToken = tokenResponse.RefreshToken,
-                RefreshTokenExpiresInSeconds = tokenResponse.RefreshTokenExpiresIn
-                    is { } refreshExpiresIn
-                    ? (long)refreshExpiresIn.TotalSeconds
-                    : null,
-                IdToken = tokenResponse.IdToken,
-                Scope = tokenResponse.Scopes is { Count: > 0 } scopes
-                    ? string.Join(' ', scopes)
-                    : null,
-            };
-        }
-
-        return job;
-    }
+        CibaGrant payload
+    ) =>
+        CreateDeliveryJob(openIdContext, openIdClient, authReqId, payload) is { } job
+            ? [job]
+            : null;
 
     /// <summary>
     /// Creates the jobs that tell a ping or push client its request was denied, so it does not wait for a request that
     /// can no longer be approved. A ping tells the client to poll, and the token endpoint answers <c>access_denied</c>;
     /// a push carries the error payload (CIBA Core §10.2, §12).
     /// </summary>
+    /// <param name="openIdContext">The <see cref="OpenIdContext"/> associated with the current request.</param>
     /// <param name="openIdClient">The client the request belongs to.</param>
     /// <param name="authReqId">The <c>auth_req_id</c> of the denied request.</param>
     /// <param name="payload">The request as stored.</param>
     /// <returns>The jobs, or <c>null</c> when the client is notified by no job.</returns>
     // See ADR-1085.
     private static IReadOnlyList<IDispatchJob>? CreateDenialJobs(
+        OpenIdContext openIdContext,
         OpenIdClient openIdClient,
         string authReqId,
         CibaGrant payload
     )
     {
-        if (CreateDeliveryJob(openIdClient, authReqId, payload) is not { } job)
+        if (CreateDeliveryJob(openIdContext, openIdClient, authReqId, payload) is not { } job)
             return null;
 
         if (
@@ -202,6 +127,7 @@ internal sealed class DefaultCibaRequestService(
     }
 
     private static CibaDeliveryJob? CreateDeliveryJob(
+        OpenIdContext openIdContext,
         OpenIdClient openIdClient,
         string authReqId,
         CibaGrant payload
@@ -227,6 +153,7 @@ internal sealed class DefaultCibaRequestService(
         return new CibaDeliveryJob
         {
             DeliveryMode = payload.DeliveryMode,
+            TenantId = openIdContext.Tenant.TenantId,
             ClientId = openIdClient.ClientId,
             EndpointUrl = endpoint,
             ClientNotificationToken = payload.ClientNotificationToken,
@@ -262,7 +189,12 @@ internal sealed class DefaultCibaRequestService(
                     ? new PersistedGrantUpdate<CibaGrant>
                     {
                         Payload = stored.Payload with { Status = DeviceAuthorizationStatus.Denied },
-                        Jobs = CreateDenialJobs(openIdClient, authReqId, stored.Payload),
+                        Jobs = CreateDenialJobs(
+                            openIdContext,
+                            openIdClient,
+                            authReqId,
+                            stored.Payload
+                        ),
                     }
                     : null,
             cancellationToken

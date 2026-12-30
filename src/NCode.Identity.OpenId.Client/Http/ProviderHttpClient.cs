@@ -12,7 +12,9 @@ namespace NCode.Identity.OpenId.Client.Http;
 
 /// <summary>
 /// Sends requests to an OpenID provider with a timeout and a response size cap. It streams each response body into
-/// pooled memory that is zeroed when released, because a body may carry tokens.
+/// pooled memory that is zeroed when released, because a body may carry tokens. A call throws an
+/// <see cref="OpenIdProviderException"/> when the provider cannot be reached, does not answer in time or breaks off its
+/// answer, and when the body is too large, or is not the valid JSON or UTF-8 that its media type declares.
 /// </summary>
 internal class ProviderHttpClient(
     IHttpClientFactory httpClientFactory,
@@ -137,6 +139,15 @@ internal class ProviderHttpClient(
         {
             throw new OpenIdProviderException(
                 $"The OpenID provider at '{request.RequestUri}' could not be reached.",
+                exception
+            );
+        }
+        // The body is read once the response headers are in, so HttpClient does not wrap the failure of a connection
+        // that breaks off after them in an HttpRequestException.
+        catch (IOException exception)
+        {
+            throw new OpenIdProviderException(
+                $"The response from '{request.RequestUri}' broke off before it was complete.",
                 exception
             );
         }

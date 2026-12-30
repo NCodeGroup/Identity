@@ -35,6 +35,8 @@ public sealed class BffRateLimitTests
     private const string OtherRemoteAddress = "203.0.113.8";
     private const string EndSessionPath = "/oauth2/end_session";
     private const string BackChannelLogoutPath = "/bff/backchannel-logout";
+    private const string AuthorizationEndpoint =
+        $"{HostApplicationFactory.TestServerIssuer}/oauth2/authorize?";
 
     // No server listens on the discard port, so a forwarded request is answered 502 and never reaches a remote API.
     private const string UnreachableDestination = "https://127.0.0.1:9/";
@@ -44,10 +46,7 @@ public sealed class BffRateLimitTests
     private static (string Name, string Value) Antiforgery { get; } =
         (BffDefaults.AntiforgeryHeaderName, BffDefaults.AntiforgeryHeaderValue);
 
-    private static IReadOnlyDictionary<string, object> NoSettings { get; } =
-        new Dictionary<string, object>();
-
-    private static IReadOnlyDictionary<string, object> BackChannelLogoutSettings { get; } =
+    private static IReadOnlyDictionary<string, object> ClientSettings { get; } =
         new Dictionary<string, object>
         {
             [OpenIdSettingNames.BackChannelLogoutUri] =
@@ -56,17 +55,28 @@ public sealed class BffRateLimitTests
         };
 
     /// <summary>
-    /// Starts a BFF host whose limits are set in <c>RateLimiting:Limits</c>, which reads each request's remote address
-    /// from the <see cref="TestRemoteAddressStartupFilter.HeaderName"/> header and maps a remote API with the user's
-    /// token.
+    /// Registers the BFF's client at the provider and starts a BFF host whose limits are set in
+    /// <c>RateLimiting:Limits</c>, which reads each request's remote address from the
+    /// <see cref="TestRemoteAddressStartupFilter.HeaderName"/> header and maps a remote API with the user's token.
+    /// Registering the client starts the provider and sends its first request, so the timeouts of the BFF's protocol
+    /// client never bound the provider's start.
     /// </summary>
-    private static ValueTask<BffTestHost> StartHostAsync(
+    private static async ValueTask<BffTestHost> StartHostAsync(
         HostApplicationFactory factory,
         IReadOnlyDictionary<string, string?> limits,
         bool useSecurityHeaders,
         CancellationToken cancellationToken
     )
     {
+        await factory.SeedSharedSecretClientWithSettingsAsync(
+            BffTestHost.ClientId,
+            BffTestHost.ClientSecret,
+            OpenIdProtocol.ClientAuthenticationMethods.ClientSecretBasic,
+            ClientSettings,
+            [BffTestHost.CallbackUri],
+            cancellationToken
+        );
+
         var configuration = limits.ToDictionary(
             pair => $"RateLimiting:Limits:{pair.Key}",
             pair => pair.Value,
@@ -81,7 +91,7 @@ public sealed class BffRateLimitTests
             UseSecurityHeaders = useSecurityHeaders,
         };
         var coordination = BffTestHost.CreateCoordinationState();
-        return BffTestHost.StartAsync(factory, coordination, options, cancellationToken);
+        return await BffTestHost.StartAsync(factory, coordination, options, cancellationToken);
     }
 
     private static ValueTask<HttpResponseMessage> GetLoginAsync(
@@ -98,6 +108,20 @@ public sealed class BffRateLimitTests
             headers.Add(("Sec-Fetch-Mode", fetchMode));
 
         return host.SendAsync(HttpMethod.Get, LoginPath, headers, cancellationToken);
+    }
+
+    /// <summary>
+    /// Asserts that a login request passed the limits and reached the provider: it is redirected to the provider's
+    /// authorization endpoint, not to the frontend's error page, as a login that fails is.
+    /// </summary>
+    private static void AssertAdmitted(HttpResponseMessage response)
+    {
+        Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
+        Assert.StartsWith(
+            AuthorizationEndpoint,
+            response.Headers.Location?.OriginalString,
+            StringComparison.Ordinal
+        );
     }
 
     /// <summary>
@@ -139,25 +163,15 @@ public sealed class BffRateLimitTests
         );
 
     /// <summary>
-    /// Signs the user in at the provider and through the BFF host, with the client's settings, and returns the
-    /// provider's session.
+    /// Signs the user in at the provider and through the BFF host, and returns the provider's session.
     /// </summary>
     private static async ValueTask<string> SignInAsync(
         HostApplicationFactory factory,
         BffTestHost host,
-        IReadOnlyDictionary<string, object> clientSettings,
         CancellationToken cancellationToken
     )
     {
         await factory.SeedLocalAccountAsync(UserName, Password, cancellationToken);
-        await factory.SeedSharedSecretClientWithSettingsAsync(
-            BffTestHost.ClientId,
-            BffTestHost.ClientSecret,
-            OpenIdProtocol.ClientAuthenticationMethods.ClientSecretBasic,
-            clientSettings,
-            [BffTestHost.CallbackUri],
-            cancellationToken
-        );
 
         using var browser = CreateBrowser(factory);
         var providerSession = await InteractiveLogin.SignInAsync(
@@ -264,7 +278,7 @@ public sealed class BffRateLimitTests
                 null,
                 CancellationToken.None
             );
-            Assert.Equal(HttpStatusCode.Redirect, admitted.StatusCode);
+            AssertAdmitted(admitted);
         }
 
         using var refused = await GetLoginAsync(host, RemoteAddress, null, CancellationToken.None);
@@ -289,7 +303,7 @@ public sealed class BffRateLimitTests
             CancellationToken.None
         );
 
-        Assert.Equal(HttpStatusCode.Redirect, other.StatusCode);
+        AssertAdmitted(other);
     }
 
     [Fact]
@@ -299,17 +313,11 @@ public sealed class BffRateLimitTests
         var limits = new Dictionary<string, string?> { [BffRateLimits.Address] = "1" };
         await using var host = await StartHostAsync(factory, limits, false, CancellationToken.None);
 
-        var statusCodes = new List<HttpStatusCode>();
         for (var i = 0; i < 3; ++i)
         {
             using var response = await GetLoginAsync(host, null, null, CancellationToken.None);
-            statusCodes.Add(response.StatusCode);
+            AssertAdmitted(response);
         }
-
-        Assert.Equal(
-            [HttpStatusCode.Redirect, HttpStatusCode.Redirect, HttpStatusCode.Redirect],
-            statusCodes
-        );
     }
 
     [Fact]
@@ -324,7 +332,7 @@ public sealed class BffRateLimitTests
             "navigate",
             CancellationToken.None
         );
-        Assert.Equal(HttpStatusCode.Redirect, admitted.StatusCode);
+        AssertAdmitted(admitted);
 
         using var refused = await GetLoginAsync(
             host,
@@ -359,7 +367,7 @@ public sealed class BffRateLimitTests
         await using var factory = new HostApplicationFactory();
         var limits = new Dictionary<string, string?> { [BffRateLimits.User] = "1" };
         await using var host = await StartHostAsync(factory, limits, false, CancellationToken.None);
-        await SignInAsync(factory, host, NoSettings, CancellationToken.None);
+        await SignInAsync(factory, host, CancellationToken.None);
         using var forwarded = await host.SendAsync(
             HttpMethod.Get,
             BffTestHost.RemoteApiPath,
@@ -392,12 +400,7 @@ public sealed class BffRateLimitTests
         };
         var limits = new Dictionary<string, string?> { [BffRateLimits.Address] = "1" };
         await using var host = await StartHostAsync(factory, limits, false, CancellationToken.None);
-        var providerSession = await SignInAsync(
-            factory,
-            host,
-            BackChannelLogoutSettings,
-            CancellationToken.None
-        );
+        var providerSession = await SignInAsync(factory, host, CancellationToken.None);
         using var first = await GetLoginAsync(host, RemoteAddress, null, CancellationToken.None);
         using var refused = await GetLoginAsync(host, RemoteAddress, null, CancellationToken.None);
         Assert.Equal(HttpStatusCode.TooManyRequests, refused.StatusCode);

@@ -186,8 +186,9 @@ node build/site.mjs check --out <folder>     # loads that built site in a browse
 template's [`csharp.instructions.md`](.github/instructions/csharp.instructions.md) and
 [`csharp-tests.instructions.md`](.github/instructions/csharp-tests.instructions.md) hold the general C# rules, and
 [`csharp-production.instructions.md`](.github/instructions/csharp-production.instructions.md) and
-[`csharp-testing.instructions.md`](.github/instructions/csharp-testing.instructions.md) hold this family's own, each
-marked tool-enforced or review-only. Every rule lives in one of them, once. The highlights:
+[`csharp-testing.instructions.md`](.github/instructions/csharp-testing.instructions.md) hold this family's own, with the
+topic files each one's index names, each marked tool-enforced or review-only. Every rule lives in one of them, once. The
+highlights:
 
 - `ValueTask` / `ValueTask<T>` for async; `Async` suffix; `CancellationToken` last.
 - Nullable enabled; restructure so the compiler proves non-null instead of using `!`.

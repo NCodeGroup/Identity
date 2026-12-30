@@ -106,7 +106,7 @@ and opaque metadata bags.
 - Adding an optional member after the first stable release needs no version bump; a non-additive change is a deliberate,
   testable act: bump `[PersistedPayloadVersion]` and add one upcaster. Before it, a change to a payload's shape is one
   edit of its type. The rule in
-  [`csharp-production.instructions.md`](../../.github/instructions/csharp-production.instructions.md) states both
+  [`csharp-persistence.instructions.md`](../../.github/instructions/csharp-persistence.instructions.md) states both
   periods.
 - The serializer throws a descriptive `JsonException` on a corrupt document or a missing upcaster step, so
   `DefaultPersistedGrantService` does not null-check a deserialized payload.

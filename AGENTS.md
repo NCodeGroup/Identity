@@ -214,7 +214,8 @@ The coding-convention instruction files are the single source of truth, auto-app
 [`csharp.instructions.md`](.github/instructions/csharp.instructions.md) and
 [`csharp-tests.instructions.md`](.github/instructions/csharp-tests.instructions.md) hold the general C# rules, and this
 family's own rules are in [`csharp-production.instructions.md`](.github/instructions/csharp-production.instructions.md)
-and [`csharp-testing.instructions.md`](.github/instructions/csharp-testing.instructions.md). The _reasoning_ behind
+and [`csharp-testing.instructions.md`](.github/instructions/csharp-testing.instructions.md), each with the topic files
+its index names, `csharp-<topic>.instructions.md`, which load only for the code they govern. The _reasoning_ behind
 non-obvious decisions lives in [`docs/decisions/`](docs/decisions/): the project template's general decisions in
 [`docs/decisions/project-template/`](docs/decisions/project-template/README.md), the source of truth for every rule they
 cover, and this family's own beside them. A family record never restates a template record: one that builds on it names
@@ -277,10 +278,11 @@ Claude Code's imports go in `.claude/rules/`, where Copilot CLI follows none.
 
 The project template's generic [`csharp.instructions.md`](.github/instructions/csharp.instructions.md) also applies to
 every `.cs` file, and its [`csharp-tests.instructions.md`](.github/instructions/csharp-tests.instructions.md) to every
-`*.Tests` project; where they and `csharp-production.instructions.md` or `csharp-testing.instructions.md` differ, those
-two files win. Claude Code ignores `applyTo`, so
+`*.Tests` project; where they and `csharp-production.instructions.md`, `csharp-testing.instructions.md` or a topic file
+those two index differ, the family's file wins. Claude Code ignores `applyTo`, so
 [`.claude/rules/csharp-production.md`](.claude/rules/csharp-production.md) and
-[`.claude/rules/csharp-testing.md`](.claude/rules/csharp-testing.md) point it at them by path.
+[`.claude/rules/csharp-testing.md`](.claude/rules/csharp-testing.md) point it at them by path, and each topic file has a
+`.claude/rules/` file of its own name.
 
 The build scripts' PowerShell conventions are in
 [`powershell.instructions.md`](.github/instructions/powershell.instructions.md), which applies to every `.ps1` file;

@@ -11,7 +11,7 @@ using NCode.Identity.Secrets.RemoteKeys;
 // COMPOSITION-ONLY HOST: this file is a flat list of turnkey Add*/Use*/Map* calls. Reusable or developer-only startup
 // logic does NOT belong here — put it in the owning package as an extension (the console's server lives in
 // NCode.Identity.ManagementConsole). If a step needs an `if`, a `foreach`, a policy builder, or config parsing, move it
-// to a package extension. See csharp-production.instructions.md §4.
+// to a package extension. See csharp-hosts.instructions.md.
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Logging.ClearProviders().AddConsole().AddEventSourceLogger();

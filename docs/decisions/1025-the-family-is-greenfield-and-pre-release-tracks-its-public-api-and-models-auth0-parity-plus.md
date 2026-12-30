@@ -24,7 +24,7 @@ that no feature re-litigates them:
 3. **What a version number or an identifier promises.** A version number and a reserved identifier each tell a consumer
    that something it holds stays meaningful: a SIEM pipeline that parses audit records keys on `schema_version`, and an
    operator's log filter or alert keys on a log event ID, so a shipped event ID is never renumbered or reused
-   ([`csharp-production.instructions.md`](../../.github/instructions/csharp-production.instructions.md)). A number or a
+   ([`csharp-telemetry.instructions.md`](../../.github/instructions/csharp-telemetry.instructions.md)). A number or a
    reservation that counts a state only the repository held protects no consumer.
 4. **How closely to follow Auth0.** Auth0's vocabulary and shapes (resource servers, scopes and permissions, client
    grants, tenants) are well understood and lower the onboarding cost

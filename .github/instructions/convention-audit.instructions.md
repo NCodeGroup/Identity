@@ -10,8 +10,9 @@ records, runs the gate, sweeps the review-only rules and ranks the findings. The
 The general C# rules are the project template's [csharp.instructions.md](csharp.instructions.md) and
 [csharp-tests.instructions.md](csharp-tests.instructions.md); this repository's own are in
 [csharp-production.instructions.md](csharp-production.instructions.md) and
-[csharp-testing.instructions.md](csharp-testing.instructions.md), where every rule, a pointer to a template rule
-included, is tagged ✅ tool-enforced, 👁 review-only or ⏳ rolling out: spend the manual effort on the 👁 rules.
+[csharp-testing.instructions.md](csharp-testing.instructions.md), and in the topic files that those two core files
+index, where every rule, a pointer to a template rule included, is tagged ✅ tool-enforced, 👁 review-only or ⏳ rolling
+out: spend the manual effort on the 👁 rules.
 
 ## Tested-or-excluded coverage
 
@@ -51,7 +52,7 @@ Scan production code only (test projects are exempt from several rules). Check e
   descriptors/strategies — never `[Flags]`, never a `switch`/mask encoding relationships among members; no secret
   material on the surface; no behavior-selecting `bool`/`enum` flag arguments; data/options/event types are `sealed`
   with concrete collections; **no cross-assembly `InternalsVisibleTo`** (only `*Tests`, `*.Benchmarks` +
-  `DynamicProxyGenAssembly2`).
+  `DynamicProxyGenAssembly2`), as [csharp-packages.instructions.md](csharp-packages.instructions.md) says.
 - **§3 organization** — one type per file; **no nested types** except a private type closing over the enclosing generic
   parameter or a nested `static` constant-vocabulary class; the single canonical impl of `IFoo` is `DefaultFoo`;
   namespaces flat per package.

@@ -65,8 +65,8 @@ public sealed class TenantImportApiEndpointHandlerTests : IDisposable
     private Mock<IJoseSerializer> MockJoseSerializer { get; }
     private Mock<JoseToken> MockToken { get; }
     private Mock<SecretKey> MockPrivateKey { get; }
-    private Mock<IRemoteKeyProviderCatalog> MockRemoteKeyProviderCatalog { get; }
-    private Mock<IRemoteKeyProvider> MockRemoteKeyProvider { get; }
+    private Mock<IRemoteKeyServiceCatalog> MockRemoteKeyServiceCatalog { get; }
+    private Mock<IRemoteKeyManager> MockRemoteKeyManager { get; }
     private Mock<ITenantDirectory> MockTenantDirectory { get; }
     private Mock<IManagementAuditRecorder> MockManagementAuditRecorder { get; }
     private Mock<IPlatformTopology> MockPlatformTopology { get; }
@@ -91,8 +91,8 @@ public sealed class TenantImportApiEndpointHandlerTests : IDisposable
         MockJoseSerializer = MockRepository.Create<IJoseSerializer>();
         MockToken = MockRepository.Create<JoseToken>();
         MockPrivateKey = MockRepository.Create<SecretKey>();
-        MockRemoteKeyProviderCatalog = MockRepository.Create<IRemoteKeyProviderCatalog>();
-        MockRemoteKeyProvider = MockRepository.Create<IRemoteKeyProvider>();
+        MockRemoteKeyServiceCatalog = MockRepository.Create<IRemoteKeyServiceCatalog>();
+        MockRemoteKeyManager = MockRepository.Create<IRemoteKeyManager>();
         MockTenantDirectory = MockRepository.Create<ITenantDirectory>();
         MockManagementAuditRecorder = MockRepository.Create<IManagementAuditRecorder>();
         MockPlatformTopology = MockRepository.Create<IPlatformTopology>();
@@ -127,7 +127,7 @@ public sealed class TenantImportApiEndpointHandlerTests : IDisposable
             [MockAccountsContributor.Object, MockCoreContributor.Object],
             MockMasterKeyTransfer.Object,
             joseSerializer,
-            MockRemoteKeyProviderCatalog.Object,
+            MockRemoteKeyServiceCatalog.Object,
             MockTenantDirectory.Object,
             MockManagementAuditRecorder.Object,
             Microsoft.Extensions.Options.Options.Create(
@@ -518,19 +518,27 @@ public sealed class TenantImportApiEndpointHandlerTests : IDisposable
 
     private void SetupProvider(bool isInLocation = true)
     {
-        IRemoteKeyProvider? provider = MockRemoteKeyProvider.Object;
-        MockRemoteKeyProviderCatalog
-            .Setup(x => x.TryGetProvider(RemoteKeyProviderNames.AwsKms, out provider))
+        KeyValuePair<Type, IRemoteKeyService>[] contracts =
+        [
+            new(typeof(IRemoteKeyManager), MockRemoteKeyManager.Object),
+        ];
+        RemoteKeyServices? services = RemoteKeyServices.Create(
+            RemoteKeyProviderNames.AwsKms,
+            isDescribed: true,
+            contracts
+        );
+        MockRemoteKeyServiceCatalog
+            .Setup(x => x.TryGetServices(RemoteKeyProviderNames.AwsKms, out services))
             .Returns(true)
             .Verifiable();
-        MockRemoteKeyProvider
+        MockRemoteKeyManager
             .Setup(x => x.IsInLocation(RemoteKeyId))
             .Returns(isInLocation)
             .Verifiable();
     }
 
     private void SetupRetag(string deployment) =>
-        MockRemoteKeyProvider
+        MockRemoteKeyManager
             .Setup(x => x.RetagKeyAsync(RemoteKeyId, deployment, It.IsAny<CancellationToken>()))
             .Returns(() =>
             {
@@ -1458,9 +1466,9 @@ public sealed class TenantImportApiEndpointHandlerTests : IDisposable
         SetupPlacement();
         SetupContributorImports();
         SetupMasterKeyImport();
-        IRemoteKeyProvider? provider = null;
-        MockRemoteKeyProviderCatalog
-            .Setup(x => x.TryGetProvider(RemoteKeyProviderNames.AwsKms, out provider))
+        RemoteKeyServices? services = null;
+        MockRemoteKeyServiceCatalog
+            .Setup(x => x.TryGetServices(RemoteKeyProviderNames.AwsKms, out services))
             .Returns(false)
             .Verifiable();
         SetupRollbackRemovals();

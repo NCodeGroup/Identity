@@ -15,13 +15,14 @@ namespace NCode.Identity.Secrets.Persistence;
 public class DefaultRemoteSecretDestroyerTests : BaseTests, IAsyncLifetime
 {
     private ServiceProvider Services { get; }
-    private Mock<IRemoteKeyProvider> Provider { get; }
+    private Mock<IRemoteKeyManager> Provider { get; }
     private Mock<ILogger<DefaultRemoteSecretDestroyer>> Logger { get; }
     private DefaultRemoteSecretDestroyer Destroyer { get; }
 
     public DefaultRemoteSecretDestroyerTests()
     {
-        Provider = CreateStrictMock<IRemoteKeyProvider>();
+        Provider = CreateStrictMock<IRemoteKeyManager>();
+        Provider.As<IRemotePublicKeyReader>();
         Logger = CreateStrictMock<ILogger<DefaultRemoteSecretDestroyer>>();
         Provider.SetupGet(x => x.Name).Returns(RemoteKeyProviderNames.AwsKms).Verifiable();
 
@@ -33,9 +34,9 @@ public class DefaultRemoteSecretDestroyerTests : BaseTests, IAsyncLifetime
         source.SetupGet(x => x.Algorithms).Returns([]).Verifiable();
 
         Services = KeyModelServices.Create([source.Object], [Provider.Object]);
-        var providerCatalog = Services.GetRequiredService<IRemoteKeyProviderCatalog>();
+        var serviceCatalog = Services.GetRequiredService<IRemoteKeyServiceCatalog>();
         Destroyer = new DefaultRemoteSecretDestroyer(
-            providerCatalog,
+            serviceCatalog,
             new FakeTimeProvider(),
             Logger.Object
         );

@@ -36,7 +36,7 @@ public sealed class RemoteKeyApplicationFactory(
         );
         builder.ConfigureServices(serviceCollection =>
         {
-            serviceCollection.AddSingleton<IRemoteKeyProvider>(provider);
+            serviceCollection.AddSingleton<IRemoteKeyService>(provider);
             serviceCollection.AddSingleton<IRemoteKeyDescriptorSource>(provider);
         });
     }

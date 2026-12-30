@@ -5,8 +5,7 @@ using System.Buffers;
 using System.Collections.Concurrent;
 using System.Diagnostics.CodeAnalysis;
 using System.Security.Cryptography;
-using NCode.Buffers;
-using NCode.Identity.Secrets.KeyWrapping;
+using NCode.Secrets.RemoteKeys;
 
 namespace NCode.Identity.OpenId.Integration.Tests.Infrastructure;
 
@@ -14,9 +13,11 @@ namespace NCode.Identity.OpenId.Integration.Tests.Infrastructure;
 /// A key wrapper that stands in for a key management service a tenant controls: every key reference names its own
 /// AES-256-GCM key, which a test can revoke and restore. A revoked key wraps and unwraps nothing, as a key that its
 /// owner disabled or whose grant the owner withdrew. A key that denies the deployment's identity is reached only
-/// through an access identity that the test granted on it.
+/// through an access identity that the test granted on it. It is registered as NCode.Secrets'
+/// <see cref="IRemoteKeyWrapper"/>, so it reaches secret persistence through the adapter that every key management
+/// service does.
 /// </summary>
-public sealed class TestReferencedKeyWrapper : IReferencedKeyWrapper
+public sealed class TestReferencedKeyWrapper : IRemoteKeyWrapper
 {
     /// <summary>
     /// The name that identifies this wrapper.
@@ -54,10 +55,7 @@ public sealed class TestReferencedKeyWrapper : IReferencedKeyWrapper
     public string Name => WrapperName;
 
     /// <inheritdoc />
-    public IReadOnlyList<string> GetConfigurationFailures() => [];
-
-    /// <inheritdoc />
-    public IReadOnlyList<string> GetReferenceConfigurationFailures() => [];
+    public bool BindsContext => true;
 
     /// <summary>
     /// Gets every access binding that a wrap or an unwrap through an access identity presented, in order.
@@ -92,17 +90,14 @@ public sealed class TestReferencedKeyWrapper : IReferencedKeyWrapper
     public void Restore(string keyReference) => RevokedReferences.TryRemove(keyReference, out _);
 
     /// <inheritdoc />
-    public bool TryValidateKeyReference(
-        string keyReference,
-        [NotNullWhen(false)] out string? failure
-    )
+    public bool TryValidateKeyId(string keyId, [NotNullWhen(false)] out string? failure)
     {
         if (
-            string.IsNullOrEmpty(keyReference)
-            || !keyReference.StartsWith(ReferencePrefix, StringComparison.Ordinal)
+            string.IsNullOrEmpty(keyId)
+            || !keyId.StartsWith(ReferencePrefix, StringComparison.Ordinal)
         )
         {
-            failure = $"must start with '{ReferencePrefix}'";
+            failure = $"The key identifier does not start with '{ReferencePrefix}'.";
             return false;
         }
 
@@ -111,17 +106,14 @@ public sealed class TestReferencedKeyWrapper : IReferencedKeyWrapper
     }
 
     /// <inheritdoc />
-    public bool TryValidateAccessIdentity(
-        string accessIdentity,
-        [NotNullWhen(false)] out string? failure
-    )
+    public bool TryValidateIdentity(string identity, [NotNullWhen(false)] out string? failure)
     {
         if (
-            string.IsNullOrEmpty(accessIdentity)
-            || !accessIdentity.StartsWith(AccessIdentityPrefix, StringComparison.Ordinal)
+            string.IsNullOrEmpty(identity)
+            || !identity.StartsWith(AccessIdentityPrefix, StringComparison.Ordinal)
         )
         {
-            failure = $"must start with '{AccessIdentityPrefix}'";
+            failure = $"The identity does not start with '{AccessIdentityPrefix}'.";
             return false;
         }
 
@@ -130,122 +122,79 @@ public sealed class TestReferencedKeyWrapper : IReferencedKeyWrapper
     }
 
     /// <inheritdoc />
-    public ValueTask<WrappedKey> WrapAsync(
-        ReadOnlyMemory<byte> key,
-        ReadOnlyMemory<byte> context,
-        CancellationToken cancellationToken
-    ) =>
-        throw new NotSupportedException(
-            $"The key wrapper '{WrapperName}' wraps only under a key that the caller names."
-        );
+    public bool TryGetLocation(string keyId, [NotNullWhen(true)] out string? location)
+    {
+        location = null;
+        return false;
+    }
 
     /// <inheritdoc />
-    public ValueTask<WrappedKey> WrapAsync(
-        ReferencedKey referencedKey,
+    public ValueTask<RemoteKeyWrapResult> WrapAsync(
+        RemoteKeyWrapRequest request,
         ReadOnlyMemory<byte> key,
-        ReadOnlyMemory<byte> context,
+        IBufferWriter<byte> ciphertext,
         CancellationToken cancellationToken
     )
     {
-        ArgumentNullException.ThrowIfNull(referencedKey);
+        ArgumentNullException.ThrowIfNull(request);
+        ArgumentNullException.ThrowIfNull(ciphertext);
 
-        var keyReference = referencedKey.KeyReference;
-        if (!TryValidateKeyReference(keyReference, out var failure))
-            throw new ArgumentException($"The key reference {failure}.", nameof(referencedKey));
+        cancellationToken.ThrowIfCancellationRequested();
 
-        if (
-            referencedKey.Access is { } access
-            && !TryValidateAccessIdentity(access.Identity, out var accessFailure)
-        )
-        {
-            throw new ArgumentException(
-                $"The access identity {accessFailure}.",
-                nameof(referencedKey)
-            );
-        }
+        var keyId = request.KeyId;
+        ThrowIfRevoked(keyId);
+        ThrowIfNotReachable(keyId, request.Access);
 
-        ThrowIfRevoked(keyReference);
-        ThrowIfNotReachable(keyReference, referencedKey.Access);
+        var aesKey = Keys.GetOrAdd(keyId, _ => RandomNumberGenerator.GetBytes(KeySizeBytes));
 
-        var aesKey = Keys.GetOrAdd(keyReference, _ => RandomNumberGenerator.GetBytes(KeySizeBytes));
-
-        var buffer = new byte[NonceSizeBytes + TagSizeBytes + key.Length];
-        var nonce = buffer.AsSpan(0, NonceSizeBytes);
-        var tag = buffer.AsSpan(NonceSizeBytes, TagSizeBytes);
-        var ciphertext = buffer.AsSpan(NonceSizeBytes + TagSizeBytes);
+        var length = NonceSizeBytes + TagSizeBytes + key.Length;
+        var buffer = ciphertext.GetSpan(length)[..length];
+        var nonce = buffer[..NonceSizeBytes];
+        var tag = buffer.Slice(NonceSizeBytes, TagSizeBytes);
+        var encrypted = buffer[(NonceSizeBytes + TagSizeBytes)..];
         RandomNumberGenerator.Fill(nonce);
 
         using var aes = new AesGcm(aesKey, TagSizeBytes);
-        aes.Encrypt(nonce, key.Span, ciphertext, tag, context.Span);
+        aes.Encrypt(nonce, key.Span, encrypted, tag, request.Context.Span);
+        ciphertext.Advance(length);
 
-        return ValueTask.FromResult(
-            new WrappedKey
-            {
-                WrapperName = WrapperName,
-                KeyId = keyReference,
-                Ciphertext = BinaryTextEncoding.EncodeToString(
-                    buffer,
-                    BinaryTextFormat.Base64UrlStrict
-                ),
-            }
-        );
+        var result = new RemoteKeyWrapResult { KeyId = keyId };
+        return ValueTask.FromResult(result);
     }
 
     /// <inheritdoc />
     public ValueTask UnwrapAsync(
-        WrappedKey wrappedKey,
-        ReadOnlyMemory<byte> context,
-        IBufferWriter<byte> destination,
-        CancellationToken cancellationToken
-    ) => UnwrapCoreAsync(wrappedKey, access: null, context, destination, cancellationToken);
-
-    /// <inheritdoc />
-    public ValueTask UnwrapAsync(
-        WrappedKey wrappedKey,
-        KeyAccess access,
-        ReadOnlyMemory<byte> context,
-        IBufferWriter<byte> destination,
+        RemoteKeyWrapRequest request,
+        ReadOnlyMemory<byte> ciphertext,
+        IBufferWriter<byte> key,
         CancellationToken cancellationToken
     )
     {
-        ArgumentNullException.ThrowIfNull(access);
+        ArgumentNullException.ThrowIfNull(request);
+        ArgumentNullException.ThrowIfNull(key);
 
-        return UnwrapCoreAsync(wrappedKey, access, context, destination, cancellationToken);
-    }
-
-    private ValueTask UnwrapCoreAsync(
-        WrappedKey wrappedKey,
-        KeyAccess? access,
-        ReadOnlyMemory<byte> context,
-        IBufferWriter<byte> destination,
-        CancellationToken cancellationToken
-    )
-    {
         cancellationToken.ThrowIfCancellationRequested();
 
-        ArgumentNullException.ThrowIfNull(wrappedKey);
-        ArgumentNullException.ThrowIfNull(destination);
+        var keyId = request.KeyId;
+        ThrowIfRevoked(keyId);
+        ThrowIfNotReachable(keyId, request.Access);
 
-        ThrowIfRevoked(wrappedKey.KeyId);
-        ThrowIfNotReachable(wrappedKey.KeyId, access);
+        if (!Keys.TryGetValue(keyId, out var aesKey))
+            throw new CryptographicException($"The key '{keyId}' does not exist.");
 
-        if (!Keys.TryGetValue(wrappedKey.KeyId, out var aesKey))
-            throw new CryptographicException($"The key '{wrappedKey.KeyId}' does not exist.");
-
-        var buffer = new byte[WrappedKeyCiphertext.GetByteCount(wrappedKey.Ciphertext)];
-        WrappedKeyCiphertext.Decode(wrappedKey.Ciphertext, buffer);
+        var buffer = ciphertext.Span;
         if (buffer.Length < NonceSizeBytes + TagSizeBytes)
             throw new CryptographicException("The wrapped key is too short.");
 
-        var nonce = buffer.AsSpan(0, NonceSizeBytes);
-        var tag = buffer.AsSpan(NonceSizeBytes, TagSizeBytes);
-        var ciphertext = buffer.AsSpan(NonceSizeBytes + TagSizeBytes);
+        var nonce = buffer[..NonceSizeBytes];
+        var tag = buffer.Slice(NonceSizeBytes, TagSizeBytes);
+        var encrypted = buffer[(NonceSizeBytes + TagSizeBytes)..];
 
-        var span = destination.GetSpan(ciphertext.Length)[..ciphertext.Length];
+        var span = key.GetSpan(encrypted.Length)[..encrypted.Length];
         try
         {
             using var aes = new AesGcm(aesKey, TagSizeBytes);
-            aes.Decrypt(nonce, ciphertext, tag, span, context.Span);
+            aes.Decrypt(nonce, encrypted, tag, span, request.Context.Span);
         }
         catch
         {
@@ -253,7 +202,7 @@ public sealed class TestReferencedKeyWrapper : IReferencedKeyWrapper
             throw;
         }
 
-        destination.Advance(ciphertext.Length);
+        key.Advance(encrypted.Length);
         return ValueTask.CompletedTask;
     }
 
@@ -263,7 +212,7 @@ public sealed class TestReferencedKeyWrapper : IReferencedKeyWrapper
             throw new CryptographicException($"The key '{keyReference}' is revoked.");
     }
 
-    private void ThrowIfNotReachable(string keyReference, KeyAccess? access)
+    private void ThrowIfNotReachable(string keyReference, RemoteKeyAccess? access)
     {
         if (access is null)
         {
@@ -277,7 +226,7 @@ public sealed class TestReferencedKeyWrapper : IReferencedKeyWrapper
             return;
         }
 
-        SeenBindings.Enqueue(access.Binding);
+        SeenBindings.Enqueue(access.Binding ?? string.Empty);
 
         if (!Grants.ContainsKey((keyReference, access.Identity)))
         {

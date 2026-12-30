@@ -49,7 +49,7 @@ public class RemoteClientKeyEndToEndTests
         serviceCollection
             .AddHttpClient(OpenIdClientDefaults.HttpClientName)
             .ConfigurePrimaryHttpMessageHandler(() => factory.Server.CreateHandler());
-        serviceCollection.AddSingleton<IRemoteKeyProvider>(kms);
+        serviceCollection.AddSingleton<IRemoteKeyService>(kms);
         serviceCollection.AddSingleton<IRemoteKeyDescriptorSource>(kms);
         AddRing(serviceCollection, ClientKeyRing, clientKey);
         AddRing(serviceCollection, DPoPKeyRing, dpopKey);

@@ -35,7 +35,7 @@ public sealed class ClientKeyRingLoaderTests : BaseTests, IAsyncLifetime
     {
         ServiceCollection.AddLogging();
         ServiceCollection.AddSecretsLibrary().AddJoseLibrary();
-        ServiceCollection.AddSingleton<IRemoteKeyProvider>(RemoteKeyProvider);
+        ServiceCollection.AddSingleton<IRemoteKeyService>(RemoteKeyProvider);
         ServiceCollection.AddSingleton<IRemoteKeyDescriptorSource>(RemoteKeyProvider);
         ServiceCollection.AddSingleton<ClientKeyRings>();
         ServiceCollection.AddSingleton<ClientRemoteKeyReader>();
@@ -437,7 +437,7 @@ public sealed class ClientKeyRingLoaderTests : BaseTests, IAsyncLifetime
 
         var resolution = new RemoteKeyResolution
         {
-            Provider = RemoteKeyProvider,
+            Services = RemoteKeyProvider.CreateServices(),
             Algorithm = RemoteKeyProvider.Algorithms.Single(row => row.Algorithm == "ES256"),
         };
         var readKey = new DisposableSecretKey(new KeyMetadata { KeyId = "a-read" });

@@ -4,24 +4,6 @@ NCode.Identity.Secrets.KeyWrapping.IKeyWrapper.GetConfigurationFailures() -> Sys
 NCode.Identity.Secrets.KeyWrapping.IKeyWrapper.Name.get -> string!
 NCode.Identity.Secrets.KeyWrapping.IKeyWrapper.UnwrapAsync(NCode.Identity.Secrets.KeyWrapping.WrappedKey! wrappedKey, System.ReadOnlyMemory<byte> context, System.Buffers.IBufferWriter<byte>! destination, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
 NCode.Identity.Secrets.KeyWrapping.IKeyWrapper.WrapAsync(System.ReadOnlyMemory<byte> key, System.ReadOnlyMemory<byte> context, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<NCode.Identity.Secrets.KeyWrapping.WrappedKey!>
-NCode.Identity.Secrets.KeyWrapping.IReferencedKeyWrapper
-NCode.Identity.Secrets.KeyWrapping.IReferencedKeyWrapper.GetReferenceConfigurationFailures() -> System.Collections.Generic.IReadOnlyList<string!>!
-NCode.Identity.Secrets.KeyWrapping.IReferencedKeyWrapper.TryValidateAccessIdentity(string! accessIdentity, out string? failure) -> bool
-NCode.Identity.Secrets.KeyWrapping.IReferencedKeyWrapper.TryValidateKeyReference(string! keyReference, out string? failure) -> bool
-NCode.Identity.Secrets.KeyWrapping.IReferencedKeyWrapper.UnwrapAsync(NCode.Identity.Secrets.KeyWrapping.WrappedKey! wrappedKey, NCode.Identity.Secrets.KeyWrapping.KeyAccess! access, System.ReadOnlyMemory<byte> context, System.Buffers.IBufferWriter<byte>! destination, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
-NCode.Identity.Secrets.KeyWrapping.IReferencedKeyWrapper.WrapAsync(NCode.Identity.Secrets.KeyWrapping.ReferencedKey! referencedKey, System.ReadOnlyMemory<byte> key, System.ReadOnlyMemory<byte> context, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<NCode.Identity.Secrets.KeyWrapping.WrappedKey!>
-NCode.Identity.Secrets.KeyWrapping.KeyAccess
-NCode.Identity.Secrets.KeyWrapping.KeyAccess.Binding.get -> string!
-NCode.Identity.Secrets.KeyWrapping.KeyAccess.Binding.init -> void
-NCode.Identity.Secrets.KeyWrapping.KeyAccess.Identity.get -> string!
-NCode.Identity.Secrets.KeyWrapping.KeyAccess.Identity.init -> void
-NCode.Identity.Secrets.KeyWrapping.KeyAccess.KeyAccess(string! Identity, string! Binding) -> void
-NCode.Identity.Secrets.KeyWrapping.ReferencedKey
-NCode.Identity.Secrets.KeyWrapping.ReferencedKey.Access.get -> NCode.Identity.Secrets.KeyWrapping.KeyAccess?
-NCode.Identity.Secrets.KeyWrapping.ReferencedKey.Access.init -> void
-NCode.Identity.Secrets.KeyWrapping.ReferencedKey.KeyReference.get -> string!
-NCode.Identity.Secrets.KeyWrapping.ReferencedKey.KeyReference.init -> void
-NCode.Identity.Secrets.KeyWrapping.ReferencedKey.ReferencedKey(string! KeyReference, NCode.Identity.Secrets.KeyWrapping.KeyAccess? Access) -> void
 NCode.Identity.Secrets.KeyWrapping.WrappedKey
 NCode.Identity.Secrets.KeyWrapping.WrappedKey.Ciphertext.get -> string!
 NCode.Identity.Secrets.KeyWrapping.WrappedKey.Ciphertext.init -> void
@@ -36,10 +18,7 @@ static NCode.Identity.Secrets.KeyWrapping.WrappedKeyCiphertext.Decode<TWriter>(S
 static NCode.Identity.Secrets.KeyWrapping.WrappedKeyCiphertext.GetByteCount(System.ReadOnlySpan<char> ciphertext) -> int
 static NCode.Identity.Secrets.KeyWrapping.WrappedKeyCiphertext.Rent(System.ReadOnlySpan<char> ciphertext, out System.Memory<byte> decoded) -> System.Buffers.IMemoryOwner<byte>!
 NCode.Identity.Secrets.KeyWrapping.KeyWrapperNames
-const NCode.Identity.Secrets.KeyWrapping.KeyWrapperNames.AwsKms = "aws-kms" -> string!
-const NCode.Identity.Secrets.KeyWrapping.KeyWrapperNames.AzureKeyVault = "azure-key-vault" -> string!
 const NCode.Identity.Secrets.KeyWrapping.KeyWrapperNames.Ephemeral = "ephemeral" -> string!
-const NCode.Identity.Secrets.KeyWrapping.KeyWrapperNames.GoogleCloudKms = "google-cloud-kms" -> string!
 const NCode.Identity.Secrets.KeyWrapping.KeyWrapperNames.Local = "local" -> string!
 abstract NCode.Identity.Secrets.Verifiers.SecretVerifier.Metadata.get -> NCode.Secrets.Keys.KeyMetadata
 abstract NCode.Identity.Secrets.Verifiers.SecretVerifier.Scheme.get -> string!
@@ -68,10 +47,6 @@ NCode.Identity.Secrets.Verifiers.SecretVerificationResult.Unavailable = 2 -> NCo
 NCode.Identity.Secrets.Verifiers.ISecretVerificationGate
 NCode.Identity.Secrets.Verifiers.ISecretVerificationGate.Release() -> void
 NCode.Identity.Secrets.Verifiers.ISecretVerificationGate.TryEnterAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<bool>
-NCode.Identity.Secrets.KeyWrapping.KeyAccessClientCache<TClient>
-NCode.Identity.Secrets.KeyWrapping.KeyAccessClientCache<TClient>.Dispose() -> void
-NCode.Identity.Secrets.KeyWrapping.KeyAccessClientCache<TClient>.KeyAccessClientCache(System.TimeProvider! timeProvider, System.TimeSpan idleTimeout) -> void
-NCode.Identity.Secrets.KeyWrapping.KeyAccessClientCache<TClient>.UseAsync<TResult>(string! key, System.Func<System.Threading.CancellationToken, System.Threading.Tasks.ValueTask<TClient!>>! create, System.Func<TClient!, System.Threading.CancellationToken, System.Threading.Tasks.ValueTask<TResult>>! operation, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<TResult>
 NCode.Identity.Secrets.Options.KeyResidencyOptions
 NCode.Identity.Secrets.Options.KeyResidencyOptions.CloudRegions.get -> System.Collections.Generic.List<string!>!
 NCode.Identity.Secrets.Options.KeyResidencyOptions.CloudRegions.set -> void

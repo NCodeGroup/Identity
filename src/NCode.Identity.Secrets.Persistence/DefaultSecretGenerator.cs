@@ -22,7 +22,7 @@ namespace NCode.Identity.Secrets.Persistence;
 /// generation logic is delegated to the registered <see cref="ISecretKeyTypeDescriptor"/> for the requested key type. A
 /// shared secret that is only ever compared is stored as its one-way verifier, made by the registered
 /// <see cref="ISecretVerifierScheme"/> that <see cref="SharedSecretVerifierOptions"/> names for a generated secret or
-/// for a supplied one. A remote key is created by its registered <see cref="IRemoteKeyProvider"/> in one call that
+/// for a supplied one. A remote key is created by its registered <see cref="IRemoteKeyManager"/> in one call that
 /// returns its identifier, and its public half is then read in a second call; the provider keeps the private key in a
 /// key management service, and only the public half and a reference to the key are stored. A remote key whose public
 /// half cannot be read or does not match its row, and a remote key whose creation is followed by any other failure, is
@@ -185,7 +185,9 @@ internal class DefaultSecretGenerator(
             Deployment = deployment,
         };
 
-        var created = await resolution.Provider.CreateKeyAsync(creationRequest, cancellationToken);
+        var created = await resolution
+            .Services.GetRequired<IRemoteKeyManager>()
+            .CreateKeyAsync(creationRequest, cancellationToken);
 
         var binding = resolution.Bind(created.KeyId);
 
@@ -310,7 +312,7 @@ internal class DefaultSecretGenerator(
         if (key is not AsymmetricSecretKey asymmetricKey)
         {
             throw new RemoteKeyRefusedException(
-                $"The '{binding.Algorithm.SecretType}' key of the remote key provider '{binding.Provider.Name}' has no public half to store."
+                $"The '{binding.Algorithm.SecretType}' key of the remote key provider '{binding.Services.Name}' has no public half to store."
             );
         }
 

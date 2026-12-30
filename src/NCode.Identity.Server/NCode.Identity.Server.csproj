@@ -22,9 +22,6 @@
         <ProjectReference Include="..\NCode.Identity.OpenId.Management\NCode.Identity.OpenId.Management.csproj" />
         <ProjectReference Include="..\NCode.Identity.OpenId.Setup.Abstractions\NCode.Identity.OpenId.Setup.Abstractions.csproj" />
         <ProjectReference Include="..\NCode.Identity.RateLimiting\NCode.Identity.RateLimiting.csproj" />
-        <ProjectReference Include="..\NCode.Identity.Secrets.AwsKms\NCode.Identity.Secrets.AwsKms.csproj" />
-        <ProjectReference Include="..\NCode.Identity.Secrets.AzureKeyVault\NCode.Identity.Secrets.AzureKeyVault.csproj" />
-        <ProjectReference Include="..\NCode.Identity.Secrets.GoogleCloudKms\NCode.Identity.Secrets.GoogleCloudKms.csproj" />
         <ProjectReference Include="..\NCode.Identity.Secrets.Persistence\NCode.Identity.Secrets.Persistence.csproj" />
         <ProjectReference Include="..\NCode.Identity.Secrets.RemoteKeys\NCode.Identity.Secrets.RemoteKeys.csproj" />
         <PackageReference Include="NCode.Secrets" />

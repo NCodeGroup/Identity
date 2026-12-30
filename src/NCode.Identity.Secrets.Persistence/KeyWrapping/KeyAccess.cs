@@ -1,8 +1,6 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: Apache-2.0
 
-using JetBrains.Annotations;
-
 namespace NCode.Identity.Secrets.KeyWrapping;
 
 /// <summary>
@@ -14,5 +12,4 @@ namespace NCode.Identity.Secrets.KeyWrapping;
 /// <param name="Binding">A value that is unique to the owner the server acts for, which the trust of the identity can
 /// require, such as the AWS external ID.</param>
 // See ADR-1414.
-[PublicAPI]
-public sealed record KeyAccess(string Identity, string Binding);
+internal sealed record KeyAccess(string Identity, string Binding);

@@ -49,6 +49,7 @@ committed. The `SecretProtection` section selects it (environment variables use 
 | Setting                                           | Meaning                                                                                            |
 |---------------------------------------------------|----------------------------------------------------------------------------------------------------|
 | `SecretProtection:RootKeyProvider`                | Required: `local`, `aws-kms`, `azure-key-vault`, `google-cloud-kms`, `ephemeral` or another name   |
+| `SecretProtection:RootKeyId`                      | The root key of `aws-kms`, `azure-key-vault` or `google-cloud-kms`, in the form that service uses  |
 | `SecretProtection:RootKeyProviders:Local:KeyPath` | File with a base64url 32-byte key (the `local` provider)                                           |
 | `SecretProtection:RootKeyProviders:Local:Key`     | The same key inline: local development and tests only                                              |
 | `SecretProtection:Recovery:PublicKeyPath`         | Offline recovery RSA public key (PEM) that also wraps the keys                                     |
@@ -63,14 +64,13 @@ The setting is required: a host that leaves it unset stops when it starts, namin
 memory, so it suits only local development and tests, and a host without `LocalDevelopment:Enabled` refuses it
 ([ADR-1370](../../docs/decisions/1370-a-host-runs-the-deployment-posture-unless-configured-for-local-development-and-always-names-its-root-key-provider.md)).
 
-Further providers ship as packages that register themselves by name. The reference host registers the three below, and
-each stays inert until `SecretProtection:RootKeyProvider` selects it. `aws-kms` takes
-`SecretProtection:RootKeyProviders:AwsKms:KeyArn`, a key or alias ARN, and uses the AWS SDK's default credential chain.
-`azure-key-vault` takes `SecretProtection:RootKeyProviders:AzureKeyVault:KeyId`, the identifier of an RSA key of 3072
-bits or more in Key Vault or Managed HSM, with or without a version. It uses Azure.Identity's `DefaultAzureCredential`.
-`google-cloud-kms` takes `SecretProtection:RootKeyProviders:GoogleCloudKms:KeyName`, the resource name of a symmetric
-crypto key (`projects/<project>/locations/<location>/keyRings/<ring>/cryptoKeys/<key>`). It uses Google Application
-Default Credentials. None of them reads a credential from configuration. The
+The reference host also registers the key wrappers of three key management services, which NCode.Secrets provides, and
+each stays inert until `SecretProtection:RootKeyProvider` selects it. `SecretProtection:RootKeyId` names the key:
+`aws-kms` takes a key or alias ARN and uses the AWS SDK's default credential chain. `azure-key-vault` takes the
+identifier of an RSA key of 3072 bits or more in Key Vault or Managed HSM, with or without a version, and uses
+Azure.Identity's `DefaultAzureCredential`. `google-cloud-kms` takes the resource name of a symmetric crypto key
+(`projects/<project>/locations/<location>/keyRings/<ring>/cryptoKeys/<key>`) and uses Google Application Default
+Credentials. None of them reads a credential from configuration. The
 [Helm chart](../../charts/ncode-identity-host/README.md) wires these settings for a deployment.
 
 **Local development.** Nothing to do: on first run the AppHost writes one development root key to

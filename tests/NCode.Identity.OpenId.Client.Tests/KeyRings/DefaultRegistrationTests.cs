@@ -35,7 +35,7 @@ public sealed class DefaultRegistrationTests : BaseTests, IAsyncLifetime
     {
         ServiceCollection.AddLogging();
         ServiceCollection.AddSecretsLibrary().AddJoseLibrary();
-        ServiceCollection.AddSingleton<IRemoteKeyProvider>(RemoteKeyProvider);
+        ServiceCollection.AddSingleton<IRemoteKeyService>(RemoteKeyProvider);
         ServiceCollection.AddSingleton<IRemoteKeyDescriptorSource>(RemoteKeyProvider);
     }
 

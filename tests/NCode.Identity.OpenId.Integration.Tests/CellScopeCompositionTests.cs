@@ -4,8 +4,8 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
-using NCode.Identity.Secrets.AwsKms.Options;
 using NCode.Identity.Server;
+using NCode.Secrets.AwsKms.Options;
 using NCode.Secrets.GoogleCloudKms.Options;
 using Xunit;
 
@@ -13,7 +13,7 @@ namespace NCode.Identity.OpenId.Integration.Tests;
 
 /// <summary>
 /// Proves that the identity server's configuration registers the key management service adapters and scopes them to its
-/// cell, whichever host composes the server with them: a KMS adapter allows only the cell's cloud regions.
+/// cell, whichever host composes the server with them: a KMS remote key provider allows only the cell's cloud regions.
 /// </summary>
 // See ADR-1235.
 public class CellScopeCompositionTests
@@ -38,15 +38,19 @@ public class CellScopeCompositionTests
     #region AddConfiguration Tests
 
     [Fact]
-    public async Task AddConfiguration_LimitsTheAwsKmsKeyWrapperToTheCellsCloudRegions()
+    public async Task AddConfiguration_WhenTheAwsKmsRemoteKeyProviderIsConfigured_LimitsItToTheCellsCloudRegions()
     {
-        var configuration = CreateConfiguration();
+        var configuration = CreateConfiguration(
+            ("SecretProtection:RemoteKeyProviders:AwsKms:TagPrefix", "ncode-identity")
+        );
         var serviceCollection = new ServiceCollection();
         var identityServer = serviceCollection.AddIdentityServer();
         identityServer.AddConfiguration(configuration);
 
         await using var serviceProvider = serviceCollection.BuildServiceProvider();
-        var options = serviceProvider.GetRequiredService<IOptions<AwsKmsKeyWrapperOptions>>().Value;
+        var options = serviceProvider
+            .GetRequiredService<IOptions<AwsKmsRemoteKeyProviderOptions>>()
+            .Value;
 
         Assert.Equal(["eu-west-1"], options.AllowedRegions);
     }

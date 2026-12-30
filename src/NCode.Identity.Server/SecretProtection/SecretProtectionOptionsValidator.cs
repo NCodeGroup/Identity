@@ -4,6 +4,7 @@
 using Microsoft.Extensions.Options;
 using NCode.Identity.Secrets.KeyWrapping;
 using NCode.Identity.Secrets.Persistence.Options;
+using NCode.Secrets.RemoteKeys;
 
 namespace NCode.Identity.Server.SecretProtection;
 
@@ -33,8 +34,8 @@ internal sealed class SecretProtectionOptionsValidator : IValidateOptions<Secret
 
         return ValidateOptionsResult.Fail(
             $"{RootKeyProviderKey} is required, but {actual}. Name the root key provider that protects the stored "
-                + $"secrets, such as '{KeyWrapperNames.Local}', '{KeyWrapperNames.AwsKms}', "
-                + $"'{KeyWrapperNames.AzureKeyVault}' or '{KeyWrapperNames.GoogleCloudKms}'; local development and "
+                + $"secrets, such as '{KeyWrapperNames.Local}', '{RemoteKeyProviderNames.AwsKms}', "
+                + $"'{RemoteKeyProviderNames.AzureKeyVault}' or '{RemoteKeyProviderNames.GoogleCloudKms}'; local development and "
                 + $"tests may select '{KeyWrapperNames.Ephemeral}', whose root key is lost when the process stops."
         );
     }

@@ -38,7 +38,7 @@ public sealed class DirectoryRateLimitSurfaceTests : IDisposable
 
     #endregion
 
-    #region Name Tests
+    #region Name Property Tests
 
     [Fact]
     public void Name_Always_IsTheDirectorySurface()

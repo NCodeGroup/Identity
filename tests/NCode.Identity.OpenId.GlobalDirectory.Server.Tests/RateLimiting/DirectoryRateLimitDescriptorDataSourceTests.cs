@@ -38,7 +38,7 @@ public sealed class DirectoryRateLimitDescriptorDataSourceTests
 
     #endregion
 
-    #region Collection Tests
+    #region Collection Property Tests
 
     [Fact]
     public void Collection_Always_HoldsTheAddressAndTheClientLimitsOfTheDirectorySurface()
@@ -92,6 +92,17 @@ public sealed class DirectoryRateLimitDescriptorDataSourceTests
         var partition = DirectoryRateLimitDescriptorDataSource.SelectClient(CreateContext(caller));
 
         Assert.Equal("cell-a", partition);
+    }
+
+    [Fact]
+    public void SelectClient_WhenTheClientIdIsEmpty_ReturnsNull()
+    {
+        var claim = new Claim(DirectoryAuthenticationGate.ClientIdClaimType, string.Empty);
+        var caller = new ClaimsPrincipal(new ClaimsIdentity([claim], "DirectoryBearer"));
+
+        var partition = DirectoryRateLimitDescriptorDataSource.SelectClient(CreateContext(caller));
+
+        Assert.Null(partition);
     }
 
     [Fact]

@@ -8,7 +8,6 @@ using NCode.Identity.AspNetCore;
 using NCode.Identity.OpenId.Contexts;
 using NCode.Identity.OpenId.GlobalDirectory;
 using NCode.Identity.OpenId.Management.ControlPlane;
-using NCode.Identity.OpenId.Management.RateLimiting;
 using NCode.Identity.OpenId.Persistence.DataContracts;
 using NCode.Identity.OpenId.PrincipalResolution;
 using NCode.Identity.RateLimiting;
@@ -32,11 +31,7 @@ public sealed class ManagementCallerGateTests : IDisposable
 
     private Mock<IClientPrincipalResolver> MockClientPrincipalResolver { get; }
 
-    private Mock<IRequestRateLimiter> MockRateLimiter { get; }
-
-    private Mock<IHostRateLimitScopeProvider> MockHostScopes { get; }
-
-    private RateLimitScope Scope { get; }
+    private Mock<IRateLimitGate> MockRateLimitGate { get; }
 
     private DefaultHttpContext HttpContext { get; } = new();
 
@@ -49,9 +44,7 @@ public sealed class ManagementCallerGateTests : IDisposable
         MockTokenValidator = MockRepository.Create<IManagementTokenValidator>();
         MockControlPlaneAuthority = MockRepository.Create<IControlPlaneAuthority>();
         MockClientPrincipalResolver = MockRepository.Create<IClientPrincipalResolver>();
-        MockRateLimiter = MockRepository.Create<IRequestRateLimiter>();
-        MockHostScopes = MockRepository.Create<IHostRateLimitScopeProvider>();
-        Scope = MockRepository.Create<RateLimitScope>().Object;
+        MockRateLimitGate = MockRepository.Create<IRateLimitGate>();
 
         Gate = new ManagementCallerGate(
             MockContextFactory.Object,
@@ -59,29 +52,25 @@ public sealed class ManagementCallerGateTests : IDisposable
             MockTokenValidator.Object,
             MockControlPlaneAuthority.Object,
             MockClientPrincipalResolver.Object,
-            MockRateLimiter.Object,
-            MockHostScopes.Object
+            MockRateLimitGate.Object
         );
     }
 
-    private void SetupDecision(RateLimitDecision decision)
+    // The rate-limit gate judges the authenticated stage of the endpoint's surface with the caller as its subject, and
+    // answers null when it admits the caller.
+    private void SetupCallerLimit(ClaimsPrincipal caller, IResult? refusal)
     {
-        // An authenticated caller is judged in the api surface's host scope.
-        MockHostScopes
-            .Setup(x => x.GetScope(ManagementRateLimits.Surface))
-            .Returns(Scope)
-            .Verifiable();
-        MockRateLimiter
+        MockRateLimitGate
             .Setup(x =>
-                x.AcquireAsync(
+                x.JudgeAsync(
+                    HttpContext,
                     RateLimitStages.Authenticated,
-                    It.IsAny<RateLimitContext>(),
-                    Scope,
+                    caller,
                     It.IsAny<CancellationToken>()
                 )
             )
-            .ReturnsAsync(decision)
-            .Verifiable();
+            .ReturnsAsync(refusal)
+            .Verifiable(Times.Once);
     }
 
     private void SetupMaterialization()
@@ -114,7 +103,7 @@ public sealed class ManagementCallerGateTests : IDisposable
         var principal = new ClaimsPrincipal(new ClaimsIdentity("Bearer"));
         SetupMaterialization();
         SetupValidation(ManagementTokenValidation.Authenticated(principal));
-        SetupDecision(RateLimitDecision.Admitted);
+        SetupCallerLimit(principal, refusal: null);
 
         var result = await Gate.InvokeAsync(HttpContext, CancellationToken.None);
 
@@ -134,7 +123,7 @@ public sealed class ManagementCallerGateTests : IDisposable
         );
         SetupMaterialization();
         SetupValidation(ManagementTokenValidation.Authenticated(principal));
-        SetupDecision(RateLimitDecision.Admitted);
+        SetupCallerLimit(principal, refusal: null);
         MockControlPlaneAuthority
             .Setup(x =>
                 x.GetAsync(
@@ -172,7 +161,7 @@ public sealed class ManagementCallerGateTests : IDisposable
         );
         SetupMaterialization();
         SetupValidation(ManagementTokenValidation.Authenticated(principal));
-        SetupDecision(RateLimitDecision.Admitted);
+        SetupCallerLimit(principal, refusal: null);
         MockClientPrincipalResolver
             .Setup(x =>
                 x.GetActingClientOrDefaultAsync(
@@ -201,7 +190,7 @@ public sealed class ManagementCallerGateTests : IDisposable
         );
         SetupMaterialization();
         SetupValidation(ManagementTokenValidation.Authenticated(principal));
-        SetupDecision(RateLimitDecision.Admitted);
+        SetupCallerLimit(principal, refusal: null);
         MockControlPlaneAuthority
             .Setup(x =>
                 x.GetAsync(It.IsAny<ControlPlaneAuthorityRequest>(), It.IsAny<CancellationToken>())
@@ -226,7 +215,7 @@ public sealed class ManagementCallerGateTests : IDisposable
         );
         SetupMaterialization();
         SetupValidation(ManagementTokenValidation.Authenticated(principal));
-        SetupDecision(RateLimitDecision.Admitted);
+        SetupCallerLimit(principal, refusal: null);
         MockControlPlaneAuthority
             .Setup(x =>
                 x.GetAsync(It.IsAny<ControlPlaneAuthorityRequest>(), It.IsAny<CancellationToken>())
@@ -248,7 +237,7 @@ public sealed class ManagementCallerGateTests : IDisposable
         );
         SetupMaterialization();
         SetupValidation(ManagementTokenValidation.Authenticated(principal));
-        SetupDecision(RateLimitDecision.Admitted);
+        SetupCallerLimit(principal, refusal: null);
 
         var result = await Gate.InvokeAsync(HttpContext, CancellationToken.None);
 
@@ -263,7 +252,7 @@ public sealed class ManagementCallerGateTests : IDisposable
         var principal = new ClaimsPrincipal(new ClaimsIdentity("Bearer"));
         SetupMaterialization();
         SetupValidation(ManagementTokenValidation.Authenticated(principal));
-        SetupDecision(RateLimitDecision.Admitted);
+        SetupCallerLimit(principal, refusal: null);
 
         var result = await Gate.InvokeAsync(HttpContext, CancellationToken.None);
 
@@ -335,34 +324,7 @@ public sealed class ManagementCallerGateTests : IDisposable
     }
 
     [Fact]
-    public async Task InvokeAsync_WhenTheTokenAuthenticates_JudgesTheCallerInTheApiSurfacesHostScope()
-    {
-        var principal = new ClaimsPrincipal(new ClaimsIdentity("Bearer"));
-        SetupMaterialization();
-        SetupValidation(ManagementTokenValidation.Authenticated(principal));
-        SetupDecision(RateLimitDecision.Admitted);
-
-        var result = await Gate.InvokeAsync(HttpContext, CancellationToken.None);
-
-        Assert.Null(result);
-        MockRateLimiter.Verify(
-            x =>
-                x.AcquireAsync(
-                    RateLimitStages.Authenticated,
-                    It.Is<RateLimitContext>(context =>
-                        context.HttpContext == HttpContext
-                        && context.Surface == ManagementRateLimits.Surface
-                        && context.Subject == principal
-                    ),
-                    Scope,
-                    It.IsAny<CancellationToken>()
-                ),
-            Times.Once
-        );
-    }
-
-    [Fact]
-    public async Task InvokeAsync_WhenTheCallerIsOverItsRateLimit_AnswersTooManyRequestsWithoutAskingTheControlPlane()
+    public async Task InvokeAsync_WhenTheRateLimitGateRefusesTheCaller_AnswersItsRefusalWithoutAskingTheControlPlane()
     {
         // The strict control-plane mock has no setup, so asking it whether the caller is an acting client would throw.
         var principal = new ClaimsPrincipal(
@@ -373,14 +335,13 @@ public sealed class ManagementCallerGateTests : IDisposable
         );
         SetupMaterialization();
         SetupValidation(ManagementTokenValidation.Authenticated(principal));
-        SetupDecision(new RateLimitDecision(TimeSpan.FromSeconds(7)));
+        IResult refusal = TypedResults.StatusCode(StatusCodes.Status429TooManyRequests);
+        SetupCallerLimit(principal, refusal);
 
         var result = await Gate.InvokeAsync(HttpContext, CancellationToken.None);
 
-        var problem = Assert.IsType<ProblemHttpResult>(result);
-        Assert.Equal(StatusCodes.Status429TooManyRequests, problem.StatusCode);
-        Assert.Equal("7", HttpContext.Response.Headers.RetryAfter.ToString());
-        Assert.Equal("no-store", HttpContext.Response.Headers.CacheControl.ToString());
+        Assert.Same(refusal, result);
+        Assert.Null(HttpContext.Features.Get<IManagementCallerFeature>());
         Assert.Null(HttpContext.Features.Get<ManagementActorFeature>());
     }
 
@@ -392,12 +353,12 @@ public sealed class ManagementCallerGateTests : IDisposable
 
         await Gate.InvokeAsync(HttpContext, CancellationToken.None);
 
-        MockRateLimiter.Verify(
+        MockRateLimitGate.Verify(
             x =>
-                x.AcquireAsync(
+                x.JudgeAsync(
+                    It.IsAny<HttpContext>(),
                     It.IsAny<string>(),
-                    It.IsAny<RateLimitContext>(),
-                    It.IsAny<RateLimitScope>(),
+                    It.IsAny<object?>(),
                     It.IsAny<CancellationToken>()
                 ),
             Times.Never

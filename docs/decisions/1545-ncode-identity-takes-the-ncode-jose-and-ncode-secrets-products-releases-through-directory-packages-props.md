@@ -3,7 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-12-06
 - **Deciders:** NCode Group
-- **Refines:** [project-template ADR-0009](project-template/0009-new-dependency-versions-wait-a-cooldown.md)
+- **Supersedes:** [project-template ADR-0009](project-template/0009-new-dependency-versions-wait-a-cooldown.md), decision 1's cooldown and decision 3's dated exception, for the NCode.Jose and NCode.Secrets packages
 
 ## Context
 
@@ -44,7 +44,7 @@ of that product at that release in `Directory.Packages.props`.**
 
 - **A version range.** Rejected: a restore takes a release no plan reviewed.
 - **A pin per package.** Rejected: a product's packages reference each other at one release.
-- **One pin per product release (chosen with the exemption below).**
+- **One pin per product release (chosen).**
 - **Exempting the family's own products from the cooldown (chosen).** The family publishes both products and reviews
   each release before it ships.
 - **Waiting three days for every release.** Rejected: a plan that needs a new NCode.Jose API waits on the calendar, not
@@ -74,6 +74,5 @@ of that product at that release in `Directory.Packages.props`.**
 - [#1160](https://github.com/NCodeGroup/Identity/issues/1160) (takes NCode.Jose 1.2.0)
 - [#1145](https://github.com/NCodeGroup/Identity/issues/1145) (takes NCode.Jose 1.6.3 and NCode.Secrets 1.15.0)
 - [#1156](https://github.com/NCodeGroup/Identity/issues/1156) (takes NCode.Jose 1.25.0)
-- [#1309](https://github.com/NCodeGroup/Identity/issues/1309) (records the cooldown exception)
-- [project-template ADR-0009](project-template/0009-new-dependency-versions-wait-a-cooldown.md) — the cooldown and its
-  exception
+- [project-template ADR-0009](project-template/0009-new-dependency-versions-wait-a-cooldown.md) — the cooldown that the two
+  products are exempt from

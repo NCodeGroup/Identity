@@ -352,9 +352,9 @@ Rendering fails, before anything is applied, when:
   document the host serves;
 - `rateLimiting.limits` names a limit other than `api_address`, `api_principal` and `setup_attempts`, or sets one below
   1 or above 2,147,483,647;
-- `forwardedHeaders.knownNetworks` holds a value that is not a network in CIDR notation, such as `10.42.0.0/16`, or
-  `forwardedHeaders.knownProxies` one that is not an IP address; the host also refuses at start a network whose address
-  has bits set past its prefix length, such as `10.0.0.4/8`;
+- `forwardedHeaders.knownNetworks` holds a value that is not a network in CIDR notation, such as `10.42.0.0/16`, or a
+  network whose address has bits set past its prefix length, such as `10.0.0.4/8`, or `forwardedHeaders.knownProxies`
+  one that is not an IP address;
 - a value is unknown or has the wrong type.
 
 ## Migrations

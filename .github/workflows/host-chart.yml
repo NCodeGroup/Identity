@@ -356,14 +356,16 @@ jobs:
             echo "::error::The host must render a limit from a values file as an integer."
             exit 1
           fi
-          # A trusted network is in CIDR notation and a trusted proxy is an IP address.
+          # A trusted network is in CIDR notation with no bits set past its prefix, and a trusted proxy is an IP address.
           refuse --set 'forwardedHeaders.knownNetworks={10.42.0.0}'
+          refuse --set 'forwardedHeaders.knownNetworks={10.0.0.4/8}'
+          refuse --set 'forwardedHeaders.knownNetworks={fd00::1/8}'
           refuse --set 'forwardedHeaders.knownNetworks={10.42.0.0/33}'
           refuse --set 'forwardedHeaders.knownNetworks={ingress}'
           refuse --set 'forwardedHeaders.knownProxies={10.0.0.256}'
           refuse --set 'forwardedHeaders.knownProxies={10.0.0.0/8}'
           helm template release "$CHART" --values "$base" \
-            --set 'forwardedHeaders.knownNetworks={10.42.0.0/16,fd00::/8}' \
+            --set 'forwardedHeaders.knownNetworks={10.42.0.0/16,fd00::/8,192.168.1.128/25,fe80::/10}' \
             --set 'forwardedHeaders.knownProxies={10.0.0.4,::1}' > /dev/null
 
       - name: Migrate before the rollout unless disabled

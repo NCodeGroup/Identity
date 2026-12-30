@@ -154,6 +154,7 @@ The records are grouped by area; within an area they are in number order.
 | [1530](./1530-cells-on-aws-run-on-eks-from-the-published-chart-across-three-zones-with-spot-above-an-on-demand-floor.md) | Cells on AWS run on EKS from the published chart, across three zones, with spot above an on-demand floor | Accepted |
 | [1531](./1531-the-clusters-that-host-paid-cells-are-standard-lke-clusters-with-the-ha-control-plane-and-at-most-15-cells.md) | The clusters that host paid cells are standard LKE clusters with the HA control plane and at most 15 cells | Accepted |
 | [1557](./1557-the-hosted-platform-keeps-backups-for-at-most-14-days.md) | The hosted platform keeps backups for at most 14 days | Accepted |
+| [1559](./1559-the-pipeline-reaches-the-lab-clusters-api-through-an-oci-bastion-session.md) | The pipeline reaches the lab cluster's API through an OCI Bastion session | Accepted |
 
 ### Settings
 

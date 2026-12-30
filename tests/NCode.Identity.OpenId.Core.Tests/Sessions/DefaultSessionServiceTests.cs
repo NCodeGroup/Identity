@@ -8,7 +8,9 @@ using Microsoft.Extensions.Time.Testing;
 using Moq;
 using NCode.Buffers;
 using NCode.Identity.Cryptography;
+using NCode.Identity.Dispatch;
 using NCode.Identity.OpenId.Authentication.Auditing;
+using NCode.Identity.OpenId.Authentication.Clients;
 using NCode.Identity.OpenId.Authentication.Persistence;
 using NCode.Identity.OpenId.Authentication.Sessions;
 using NCode.Identity.OpenId.Contexts;
@@ -39,6 +41,8 @@ public class DefaultSessionServiceTests : BaseTests
     private Mock<IStoreManagerFactory> MockStoreManagerFactory { get; }
     private Mock<ISessionEvictionPolicy> MockEvictionPolicy { get; }
     private Mock<IAuditEventRecorder> MockAuditEventRecorder { get; }
+    private Mock<IOpenIdClientResolver> MockClientResolver { get; }
+    private Mock<IBackChannelLogoutNotifier> MockBackChannelLogoutNotifier { get; }
     private DefaultSessionService Service { get; }
 
     public DefaultSessionServiceTests()
@@ -48,6 +52,8 @@ public class DefaultSessionServiceTests : BaseTests
         MockStoreManagerFactory = CreateStrictMock<IStoreManagerFactory>();
         MockEvictionPolicy = CreateStrictMock<ISessionEvictionPolicy>();
         MockAuditEventRecorder = CreateStrictMock<IAuditEventRecorder>();
+        MockClientResolver = CreateLooseMock<IOpenIdClientResolver>();
+        MockBackChannelLogoutNotifier = CreateLooseMock<IBackChannelLogoutNotifier>();
         Service = new DefaultSessionService(
             TimeProvider,
             MockCryptoService.Object,
@@ -56,6 +62,8 @@ public class DefaultSessionServiceTests : BaseTests
             MockStoreManagerFactory.Object,
             MockEvictionPolicy.Object,
             MockAuditEventRecorder.Object,
+            MockClientResolver.Object,
+            MockBackChannelLogoutNotifier.Object,
             NullLogger<DefaultSessionService>.Instance
         );
     }
@@ -602,6 +610,13 @@ public class DefaultSessionServiceTests : BaseTests
                     mockContext.Object,
                     grantId,
                     UtcNow,
+                    It.IsAny<
+                        Func<
+                            PersistedGrant<SessionGrant>,
+                            CancellationToken,
+                            ValueTask<IReadOnlyList<IDispatchJob>>
+                        >
+                    >(),
                     It.IsAny<CancellationToken>()
                 )
             )
@@ -623,6 +638,13 @@ public class DefaultSessionServiceTests : BaseTests
                     mockContext.Object,
                     grantId,
                     UtcNow,
+                    It.IsAny<
+                        Func<
+                            PersistedGrant<SessionGrant>,
+                            CancellationToken,
+                            ValueTask<IReadOnlyList<IDispatchJob>>
+                        >
+                    >(),
                     It.IsAny<CancellationToken>()
                 )
             )
@@ -1282,6 +1304,13 @@ public class DefaultSessionServiceTests : BaseTests
                     mockContext.Object,
                     It.Is<PersistedGrantId>(id => id.HashedKey == sessionId),
                     UtcNow,
+                    It.IsAny<
+                        Func<
+                            PersistedGrant<SessionGrant>,
+                            CancellationToken,
+                            ValueTask<IReadOnlyList<IDispatchJob>>
+                        >
+                    >(),
                     It.IsAny<CancellationToken>()
                 )
             )
@@ -1302,6 +1331,13 @@ public class DefaultSessionServiceTests : BaseTests
                     mockContext.Object,
                     It.Is<PersistedGrantId>(id => id.HashedKey == sessionId),
                     UtcNow,
+                    It.IsAny<
+                        Func<
+                            PersistedGrant<SessionGrant>,
+                            CancellationToken,
+                            ValueTask<IReadOnlyList<IDispatchJob>>
+                        >
+                    >(),
                     It.IsAny<CancellationToken>()
                 )
             )
@@ -1318,6 +1354,7 @@ public class DefaultSessionServiceTests : BaseTests
                         f.SubjectId == SubjectId && f.SessionId == null && !f.WithoutSession
                     ),
                     UtcNow,
+                    It.IsAny<IReadOnlyList<IDispatchJob>>(),
                     It.IsAny<CancellationToken>()
                 )
             )
@@ -2021,6 +2058,165 @@ public class DefaultSessionServiceTests : BaseTests
                 CancellationToken.None
             )
         );
+    }
+
+    #endregion
+
+    #region Back-channel logout Tests
+
+    private sealed record TestJob(string ClientId) : IDispatchJob;
+
+    private void SetupNotifiedClients(
+        Mock<OpenIdContext> mockContext,
+        string? sessionId,
+        params string[] clientIds
+    )
+    {
+        foreach (var clientId in clientIds)
+        {
+            var client = CreateStrictMock<OpenIdClient>().Object;
+            var job = new TestJob(clientId);
+
+            MockClientResolver
+                .Setup(x =>
+                    x.ResolveClientOrDefaultAsync(
+                        mockContext.Object,
+                        clientId,
+                        It.IsAny<CancellationToken>()
+                    )
+                )
+                .ReturnsAsync(client);
+
+            MockBackChannelLogoutNotifier
+                .Setup(x =>
+                    x.CreateJobAsync(
+                        mockContext.Object,
+                        client,
+                        SubjectId,
+                        sessionId,
+                        It.IsAny<CancellationToken>()
+                    )
+                )
+                .ReturnsAsync(job);
+        }
+    }
+
+    [Fact]
+    public async Task RevokeAsync_WhenThisCallClaimsTheSession_HasTheClaimDispatchALogoutJobForEachNotifiedClient()
+    {
+        var mockContext = CreateContextWithMediator(out var mockMediator);
+        var grantId = SetupGrantId();
+        SetupNotifiedClients(mockContext, SessionId, "c1", "c3");
+
+        var claimed = CreateClaimedSession(SessionId, "c1", "c2", "c3");
+        IReadOnlyList<IDispatchJob>? jobs = null;
+        MockPersistedGrantService
+            .Setup(x =>
+                x.RevokeSessionOnceAsync<SessionGrant>(
+                    mockContext.Object,
+                    grantId,
+                    UtcNow,
+                    It.IsAny<
+                        Func<
+                            PersistedGrant<SessionGrant>,
+                            CancellationToken,
+                            ValueTask<IReadOnlyList<IDispatchJob>>
+                        >
+                    >(),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .Returns(
+                async (
+                    OpenIdContext _,
+                    PersistedGrantId _,
+                    DateTimeOffset _,
+                    Func<
+                        PersistedGrant<SessionGrant>,
+                        CancellationToken,
+                        ValueTask<IReadOnlyList<IDispatchJob>>
+                    > createJobsAsync,
+                    CancellationToken token
+                ) =>
+                {
+                    jobs = await createJobsAsync(claimed, token);
+                    return (PersistedGrant<SessionGrant>?)claimed;
+                }
+            )
+            .Verifiable();
+
+        mockMediator
+            .Setup(x =>
+                x.SendAsync(It.IsAny<OnSessionTerminatedCommand>(), It.IsAny<CancellationToken>())
+            )
+            .Returns(ValueTask.CompletedTask)
+            .Verifiable();
+
+        var result = await Service.RevokeAsync(
+            mockContext.Object,
+            SessionId,
+            SessionTerminationReasons.AdministrativeRevocation,
+            CancellationToken.None
+        );
+
+        Assert.True(result);
+        Assert.Equal<IDispatchJob>([new TestJob("c1"), new TestJob("c3")], jobs ?? []);
+    }
+
+    [Fact]
+    public async Task RevokeAllAsync_HasTheSubjectRevocationDispatchTheSubjectWideLogoutJobs()
+    {
+        var mockContext = CreateContext();
+        var mockMediator = CreateStrictMock<IMediator>();
+        mockContext.SetupGet(x => x.Mediator).Returns(mockMediator.Object).Verifiable();
+        SetupSessionIdEnumeration(
+            CreateEnvelope("s1", UtcNow.AddMinutes(-10), clientIds: ["c1", "c2"])
+        );
+        SetupSessionGrantIds();
+        SetupSessionClaim(mockContext, "s1", "c1", "c2");
+        SetupNotifiedClients(mockContext, sessionId: null, "c1", "c2");
+
+        IReadOnlyList<IDispatchJob>? dispatched = null;
+        MockPersistedGrantService
+            .Setup(x =>
+                x.RevokeWhereAsync(
+                    It.IsAny<OpenIdContext>(),
+                    It.Is<GrantFilter>(f =>
+                        f.SubjectId == SubjectId && f.SessionId == null && !f.WithoutSession
+                    ),
+                    UtcNow,
+                    It.IsAny<IReadOnlyList<IDispatchJob>>(),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .Callback(
+                (
+                    OpenIdContext _,
+                    GrantFilter _,
+                    DateTimeOffset _,
+                    IReadOnlyList<IDispatchJob> jobs,
+                    CancellationToken _
+                ) => dispatched = jobs
+            )
+            .ReturnsAsync(0L)
+            .Verifiable();
+
+        mockMediator
+            .Setup(x =>
+                x.SendAsync(It.IsAny<OnSessionTerminatedCommand>(), It.IsAny<CancellationToken>())
+            )
+            .Returns(ValueTask.CompletedTask)
+            .Verifiable();
+
+        var result = await Service.RevokeAllAsync(
+            mockContext.Object,
+            SubjectId,
+            SessionTerminationReasons.GlobalSignOut,
+            CancellationToken.None
+        );
+
+        Assert.Equal(1, result);
+        Assert.Equal<IDispatchJob>([new TestJob("c1"), new TestJob("c2")], dispatched ?? []);
     }
 
     #endregion

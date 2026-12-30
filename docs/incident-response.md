@@ -26,7 +26,7 @@ GitHub issue instead of paging. The schedule and escalation chain are configured
 
 1. Declare the incident in Grafana IRM and name the incident commander: the person on call until they hand over.
 2. Scope it: which cells (`cell.name`), which tenants, since when.
-3. Check the vendors' status pages: Akamai, AWS (`us-east-1`, `us-west-2`), Cloudflare, Grafana Cloud.
+3. Check the vendors' status pages: Akamai, AWS (`us-east-2`, `us-west-2`), Cloudflare, Grafana Cloud.
 4. Check what changed: Flux's last reconciliations and the last release in `identity-platform`.
 5. Set the severity.
 

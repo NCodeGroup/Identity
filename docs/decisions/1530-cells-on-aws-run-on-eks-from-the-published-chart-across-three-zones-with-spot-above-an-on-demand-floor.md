@@ -17,8 +17,15 @@ decision 6), and the shape of a cell there is open ([#914](https://github.com/NC
   ([ADR-1514](1514-a-tenant-moves-between-cells-of-one-region-through-an-encrypted-export-and-import.md)) or PostgreSQL
   logical replication.
 - **The shapes differ in cost and in what they ask the platform to operate.** The hosting analysis compares them at the
-  entry size ([§11](../hosting-analysis.md#11-growth-path-aws)): EKS on demand costs about $200–250 a month, EKS with
-  spot above an on-demand floor about $185–235 and ECS on Fargate about $150–200, all across three zones.
+  entry size ([§11](../hosting-analysis.md#11-growth-path-aws)): EKS on demand costs about $225–250 a month, EKS with
+  spot above an on-demand floor about $205–235 and ECS on Fargate about $160–200, all across three zones.
+- **AWS's regions have different records.** Of the 18
+  [post-event summaries](https://aws.amazon.com/premiumsupport/technology/pes/) AWS has published since 2011, 11 are
+  about `us-east-1` and none is about another US region ([§11](../hosting-analysis.md#which-aws-region)). The rates of
+  the services a cell runs on are the same in `us-east-1` and `us-east-2`.
+- **The platform's backups and state are in `us-west-2`**
+  ([ADR-1132](1132-platform-infrastructure-code-is-public-on-github-and-its-state-and-backups-live-in-aws.md)), so a
+  cell there would share a region with its own backups.
 - **The ingress passes TLS through an L4 load balancer to Traefik**, so mutual TLS reaches the proxy
   ([ADR-1506](1506-the-ingress-controller-holds-a-client-certificate-the-pods-can-require-and-never-read-as-an-end-clients.md),
   [ADR-1507](1507-the-host-chart-routes-to-its-https-only-pods-through-gateway-api-a-traefik-ingress-or-the-operators-own-ingress.md)).
@@ -28,7 +35,7 @@ decision 6), and the shape of a cell there is open ([#914](https://github.com/NC
 
 ## Decision
 
-**A cell on AWS runs the published chart on EKS in `us-east-1`, across three availability zones, with an on-demand floor
+**A cell on AWS runs the published chart on EKS in `us-east-2`, across three availability zones, with an on-demand floor
 that carries its committed load and spot capacity for headroom.**
 
 1. **Which cells and when.** A dedicated cell or dedicated cluster is placed on AWS from its creation when its customer
@@ -50,9 +57,14 @@ that carries its committed load and spot capacity for headroom.**
 5. **Keys and secrets.** KMS in the cell's region through EKS Pod Identity. Secrets reach the cluster through
    [ADR-1526](1526-the-platforms-cluster-secrets-reach-each-cluster-from-aws-parameter-store-through-external-secrets-operator.md)'s
    mechanism.
-6. **Commitments.** A Compute Savings Plan on the on-demand floor and a Database Savings Plan on RDS and ElastiCache,
-   each sized below the lowest month after two months of steady usage, for one year with no upfront payment.
-7. **Region.** `us-east-1`, in the metro of `us-iad`, so a cell that moves keeps its customers' latency.
+6. **Commitments.** A Compute Savings Plan on the on-demand floor, and an RDS Reserved Instance on the database while it
+   is a burstable db.t4g class, which Database Savings Plans don't cover. From generation 7 on, the database takes
+   whichever of the two fits: the Reserved Instance, which is cheaper, when its family is settled, or the Database
+   Savings Plan when it is not. Each is sized below the lowest month after two months of steady usage, for one year with
+   no upfront payment.
+7. **Region.** `us-east-2` (Ohio), chosen for its record of incidents over nearness to customers' backends. A dedicated
+   cell or dedicated cluster goes in another AWS region when its customer asks for one. A cell's KMS keys, secrets and
+   mail are in the cell's own AWS region.
 
 ## Options considered
 
@@ -65,14 +77,20 @@ that carries its committed load and spot capacity for headroom.**
 - **Aurora Serverless v2.** Rejected at this size: it costs more than RDS Multi-AZ, and its cold resume delays a first
   sign-in.
 - **Lambda.** Rejected: the host is a long-lived process with background services and in-memory caches.
-- **Chosen:** EKS from the published chart, with spot above an on-demand floor.
+- **`us-east-1`.** The nearest region to `us-iad` and to most SaaS backends, about 1–2 ms away. Rejected: it has the
+  most incidents of any AWS region, and a sign-in or token request tolerates the 10–15 ms to Ohio.
+- **`us-west-2`.** Rejected: it holds the platform's backups and state, and it is farther from the eastern US.
+- **Chosen:** EKS from the published chart in `us-east-2`, with spot above an on-demand floor.
 
 ## Consequences
 
 - The cell module of the fleet has an AWS stack (`stacks/aws`) beside Akamai's
   ([#845](https://github.com/NCodeGroup/Identity/issues/845)).
 - The chart and the images run unchanged on AWS, so a cell moves between Akamai and AWS by moving its database.
-- An AWS cell costs about $185–235 a month at the entry size, less with the commitments.
+- An AWS cell costs about $205–235 a month at the entry size, and about $185–215 with the commitments.
+- A cell that moves from `us-iad` to `us-east-2` adds about 10–15 ms _(measure)_ for backends in Northern Virginia.
+- IAM's control plane runs in `us-east-1` whatever region a cell is in, so an outage there can block changes to roles
+  while running cells keep serving. A runbook for a cell's recovery uses roles that already exist.
 - A cell on AWS supports an SLA above 99.9%, because it runs across three availability zones.
 - The on-demand floor sets the cost that does not fall with load, and the spot pool sets the interruptions a cell
   absorbs: the replica count, the topology spread, the pod disruption budgets and the pre-stop wait keep a reclaimed
@@ -82,6 +100,8 @@ that carries its committed load and spot capacity for headroom.**
 
 - [Hosting analysis §11](../hosting-analysis.md#11-growth-path-aws): the shapes compared at the entry size and the
   growth path.
+- [ADR-1132](1132-platform-infrastructure-code-is-public-on-github-and-its-state-and-backups-live-in-aws.md): the region
+  of the platform's state and backups.
 - [ADR-1133](1133-the-hosted-platform-runs-only-the-published-artifacts-it-offers-self-hosters.md): the published
   artifacts.
 - [ADR-1235](1235-stored-secrets-and-grant-payloads-are-protected-by-a-key-hierarchy-under-an-external-root-key.md): the

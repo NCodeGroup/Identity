@@ -50,7 +50,7 @@ This cover page incorporates the Common Paper
 | --- | --- | --- |
 | Akamai Technologies | Compute and load balancing | Washington, DC |
 | Aiven | Managed PostgreSQL for Akamai | Washington, DC |
-| Amazon Web Services | Key management, backups, secrets and transactional mail | `us-east-1` and `us-west-2` |
+| Amazon Web Services | Key management, backups, secrets and transactional mail | `us-east-2` and `us-west-2` |
 | Cloudflare | DNS | Global |
 | Grafana Labs | Telemetry | United States |
 

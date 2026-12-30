@@ -27,9 +27,10 @@ a sending provider. Forces:
 Amazon SES transport acting as the cell's IAM role, from `mail.ncodeid.net`, with Easy DKIM and a custom MAIL FROM
 domain under DMARC `p=reject`.**
 
-1. **Region.** Production cells send through `us-east-1`, the AWS region in the metro of `us-iad`; a cell in another
-   region sends through an SES region in it. The lab sends through `us-west-2` in the SES sandbox, which delivers only
-   to verified addresses.
+1. **Region.** Production cells send through `us-east-2`, the AWS region that cells on AWS run in
+   ([ADR-1530](1530-cells-on-aws-run-on-eks-from-the-published-chart-across-three-zones-with-spot-above-an-on-demand-floor.md)
+   decision 7); a cell in another region sends through an SES region in it. The lab sends through `us-west-2` in the SES
+   sandbox, which delivers only to verified addresses.
 2. **Identity.** The domain identity is `mail.ncodeid.net` with Easy DKIM's three CNAME records, the MAIL FROM domain is
    `bounce.mail.ncodeid.net` with its MX record and SPF `v=spf1 include:amazonses.com -all` so that SPF aligns as well
    as DKIM, and the DMARC policy stays `p=reject`. The platform's OpenTofu writes the records in the `ncodeid.net` zone
@@ -57,7 +58,7 @@ domain under DMARC `p=reject`.**
 
 - Mail costs about $0.10 per 1,000 emails.
 - The subprocessors stay Akamai with Aiven, Cloudflare, Grafana Labs and AWS.
-- SES's production access is requested for `us-east-1` before the first customer.
+- SES's production access is requested for `us-east-2` before the first customer.
 - The mail records belong to the `ncodeid.net` zone's OpenTofu.
 - The host sends through its Amazon SES transport
   ([ADR-1532](1532-outbound-mail-is-a-port-that-composes-each-queued-message-at-delivery-for-a-replaceable-transport-with-smtp-and-amazon-ses-adapters.md)),
@@ -73,6 +74,8 @@ domain under DMARC `p=reject`.**
   the subprocessors.
 - [ADR-1526](1526-the-platforms-cluster-secrets-reach-each-cluster-from-aws-parameter-store-through-external-secrets-operator.md):
   the web identity federation that gives a cell's pods an AWS role.
+- [ADR-1530](1530-cells-on-aws-run-on-eks-from-the-published-chart-across-three-zones-with-spot-above-an-on-demand-floor.md):
+  the AWS region of the platform's cells.
 - [ADR-1532](1532-outbound-mail-is-a-port-that-composes-each-queued-message-at-delivery-for-a-replaceable-transport-with-smtp-and-amazon-ses-adapters.md):
   the mail port and its SMTP and Amazon SES adapters.
 - Issues [#177](https://github.com/NCodeGroup/Identity/issues/177),

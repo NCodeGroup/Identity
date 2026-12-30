@@ -17,6 +17,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using NCode.Buffers;
 using NCode.Identity.AspNetCore;
+using NCode.Identity.Dispatch;
 using NCode.Identity.OpenId.Accounts.DataContracts;
 using NCode.Identity.OpenId.Accounts.Stores;
 using NCode.Identity.OpenId.Authentication.ClientCertificates;
@@ -37,6 +38,7 @@ using NCode.Identity.Secrets.Persistence.Options;
 using NCode.Identity.Secrets.Persistence.Protection;
 using NCode.Identity.Server.DevelopmentEnvironment;
 using NCode.Jose.Json;
+using NCode.Registration;
 
 namespace NCode.Identity.OpenId.Integration.Tests.Infrastructure;
 
@@ -1612,12 +1614,17 @@ public class HostApplicationFactory : WebApplicationFactory<HostApiMarker>
                     ["OpenId:TenantResolution:StaticSingle:Issuer"] = TestServerIssuer,
                     ["SecretProtection:RootKeyProvider"] = "local",
                     ["SecretProtection:RootKeyProviders:Local:Key"] = RootKey,
+                    ["Dispatch:Drain:Enabled"] = "false",
                 }
             )
         );
 
         builder.ConfigureTestServices(serviceCollection =>
         {
+            // The in-memory database runs no claim statement, so the hermetic host dispatches in process.
+            serviceCollection.RemoveAll<IJobDispatcher>();
+            serviceCollection.GetBuilder<DispatchLibrary>().AddInProcessJobDispatcher();
+
             // Replace the host's shared in-memory database with a per-factory isolated one.
             serviceCollection.RemoveAll<DbContextOptions<OpenIdDbContext>>();
             serviceCollection.RemoveAll<IDbContextFactory<OpenIdDbContext>>();

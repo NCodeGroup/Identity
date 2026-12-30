@@ -14,6 +14,7 @@ using NCode.Identity.OpenId.Host;
 using NCode.Identity.OpenId.Persistence.EntityFramework;
 using NCode.Identity.OpenId.Persistence.EntityFramework.Accounts;
 using NCode.Identity.OpenId.Persistence.EntityFramework.Core;
+using NCode.Identity.OpenId.Persistence.EntityFramework.Dispatch;
 using NCode.Identity.OpenId.Setup;
 using NCode.Identity.Registration.AspNetCore;
 using NCode.Identity.Secrets.RemoteKeys;
@@ -145,6 +146,9 @@ var entityFrameworkPersistence =
 // persistence framework's builder as its receiver, and returns the compile-time proof the account capabilities require
 // (ADR-1069).
 var localAccountStore = entityFrameworkPersistence.AddLocalAccountEntityFramework();
+
+// The DispatchJobs table holds the outbox dispatcher's jobs in the cell's database (ADR-1558).
+entityFrameworkPersistence.AddDispatchEntityFramework();
 
 // The local-account store hashes and verifies passwords with the IPasswordHasher the host registers.
 serviceCollection.AddDefaultPasswordHasher();

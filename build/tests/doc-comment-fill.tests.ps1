@@ -327,15 +327,26 @@ try {
     $repository = New-Repository 'exit-problem' @{ 'src/A/Widget.cs' = New-CSharp }
     Write-FixtureFile (Join-Path $repository 'src/A/Widget.cs') $underFilledCSharp
     $output = @(& pwsh -NoProfile -NonInteractive -File $checker -Root $repository -Base 'HEAD' 2>&1)
-    if ($LASTEXITCODE -ne 0) {
-        throw "Test 'a listed problem exits 0' expected exit code 0, got $LASTEXITCODE."
+    if ($LASTEXITCODE -ne 1) {
+        throw "Test 'a listed problem exits 1' expected exit code 1, got $LASTEXITCODE."
     }
     $expected = "src/A/Widget.cs(4): $underFilled"
     if ($output.Count -ne 1 -or -not "$($output[0])".Contains($expected, [StringComparison]::Ordinal)) {
-        throw "Test 'a listed problem exits 0' expected one line with '$expected', got: $($output -join ' | ')"
+        throw "Test 'a listed problem exits 1' expected one line with '$expected', got: $($output -join ' | ')"
     }
     $testCount++
-    Write-Host 'PASS: a listed problem is printed and the run exits 0'
+    Write-Host 'PASS: a listed problem is printed and the run exits 1'
+
+    # The caller's own process, as a plan's Done-when runs it: the problem is output and $LASTEXITCODE is 1.
+    $output = @(& $checker -Root $repository -Base 'HEAD')
+    if ($LASTEXITCODE -ne 1) {
+        throw "Test 'a listed problem sets LASTEXITCODE to 1' expected 1, got $LASTEXITCODE."
+    }
+    if ($output.Count -ne 1 -or -not "$($output[0])".Contains($expected, [StringComparison]::Ordinal)) {
+        throw "Test 'a listed problem sets LASTEXITCODE to 1' expected one line, got: $($output -join ' | ')"
+    }
+    $testCount++
+    Write-Host 'PASS: a listed problem in the caller''s process is output and sets LASTEXITCODE to 1'
 
     $repository = New-Repository 'exit-clean' @{ 'src/A/Widget.cs' = New-CSharp }
     Write-FixtureFile (Join-Path $repository 'src/A/Widget.cs') (New-CSharp @(

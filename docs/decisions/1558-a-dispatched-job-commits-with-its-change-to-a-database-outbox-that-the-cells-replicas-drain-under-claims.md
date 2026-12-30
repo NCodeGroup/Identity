@@ -221,7 +221,5 @@ dispatcher, and PostgreSQL is its reference store.
   the hosts' composition of NCode.Coordination and its needs.
 - [ADR-1235](1235-stored-secrets-and-grant-payloads-are-protected-by-a-key-hierarchy-under-an-external-root-key.md): the
   key hierarchy that protects every stored secret.
-- [ADR-1534](1534-a-tenants-audit-records-stream-to-its-endpoints-read-forward-from-the-audit-store-and-signed-as-standard-webhooks.md):
-  audit streams, which claim their work under leases in the database.
 - [Transactional outbox pattern](https://microservices.io/patterns/data/transactional-outbox.html);
   [PostgreSQL `SELECT … FOR UPDATE SKIP LOCKED`](https://www.postgresql.org/docs/current/sql-select.html#SQL-FOR-UPDATE-SHARE).

@@ -15,10 +15,7 @@ expired tenant move offers every hour, registers the `directory` rate-limit surf
 that cell's root tenant and is validated when the host starts. `endpoints.MapDirectory()` maps the API.
 
 ```csharp
-var rateLimiting = builder.Services.AddRateLimitingServices();
-builder.Services.AddStrictOptions<RateLimitingOptions>(
-    builder.Configuration.GetSection(RateLimitingOptions.SectionName)
-);
+var rateLimiting = builder.Services.AddRateLimitingServices(builder.Configuration);
 builder
     .Services.AddSecretsLibrary()
     .AddJoseLibrary()
@@ -29,8 +26,8 @@ builder
 
 The host registers the `IDbContextFactory<DirectoryDbContext>`, the JWT library, NCode.Jose's `IReplayCache` over
 coordination records, an `IPublicJwksReader` and the coordination counters the rate limits count in
-(`AddIdentityCoordination`), binds the `RateLimiting` section that sets the limits, and lists its host names in
-`AllowedHosts`.
+(`AddIdentityCoordination`), binds the `RateLimiting` section that sets the limits through
+`AddRateLimitingServices(configuration)`, and lists its host names in `AllowedHosts`.
 
 ## Rate Limits
 

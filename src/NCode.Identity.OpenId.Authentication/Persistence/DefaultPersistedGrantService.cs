@@ -38,8 +38,15 @@ internal class DefaultPersistedGrantService(
     private IGrantPayloadProtector PayloadProtector { get; } = payloadProtector;
     private IJobDispatcher JobDispatcher { get; } = jobDispatcher;
 
-    // Dispatches the jobs that follow a change in the unit of work that writes it, before its save, so they commit with
-    // the change or not at all. See ADR-1558.
+    /// <summary>
+    /// Dispatches the jobs that follow a change in the unit of work that writes it, before its save, so they commit
+    /// with the change or not at all.
+    /// </summary>
+    /// <param name="unitOfWork">The unit of work that writes the change.</param>
+    /// <param name="jobs">The jobs that follow the change, or <c>null</c> for none.</param>
+    /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous
+    /// operation.</param>
+    // See ADR-1558.
     private async ValueTask EnlistAsync(
         IStoreManager unitOfWork,
         IReadOnlyList<IDispatchJob>? jobs,
@@ -450,6 +457,12 @@ internal class DefaultPersistedGrantService(
                 };
             }
 
+            // The jobs are created before the revocation is staged, so a signing or key service call never sits between
+            // the staged writes and their save.
+            IReadOnlyList<IDispatchJob> jobs = [];
+            if (revoked is { } claimed)
+                jobs = await createJobsAsync(claimed, cancellationToken);
+
             try
             {
                 await store.UpdateAsync(envelope, cancellationToken);
@@ -462,11 +475,7 @@ internal class DefaultPersistedGrantService(
                     await store.RevokeWhereAsync(grantFilter, revokedWhen, cancellationToken);
                 }
 
-                if (revoked is { } claimed)
-                {
-                    var jobs = await createJobsAsync(claimed, cancellationToken);
-                    await EnlistAsync(storeManager, jobs, cancellationToken);
-                }
+                await EnlistAsync(storeManager, jobs, cancellationToken);
 
                 await storeManager.SaveChangesAsync(cancellationToken);
             }

@@ -20,11 +20,12 @@ namespace NCode.Identity.OpenId.Authentication.Endpoints.EndSession.Handlers;
 /// (<see cref="ResolveEndSessionSubjectCommand"/>): when the subject names a login it clears the OP login, then
 /// terminates the session the logout names through <see cref="ISessionService"/> so the logout side effects
 /// (revocation, back-channel notification, and any application extensions) run once however many paths end the session
-/// at the same time, or, when the logout names no session, dispatches
-/// <see cref="NCode.Identity.OpenId.Authentication.Sessions.OnSessionTerminatedCommand"/> for the subject, and resolves
-/// the validated <c>post_logout_redirect_uri</c>: the client must have registered it and its kind must be permitted by
-/// the client's <c>redirect_uri_kinds_supported</c>. When front-channel logout or session management are enabled, it
-/// also collects the front-channel logout iframe URIs and clears the OP browser-state cookie.
+/// at the same time, or, when the logout names a subject and no session, terminates every session of the subject
+/// through <see cref="ISessionService"/>, or, when it names neither, dispatches
+/// <see cref="NCode.Identity.OpenId.Authentication.Sessions.OnSessionTerminatedCommand"/>, and resolves the validated
+/// <c>post_logout_redirect_uri</c>: the client must have registered it and its kind must be permitted by the client's
+/// <c>redirect_uri_kinds_supported</c>. When front-channel logout or session management are enabled, it also collects
+/// the front-channel logout iframe URIs and clears the OP browser-state cookie.
 /// </summary>
 internal class DefaultEndSessionHandler(
     IOpenIdClientResolver clientResolver,
@@ -86,9 +87,23 @@ internal class DefaultEndSessionHandler(
                 cancellationToken
             );
         }
+        else if (subject.SubjectId is { Length: > 0 } subjectId)
+        {
+            // A logout that names a subject and no session ends every session the subject holds, and notifies the
+            // sessions' relying parties and the clients the logout names in the same unit of work that revokes the
+            // subject's grants. See ADR-1112 and ADR-1558.
+            await SessionService.RevokeAllAsync(
+                openIdContext,
+                subjectId,
+                SessionTerminationReasons.Logout,
+                subject.ParticipatingClientIds,
+                cancellationToken
+            );
+        }
         else
         {
-            // Run the logout side effects (revocation, back-channel notification, and any application extensions).
+            // A logout that names neither a subject nor a session has no grants to revoke and no logout token to send,
+            // so only the extensions that react to the termination run.
             var termination = new SessionTermination(
                 SessionTerminationReasons.Logout,
                 subject.SubjectId,

@@ -272,7 +272,8 @@ public class DefaultPersistedGrantServiceTests : BaseTests
             .Callback<IStoreManager, IDispatchJob, DispatchOptions?, CancellationToken>(
                 (_, job, _, _) => EnlistedJobs.Add(job)
             )
-            .Returns(ValueTask.CompletedTask);
+            .Returns(ValueTask.CompletedTask)
+            .Verifiable();
 
     // A save that fails drops the jobs enlisted since the last save, and one that succeeds commits them.
     private void SetupTransactionalSave(params Exception[] failures)
@@ -833,6 +834,41 @@ public class DefaultPersistedGrantServiceTests : BaseTests
     }
 
     [Fact]
+    public async Task RevokeSessionOnceAsync_CreatesTheJobsBeforeItStagesTheRevocation()
+    {
+        var envelope = CreateEnvelope(sessionId: "sid-1");
+        var revokedWhen = DateTimeOffset.UtcNow;
+        var isStaged = false;
+        SetupLookup(envelope);
+        MockGrantStore
+            .Setup(x => x.UpdateAsync(envelope, It.IsAny<CancellationToken>()))
+            .Callback(() => isStaged = true)
+            .Returns(ValueTask.CompletedTask)
+            .Verifiable();
+        SetupRevokeSessionGrants("sid-1", revokedWhen, Times.Once());
+        SetupEnlistment();
+        SetupTransactionalSave();
+        SetupDeserialize();
+
+        var wasStagedWhenCreated = true;
+        await Service.RevokeSessionOnceAsync<string>(
+            OpenIdContext,
+            CreateGrantId(),
+            revokedWhen,
+            (claimed, _) =>
+            {
+                wasStagedWhenCreated = isStaged;
+                IReadOnlyList<IDispatchJob> jobs = [new TestJob(claimed.Payload)];
+                return ValueTask.FromResult(jobs);
+            },
+            CancellationToken.None
+        );
+
+        Assert.False(wasStagedWhenCreated);
+        Assert.Single(CommittedJobs);
+    }
+
+    [Fact]
     public async Task RevokeSessionOnceAsync_WhenTheRevocationRollsBack_WritesNoJob()
     {
         var envelope = CreateEnvelope(sessionId: "sid-1");
@@ -903,7 +939,6 @@ public class DefaultPersistedGrantServiceTests : BaseTests
         SetupLookup(envelope);
         SetupUpdate(envelope, ValueTask.CompletedTask);
         SetupRevokeSessionGrants("sid-1", revokedWhen, Times.Once());
-        SetupEnlistment();
         SetupTransactionalSave();
         SetupUnreadable();
 

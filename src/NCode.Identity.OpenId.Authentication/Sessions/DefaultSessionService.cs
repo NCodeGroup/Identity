@@ -196,8 +196,19 @@ internal class DefaultSessionService(
         }
     }
 
-    // Creates the back-channel logout job of each participating client that is notified: one job per notified client,
-    // which the unit of work that ends the session dispatches. See ADR-1380 and ADR-1558.
+    /// <summary>
+    /// Creates the back-channel logout job of each participating client that is notified: one job per notified client,
+    /// which the unit of work that ends the session dispatches. A client whose job cannot be built is logged and
+    /// skipped, so a failure of one relying party's logout token never keeps the session or the subject's grants
+    /// active.
+    /// </summary>
+    /// <param name="openIdContext">The <see cref="OpenIdContext"/> associated with the current request.</param>
+    /// <param name="termination">The <see cref="SessionTermination"/> that names the subject, the session and the
+    /// participating clients.</param>
+    /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous
+    /// operation.</param>
+    /// <returns>The jobs of the clients that are notified.</returns>
+    // See ADR-1380 and ADR-1558.
     private async ValueTask<IReadOnlyList<IDispatchJob>> CreateLogoutJobsAsync(
         OpenIdContext openIdContext,
         SessionTermination termination,
@@ -208,30 +219,46 @@ internal class DefaultSessionService(
 
         foreach (var clientId in termination.ParticipatingClientIds)
         {
-            var client = await ClientResolver.ResolveClientOrDefaultAsync(
-                openIdContext,
-                clientId,
-                cancellationToken
-            );
-            if (client is null)
-                continue;
+            try
+            {
+                var client = await ClientResolver.ResolveClientOrDefaultAsync(
+                    openIdContext,
+                    clientId,
+                    cancellationToken
+                );
+                if (client is null)
+                    continue;
 
-            var job = await BackChannelLogoutNotifier.CreateJobAsync(
-                openIdContext,
-                client,
-                termination.SubjectId,
-                termination.SessionId,
-                cancellationToken
-            );
-            if (job is not null)
-                jobs.Add(job);
+                var job = await BackChannelLogoutNotifier.CreateJobAsync(
+                    openIdContext,
+                    client,
+                    termination.SubjectId,
+                    termination.SessionId,
+                    cancellationToken
+                );
+                if (job is not null)
+                    jobs.Add(job);
+            }
+            catch (Exception exception) when (exception is not OperationCanceledException)
+            {
+                Logger.BackChannelLogoutJobFailed(clientId, exception);
+            }
         }
 
         return jobs;
     }
 
-    // Claims the session by revoking its grant and the grants issued under it, and dispatches the back-channel logout
-    // jobs of the session as claimed in the same unit of work. Returns null when another caller revoked it first.
+    /// <summary>
+    /// Claims the session by revoking its grant and the grants issued under it, and dispatches the back-channel logout
+    /// jobs of the session as claimed in the same unit of work.
+    /// </summary>
+    /// <param name="openIdContext">The <see cref="OpenIdContext"/> associated with the current request.</param>
+    /// <param name="sessionId">The opaque session identifier (<c>sid</c>).</param>
+    /// <param name="reason">The reason the session is terminated.</param>
+    /// <param name="now">The time the session is revoked.</param>
+    /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous
+    /// operation.</param>
+    /// <returns>The session as this call claimed it, or <c>null</c> when another caller revoked it first.</returns>
     private ValueTask<PersistedGrant<SessionGrant>?> ClaimAsync(
         OpenIdContext openIdContext,
         string sessionId,
@@ -254,15 +281,30 @@ internal class DefaultSessionService(
         );
     }
 
-    // The termination of a session as claimed: the subject and the clients the claimed session lists.
+    /// <summary>
+    /// Describes the termination of a session as claimed: the subject and the clients the claimed session lists.
+    /// </summary>
+    /// <param name="reason">The reason the session is terminated.</param>
+    /// <param name="sessionId">The opaque session identifier (<c>sid</c>).</param>
+    /// <param name="claimed">The session as this call claimed it.</param>
+    /// <returns>The <see cref="SessionTermination"/> of the claimed session.</returns>
     private static SessionTermination ToTermination(
         string reason,
         string sessionId,
         PersistedGrant<SessionGrant> claimed
     ) => new(reason, claimed.SubjectId, sessionId, claimed.Payload.ClientIds);
 
-    // Terminates the session through the termination seam when this call claims it. Returns false without terminating
-    // it when another caller revoked its grant first.
+    /// <summary>
+    /// Terminates the session through the termination seam when this call claims it.
+    /// </summary>
+    /// <param name="openIdContext">The <see cref="OpenIdContext"/> associated with the current request.</param>
+    /// <param name="sessionId">The opaque session identifier (<c>sid</c>).</param>
+    /// <param name="reason">The reason the session is terminated.</param>
+    /// <param name="now">The time the session is revoked.</param>
+    /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous
+    /// operation.</param>
+    /// <returns><c>true</c> when this call terminated the session; <c>false</c> when another caller revoked its grant
+    /// first.</returns>
     private async ValueTask<bool> TerminateOnceAsync(
         OpenIdContext openIdContext,
         string sessionId,
@@ -602,14 +644,24 @@ internal class DefaultSessionService(
     }
 
     /// <inheritdoc />
-    public async ValueTask<int> RevokeAllAsync(
+    public ValueTask<int> RevokeAllAsync(
         OpenIdContext openIdContext,
         string subjectId,
         string reason,
         CancellationToken cancellationToken
+    ) => RevokeAllAsync(openIdContext, subjectId, reason, [], cancellationToken);
+
+    /// <inheritdoc />
+    public async ValueTask<int> RevokeAllAsync(
+        OpenIdContext openIdContext,
+        string subjectId,
+        string reason,
+        IReadOnlyCollection<string> additionalClientIds,
+        CancellationToken cancellationToken
     )
     {
         ArgumentException.ThrowIfNullOrEmpty(subjectId);
+        ArgumentNullException.ThrowIfNull(additionalClientIds);
 
         var now = TimeProvider.GetUtcNowWithPrecisionInSeconds();
 
@@ -617,7 +669,7 @@ internal class DefaultSessionService(
         // once, and union the relying parties of the sessions this call claimed, as the claim returned them, so every
         // participant is notified once, including a client added after the sessions were listed. See ADR-1112.
         var sessionIds = await GetUnrevokedSessionIdsAsync(subjectId, cancellationToken);
-        var clientIds = new List<string>();
+        var clientIds = new List<string>(additionalClientIds);
         var terminated = 0;
         foreach (var sessionId in sessionIds)
         {
@@ -627,7 +679,6 @@ internal class DefaultSessionService(
                     openIdContext,
                     grantId,
                     now,
-                    static (_, _) => ValueTask.FromResult<IReadOnlyList<IDispatchJob>>([]),
                     cancellationToken
                 )
                 is not { } claimed

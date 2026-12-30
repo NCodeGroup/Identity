@@ -7364,7 +7364,7 @@
       "signatures": [
         "public readonly record struct EndSessionCommand"
       ],
-      "summary": "Represents a mediator command that performs OpenID Connect RP-Initiated Logout for a loaded `IEndSessionRequest` and the `EndSessionSubject` already resolved for it (via `ResolveEndSessionSubjectCommand`): it clears the OP login, dispatches `OnSessionTerminatedCommand` to run the logout side effects (grant/session revocation and back-channel notification), and resolves the validated `post_logout_redirect_uri`. It returns an `EndSessionDisposition` describing where (if anywhere) the user agent should be redirected.",
+      "summary": "Represents a mediator command that performs OpenID Connect RP-Initiated Logout for a loaded `IEndSessionRequest` and the `EndSessionSubject` already resolved for it (via `ResolveEndSessionSubjectCommand`): it clears the OP login, terminates the session or the subject's sessions through `ISessionService` to run the logout side effects (grant/session revocation and back-channel notification), and resolves the validated `post_logout_redirect_uri`. It returns an `EndSessionDisposition` describing where (if anywhere) the user agent should be redirected.",
       "page": "/packages/openid/",
       "package": "NCode.Identity.OpenId.Authentication.Abstractions"
     },
@@ -8360,7 +8360,7 @@
       "signatures": [
         "public readonly record struct OnSessionTerminatedCommand"
       ],
-      "summary": "The mediator command dispatched whenever an end-user session is terminated, for any reason (logout, idle timeout, absolute expiry, concurrent-session eviction, administrative revocation, or global sign-out). It is the single session-termination side-effect seam: the default handlers revoke the session's (or subject's) grants and send back-channel logout notifications and audit records, and applications add handlers (for example, front-channel logout or custom auditing) by registering additional `ICommandHandler` instances, ordered by `ISupportMediatorPriority`.",
+      "summary": "The mediator command dispatched whenever an end-user session is terminated, for any reason (logout, idle timeout, absolute expiry, concurrent-session eviction, administrative revocation, or global sign-out). It is the single session-termination side-effect seam: the default handlers revoke the session's (or subject's) grants and record audit events, and applications add handlers (for example, front-channel logout or custom auditing) by registering additional `ICommandHandler` instances, ordered by `ISupportMediatorPriority`. The back-channel logout jobs are dispatched in the unit of work that ends the session, not by a handler.",
       "page": "/packages/openid/",
       "package": "NCode.Identity.OpenId.Authentication.Abstractions"
     },
@@ -8408,7 +8408,7 @@
       "signatures": [
         "public static class SessionTerminationReasons"
       ],
-      "summary": "The well-known reasons an end-user session is terminated. Carried on `OnSessionTerminatedCommand` so the side-effect handlers (grant revocation, back-channel logout, auditing) and any consumer handlers can react to the cause.",
+      "summary": "The well-known reasons an end-user session is terminated. Carried on `OnSessionTerminatedCommand` so the side-effect handlers (grant revocation, auditing) and any consumer handlers can react to the cause.",
       "page": "/packages/openid/",
       "package": "NCode.Identity.OpenId.Authentication.Abstractions"
     },

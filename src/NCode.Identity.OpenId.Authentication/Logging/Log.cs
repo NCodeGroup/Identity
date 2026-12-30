@@ -446,6 +446,17 @@ internal static partial class Log
     );
 
     [LoggerMessage(
+        EventId = EventIds.BackChannelLogoutJobFailed,
+        Level = LogLevel.Error,
+        Message = "The back-channel logout notification for client '{ClientId}' was not created because its logout token could not be built; the session still ends."
+    )]
+    internal static partial void BackChannelLogoutJobFailed(
+        this ILogger logger,
+        string clientId,
+        Exception exception
+    );
+
+    [LoggerMessage(
         EventId = EventIds.ForwardedClientCertificateMalformed,
         Level = LogLevel.Warning,
         Message = "The client certificate forwarded in the '{HeaderName}' header could not be decoded as the configured '{Format}' format; the request is refused. Check that OpenId:MutualTls:Format matches how the proxy encodes the certificate."

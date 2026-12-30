@@ -130,6 +130,23 @@ public class DefaultEndSessionHandlerTests : BaseTests
                 .ReturnsAsync(true)
                 .Verifiable();
         }
+        else if (subject.SubjectId is { Length: > 0 } subjectId)
+        {
+            MockSessionService
+                .Setup(x =>
+                    x.RevokeAllAsync(
+                        It.IsAny<OpenIdContext>(),
+                        subjectId,
+                        SessionTerminationReasons.Logout,
+                        It.Is<IReadOnlyCollection<string>>(ids =>
+                            ids.SequenceEqual(subject.ParticipatingClientIds)
+                        ),
+                        It.IsAny<CancellationToken>()
+                    )
+                )
+                .ReturnsAsync(0)
+                .Verifiable();
+        }
         else
         {
             mockMediator
@@ -206,14 +223,14 @@ public class DefaultEndSessionHandlerTests : BaseTests
     #region HandleAsync Tests
 
     [Fact]
-    public async Task HandleAsync_WhenTheLogoutNamesNoSession_DispatchesTheTerminationForTheSubject()
+    public async Task HandleAsync_WhenTheLogoutNamesNoSession_TerminatesEverySessionOfTheSubjectAndNotifiesTheNamedClients()
     {
         var scaffold = CreateScaffold(
             new EndSessionSubject(
                 SubjectId,
                 null,
                 ClientId,
-                [],
+                [ClientId],
                 RequiresConfirmation: false,
                 [LoginScheme]
             ),

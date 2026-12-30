@@ -619,10 +619,34 @@ public sealed class DispatchJobOutboxEndToEndTests(PostgresFixture fixture)
         var storeManagerFactory = serviceProvider.GetRequiredService<IStoreManagerFactory>();
         var prefix = $"k:{Guid.NewGuid():D}";
         var tenantId = CreateTenantId();
-        var firstId = await AddOwnedJobAsync(storeManagerFactory, kind, tenantId, $"{prefix}|first", CancellationToken.None);
-        var secondId = await AddOwnedJobAsync(storeManagerFactory, kind, tenantId, $"{prefix}|second", CancellationToken.None);
-        await AddOwnedJobAsync(storeManagerFactory, kind, CreateTenantId(), $"{prefix}|other-tenant", CancellationToken.None);
-        await AddOwnedJobAsync(storeManagerFactory, kind, null, $"{prefix}|platform", CancellationToken.None);
+        var firstId = await AddOwnedJobAsync(
+            storeManagerFactory,
+            kind,
+            tenantId,
+            $"{prefix}|first",
+            CancellationToken.None
+        );
+        var secondId = await AddOwnedJobAsync(
+            storeManagerFactory,
+            kind,
+            tenantId,
+            $"{prefix}|second",
+            CancellationToken.None
+        );
+        await AddOwnedJobAsync(
+            storeManagerFactory,
+            kind,
+            CreateTenantId(),
+            $"{prefix}|other-tenant",
+            CancellationToken.None
+        );
+        await AddOwnedJobAsync(
+            storeManagerFactory,
+            kind,
+            null,
+            $"{prefix}|platform",
+            CancellationToken.None
+        );
         await using var storeManager = await storeManagerFactory.CreateAsync(
             CancellationToken.None
         );
@@ -665,7 +689,13 @@ public sealed class DispatchJobOutboxEndToEndTests(PostgresFixture fixture)
         var kind = CreateKind();
         await using var serviceProvider = CreateServiceProvider(kind, new HandlerProbe(), false);
         var storeManagerFactory = serviceProvider.GetRequiredService<IStoreManagerFactory>();
-        var jobId = await AddOwnedJobAsync(storeManagerFactory, kind, null, "read-payload", CancellationToken.None);
+        var jobId = await AddOwnedJobAsync(
+            storeManagerFactory,
+            kind,
+            null,
+            "read-payload",
+            CancellationToken.None
+        );
         await using var storeManager = await storeManagerFactory.CreateAsync(
             CancellationToken.None
         );
@@ -704,7 +734,11 @@ public sealed class DispatchJobOutboxEndToEndTests(PostgresFixture fixture)
         await using var storeManager = await storeManagerFactory.CreateAsync(cancellationToken);
         var store = storeManager.GetStore<IDispatchJobStore>();
         await store.AddAsync(
-            CreateRecord(kind, jobId) with { TenantId = tenantId, ProtectedPayload = protectedPayload },
+            CreateRecord(kind, jobId) with
+            {
+                TenantId = tenantId,
+                ProtectedPayload = protectedPayload,
+            },
             cancellationToken
         );
         await storeManager.SaveChangesAsync(cancellationToken);

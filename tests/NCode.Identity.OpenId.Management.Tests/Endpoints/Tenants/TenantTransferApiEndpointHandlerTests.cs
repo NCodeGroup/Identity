@@ -230,7 +230,9 @@ public sealed class TenantTransferApiEndpointHandlerTests : IDisposable
         MockStoreManager.Setup(x => x.DisposeAsync()).Returns(ValueTask.CompletedTask).Verifiable();
 
         // A move reads the tenant's pending jobs once it is past its other checks, so the read is not verified here.
-        MockStoreManager.Setup(x => x.GetStore<IDispatchJobStore>()).Returns(MockDispatchJobStore.Object);
+        MockStoreManager
+            .Setup(x => x.GetStore<IDispatchJobStore>())
+            .Returns(MockDispatchJobStore.Object);
         MockDispatchJobStore
             .Setup(x => x.HasPendingAsync(TenantId, It.IsAny<CancellationToken>()))
             .ReturnsAsync(false);

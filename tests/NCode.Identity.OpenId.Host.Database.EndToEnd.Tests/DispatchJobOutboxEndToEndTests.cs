@@ -36,6 +36,9 @@ public sealed class DispatchJobOutboxEndToEndTests(PostgresFixture fixture)
     private static TimeSpan PollDelay { get; } = TimeSpan.FromMilliseconds(100);
     private static TimeSpan WaitLimit { get; } = TimeSpan.FromSeconds(30);
 
+    // Longer than any test takes, so a claim ends only when ExpireClaimsAsync ends it.
+    private static TimeSpan ClaimDuration { get; } = TimeSpan.FromMinutes(5);
+
     #region ClaimAsync Tests
 
     [Fact]
@@ -88,7 +91,7 @@ public sealed class DispatchJobOutboxEndToEndTests(PostgresFixture fixture)
             CreateClaim(kind, "second", Guid.NewGuid(), 10),
             CancellationToken.None
         );
-        await Task.Delay(TimeSpan.FromSeconds(2), CancellationToken.None);
+        await ExpireClaimsAsync(kind, CancellationToken.None);
         var laterClaim = await store.ClaimAsync(
             CreateClaim(kind, "second", Guid.NewGuid(), 10),
             CancellationToken.None
@@ -119,7 +122,7 @@ public sealed class DispatchJobOutboxEndToEndTests(PostgresFixture fixture)
         var staleToken = Guid.NewGuid();
         var currentToken = Guid.NewGuid();
         await store.ClaimAsync(CreateClaim(kind, "first", staleToken, 10), CancellationToken.None);
-        await Task.Delay(TimeSpan.FromSeconds(2), CancellationToken.None);
+        await ExpireClaimsAsync(kind, CancellationToken.None);
         await store.ClaimAsync(
             CreateClaim(kind, "second", currentToken, 10),
             CancellationToken.None
@@ -211,7 +214,7 @@ public sealed class DispatchJobOutboxEndToEndTests(PostgresFixture fixture)
         {
             Owner = owner,
             Token = token,
-            Duration = TimeSpan.FromSeconds(1),
+            Duration = ClaimDuration,
             Kinds = [kind],
             Limit = limit,
         };
@@ -286,6 +289,23 @@ public sealed class DispatchJobOutboxEndToEndTests(PostgresFixture fixture)
 
         await storeManager.SaveChangesAsync(cancellationToken);
         return jobIds.ToArray();
+    }
+
+    // Ends every claim on the kind's rows on the database's clock, as the claim's duration passing would.
+    private async ValueTask ExpireClaimsAsync(string kind, CancellationToken cancellationToken)
+    {
+        await using var connection = new NpgsqlConnection(fixture.OwnerConnectionString);
+        await connection.OpenAsync(cancellationToken);
+        await using var command = new NpgsqlCommand(
+            """
+            UPDATE "DispatchJobs"
+            SET "ClaimExpiresWhen" = now()
+            WHERE "Kind" = @kind AND "ClaimExpiresWhen" IS NOT NULL
+            """,
+            connection
+        );
+        command.Parameters.AddWithValue("kind", kind);
+        await command.ExecuteNonQueryAsync(cancellationToken);
     }
 
     private async ValueTask<List<JobRow>> ReadRowsAsync(

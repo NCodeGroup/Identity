@@ -194,15 +194,96 @@ Manual because tenancy sign-up requires identity and card verification, and the 
 needs it — the bootstrap stack (section 6) doesn't touch OCI — so it can wait until the lab is built; starting early
 only gets the sign-up verification out of the way.
 
-1. **Sign up** with `<recovery-email>`; choose home region **`<oci-region>`** — it **cannot** be changed later.
-2. **Upgrade to Pay As You Go** (Billing → Upgrade). It keeps the Always Free resources, the monthly Ampere A1 allowance
-   among them (1,500 OCPU-hours and 9,000 GB-hours, ≈ 2 OCPU / 12 GB always-on, which the lab's two nodes use whole),
-   and exempts the tenancy from idle-resource reclamation.
-3. Enable **MFA** for your console user (Identity → Domains → Default → Security → MFA).
-4. Create an **API signing key** for the OCI CLI: Profile → *API keys* → *Add API key* → generate, download the private
-   key to `~/.oci/`, and paste the shown configuration into `~/.oci/config` (or run `oci setup config`).
+1. **Sign up** at [signup.cloud.oracle.com](https://signup.cloud.oracle.com/) with `<recovery-email>`:
+   - The **cloud account name** is the tenancy's sign-in name.
+   - Home region **`<oci-region>`** — it **cannot** be changed later, and the free compute is only there.
+   - The card is authorized for $1, which Oracle reverses.
+2. **MFA:** enroll your console user when the first sign-in asks for it, or under Profile → *My profile* → *Security*.
+   This user is the tenancy's administrator: never create an API key for it.
+3. **Upgrade to Pay As You Go:** *Billing & Cost Management* → *Upgrade and Manage Payment*. The card is authorized for
+   $100, which Oracle reverses. The upgrade keeps the Always Free resources, the monthly Ampere A1 allowance among them
+   (1,500 OCPU-hours and 9,000 GB-hours, ≈ 2 OCPU / 12 GB always-on, which the lab's two nodes use whole), and exempts
+   the tenancy from idle-resource reclamation. Wait for the confirmation email.
+4. **Create the deployer's key** on the machine that deploys, so the private key never leaves it:
 
-**Verify:** `oci iam region-subscription list` lists `<oci-region>` as the home region.
+   ```bash
+   (umask 077; mkdir -p ~/.oci; openssl genrsa -out ~/.oci/lab-deployer.pem 4096)
+   openssl pkey -in ~/.oci/lab-deployer.pem -pubout -out ~/.oci/lab-deployer.pub.pem
+   ```
+
+5. **Create the deployer** in the Console's **Cloud Shell** (*Developer tools* → *Cloud Shell*), which is already signed
+   in as you, so no administrator credential is stored anywhere. First run `cat > lab-deployer.pub.pem`, paste the
+   public key, and press Enter, then Ctrl+D. Then paste this block, which creates the lab's compartment and a user that
+   can work only inside it, cannot sign in to the Console and cannot change identity, policies, quotas or billing:
+
+   ```bash
+   (
+   set -euo pipefail
+   tenancy=$(oci iam availability-domain list --query 'data[0]."compartment-id"' --raw-output)
+   tags='{"application":"ncode-identity","environment":"lab","owner_email":"platform@<brand-domain>"}'
+   create() { oci iam "$1" create --compartment-id "$tenancy" --freeform-tags "$tags" --query data.id --raw-output "${@:2}"; }
+   lab=$(create compartment --name ncode-identity-lab --description 'The lab of the hosted platform')
+   group=$(create group --name lab-deployers --description 'Deploys the lab')
+   user=$(create user --name lab-deployer --description 'Deploys the lab, by API key only' --email 'platform@<brand-domain>')
+   oci iam user update-user-capabilities --user-id "$user" --can-use-api-keys true --can-use-console-password false \
+     --can-use-auth-tokens false --can-use-smtp-credentials false --can-use-db-credentials false \
+     --can-use-customer-secret-keys false --can-use-o-auth2-client-credentials false > /dev/null
+   oci iam group add-user --group-id "$group" --user-id "$user" > /dev/null
+   oci iam user api-key upload --user-id "$user" --key-file lab-deployer.pub.pem > /dev/null
+   create policy --name lab-deployers --description 'What lab-deployers can do' --statements "[
+     \"Allow group lab-deployers to inspect compartments in tenancy\",
+     \"Allow group lab-deployers to inspect tenancies in tenancy\",
+     \"Allow group lab-deployers to manage cluster-family in compartment id $lab\",
+     \"Allow group lab-deployers to manage instance-family in compartment id $lab\",
+     \"Allow group lab-deployers to manage virtual-network-family in compartment id $lab\",
+     \"Allow group lab-deployers to manage volume-family in compartment id $lab\"
+   ]" > /dev/null
+   printf 'tenancy      %s\nuser         %s\ncompartment  %s\n' "$tenancy" "$user" "$lab"
+   )
+   ```
+
+   Note the three OCIDs it prints; they are identifiers, not secrets. If a command fails, delete what the block created
+   before running it again, because names are unique.
+6. **Limit the spending** in the same Cloud Shell. The quota refuses every compute shape but Ampere A1, and caps A1 at
+   one lab node per availability domain; the budget only sends email, at the first dollar spent:
+
+   ```bash
+   (
+   set -euo pipefail
+   tenancy=$(oci iam availability-domain list --query 'data[0]."compartment-id"' --raw-output)
+   oci limits quota create --compartment-id "$tenancy" --name lab-limits --description 'Keeps the lab near the free allowance' \
+     --statements '[
+       "zero compute-core quotas in compartment ncode-identity-lab",
+       "set compute-core quota standard-a1-core-count to 1 in compartment ncode-identity-lab",
+       "set compute-memory quota standard-a1-memory-count to 6 in compartment ncode-identity-lab",
+       "set block-storage quota total-storage-gb to 100 in compartment ncode-identity-lab"
+     ]' > /dev/null
+   budget=$(oci budgets budget budget create --compartment-id "$tenancy" --display-name tenancy --amount 10 \
+     --reset-period MONTHLY --target-type COMPARTMENT --targets "[\"$tenancy\"]" --query data.id --raw-output)
+   oci budgets budget alert-rule create --budget-id "$budget" --display-name first-dollar --type ACTUAL \
+     --threshold 1 --threshold-type ABSOLUTE --recipients '<recovery-email>' > /dev/null
+   )
+   ```
+
+   Quotas apply per availability domain, so a node in each of the three would pass and cost about $7 a month.
+7. **Configure the deploying machine:** install the OCI CLI and write `~/.oci/config` (mode `0600`). OpenTofu's
+   `oracle/oci` provider reads the same file:
+
+   ```ini
+   [DEFAULT]
+   tenancy=<tenancy OCID>
+   user=<user OCID>
+   region=<oci-region>
+   key_file=~/.oci/lab-deployer.pem
+   fingerprint=<openssl pkey -in ~/.oci/lab-deployer.pem -pubout -outform DER | openssl md5 -c>
+   ```
+
+This key is for the deploying machine alone. It never becomes a GitHub secret, because GitHub holds no long-lived cloud
+credentials
+([ADR-1132](decisions/1132-platform-infrastructure-code-is-public-on-github-and-its-state-and-backups-live-in-aws.md)).
+
+**Verify,** on the deploying machine: `oci iam region-subscription list` lists `<oci-region>` as the home region, and
+`oci iam user list` is refused with `NotAuthorizedOrNotFound`.
 
 ## 6. Run the bootstrap stack
 
@@ -439,5 +520,5 @@ The host chart's `recovery.*` values render each command as a Job.
       domain.
 - [ ] Bootstrap tokens revoked; no credentials in shell history or files.
 - [ ] 2FA confirmed on Porkbun, GitHub, Cloudflare, and AWS (Identity Center) — and on OCI once section 5 is done.
-- [ ] Budget alert present on AWS (created by the bootstrap stack) — and on OCI once the lab's stack creates it.
+- [ ] Budget alert present on AWS (created by the bootstrap stack) — and on OCI once section 5 is done.
 - [ ] Record what changed in this runbook if any step differed from it.

@@ -122,6 +122,9 @@ misordered pipeline fails every such request instead of serving it unguarded.**
       runs after `UseAuthentication()`.
     - The session resolver throws when `UseBff()` did not run, or when the endpoint it guarded is not the one being
       served (routing ran after it).
+    - `UseBff()` judges the `bff_address` rate limit before these checks and before it reads a session, so a request
+      they refuse still counts, and one over the limit is answered `429`
+      ([ADR-1246](1246-rate-limits-are-registered-descriptors-counted-in-shared-coordination-counters.md)).
     - So a missing or misordered `UseBff()` answers `500` and never serves a guarded endpoint without the checks; an
       end-to-end test proves it.
 

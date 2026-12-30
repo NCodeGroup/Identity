@@ -638,6 +638,17 @@ tolerations: []
 affinity: {}
 priorityClassName: ""
 
+# A worker Deployment of the same image that drains the cell's dispatch outbox, so the serving pods leave the drain to it
+# (ADR-1558). The serving pods then set Dispatch:Drain:Enabled to false. The worker serves no traffic and needs a
+# networked coordination provider. Its resources, nodeSelector, affinity and tolerations default to the serving pods'.
+worker:
+  enabled: false
+  replicaCount: 1
+  resources: {}
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+
 # The management console, a second Deployment from its own image that serves the console's bundle and its BFF on its own
 # host (ADR-1458). Its host's Ingress routes every path to the console, and the console calls the server's management
 # API at /api on its authority's origin (ADR-1437).

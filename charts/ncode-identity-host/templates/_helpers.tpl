@@ -77,6 +77,25 @@ app.kubernetes.io/component: server
 app.kubernetes.io/component: server
 {{- end }}
 
+{{/*
+The worker Deployment's name and labels. Its component keeps its pods out of the Service, the PodDisruptionBudget and
+the serving Deployment's selector.
+*/}}
+{{- define "identity-host.workerFullname" -}}
+{{- printf "%s-worker" (include "identity-host.fullname" . | trunc 56 | trimSuffix "-") }}
+{{- end }}
+
+{{- define "identity-host.workerSelectorLabels" -}}
+app.kubernetes.io/name: {{ include "identity-host.name" . }}
+app.kubernetes.io/instance: {{ .Release.Name }}
+app.kubernetes.io/component: worker
+{{- end }}
+
+{{- define "identity-host.workerLabels" -}}
+{{ include "identity-host.commonLabels" . }}
+app.kubernetes.io/component: worker
+{{- end }}
+
 {{- define "identity-host.serviceAccountName" -}}
 {{- if .Values.serviceAccount.create }}
 {{- default (include "identity-host.fullname" .) .Values.serviceAccount.name }}
@@ -600,6 +619,9 @@ deployment posture under every environment value. The checks below are the chart
 {{- end }}
 {{- if and (gt (int .Values.replicaCount) 1) (not (include "identity-host.coordinationShared" .Values.coordination)) }}
 {{- fail "replicaCount above 1 requires coordination.provider resp or postgresql: replicas share their coordination state through it." }}
+{{- end }}
+{{- if and .Values.worker.enabled (not (include "identity-host.coordinationShared" .Values.coordination)) }}
+{{- fail "worker.enabled requires coordination.provider resp or postgresql: the worker's pods and the serving pods share their coordination state through it." }}
 {{- end }}
 {{- end }}
 

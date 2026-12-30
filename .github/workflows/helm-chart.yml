@@ -34,7 +34,7 @@ jobs:
   # One run for each chart, so each chart's lint and dry run report on their own, and a failure in one doesn't stop the
   # others.
   chart:
-    name: Check ${{ matrix.chart }}
+    name: Check ${{ matrix.chart }} with ${{ matrix.values }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:
@@ -45,6 +45,8 @@ jobs:
         include:
           - chart: 'charts/ncode-identity-host'
             values: 'ci/single-replica-values.yaml'
+          - chart: 'charts/ncode-identity-host'
+            values: 'ci/worker-values.yaml'
           - chart: 'charts/ncode-identity-directory'
             values: 'ci/default-values.yaml'
     steps:

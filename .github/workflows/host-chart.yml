@@ -140,6 +140,10 @@ jobs:
           refuse --set coordination.provider=redis --set coordination.existingSecret=identity-coordination
           refuse --set coordination.provider=resp --set coordination.existingSecret=identity-coordination --set coordination.connectionStringKey=
           refuse --set coordination.unknownKey=x
+          # A worker Deployment needs a networked coordination provider and takes only its own values.
+          refuse --set worker.enabled=true
+          refuse --values "$CHART/ci/worker-values.yaml" --set worker.unknownKey=x
+          refuse --values "$CHART/ci/worker-values.yaml" --set worker.replicaCount=0
           # A networked provider connects with a connection string or with the parts of an operator's Secret, never
           # both, and its parts name every key the provider needs (ADR-1510).
           refuse --set coordination.provider=resp --set coordination.existingSecret=identity-coordination --set coordination.parts.existingSecret=valkey
@@ -367,6 +371,30 @@ jobs:
           helm template release "$CHART" --values "$base" \
             --set 'forwardedHeaders.knownNetworks={10.42.0.0/16,fd00::/8,192.168.1.128/25,fe80::/10}' \
             --set 'forwardedHeaders.knownProxies={10.0.0.4,::1}' > /dev/null
+
+      - name: Drain the dispatch outbox in the worker alone while it runs
+        run: |
+          values="$CHART/ci/worker-values.yaml"
+          server=$(helm template release "$CHART" --values "$values" --show-only templates/deployment.yaml)
+          worker=$(helm template release "$CHART" --values "$values" --show-only templates/worker-deployment.yaml)
+          if ! grep -A1 'name: Dispatch__Drain__Enabled' <<< "$server" | grep -q 'value: "false"'; then
+            echo "::error::The serving pods must set Dispatch__Drain__Enabled to false while the worker runs."
+            exit 1
+          fi
+          if ! grep -A1 'name: Dispatch__Drain__Enabled' <<< "$worker" | grep -q 'value: "true"'; then
+            echo "::error::The worker's pods must set Dispatch__Drain__Enabled to true."
+            exit 1
+          fi
+          if ! grep -q 'app.kubernetes.io/component: worker' <<< "$worker" || grep -q 'app.kubernetes.io/component: server' <<< "$worker"; then
+            echo "::error::The worker's pods must carry the worker component, which no Service of the serving pods selects."
+            exit 1
+          fi
+          # With the worker off, the chart renders no worker and leaves the drain to the serving pods.
+          single="$CHART/ci/single-replica-values.yaml"
+          if helm template release "$CHART" --values "$single" | grep -q -e 'Dispatch__Drain__Enabled' -e 'component: worker'; then
+            echo "::error::The chart rendered a worker or a drain setting with worker.enabled=false."
+            exit 1
+          fi
 
       - name: Migrate before the rollout unless disabled
         run: |

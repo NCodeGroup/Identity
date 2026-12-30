@@ -91,11 +91,14 @@ poll, ping or push.**
      so no token exists until `CibaDeliveryJobHandler` delivers: it issues the tokens in the tenant of the request when
      it runs, and only for a request that is `Approved`, also after the request's lifetime has passed, so an approval
      that never commits issues none, a persisted job holds none and a late job still delivers. Issuing redeems the
-     approval once, as a poll does: the handler moves the request from `Approved` to `Redeemed` through
-     `UpdatePayloadIncludingExpiredAsync` before it mints, so tokens are issued at most once per approval, and a retry
-     or a duplicate run of the job finds the request redeemed and issues nothing. A `POST` that fails after the tokens
-     were issued is not re-minted, and the client recovers by starting a new request. A delivery that is skipped logs
-     its reason.
+     approval once: the handler moves the request from `Approved` to `Redeemed` through
+     `UpdatePayloadIncludingExpiredAsync` before it mints, so tokens are issued at most once per approval, and a
+     duplicate run of the job finds the request redeemed and issues nothing. The redemption is a status of the payload
+     and not the consumption a poll spends, so that it applies after the request's lifetime and a failure to mint, also
+     by cancellation, returns the request to `Approved` while it is still `Redeemed`, on its own bounded token, before
+     the failure reaches the dispatcher, which retries the job. A `POST` that fails after the tokens were issued is not
+     re-minted, so the issuance is at most once and the client recovers by starting a new request. A delivery that is
+     skipped logs its reason.
 9. **A denial reaches a ping or push client once.** Only the call that decides a request notifies: `DenyAsync`, also
    when it denies a refused approval, dispatches a `CibaDeliveryJob` only when its own update decided the request. A
    call that finds the request decided already dispatches nothing. The update that decides the request, an approval's or

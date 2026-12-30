@@ -1,6 +1,6 @@
 # 1558. A dispatched job commits with its change to a database outbox that the cell's replicas drain under claims
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-29
 - **Deciders:** NCode Group
 - **Refines:** [project-template ADR-0141](project-template/0141-side-effects-after-a-commit-go-through-an-outbox.md), [project-template ADR-0142](project-template/0142-data-that-grows-with-use-is-pruned-in-bounded-batches.md)
@@ -183,8 +183,10 @@ dispatcher, and PostgreSQL is its reference store.
 ## Consequences
 
 - A committed change keeps its job across a replica's crash, a rollout and a failover of the coordination provider, and
-  a rolled-back change sends none. ADR-1242 describes the port with enlistment and the in-process adapter refused by the
-  deployment posture, and carries no conflict with project-template ADR-0141.
+  a rolled-back change sends none. The port's enlistment and the deployment posture's refusal of the in-process adapter
+  answer the conflict with project-template ADR-0141 that ADR-1242 records, which ADR-1242 drops with the code that
+  builds them ([#1317](https://github.com/NCodeGroup/Identity/issues/1317),
+  [#1318](https://github.com/NCodeGroup/Identity/issues/1318)).
 - Delivery is at least once and unordered: a handler is idempotent on its dispatch id, and a job that needs an order
   carries a sequence its handler checks.
 - A job costs one row written in its change's transaction, one claim statement and one completion, and the cell's

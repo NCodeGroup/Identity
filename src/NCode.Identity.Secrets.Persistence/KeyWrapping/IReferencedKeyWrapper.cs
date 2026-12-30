@@ -4,7 +4,6 @@
 using System.Buffers;
 using System.Diagnostics.CodeAnalysis;
 using System.Security.Cryptography;
-using JetBrains.Annotations;
 
 namespace NCode.Identity.Secrets.KeyWrapping;
 
@@ -17,8 +16,7 @@ namespace NCode.Identity.Secrets.KeyWrapping;
 /// <see cref="UnwrapAsync(WrappedKey, KeyAccess, ReadOnlyMemory{byte}, IBufferWriter{byte}, CancellationToken)"/>.
 /// </summary>
 // See ADR-1414.
-[PublicAPI]
-public interface IReferencedKeyWrapper : IKeyWrapper
+internal interface IReferencedKeyWrapper : IKeyWrapper
 {
     /// <summary>
     /// Gets the problems with the configuration that this wrapper needs to wrap keys under a key that a caller names,

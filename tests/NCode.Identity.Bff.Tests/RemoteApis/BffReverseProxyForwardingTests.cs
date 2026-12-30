@@ -280,14 +280,11 @@ public sealed class BffReverseProxyForwardingTests : BaseTests, IAsyncLifetime
         );
     }
 
-    [Theory]
-    [InlineData(TokenRouteId, "/api/orders/7")]
-    [InlineData(OtherRouteId, "/pages/home")]
-    public async Task MapReverseProxy_AsBffRemoteApis_AnswersARefusedRequestWithoutForwardingIt(
-        string routeId,
-        string path
-    )
+    [Fact]
+    public async Task MapReverseProxy_AsBffRemoteApis_GatesARouteThatIsNoApiBeforeForwardingIt()
     {
+        // UseBff() judges every route before it reaches its endpoint, a route marked as a BFF API by its mark alone;
+        // the gate of a route without the mark judges it when the middleware did not.
         var mockGate = CreateStrictMock<IRateLimitGate>();
         IResult refusal = TypedResults.StatusCode(StatusCodes.Status429TooManyRequests);
         mockGate
@@ -296,8 +293,8 @@ public sealed class BffReverseProxyForwardingTests : BaseTests, IAsyncLifetime
             .Verifiable(Times.Once);
         RateLimitGate = mockGate.Object;
         var endpoints = CreateApp(TokenRoute(BffTokenRequirementNames.User), OtherRoute);
-        var endpoint = GetEndpoint(endpoints, routeId);
-        var context = CreateContext(path);
+        var endpoint = GetEndpoint(endpoints, OtherRouteId);
+        var context = CreateContext("/pages/home");
         context.RequestServices = endpoints.ServiceProvider;
         context.SetEndpoint(endpoint);
 

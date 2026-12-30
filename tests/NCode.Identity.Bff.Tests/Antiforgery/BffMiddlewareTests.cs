@@ -74,12 +74,12 @@ public class BffMiddlewareTests : BaseTests
         return httpContext;
     }
 
-    // A request to an API of the bff surface that passes the anti-forgery checks when it carries the header.
+    // A request to an API that BffApiAttribute alone marks and limits, which passes the anti-forgery checks when it
+    // carries the header.
     private static DefaultHttpContext CreateLimitedContext(bool withAntiforgeryHeader)
     {
         var httpContext = CreateContext(guarded: false);
-        var surface = RateLimitingMetadata.ForSurface(BffRateLimits.Surface);
-        var endpoint = CreateEndpoint(new BffApiAttribute(), surface);
+        var endpoint = CreateEndpoint(new BffApiAttribute());
         httpContext.SetEndpoint(endpoint);
         if (withAntiforgeryHeader)
         {

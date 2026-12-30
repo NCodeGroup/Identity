@@ -14,6 +14,8 @@ public class DefaultDispatchJobRunnerTests
 
     private sealed record FailingJob : IDispatchJob;
 
+    private sealed record ImmediateFailingJob : IDispatchJob;
+
     private sealed class Recorder
     {
         public List<string> Events { get; } = [];
@@ -45,6 +47,15 @@ public class DefaultDispatchJobRunnerTests
         }
     }
 
+    private sealed class ImmediateFailingHandler : IDispatchJobHandler<ImmediateFailingJob>
+    {
+        public ValueTask HandleAsync(
+            ImmediateFailingJob job,
+            DispatchContext context,
+            CancellationToken cancellationToken
+        ) => throw new InvalidOperationException("The handler failed at once.");
+    }
+
     private sealed class RecordingOwnerContext(Recorder recorder) : IDispatchJobOwnerContext
     {
         public string? CurrentTenantId => null;
@@ -71,6 +82,9 @@ public class DefaultDispatchJobRunnerTests
             serviceCollection.AddDispatchServices();
             serviceCollection.AddDispatchJobHandler<SampleJob, SampleHandler>("sample-delivery");
             serviceCollection.AddDispatchJobHandler<FailingJob, FailingHandler>("failing-delivery");
+            serviceCollection.AddDispatchJobHandler<ImmediateFailingJob, ImmediateFailingHandler>(
+                "immediate-failing-delivery"
+            );
             Provider = serviceCollection.BuildServiceProvider();
 
             Runner = new DefaultDispatchJobRunner(
@@ -132,6 +146,24 @@ public class DefaultDispatchJobRunnerTests
 
         Assert.Equal("The handler failed.", exception.Message);
         Assert.Equal(["begin:tenant-a", "end"], fixture.Recorder.Events);
+    }
+
+    [Fact]
+    public async Task RunAsync_WhenAHandlerThrowsBeforeItReturns_ThrowsItsExceptionUnwrapped()
+    {
+        var fixture = new Fixture();
+
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(async () =>
+            await fixture.Runner.RunAsync(
+                fixture.GetKind<ImmediateFailingJob>(),
+                new ImmediateFailingJob(),
+                Fixture.CreateContext(),
+                "tenant-a",
+                CancellationToken.None
+            )
+        );
+
+        Assert.Equal("The handler failed at once.", exception.Message);
     }
 
     #endregion

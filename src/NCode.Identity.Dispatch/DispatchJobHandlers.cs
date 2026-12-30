@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 using System.Collections.Concurrent;
+using System.Reflection;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using NCode.Identity.Dispatch.InProcess;
@@ -86,7 +87,13 @@ internal static class DispatchJobHandlers
 
                 JobHandlerInvoker invoker = (handler, job, context, cancellationToken) =>
                     (ValueTask)(
-                        method.Invoke(handler, [job, context, cancellationToken])
+                        method.Invoke(
+                            handler,
+                            BindingFlags.DoNotWrapExceptions,
+                            null,
+                            [job, context, cancellationToken],
+                            null
+                        )
                         ?? throw new InvalidOperationException(
                             "The dispatch handler returned a null result."
                         )

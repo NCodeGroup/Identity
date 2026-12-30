@@ -107,10 +107,11 @@ dispatcher, and PostgreSQL is its reference store.
    registered job timeout, and a row whose claim expired is claimed again. A completion, a retry or a park updates the
    row only while it still holds the token the drainer claimed it with, so a drainer whose claim expired changes
    nothing.
-8. **A job runs under its owner.** The drainer unprotects the payload, materializes the tenant's context through
-   `IOpenIdContextFactory.CreateForBackgroundAsync` for a tenant's job, and runs the kind's handlers in one async scope,
-   as the in-process drain runs them. A handler is idempotent on `DispatchContext.DispatchId`, because delivery is at
-   least once.
+8. **A job runs under its owner.** The drainer unprotects the payload and runs the kind's handlers in one async scope
+   under the scope `IDispatchJobOwnerContext` begins, the tenant's ambient scope for a tenant's job, as the in-process
+   drain runs them; a handler that needs the tenant's `OpenIdContext` materializes it through
+   `IOpenIdContextFactory.CreateForBackgroundAsync`. A handler is idempotent on `DispatchContext.DispatchId`, because
+   delivery is at least once.
 9. **A failure backs off with jitter, then parks.** A failed attempt reschedules the row once, however many handlers
    failed, after the job's exponential back-off with full jitter. A row whose attempts are exhausted is parked: kept,
    logged at Error and counted. A payload that does not unprotect, or that the serializer refuses, parks the row at

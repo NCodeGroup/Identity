@@ -39,9 +39,9 @@ public sealed class RemoteKeySweepJobHandlerTests : BaseTests
 
     private RemoteKeyOptions RemoteKeyOptions { get; } = new() { Deployment = Deployment };
     private FakeTimeProvider Time { get; } = new(Now);
-    private Mock<IRemoteKeyProviderCatalog> Catalog { get; }
+    private Mock<IRemoteKeyServiceCatalog> Catalog { get; }
     private Mock<IRemoteKeyDescriptorCatalog> DescriptorCatalog { get; }
-    private Mock<IRemoteKeyProvider> Provider { get; }
+    private Mock<IRemoteKeyManager> Provider { get; }
     private Mock<IStoreManagerFactory> StoreManagerFactory { get; }
     private Mock<IStoreManager> StoreManager { get; }
     private Mock<IAmbientTenantAccessor> AmbientTenantAccessor { get; }
@@ -53,9 +53,9 @@ public sealed class RemoteKeySweepJobHandlerTests : BaseTests
 
     public RemoteKeySweepJobHandlerTests()
     {
-        Catalog = CreateStrictMock<IRemoteKeyProviderCatalog>();
+        Catalog = CreateStrictMock<IRemoteKeyServiceCatalog>();
         DescriptorCatalog = CreateStrictMock<IRemoteKeyDescriptorCatalog>();
-        Provider = CreateStrictMock<IRemoteKeyProvider>();
+        Provider = CreateStrictMock<IRemoteKeyManager>();
         StoreManagerFactory = CreateStrictMock<IStoreManagerFactory>();
         StoreManager = CreateStrictMock<IStoreManager>();
         AmbientTenantAccessor = CreateStrictMock<IAmbientTenantAccessor>();
@@ -109,8 +109,16 @@ public sealed class RemoteKeySweepJobHandlerTests : BaseTests
     // The registered provider and its descriptor, for the tests that reach the check of whether it creates keys.
     private void SetupRegisteredProvider(bool createsKeys)
     {
-        IRemoteKeyProvider? provider = Provider.Object;
-        Catalog.Setup(x => x.TryGetProvider(ProviderName, out provider)).Returns(true).Verifiable();
+        KeyValuePair<Type, IRemoteKeyService>[] contracts =
+        [
+            new(typeof(IRemoteKeyManager), Provider.Object),
+        ];
+        RemoteKeyServices? services = RemoteKeyServices.Create(
+            ProviderName,
+            isDescribed: true,
+            contracts
+        );
+        Catalog.Setup(x => x.TryGetServices(ProviderName, out services)).Returns(true).Verifiable();
         DescriptorCatalog
             .Setup(x => x.Providers)
             .Returns([
@@ -260,9 +268,9 @@ public sealed class RemoteKeySweepJobHandlerTests : BaseTests
     [Fact]
     public async Task HandleAsync_UnregisteredProvider_IsSkipped()
     {
-        IRemoteKeyProvider? provider = null;
+        RemoteKeyServices? services = null;
         Catalog
-            .Setup(x => x.TryGetProvider(ProviderName, out provider))
+            .Setup(x => x.TryGetServices(ProviderName, out services))
             .Returns(false)
             .Verifiable();
 

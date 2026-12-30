@@ -78,7 +78,8 @@ public class DefaultSecretGeneratorTests : BaseTests, IAsyncLifetime
     private ServiceProvider Services { get; }
     private ISecretKeyTypeCatalog Catalog { get; }
     private DefaultSecretVerifierSchemeCatalog VerifierCatalog { get; }
-    private Mock<IRemoteKeyProvider> RemoteProvider { get; }
+    private Mock<IRemoteKeyManager> RemoteProvider { get; }
+    private Mock<IRemotePublicKeyReader> RemotePublicKeyReader { get; }
     private IRemoteKeyDescriptorCatalog RemoteDescriptorCatalog { get; }
     private Mock<IRemoteSecretDestroyer> RemoteDestroyer { get; }
     private DefaultSecretGenerator Generator { get; }
@@ -88,7 +89,8 @@ public class DefaultSecretGeneratorTests : BaseTests, IAsyncLifetime
     {
         VerifierCatalog = TestSecretVerifierSchemes.CreateCatalog();
 
-        RemoteProvider = CreateStrictMock<IRemoteKeyProvider>();
+        RemoteProvider = CreateStrictMock<IRemoteKeyManager>();
+        RemotePublicKeyReader = RemoteProvider.As<IRemotePublicKeyReader>();
         RemoteProvider.SetupGet(x => x.Name).Returns(RemoteKeyProviderNames.AwsKms).Verifiable();
 
         var source = CreateStrictMock<IRemoteKeyDescriptorSource>();
@@ -1209,7 +1211,7 @@ public class DefaultSecretGeneratorTests : BaseTests, IAsyncLifetime
         };
 
     private Moq.Language.Flow.ISetup<
-        IRemoteKeyProvider,
+        IRemoteKeyManager,
         ValueTask<RemoteKeyCreationResult>
     > SetupCreateKeyCall(RemoteKeyAlgorithm row) =>
         RemoteProvider.Setup(x =>
@@ -1240,10 +1242,10 @@ public class DefaultSecretGeneratorTests : BaseTests, IAsyncLifetime
             .Returns(ValueTask.CompletedTask)
             .Verifiable();
 
-    private Moq.Language.Flow.ISetup<IRemoteKeyProvider, ValueTask> SetupGetPublicKeyCall(
+    private Moq.Language.Flow.ISetup<IRemotePublicKeyReader, ValueTask> SetupGetPublicKeyCall(
         RemoteKeyAlgorithm row
     ) =>
-        RemoteProvider.Setup(x =>
+        RemotePublicKeyReader.Setup(x =>
             x.GetPublicKeyAsync(
                 It.Is<RemotePublicKeyRequest>(request =>
                     request.KeyId == "key-1" && ReferenceEquals(request.Algorithm, row)

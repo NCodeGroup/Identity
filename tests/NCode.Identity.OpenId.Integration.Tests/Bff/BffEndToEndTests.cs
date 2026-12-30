@@ -202,7 +202,7 @@ public class BffEndToEndTests
                 Exchanges = exchanges,
                 ConfigureServices = serviceCollection =>
                 {
-                    serviceCollection.AddSingleton<IRemoteKeyProvider>(kms);
+                    serviceCollection.AddSingleton<IRemoteKeyService>(kms);
                     serviceCollection.AddSingleton<IRemoteKeyDescriptorSource>(kms);
                 },
             },

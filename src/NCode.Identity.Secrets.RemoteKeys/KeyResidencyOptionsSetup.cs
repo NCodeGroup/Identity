@@ -3,23 +3,24 @@
 
 using Microsoft.Extensions.Options;
 using NCode.Identity.Secrets.Options;
+using NCode.Secrets.AwsKms.Options;
 using NCode.Secrets.GoogleCloudKms.Options;
 
-namespace NCode.Identity.Secrets.GoogleCloudKms.Options;
+namespace NCode.Identity.Secrets.RemoteKeys;
 
 /// <summary>
-/// Limits the Google Cloud Key Management Service key wrapper and the remote key provider of
-/// <c>NCode.Secrets.GoogleCloudKms</c> to the Cloud KMS locations that <see cref="KeyResidencyOptions.CloudRegions"/>
-/// names, by replacing <see cref="GoogleCloudKmsKeyWrapperOptions.AllowedLocations"/> and
-/// <see cref="GoogleCloudKmsRemoteKeyProviderOptions.AllowedLocations"/> with them. When it names no location, each
-/// list stays as configured.
+/// Limits the remote key providers of AWS KMS and Google Cloud KMS to the cloud regions that
+/// <see cref="KeyResidencyOptions.CloudRegions"/> names, by replacing
+/// <see cref="AwsKmsRemoteKeyProviderOptions.AllowedRegions"/> and
+/// <see cref="GoogleCloudKmsRemoteKeyProviderOptions.AllowedLocations"/> with them. When it names no region, each list
+/// stays as configured. The key wrappers' residency is checked in NCode.Identity's adapter.
 /// </summary>
 /// <param name="keyResidencyOptionsAccessor">The options that name the cloud regions of the deployment's keys.</param>
 // See ADR-1235 and ADR-1542.
-internal sealed class GoogleCloudKmsKeyResidencyOptionsSetup(
+internal sealed class KeyResidencyOptionsSetup(
     IOptions<KeyResidencyOptions> keyResidencyOptionsAccessor
 )
-    : IPostConfigureOptions<GoogleCloudKmsKeyWrapperOptions>,
+    : IPostConfigureOptions<AwsKmsRemoteKeyProviderOptions>,
         IPostConfigureOptions<GoogleCloudKmsRemoteKeyProviderOptions>
 {
     /// <summary>
@@ -29,12 +30,12 @@ internal sealed class GoogleCloudKmsKeyResidencyOptionsSetup(
         keyResidencyOptionsAccessor;
 
     /// <inheritdoc />
-    public void PostConfigure(string? name, GoogleCloudKmsKeyWrapperOptions options)
+    public void PostConfigure(string? name, AwsKmsRemoteKeyProviderOptions options)
     {
         ArgumentNullException.ThrowIfNull(options);
 
         if (KeyResidencyOptionsAccessor.Value.CloudRegions is { Count: > 0 } cloudRegions)
-            options.AllowedLocations = [.. cloudRegions];
+            options.AllowedRegions = [.. cloudRegions];
     }
 
     /// <inheritdoc />

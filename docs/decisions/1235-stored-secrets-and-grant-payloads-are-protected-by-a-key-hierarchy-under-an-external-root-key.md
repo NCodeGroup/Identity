@@ -29,8 +29,8 @@ Every stored private or symmetric value, and every persisted grant's payload, is
 root lives outside the database.
 
 1. **Root key.** One per deployment, held by the key wrapper that `SecretProtection:RootKeyProvider` names: `ephemeral`,
-   `local`, `aws-kms`, `azure-key-vault`, `google-cloud-kms` or any wrapper a package registers
-   ([ADR-1260](1260-a-key-wrapper-is-one-open-contract-and-each-key-management-service-has-a-key-wrapper-package.md)).
+   `local`, `aws-kms`, `azure-key-vault`, `google-cloud-kms` or any other a package registers
+   ([ADR-1260](1260-a-key-wrapper-is-one-open-contract-and-one-adapter-wraps-under-the-keys-of-every-key-management-service.md)).
    No provider is a default, and a host always names one
    ([ADR-1370](1370-a-host-runs-the-deployment-posture-unless-configured-for-local-development-and-always-names-its-root-key-provider.md)).
    The root key only wraps master keys, binding the owner and key id as associated data (the KMS encryption context)
@@ -97,13 +97,13 @@ root lives outside the database.
     key ([ADR-1414](1414-a-tenant-can-wrap-its-master-keys-under-a-root-key-it-controls.md)). A host that supplies its
     own resolver registers it after `AddIdentityServer()`, and the registration of the team chain wins over the
     library's default in either order.
-15. **A KMS key stays in the cell's cloud regions.** `Cell:CloudRegions` lists the cloud regions a cell may use. The AWS
-    KMS adapter refuses a key ARN whose region is not listed, and the Google Cloud KMS adapter refuses a crypto key
-    location that is not listed. The server's `AddConfiguration` names `Cell:CloudRegions` as the
-    `KeyResidencyOptions.CloudRegions` of `NCode.Identity.Secrets.Abstractions`, and each adapter's own registration
-    replaces its `AllowedRegions` or `AllowedLocations` with them, so a cell's wrapped keys stay in its region whichever
-    host composes the server with the adapter. An adapter knows no cell: a composition that names no cloud region, such
-    as a BFF, keeps each adapter's list as configured.
+15. **A KMS key stays in the cell's cloud regions.** `Cell:CloudRegions` lists the cloud regions a cell may use. The
+    server's `AddConfiguration` names them as the `KeyResidencyOptions.CloudRegions` of
+    `NCode.Identity.Secrets.Abstractions`, and a root key, the deployment's or an owner's, whose identifier names a
+    region or location not listed is refused, as is a remote key provider that would create keys elsewhere
+    ([ADR-1542](1542-every-call-to-a-key-management-service-is-ncode-secrets-and-ncode-identity-wraps-root-keys-through-one-vendor-neutral-adapter.md)
+    decision 5). The adapter and the providers know no cell: a composition that names no cloud region, such as a BFF,
+    leaves each provider's own list as configured.
 
 ## Options considered
 
@@ -127,9 +127,9 @@ root lives outside the database.
 - **`GrantId` as the grant envelope's item id.** It does not bind the envelope to the lookup key a reader holds.
   Rejected for the hashed key.
 - **A plaintext fallback for grant payloads.** It would also accept a forged plaintext row. Rejected.
-- **The allowed regions set on each adapter by the reference host, or read from the cell by the adapters.** Any other
-  host that composes the server with an adapter would accept a key in any region, and adapters that read the cell would
-  carry the global directory's contracts into hosts that run no cell, such as a BFF. Rejected.
+- **The allowed regions set by the reference host, or read from the cell by the secrets packages.** Any other host that
+  composes the server would accept a key in any region, and secrets packages that read the cell would carry the global
+  directory's contracts into hosts that run no cell, such as a BFF. Rejected.
 - **Envelopes under a root-wrapped master key per owner, with grant payloads under the tenant's key.** Chosen.
 
 ## Consequences
@@ -160,8 +160,8 @@ root lives outside the database.
   tenant keys.
 - [ADR-1134](1134-the-platform-and-the-host-follow-written-cloud-native-operating-principles.md) — no long-lived
   credentials; recoverable, off-vendor backups.
-- [ADR-1260](1260-a-key-wrapper-is-one-open-contract-and-each-key-management-service-has-a-key-wrapper-package.md) — the
-  root key providers.
+- [ADR-1260](1260-a-key-wrapper-is-one-open-contract-and-one-adapter-wraps-under-the-keys-of-every-key-management-service.md)
+  — the root key providers.
 - [ADR-1395](1395-grant-payloads-have-one-versioned-serializer-and-a-stored-record-missing-written-members-fails-closed.md):
   Grant payloads have one versioned serializer, and a stored record missing written members fails closed — the versioned
   payload document.

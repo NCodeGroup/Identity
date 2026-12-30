@@ -60,7 +60,7 @@ public sealed class CellApplicationFactory(
         {
             serviceCollection.RemoveAll<ITenantDirectory>();
             serviceCollection.AddSingleton<ITenantDirectory>(directory);
-            serviceCollection.AddSingleton<IRemoteKeyProvider>(provider);
+            serviceCollection.AddSingleton<IRemoteKeyService>(provider);
             serviceCollection.AddSingleton<IRemoteKeyDescriptorSource>(provider);
         });
     }

@@ -112,9 +112,6 @@ public static class PackageFamilies
             "Secrets",
             [
                 "NCode.Identity.Secrets.Abstractions",
-                "NCode.Identity.Secrets.AwsKms",
-                "NCode.Identity.Secrets.AzureKeyVault",
-                "NCode.Identity.Secrets.GoogleCloudKms",
                 "NCode.Identity.Secrets.Persistence",
                 "NCode.Identity.Secrets.Persistence.Abstractions",
                 "NCode.Identity.Secrets.RemoteKeys",

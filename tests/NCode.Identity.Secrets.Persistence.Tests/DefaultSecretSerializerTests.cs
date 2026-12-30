@@ -96,9 +96,10 @@ public class DefaultSecretSerializerTests : BaseTests, IAsyncLifetime
         return source;
     }
 
-    private Mock<IRemoteKeyProvider> CreateRemoteProvider()
+    private Mock<IRemoteKeyManager> CreateRemoteProvider()
     {
-        var provider = CreateStrictMock<IRemoteKeyProvider>();
+        var provider = CreateStrictMock<IRemoteKeyManager>();
+        provider.As<IRemotePublicKeyReader>();
         provider.SetupGet(x => x.Name).Returns(RemoteKeyProviderNames.AwsKms).Verifiable();
 
         return provider;
@@ -571,7 +572,7 @@ public class DefaultSecretSerializerTests : BaseTests, IAsyncLifetime
         Assert.Equal(2048, secretKey.KeySizeBits);
         Assert.Equal("secret-1", secretKey.KeyId);
         Assert.Equal("aws-kms:key-1", remoteKey.Binding.Reference.ToString());
-        Assert.Equal(RemoteKeyProviderNames.AwsKms, remoteKey.Binding.Provider.Name);
+        Assert.Equal(RemoteKeyProviderNames.AwsKms, remoteKey.Binding.Services.Name);
         Assert.Same(RsaRow, remoteKey.Binding.Algorithm);
     }
 

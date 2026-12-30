@@ -9,6 +9,7 @@ using NCode.Identity.Persistence.Stores;
 using NCode.Identity.Secrets.KeyWrapping;
 using NCode.Identity.Secrets.Persistence.DataContracts;
 using NCode.Identity.Secrets.Persistence.Protection;
+using NCode.Secrets.RemoteKeys;
 
 namespace NCode.Identity.OpenId.Persistence.EntityFramework.Stores;
 
@@ -309,7 +310,7 @@ public sealed class MasterKeyStoreTests : IAsyncLifetime
             await ListAsync(SecretOwner.ForTenant(TenantOneId), CancellationToken.None)
         );
         var originalToken = masterKey.ConcurrencyToken;
-        masterKey.RootKeyProvider = KeyWrapperNames.AwsKms;
+        masterKey.RootKeyProvider = RemoteKeyProviderNames.AwsKms;
         masterKey.RootKeyId = "new-root-key";
         masterKey.RootKeyAccessIdentity = "role://new";
         masterKey.RootKeyAccessBinding = "team:new-team";
@@ -327,7 +328,7 @@ public sealed class MasterKeyStoreTests : IAsyncLifetime
         var actual = Assert.Single(
             await ListAsync(SecretOwner.ForTenant(TenantOneId), CancellationToken.None)
         );
-        Assert.Equal(KeyWrapperNames.AwsKms, actual.RootKeyProvider);
+        Assert.Equal(RemoteKeyProviderNames.AwsKms, actual.RootKeyProvider);
         Assert.Equal("new-root-key", actual.RootKeyId);
         Assert.Equal("role://new", actual.RootKeyAccessIdentity);
         Assert.Equal("team:new-team", actual.RootKeyAccessBinding);

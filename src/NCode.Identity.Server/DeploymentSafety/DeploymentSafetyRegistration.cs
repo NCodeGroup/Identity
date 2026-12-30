@@ -12,6 +12,7 @@ using NCode.Identity.Secrets.Persistence.Options;
 using NCode.Identity.Server.DeploymentSafety;
 using NCode.Identity.Server.DevelopmentEnvironment;
 using NCode.Registration;
+using NCode.Secrets.RemoteKeys;
 
 namespace NCode.Identity.Server;
 
@@ -141,8 +142,8 @@ public static class DeploymentSafetyRegistration
     {
         const string providerResolution =
             "Set it to a root key provider whose key outlives the process, such as a key management service "
-            + $"('{KeyWrapperNames.AwsKms}', '{KeyWrapperNames.AzureKeyVault}' or "
-            + $"'{KeyWrapperNames.GoogleCloudKms}') or '{KeyWrapperNames.Local}' with a mounted key file.";
+            + $"('{RemoteKeyProviderNames.AwsKms}', '{RemoteKeyProviderNames.AzureKeyVault}' or "
+            + $"'{RemoteKeyProviderNames.GoogleCloudKms}') or '{KeyWrapperNames.Local}' with a mounted key file.";
 
         var rootKeyProvider = configuration[RootKeyProviderConfigurationKey];
         if (string.IsNullOrWhiteSpace(rootKeyProvider))

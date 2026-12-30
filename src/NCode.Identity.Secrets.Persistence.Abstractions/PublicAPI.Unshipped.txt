@@ -224,6 +224,8 @@ NCode.Identity.Secrets.Persistence.Options.SecretProtectionOptions.Recovery.get 
 NCode.Identity.Secrets.Persistence.Options.SecretProtectionOptions.Recovery.set -> void
 NCode.Identity.Secrets.Persistence.Options.SecretProtectionOptions.RootKeyProvider.get -> string?
 NCode.Identity.Secrets.Persistence.Options.SecretProtectionOptions.RootKeyProvider.set -> void
+NCode.Identity.Secrets.Persistence.Options.SecretProtectionOptions.RootKeyId.get -> string?
+NCode.Identity.Secrets.Persistence.Options.SecretProtectionOptions.RootKeyId.set -> void
 NCode.Identity.Secrets.Persistence.Options.SecretProtectionOptions.SecretProtectionOptions() -> void
 NCode.Identity.Secrets.Persistence.Protection.IMasterKeyStore
 NCode.Identity.Secrets.Persistence.Protection.IMasterKeyStore.FindActiveAsync(NCode.Identity.Secrets.Persistence.Protection.SecretOwner owner, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<NCode.Identity.Secrets.Persistence.DataContracts.PersistedMasterKey?>

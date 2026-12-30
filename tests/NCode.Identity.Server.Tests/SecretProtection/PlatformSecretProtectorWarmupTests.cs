@@ -11,6 +11,7 @@ using NCode.Identity.Secrets.Persistence.Options;
 using NCode.Identity.Secrets.Persistence.Protection;
 using NCode.Identity.Server.Logging;
 using NCode.Identity.Server.SecretProtection;
+using NCode.Secrets.RemoteKeys;
 using Xunit;
 
 namespace NCode.Identity.Server.Tests;
@@ -117,7 +118,7 @@ public class PlatformSecretProtectorWarmupTests : BaseTests
         // Strict logger with no setups: any log call fails the test.
         var warmup = CreateWarmup(
             CreateProvider(CreateProtector(), CancellationToken.None),
-            new SecretProtectionOptions { RootKeyProvider = KeyWrapperNames.AwsKms },
+            new SecretProtectionOptions { RootKeyProvider = RemoteKeyProviderNames.AwsKms },
             false,
             new PlatformSecretProtectorHolder(),
             CreateStrictMock<ILogger<PlatformSecretProtectorWarmup>>().Object

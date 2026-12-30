@@ -290,7 +290,7 @@ The records are grouped by area; within an area they are in number order.
 | [1104](./1104-caller-supplied-public-keys-are-imported-through-the-key-types-descriptor-and-stored-by-an-encoding-independent-of-the-key-type.md) | Caller-supplied public keys are imported through the key type's descriptor and stored by an encoding independent of the key type | Accepted |
 | [1169](./1169-every-tenant-is-provisioned-with-a-persisted-key-for-each-configured-algorithm-it-uses.md) | Every tenant is provisioned with a persisted key for each configured algorithm it uses | Accepted |
 | [1235](./1235-stored-secrets-and-grant-payloads-are-protected-by-a-key-hierarchy-under-an-external-root-key.md) | Stored secrets and grant payloads are protected by a key hierarchy under an external root key | Accepted |
-| [1260](./1260-a-key-wrapper-is-one-open-contract-and-each-key-management-service-has-a-key-wrapper-package.md) | A key wrapper is one open contract, and each key management service has a key-wrapper package | Accepted |
+| [1260](./1260-a-key-wrapper-is-one-open-contract-and-one-adapter-wraps-under-the-keys-of-every-key-management-service.md) | A key wrapper is one open contract, and one adapter wraps under the keys of every key management service | Accepted |
 | [1268](./1268-an-asymmetric-secrets-public-key-is-stored-beside-it-and-read-without-its-private-key.md) | An asymmetric secret's public key is stored beside it and read without its private key | Accepted |
 | [1320](./1320-a-rotated-client-secret-overlaps-its-replacement-until-it-expires-or-is-deleted.md) | A rotated client secret overlaps its replacement until it expires or is deleted | Accepted |
 | [1391](./1391-a-client-secret-is-a-one-way-verifier-unless-its-method-keys-from-its-utf-8-octets.md) | A client secret is a one-way verifier unless its method keys from its UTF-8 octets | Accepted |
@@ -306,7 +306,7 @@ The records are grouped by area; within an area they are in number order.
 | [1478](./1478-a-background-job-destroys-the-key-management-service-keys-that-no-stored-secret-names.md) | A background job destroys the key management service keys that no stored secret names | Accepted |
 | [1479](./1479-a-protocol-clients-and-a-bffs-keys-can-be-held-in-a-key-management-service.md) | A protocol client's and a BFF's keys can be held in a key management service | Accepted |
 | [1539](./1539-secrets-management-is-ncode-identity-secrets-abstractions-over-the-ncode-secrets-key-model-and-neither-product-references-it.md) | Secrets management is NCode.Identity.Secrets.Abstractions over the NCode.Secrets key model, and neither product references it | Accepted |
-| [1542](./1542-each-key-management-service-has-a-key-wrapper-package-in-ncode-identity-that-uses-its-ncode-secrets-providers-client-and-applies-key-residency-to-both.md) | Each key management service has a key-wrapper package in NCode.Identity that uses its NCode.Secrets provider's client and applies key residency to both | Accepted |
+| [1542](./1542-every-call-to-a-key-management-service-is-ncode-secrets-and-ncode-identity-wraps-root-keys-through-one-vendor-neutral-adapter.md) | Every call to a key management service is NCode.Secrets', and NCode.Identity wraps root keys through one vendor-neutral adapter | Accepted |
 
 ### JOSE, JWT, COSE and the protocol client
 

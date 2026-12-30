@@ -49,10 +49,9 @@ period that a timer runs on is held to the range that every .NET timer accepts.*
    `Error` while the options keep their values. An options type that one `AddStrictOptions` call can't bind as it is
    binds with `BindStrictly` in one `Configure` followed by `ValidateOnStart`: one composed from several sections, such
    as `OpenIdOptions` and `SecretProtectionOptions`, binds each of them there, and one whose registration changes the
-   options around the bind, such as `AzureKeyVaultKeyWrapperOptions`, which empties a configured list before it, and
-   `ClientKeyRingsOptions`, which binds its section into `KeyRings` beside values the section doesn't hold, binds its
-   section there. `NCode.Registration.Analyzers` fails the build on a `Bind` call (`NCR0001`) and on any other
-   `Configure` that calls `BindStrictly` (`NCR0002`)
+   options around the bind, such as `ClientKeyRingsOptions`, which binds its section into `KeyRings` beside values the
+   section doesn't hold, binds its section there. `NCode.Registration.Analyzers` fails the build on a `Bind` call
+   (`NCR0001`) and on any other `Configure` that calls `BindStrictly` (`NCR0002`)
    ([ADR-1127](1127-every-project-builds-with-zero-warnings-and-the-familys-own-banned-apis-bind-shipping-code.md)).
 2. **Every section a package binds is covered.** Strict binding covers the OpenID section and every other section a
    package binds, among them `BootstrapAdmin`, `Frontend` (`FrontendBootstrapOptions`), `ConformanceSeed`,
@@ -109,10 +108,11 @@ period that a timer runs on is held to the range that every .NET timer accepts.*
     GrantRetentionOptions.Retention ('GrantRetention:Retention') must not be negative; it is -1.00:00:00.
     ```
 
-    The key configuration of a KMS key wrapper is checked by the wrapper, not by an options validator:
-    `IKeyWrapper.GetConfigurationFailures` and `IReferencedKeyWrapper.GetReferenceConfigurationFailures` return the
-    failures, and `DefaultKeyWrapperCatalog` collects them for the selected providers only as the host starts, so a bad
-    key identifier or host suffix stops the host before it serves.
+    The root key's configuration is checked by its key wrapper, not by an options validator:
+    `IKeyWrapper.GetConfigurationFailures` returns the root's failures and
+    `IReferencedKeyWrapper.GetReferenceConfigurationFailures` those of each provider `OwnerRootKeys:Providers` lists,
+    and `DefaultKeyWrapperCatalog` collects them for the selected providers only as the host starts, so a bad key
+    identifier stops the host before it serves.
 
 ## Options considered
 

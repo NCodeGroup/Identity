@@ -4,6 +4,7 @@
 using Moq;
 using NCode.Identity.Secrets.KeyWrapping;
 using NCode.Identity.Secrets.Persistence.Options;
+using NCode.Secrets.RemoteKeys;
 
 namespace NCode.Identity.Secrets.Persistence.Protection;
 
@@ -26,7 +27,8 @@ public class DefaultKeyWrapperCatalogTests : BaseTests
     private static DefaultKeyWrapperCatalog CreateCatalog(
         IEnumerable<IKeyWrapper> providers,
         string? rootKeyProvider = null,
-        string[]? ownerProviders = null
+        string[]? ownerProviders = null,
+        string? rootKeyId = null
     ) =>
         new(
             providers,
@@ -34,6 +36,7 @@ public class DefaultKeyWrapperCatalogTests : BaseTests
                 new SecretProtectionOptions
                 {
                     RootKeyProvider = rootKeyProvider,
+                    RootKeyId = rootKeyId,
                     OwnerRootKeys = new OwnerRootKeyOptions { Providers = ownerProviders ?? [] },
                 }
             )
@@ -60,25 +63,25 @@ public class DefaultKeyWrapperCatalogTests : BaseTests
     public void Constructor_OwnerProvidersThatAreReferencedWrappers_Composes()
     {
         var local = CreateProvider(KeyWrapperNames.Local);
-        var awsKms = CreateReferencedProvider(KeyWrapperNames.AwsKms);
+        var awsKms = CreateReferencedProvider(RemoteKeyProviderNames.AwsKms);
         awsKms.Setup(x => x.GetReferenceConfigurationFailures()).Returns([]).Verifiable();
-        var azureKeyVault = CreateReferencedProvider(KeyWrapperNames.AzureKeyVault);
+        var azureKeyVault = CreateReferencedProvider(RemoteKeyProviderNames.AzureKeyVault);
         azureKeyVault.Setup(x => x.GetReferenceConfigurationFailures()).Returns([]).Verifiable();
 
         var catalog = CreateCatalog(
             [local.Object, awsKms.Object, azureKeyVault.Object],
-            ownerProviders: [KeyWrapperNames.AwsKms, KeyWrapperNames.AzureKeyVault]
+            ownerProviders: [RemoteKeyProviderNames.AwsKms, RemoteKeyProviderNames.AzureKeyVault]
         );
 
-        Assert.Same(awsKms.Object, catalog.GetReferenced(KeyWrapperNames.AwsKms));
+        Assert.Same(awsKms.Object, catalog.GetReferenced(RemoteKeyProviderNames.AwsKms));
     }
 
     [Fact]
     public void Constructor_OwnerProviderThatDoesNotWrapUnderANamedKey_ThrowsListingReferencedNamesInOrder()
     {
         var local = CreateProvider(KeyWrapperNames.Local);
-        var googleCloudKms = CreateReferencedProvider(KeyWrapperNames.GoogleCloudKms);
-        var awsKms = CreateReferencedProvider(KeyWrapperNames.AwsKms);
+        var googleCloudKms = CreateReferencedProvider(RemoteKeyProviderNames.GoogleCloudKms);
+        var awsKms = CreateReferencedProvider(RemoteKeyProviderNames.AwsKms);
 
         var exception = Assert.Throws<InvalidOperationException>(() =>
             CreateCatalog(
@@ -96,7 +99,7 @@ public class DefaultKeyWrapperCatalogTests : BaseTests
             exception.Message
         );
         Assert.EndsWith(
-            $"are: '{KeyWrapperNames.AwsKms}', '{KeyWrapperNames.GoogleCloudKms}'.",
+            $"are: '{RemoteKeyProviderNames.AwsKms}', '{RemoteKeyProviderNames.GoogleCloudKms}'.",
             exception.Message
         );
     }
@@ -104,7 +107,7 @@ public class DefaultKeyWrapperCatalogTests : BaseTests
     [Fact]
     public void Constructor_UnregisteredOwnerProvider_Throws()
     {
-        var awsKms = CreateReferencedProvider(KeyWrapperNames.AwsKms);
+        var awsKms = CreateReferencedProvider(RemoteKeyProviderNames.AwsKms);
 
         var exception = Assert.Throws<InvalidOperationException>(() =>
             CreateCatalog([awsKms.Object], ownerProviders: ["missing"])
@@ -119,7 +122,7 @@ public class DefaultKeyWrapperCatalogTests : BaseTests
         var local = CreateProvider(KeyWrapperNames.Local);
 
         var exception = Assert.Throws<InvalidOperationException>(() =>
-            CreateCatalog([local.Object], ownerProviders: [KeyWrapperNames.AwsKms])
+            CreateCatalog([local.Object], ownerProviders: [RemoteKeyProviderNames.AwsKms])
         );
 
         Assert.EndsWith("are: none.", exception.Message);
@@ -129,7 +132,7 @@ public class DefaultKeyWrapperCatalogTests : BaseTests
     public void Constructor_SeveralOffendingOwnerProviders_ThrowsOnceNamingEach()
     {
         var local = CreateProvider(KeyWrapperNames.Local);
-        var awsKms = CreateReferencedProvider(KeyWrapperNames.AwsKms);
+        var awsKms = CreateReferencedProvider(RemoteKeyProviderNames.AwsKms);
 
         var exception = Assert.Throws<InvalidOperationException>(() =>
             CreateCatalog(
@@ -145,29 +148,32 @@ public class DefaultKeyWrapperCatalogTests : BaseTests
     [Fact]
     public void Constructor_BlankAndRepeatedOwnerProviders_AreLeftToTheValidator()
     {
-        var awsKms = CreateReferencedProvider(KeyWrapperNames.AwsKms);
+        var awsKms = CreateReferencedProvider(RemoteKeyProviderNames.AwsKms);
         awsKms.Setup(x => x.GetReferenceConfigurationFailures()).Returns([]).Verifiable();
 
         var catalog = CreateCatalog(
             [awsKms.Object],
-            ownerProviders: [KeyWrapperNames.AwsKms, KeyWrapperNames.AwsKms, " ", ""]
+            ownerProviders: [RemoteKeyProviderNames.AwsKms, RemoteKeyProviderNames.AwsKms, " ", ""]
         );
 
-        Assert.Same(awsKms.Object, catalog.GetReferenced(KeyWrapperNames.AwsKms));
+        Assert.Same(awsKms.Object, catalog.GetReferenced(RemoteKeyProviderNames.AwsKms));
     }
 
     [Fact]
     public void Constructor_RootProviderWithConfigurationFailure_ThrowsWithTheMessage()
     {
         var local = CreateProvider(KeyWrapperNames.Local);
-        var awsKms = CreateProvider(KeyWrapperNames.AwsKms);
+        var awsKms = CreateProvider(RemoteKeyProviderNames.AwsKms);
         awsKms
             .Setup(x => x.GetConfigurationFailures())
             .Returns(["the root key is bad."])
             .Verifiable();
 
         var exception = Assert.Throws<InvalidOperationException>(() =>
-            CreateCatalog([local.Object, awsKms.Object], rootKeyProvider: KeyWrapperNames.AwsKms)
+            CreateCatalog(
+                [local.Object, awsKms.Object],
+                rootKeyProvider: RemoteKeyProviderNames.AwsKms
+            )
         );
 
         Assert.Equal("the root key is bad.", exception.Message);
@@ -178,7 +184,7 @@ public class DefaultKeyWrapperCatalogTests : BaseTests
     {
         var local = CreateProvider(KeyWrapperNames.Local);
         local.Setup(x => x.GetConfigurationFailures()).Returns([]).Verifiable();
-        var awsKms = CreateReferencedProvider(KeyWrapperNames.AwsKms);
+        var awsKms = CreateReferencedProvider(RemoteKeyProviderNames.AwsKms);
 
         var catalog = CreateCatalog(
             [local.Object, awsKms.Object],
@@ -192,14 +198,17 @@ public class DefaultKeyWrapperCatalogTests : BaseTests
     public void Constructor_OwnerProviderWithReferenceConfigurationFailure_ThrowsWithTheMessage()
     {
         var local = CreateProvider(KeyWrapperNames.Local);
-        var awsKms = CreateReferencedProvider(KeyWrapperNames.AwsKms);
+        var awsKms = CreateReferencedProvider(RemoteKeyProviderNames.AwsKms);
         awsKms
             .Setup(x => x.GetReferenceConfigurationFailures())
             .Returns(["the reference is bad."])
             .Verifiable();
 
         var exception = Assert.Throws<InvalidOperationException>(() =>
-            CreateCatalog([local.Object, awsKms.Object], ownerProviders: [KeyWrapperNames.AwsKms])
+            CreateCatalog(
+                [local.Object, awsKms.Object],
+                ownerProviders: [RemoteKeyProviderNames.AwsKms]
+            )
         );
 
         Assert.Equal("the reference is bad.", exception.Message);
@@ -208,12 +217,12 @@ public class DefaultKeyWrapperCatalogTests : BaseTests
     [Fact]
     public void Constructor_OwnerProviderListedTwice_AsksForItsFailuresOnce()
     {
-        var awsKms = CreateReferencedProvider(KeyWrapperNames.AwsKms);
+        var awsKms = CreateReferencedProvider(RemoteKeyProviderNames.AwsKms);
         awsKms.Setup(x => x.GetReferenceConfigurationFailures()).Returns([]).Verifiable(Times.Once);
 
         CreateCatalog(
             [awsKms.Object],
-            ownerProviders: [KeyWrapperNames.AwsKms, KeyWrapperNames.AwsKms]
+            ownerProviders: [RemoteKeyProviderNames.AwsKms, RemoteKeyProviderNames.AwsKms]
         );
     }
 
@@ -221,7 +230,7 @@ public class DefaultKeyWrapperCatalogTests : BaseTests
     public void Constructor_OwnerAndWrapperFailures_ThrowsOnceWithAllOfThem()
     {
         var local = CreateProvider(KeyWrapperNames.Local);
-        var awsKms = CreateReferencedProvider(KeyWrapperNames.AwsKms);
+        var awsKms = CreateReferencedProvider(RemoteKeyProviderNames.AwsKms);
         awsKms
             .Setup(x => x.GetConfigurationFailures())
             .Returns(["the root key is bad."])
@@ -234,13 +243,44 @@ public class DefaultKeyWrapperCatalogTests : BaseTests
         var exception = Assert.Throws<InvalidOperationException>(() =>
             CreateCatalog(
                 [local.Object, awsKms.Object],
-                rootKeyProvider: KeyWrapperNames.AwsKms,
-                ownerProviders: [KeyWrapperNames.Local, KeyWrapperNames.AwsKms]
+                rootKeyProvider: RemoteKeyProviderNames.AwsKms,
+                ownerProviders: [KeyWrapperNames.Local, RemoteKeyProviderNames.AwsKms]
             )
         );
 
         Assert.Contains($"names '{KeyWrapperNames.Local}', which is registered", exception.Message);
         Assert.EndsWith("the root key is bad. the reference is bad.", exception.Message);
+    }
+
+    [Fact]
+    public void Constructor_RootKeyIdWithARootThatHoldsItsOwnKey_ThrowsNamingTheSettingAndTheProvider()
+    {
+        var local = CreateProvider(KeyWrapperNames.Local);
+        local.Setup(x => x.GetConfigurationFailures()).Returns([]).Verifiable();
+
+        var exception = Assert.Throws<InvalidOperationException>(() =>
+            CreateCatalog([local.Object], rootKeyProvider: KeyWrapperNames.Local, rootKeyId: "key")
+        );
+
+        Assert.Equal(
+            $"SecretProtection:RootKeyId is set, but the root key provider '{KeyWrapperNames.Local}' holds its own key. Remove the setting.",
+            exception.Message
+        );
+    }
+
+    [Fact]
+    public void Constructor_RootKeyIdWithARootThatWrapsUnderANamedKey_Composes()
+    {
+        var awsKms = CreateReferencedProvider(RemoteKeyProviderNames.AwsKms);
+        awsKms.Setup(x => x.GetConfigurationFailures()).Returns([]).Verifiable();
+
+        var catalog = CreateCatalog(
+            [awsKms.Object],
+            rootKeyProvider: RemoteKeyProviderNames.AwsKms,
+            rootKeyId: "key"
+        );
+
+        Assert.Same(awsKms.Object, catalog.GetConfigured());
     }
 
     #endregion
@@ -267,10 +307,10 @@ public class DefaultKeyWrapperCatalogTests : BaseTests
         var catalog = CreateCatalog([ephemeral.Object, local.Object]);
 
         var exception = Assert.Throws<InvalidOperationException>(() =>
-            catalog.Get(KeyWrapperNames.AwsKms)
+            catalog.Get(RemoteKeyProviderNames.AwsKms)
         );
 
-        Assert.Contains($"'{KeyWrapperNames.AwsKms}'", exception.Message);
+        Assert.Contains($"'{RemoteKeyProviderNames.AwsKms}'", exception.Message);
         Assert.Contains($"'{KeyWrapperNames.Ephemeral}'", exception.Message);
         Assert.Contains($"'{KeyWrapperNames.Local}'", exception.Message);
     }
@@ -340,10 +380,10 @@ public class DefaultKeyWrapperCatalogTests : BaseTests
     public void GetReferenced_ReferencedWrapper_ReturnsWrapper()
     {
         var local = CreateProvider(KeyWrapperNames.Local);
-        var awsKms = CreateReferencedProvider(KeyWrapperNames.AwsKms);
+        var awsKms = CreateReferencedProvider(RemoteKeyProviderNames.AwsKms);
         var catalog = CreateCatalog([local.Object, awsKms.Object]);
 
-        var result = catalog.GetReferenced(KeyWrapperNames.AwsKms);
+        var result = catalog.GetReferenced(RemoteKeyProviderNames.AwsKms);
 
         Assert.Same(awsKms.Object, result);
     }
@@ -352,8 +392,8 @@ public class DefaultKeyWrapperCatalogTests : BaseTests
     public void GetReferenced_PlainWrapper_ThrowsListingReferencedNamesInOrder()
     {
         var local = CreateProvider(KeyWrapperNames.Local);
-        var googleCloudKms = CreateReferencedProvider(KeyWrapperNames.GoogleCloudKms);
-        var awsKms = CreateReferencedProvider(KeyWrapperNames.AwsKms);
+        var googleCloudKms = CreateReferencedProvider(RemoteKeyProviderNames.GoogleCloudKms);
+        var awsKms = CreateReferencedProvider(RemoteKeyProviderNames.AwsKms);
         var catalog = CreateCatalog([local.Object, googleCloudKms.Object, awsKms.Object]);
 
         var exception = Assert.Throws<InvalidOperationException>(() =>
@@ -362,11 +402,11 @@ public class DefaultKeyWrapperCatalogTests : BaseTests
 
         Assert.Contains($"'{KeyWrapperNames.Local}'", exception.Message);
         var awsIndex = exception.Message.LastIndexOf(
-            $"'{KeyWrapperNames.AwsKms}'",
+            $"'{RemoteKeyProviderNames.AwsKms}'",
             StringComparison.Ordinal
         );
         var googleIndex = exception.Message.LastIndexOf(
-            $"'{KeyWrapperNames.GoogleCloudKms}'",
+            $"'{RemoteKeyProviderNames.GoogleCloudKms}'",
             StringComparison.Ordinal
         );
         Assert.InRange(awsIndex, 1, googleIndex - 1);
@@ -375,23 +415,23 @@ public class DefaultKeyWrapperCatalogTests : BaseTests
     [Fact]
     public void GetReferenced_Unknown_Throws()
     {
-        var awsKms = CreateReferencedProvider(KeyWrapperNames.AwsKms);
+        var awsKms = CreateReferencedProvider(RemoteKeyProviderNames.AwsKms);
         var catalog = CreateCatalog([awsKms.Object]);
 
         var exception = Assert.Throws<InvalidOperationException>(() =>
-            catalog.GetReferenced(KeyWrapperNames.AzureKeyVault)
+            catalog.GetReferenced(RemoteKeyProviderNames.AzureKeyVault)
         );
 
-        Assert.Contains($"'{KeyWrapperNames.AzureKeyVault}'", exception.Message);
+        Assert.Contains($"'{RemoteKeyProviderNames.AzureKeyVault}'", exception.Message);
     }
 
     [Fact]
     public void TryGetReferenced_ReferencedWrapper_ReturnsTrue()
     {
-        var awsKms = CreateReferencedProvider(KeyWrapperNames.AwsKms);
+        var awsKms = CreateReferencedProvider(RemoteKeyProviderNames.AwsKms);
         var catalog = CreateCatalog([awsKms.Object]);
 
-        var found = catalog.TryGetReferenced(KeyWrapperNames.AwsKms, out var wrapper);
+        var found = catalog.TryGetReferenced(RemoteKeyProviderNames.AwsKms, out var wrapper);
 
         Assert.True(found);
         Assert.Same(awsKms.Object, wrapper);

@@ -5,6 +5,7 @@ using System.Text.Json;
 using Moq;
 using NCode.Buffers;
 using NCode.Identity.Cryptography;
+using NCode.Identity.Dispatch;
 using NCode.Identity.OpenId.Authentication.Persistence;
 using NCode.Identity.OpenId.Contexts;
 using NCode.Identity.OpenId.Environments;
@@ -31,6 +32,7 @@ public class DefaultPersistedGrantServiceTests : BaseTests
         MockStoreManager = CreateStrictMock<IStoreManager>();
         MockGrantStore = CreateStrictMock<IGrantStore>();
         MockPayloadProtector = CreateStrictMock<IGrantPayloadProtector>();
+        MockJobDispatcher = CreateStrictMock<IJobDispatcher>();
         MockEnvironment = CreateStrictMock<OpenIdEnvironment>();
 
         MockContext = CreateStrictMock<OpenIdContext>();
@@ -40,7 +42,8 @@ public class DefaultPersistedGrantServiceTests : BaseTests
             TimeProvider.System,
             MockCryptoService.Object,
             MockStoreManagerFactory.Object,
-            MockPayloadProtector.Object
+            MockPayloadProtector.Object,
+            MockJobDispatcher.Object
         );
     }
 
@@ -49,6 +52,9 @@ public class DefaultPersistedGrantServiceTests : BaseTests
     private Mock<IStoreManager> MockStoreManager { get; }
     private Mock<IGrantStore> MockGrantStore { get; }
     private Mock<IGrantPayloadProtector> MockPayloadProtector { get; }
+    private Mock<IJobDispatcher> MockJobDispatcher { get; }
+    private List<IDispatchJob> EnlistedJobs { get; } = [];
+    private List<IDispatchJob> CommittedJobs { get; } = [];
     private Mock<OpenIdEnvironment> MockEnvironment { get; }
     private Mock<OpenIdContext> MockContext { get; }
     private OpenIdContext OpenIdContext { get; }
@@ -249,6 +255,45 @@ public class DefaultPersistedGrantServiceTests : BaseTests
             )
             .ReturnsAsync(2L)
             .Verifiable(times);
+
+    private sealed record TestJob(string Name) : IDispatchJob;
+
+    // The jobs dispatched in the unit of work are held until a save commits them.
+    private void SetupEnlistment() =>
+        MockJobDispatcher
+            .Setup(x =>
+                x.DispatchAsync(
+                    MockStoreManager.Object,
+                    It.IsAny<IDispatchJob>(),
+                    It.IsAny<DispatchOptions?>(),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .Callback<IStoreManager, IDispatchJob, DispatchOptions?, CancellationToken>(
+                (_, job, _, _) => EnlistedJobs.Add(job)
+            )
+            .Returns(ValueTask.CompletedTask);
+
+    // A save that fails drops the jobs enlisted since the last save, and one that succeeds commits them.
+    private void SetupTransactionalSave(params Exception[] failures)
+    {
+        var calls = 0;
+        MockStoreManager
+            .Setup(x => x.SaveChangesAsync(It.IsAny<CancellationToken>()))
+            .Returns(() =>
+            {
+                var call = calls++;
+                var enlisted = EnlistedJobs.ToArray();
+                EnlistedJobs.Clear();
+
+                if (call < failures.Length)
+                    return ValueTask.FromException(failures[call]);
+
+                CommittedJobs.AddRange(enlisted);
+                return ValueTask.CompletedTask;
+            })
+            .Verifiable();
+    }
 
     #endregion
 
@@ -700,6 +745,19 @@ public class DefaultPersistedGrantServiceTests : BaseTests
                     TenantId,
                     GrantType,
                     HashedKey,
+                    "protected",
+                    JsonOptions,
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .ReturnsAsync(new GrantPayload<string>("first"))
+            .Verifiable();
+        MockPayloadProtector
+            .Setup(x =>
+                x.UnprotectOrDefaultAsync<string>(
+                    TenantId,
+                    GrantType,
+                    HashedKey,
                     "protected-second",
                     JsonOptions,
                     It.IsAny<CancellationToken>()
@@ -733,6 +791,7 @@ public class DefaultPersistedGrantServiceTests : BaseTests
             .Verifiable(Times.Exactly(3));
         SetupRevokeSessionGrants("sid-1", revokedWhen, Times.Exactly(3));
         SetupSaveChanges(ValueTask.FromException(new StoreConcurrencyException("conflict")));
+        SetupDeserialize();
 
         await Assert.ThrowsAsync<StoreConcurrencyException>(async () =>
             await Service.RevokeSessionOnceAsync<string>(
@@ -742,6 +801,123 @@ public class DefaultPersistedGrantServiceTests : BaseTests
                 CancellationToken.None
             )
         );
+    }
+
+    [Fact]
+    public async Task RevokeSessionOnceAsync_WhenTheRevocationCommits_WritesItsJobsOnce()
+    {
+        var envelope = CreateEnvelope(sessionId: "sid-1");
+        var revokedWhen = DateTimeOffset.UtcNow;
+        SetupLookup(envelope);
+        SetupUpdate(envelope, ValueTask.CompletedTask);
+        SetupRevokeSessionGrants("sid-1", revokedWhen, Times.Once());
+        SetupEnlistment();
+        SetupTransactionalSave();
+        SetupDeserialize();
+
+        var result = await Service.RevokeSessionOnceAsync<string>(
+            OpenIdContext,
+            CreateGrantId(),
+            revokedWhen,
+            (claimed, _) =>
+            {
+                IReadOnlyList<IDispatchJob> jobs = [new TestJob(claimed.Payload)];
+                return ValueTask.FromResult(jobs);
+            },
+            CancellationToken.None
+        );
+
+        Assert.Equal("payload", result?.Payload);
+        var committed = Assert.Single(CommittedJobs);
+        Assert.Equal(new TestJob("payload"), committed);
+    }
+
+    [Fact]
+    public async Task RevokeSessionOnceAsync_WhenTheRevocationRollsBack_WritesNoJob()
+    {
+        var envelope = CreateEnvelope(sessionId: "sid-1");
+        var revokedWhen = DateTimeOffset.UtcNow;
+        SetupLookup(envelope);
+        SetupUpdate(envelope, ValueTask.CompletedTask);
+        SetupRevokeSessionGrants("sid-1", revokedWhen, Times.Once());
+        SetupEnlistment();
+        SetupTransactionalSave(new InvalidOperationException("boom"));
+        SetupDeserialize();
+
+        await Assert.ThrowsAsync<InvalidOperationException>(async () =>
+            await Service.RevokeSessionOnceAsync<string>(
+                OpenIdContext,
+                CreateGrantId(),
+                revokedWhen,
+                (_, _) =>
+                {
+                    IReadOnlyList<IDispatchJob> jobs = [new TestJob("job")];
+                    return ValueTask.FromResult(jobs);
+                },
+                CancellationToken.None
+            )
+        );
+
+        Assert.Empty(CommittedJobs);
+    }
+
+    [Fact]
+    public async Task RevokeSessionOnceAsync_WhenTheFirstSaveLosesARace_WritesTheJobsOfTheCommittingAttemptOnly()
+    {
+        var first = CreateEnvelope(sessionId: "sid-1");
+        var second = CreateEnvelope(sessionId: "sid-1");
+        var revokedWhen = DateTimeOffset.UtcNow;
+        var attempts = 0;
+        SetupLookupSequence(first, second);
+        MockGrantStore
+            .Setup(x => x.UpdateAsync(It.IsAny<PersistedGrant>(), It.IsAny<CancellationToken>()))
+            .Returns(ValueTask.CompletedTask)
+            .Verifiable(Times.Exactly(2));
+        SetupRevokeSessionGrants("sid-1", revokedWhen, Times.Exactly(2));
+        SetupEnlistment();
+        SetupTransactionalSave(new StoreConcurrencyException("conflict"));
+        SetupDeserialize();
+
+        await Service.RevokeSessionOnceAsync<string>(
+            OpenIdContext,
+            CreateGrantId(),
+            revokedWhen,
+            (_, _) =>
+            {
+                attempts++;
+                IReadOnlyList<IDispatchJob> jobs = [new TestJob($"attempt-{attempts}")];
+                return ValueTask.FromResult(jobs);
+            },
+            CancellationToken.None
+        );
+
+        var committed = Assert.Single(CommittedJobs);
+        Assert.Equal(new TestJob("attempt-2"), committed);
+    }
+
+    [Fact]
+    public async Task RevokeSessionOnceAsync_WhenThePayloadIsUnreadable_RevokesTheSessionWithoutCreatingJobs()
+    {
+        var envelope = CreateEnvelope(sessionId: "sid-1");
+        var revokedWhen = DateTimeOffset.UtcNow;
+        SetupLookup(envelope);
+        SetupUpdate(envelope, ValueTask.CompletedTask);
+        SetupRevokeSessionGrants("sid-1", revokedWhen, Times.Once());
+        SetupEnlistment();
+        SetupTransactionalSave();
+        SetupUnreadable();
+
+        var result = await Service.RevokeSessionOnceAsync<string>(
+            OpenIdContext,
+            CreateGrantId(),
+            revokedWhen,
+            (_, _) => throw new InvalidOperationException("The factory must not be called."),
+            CancellationToken.None
+        );
+
+        Assert.Null(result);
+        Assert.Equal(revokedWhen, envelope.RevokedWhen);
+        Assert.Empty(CommittedJobs);
     }
 
     #endregion
@@ -1217,6 +1393,68 @@ public class DefaultPersistedGrantServiceTests : BaseTests
     }
 
     [Fact]
+    public async Task RevokeWhereAsync_WhenTheRevocationCommits_WritesItsJobsOnce()
+    {
+        IReadOnlyList<IDispatchJob> jobs = [new TestJob("job")];
+        SetupStoreManager();
+        MockGrantStore
+            .Setup(x =>
+                x.RevokeWhereAsync(
+                    It.Is<GrantFilter>(f => f.SessionId == "sid-1"),
+                    It.IsAny<DateTimeOffset>(),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .ReturnsAsync(2L)
+            .Verifiable(Times.Exactly(2));
+        SetupEnlistment();
+        SetupTransactionalSave(new StoreConcurrencyException("conflict"));
+
+        var result = await Service.RevokeWhereAsync(
+            OpenIdContext,
+            new GrantFilter { SessionId = "sid-1" },
+            DateTimeOffset.UtcNow,
+            jobs,
+            CancellationToken.None
+        );
+
+        Assert.Equal(2L, result);
+        var committed = Assert.Single(CommittedJobs);
+        Assert.Equal(new TestJob("job"), committed);
+    }
+
+    [Fact]
+    public async Task RevokeWhereAsync_WhenTheRevocationRollsBack_WritesNoJob()
+    {
+        IReadOnlyList<IDispatchJob> jobs = [new TestJob("job")];
+        SetupStoreManager();
+        MockGrantStore
+            .Setup(x =>
+                x.RevokeWhereAsync(
+                    It.Is<GrantFilter>(f => f.SessionId == "sid-1"),
+                    It.IsAny<DateTimeOffset>(),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .ReturnsAsync(2L)
+            .Verifiable();
+        SetupEnlistment();
+        SetupTransactionalSave(new InvalidOperationException("boom"));
+
+        await Assert.ThrowsAsync<InvalidOperationException>(async () =>
+            await Service.RevokeWhereAsync(
+                OpenIdContext,
+                new GrantFilter { SessionId = "sid-1" },
+                DateTimeOffset.UtcNow,
+                jobs,
+                CancellationToken.None
+            )
+        );
+
+        Assert.Empty(CommittedJobs);
+    }
+
+    [Fact]
     public async Task RevokeWhereAsync_WhenTheFilterIsEmpty_Throws()
     {
         await Assert.ThrowsAsync<ArgumentException>(async () =>
@@ -1419,6 +1657,101 @@ public class DefaultPersistedGrantServiceTests : BaseTests
                 CancellationToken.None
             )
         );
+    }
+
+    [Fact]
+    public async Task UpdatePayloadAsync_WhenTheChangeCommits_WritesItsJobsOnce()
+    {
+        var envelope = CreateEnvelope();
+        SetupLookup(envelope);
+        SetupDeserialize();
+        SetupSerializeUpdatedPayload();
+        SetupUpdate(envelope, ValueTask.CompletedTask);
+        SetupEnlistment();
+        SetupTransactionalSave();
+
+        var updated = await Service.UpdatePayloadAsync<string>(
+            OpenIdContext,
+            CreateGrantId(),
+            (grant, _) =>
+            {
+                var change = new PersistedGrantUpdate<string>
+                {
+                    Payload = grant.Payload,
+                    Jobs = [new TestJob(grant.Payload)],
+                };
+                return ValueTask.FromResult<PersistedGrantUpdate<string>?>(change);
+            },
+            CancellationToken.None
+        );
+
+        Assert.True(updated);
+        var committed = Assert.Single(CommittedJobs);
+        Assert.Equal(new TestJob("payload"), committed);
+    }
+
+    [Fact]
+    public async Task UpdatePayloadAsync_WhenTheChangeRollsBack_WritesNoJob()
+    {
+        var envelope = CreateEnvelope();
+        SetupLookup(envelope);
+        SetupDeserialize();
+        SetupSerializeUpdatedPayload();
+        SetupUpdate(envelope, ValueTask.CompletedTask);
+        SetupEnlistment();
+        SetupTransactionalSave(new InvalidOperationException("boom"));
+
+        await Assert.ThrowsAsync<InvalidOperationException>(async () =>
+            await Service.UpdatePayloadAsync<string>(
+                OpenIdContext,
+                CreateGrantId(),
+                grant => new PersistedGrantUpdate<string>
+                {
+                    Payload = grant.Payload,
+                    Jobs = [new TestJob("job")],
+                },
+                CancellationToken.None
+            )
+        );
+
+        Assert.Empty(CommittedJobs);
+    }
+
+    [Fact]
+    public async Task UpdatePayloadAsync_WhenTheFirstSaveLosesARace_WritesTheJobsOfTheCommittingAttemptOnly()
+    {
+        var first = CreateEnvelope();
+        var second = CreateEnvelope();
+        var attempts = 0;
+        SetupLookupSequence(first, second);
+        SetupDeserialize();
+        SetupSerializeUpdatedPayload();
+        MockGrantStore
+            .Setup(x => x.UpdateAsync(It.IsAny<PersistedGrant>(), It.IsAny<CancellationToken>()))
+            .Returns(ValueTask.CompletedTask)
+            .Verifiable(Times.Exactly(2));
+        SetupEnlistment();
+        SetupTransactionalSave(new StoreConcurrencyException("conflict"));
+
+        var updated = await Service.UpdatePayloadAsync<string>(
+            OpenIdContext,
+            CreateGrantId(),
+            (grant, _) =>
+            {
+                attempts++;
+                var change = new PersistedGrantUpdate<string>
+                {
+                    Payload = grant.Payload,
+                    Jobs = [new TestJob($"attempt-{attempts}")],
+                };
+                return ValueTask.FromResult<PersistedGrantUpdate<string>?>(change);
+            },
+            CancellationToken.None
+        );
+
+        Assert.True(updated);
+        var committed = Assert.Single(CommittedJobs);
+        Assert.Equal(new TestJob("attempt-2"), committed);
     }
 
     #endregion

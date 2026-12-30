@@ -4,6 +4,7 @@
 using System.Security.Cryptography;
 using NCode.Buffers;
 using NCode.Identity.Cryptography;
+using NCode.Identity.Dispatch;
 using NCode.Identity.OpenId.Contexts;
 using NCode.Identity.OpenId.Persistence.DataContracts;
 using NCode.Identity.OpenId.Persistence.Stores;
@@ -19,7 +20,8 @@ internal class DefaultPersistedGrantService(
     TimeProvider timeProvider,
     ICryptoService cryptoService,
     IStoreManagerFactory storeManagerFactory,
-    IGrantPayloadProtector payloadProtector
+    IGrantPayloadProtector payloadProtector,
+    IJobDispatcher jobDispatcher
 ) : IPersistedGrantService
 {
     // The attempts that a write which must not lose a race makes, each in a new unit of work. See ADR-1222.
@@ -34,6 +36,22 @@ internal class DefaultPersistedGrantService(
     private ICryptoService CryptoService { get; } = cryptoService;
     private IStoreManagerFactory StoreManagerFactory { get; } = storeManagerFactory;
     private IGrantPayloadProtector PayloadProtector { get; } = payloadProtector;
+    private IJobDispatcher JobDispatcher { get; } = jobDispatcher;
+
+    // Dispatches the jobs that follow a change in the unit of work that writes it, before its save, so they commit with
+    // the change or not at all. See ADR-1558.
+    private async ValueTask EnlistAsync(
+        IStoreManager unitOfWork,
+        IReadOnlyList<IDispatchJob>? jobs,
+        CancellationToken cancellationToken
+    )
+    {
+        if (jobs is null)
+            return;
+
+        foreach (var job in jobs)
+            await JobDispatcher.DispatchAsync(unitOfWork, job, options: null, cancellationToken);
+    }
 
     /// <summary>
     /// Hashes the UTF-8 bytes of the tenant identifier, the delimiter and the grant's key with SHA-256, the key's bytes
@@ -356,10 +374,30 @@ internal class DefaultPersistedGrantService(
     }
 
     /// <inheritdoc />
+    public ValueTask<PersistedGrant<TPayload>?> RevokeSessionOnceAsync<TPayload>(
+        OpenIdContext openIdContext,
+        PersistedGrantId grantId,
+        DateTimeOffset revokedWhen,
+        CancellationToken cancellationToken
+    ) =>
+        RevokeSessionOnceAsync<TPayload>(
+            openIdContext,
+            grantId,
+            revokedWhen,
+            static (_, _) => ValueTask.FromResult<IReadOnlyList<IDispatchJob>>([]),
+            cancellationToken
+        );
+
+    /// <inheritdoc />
     public async ValueTask<PersistedGrant<TPayload>?> RevokeSessionOnceAsync<TPayload>(
         OpenIdContext openIdContext,
         PersistedGrantId grantId,
         DateTimeOffset revokedWhen,
+        Func<
+            PersistedGrant<TPayload>,
+            CancellationToken,
+            ValueTask<IReadOnlyList<IDispatchJob>>
+        > createJobsAsync,
         CancellationToken cancellationToken
     )
     {
@@ -383,6 +421,35 @@ internal class DefaultPersistedGrantService(
 
             envelope.RevokedWhen = revokedWhen;
 
+            // The session is returned as this call revokes it, so its termination notifies every client it lists. The
+            // payload is read before the save so the jobs commit with the revocation, and a payload that cannot be read
+            // never keeps a session active and dispatches no job. See ADR-1112 and ADR-1558.
+            var payload = await PayloadProtector.UnprotectOrDefaultAsync<TPayload>(
+                envelope.TenantId,
+                envelope.GrantType,
+                envelope.HashedKey,
+                envelope.ProtectedPayload,
+                openIdContext.Environment.JsonSerializerOptions,
+                cancellationToken
+            );
+
+            PersistedGrant<TPayload>? revoked = null;
+            if (payload is not null)
+            {
+                revoked = new PersistedGrant<TPayload>
+                {
+                    Status = PersistedGrantStatus.Revoked,
+                    TenantId = envelope.TenantId,
+                    ClientId = envelope.ClientId,
+                    SubjectId = envelope.SubjectId,
+                    SessionId = envelope.SessionId,
+                    RefreshTokenLineageId = envelope.RefreshTokenLineageId,
+                    ExpiresWhen = envelope.ExpiresWhen,
+                    ConsumedWhen = envelope.ConsumedWhen,
+                    Payload = payload.Value,
+                };
+            }
+
             try
             {
                 await store.UpdateAsync(envelope, cancellationToken);
@@ -395,6 +462,12 @@ internal class DefaultPersistedGrantService(
                     await store.RevokeWhereAsync(grantFilter, revokedWhen, cancellationToken);
                 }
 
+                if (revoked is { } claimed)
+                {
+                    var jobs = await createJobsAsync(claimed, cancellationToken);
+                    await EnlistAsync(storeManager, jobs, cancellationToken);
+                }
+
                 await storeManager.SaveChangesAsync(cancellationToken);
             }
             catch (StoreConcurrencyException) when (attempt < MaxSaveAttempts)
@@ -405,32 +478,7 @@ internal class DefaultPersistedGrantService(
                 continue;
             }
 
-            // The session is returned as this call revoked it, so its termination notifies every client it lists; the
-            // payload is read after the save, so a payload that cannot be read never keeps a session active.
-            // See ADR-1112.
-            var payload = await PayloadProtector.UnprotectOrDefaultAsync<TPayload>(
-                envelope.TenantId,
-                envelope.GrantType,
-                envelope.HashedKey,
-                envelope.ProtectedPayload,
-                openIdContext.Environment.JsonSerializerOptions,
-                cancellationToken
-            );
-            if (payload is null)
-                return null;
-
-            return new PersistedGrant<TPayload>
-            {
-                Status = PersistedGrantStatus.Revoked,
-                TenantId = envelope.TenantId,
-                ClientId = envelope.ClientId,
-                SubjectId = envelope.SubjectId,
-                SessionId = envelope.SessionId,
-                RefreshTokenLineageId = envelope.RefreshTokenLineageId,
-                ExpiresWhen = envelope.ExpiresWhen,
-                ConsumedWhen = envelope.ConsumedWhen,
-                Payload = payload.Value,
-            };
+            return revoked;
         }
     }
 
@@ -683,10 +731,19 @@ internal class DefaultPersistedGrantService(
     }
 
     /// <inheritdoc />
+    public ValueTask<long> RevokeWhereAsync(
+        OpenIdContext openIdContext,
+        GrantFilter filter,
+        DateTimeOffset revokedWhen,
+        CancellationToken cancellationToken
+    ) => RevokeWhereAsync(openIdContext, filter, revokedWhen, jobs: [], cancellationToken);
+
+    /// <inheritdoc />
     public async ValueTask<long> RevokeWhereAsync(
         OpenIdContext openIdContext,
         GrantFilter filter,
         DateTimeOffset revokedWhen,
+        IReadOnlyList<IDispatchJob> jobs,
         CancellationToken cancellationToken
     )
     {
@@ -700,7 +757,7 @@ internal class DefaultPersistedGrantService(
         {
             try
             {
-                return await RevokeWhereOnceAsync(filter, revokedWhen, cancellationToken);
+                return await RevokeWhereOnceAsync(filter, revokedWhen, jobs, cancellationToken);
             }
             catch (StoreConcurrencyException) when (attempt < MaxSaveAttempts)
             {
@@ -713,6 +770,7 @@ internal class DefaultPersistedGrantService(
     private async ValueTask<long> RevokeWhereOnceAsync(
         GrantFilter filter,
         DateTimeOffset revokedWhen,
+        IReadOnlyList<IDispatchJob> jobs,
         CancellationToken cancellationToken
     )
     {
@@ -720,6 +778,7 @@ internal class DefaultPersistedGrantService(
         var store = storeManager.GetStore<IGrantStore>();
 
         var count = await store.RevokeWhereAsync(filter, revokedWhen, cancellationToken);
+        await EnlistAsync(storeManager, jobs, cancellationToken);
 
         await storeManager.SaveChangesAsync(cancellationToken);
 
@@ -763,10 +822,32 @@ internal class DefaultPersistedGrantService(
     }
 
     /// <inheritdoc />
-    public async ValueTask<bool> UpdatePayloadAsync<TPayload>(
+    public ValueTask<bool> UpdatePayloadAsync<TPayload>(
         OpenIdContext openIdContext,
         PersistedGrantId grantId,
         Func<PersistedGrant<TPayload>, PersistedGrantUpdate<TPayload>?> update,
+        CancellationToken cancellationToken
+    ) =>
+        UpdatePayloadAsync<TPayload>(
+            openIdContext,
+            grantId,
+            (stored, _) =>
+            {
+                var change = update(stored);
+                return ValueTask.FromResult(change);
+            },
+            cancellationToken
+        );
+
+    /// <inheritdoc />
+    public async ValueTask<bool> UpdatePayloadAsync<TPayload>(
+        OpenIdContext openIdContext,
+        PersistedGrantId grantId,
+        Func<
+            PersistedGrant<TPayload>,
+            CancellationToken,
+            ValueTask<PersistedGrantUpdate<TPayload>?>
+        > update,
         CancellationToken cancellationToken
     )
     {
@@ -816,7 +897,7 @@ internal class DefaultPersistedGrantService(
                 Payload = storedPayload.Value,
             };
 
-            if (update(stored) is not { } change)
+            if (await update(stored, cancellationToken) is not { } change)
                 return false;
 
             envelope.ProtectedPayload = await PayloadProtector.ProtectAsync(
@@ -833,6 +914,7 @@ internal class DefaultPersistedGrantService(
             try
             {
                 await store.UpdateAsync(envelope, cancellationToken);
+                await EnlistAsync(storeManager, change.Jobs, cancellationToken);
 
                 await storeManager.SaveChangesAsync(cancellationToken);
 

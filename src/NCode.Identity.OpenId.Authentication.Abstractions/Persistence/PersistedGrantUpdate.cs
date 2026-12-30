@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 using JetBrains.Annotations;
+using NCode.Identity.Dispatch;
 
 namespace NCode.Identity.OpenId.Authentication.Persistence;
 
@@ -22,4 +23,11 @@ public readonly record struct PersistedGrantUpdate<TPayload>
     /// grant as it is stored.
     /// </summary>
     public DateTimeOffset? ExpiresWhen { get; init; }
+
+    // See ADR-1558.
+    /// <summary>
+    /// Gets the jobs that follow the change, which are dispatched in the unit of work that writes it, or
+    /// <see langword="null"/> for none.
+    /// </summary>
+    public IReadOnlyList<IDispatchJob>? Jobs { get; init; }
 }

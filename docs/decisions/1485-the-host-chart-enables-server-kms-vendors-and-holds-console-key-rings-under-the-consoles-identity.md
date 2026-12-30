@@ -65,13 +65,14 @@ identity of its own in the server's shapes.**
    its section exists, so the chart renders `SecretProtection__RemoteKeyProviders__AwsKms__TagPrefix`,
    `__AzureKeyVault__TagPrefix` or `__GoogleCloudKms__LabelPrefix`, `ncode-identity`, for each vendor a console remote
    key names, and no key-creation location: the console reads each key where its identifier names it.
-7. **The console has its own workload identity.** `managementConsole.aws.webIdentity`,
+7. **The console has its own workload identity.** `managementConsole.aws`,
    `managementConsole.secretProtection.azureKeyVault.workloadIdentity` and
-   `managementConsole.secretProtection.googleCloudKms.workloadIdentityFederation` mirror the server's `aws.webIdentity`
-   and `secretProtection.*` values of the same names; one IAM role serves every AWS service a pod calls. A console pod
-   carries a vendor's credentials only when a console remote key names that vendor, and server pods never carry the
-   console's. An empty identity leaves the vendor's ambient identity in force. The Google credential configuration is
-   the ConfigMap `<console full name>-google-cloud`.
+   `managementConsole.secretProtection.googleCloudKms.workloadIdentityFederation` mirror the server's `aws` and
+   `secretProtection.*` values of the same names, web identity or IAM Roles Anywhere for AWS alike
+   ([ADR-1560](1560-a-pod-reaches-aws-through-web-identity-or-iam-roles-anywhere.md)); one IAM role serves every AWS
+   service a pod calls. A console pod carries a vendor's credentials only when a console remote key names that vendor,
+   and server pods never carry the console's. An empty identity leaves the vendor's ambient identity in force. The
+   Google credential configuration is the ConfigMap `<console full name>-google-cloud`.
 8. **One rendering for both components.** The `identity-host.kmsCredentials.*` helpers render credential env, mounts,
    volumes, the Google credential configuration and the half-set checks from one dict: the full name, the vendors in use
    and the three identity values. `identity-host.kmsCredentials.server` and

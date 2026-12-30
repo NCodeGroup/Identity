@@ -36,17 +36,17 @@ Every endpoint the BFF maps or marks, through `MapBffEndpoints()`, `MapBffRemote
 is limited by the `bff` rate-limit surface (`BffRateLimits.Surface`), in the shared coordination counters:
 `bff_address`, 1,200 requests a minute from one client address, and `bff_user`, 600 requests a minute of one signed-in
 user. `UseBff()` judges `bff_address` before its anti-forgery checks and before it reads the session, so every request
-counts, whatever refuses it later, and `bff_user` once the checks passed and the session is resolved, before
-authorization. A hub's negotiate request and each of its connect requests count as requests, and a request without a
-remote address is not counted by `bff_address`. The back-channel logout endpoint, which the provider calls server to
-server, is limited by the `bff-backchannel-logout` surface (`BffRateLimits.BackChannelLogoutSurface`) instead:
-`bff_backchannel_logout`, 6,000 requests a minute from one client address, so the other requests from the provider's
-address never refuse a logout notification. A counter store that cannot be read admits the request.
-`RateLimiting:Limits:bff_address`, `RateLimiting:Limits:bff_user` and `RateLimiting:Limits:bff_backchannel_logout` set
-other limits. A request over a limit is answered `429` with `Retry-After` and `Cache-Control: no-store`: a page
-navigation gets a page that names the wait, and any other request a problem document. An endpoint the host maps that no
-mark covers names the surface with `WithRateLimiting(BffRateLimits.Surface)`, and one that must not be limited opts out
-with `WithoutRateLimiting()`.
+counts, whatever refuses it later. It judges `bff_user` for an API, a page, a hub and `/bff/user`, once the checks
+passed and the session is resolved, before authorization. A hub's negotiate request and each of its connect requests
+count as requests, and a request without a remote address is not counted by `bff_address`. The back-channel logout
+endpoint, which the provider calls server to server, is limited by the `bff-backchannel-logout` surface
+(`BffRateLimits.BackChannelLogoutSurface`) instead: `bff_backchannel_logout`, 6,000 requests a minute from one client
+address, so the other requests from the provider's address never refuse a logout notification. A counter store that
+cannot be read admits the request. `RateLimiting:Limits:bff_address`, `RateLimiting:Limits:bff_user` and
+`RateLimiting:Limits:bff_backchannel_logout` set other limits. A request over a limit is answered `429` with
+`Retry-After` and `Cache-Control: no-store`: a page navigation gets a page that names the wait, and any other request a
+problem document. An endpoint the host maps that no mark covers names the surface with
+`WithRateLimiting(BffRateLimits.Surface)`, and one that must not be limited opts out with `WithoutRateLimiting()`.
 
 ## Related Packages
 

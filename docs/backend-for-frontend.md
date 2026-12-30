@@ -892,13 +892,13 @@ deployment each have their own `PublicOrigin` and callback, and the `host` rule 
 from one client address, and `bff_user`, 600 requests a minute of one signed-in user, by the issuer and subject of the
 request's session. `UseBff()` judges both. It judges `bff_address` first, before its anti-forgery and Fetch Metadata
 checks and before it reads the session, so a request that those checks or authorization refuse counts, and a flood of
-forged session cookies over the limit costs no session-store read. It judges `bff_user` for an API, a page or a hub once
-the checks passed and the session is resolved, before authorization. A hub's negotiate request and each of its connect
-requests count as requests. A request without a remote address is not counted by `bff_address`. The back-channel logout
-endpoint, which the provider calls server to server, is limited by the `bff-backchannel-logout` surface
-(`BffRateLimits.BackChannelLogoutSurface`) instead: `bff_backchannel_logout`, 6,000 requests a minute from one client
-address, so the other requests from the provider's address never refuse a logout notification. A counter store that
-cannot be read admits the request, as every rate limit does. `RateLimiting:Limits:bff_address`,
+forged session cookies over the limit costs no session-store read. It judges `bff_user` for an API, a page, a hub and
+`/bff/user` once the checks passed and the session is resolved, before authorization. A hub's negotiate request and each
+of its connect requests count as requests. A request without a remote address is not counted by `bff_address`. The
+back-channel logout endpoint, which the provider calls server to server, is limited by the `bff-backchannel-logout`
+surface (`BffRateLimits.BackChannelLogoutSurface`) instead: `bff_backchannel_logout`, 6,000 requests a minute from one
+client address, so the other requests from the provider's address never refuse a logout notification. A counter store
+that cannot be read admits the request, as every rate limit does. `RateLimiting:Limits:bff_address`,
 `RateLimiting:Limits:bff_user` and `RateLimiting:Limits:bff_backchannel_logout` set other limits. A request over a limit
 is answered `429 Too Many Requests` with `Retry-After` and `Cache-Control: no-store` before the endpoint reads it: a
 page navigation gets a static page that names the wait under a policy that allows nothing, and any other request a

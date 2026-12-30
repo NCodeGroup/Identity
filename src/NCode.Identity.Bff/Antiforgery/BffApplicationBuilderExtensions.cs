@@ -19,8 +19,9 @@ public static class BffApplicationBuilderExtensions
         /// Adds the BFF middleware, which applies the anti-forgery and Fetch Metadata checks, judges the
         /// <see cref="BffRateLimits.Surface"/> rate-limit surface of the endpoints that name it and answers session
         /// store and access token failures with problem responses. The limit of a request's address is judged before
-        /// the checks and before the session is read, so every request counts, whatever refuses it later, and the limit
-        /// of the signed-in user once the checks passed and the session is resolved, before authorization.
+        /// the checks and before the session is read, so every request counts, whatever refuses it later. The limit of
+        /// the signed-in user is judged for an API, a page, a hub and <c>/bff/user</c>, once the checks passed and the
+        /// session is resolved, before authorization.
         /// </summary>
         /// <remarks>
         /// Call it in this order: CORS, <c>UseBff()</c>, <c>UseAuthentication()</c>, <c>UseAuthorization()</c>. It

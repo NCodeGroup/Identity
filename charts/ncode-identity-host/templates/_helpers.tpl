@@ -1116,6 +1116,10 @@ same configuration the pods it rewraps keys for read.
 {{- end }}
 - name: ForwardedHeaders__ForwardLimit
   value: {{ .Values.forwardedHeaders.forwardLimit | quote }}
+{{- range $name, $limit := .Values.rateLimiting.limits }}
+- name: {{ printf "RateLimiting__Limits__%s" $name | quote }}
+  value: {{ $limit | int64 | quote }}
+{{- end }}
 - name: ApiReference__DocumentEnabled
   value: {{ .Values.apiReference.documentEnabled | quote }}
 - name: ApiReference__PageEnabled

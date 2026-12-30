@@ -9,7 +9,6 @@ using NCode.Identity.OpenId.Contexts;
 using NCode.Identity.OpenId.GlobalDirectory;
 using NCode.Identity.OpenId.Management.Authorization;
 using NCode.Identity.OpenId.Management.ControlPlane;
-using NCode.Identity.OpenId.Management.RateLimiting;
 using NCode.Identity.OpenId.PrincipalResolution;
 using NCode.Identity.RateLimiting;
 using NCode.Jose;
@@ -44,8 +43,7 @@ namespace NCode.Identity.OpenId.Management.Endpoints;
 /// <param name="tokenValidator">The validator of the request's management access token.</param>
 /// <param name="controlPlaneAuthority">The control plane that answers whether the caller is an acting client.</param>
 /// <param name="clientPrincipalResolver">The cell's resolver of the client a cell-issued caller acts as.</param>
-/// <param name="rateLimiter">The request rate limiter that judges the authenticated caller's limit.</param>
-/// <param name="hostScopes">The provider of the host scope the caller's limit counts in.</param>
+/// <param name="rateLimitGate">The rate-limit gate that judges the authenticated caller's limit.</param>
 // See ADR-1520, ADR-1044, ADR-1191, ADR-1466 and ADR-1246.
 internal sealed class ManagementCallerGate(
     IOpenIdContextFactory openIdContextFactory,
@@ -53,8 +51,7 @@ internal sealed class ManagementCallerGate(
     IManagementTokenValidator tokenValidator,
     IControlPlaneAuthority controlPlaneAuthority,
     IClientPrincipalResolver clientPrincipalResolver,
-    IRequestRateLimiter rateLimiter,
-    IHostRateLimitScopeProvider hostScopes
+    IRateLimitGate rateLimitGate
 ) : IEndpointGate
 {
     private IOpenIdContextFactory OpenIdContextFactory { get; } = openIdContextFactory;
@@ -64,14 +61,9 @@ internal sealed class ManagementCallerGate(
     private IClientPrincipalResolver ClientPrincipalResolver { get; } = clientPrincipalResolver;
 
     /// <summary>
-    /// Gets the request rate limiter that judges the authenticated caller's limit.
+    /// Gets the rate-limit gate that judges the authenticated caller's limit.
     /// </summary>
-    private IRequestRateLimiter RateLimiter { get; } = rateLimiter;
-
-    /// <summary>
-    /// Gets the provider of the host scope that the authenticated caller's limit counts in.
-    /// </summary>
-    private IHostRateLimitScopeProvider HostScopes { get; } = hostScopes;
+    private IRateLimitGate RateLimitGate { get; } = rateLimitGate;
 
     /// <inheritdoc />
     public async ValueTask<IResult?> InvokeAsync(
@@ -110,10 +102,15 @@ internal sealed class ManagementCallerGate(
             return ManagementProblems.AuthenticationRequired(httpContext);
         }
 
-        var retryAfter = await JudgeCallerAsync(httpContext, caller, cancellationToken);
-        if (retryAfter is { } wait)
+        var refusal = await RateLimitGate.JudgeAsync(
+            httpContext,
+            RateLimitStages.Authenticated,
+            caller,
+            cancellationToken
+        );
+        if (refusal is not null)
         {
-            return ManagementRateLimitRefusal.Create(httpContext, wait);
+            return refusal;
         }
 
         httpContext.User = caller;
@@ -125,38 +122,6 @@ internal sealed class ManagementCallerGate(
         httpContext.Features.Set(actorFeature);
 
         return null;
-    }
-
-    /// <summary>
-    /// Judges the <c>api</c> surface's <see cref="RateLimitStages.Authenticated"/> stage for an authenticated caller,
-    /// in the surface's host scope.
-    /// </summary>
-    /// <param name="httpContext">The <see cref="HttpContext"/> of the request.</param>
-    /// <param name="caller">The authenticated caller, the stage's subject.</param>
-    /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous
-    /// operation.</param>
-    /// <returns>How long the caller waits before retrying when a limit refuses it, or <see langword="null"/> when the
-    /// stage admits it.</returns>
-    private async ValueTask<TimeSpan?> JudgeCallerAsync(
-        HttpContext httpContext,
-        ClaimsPrincipal caller,
-        CancellationToken cancellationToken
-    )
-    {
-        var context = new RateLimitContext
-        {
-            HttpContext = httpContext,
-            Surface = ManagementRateLimits.Surface,
-            Subject = caller,
-        };
-        var scope = HostScopes.GetScope(ManagementRateLimits.Surface);
-        var decision = await RateLimiter.AcquireAsync(
-            RateLimitStages.Authenticated,
-            context,
-            scope,
-            cancellationToken
-        );
-        return decision.RetryAfter;
     }
 
     // Only the control plane can tell whether the subject is the principal of the requesting client, and a client that

@@ -7,7 +7,8 @@ namespace NCode.Identity.Dispatch.Options;
 
 /// <summary>
 /// Configures how each replica drains the durable outbox of dispatched jobs: whether it drains at all, how long a claim
-/// on a job lasts, how often it polls for due jobs and how many claimed jobs it runs at once.
+/// on a job lasts, how often it polls for due jobs, how many claimed jobs it runs at once and how many jobs of one
+/// tenant run at once across the cell.
 /// </summary>
 // See ADR-1558.
 [PublicAPI]
@@ -42,4 +43,17 @@ public sealed class DispatchDrainOptions
     /// <c>16</c>.
     /// </summary>
     public int MaxConcurrentJobs { get; set; } = 16;
+
+    /// <summary>
+    /// Gets or sets the most jobs of one tenant that run at once across every replica of the cell, so one tenant's
+    /// burst leaves room for the others. <c>0</c> sets no bound. It must not be negative. The default is <c>8</c>.
+    /// </summary>
+    public int MaxInFlightPerTenant { get; set; } = 8;
+
+    /// <summary>
+    /// Gets or sets how long a job that found no permit waits before it is due again, which a drainer randomizes
+    /// between half of it and all of it. It must be between 1 millisecond and 4,294,967,294 milliseconds, the periods a
+    /// timer accepts. The default is 2 seconds.
+    /// </summary>
+    public TimeSpan PermitDeferral { get; set; } = TimeSpan.FromSeconds(2);
 }

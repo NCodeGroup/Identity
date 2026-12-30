@@ -78,6 +78,7 @@ public class BffAuthenticationHandlerTests : BaseTests
         httpContext.Response.Body = new MemoryStream();
         var feature = new BffRequestFeature
         {
+            InitialUser = httpContext.User,
             IsResolved = true,
             Session = session,
             Principal = session is null ? null : BffSessionPrincipal.Create(session, "/bff/logout"),

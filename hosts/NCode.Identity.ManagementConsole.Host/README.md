@@ -59,8 +59,9 @@ the deployment provides:
   ([ADR-1554](../../docs/decisions/1554-the-hosts-compose-ncode-coordination-through-one-package-that-binds-the-configured-provider-and-requires-each-needs-guarantees.md)).
 
 `RateLimiting__Limits__bff_address` and `RateLimiting__Limits__bff_user` set the console's rate limits, 1,200 requests a
-minute from one client address and 600 requests a minute of one signed-in user by default, which every endpoint but
-`/health/live`, `/health/ready` and the back-channel logout endpoint counts in.
+minute from one client address and 600 requests a minute of one signed-in user by default. Every endpoint but
+`/health/live`, `/health/ready` and the back-channel logout endpoint counts in `bff_address`, and a management API
+forwarder and `/bff/user` count a signed-in user's requests in `bff_user` too.
 `RateLimiting__Limits__bff_backchannel_logout` sets the back-channel logout endpoint's own limit, 6,000 requests a
 minute from one client address by default. A request over a limit is answered `429` with `Retry-After`, and the host
 counts a client by its forwarded address only behind a proxy that the `ForwardedHeaders` section trusts

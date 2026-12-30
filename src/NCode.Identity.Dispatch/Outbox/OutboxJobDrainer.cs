@@ -4,6 +4,7 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Security.Cryptography;
 using System.Text.Json;
+using System.Threading.Channels;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -18,7 +19,8 @@ namespace NCode.Identity.Dispatch.Outbox;
 /// <summary>
 /// Drains the <see cref="IDispatchJobStore"/>: each pass claims the due jobs of the kinds its runner runs under an
 /// expiring claim, unprotects and runs them at once, then completes each job, retries it after a full-jitter back-off,
-/// or parks it after its last attempt or when its payload cannot be read.
+/// or parks it after its last attempt or when its payload cannot be read. A wake from the coordinator ends the wait for
+/// the next pass early, and a job whose concurrency bound is full is deferred without spending an attempt.
 /// </summary>
 /// <remarks>
 /// One job's failure never fails the pass: a failure to read its payload that may pass and a handler's failure each
@@ -37,24 +39,13 @@ internal sealed class OutboxJobDrainer(
     IPersistedPayloadSerializer payloadSerializer,
     IDispatchPayloadProtector payloadProtector,
     IDispatchJobRunner jobRunner,
+    IDispatchCoordinator coordinator,
     IOptions<DispatchDrainOptions> optionsAccessor,
     TimeProvider timeProvider,
+    Random random,
     ILogger<OutboxJobDrainer> logger
 ) : BackgroundService
 {
-    /// <summary>
-    /// Creates the owner that names this drainer in its claims: the machine's name and a random suffix, cut to the
-    /// longest owner a claim holds.
-    /// </summary>
-    /// <returns>The owner of this drainer's claims.</returns>
-    private static string CreateOwner()
-    {
-        var owner = $"{Environment.MachineName}/{Guid.NewGuid():N}";
-        return owner.Length <= DispatchJobClaim.MaxOwnerLength
-            ? owner
-            : owner[..DispatchJobClaim.MaxOwnerLength];
-    }
-
     /// <summary>
     /// Creates the failure a retry or a park records: the exception's type and the event it was logged under, never its
     /// message.
@@ -95,6 +86,11 @@ internal sealed class OutboxJobDrainer(
     private IDispatchJobRunner JobRunner { get; } = jobRunner;
 
     /// <summary>
+    /// Gets the coordinator that wakes the drainer, names its claims' owner and grants permits.
+    /// </summary>
+    private IDispatchCoordinator Coordinator { get; } = coordinator;
+
+    /// <summary>
     /// Gets the options of the drain.
     /// </summary>
     private DispatchDrainOptions Options { get; } = optionsAccessor.Value;
@@ -105,14 +101,14 @@ internal sealed class OutboxJobDrainer(
     private TimeProvider TimeProvider { get; } = timeProvider;
 
     /// <summary>
+    /// Gets the source of the jitter that randomizes each delay.
+    /// </summary>
+    private Random Random { get; } = random;
+
+    /// <summary>
     /// Gets the logger.
     /// </summary>
     private ILogger<OutboxJobDrainer> Logger { get; } = logger;
-
-    /// <summary>
-    /// Gets the owner that names this drainer in its claims.
-    /// </summary>
-    private string Owner { get; } = CreateOwner();
 
     /// <inheritdoc />
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -121,6 +117,14 @@ internal sealed class OutboxJobDrainer(
         {
             return;
         }
+
+        var channelOptions = new BoundedChannelOptions(1)
+        {
+            FullMode = BoundedChannelFullMode.DropWrite,
+            SingleReader = true,
+        };
+        var wakes = Channel.CreateBounded<DispatchWake>(channelOptions);
+        var pump = PumpWakesAsync(wakes.Writer, stoppingToken).AsTask();
 
         try
         {
@@ -137,16 +141,85 @@ internal sealed class OutboxJobDrainer(
                 }
 
                 // A full pass is followed at once, as more jobs are likely due, so the drainer waits only after a pass
-                // with room left, on a delay rather than a periodic timer's fixed cadence.
+                // with room left, on a delay rather than a periodic timer's fixed cadence, and a wake ends the wait.
                 if (count < Options.MaxConcurrentJobs)
                 {
-                    await Task.Delay(Options.PollInterval, TimeProvider, stoppingToken);
+                    await WaitForWakeAsync(wakes.Reader, stoppingToken);
                 }
             }
         }
         catch (Exception) when (stoppingToken.IsCancellationRequested)
         {
             // The drain ends with the host; the claims of in-flight jobs expire.
+        }
+
+        await pump;
+    }
+
+    /// <summary>
+    /// Waits until the poll interval passes or a wake arrives, whichever is first.
+    /// </summary>
+    /// <param name="reader">The reader of the wakes the pump collects.</param>
+    /// <param name="stoppingToken">The token that signals the host is stopping.</param>
+    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation.</returns>
+    private async ValueTask WaitForWakeAsync(
+        ChannelReader<DispatchWake> reader,
+        CancellationToken stoppingToken
+    )
+    {
+        using var interval = new CancellationTokenSource(Options.PollInterval, TimeProvider);
+        using var linked = CancellationTokenSource.CreateLinkedTokenSource(
+            stoppingToken,
+            interval.Token
+        );
+        try
+        {
+            await reader.WaitToReadAsync(linked.Token);
+            reader.TryRead(out _);
+        }
+        catch (OperationCanceledException) when (!stoppingToken.IsCancellationRequested)
+        {
+            // The poll interval passed without a wake.
+        }
+    }
+
+    /// <summary>
+    /// Collects the coordinator's wakes until the host stops. A watch that fails is logged and opened again after the
+    /// poll interval, and the drainer polls meanwhile.
+    /// </summary>
+    /// <param name="writer">The writer that keeps at most one wake for the drainer to take.</param>
+    /// <param name="stoppingToken">The token that signals the host is stopping.</param>
+    /// <returns>The <see cref="ValueTask"/> that ends when the host stops.</returns>
+    private async ValueTask PumpWakesAsync(
+        ChannelWriter<DispatchWake> writer,
+        CancellationToken stoppingToken
+    )
+    {
+        try
+        {
+            while (!stoppingToken.IsCancellationRequested)
+            {
+                try
+                {
+                    var wakes = Coordinator.WatchWakesAsync(stoppingToken);
+                    await foreach (var wake in wakes.WithCancellation(stoppingToken))
+                    {
+                        writer.TryWrite(wake);
+                    }
+                }
+                catch (Exception exception) when (!stoppingToken.IsCancellationRequested)
+                {
+                    Logger.OutboxWakeWatchFailed(exception);
+                }
+
+                // The watch is opened again after a back-off of one poll interval, so a failing provider is not retried
+                // in a tight loop; it is no periodic work.
+                await Task.Delay(Options.PollInterval, TimeProvider, stoppingToken);
+            }
+        }
+        catch (Exception) when (stoppingToken.IsCancellationRequested)
+        {
+            // The pump ends with the host.
         }
     }
 
@@ -169,9 +242,10 @@ internal sealed class OutboxJobDrainer(
             return 0;
         }
 
+        var owner = await Coordinator.GetClaimOwnerAsync(stoppingToken);
         var claim = new DispatchJobClaim
         {
-            Owner = Owner,
+            Owner = owner,
             Token = Guid.NewGuid(),
             Duration = Options.ClaimDuration,
             Kinds = kindNames,
@@ -247,6 +321,24 @@ internal sealed class OutboxJobDrainer(
             return;
         }
 
+        DispatchPermits? permits;
+        try
+        {
+            permits = await TryAcquirePermitsAsync(kind, dispatchJob, job.TenantId, stoppingToken);
+        }
+        catch (Exception exception) when (!stoppingToken.IsCancellationRequested)
+        {
+            // A concurrency key that cannot be computed fails the attempt as a handler's failure does.
+            await FailAsync(claimed, kind, exception);
+            return;
+        }
+
+        if (permits is null)
+        {
+            await DeferAsync(claimed, kind);
+            return;
+        }
+
         var context = new DispatchContext
         {
             DispatchId = job.Id,
@@ -254,17 +346,141 @@ internal sealed class OutboxJobDrainer(
             MaxAttempts = options.MaxAttempts,
         };
 
+        // The permits are released however the run ends, a host that stops included.
+        await using (permits)
+        {
+            try
+            {
+                await JobRunner.RunAsync(kind, dispatchJob, context, job.TenantId, stoppingToken);
+            }
+            catch (Exception exception) when (!stoppingToken.IsCancellationRequested)
+            {
+                await FailAsync(claimed, kind, exception);
+                return;
+            }
+
+            await CompleteAsync(claimed);
+        }
+    }
+
+    /// <summary>
+    /// Takes the permits that bound a job's delivery: one for its kind's concurrency key at the limit the kind
+    /// declares, and one for its tenant. A bound that cannot be decided because the coordinator fails defers a job of a
+    /// kind that declares a limit, which waits for a permit, and lets a job of a tenant run, because the tenant bound
+    /// protects only fairness.
+    /// </summary>
+    /// <param name="kind">The job's kind.</param>
+    /// <param name="dispatchJob">The job to deliver.</param>
+    /// <param name="tenantId">The identifier of the tenant that owns the job, or <see langword="null"/> for the
+    /// platform.</param>
+    /// <param name="stoppingToken">The token that signals the host is stopping.</param>
+    /// <returns>The permits to release once the job ends, or <see langword="null"/> when a bound is full.</returns>
+    private async ValueTask<DispatchPermits?> TryAcquirePermitsAsync(
+        DispatchJobKind kind,
+        IDispatchJob dispatchJob,
+        string? tenantId,
+        CancellationToken stoppingToken
+    )
+    {
+        var permits = new DispatchPermits(Logger);
+
+        var kindOptions = kind.Options;
+        var concurrencyKey = kindOptions.ConcurrencyKey;
+        if (kindOptions.MaxConcurrency >= 1 && concurrencyKey is not null)
+        {
+            var request = new DispatchPermitRequest
+            {
+                Scope = DispatchPermitScopes.ConcurrencyKey,
+                Kind = kind.Name,
+                Key = concurrencyKey(dispatchJob),
+                Limit = kindOptions.MaxConcurrency,
+            };
+
+            // A job of a kind that declares a limit waits for a permit it cannot get.
+            if (!await TryTakePermitAsync(permits, kind, request, false, stoppingToken))
+            {
+                await permits.DisposeAsync();
+                return null;
+            }
+        }
+
+        if (tenantId is not null && Options.MaxInFlightPerTenant >= 1)
+        {
+            var request = new DispatchPermitRequest
+            {
+                Scope = DispatchPermitScopes.Tenant,
+                Key = tenantId,
+                Limit = Options.MaxInFlightPerTenant,
+            };
+
+            // The tenant bound protects only fairness, so a coordinator that fails costs only that.
+            if (!await TryTakePermitAsync(permits, kind, request, true, stoppingToken))
+            {
+                await permits.DisposeAsync();
+                return null;
+            }
+        }
+
+        return permits;
+    }
+
+    /// <summary>
+    /// Asks the coordinator for one permit and adds it to the job's permits. A coordinator that fails is logged, and
+    /// the job goes on only when the bound is one that <paramref name="failOpen"/> lets it run without.
+    /// </summary>
+    /// <param name="permits">The permits the job holds so far.</param>
+    /// <param name="kind">The job's kind.</param>
+    /// <param name="request">The permit to ask for.</param>
+    /// <param name="failOpen"><see langword="true"/> when the job runs without the permit if the bound cannot be
+    /// decided.</param>
+    /// <param name="stoppingToken">The token that signals the host is stopping.</param>
+    /// <returns><see langword="true"/> when the job may go on; <see langword="false"/> when the bound is full or cannot
+    /// be decided and the job waits for it.</returns>
+    private async ValueTask<bool> TryTakePermitAsync(
+        DispatchPermits permits,
+        DispatchJobKind kind,
+        DispatchPermitRequest request,
+        bool failOpen,
+        CancellationToken stoppingToken
+    )
+    {
+        IAsyncDisposable? permit;
         try
         {
-            await JobRunner.RunAsync(kind, dispatchJob, context, job.TenantId, stoppingToken);
+            permit = await Coordinator.TryAcquirePermitAsync(request, stoppingToken);
         }
         catch (Exception exception) when (!stoppingToken.IsCancellationRequested)
         {
-            await FailAsync(claimed, kind, exception);
-            return;
+            Logger.OutboxPermitUnavailable(kind.Name, request.Scope, exception);
+            return failOpen;
         }
 
-        await CompleteAsync(claimed);
+        if (permit is null)
+        {
+            return false;
+        }
+
+        permits.Add(permit);
+        return true;
+    }
+
+    /// <summary>
+    /// Defers a claimed job that found no permit: it is due again after a delay that is randomized between half of
+    /// <see cref="DispatchDrainOptions.PermitDeferral"/> and all of it, and spends no attempt.
+    /// </summary>
+    /// <param name="claimed">The claimed job.</param>
+    /// <param name="kind">The job's kind.</param>
+    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation.</returns>
+    private ValueTask DeferAsync(ClaimedDispatchJob claimed, DispatchJobKind kind)
+    {
+        var fraction = 0.5 + (Random.NextDouble() / 2);
+        var delay = Options.PermitDeferral * fraction;
+        Logger.OutboxJobDeferred(kind.Name, delay);
+        return RecordAsync(
+            claimed,
+            (store, cancellationToken) =>
+                store.DeferAsync(claimed.Job.Id, claimed.ClaimToken, delay, cancellationToken)
+        );
     }
 
     /// <summary>
@@ -316,7 +532,7 @@ internal sealed class OutboxJobDrainer(
         }
 
         Logger.OutboxJobFailed(kind.Name, attempt, options.MaxAttempts, exception);
-        var delay = DispatchBackoff.ComputeFullJitter(options, attempt, Random.Shared);
+        var delay = DispatchBackoff.ComputeFullJitter(options, attempt, Random);
         await RetryAsync(claimed, delay, exception);
     }
 

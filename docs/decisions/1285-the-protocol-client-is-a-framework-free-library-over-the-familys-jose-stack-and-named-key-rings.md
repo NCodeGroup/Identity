@@ -99,10 +99,11 @@ configuration. No package of the client references an ASP.NET Core shared framew
     candidates, so a MAC is never used to sign an assertion.
 11. **Errors.** An OAuth error response (a JSON object with a string `error`, at any status) is data: it is returned in
     `TokenResult.Error`, or as the `ProtocolError` that revocation returns. Transport, size, JSON and protocol failures
-    (an unreachable OP, a timeout, an oversized body, invalid JSON, a non-error non-2xx response, or a success response
-    missing `access_token` or `token_type`) throw `OpenIdProviderException` with the cause as the inner exception.
-    Cancellation by the caller propagates as `OperationCanceledException`. A missing key ring, an unknown method and a
-    revocation without a `revocation_endpoint` are configuration errors and throw `InvalidOperationException`.
+    (an unreachable OP, a timeout, a response that breaks off after its headers, an oversized body, invalid JSON, a
+    non-error non-2xx response, or a success response missing `access_token` or `token_type`) throw
+    `OpenIdProviderException` with the cause as the inner exception. Cancellation by the caller propagates as
+    `OperationCanceledException`. A missing key ring, an unknown method and a revocation without a `revocation_endpoint`
+    are configuration errors and throw `InvalidOperationException`.
 12. **HTTP.** One named client, `OpenIdClientDefaults.HttpClientName` (`NCode.Identity.OpenId.Client`), whose primary
     handler is `SocketsHttpHandler { AllowAutoRedirect = false, UseCookies = false }`, so a redirect is never followed.
     Responses are capped by `MaxResponseSizeBytes` (524288); the time bounds are

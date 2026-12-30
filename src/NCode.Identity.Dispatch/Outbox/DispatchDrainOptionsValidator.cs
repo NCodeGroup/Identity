@@ -41,6 +41,20 @@ internal sealed class DispatchDrainOptionsValidator(IDispatchJobKindRegistry kin
             );
         }
 
+        if (options.MaxInFlightPerTenant < 0)
+        {
+            failures.Add(
+                $"{nameof(DispatchDrainOptions)}.{nameof(DispatchDrainOptions.MaxInFlightPerTenant)} ('{DispatchDrainOptions.SectionName}:{nameof(DispatchDrainOptions.MaxInFlightPerTenant)}') must not be negative; it is {options.MaxInFlightPerTenant}."
+            );
+        }
+
+        if (!TimerPeriod.IsValid(options.PermitDeferral))
+        {
+            failures.Add(
+                $"{nameof(DispatchDrainOptions)}.{nameof(DispatchDrainOptions.PermitDeferral)} ('{DispatchDrainOptions.SectionName}:{nameof(DispatchDrainOptions.PermitDeferral)}') must be between {TimerPeriod.MinValue} and {TimerPeriod.MaxValue}, the periods a timer accepts; it is {options.PermitDeferral}."
+            );
+        }
+
         if (options.ClaimDuration <= TimeSpan.Zero)
         {
             failures.Add(

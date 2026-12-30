@@ -5,7 +5,7 @@
         <Nullable>enable</Nullable>
         <LangVersion>latest</LangVersion>
         <RootNamespace>NCode.Identity.Bff</RootNamespace>
-        <Description>The contracts of NCode.Identity's backend for frontend: the session record, metadata, store (IBffSessionStore) and validators, the connection session of a circuit or hub, the token requirements, requests and accessor (IBffTokenAccessor), the login gate (IBffLoginGate), the endpoint attributes (BffApiAttribute, BffPageAttribute), the audit events and problem types, and the BffLibrary marker.</Description>
+        <Description>The contracts of NCode.Identity's backend for frontend: the session record, metadata, store (IBffSessionStore) and validators, the connection session of a circuit or hub, the token requirements, requests and accessor (IBffTokenAccessor), the login gate (IBffLoginGate), the endpoint attributes (BffApiAttribute, BffPageAttribute, BffHubAttribute), the rate-limit surface and limit names, the audit events and problem types, and the BffLibrary marker.</Description>
     </PropertyGroup>
 
     <ItemGroup>
@@ -18,6 +18,7 @@
     </ItemGroup>
 
     <ItemGroup>
+        <ProjectReference Include="..\NCode.Identity.AspNetCore.Abstractions\NCode.Identity.AspNetCore.Abstractions.csproj" />
         <ProjectReference Include="..\NCode.Identity.Events.Abstractions\NCode.Identity.Events.Abstractions.csproj" />
         <ProjectReference Include="..\NCode.Identity.Bff.Protocol.Abstractions\NCode.Identity.Bff.Protocol.Abstractions.csproj" />
         <ProjectReference Include="..\NCode.Identity.OpenId.Client.Abstractions\NCode.Identity.OpenId.Client.Abstractions.csproj" />

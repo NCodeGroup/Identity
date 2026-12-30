@@ -348,6 +348,13 @@ calls of any C# file, and a call it names in test code needs no fix.
   and persist the settings the tenant needs with `HostApplicationFactory.SeedTenantSettingsAsync` before the first
   request. Assert that the token is a JWE (five segments), so a key that was never provisioned fails the test
   (`TokenIntrospectionEndpointTests`).
+- 👁 **Seed through the provider before a relying party under test calls it.** A BFF or a protocol client bounds its
+  calls with the timeouts of `OpenIdClientOptions`, and the provider's first request starts the host and materializes
+  the tenant, which can outlast those timeouts on a busy machine. Each seeding method of `HostApplicationFactory` but
+  `SeedTenantSettingsAsync` and `SeedClientDirectlyAsync`, which write through the store alone, sends that first request
+  itself, so register the client with one that does before the relying party's first call. A BFF answers a login that
+  failed with a `302` too, to its error page, so assert where a login redirects, not its status alone
+  (`BffRateLimitTests.AssertAdmitted`).
 - 👁 **Drive the authorization endpoint the way a conforming client does.** Every authorization code is bound to an
   `S256` PKCE challenge by default
   ([ADR-1144](../../docs/decisions/1144-authorization-codes-are-bound-to-an-s256-pkce-challenge-unless-an-attested-client-uses-the-nonce.md)),

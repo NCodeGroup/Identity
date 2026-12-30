@@ -87,11 +87,12 @@ any package may reference.**
    `GetTimestampWithPrecisionInSeconds()` on `TimeProvider`, so a stored time equals the `NumericDate` it round-trips
    through a JWT.
 8. **ASP.NET Core.** `NCode.Identity.AspNetCore.Abstractions` holds `IResultExecutor<T>`, `IResultProvider`,
-   `ISupportStatusCode`, `ISupportResponseHeaders`, `HttpResultException`, `HttpResultExtensions`, `UriDescriptor` and
-   `IFrontChannelEndpointMetadata`, in namespace `NCode.Identity.AspNetCore`. `NCode.Identity.AspNetCore` holds HTTP
-   helpers that name no identity concept, such as the no-store helpers (`NoStoreEndpointFilter`, `WithNoStore()`,
-   `SetNoStore()`) that the authentication and management packages share. `AddIdentityServer()` and `AddIdentityBff()`
-   register no host hardening: a host composes its own from `NCode.Identity.AspNetCore`
+   `ISupportStatusCode`, `ISupportResponseHeaders`, `HttpResultException`, `HttpResultExtensions`, `UriDescriptor`,
+   `IEndpointGate`, `IFrontChannelEndpointMetadata` and `IRateLimitingMetadata`, in namespace
+   `NCode.Identity.AspNetCore`. `NCode.Identity.AspNetCore` holds HTTP helpers that name no identity concept, such as
+   the no-store helpers (`NoStoreEndpointFilter`, `WithNoStore()`, `SetNoStore()`) that the authentication and
+   management packages share. `AddIdentityServer()` and `AddIdentityBff()` register no host hardening: a host composes
+   its own from `NCode.Identity.AspNetCore`
    ([ADR-1447](1447-each-host-composes-forwarded-header-trust-and-strict-transport-security-from-one-general-package.md)).
    The opt-in `NCode.Identity.AspNetCore.OpenTelemetry` package holds the OpenTelemetry metrics registration that a host
    opts in to

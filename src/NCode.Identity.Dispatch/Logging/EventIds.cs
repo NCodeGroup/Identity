@@ -50,4 +50,39 @@ internal static class EventIds
     /// Identifies the event that the outcome of a dispatch job the outbox drainer ran was not recorded.
     /// </summary>
     public const int OutboxJobOutcomeNotRecorded = Base + 10;
+
+    /// <summary>
+    /// Identifies the event that the outbox drainer's watch for wakes failed and is opened again.
+    /// </summary>
+    public const int OutboxWakeWatchFailed = Base + 11;
+
+    /// <summary>
+    /// Identifies the event that the outbox drainer's watch for departed nodes failed and is opened again.
+    /// </summary>
+    public const int OutboxDepartureWatchFailed = Base + 12;
+
+    /// <summary>
+    /// Identifies the event that the claims of a departed node were released.
+    /// </summary>
+    public const int OutboxClaimsReleased = Base + 13;
+
+    /// <summary>
+    /// Identifies the event that the claims of a departed node were not released and expire on their own.
+    /// </summary>
+    public const int OutboxClaimsNotReleased = Base + 14;
+
+    /// <summary>
+    /// Identifies the event that a dispatch job found no permit and is due again after a delay.
+    /// </summary>
+    public const int OutboxJobDeferred = Base + 15;
+
+    /// <summary>
+    /// Identifies the event that the bound on a dispatch job's concurrent deliveries could not be decided.
+    /// </summary>
+    public const int OutboxPermitUnavailable = Base + 16;
+
+    /// <summary>
+    /// Identifies the event that a dispatch job's permit was not released and lasts until its node leaves.
+    /// </summary>
+    public const int OutboxPermitNotReleased = Base + 17;
 }

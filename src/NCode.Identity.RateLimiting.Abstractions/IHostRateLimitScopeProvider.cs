@@ -9,8 +9,8 @@ namespace NCode.Identity.RateLimiting;
 /// Provides the host scope, the <see cref="RateLimitScope"/> of a surface that serves no tenant: its counters lie in
 /// the host's keyspace, a limit is the one the host's configuration sets for the descriptor's name or else the
 /// descriptor's default limit, it has no overage, and it records no usage. A surface without a tenant gives it as the
-/// scope of each request it judges, and the authentication gate that judges such a surface's later stage passes it to
-/// <see cref="IRequestRateLimiter.AcquireAsync"/>.
+/// scope of each request, so the <see cref="IRateLimitGate"/> counts every stage of the surface's endpoints in it, and
+/// a package that judges a stage outside any endpoint passes it to <see cref="IRequestRateLimiter.AcquireAsync"/>.
 /// </summary>
 // See ADR-1246.
 [PublicAPI]

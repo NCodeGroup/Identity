@@ -11,6 +11,8 @@ NCode.Identity.AspNetCore.IEndpointGate
 NCode.Identity.AspNetCore.IEndpointGate.InvokeAsync(Microsoft.AspNetCore.Http.HttpContext! httpContext, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Microsoft.AspNetCore.Http.IResult?>
 NCode.Identity.AspNetCore.IFrontChannelEndpointMetadata
 NCode.Identity.AspNetCore.IFrontChannelEndpointMetadata.IsFrontChannel.get -> bool
+NCode.Identity.AspNetCore.IRateLimitingMetadata
+NCode.Identity.AspNetCore.IRateLimitingMetadata.Surface.get -> string?
 NCode.Identity.AspNetCore.IResultExecutor<TResult>
 NCode.Identity.AspNetCore.IResultExecutor<TResult>.ExecuteAsync(Microsoft.AspNetCore.Http.HttpContext! httpContext, TResult result, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
 NCode.Identity.AspNetCore.IResultProvider

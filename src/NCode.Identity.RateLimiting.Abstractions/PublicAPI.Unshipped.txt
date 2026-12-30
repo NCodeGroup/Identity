@@ -76,6 +76,7 @@ NCode.Identity.RateLimiting.IRateLimitSurface.Name.get -> string!
 NCode.Identity.RateLimiting.IHostRateLimitScopeProvider
 NCode.Identity.RateLimiting.IHostRateLimitScopeProvider.GetScope(string! surface) -> NCode.Identity.RateLimiting.RateLimitScope!
 NCode.Identity.RateLimiting.IRateLimitGate
+NCode.Identity.RateLimiting.IRateLimitGate.JudgeAsync(Microsoft.AspNetCore.Http.HttpContext! httpContext, string! stage, object? subject, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Microsoft.AspNetCore.Http.IResult?>
 NCode.Identity.RateLimiting.RateLimitGateConventionBuilderExtensions
 NCode.Identity.RateLimiting.RateLimitGateConventionBuilderExtensions.extension<TBuilder>(TBuilder)
 NCode.Identity.RateLimiting.RateLimitGateConventionBuilderExtensions.extension<TBuilder>(TBuilder).WithRateLimiting(string! surface) -> TBuilder

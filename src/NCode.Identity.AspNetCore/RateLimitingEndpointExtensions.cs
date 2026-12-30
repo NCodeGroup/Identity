@@ -7,7 +7,7 @@ using Microsoft.AspNetCore.Http;
 namespace NCode.Identity.AspNetCore;
 
 /// <summary>
-/// Provides extension members that read the <see cref="RateLimitingMetadata"/> of an <see cref="Endpoint"/>.
+/// Provides extension members that read the <see cref="IRateLimitingMetadata"/> of an <see cref="Endpoint"/>.
 /// </summary>
 // See ADR-1246.
 [PublicAPI]
@@ -18,10 +18,10 @@ public static class RateLimitingEndpointExtensions
     extension(Endpoint? endpoint)
     {
         /// <summary>
-        /// Gets the last <see cref="RateLimitingMetadata"/> of the endpoint, which names the surface whose limits count
-        /// its requests or opts it out, or <see langword="null"/> when the endpoint names neither.
+        /// Gets the last <see cref="IRateLimitingMetadata"/> of the endpoint, which names the surface whose limits
+        /// count its requests or opts it out, or <see langword="null"/> when the endpoint names neither.
         /// </summary>
-        public RateLimitingMetadata? RateLimiting =>
-            endpoint?.Metadata.GetMetadata<RateLimitingMetadata>();
+        public IRateLimitingMetadata? RateLimiting =>
+            endpoint?.Metadata.GetMetadata<IRateLimitingMetadata>();
     }
 }

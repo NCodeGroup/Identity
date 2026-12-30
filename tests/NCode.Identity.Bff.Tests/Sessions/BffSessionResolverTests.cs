@@ -49,7 +49,7 @@ public class BffSessionResolverTests : BaseTests
         if (withCookie)
             httpContext.Request.Headers.Cookie = $"{BffTestFrontends.SessionCookieName}={Handle}";
 
-        var feature = new BffRequestFeature();
+        var feature = new BffRequestFeature { InitialUser = httpContext.User };
         if (endpointMetadata is not null)
         {
             var endpoint = new Endpoint(

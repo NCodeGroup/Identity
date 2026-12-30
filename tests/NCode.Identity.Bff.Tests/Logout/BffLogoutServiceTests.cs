@@ -68,7 +68,12 @@ public class BffLogoutServiceTests : BaseTests
         var (service, manager, revocation) = CreateService();
         var state = CreateState("refresh-token");
         var httpContext = new DefaultHttpContext();
-        var feature = new BffRequestFeature { IsResolved = true, Session = state };
+        var feature = new BffRequestFeature
+        {
+            InitialUser = httpContext.User,
+            IsResolved = true,
+            Session = state,
+        };
         httpContext.Features.Set(feature);
         var order = new List<string>();
 

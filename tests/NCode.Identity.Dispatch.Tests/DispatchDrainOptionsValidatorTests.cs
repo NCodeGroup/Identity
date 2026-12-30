@@ -66,6 +66,49 @@ public class DispatchDrainOptionsValidatorTests
     }
 
     [Fact]
+    public void Validate_WhenMaxInFlightPerTenantIsNegative_Fails()
+    {
+        var validator = CreateValidator(TimeSpan.FromMinutes(5));
+        var options = new DispatchDrainOptions { MaxInFlightPerTenant = -1 };
+
+        var result = validator.Validate(null, options);
+
+        Assert.True(result.Failed);
+        Assert.Contains(
+            "DispatchDrainOptions.MaxInFlightPerTenant ('Dispatch:Drain:MaxInFlightPerTenant')",
+            result.FailureMessage,
+            StringComparison.Ordinal
+        );
+    }
+
+    [Fact]
+    public void Validate_WhenMaxInFlightPerTenantIsZero_Succeeds()
+    {
+        var validator = CreateValidator(TimeSpan.FromMinutes(5));
+        var options = new DispatchDrainOptions { MaxInFlightPerTenant = 0 };
+
+        var result = validator.Validate(null, options);
+
+        Assert.True(result.Succeeded);
+    }
+
+    [Fact]
+    public void Validate_WhenPermitDeferralIsZero_Fails()
+    {
+        var validator = CreateValidator(TimeSpan.FromMinutes(5));
+        var options = new DispatchDrainOptions { PermitDeferral = TimeSpan.Zero };
+
+        var result = validator.Validate(null, options);
+
+        Assert.True(result.Failed);
+        Assert.Contains(
+            "DispatchDrainOptions.PermitDeferral ('Dispatch:Drain:PermitDeferral')",
+            result.FailureMessage,
+            StringComparison.Ordinal
+        );
+    }
+
+    [Fact]
     public void Validate_WhenMaxConcurrentJobsIsZero_Fails()
     {
         var validator = CreateValidator(TimeSpan.FromMinutes(5));

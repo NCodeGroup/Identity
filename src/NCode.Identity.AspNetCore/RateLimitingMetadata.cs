@@ -6,13 +6,12 @@ using JetBrains.Annotations;
 namespace NCode.Identity.AspNetCore;
 
 /// <summary>
-/// Endpoint metadata that names the rate-limit surface whose limits count an endpoint's requests, or opts the endpoint
-/// out of rate limiting. The last instance in an endpoint's metadata wins, so an endpoint or a child group overrides
-/// what its group names.
+/// Provides the default implementation of the <see cref="IRateLimitingMetadata"/> abstraction, which
+/// <c>WithRateLimiting(surface)</c> and <c>WithoutRateLimiting()</c> add to an endpoint or a group.
 /// </summary>
 // See ADR-1246.
 [PublicAPI]
-public sealed class RateLimitingMetadata
+public sealed class RateLimitingMetadata : IRateLimitingMetadata
 {
     /// <summary>
     /// Initializes a new instance of the <see cref="RateLimitingMetadata"/> class.
@@ -26,10 +25,7 @@ public sealed class RateLimitingMetadata
     /// </summary>
     public static RateLimitingMetadata Disabled { get; } = new(surface: null);
 
-    /// <summary>
-    /// Gets the name of the surface whose limits count the endpoint's requests, or <see langword="null"/> when the
-    /// endpoint is not limited.
-    /// </summary>
+    /// <inheritdoc />
     public string? Surface { get; }
 
     /// <summary>

@@ -8,6 +8,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Primitives;
+using Microsoft.Extensions.Time.Testing;
 using Microsoft.Net.Http.Headers;
 using NCode.Buffers;
 using NCode.Coordination;
@@ -28,6 +29,13 @@ public sealed class RateLimitRootEndpointGroupConventionTests : BaseTests
 
     private const string BodilessSurfaceName = "bodiless";
 
+    /// <summary>
+    /// Gets the clock of the host, which stands still one second before a minute turns until a test moves it, so every
+    /// request of a test counts in one fixed one-minute window however long the test takes between them.
+    /// </summary>
+    private FakeTimeProvider TimeProvider { get; } =
+        new(new DateTimeOffset(2026, 1, 2, 3, 4, 59, TimeSpan.Zero));
+
     #region Scaffolding
 
     // Every request to the group's surface counts in one partition of a fixed one-minute window.
@@ -42,14 +50,12 @@ public sealed class RateLimitRootEndpointGroupConventionTests : BaseTests
         };
 
     // The host maps the registered groups as a host's MapEndpointGroups() does, over the in-process coordination
-    // provider's counters.
-    private static WebApplication CreateApplication(
-        TestEndpointGroup group,
-        TestEndpointProvider provider
-    )
+    // provider's counters, on the test's clock.
+    private WebApplication CreateApplication(TestEndpointGroup group, TestEndpointProvider provider)
     {
         var builder = WebApplication.CreateSlimBuilder();
         var serviceCollection = builder.Services;
+        serviceCollection.AddSingleton<TimeProvider>(TimeProvider);
         var binding = new ProviderBinding(InProcessCoordinationBuilderExtensions.ProviderName);
         serviceCollection.AddCoordination(coordination =>
             coordination.AddInProcessProvider().UseSingleNode().Bind(binding)
@@ -137,6 +143,22 @@ public sealed class RateLimitRootEndpointGroupConventionTests : BaseTests
         Assert.False(string.IsNullOrEmpty(refused.Headers[HeaderNames.RetryAfter].ToString()));
         Assert.Equal("no-store", refused.Headers[HeaderNames.CacheControl].ToString());
         Assert.Equal(TestRateLimitSurface.RefusalBody, ReadBody(refused));
+    }
+
+    [Fact]
+    public async Task Apply_WhenTheMinuteTurnsBetweenTwoRequests_AdmitsBoth()
+    {
+        // The one test that moves the clock: the other tests' requests share one window only because it stands still.
+        var group = new TestEndpointGroup(GroupName);
+        await using var application = CreateApplication(group, new TestEndpointProvider());
+        var endpoint = GetEndpoint(application);
+
+        var first = await SendAsync(application, endpoint, CancellationToken.None);
+        TimeProvider.Advance(TimeSpan.FromSeconds(1));
+        var second = await SendAsync(application, endpoint, CancellationToken.None);
+
+        Assert.Equal(StatusCodes.Status200OK, first.StatusCode);
+        Assert.Equal(StatusCodes.Status200OK, second.StatusCode);
     }
 
     [Fact]

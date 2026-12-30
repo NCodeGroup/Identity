@@ -62,13 +62,14 @@ bounded cost.**
    implementation package that references only the contracts limits its own group. `NCode.Identity.RateLimiting` holds
    the limiter over `ICounterService`, the descriptor and surface catalogs, `DefaultRateLimitGate`, which it registers
    as the `IRateLimitGate`, and the host scope with its `RateLimitingOptions`, and references no OpenID package. The
-   endpoint metadata `RateLimitingMetadata`, which names an endpoint's surface or opts it out, and
-   `WithoutRateLimiting()` are `NCode.Identity.AspNetCore`'s, so an endpoint that package maps, such as a health probe,
-   opts out without a reference to the capability. What is tenant- and OpenID-specific stays in
-   `NCode.Identity.OpenId.Authentication` and registers into the capability as data: the tenant scope, which reads the
-   per-tenant limit settings and records tenant usage, the tenant, client and daily selectors, the stages
-   `client_authentication` and `token_request`, and the `openid` surface.
-   `NCode.Identity.OpenId.Authentication.Abstractions` holds the surface names `OpenIdRateLimitSurfaces` and
+   endpoint metadata `IRateLimitingMetadata`, which names an endpoint's surface or opts it out, lives in
+   `NCode.Identity.AspNetCore.Abstractions`, so a package's own endpoint attribute names a surface without a reference
+   to the capability. Its implementation `RateLimitingMetadata` and `WithoutRateLimiting()` are
+   `NCode.Identity.AspNetCore`'s, so an endpoint that package maps, such as a health probe, opts out without a reference
+   to the capability. What is tenant- and OpenID-specific stays in `NCode.Identity.OpenId.Authentication` and registers
+   into the capability as data: the tenant scope, which reads the per-tenant limit settings and records tenant usage,
+   the tenant, client and daily selectors, the stages `client_authentication` and `token_request`, and the `openid`
+   surface. `NCode.Identity.OpenId.Authentication.Abstractions` holds the surface names `OpenIdRateLimitSurfaces` and
    `ITenantRateLimitScopeProvider`, which gives another surface the tenant scope, so
    `NCode.Identity.OpenId.Authentication.Interactive` registers the `interactive-authentication` surface the same way,
    referencing only the contracts.
@@ -108,11 +109,11 @@ bounded cost.**
      and otherwise is the descriptor's `DefaultLimit`. A limit set for a descriptor only the tenant scope judges, such
      as `address`, stops the host with an error that names the surfaces the descriptor counts and those the host scope
      serves. The host scope has no overage and records no usage, and no host surface reads a tenant setting. A package
-     reaches it through `IHostRateLimitScopeProvider.GetScope(surface)`, for its surface and for the stage its own
-     authentication gate judges.
+     reaches it through `IHostRateLimitScopeProvider.GetScope(surface)`, which its surface returns.
 4. **Stages are open names, and the limiter is public.** `RateLimitStages.Request` (`request`) is the stage
    `DefaultRateLimitGate` judges for an endpoint's surface. `RateLimitStages.Authenticated` (`authenticated`) is the
-   stage a surface's own authentication gate judges once it knows its caller, with the caller as the context's
+   stage a surface's own authentication judges once it knows its caller, through
+   `IRateLimitGate.JudgeAsync(httpContext, stage, subject, cancellationToken)` with the caller as the context's
    `Subject`. The OpenID package names `client_authentication`, judged by the client authentication service once per
    request after a confidential client authenticates, its refusal replacing the authentication result, so the client
    limit refuses before the token quota counts; and `token_request`, judged by the token endpoint for a confidential
@@ -121,9 +122,18 @@ bounded cost.**
    and the stage's `Subject`, the caller it has authenticated, if any.
 5. **One gate judges every endpoint.** `DefaultRateLimitGate` is an `IEndpointGate` that judges the `request` stage of
    the endpoint's surface before minimal APIs bind the endpoint's parameters, for a minimal API, a route YARP forwards,
-   a Blazor component, a SignalR hub and a static asset alike, and judges each request once, at the first gate that
-   finds its scope, so a gate that runs before the one that resolves what the surface counts in, such as a root group's
-   before a child group's, leaves the request to the later gate. A refusal is answered before any endpoint work.
+   a Blazor component, a SignalR hub and a static asset alike. Its `JudgeAsync` judges any other stage of that surface,
+   in the scope the surface gives and with the refusal the surface writes, so the management API's, the directory's and
+   the backend for frontend's authenticated stages share the gate's code. It judges each stage of a surface once for a
+   request, at the first call that finds the request's scope, so a gate that runs before the one that resolves what the
+   surface counts in, such as a root group's before a child group's, leaves the request to the later gate, and a request
+   that an error handler re-executes counts once in each surface whose endpoints it runs. A refusal is answered before
+   any endpoint work. A middleware that answers requests before they reach their endpoint calls the gate itself, so they
+   count too: `UseBff()` judges the `request` stage of an endpoint that names the `bff` surface before its anti-forgery
+   and Fetch Metadata checks and before any session is read, so a flood that those checks or authorization refuse is
+   counted and a forged session cookie over the limit costs no session-store read, and it judges the `authenticated`
+   stage of a guarded endpoint once the checks passed and the session is resolved, before authorization. The gate on
+   such an endpoint then leaves the judged request be.
 6. **Every endpoint is limited unless it opts out.** `MapEndpointGroups()` limits each root endpoint group by the
    surface its `Name` names, through an `IRootEndpointGroupConvention` that the rate-limiting library registers and that
    runs after the group's own conventions: it adds the rate-limit gate after the group's own gates, so a gate that
@@ -133,21 +143,23 @@ bounded cost.**
    gates calls `WithRateLimiting` there, as the management API does before `ManagementCallerGate`, so a refused request
    spends no authentication. A host's map extension outside the group tree names its surface itself: `MapDirectory()`,
    `MapBffEndpoints()`, `MapBffRemoteApi()`, `MapBffRemoteApis()`, `AsBffRemoteApis()`, `AsBffComponents()` and
-   `MapManagementConsole()`, and the BFF's marks `AsBffApi()`, `AsBffPage()` and `AsBffHub()` name the `bff` surface on
-   a host's own endpoint, so a hub's negotiate request and each of its connect requests count as requests; a controller
-   names it with `WithRateLimiting(BffRateLimits.Surface)`. `MapBffEndpoints()` names the `bff-backchannel-logout`
-   surface on its back-channel logout endpoint, which the provider calls server to server, so the browser requests and
-   any other requests from the provider's address never refuse a logout notification, which would leave a session the
-   user ended at the provider valid. `WithoutRateLimiting()` opts an endpoint or a group out, and the later of the two
-   in an endpoint's metadata wins. The opted-out endpoints are the health probes (`MapHealthProbes()`), whose callers
-   are the platform's own and which must answer during a flood; the OpenAPI document and the API reference
-   (`MapIdentityServerApiReference()`), public metadata a host maps only where it configures them; the frontend
-   bootstrap document (`/config/bootstrap.json`), public metadata the same for every caller of a tier; and the
-   interactive bundle assets, which resolve no tenant and serve the same public files to every caller. A test enumerates
-   every endpoint each host maps and fails on one that names neither a registered surface nor the opt-out. A host that
-   registers the rate-limiting library refuses to start when an endpoint names a surface that no `IRateLimitSurface`
-   registers, such as a root group named for no surface that does not opt out: `RateLimitSurfaceStartupCheck` checks
-   every endpoint once the host has started, as
+   `MapManagementConsole()`. The BFF's attributes `BffApiAttribute`, `BffPageAttribute` and `BffHubAttribute` implement
+   `IRateLimitingMetadata` and name the `bff` surface, so what they mark is limited with nothing on its mapping: a
+   controller, an action, a Razor Page, a hub class or a route handler that carries one, and an endpoint that
+   `AsBffApi()`, `AsBffPage()` or `AsBffHub()` adds one to. A hub's negotiate request and each of its connect requests
+   count as requests. `MapBffEndpoints()` names the `bff-backchannel-logout` surface on its back-channel logout
+   endpoint, which the provider calls server to server, so the browser requests and any other requests from the
+   provider's address never refuse a logout notification, which would leave a session the user ended at the provider
+   valid. `WithoutRateLimiting()` opts an endpoint or a group out, and the later of the two in an endpoint's metadata
+   wins. The opted-out endpoints are the health probes (`MapHealthProbes()`), whose callers are the platform's own and
+   which must answer during a flood; the OpenAPI document and the API reference (`MapIdentityServerApiReference()`),
+   public metadata a host maps only where it configures them; the frontend bootstrap document
+   (`/config/bootstrap.json`), public metadata the same for every caller of a tier; and the interactive bundle assets,
+   which resolve no tenant and serve the same public files to every caller. A test enumerates every endpoint each host
+   maps and fails on one that names neither a registered surface nor the opt-out. A host that registers the
+   rate-limiting library refuses to start when an endpoint names a surface that no `IRateLimitSurface` registers, such
+   as a root group named for no surface that does not opt out: `RateLimitSurfaceStartupCheck` checks every endpoint once
+   the host has started, as
    [ADR-1433](1433-a-bff-host-checks-every-endpoints-bff-metadata-at-start-and-again-whenever-the-endpoints-change.md)'s
    BFF check does, and the catalog throws an `InvalidOperationException` naming such a surface at its first request, the
    backstop for an endpoint added after start.
@@ -159,7 +171,7 @@ bounded cost.**
    | `interactive-authentication` | every route of the interactive sign-in and consent surface                                     | tenant | `address`, `tenant`                                          | none                                                                                   |
    | `api`                        | the management API                                                                             | host   | `api_address`, 1,200 a minute                                | `api_principal` (`authenticated`, by `ManagementCallerGate`), 600 a minute             |
    | `setup`                      | the one-time setup                                                                             | host   | `setup_attempts`, 10 a minute, fixed, its `POST` routes only | none                                                                                   |
-   | `bff`                        | the backend for frontend, the management console host and the Blazor and server-rendered hosts | host   | `bff_address`, 1,200 a minute; `bff_user`, 600 a minute      | none                                                                                   |
+   | `bff`                        | the backend for frontend, the management console host and the Blazor and server-rendered hosts | host   | `bff_address`, 1,200 a minute                                | `bff_user` (`authenticated`, by `UseBff()`), 600 a minute                              |
    | `bff-backchannel-logout`     | the back-channel logout endpoint of the backend for frontend and the management console host   | host   | `bff_backchannel_logout`, 6,000 a minute                     | none                                                                                   |
    | `directory`                  | the global directory API                                                                       | host   | `directory_address`, 6,000 a minute                          | `directory_client` (`authenticated`, by `DirectoryAuthenticationGate`), 3,000 a minute |
 
@@ -188,15 +200,16 @@ bounded cost.**
    its callers). The tenant and daily selectors count every request in one partition, and `daily_requests` counts only a
    request its endpoint meters. `api_principal` counts the management caller by its subject, `directory_client` the
    directory's calling client, a cell, by its client ID once `DirectoryAuthenticationGate` has validated its bearer
-   access token, and `bff_user` the signed-in user by the digest of the session's issuer and subject once the backend
-   for frontend's authentication has resolved the request's session (`IBffSessionFeature`), which it does before the
-   endpoint runs; a request that `UseBff()`'s checks or authorization refuse never reaches the gate, so it is not
-   counted. `bff_backchannel_logout` counts the back-channel logout requests by remote address apart from `bff_address`,
-   with a default high enough for a provider that ends many sessions at once from one address. `directory_address`
-   counts every directory request by remote address, the token route's included, since its client assertion is its
-   authentication, with a default high enough for the cells behind one egress address or one ingress controller, and
-   `directory_client`'s default stays far above a cell's change-feed polling and outbox publishing. Behind a proxy, a
-   deployment must forward the client address for an address limit to count callers, not the proxy.
+   access token, and `bff_user` the signed-in user by the digest of the issuer and subject of the session
+   (`BffSessionMetadata`) that `UseBff()` gives the stage as its subject. A request to an endpoint the BFF's cookie
+   authenticates no request to, such as the login route, has no session there, so it counts in `bff_address` alone, as
+   does a request that `UseBff()`'s checks refuse. `bff_backchannel_logout` counts the back-channel logout requests by
+   remote address apart from `bff_address`, with a default high enough for a provider that ends many sessions at once
+   from one address. `directory_address` counts every directory request by remote address, the token route's included,
+   since its client assertion is its authentication, with a default high enough for the cells behind one egress address
+   or one ingress controller, and `directory_client`'s default stays far above a cell's change-feed polling and outbox
+   publishing. Behind a proxy, a deployment must forward the client address for an address limit to count callers, not
+   the proxy.
 10. **The per-minute tenant limits are settings.** Each is an integer of at least 1 with no default, a limit (`IsLimit`)
     merged with `Min`, and not discoverable. `rate_limit_client_per_minute` applies to tenants and clients, the others
     to tenants. The authority that writes a limit is
@@ -294,6 +307,14 @@ bounded cost.**
   would be read before they are refused.
 - **The OpenID groups keep judging in a filter.** Rejected: the interactive group binds its forms before any filter, and
   the family would keep two ways to judge one stage.
+- **An MVC application model convention that adds the `bff` surface and the gate to the actions the BFF's attributes
+  mark.** Rejected: it covers controllers alone, not a hub class, a Razor Page or an attribute on a route handler, and
+  it states a second time what the attribute already says; endpoint metadata reaches every kind of endpoint.
+- **The `bff` surface judged at the endpoint's gate alone.** Rejected: the BFF's checks and authorization answer before
+  the endpoint, so a flood of requests they refuse would never count, and each forged session cookie would cost a
+  session-store read before the address limit is judged.
+- **`UseBff()` judges every surface.** Rejected: another surface's package decides where its request stage runs, such as
+  after its tenant is resolved or after admission.
 - **Rate limiting each group opts into.** Rejected: a new group would be unlimited by omission; an opt-out is explicit
   and a test finds the endpoint that has neither.
 - **A tenant's settings for the surfaces without a tenant**, such as the control-plane tenant's. Rejected: the backend
@@ -319,6 +340,8 @@ bounded cost.**
 - A stage costs one batch per 16 limits plus the reads of its sliding limits, which are separate calls from the batch,
   started together, so on a networked provider a stage costs one round trip for the reads and one per batch; a package
   adds a limit by registering a descriptor, and a `request` limit adds an increment to the batch, not a round trip.
+- A request to an endpoint the BFF guards costs two stages, the address's and the user's, because the session that names
+  the user is read only once the address is admitted.
 - A package adds a surface by registering an `IRateLimitSurface` and its descriptors; a new endpoint group is limited by
   its surface with no rate-limiting code of its own, and fails the enumeration test or its first request until its
   surface is registered or it opts out.
@@ -361,7 +384,8 @@ bounded cost.**
   writes a limit
 - Code: `NCode.Identity.RateLimiting.RateLimitDescriptor`, `IRateLimitSurface`, `IRequestRateLimiter`,
   `DefaultRateLimitGate`, `IRateLimitGate`, `IHostRateLimitScopeProvider`,
-  `NCode.Identity.RateLimiting.Options.RateLimitingOptions`, `NCode.Identity.AspNetCore.RateLimitingMetadata`,
+  `NCode.Identity.RateLimiting.Options.RateLimitingOptions`, `NCode.Identity.AspNetCore.IRateLimitingMetadata`,
+  `NCode.Identity.AspNetCore.RateLimitingMetadata`, `NCode.Identity.Bff.Antiforgery.BffMiddleware`,
   `NCode.Identity.Registration.AspNetCore.IRootEndpointGroupConvention`,
   `NCode.Identity.OpenId.Authentication.RateLimiting.TenantUsageEndpointFilter`,
   `NCode.Identity.OpenId.Authentication.Coordination.TenantKeyspaces`, `CoordinationKeys`,

@@ -26,7 +26,8 @@ validated when the host starts:
 - `endpoints.MapHealthProbes()`: the liveness and readiness probes, which are not rate limited.
 
 An endpoint or a route group opts out of rate limiting with `WithoutRateLimiting()`, which adds the
-`RateLimitingMetadata` that `NCode.Identity.RateLimiting`'s gate reads.
+`RateLimitingMetadata` that `NCode.Identity.RateLimiting`'s gate reads. The last `IRateLimitingMetadata` of an endpoint
+wins, whether a builder or an attribute adds it.
 
 ## Related Packages
 

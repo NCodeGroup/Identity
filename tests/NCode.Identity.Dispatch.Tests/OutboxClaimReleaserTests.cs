@@ -176,7 +176,6 @@ public class OutboxClaimReleaserTests : BaseTests
 
         await releaser.StartAsync(CancellationToken.None);
         await WaitForFailuresAsync(1, CancellationToken.None);
-        Time.Advance(Options.PollInterval);
         await WaitForFailuresAsync(2, CancellationToken.None);
         await releaser.StopAsync(CancellationToken.None);
 
@@ -194,6 +193,8 @@ public class OutboxClaimReleaserTests : BaseTests
                 .Count(r => r.Id.Id == EventIds.OutboxDepartureWatchFailed) < count
         )
         {
+            // The delay that follows a failure may not be waiting yet, so time advances until it is.
+            Time.Advance(Options.PollInterval);
             await Task.Delay(TimeSpan.FromMilliseconds(10), timeout.Token);
         }
     }

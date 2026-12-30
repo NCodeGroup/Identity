@@ -2204,7 +2204,7 @@
       "signatures": [
         "public sealed class DispatchDrainOptions"
       ],
-      "summary": "Configures how each replica drains the durable outbox of dispatched jobs: whether it drains at all, how long a claim on a job lasts, how often it polls for due jobs and how many claimed jobs it runs at once.",
+      "summary": "Configures how each replica drains the durable outbox of dispatched jobs: whether it drains at all, how long a claim on a job lasts, how often it polls for due jobs, how many claimed jobs it runs at once and how many jobs of one tenant run at once across the cell.",
       "page": "/packages/infrastructure-ports/",
       "package": "NCode.Identity.Dispatch"
     },
@@ -2337,6 +2337,54 @@
         "public sealed record DispatchOptions"
       ],
       "summary": "Describes how a job should be scheduled and retried when it is handed to the `IJobDispatcher`. The values are advisory hints the active dispatcher adapter honors as closely as its backend allows (the in-process adapter applies them directly; a broker or scheduler adapter maps them onto its native retry and delay primitives).",
+      "page": "/packages/infrastructure-ports/",
+      "package": "NCode.Identity.Dispatch.Abstractions"
+    },
+    {
+      "id": "ncode-identity-dispatch-dispatchpermitrequest",
+      "group": "ncode-identity-dispatch-abstractions",
+      "type": "DispatchPermitRequest",
+      "member": null,
+      "signatures": [
+        "public sealed record DispatchPermitRequest"
+      ],
+      "summary": "Represents a drainer's request for a permit to deliver one job, which bounds how many jobs that share a resource run at once across every node of the cell.",
+      "page": "/packages/infrastructure-ports/",
+      "package": "NCode.Identity.Dispatch.Abstractions"
+    },
+    {
+      "id": "ncode-identity-dispatch-dispatchpermitscopes",
+      "group": "ncode-identity-dispatch-abstractions",
+      "type": "DispatchPermitScopes",
+      "member": null,
+      "signatures": [
+        "public static class DispatchPermitScopes"
+      ],
+      "summary": "Provides the names of the scopes that bound the concurrent deliveries of dispatch jobs, the known values of `Scope`.",
+      "page": "/packages/infrastructure-ports/",
+      "package": "NCode.Identity.Dispatch.Abstractions"
+    },
+    {
+      "id": "ncode-identity-dispatch-dispatchwake",
+      "group": "ncode-identity-dispatch-abstractions",
+      "type": "DispatchWake",
+      "member": null,
+      "signatures": [
+        "public readonly record struct DispatchWake"
+      ],
+      "summary": "Represents one signal that jobs may be due, which a drainer takes as a reason to look for them before its poll interval has passed.",
+      "page": "/packages/infrastructure-ports/",
+      "package": "NCode.Identity.Dispatch.Abstractions"
+    },
+    {
+      "id": "ncode-identity-dispatch-idispatchcoordinator",
+      "group": "ncode-identity-dispatch-abstractions",
+      "type": "IDispatchCoordinator",
+      "member": null,
+      "signatures": [
+        "public interface IDispatchCoordinator"
+      ],
+      "summary": "Provides what a drainer takes from the nodes of its cell to be fast, fair and prompt: a wake when jobs are committed, the departure of a node that held claims, and permits that bound concurrent deliveries. The coordinator holds no job, and the claims in the store decide which node runs a job, so a coordinator that is unavailable costs only speed and fairness.",
       "page": "/packages/infrastructure-ports/",
       "package": "NCode.Identity.Dispatch.Abstractions"
     },

@@ -243,18 +243,6 @@
       "title": "NCode.Identity.Secrets.Abstractions"
     },
     {
-      "id": "ncode-identity-secrets-awskms",
-      "title": "NCode.Identity.Secrets.AwsKms"
-    },
-    {
-      "id": "ncode-identity-secrets-azurekeyvault",
-      "title": "NCode.Identity.Secrets.AzureKeyVault"
-    },
-    {
-      "id": "ncode-identity-secrets-googlecloudkms",
-      "title": "NCode.Identity.Secrets.GoogleCloudKms"
-    },
-    {
       "id": "ncode-identity-secrets-persistence",
       "title": "NCode.Identity.Secrets.Persistence"
     },
@@ -16449,42 +16437,6 @@
       "package": "NCode.Identity.Secrets.Abstractions"
     },
     {
-      "id": "ncode-identity-secrets-keywrapping-ireferencedkeywrapper",
-      "group": "ncode-identity-secrets-abstractions",
-      "type": "IReferencedKeyWrapper",
-      "member": null,
-      "signatures": [
-        "public interface IReferencedKeyWrapper"
-      ],
-      "summary": "Provides the ability of a key wrapper to wrap a key under a key encryption key that the caller names at run time, in addition to the key encryption key that the wrapper is configured with, and to reach that key through an identity that the holder of the key grants. Unwrapping through the identity of the deployment needs nothing more than `UnwrapAsync`, because `KeyId` identifies the exact key. Unwrapping a key that is reached through an identity that the holder grants takes that identity, through `UnwrapAsync`.",
-      "page": "/packages/secrets/",
-      "package": "NCode.Identity.Secrets.Abstractions"
-    },
-    {
-      "id": "ncode-identity-secrets-keywrapping-keyaccess",
-      "group": "ncode-identity-secrets-abstractions",
-      "type": "KeyAccess",
-      "member": null,
-      "signatures": [
-        "public sealed record KeyAccess"
-      ],
-      "summary": "Describes the identity that a referenced key wrapper takes on to reach a key, and the value that binds the access to the owner the server acts for.",
-      "page": "/packages/secrets/",
-      "package": "NCode.Identity.Secrets.Abstractions"
-    },
-    {
-      "id": "ncode-identity-secrets-keywrapping-keyaccessclientcache-1",
-      "group": "ncode-identity-secrets-abstractions",
-      "type": "KeyAccessClientCache<TClient>",
-      "member": null,
-      "signatures": [
-        "public sealed class KeyAccessClientCache<TClient>"
-      ],
-      "summary": "Caches the clients that a referenced key wrapper builds to reach a key through an access identity, and runs each operation with such a client.",
-      "page": "/packages/secrets/",
-      "package": "NCode.Identity.Secrets.Abstractions"
-    },
-    {
       "id": "ncode-identity-secrets-keywrapping-keywrappernames",
       "group": "ncode-identity-secrets-abstractions",
       "type": "KeyWrapperNames",
@@ -16492,19 +16444,7 @@
       "signatures": [
         "public static class KeyWrapperNames"
       ],
-      "summary": "Contains the names of the key wrappers that the library ships, as reported by `Name`. The name is an open string, so these are not necessarily all of the key wrappers that exist. A secret protection configuration selects its root key wrapper by one of these names.",
-      "page": "/packages/secrets/",
-      "package": "NCode.Identity.Secrets.Abstractions"
-    },
-    {
-      "id": "ncode-identity-secrets-keywrapping-referencedkey",
-      "group": "ncode-identity-secrets-abstractions",
-      "type": "ReferencedKey",
-      "member": null,
-      "signatures": [
-        "public sealed record ReferencedKey"
-      ],
-      "summary": "Names a key encryption key that the caller references, together with the identity that reaches it.",
+      "summary": "Contains the names of the key wrappers that hold their own key and that the library ships, as reported by `Name`. The name is an open string: a key management service's wrapper is named by its NCode.Secrets name, such as `aws-kms`, and a secret protection configuration selects its root key wrapper by any registered name.",
       "page": "/packages/secrets/",
       "package": "NCode.Identity.Secrets.Abstractions"
     },
@@ -16615,78 +16555,6 @@
       "summary": "Contains the names of the `ISecretVerifierScheme` instances the family registers. A stored verifier names its scheme first, as `$<scheme>$…`, so a verifier made with any registered scheme keeps verifying when the scheme chosen for new secrets changes; a package registers a scheme of its own under another name.",
       "page": "/packages/secrets/",
       "package": "NCode.Identity.Secrets.Abstractions"
-    },
-    {
-      "id": "ncode-identity-secrets-awskms-defaultregistration",
-      "group": "ncode-identity-secrets-awskms",
-      "type": "DefaultRegistration",
-      "member": null,
-      "signatures": [
-        "public static class DefaultRegistration"
-      ],
-      "summary": "Provides opt-in extension methods that register the AWS Key Management Service key wrapper on the secret-persistence-library builder.",
-      "page": "/packages/secrets/",
-      "package": "NCode.Identity.Secrets.AwsKms"
-    },
-    {
-      "id": "ncode-identity-secrets-awskms-options-awskmskeywrapperoptions",
-      "group": "ncode-identity-secrets-awskms",
-      "type": "AwsKmsKeyWrapperOptions",
-      "member": null,
-      "signatures": [
-        "public sealed class AwsKmsKeyWrapperOptions"
-      ],
-      "summary": "Contains the options for the AWS Key Management Service key wrapper, bound from the `DefaultSectionName` configuration section.",
-      "page": "/packages/secrets/",
-      "package": "NCode.Identity.Secrets.AwsKms"
-    },
-    {
-      "id": "ncode-identity-secrets-azurekeyvault-defaultregistration",
-      "group": "ncode-identity-secrets-azurekeyvault",
-      "type": "DefaultRegistration",
-      "member": null,
-      "signatures": [
-        "public static class DefaultRegistration"
-      ],
-      "summary": "Provides opt-in extension methods that register the Azure Key Vault key wrapper on the secret-persistence-library builder.",
-      "page": "/packages/secrets/",
-      "package": "NCode.Identity.Secrets.AzureKeyVault"
-    },
-    {
-      "id": "ncode-identity-secrets-azurekeyvault-options-azurekeyvaultkeywrapperoptions",
-      "group": "ncode-identity-secrets-azurekeyvault",
-      "type": "AzureKeyVaultKeyWrapperOptions",
-      "member": null,
-      "signatures": [
-        "public sealed class AzureKeyVaultKeyWrapperOptions"
-      ],
-      "summary": "Contains the options for the Azure Key Vault key wrapper, bound from the `DefaultSectionName` configuration section.",
-      "page": "/packages/secrets/",
-      "package": "NCode.Identity.Secrets.AzureKeyVault"
-    },
-    {
-      "id": "ncode-identity-secrets-googlecloudkms-defaultregistration",
-      "group": "ncode-identity-secrets-googlecloudkms",
-      "type": "DefaultRegistration",
-      "member": null,
-      "signatures": [
-        "public static class DefaultRegistration"
-      ],
-      "summary": "Provides opt-in extension methods that register the Google Cloud Key Management Service key wrapper on the secret-persistence-library builder.",
-      "page": "/packages/secrets/",
-      "package": "NCode.Identity.Secrets.GoogleCloudKms"
-    },
-    {
-      "id": "ncode-identity-secrets-googlecloudkms-options-googlecloudkmskeywrapperoptions",
-      "group": "ncode-identity-secrets-googlecloudkms",
-      "type": "GoogleCloudKmsKeyWrapperOptions",
-      "member": null,
-      "signatures": [
-        "public sealed class GoogleCloudKmsKeyWrapperOptions"
-      ],
-      "summary": "Contains the options for the Google Cloud Key Management Service key wrapper, bound from the `DefaultSectionName` configuration section.",
-      "page": "/packages/secrets/",
-      "package": "NCode.Identity.Secrets.GoogleCloudKms"
     },
     {
       "id": "ncode-identity-secrets-persistence-defaultregistration",
@@ -17752,7 +17620,7 @@
       "signatures": [
         "public static class DefaultRegistration"
       ],
-      "summary": "Provides the extension method that registers NCode.Secrets' remote key providers on a host's secrets library.",
+      "summary": "Provides the extension methods that register NCode.Secrets' remote key providers and key wrappers on a host's secrets library. They are the one place in NCode.Identity that names the key management services.",
       "page": "/packages/secrets/",
       "package": "NCode.Identity.Secrets.RemoteKeys"
     },

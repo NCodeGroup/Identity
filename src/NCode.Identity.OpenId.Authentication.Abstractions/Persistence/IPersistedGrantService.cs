@@ -3,6 +3,7 @@
 
 using JetBrains.Annotations;
 using NCode.Buffers;
+using NCode.Identity.Dispatch;
 using NCode.Identity.OpenId.Contexts;
 using NCode.Identity.OpenId.Persistence.Stores;
 
@@ -130,6 +131,39 @@ public interface IPersistedGrantService
         OpenIdContext openIdContext,
         PersistedGrantId grantId,
         DateTimeOffset revokedWhen,
+        CancellationToken cancellationToken
+    );
+
+    /// <summary>
+    /// Revokes a session grant as <c>RevokeSessionOnceAsync</c> does, and dispatches the jobs the factory creates for
+    /// the session grant as this attempt revokes it, in the unit of work of each attempt before its save, so they
+    /// commit with the revocation or not at all.
+    /// </summary>
+    /// <remarks>
+    /// A session grant whose payload cannot be read is still revoked, the factory is not called, and the result is
+    /// <c>null</c>. The factory may run more than once, so it decides from its argument only.
+    /// </remarks>
+    /// <param name="openIdContext">The <see cref="OpenIdContext"/> instance associated with the current
+    /// request.</param>
+    /// <param name="grantId">Contains the identifiers of the persisted session grant.</param>
+    /// <param name="revokedWhen">The <see cref="DateTimeOffset"/> to set the revoked time to.</param>
+    /// <param name="createJobsAsync">The function that receives the session grant as this attempt revokes it and
+    /// returns the jobs that follow the revocation.</param>
+    /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
+    /// <typeparam name="TPayload">The type of the payload for the session grant.</typeparam>
+    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing the session grant as
+    /// this call revoked it, or <c>null</c> when the grant does not exist, belongs to another tenant, is already
+    /// revoked or has a payload that cannot be read.</returns>
+    // See ADR-1558.
+    ValueTask<PersistedGrant<TPayload>?> RevokeSessionOnceAsync<TPayload>(
+        OpenIdContext openIdContext,
+        PersistedGrantId grantId,
+        DateTimeOffset revokedWhen,
+        Func<
+            PersistedGrant<TPayload>,
+            CancellationToken,
+            ValueTask<IReadOnlyList<IDispatchJob>>
+        > createJobsAsync,
         CancellationToken cancellationToken
     );
 
@@ -262,6 +296,28 @@ public interface IPersistedGrantService
     );
 
     /// <summary>
+    /// Revokes every active grant that the filter selects as <c>RevokeWhereAsync</c> does, and dispatches the jobs in
+    /// the unit of work of each attempt before its save, so they commit with the revocation or not at all.
+    /// </summary>
+    /// <param name="openIdContext">The <see cref="OpenIdContext"/> instance associated with the current
+    /// request.</param>
+    /// <param name="filter">The <see cref="GrantFilter"/> that selects the grants to revoke.</param>
+    /// <param name="revokedWhen">The <see cref="DateTimeOffset"/> to set the revoked time to.</param>
+    /// <param name="jobs">The jobs that follow the revocation.</param>
+    /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
+    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing the number of grants
+    /// that were revoked.</returns>
+    /// <exception cref="ArgumentException">The filter sets no criterion.</exception>
+    // See ADR-1558.
+    ValueTask<long> RevokeWhereAsync(
+        OpenIdContext openIdContext,
+        GrantFilter filter,
+        DateTimeOffset revokedWhen,
+        IReadOnlyList<IDispatchJob> jobs,
+        CancellationToken cancellationToken
+    );
+
+    /// <summary>
     /// Updates the expiration of a grant if it is still active.
     /// </summary>
     /// <param name="openIdContext">The <see cref="OpenIdContext"/> instance associated with the current
@@ -300,6 +356,62 @@ public interface IPersistedGrantService
         OpenIdContext openIdContext,
         PersistedGrantId grantId,
         Func<PersistedGrant<TPayload>, PersistedGrantUpdate<TPayload>?> update,
+        CancellationToken cancellationToken
+    );
+
+    /// <summary>
+    /// Changes the payload of a grant that is active or expired, but not revoked, as <c>UpdatePayloadAsync</c> does,
+    /// for a change that must land after the grant's lifetime has passed, such as the one-time redemption of an
+    /// approved request whose delivery runs late.
+    /// </summary>
+    /// <remarks>
+    /// The function may run more than once, so it decides from its argument only. The grant it receives has the status
+    /// <see cref="PersistedGrantStatus.Active"/> or <see cref="PersistedGrantStatus.Expired"/>.
+    /// </remarks>
+    /// <param name="openIdContext">The <see cref="OpenIdContext"/> instance associated with the current
+    /// request.</param>
+    /// <param name="grantId">Contains the identifiers of the persisted grant.</param>
+    /// <param name="update">The function that receives the grant as stored and returns the change to apply, or
+    /// <c>null</c> to leave the grant unchanged.</param>
+    /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
+    /// <typeparam name="TPayload">The type of the payload for the persisted grant.</typeparam>
+    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing <c>true</c> if this
+    /// call changed the grant. The result is <c>false</c> when the grant does not exist or is revoked, in which case
+    /// the function is not called, and when the function returns <c>null</c>.</returns>
+    ValueTask<bool> UpdatePayloadIncludingExpiredAsync<TPayload>(
+        OpenIdContext openIdContext,
+        PersistedGrantId grantId,
+        Func<PersistedGrant<TPayload>, PersistedGrantUpdate<TPayload>?> update,
+        CancellationToken cancellationToken
+    );
+
+    /// <summary>
+    /// Changes the payload, and optionally the expiration, of a grant that is still active as <c>UpdatePayloadAsync</c>
+    /// does, with a function that is asynchronous, and dispatches the jobs of the change in the unit of work of the
+    /// attempt that writes it, before its save, so they commit with the change or not at all.
+    /// </summary>
+    /// <remarks>
+    /// The function may run more than once, so it decides from its argument only.
+    /// </remarks>
+    /// <param name="openIdContext">The <see cref="OpenIdContext"/> instance associated with the current
+    /// request.</param>
+    /// <param name="grantId">Contains the identifiers of the persisted grant.</param>
+    /// <param name="update">The function that receives the grant as stored and returns the change to apply, or
+    /// <c>null</c> to leave the grant unchanged.</param>
+    /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
+    /// <typeparam name="TPayload">The type of the payload for the persisted grant.</typeparam>
+    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing <c>true</c> if this
+    /// call changed the grant. The result is <c>false</c> when the grant does not exist or is not active, in which case
+    /// the function is not called, and when the function returns <c>null</c>.</returns>
+    // See ADR-1558.
+    ValueTask<bool> UpdatePayloadAsync<TPayload>(
+        OpenIdContext openIdContext,
+        PersistedGrantId grantId,
+        Func<
+            PersistedGrant<TPayload>,
+            CancellationToken,
+            ValueTask<PersistedGrantUpdate<TPayload>?>
+        > update,
         CancellationToken cancellationToken
     );
 }

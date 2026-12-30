@@ -105,9 +105,10 @@ mapped onto the root after the groups.
   `ICommandResponseHandler`. A capability seam that a deployment supplies, such as resolving a subject, issuing a grant
   or delivering a notification, ships a default that reports unsupported (such as `AuthenticateSubjectDisposition`,
   whose default returns an error the endpoint renders), and a capability package replaces it with `TryAddSingleton`.
-- **Transports are services.** A side-effecting transport (`IBackChannelLogoutNotifier`, `ICibaNotificationService`) is
-  an injectable service called from a handler, so the decision stays in the pipeline and the delivery in a replaceable
-  service ([ADR-1001](1001-behavior-is-a-service-a-strategy-collection-or-a-mediator-seam-chosen-by-one-ladder.md)).
+- **Transports are services.** A side-effecting transport (`ICibaNotificationService`) and the builder of a delivery job
+  (`IBackChannelLogoutNotifier`) are injectable services called from a handler or the session service, so the decision
+  stays in the pipeline and the delivery in a replaceable service
+  ([ADR-1001](1001-behavior-is-a-service-a-strategy-collection-or-a-mediator-seam-chosen-by-one-ladder.md)).
 
 The exemplars are the token, end-session, CIBA backchannel
 ([ADR-1085](1085-ciba-is-a-pending-request-in-the-grant-store-delivered-by-poll-ping-or-push.md)) and

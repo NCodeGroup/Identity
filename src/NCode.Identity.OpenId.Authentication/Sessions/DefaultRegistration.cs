@@ -43,10 +43,6 @@ internal static class DefaultRegistration
             >();
             serviceCollection.TryAddEnumerableSingleton<
                 ICommandHandler<OnSessionTerminatedCommand>,
-                DefaultBackChannelLogoutOnSessionTerminatedHandler
-            >();
-            serviceCollection.TryAddEnumerableSingleton<
-                ICommandHandler<OnSessionTerminatedCommand>,
                 DefaultAuditSessionTerminatedHandler
             >();
 

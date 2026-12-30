@@ -33,6 +33,7 @@ datacenter.**
 | Why Ohio? | AWS's post-event summaries name no failure there and 11 in `us-east-1`, at the same rates | [Which AWS region](#which-aws-region) |
 | Is another vendor better? | Google Cloud costs about $40 a month less than AWS for three zones, but adds a second vendor to every cell; Hetzner is not recommended | [Other vendors](#other-vendors-compared-with-latency-set-aside) |
 | Should the platform run its own PostgreSQL? | No. Only OCI makes it significantly cheaper, and one cell's saving doesn't pay for the work | [Where it would pay](#where-running-postgresql-would-pay) |
+| What do replicas coordinate through? | Valkey, beside PostgreSQL. etcd isn't needed and Consul can't meet the product's needs; a small deployment can use PostgreSQL alone | [Coordination backend](#coordination-backend) |
 | When are savings plans bought? | After two months of steady usage on AWS, for one year; they cut an entry-size bill by about 11%, and the starter database needs a Reserved Instance | [Savings Plans](#savings-plans-and-reservations) |
 | What does a customer who needs guaranteed capacity get? | A dedicated cell, from ~$150–250 a month of infrastructure | [§12](#12-shared-and-dedicated-cells) |
 
@@ -53,6 +54,7 @@ datacenter.**
     - [Kubernetes compute, load balancer, bandwidth](#kubernetes-compute-load-balancer-bandwidth)
     - [PostgreSQL](#postgresql)
     - [Valkey](#valkey)
+    - [Coordination backend](#coordination-backend)
     - [Better Stack, evaluated and not chosen](#better-stack-evaluated-and-not-chosen)
     - [Other vendors compared, with latency set aside](#other-vendors-compared-with-latency-set-aside)
 - [6. Traefik, mTLS, and tenant PKI](#6-traefik-mtls-and-tenant-pki)
@@ -682,18 +684,114 @@ datacenter** as the cluster.
 | **Akamai managed**              | 4 GB dedicated **$59**             | 3-node **$176**                      | Not entry-level; Valkey is in limited availability (Akamai docs, 2026-10-14) — re-verify plans |
 
 **Valkey runs in the cluster**
-([ADR-1521](decisions/1521-the-hosted-platform-runs-production-on-akamai-lke-in-washington-dc-and-its-lab-on-oci-oke-basic-in-phoenix.md)).
-Valkey is the coordination provider that records DPoP nonces, the single-use DPoP-proof and client-assertion `jti`s, the
-counters of the rate and attempt limits, and the BFF's sessions
-([ADR-1554](decisions/1554-the-hosts-compose-ncode-coordination-through-one-package-that-binds-the-configured-provider-and-requires-each-needs-guarantees.md));
-losing it on restart only reopens a replay window bounded by the proof and assertion lifetimes. Enable AOF persistence
-if that window matters. A tenant, team or platform settings change reaches every replica at once as a notification of
-the coordination provider, not through Valkey
-([ADR-1205](decisions/1205-replicas-announce-changes-to-each-other-as-coordination-notifications-and-resync-when-they-may-have-missed-one.md)).
-Name it with `Coordination:Provider` set to `resp` and the `coordination` connection string (TLS and an access-control
-user in production); a replica that holds no coordination session reports not ready on the `coordination` health check,
-and its checks fail closed.
+([ADR-1521](decisions/1521-the-hosted-platform-runs-production-on-akamai-lke-in-washington-dc-and-its-lab-on-oci-oke-basic-in-phoenix.md))
+as the coordination provider, for the reasons [below](#coordination-backend). Name it with `Coordination:Provider` set
+to `resp` and the `coordination` connection string (TLS and an access-control user in production). On AWS it is
+ElastiCache for Valkey ([§11](#serverless-and-container-services)), so the platform operates no Valkey there.
 
+### Coordination backend
+
+The replicas of a deployment agree on short-lived state through
+[NCode.Coordination](https://github.com/NCodeGroup/Coordination), which runs on Valkey (`resp`), PostgreSQL, etcd or
+Consul
+([ADR-1554](decisions/1554-the-hosts-compose-ncode-coordination-through-one-package-that-binds-the-configured-provider-and-requires-each-needs-guarantees.md)).
+
+**Recommendation: PostgreSQL for durable data, Valkey for coordination, and nothing else.** etcd would work but solves
+no problem the product has. Consul can't run it. A small deployment can drop Valkey and coordinate through PostgreSQL.
+
+| Provider | Meets every need of NCode.Identity | Loses acknowledged writes in a failover | Verdict |
+|---|---|---|---|
+| **Valkey** (`resp`) | ✓ | Can | **Recommended** for more than one replica |
+| **PostgreSQL** (`postgresql`) | ✓ | Can, unless replication is synchronous | **Recommended for small deployments**, which then run one server fewer |
+| **etcd** | ✓, but `AddIdentityCoordination` has no setting for it; the host registers it | No, with three or more members | Not needed |
+| **Consul** | ✗ | No, with three or more servers | Refused at start |
+
+**What the product requires.** `IdentityCoordinationNeeds` lists 19 needs. None asks for more than
+`linearizable-until-failover`, the level that Valkey and PostgreSQL both
+[declare](https://github.com/NCodeGroup/Coordination/blob/v0.36.0/docs/architecture/guarantees.md). etcd's stronger
+`linearizable-across-failover` would go unused.
+
+**Why Consul is out.** It has no transactions, which a BFF session's writes need, and it measures most expiries on the
+caller's clock where the needs require the server's
+([Consul provider](https://github.com/NCodeGroup/Coordination/blob/v0.36.0/src/NCode.Coordination.Consul/README.md)). A
+host bound to it fails to start.
+
+#### Why Valkey rather than PostgreSQL
+
+- **Coordination is the write-heavy part of a request.** A token request from a confidential client writes its
+  rate-limit counters in up to three batches, and records a client assertion and a DPoP proof when it carries them: up
+  to five writes. At the launch cluster's comfortable 50–150 requests a second ([§3](#capacity-of-the-launch-cluster))
+  that is up to about 750 write transactions a second _(measure)_, on a database with 1 vCPU, 1 GB and about 25
+  connections.
+- **A flood must not reach the system of record.** The rate limiter counts every request, including the ones it refuses.
+  On PostgreSQL, an attack on the limiter becomes write load on the database it protects.
+- **One tenant's writes queue on PostgreSQL.** Its record changes in one keyspace run one after another, and a tenant or
+  a BFF is one keyspace.
+
+NCode.Coordination's benchmarks show the scale. Each provider ran on a different machine, and PostgreSQL and etcd kept
+their data in memory, so compare only orders of magnitude; real disks slow those two further:
+
+| Operations a second, 32 callers | [Valkey](https://github.com/NCodeGroup/Coordination/blob/v0.36.0/docs/benchmarks/resp.md) | [PostgreSQL 19](https://github.com/NCodeGroup/Coordination/blob/v0.36.0/docs/benchmarks/postgresql.md) | [etcd 3.7](https://github.com/NCodeGroup/Coordination/blob/v0.36.0/docs/benchmarks/etcd.md), one member |
+|---|---|---|---|
+| Replay check (occurrence) | 56,600 | 12,600 | 19,300 |
+| Rate-limit counter, one hot key | 50,800 | 8,400 | 4,500 from four hosts |
+| Record changes in one keyspace | 26,000 | 740 | 18,600 |
+| Lease taken and released | 13,700 | 510 | 6,700 |
+
+**What Valkey costs.** It is a second server the product can't run without: when it can't answer, replay checks fail
+closed and every replica reports not ready. So production runs a primary, a replica and three Sentinels, never a single
+node.
+
+#### Why not etcd as well
+
+What etcd adds is that a failover loses no acknowledged write. This is what losing the last writes costs on Valkey:
+
+| State | Effect of losing the last writes |
+|---|---|
+| DPoP proofs and client assertions already used | One could be accepted a second time until it expires, by someone who had captured it |
+| Rate-limit and attempt counters | An attacker gets a few more tries |
+| BFF sessions, sign-ins in progress, email codes | The user signs in or asks for a code again |
+| Leases and periodic claims | A pass could run twice, or a refresh token be presented twice, which ends that sign-in |
+| Change notifications | None: every subscriber resyncs |
+
+Accounts, grants, consents and keys are in PostgreSQL and lose nothing. Against those small losses, etcd asks for:
+
+- **A third server that can take the product down,** beside PostgreSQL and Valkey. Replacing Valkey with it avoids that,
+  but makes the hottest counters slower, by the benchmarks above.
+- **Three voting members on fast disks,** with compaction, quotas, certificates, backups and upgrades to run. AWS and
+  Akamai sell no managed etcd _(verify)_, so the platform would operate it, which it avoids even for PostgreSQL
+  ([the rule](#other-vendors-compared-with-latency-set-aside)).
+- **It can't borrow the cluster's own etcd.** A managed Kubernetes service doesn't expose it, and sharing it would put
+  the control plane at risk.
+
+**Look again at etcd when** a need appears that must hold across a failover, such as one leader that performs an action
+outside the platform that can't be repeated or undone. On AWS, node-based ElastiCache for Valkey with
+[synchronous durability](https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/durability.html) comes first: it is
+designed to lose no data in a failure, and is managed.
+
+**Other stores** such as ZooKeeper, NATS or DynamoDB have no NCode.Coordination provider, and no need calls for one.
+Garnet works through `resp` but has no failover of its own.
+
+#### Which to run where
+
+| Deployment | Coordination provider |
+|---|---|
+| One replica, development, tests | `in-process` |
+| A small self-hosted deployment of several replicas, up to roughly 20 token requests a second _(measure)_ | `postgresql`, so PostgreSQL is its only server |
+| The hosted platform and its lab, on Akamai and OCI | `resp`: Valkey with a replica and Sentinels |
+| A cell on AWS | `resp`: ElastiCache for Valkey, managed |
+
+**One provider serves every need.** NCode.Coordination can split them, such as BFF sessions on PostgreSQL and counters
+on Valkey, but the hosts bind one, and only the management console keeps BFF sessions on the platform. Consider a split
+when end users' own BFF sessions must outlive a Valkey failover.
+
+**Still to prove, before production depends on it:**
+
+1. **A Sentinel failover.** NCode.Coordination's tests promote a Valkey replica
+   [without Sentinel](https://github.com/NCodeGroup/Coordination/blob/v0.36.0/src/NCode.Coordination.Resp/README.md),
+   where a client can take up to 60 seconds to notice. The lab should fail over the Sentinel setup under load.
+2. **ElastiCache Serverless.** The provider needs Lua scripts, sharded pub/sub and `INFO` from inside a script. AWS
+   documents the commands as supported, but no test has run the provider there.
 ### Better Stack, evaluated and not chosen
 
 Better Stack, known for its observability products, also sells servers, managed Kubernetes, managed databases and load

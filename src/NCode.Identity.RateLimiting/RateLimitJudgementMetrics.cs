@@ -15,12 +15,28 @@ namespace NCode.Identity.RateLimiting;
 // See ADR-1197 and ADR-1246.
 internal sealed class RateLimitJudgementMetrics(IMeterFactory meterFactory)
 {
-    internal const string RequestsName = "ncode.identity.rate_limiting.requests";
+    /// <summary>
+    /// The name of the counter of judged requests, which counts one measurement for each limit a request is judged
+    /// against.
+    /// </summary>
+    private const string RequestsName = "ncode.identity.rate_limiting.requests";
 
-    internal const string PartitionAttribute = "ncode.identity.rate_limiting.partition";
+    /// <summary>
+    /// The name of the attribute that holds a measurement's partition: the name of the registered rate-limit descriptor
+    /// the request was judged against, one of the bounded set the registered descriptors name.
+    /// </summary>
+    private const string PartitionAttribute = "ncode.identity.rate_limiting.partition";
 
-    internal const string ResultAttribute = "ncode.identity.rate_limiting.result";
+    /// <summary>
+    /// The name of the attribute that holds a measurement's result, one of the values <see cref="RateLimitResults"/>
+    /// names: <c>admitted</c>, <c>overage</c>, <c>rejected</c> or <c>store_unavailable</c>.
+    /// </summary>
+    private const string ResultAttribute = "ncode.identity.rate_limiting.result";
 
+    /// <summary>
+    /// Gets the counter of judged requests on the <see cref="RateLimitingMetrics.MeterName"/> meter, by partition,
+    /// result and the attributes the request's scope adds.
+    /// </summary>
     private Counter<long> Requests { get; } =
         meterFactory
             .Create(RateLimitingMetrics.MeterName)

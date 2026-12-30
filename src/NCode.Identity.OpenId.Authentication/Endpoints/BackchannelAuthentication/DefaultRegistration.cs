@@ -72,11 +72,11 @@ internal static class DefaultRegistration
             >();
             serviceCollection.TryAddSingleton<ICibaRequestService, DefaultCibaRequestService>();
 
-            // Client ping/push delivery runs as a durable, retryable dispatch job; the handler performs the HTTP POST.
-            serviceCollection.TryAddEnumerableScoped<
-                IDispatchJobHandler<CibaDeliveryJob>,
-                CibaDeliveryJobHandler
-            >();
+            // Client ping/push delivery runs as a retryable dispatch job of its own kind; the handler performs the HTTP
+            // POST.
+            serviceCollection.AddDispatchJobHandler<CibaDeliveryJob, CibaDeliveryJobHandler>(
+                "ciba-delivery"
+            );
         }
     }
 }

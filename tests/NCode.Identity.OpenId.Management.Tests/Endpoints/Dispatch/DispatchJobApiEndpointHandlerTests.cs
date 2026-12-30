@@ -116,8 +116,11 @@ public sealed class DispatchJobApiEndpointHandlerTests : IDisposable
             .Setup(x => x.CreateAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync(MockStoreManager.Object)
             .Verifiable();
-        MockStoreManager.Setup(x => x.GetStore<IDispatchJobStore>()).Returns(MockJobStore.Object);
-        MockStoreManager.Setup(x => x.DisposeAsync()).Returns(ValueTask.CompletedTask);
+        MockStoreManager
+            .Setup(x => x.GetStore<IDispatchJobStore>())
+            .Returns(MockJobStore.Object)
+            .Verifiable();
+        MockStoreManager.Setup(x => x.DisposeAsync()).Returns(ValueTask.CompletedTask).Verifiable();
     }
 
     private static string Identify(Guid jobId) =>
@@ -252,6 +255,10 @@ public sealed class DispatchJobApiEndpointHandlerTests : IDisposable
 
         var problem = Assert.IsType<ProblemHttpResult>(result);
         Assert.Equal(StatusCodes.Status403Forbidden, problem.StatusCode);
+        Assert.Equal(
+            "The caller is not authorized for this operation.",
+            problem.ProblemDetails.Detail
+        );
     }
 
     [Fact]
@@ -268,6 +275,7 @@ public sealed class DispatchJobApiEndpointHandlerTests : IDisposable
 
         var problem = Assert.IsType<ProblemHttpResult>(result);
         Assert.Equal(StatusCodes.Status401Unauthorized, problem.StatusCode);
+        Assert.Equal("Authentication is required.", problem.ProblemDetails.Detail);
     }
 
     #endregion
@@ -318,6 +326,7 @@ public sealed class DispatchJobApiEndpointHandlerTests : IDisposable
 
         var problem = Assert.IsType<ProblemHttpResult>(result);
         Assert.Equal(StatusCodes.Status404NotFound, problem.StatusCode);
+        Assert.Equal("The resource does not exist.", problem.ProblemDetails.Detail);
     }
 
     [Fact]
@@ -333,6 +342,7 @@ public sealed class DispatchJobApiEndpointHandlerTests : IDisposable
 
         var problem = Assert.IsType<ProblemHttpResult>(result);
         Assert.Equal(StatusCodes.Status404NotFound, problem.StatusCode);
+        Assert.Equal("The resource does not exist.", problem.ProblemDetails.Detail);
     }
 
     [Theory]
@@ -352,6 +362,10 @@ public sealed class DispatchJobApiEndpointHandlerTests : IDisposable
 
         var problem = Assert.IsType<ProblemHttpResult>(result);
         Assert.Equal(StatusCodes.Status403Forbidden, problem.StatusCode);
+        Assert.Equal(
+            "The caller is not authorized for this operation.",
+            problem.ProblemDetails.Detail
+        );
     }
 
     #endregion
@@ -402,6 +416,7 @@ public sealed class DispatchJobApiEndpointHandlerTests : IDisposable
 
         var problem = Assert.IsType<ProblemHttpResult>(result);
         Assert.Equal(StatusCodes.Status404NotFound, problem.StatusCode);
+        Assert.Equal("The resource does not exist.", problem.ProblemDetails.Detail);
     }
 
     [Fact]
@@ -417,6 +432,10 @@ public sealed class DispatchJobApiEndpointHandlerTests : IDisposable
 
         var problem = Assert.IsType<ProblemHttpResult>(result);
         Assert.Equal(StatusCodes.Status403Forbidden, problem.StatusCode);
+        Assert.Equal(
+            "The caller is not authorized for this operation.",
+            problem.ProblemDetails.Detail
+        );
     }
 
     #endregion

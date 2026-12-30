@@ -122,9 +122,10 @@ dispatcher, and PostgreSQL is its reference store.
    the attempt as a handler's failure does. A person lists the parked rows without their payloads, and retries or
    discards one, through the management API, authorized at the cell's node before it reads
    ([ADR-1424](1424-a-management-route-authorizes-at-the-node-it-names-before-it-reads-through-replaceable-validators.md)):
-   retrying returns the row to pending, due at once, with its attempts reset, and discarding deletes the row and its
-   payload. A row's identifier in the API is an opaque, authenticated handle that only the cell that listed it reads,
-   never the row's surrogate key.
+   retrying returns the row to pending, due at once, with its attempts reset, and tells the drainers, and discarding
+   deletes the row and its payload. Each is one statement conditional on the row being parked, so a drainer never races
+   it, and the route answers `404` from the statement's outcome. A row's identifier in the API is an opaque,
+   authenticated handle that only the cell that listed it reads, never the row's surrogate key.
 10. **A delivered row keeps no payload.** Completion erases the envelope with the state change, and a periodic pass,
     which one replica runs per interval through `PeriodicPassClaims`, deletes delivered rows older than
     `DeliveredRetention` in bounded batches.

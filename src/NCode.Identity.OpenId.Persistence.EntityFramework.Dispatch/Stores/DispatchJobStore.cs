@@ -6,6 +6,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 using NCode.Identity.Dispatch;
 using NCode.Identity.OpenId.Persistence.EntityFramework.Dispatch.Entities;
+using NCode.Identity.Persistence;
 using NCode.Identity.Persistence.Stores;
 
 namespace NCode.Identity.OpenId.Persistence.EntityFramework.Dispatch.Stores;
@@ -22,6 +23,8 @@ namespace NCode.Identity.OpenId.Persistence.EntityFramework.Dispatch.Stores;
 internal sealed class DispatchJobStore(
     IStoreProvider storeProvider,
     IPageCursorProtector cursorProtector,
+    IEnumerable<IDispatchCoordinator> coordinators,
+    TimeProvider timeProvider,
     OpenIdDbContext dbContext
 ) : IDispatchJobStore
 {
@@ -112,6 +115,17 @@ internal sealed class DispatchJobStore(
     /// Gets the protector of the continuation cursors of the parked job pages.
     /// </summary>
     private IPageCursorProtector CursorProtector { get; } = cursorProtector;
+
+    /// <summary>
+    /// Gets the coordinator that tells the drainers that a job is due, or <see langword="null"/> when none is
+    /// registered.
+    /// </summary>
+    private IDispatchCoordinator? Coordinator { get; } = coordinators.LastOrDefault();
+
+    /// <summary>
+    /// Gets the clock that bounds the publication of a wake.
+    /// </summary>
+    private TimeProvider TimeProvider { get; } = timeProvider;
 
     /// <summary>
     /// Gets the context whose model holds the <c>DispatchJobs</c> table.
@@ -345,6 +359,10 @@ internal sealed class DispatchJobStore(
                 };
             }
 
+            // Parking sets the completion time of the row, so a parked row always has one.
+            var parkedWhen =
+                row.CompletedWhen
+                ?? throw new InvalidOperationException("A parked job has no parking time.");
             var job = new ParkedDispatchJob
             {
                 Id = row.Id,
@@ -353,7 +371,7 @@ internal sealed class DispatchJobStore(
                 Attempts = row.Attempts,
                 LastFailure = failure,
                 CreatedWhen = row.CreatedWhen,
-                ParkedWhen = row.CompletedWhen ?? row.CreatedWhen,
+                ParkedWhen = parkedWhen,
             };
             items.Add(job);
         }
@@ -376,8 +394,30 @@ internal sealed class DispatchJobStore(
             """,
             cancellationToken
         );
-        return rows == 1;
+        if (rows != 1)
+        {
+            return false;
+        }
+
+        // The drainers are told that a job is due, which a lost wake delays by one poll interval.
+        if (Coordinator is { } coordinator)
+        {
+            await PostCommitWork.RunAsync(TimeProvider, PublishAsync, coordinator);
+        }
+
+        return true;
     }
+
+    /// <summary>
+    /// Publishes the wake that follows the return of a parked job to pending.
+    /// </summary>
+    /// <param name="coordinator">The coordinator that tells the drainers.</param>
+    /// <param name="cancellationToken">The token that bounds the publication.</param>
+    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation.</returns>
+    private static ValueTask PublishAsync(
+        IDispatchCoordinator coordinator,
+        CancellationToken cancellationToken
+    ) => coordinator.PublishWakeAsync(cancellationToken);
 
     /// <inheritdoc />
     public async ValueTask<bool> DiscardParkedAsync(Guid jobId, CancellationToken cancellationToken)

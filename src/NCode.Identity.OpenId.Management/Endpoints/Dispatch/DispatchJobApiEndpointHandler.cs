@@ -40,11 +40,24 @@ internal class DispatchJobApiEndpointHandler(
     IOptions<CellOptions> cellOptions
 ) : BaseApiEndpointHandler, IEndpointProvider
 {
-    // The cursor collection that binds an identifier to the jobs, so it names no other resource.
+    /// <summary>
+    /// The cursor collection that binds a job's identifier to the jobs, so it names no other resource.
+    /// </summary>
     private const string IdentifierCollection = "DispatchJobId";
 
+    /// <summary>
+    /// Gets the factory of the store managers that read and change the cell's jobs.
+    /// </summary>
     private IStoreManagerFactory StoreManagerFactory { get; } = storeManagerFactory;
+
+    /// <summary>
+    /// Gets the protector that turns a job's surrogate key into the opaque identifier a caller sees, and back.
+    /// </summary>
     private IPageCursorProtector CursorProtector { get; } = cursorProtector;
+
+    /// <summary>
+    /// Gets the options of the cell whose node authorizes every route.
+    /// </summary>
     private CellOptions CellOptions { get; } = cellOptions.Value;
 
     /// <inheritdoc />
@@ -162,6 +175,19 @@ internal class DispatchJobApiEndpointHandler(
             cancellationToken
         );
 
+    /// <summary>
+    /// Authorizes the caller at the cell's node, and only then reads the identifier and changes the job it names. The
+    /// change is one conditional statement on the job's parked state, so a drainer never races it, and it answers
+    /// <c>404</c> when it changed nothing.
+    /// </summary>
+    /// <param name="httpContext">The <see cref="HttpContext"/> for the current request.</param>
+    /// <param name="requirement">The operation the caller must hold at the cell's node.</param>
+    /// <param name="jobId">The identifier that the list gave the job.</param>
+    /// <param name="changeAsync">The change to make, which returns <see langword="false"/> when no parked job has the
+    /// identifier.</param>
+    /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
+    /// <returns>The <c>204</c> result when the job changed, the <c>404</c> problem when no parked job has the
+    /// identifier, or the authorization failure.</returns>
     private async ValueTask<IResult> ChangeParkedJobAsync(
         HttpContext httpContext,
         IAuthorizationRequirement requirement,
@@ -190,6 +216,13 @@ internal class DispatchJobApiEndpointHandler(
         return changed ? TypedResults.NoContent() : ManagementProblems.ResourceNotFound();
     }
 
+    /// <summary>
+    /// Authorizes the caller to hold an operation at the cell's node.
+    /// </summary>
+    /// <param name="httpContext">The <see cref="HttpContext"/> for the current request.</param>
+    /// <param name="requirement">The operation the caller must hold.</param>
+    /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
+    /// <returns>The <c>401</c> or <c>403</c> result when the caller is not authorized; otherwise <c>null</c>.</returns>
     private ValueTask<IResult?> GetCellAuthorizationFailureAsync(
         HttpContext httpContext,
         IAuthorizationRequirement requirement,
@@ -200,6 +233,11 @@ internal class DispatchJobApiEndpointHandler(
         return GetAuthorizationFailureAsync(httpContext, cellNode, requirement, cancellationToken);
     }
 
+    /// <summary>
+    /// Maps a parked job to its resource, which carries no payload and names the job by its opaque identifier.
+    /// </summary>
+    /// <param name="job">The <see cref="ParkedDispatchJob"/> to map.</param>
+    /// <returns>The <see cref="DispatchJobResource"/>.</returns>
     private DispatchJobResource ToResource(ParkedDispatchJob job) =>
         new()
         {

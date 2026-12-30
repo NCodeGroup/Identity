@@ -133,8 +133,9 @@ public interface IDispatchJobStore : IStore
     );
 
     /// <summary>
-    /// Returns a parked job to pending, due at once, with its attempts reset, so a drainer claims it again. It runs at
-    /// once on the store's connection, outside <see cref="IStoreManager.SaveChangesAsync"/>.
+    /// Returns a parked job to pending, due at once, with its attempts reset, so a drainer claims it again, and tells
+    /// the drainers that it is due. It runs at once on the store's connection, outside
+    /// <see cref="IStoreManager.SaveChangesAsync"/>.
     /// </summary>
     /// <param name="jobId">The identifier of the job.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous

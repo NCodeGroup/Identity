@@ -56,10 +56,9 @@ internal static class DefaultRegistration
                 IChangeNotificationHandler,
                 MasterKeyChangeNotificationHandler
             >();
-            serviceCollection.TryAddEnumerableScoped<
-                IDispatchJobHandler<MasterKeyRewrapJob>,
-                MasterKeyRewrapJobHandler
-            >();
+            serviceCollection.AddDispatchJobHandler<MasterKeyRewrapJob, MasterKeyRewrapJobHandler>(
+                "master-key-rewrap"
+            );
 
             serviceCollection.TryAddEnumerableSingleton<
                 IOwnerRootKeyChangeObserver,
@@ -76,10 +75,9 @@ internal static class DefaultRegistration
                 OwnerRootKeyUnavailableExceptionTranslator
             >();
 
-            serviceCollection.TryAddEnumerableScoped<
-                IDispatchJobHandler<RemoteKeySweepJob>,
-                RemoteKeySweepJobHandler
-            >();
+            serviceCollection.AddDispatchJobHandler<RemoteKeySweepJob, RemoteKeySweepJobHandler>(
+                "remote-key-sweep"
+            );
 
             // The secret persistence library registers its default resolver with TryAdd, so Replace makes the team
             // chain win whichever registration runs first; TryAdd here would keep the library default, which

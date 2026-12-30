@@ -44,8 +44,9 @@ job carries issued tokens. The gap is tracked in issue [#25](https://github.com/
 
 ## Decision
 
-**Deferred work runs through one port, `IJobDispatcher`, that a deployment replaces by registering its own; the default
-adapter runs jobs in process, concurrently up to a limit, and its options bind from `OpenId:InProcessJobDispatcher`.**
+**Deferred work runs through one port, `IJobDispatcher`, that a deployment replaces by registering its own; each job is
+a registered kind, dispatched alone or in the unit of work of the change it follows; the default adapter runs jobs in
+process, concurrently up to a limit, and its options bind from `OpenId:InProcessJobDispatcher`.**
 
 ### The dispatch subsystem
 
@@ -53,11 +54,31 @@ adapter runs jobs in process, concurrently up to a limit, and its options bind f
 
 - `IDispatchJob` marks a plain, serializable unit of work, data only and no behavior, so a durable or distributed
   adapter can persist, transport and re-materialize it. The in-process adapter holds it by reference.
+- A job type is a registered kind. `AddDispatchJobHandler<TJob, THandler>(kind)`, an extension on the service collection
+  in `NCode.Identity.Dispatch.Abstractions`, registers the job type under a stable kind name with a handler, the
+  schema-versioned serializer of `IPersistedPayloadSerializer`
+  ([ADR-1395](1395-grant-payloads-have-one-versioned-serializer-and-a-stored-record-missing-written-members-fails-closed.md)),
+  a timeout and a concurrency descriptor (`DispatchJobKindOptions`), whose limit per concurrency key a dispatcher that
+  drains a shared store of jobs enforces; `AddDispatchJobKind<TJob>(kind)` registers a kind without a handler. A kind
+  name is lowercase ASCII letters and digits in words joined by `.` or `-`, starting with a letter. A name that another
+  job type holds, or a job type registered under another name, stops the registration. `IDispatchJobKindRegistry`, which
+  `AddDispatchServices()` registers, finds a kind by its name or its job type. The vocabulary is open
+  ([ADR-1150](1150-vocabularies-are-open-unless-provably-closed.md)): each package registers the kinds of the jobs it
+  produces.
 - `IDispatchJobHandler<TJob>` runs a job. Returning marks the attempt successful, and throwing fails it. Dispatch is at
   least once, so a handler is idempotent on `DispatchContext.DispatchId`.
-- `IJobDispatcher.DispatchAsync<TJob>(job, DispatchOptions?, …)` is the adapter port. `DispatchOptions` carries advisory
-  hints that each adapter honors as closely as its backend allows: `MaxAttempts` (5), `InitialBackoff` (2 s),
+- `IJobDispatcher` is the adapter port, with two overloads that refuse a job whose type no kind names.
+  `DispatchAsync<TJob>(job, DispatchOptions?, …)` dispatches a job that has no change of its own.
+  `DispatchAsync<TJob>(unitOfWork, job, options, cancellationToken)` enlists the job in the caller's `IStoreManager`, so
+  the job runs only once that unit of work's `SaveChangesAsync` commits, and never when it does not: a durable adapter
+  adds the job to the unit of work's `IDispatchJobStore`, and the in-process adapter queues it from
+  `IStoreManager.OnSaved`, which runs a callback once, right after the next save commits. `DispatchOptions` carries
+  advisory hints that each adapter honors as closely as its backend allows: `MaxAttempts` (5), `InitialBackoff` (2 s),
   `BackoffFactor` (2.0), `MaxBackoff` (5 min) and an initial `Delay`.
+- `IDispatchJobStore`, an `IStore`, and `IDispatchPayloadProtector` are the seams of a durable adapter: the store adds a
+  `DispatchJobRecord`, which names its kind, never a CLR type, and the protector protects its payload under the master
+  key of the job's owner
+  ([ADR-1558](1558-a-dispatched-job-commits-with-its-change-to-a-database-outbox-that-the-cells-replicas-drain-under-claims.md)).
 - A deployment replaces the port by registering its own `IJobDispatcher` (a transactional outbox, a broker such as
   RabbitMQ, a scheduler cluster such as Quartz) and omitting the in-process adapter. Producers and handlers do not
   change. An outbox adapter writes the serialized job with the state change and drains it after commit; a broker adapter
@@ -67,13 +88,18 @@ adapter runs jobs in process, concurrently up to a limit, and its options bind f
 
 ### The consumers
 
-- Back-channel logout: `BackChannelLogoutDeliveryJob`. The `logout_token` is signed before dispatch.
-- CIBA ping and push: `CibaDeliveryJob`, a self-contained description of one client notification (the endpoint, the
-  `client_notification_token`, the `auth_req_id`, the delivery mode and, for push, the issued token fields). The
-  approval composes it and hands it to the dispatcher, then returns as soon as the decision is stored. Its handler
-  performs the `POST` and throws on a non-success status. `ICibaNotificationService` keeps only
+- Back-channel logout: `BackChannelLogoutDeliveryJob`, the kind `back-channel-logout-delivery`. The `logout_token` is
+  signed before dispatch.
+- CIBA ping and push: `CibaDeliveryJob`, the kind `ciba-delivery`, a self-contained description of one client
+  notification (the endpoint, the `client_notification_token`, the `auth_req_id`, the delivery mode and, for push, the
+  issued token fields). The approval composes it and hands it to the dispatcher, then returns as soon as the decision is
+  stored. Its handler performs the `POST` and throws on a non-success status. `ICibaNotificationService` keeps only
   `NotifyAuthenticationDeviceAsync`, the one deployment-specific, non-HTTP seam.
-- `MasterKeyRewrapJob` and `RemoteKeySweepJob`, the key maintenance of the Secrets library.
+- `MasterKeyRewrapJob` and `RemoteKeySweepJob`, the kinds `master-key-rewrap` and `remote-key-sweep`, the key
+  maintenance of the Secrets library.
+- Outbound mail: `MailDeliveryJob`, the kind `mail-delivery`, which carries the stable name of its model, the
+  `ModelName` of the model's `IMailComposer`, and the model as JSON, so the job is plain data
+  ([ADR-1532](1532-outbound-mail-is-a-port-that-composes-each-queued-message-at-delivery-for-a-replaceable-transport-with-smtp-and-amazon-ses-adapters.md)).
 
 A push job carries the issued tokens, because composing the token response at approval keeps the job serializable
 without rebuilding a request context on a worker. A durable adapter that persists the job protects that payload at rest.
@@ -96,6 +122,15 @@ without rebuilding a request context on a worker. A durable adapter that persist
    logged when its attempts are exhausted.
 4. **Handlers resolve in an async scope.** Each attempt creates one `CreateAsyncScope` and resolves every handler of the
    job from it, so a scoped handler binds its dependencies per attempt.
+5. **Jobs run by kind.** A dispatch resolves the job's kind and refuses a job whose type no kind names. Each attempt
+   runs the handlers of the kind's job type on a token that the kind's `Timeout` cancels, which fails the attempt as a
+   handler's own timeout does, and the log names the kind, never a CLR type. The adapter does not read a kind's
+   concurrency descriptor: its `MaxConcurrentJobs` consumers bound the jobs of every kind together, and the outbox
+   dispatcher of
+   [ADR-1558](1558-a-dispatched-job-commits-with-its-change-to-a-database-outbox-that-the-cells-replicas-drain-under-claims.md)
+   bounds the deliveries of one concurrency key across the cell.
+6. **An enlisted job waits for its commit.** A job dispatched in a unit of work is queued from `IStoreManager.OnSaved`,
+   once the save commits; a unit of work that never commits queues nothing.
 
 ### The options
 
@@ -125,9 +160,12 @@ without rebuilding a request context on a worker. A durable adapter that persist
 
 ### What stays outside the port
 
-The durable adapter is unbuilt and tracked in issue [#25](https://github.com/NCodeGroup/Identity/issues/25): a
-transactional outbox that writes the serialized job with the change and drains it after commit, at least once, for
-compliance-grade audit and guaranteed push. The management audit records publish inline on their own bounded token
+The durable adapter is the database outbox of
+[ADR-1558](1558-a-dispatched-job-commits-with-its-change-to-a-database-outbox-that-the-cells-replicas-drain-under-claims.md),
+tracked in issue [#25](https://github.com/NCodeGroup/Identity/issues/25): it writes the job's row in the change's unit
+of work and drains it after commit, at least once, for compliance-grade audit and guaranteed push. The port's enlisting
+overload, the kinds, `IDispatchJobStore` and `IDispatchPayloadProtector` are its seams. The management audit records
+publish inline on their own bounded token
 ([ADR-1351](1351-work-that-follows-a-committed-change-runs-on-its-own-bounded-token.md)), and the event seam stays best
 effort
 ([ADR-1047](1047-observation-is-a-fault-isolated-event-seam-that-audit-specializes-and-protocol-errors-reach-once.md)).
@@ -181,9 +219,11 @@ effort
 ## References
 
 - Code: `NCode.Identity.Dispatch.Abstractions.IJobDispatcher`, `IDispatchJob`, `IDispatchJobHandler<TJob>`,
-  `DispatchOptions`, `DispatchContext`; `NCode.Identity.Dispatch.InProcess.DefaultInProcessJobDispatcher`,
-  `JobDispatchWorker`, `InProcessJobQueue`, `InProcessJobDispatcherOptionsValidator`;
-  `NCode.Identity.Dispatch.Options.InProcessJobDispatcherOptions`;
+  `DispatchOptions`, `DispatchContext`, `DispatchJobKind`, `DispatchJobKindOptions`, `IDispatchJobKindRegistry`,
+  `DispatchJobRegistration`, `IDispatchJobStore`, `DispatchJobRecord`, `IDispatchPayloadProtector`;
+  `NCode.Identity.Persistence.Stores.IStoreManager.OnSaved`; `NCode.Identity.Dispatch.DefaultDispatchJobKindRegistry`;
+  `NCode.Identity.Dispatch.InProcess.DefaultInProcessJobDispatcher`, `JobDispatchWorker`, `InProcessJobQueue`,
+  `InProcessJobDispatcherOptionsValidator`; `NCode.Identity.Dispatch.Options.InProcessJobDispatcherOptions`;
   `NCode.Identity.Server.IdentityServerBuilderExtensions`.
 - Issue [#25](https://github.com/NCodeGroup/Identity/issues/25), the durable adapter, and
   [project-template ADR-0141](project-template/0141-side-effects-after-a-commit-go-through-an-outbox.md).

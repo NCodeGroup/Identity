@@ -95,6 +95,8 @@ public sealed class InMemoryOwnerRootKeyStores : IStoreManagerFactory
             return ValueTask.CompletedTask;
         }
 
+        public void OnSaved(Action callback) => throw new NotSupportedException();
+
         public object? GetService(Type serviceType) => null;
 
         public ValueTask DisposeAsync() => ValueTask.CompletedTask;

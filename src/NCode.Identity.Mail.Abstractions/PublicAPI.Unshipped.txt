@@ -1,5 +1,6 @@
 #nullable enable
 abstract NCode.Identity.Mail.MailComposer<TModel>.ComposeAsync(TModel! model, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<NCode.Identity.Mail.MailMessage!>
+abstract NCode.Identity.Mail.MailComposer<TModel>.ModelName.get -> string!
 abstract NCode.Identity.Mail.MailContent.CreateReadStreamAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<System.IO.Stream!>
 abstract NCode.Identity.Mail.MailContent.IsReusable.get -> bool
 const NCode.Identity.Mail.MailTransferEncodings.Base64 = "base64" -> string!
@@ -9,6 +10,7 @@ const NCode.Identity.Mail.MailTransferEncodings.QuotedPrintable = "quoted-printa
 const NCode.Identity.Mail.MailTransferEncodings.SevenBit = "7bit" -> string!
 NCode.Identity.Mail.IMailComposer
 NCode.Identity.Mail.IMailComposer.ComposeAsync(object! model, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<NCode.Identity.Mail.MailMessage!>
+NCode.Identity.Mail.IMailComposer.ModelName.get -> string!
 NCode.Identity.Mail.IMailComposer.ModelType.get -> System.Type!
 NCode.Identity.Mail.IMailSender
 NCode.Identity.Mail.IMailSender.SendAsync<TModel>(TModel! model, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask

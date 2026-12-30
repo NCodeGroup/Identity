@@ -3,6 +3,7 @@
 
 using JetBrains.Annotations;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using NCode.Registration;
 
 namespace NCode.Identity.Dispatch;
@@ -17,9 +18,10 @@ public static class DefaultRegistration
     extension(IServiceCollection serviceCollection)
     {
         /// <summary>
-        /// Mints the <see cref="DispatchLibrary"/> marker that the dispatch opt-ins require. It registers no dispatcher
-        /// adapter by itself; call <c>AddInProcessJobDispatcher</c> for the built-in in-process adapter, or register a
-        /// custom <see cref="IJobDispatcher"/> for a durable or distributed backend.
+        /// Mints the <see cref="DispatchLibrary"/> marker that the dispatch opt-ins require, and registers the
+        /// <see cref="IDispatchJobKindRegistry"/> that finds the kinds <c>AddDispatchJobHandler</c> registers. It
+        /// registers no dispatcher adapter by itself; call <c>AddInProcessJobDispatcher</c> for the built-in in-process
+        /// adapter, or register a custom <see cref="IJobDispatcher"/> for a durable or distributed backend.
         /// </summary>
         /// <returns>The <see cref="IServiceBuilder{T}"/> for the dispatch library so that calls can be
         /// chained.</returns>
@@ -27,6 +29,11 @@ public static class DefaultRegistration
         public IServiceBuilder<DispatchLibrary> AddDispatchServices()
         {
             ArgumentNullException.ThrowIfNull(serviceCollection);
+
+            serviceCollection.TryAddSingleton<
+                IDispatchJobKindRegistry,
+                DefaultDispatchJobKindRegistry
+            >();
 
             return serviceCollection.NewBuilder<DispatchLibrary>();
         }

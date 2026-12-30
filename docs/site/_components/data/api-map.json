@@ -2200,7 +2200,7 @@
       "signatures": [
         "public static class DispatchLibraryRegistration"
       ],
-      "summary": "Provides opt-in extension methods for the `DispatchLibrary` builder, so dispatcher and handler registrations cannot be added without first calling `AddDispatchServices`.",
+      "summary": "Provides opt-in extension methods for the `DispatchLibrary` builder, so a dispatcher registration cannot be added without first calling `AddDispatchServices`. A package registers its jobs' kinds and handlers with `AddDispatchJobHandler` on the service collection.",
       "page": "/packages/infrastructure-ports/",
       "package": "NCode.Identity.Dispatch"
     },
@@ -2229,6 +2229,54 @@
       "package": "NCode.Identity.Dispatch.Abstractions"
     },
     {
+      "id": "ncode-identity-dispatch-dispatchjobkind",
+      "group": "ncode-identity-dispatch-abstractions",
+      "type": "DispatchJobKind",
+      "member": null,
+      "signatures": [
+        "public abstract class DispatchJobKind"
+      ],
+      "summary": "Describes a registered kind of dispatched job: its stable name, which a stored job carries in place of a CLR type name, its job type, its options and the serializer of its jobs. `AddDispatchJobHandler` and `AddDispatchJobKind` register a kind, and `IDispatchJobKindRegistry` finds it.",
+      "page": "/packages/infrastructure-ports/",
+      "package": "NCode.Identity.Dispatch.Abstractions"
+    },
+    {
+      "id": "ncode-identity-dispatch-dispatchjobkindoptions",
+      "group": "ncode-identity-dispatch-abstractions",
+      "type": "DispatchJobKindOptions",
+      "member": null,
+      "signatures": [
+        "public sealed class DispatchJobKindOptions"
+      ],
+      "summary": "Configures a registered `DispatchJobKind`: how long one attempt of its handlers may run, and how many of its jobs that share a concurrency key may run at once.",
+      "page": "/packages/infrastructure-ports/",
+      "package": "NCode.Identity.Dispatch.Abstractions"
+    },
+    {
+      "id": "ncode-identity-dispatch-dispatchjobrecord",
+      "group": "ncode-identity-dispatch-abstractions",
+      "type": "DispatchJobRecord",
+      "member": null,
+      "signatures": [
+        "public sealed record DispatchJobRecord"
+      ],
+      "summary": "Represents a pending job as an `IDispatchJobStore` stores it: its registered kind's name, never a CLR type name, its owner and its payload as an envelope that `IDispatchPayloadProtector` protects.",
+      "page": "/packages/infrastructure-ports/",
+      "package": "NCode.Identity.Dispatch.Abstractions"
+    },
+    {
+      "id": "ncode-identity-dispatch-dispatchjobregistration",
+      "group": "ncode-identity-dispatch-abstractions",
+      "type": "DispatchJobRegistration",
+      "member": null,
+      "signatures": [
+        "public static class DispatchJobRegistration"
+      ],
+      "summary": "Provides extension methods for `IServiceCollection` that register the kinds of dispatched jobs and their handlers. A package that produces a job registers its kind itself, so the vocabulary of kinds is open and no dispatcher names a kind.",
+      "page": "/packages/infrastructure-ports/",
+      "package": "NCode.Identity.Dispatch.Abstractions"
+    },
+    {
       "id": "ncode-identity-dispatch-dispatchlibrary",
       "group": "ncode-identity-dispatch-abstractions",
       "type": "DispatchLibrary",
@@ -2236,7 +2284,7 @@
       "signatures": [
         "public readonly struct DispatchLibrary"
       ],
-      "summary": "Provides a type discriminator for `IServiceBuilder` identifying the background job-dispatch library. It is minted by `AddDispatchServices`; the dispatch opt-ins (`AddDispatchJobHandler`) require its builder so they cannot be added without the dispatch library.",
+      "summary": "Provides a type discriminator for `IServiceBuilder` identifying the background job-dispatch library. It is minted by `AddDispatchServices`; the dispatcher opt-ins, such as `AddInProcessJobDispatcher`, require its builder so they cannot be added without the dispatch library.",
       "page": "/packages/infrastructure-ports/",
       "package": "NCode.Identity.Dispatch.Abstractions"
     },
@@ -2277,6 +2325,42 @@
       "package": "NCode.Identity.Dispatch.Abstractions"
     },
     {
+      "id": "ncode-identity-dispatch-idispatchjobkindregistry",
+      "group": "ncode-identity-dispatch-abstractions",
+      "type": "IDispatchJobKindRegistry",
+      "member": null,
+      "signatures": [
+        "public interface IDispatchJobKindRegistry"
+      ],
+      "summary": "Provides the registered `DispatchJobKind`s, by name and by job type, so a dispatcher stores a job under its kind's name and runs a stored job by its kind.",
+      "page": "/packages/infrastructure-ports/",
+      "package": "NCode.Identity.Dispatch.Abstractions"
+    },
+    {
+      "id": "ncode-identity-dispatch-idispatchjobstore",
+      "group": "ncode-identity-dispatch-abstractions",
+      "type": "IDispatchJobStore",
+      "member": null,
+      "signatures": [
+        "public interface IDispatchJobStore"
+      ],
+      "summary": "Provides the store of dispatched jobs, which a durable dispatcher takes from the caller's `IStoreManager` with `GetStore`, so a job is written in the unit of work of the change it follows and commits with it, or not at all.",
+      "page": "/packages/infrastructure-ports/",
+      "package": "NCode.Identity.Dispatch.Abstractions"
+    },
+    {
+      "id": "ncode-identity-dispatch-idispatchpayloadprotector",
+      "group": "ncode-identity-dispatch-abstractions",
+      "type": "IDispatchPayloadProtector",
+      "member": null,
+      "signatures": [
+        "public interface IDispatchPayloadProtector"
+      ],
+      "summary": "Protects the payload of a stored job under the master key of its owner, the job's tenant or the platform, with the purpose `dispatch-job-payload` and the job's id as the item id, so a payload copied to another job, owner or purpose does not unprotect and a reader of the store learns nothing of it.",
+      "page": "/packages/infrastructure-ports/",
+      "package": "NCode.Identity.Dispatch.Abstractions"
+    },
+    {
       "id": "ncode-identity-dispatch-ijobdispatcher",
       "group": "ncode-identity-dispatch-abstractions",
       "type": "IJobDispatcher",
@@ -2284,7 +2368,7 @@
       "signatures": [
         "public interface IJobDispatcher"
       ],
-      "summary": "The adapter port for scheduling background jobs for out-of-band, at-least-once execution. It decouples the code that produces work from the strategy that runs it: the default adapter is an in-process, self-scheduling worker, and a deployment can replace it wholesale with a durable or distributed backend (a transactional outbox, a message broker such as RabbitMQ, or a scheduling cluster such as Quartz) by registering its own implementation, without any change to the producers or the `IDispatchJobHandler` handlers.",
+      "summary": "The adapter port for scheduling background jobs for out-of-band, at-least-once execution. It decouples the code that produces work from the strategy that runs it: the default adapter is an in-process, self-scheduling worker, and a deployment can replace it wholesale with a durable or distributed backend (a transactional outbox, a message broker such as RabbitMQ, or a scheduling cluster such as Quartz) by registering its own implementation, without any change to the producers or the `IDispatchJobHandler` handlers. A job's type is a registered `DispatchJobKind`, and a job whose type no kind names is refused. A producer whose change is in the database dispatches in its change's unit of work, so the job commits with the change or not at all.",
       "page": "/packages/infrastructure-ports/",
       "package": "NCode.Identity.Dispatch.Abstractions"
     },

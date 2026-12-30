@@ -1,6 +1,7 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: Apache-2.0
 
+using System.Text.Json;
 using Microsoft.Extensions.Logging;
 using NCode.Identity.Dispatch;
 using NCode.Identity.Mail.Logging;
@@ -35,9 +36,11 @@ internal sealed class MailDeliveryJobHandler(
     {
         try
         {
-            var modelType = job.Model.GetType();
-            var composer = ComposerRegistry.Get(modelType);
-            await using var message = await composer.ComposeAsync(job.Model, cancellationToken);
+            var composer = ComposerRegistry.Get(job.ModelName);
+            var model =
+                job.Model.Deserialize(composer.ModelType, MailDeliveryJob.ModelJsonOptions)
+                ?? throw new JsonException($"The '{job.ModelName}' mail model is null.");
+            await using var message = await composer.ComposeAsync(model, cancellationToken);
             await Transport.DeliverAsync(message, cancellationToken);
             Metrics.Delivered();
         }

@@ -112,6 +112,8 @@ public sealed class LocalAccountStoreCatalogTests
         public ValueTask SaveChangesAsync(CancellationToken cancellationToken) =>
             throw new NotSupportedException();
 
+        public void OnSaved(Action callback) => throw new NotSupportedException();
+
         public TStore GetStore<TStore>()
             where TStore : IStore => throw new NotSupportedException();
 

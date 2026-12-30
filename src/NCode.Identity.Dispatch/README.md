@@ -6,10 +6,19 @@ back-off.
 
 ## Registration
 
-`services.AddDispatchServices()` returns `IServiceBuilder<DispatchLibrary>` and registers no dispatcher by itself.
-`AddInProcessJobDispatcher(options => …)` on that builder registers the in-process adapter as a default, so a deployment
-that registered its own `IJobDispatcher` first, for a durable or distributed backend, keeps it.
-`AddDispatchJobHandler<TJob, THandler>()` registers the handler of a job type.
+`services.AddDispatchServices()` returns `IServiceBuilder<DispatchLibrary>`, registers the `IDispatchJobKindRegistry`
+that finds the registered job kinds, and registers no dispatcher by itself. `AddInProcessJobDispatcher(options => …)` on
+that builder registers the in-process adapter as a default, so a deployment that registered its own `IJobDispatcher`
+first, for a durable or distributed backend, keeps it. `services.AddDispatchJobHandler<TJob, THandler>("kind-name")`,
+from `NCode.Identity.Dispatch.Abstractions`, registers a job's kind and its handler.
+
+## The In-Process Dispatcher
+
+The in-process adapter runs each job by its kind: it refuses a job whose type no kind names, and the kind's timeout
+bounds each attempt. Its `MaxConcurrentJobs` consumers bound the jobs of every kind together: it doesn't read a kind's
+concurrency descriptor, which a dispatcher that drains a shared store of jobs enforces. A job dispatched in a unit of
+work is queued only once that unit of work's save commits, and a unit of work that never commits queues nothing. The
+queue lives in memory, so a queued job is lost with its process.
 
 ## Related Packages
 
@@ -22,5 +31,7 @@ that registered its own `IJobDispatcher` first, for a durable or distributed bac
   how they compose.
 - [ADR-1242](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1242-deferred-work-runs-through-a-replaceable-job-dispatch-port-with-a-concurrent-in-process-default.md):
   deferred work runs through a replaceable job dispatch port with a concurrent in-process default.
+- [ADR-1558](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1558-a-dispatched-job-commits-with-its-change-to-a-database-outbox-that-the-cells-replicas-drain-under-claims.md):
+  a dispatched job is a registered kind that commits with its change.
 - NCode.Identity is pre-release: its API, settings and stored formats change without a deprecation cycle
   ([ADR-1025](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1025-the-family-is-greenfield-and-pre-release-tracks-its-public-api-and-models-auth0-parity-plus.md)).

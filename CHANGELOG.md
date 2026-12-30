@@ -2632,9 +2632,13 @@ Until the first stable release, the [Unreleased] section describes the product a
   without a body or a DPoP proof is retried up to twice by default (`MaxRetryAttempts`) with jittered backoff
   (`RetryDelay`) after a connection failure, a timed-out attempt or a 408, 429 or 5xx response. The options are
   validated when the host starts, and the host does not start while `AttemptTimeout` exceeds `TotalTimeout`, so a
-  `TotalTimeout` below 10 seconds needs an `AttemptTimeout` no higher. The BFF checks its refresh lease against
-  `TotalTimeout`. The package bounds its calls through `Polly.Core` alone, without
+  `TotalTimeout` below 10 seconds needs an `AttemptTimeout` no higher. A provider that cannot be reached, does not
+  answer in time or breaks off its response fails the call with an `OpenIdProviderException`, which a BFF's login
+  answers with a redirect to the frontend's error page as `provider_unavailable`. The BFF checks its refresh lease
+  against `TotalTimeout`. The package bounds its calls through `Polly.Core` alone, without
   `Microsoft.Extensions.Http.Resilience` ([#469](https://github.com/NCodeGroup/Identity/issues/469),
+  [#1327](https://github.com/NCodeGroup/Identity/issues/1327),
+  [ADR-1285](docs/decisions/1285-the-protocol-client-is-a-framework-free-library-over-the-familys-jose-stack-and-named-key-rings.md),
   [ADR-1336](docs/decisions/1336-the-protocol-client-bounds-every-call-with-a-polly-core-pipeline-and-retries-only-safe-requests.md)).
 
 - **The OpenID protocol client authenticates with mutual TLS.** The methods `tls_client_auth` and

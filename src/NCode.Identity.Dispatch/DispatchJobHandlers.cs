@@ -16,10 +16,20 @@ namespace NCode.Identity.Dispatch;
 // See ADR-1558.
 internal static class DispatchJobHandlers
 {
-    // Cached per kind's job type: the closed IDispatchJobHandler<> service type to resolve and the delegate that
-    // invokes it. Handler instances are resolved per attempt from a fresh scope so scoped dependencies bind correctly.
+    /// <summary>
+    /// Gets the binding of each kind's job type: the closed <see cref="IDispatchJobHandler{TJob}"/> service type to
+    /// resolve and the delegate that invokes it.
+    /// </summary>
+    // Handler instances are resolved per attempt from a fresh scope so scoped dependencies bind correctly.
     private static ConcurrentDictionary<Type, DispatchJobHandlerBinding> BindingCache { get; } =
         new();
+
+    /// <summary>
+    /// Gets the closed <see cref="IDispatchJobHandler{TJob}"/> service type that runs the jobs of a kind.
+    /// </summary>
+    /// <param name="kind">The job's kind.</param>
+    /// <returns>The service type of the kind's handlers.</returns>
+    public static Type GetHandlerType(DispatchJobKind kind) => GetBinding(kind.JobType).ServiceType;
 
     /// <summary>
     /// Runs every registered handler of the job, on a token its kind's timeout cancels, and returns the first failure,
@@ -73,6 +83,13 @@ internal static class DispatchJobHandlers
         return failure;
     }
 
+    /// <summary>
+    /// Gets the cached binding of a job type, and creates it on first use.
+    /// </summary>
+    /// <param name="jobType">The job type of a kind.</param>
+    /// <returns>The binding of <paramref name="jobType"/>.</returns>
+    /// <exception cref="InvalidOperationException">Thrown when the handler type declares no <c>HandleAsync</c>
+    /// method.</exception>
     private static DispatchJobHandlerBinding GetBinding(Type jobType) =>
         BindingCache.GetOrAdd(
             jobType,

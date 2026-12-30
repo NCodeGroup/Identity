@@ -16,9 +16,9 @@ using NCode.Identity.Persistence.Stores;
 namespace NCode.Identity.Dispatch.Outbox;
 
 /// <summary>
-/// Drains the <see cref="IDispatchJobStore"/>: each pass claims the due jobs of the registered kinds under an expiring
-/// claim, unprotects and runs them at once, then completes each job, retries it after a full-jitter back-off, or parks
-/// it after its last attempt or when its payload cannot be read.
+/// Drains the <see cref="IDispatchJobStore"/>: each pass claims the due jobs of the kinds its runner runs under an
+/// expiring claim, unprotects and runs them at once, then completes each job, retries it after a full-jitter back-off,
+/// or parks it after its last attempt or when its payload cannot be read.
 /// </summary>
 /// <remarks>
 /// One job's failure never fails the pass: a failure to read its payload that may pass and a handler's failure each
@@ -151,7 +151,8 @@ internal sealed class OutboxJobDrainer(
     }
 
     /// <summary>
-    /// Claims the due jobs of the registered kinds, and runs them at once.
+    /// Claims the due jobs of the kinds the runner runs, and runs them at once. A kind the runner doesn't run stays for
+    /// a node that runs it.
     /// </summary>
     /// <param name="stoppingToken">The token that signals the host is stopping.</param>
     /// <returns>The number of jobs that were claimed.</returns>
@@ -159,7 +160,10 @@ internal sealed class OutboxJobDrainer(
     {
         stoppingToken.ThrowIfCancellationRequested();
 
-        var kindNames = KindRegistry.Kinds.Select(kind => kind.Name).ToArray();
+        var kindNames = KindRegistry
+            .Kinds.Where(JobRunner.CanRun)
+            .Select(kind => kind.Name)
+            .ToArray();
         if (kindNames.Length == 0)
         {
             return 0;

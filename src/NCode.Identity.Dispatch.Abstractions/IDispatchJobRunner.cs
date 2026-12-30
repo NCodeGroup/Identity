@@ -13,6 +13,15 @@ namespace NCode.Identity.Dispatch;
 public interface IDispatchJobRunner
 {
     /// <summary>
+    /// Determines whether this runner runs the jobs of a kind, so a drainer claims only those and leaves the others for
+    /// a node that runs them.
+    /// </summary>
+    /// <param name="kind">The registered <see cref="DispatchJobKind"/>.</param>
+    /// <returns><see langword="true"/> if this runner runs the jobs of <paramref name="kind"/>; otherwise,
+    /// <see langword="false"/>.</returns>
+    bool CanRun(DispatchJobKind kind);
+
+    /// <summary>
     /// Runs the handler of a job, and throws when the job fails.
     /// </summary>
     /// <param name="kind">The registered <see cref="DispatchJobKind"/> of the job.</param>

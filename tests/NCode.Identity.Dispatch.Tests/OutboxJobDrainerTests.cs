@@ -44,8 +44,11 @@ public class OutboxJobDrainerTests : BaseTests, IAsyncLifetime
     private sealed class FakeRunner : IDispatchJobRunner
     {
         public Exception? Failure { get; set; }
+        public bool RunsTheKind { get; set; } = true;
         public Action? OnRun { get; set; }
         public List<DispatchContext> Contexts { get; } = [];
+
+        public bool CanRun(DispatchJobKind kind) => RunsTheKind;
 
         public ValueTask RunAsync(
             DispatchJobKind kind,
@@ -350,6 +353,17 @@ public class OutboxJobDrainerTests : BaseTests, IAsyncLifetime
         Assert.Equal(Options.MaxConcurrentJobs, claim.Limit);
         Assert.Equal(Options.ClaimDuration, claim.Duration);
         Assert.InRange(claim.Owner.Length, 1, DispatchJobClaim.MaxOwnerLength);
+    }
+
+    [Fact]
+    public async Task DrainOnceAsync_WhenTheRunnerRunsNoKind_ClaimsNothing()
+    {
+        Runner.RunsTheKind = false;
+        var drainer = CreateDrainer();
+
+        var count = await drainer.DrainOnceAsync(CancellationToken.None);
+
+        Assert.Equal(0, count);
     }
 
     [Fact]

@@ -16,13 +16,14 @@ from `NCode.Identity.Dispatch.Abstractions`, registers a job's kind and its hand
 
 `AddOutboxJobDispatcher(options => …)` registers the outbox dispatcher, its drainer and its runner. A dispatch protects
 the job's payload with `IDispatchPayloadProtector` under the owner `IDispatchJobOwnerContext` names and adds the row to
-the unit of work's `IDispatchJobStore`. Each replica's drainer claims up to `MaxConcurrentJobs` due rows of its kinds
-for `ClaimDuration`, which must exceed the longest job timeout, runs each through `IDispatchJobRunner`, and completes
-it, retries it after exponential back-off with full jitter, or parks it; a payload that does not decrypt or deserialize
-parks its row at once, and any other failure to read it, such as a key management service that cannot be reached, fails
-the attempt. The drainer records each outcome on its own bounded token, so a host that stops as a job ends still records
-it, and one job's failure never fails the pass. `services.RequireDurableJobDispatcher()` refuses to start a host whose
-dispatcher is the in-process adapter.
+the unit of work's `IDispatchJobStore`. Each replica's drainer claims up to `MaxConcurrentJobs` due rows of the kinds
+its `IDispatchJobRunner` runs (`CanRun`), which by default are the kinds whose handler the node registers, for
+`ClaimDuration`, which must exceed the longest job timeout, runs each through the runner, and completes it, retries it
+after exponential back-off with full jitter, or parks it; a payload that does not decrypt or deserialize parks its row
+at once, and any other failure to read it, such as a key management service that cannot be reached, fails the attempt.
+The drainer records each outcome on its own bounded token, so a host that stops as a job ends still records it, and one
+job's failure never fails the pass. `services.RequireDurableJobDispatcher()` refuses to start a host whose dispatcher is
+the in-process adapter.
 
 ## The In-Process Dispatcher
 

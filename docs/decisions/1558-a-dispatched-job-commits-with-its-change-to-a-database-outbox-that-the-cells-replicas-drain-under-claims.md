@@ -97,12 +97,13 @@ dispatcher, and PostgreSQL is its reference store.
 
 ### The drain
 
-6. **Every replica drains the cell's table.** A hosted drainer claims a batch of due rows of the kinds its node
-   registers: one statement updates the rows that a `SELECT … FOR UPDATE SKIP LOCKED` picks in order of their due time,
-   setting the claim's owner, the node's coordination session, a random claim token and an expiry, all on the database's
-   clock. The statement holds no lock past itself, so a delivery that waits on a slow receiver holds only its claim. A
-   row whose kind the node does not register stays for a node that does, so replicas of two releases drain side by side
-   during a rollout.
+6. **Every replica drains the cell's table.** A hosted drainer claims a batch of due rows of the kinds its node's runner
+   runs, as `IDispatchJobRunner.CanRun` answers, and the default runner runs each kind whose handler the node registers:
+   one statement updates the rows that a `SELECT … FOR UPDATE SKIP LOCKED` picks in order of their due time, setting the
+   claim's owner, the node's coordination session, a random claim token and an expiry, all on the database's clock. The
+   statement holds no lock past itself, so a delivery that waits on a slow receiver holds only its claim. A row whose
+   kind the node does not run stays for a node that does, so replicas of two releases drain side by side during a
+   rollout, and a job the default runner finds no handler for fails its attempt rather than completing unrun.
 7. **A claim expires.** A claim lasts `ClaimDuration`, which the options validator requires to exceed the longest
    registered job timeout, and a row whose claim expired is claimed again. A completion, a retry or a park updates the
    row only while it still holds the token the drainer claimed it with, so a drainer whose claim expired changes
@@ -156,9 +157,9 @@ dispatcher, and PostgreSQL is its reference store.
     image as a separate worker deployment of the cell and leave its serving replicas to serve. No drainer runs as a
     sidecar, and no queue spans cells.
 14. **A broker or a scheduler is a relay behind the outbox.** The drainer hands each claimed row to a runner, whose
-    default runs the kind's handlers in process. A package may register a runner that forwards the row to a broker or a
-    scheduler, which then owns its delivery; the outbox stays the commit point, so a deployment that adopts one keeps
-    the guarantee of item 1.
+    default runs the kind's handlers in process. A package may register a runner that runs a kind by forwarding its rows
+    to a broker or a scheduler, which then owns their delivery; the outbox stays the commit point, so a deployment that
+    adopts one keeps the guarantee of item 1.
 
 ## Options considered
 

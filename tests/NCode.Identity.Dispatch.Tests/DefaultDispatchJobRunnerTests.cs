@@ -16,6 +16,8 @@ public class DefaultDispatchJobRunnerTests
 
     private sealed record ImmediateFailingJob : IDispatchJob;
 
+    private sealed record UnhandledJob : IDispatchJob;
+
     private sealed class Recorder
     {
         public List<string> Events { get; } = [];
@@ -85,10 +87,12 @@ public class DefaultDispatchJobRunnerTests
             serviceCollection.AddDispatchJobHandler<ImmediateFailingJob, ImmediateFailingHandler>(
                 "immediate-failing-delivery"
             );
+            serviceCollection.AddDispatchJobKind<UnhandledJob>("unhandled-delivery");
             Provider = serviceCollection.BuildServiceProvider();
 
             Runner = new DefaultDispatchJobRunner(
                 Provider.GetRequiredService<IServiceScopeFactory>(),
+                Provider.GetRequiredService<IServiceProviderIsService>(),
                 new RecordingOwnerContext(Recorder),
                 Provider.GetRequiredService<ILogger<DefaultDispatchJobRunner>>()
             );
@@ -111,7 +115,50 @@ public class DefaultDispatchJobRunnerTests
             };
     }
 
+    #region CanRun Tests
+
+    [Fact]
+    public void CanRun_WhenTheKindHasAHandler_ReturnsTrue()
+    {
+        var fixture = new Fixture();
+
+        var result = fixture.Runner.CanRun(fixture.GetKind<SampleJob>());
+
+        Assert.True(result);
+    }
+
+    [Fact]
+    public void CanRun_WhenTheKindHasNoHandler_ReturnsFalse()
+    {
+        var fixture = new Fixture();
+
+        var result = fixture.Runner.CanRun(fixture.GetKind<UnhandledJob>());
+
+        Assert.False(result);
+    }
+
+    #endregion
+
     #region RunAsync Tests
+
+    [Fact]
+    public async Task RunAsync_WhenTheKindHasNoHandler_ThrowsWithoutBeginningTheOwnerScope()
+    {
+        var fixture = new Fixture();
+
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(async () =>
+            await fixture.Runner.RunAsync(
+                fixture.GetKind<UnhandledJob>(),
+                new UnhandledJob(),
+                Fixture.CreateContext(),
+                "tenant-a",
+                CancellationToken.None
+            )
+        );
+
+        Assert.Contains("'unhandled-delivery'", exception.Message);
+        Assert.Empty(fixture.Recorder.Events);
+    }
 
     [Fact]
     public async Task RunAsync_WhenTheHandlerSucceeds_RunsItUnderTheOwnerScope()

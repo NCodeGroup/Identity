@@ -51,6 +51,7 @@ NCode.Identity.Dispatch.IDispatchJobOwnerContext
 NCode.Identity.Dispatch.IDispatchJobOwnerContext.BeginScope(string? tenantId) -> System.IDisposable!
 NCode.Identity.Dispatch.IDispatchJobOwnerContext.CurrentTenantId.get -> string?
 NCode.Identity.Dispatch.IDispatchJobRunner
+NCode.Identity.Dispatch.IDispatchJobRunner.CanRun(NCode.Identity.Dispatch.DispatchJobKind! kind) -> bool
 NCode.Identity.Dispatch.IDispatchJobRunner.RunAsync(NCode.Identity.Dispatch.DispatchJobKind! kind, NCode.Identity.Dispatch.IDispatchJob! job, NCode.Identity.Dispatch.DispatchContext context, string? tenantId, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
 NCode.Identity.Dispatch.IDispatchJobStore.ClaimAsync(NCode.Identity.Dispatch.DispatchJobClaim! claim, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<System.Collections.Generic.IReadOnlyList<NCode.Identity.Dispatch.ClaimedDispatchJob!>!>
 NCode.Identity.Dispatch.IDispatchJobStore.CompleteAsync(System.Guid jobId, System.Guid claimToken, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<bool>

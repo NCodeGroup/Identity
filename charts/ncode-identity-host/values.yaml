@@ -240,14 +240,43 @@ coordination:
       existingConfigMap: ""
       key: ca.crt
 
-# The AWS identity of the host's pods. One IAM role serves every AWS service a pod calls, such as AWS KMS under
-# secretProtection and Amazon SES under mail.
+# The AWS identity of the host's pods: web identity federation, or IAM Roles Anywhere on a cluster whose
+# service-account issuer AWS can't reach, never both. One IAM role serves every AWS service a pod calls, such as AWS KMS
+# under secretProtection and Amazon SES under mail.
 aws:
   webIdentity:
     # IAM role the host's service account assumes through the cluster's IAM OIDC identity provider.
     roleArn: ""
     audience: sts.amazonaws.com
     tokenExpirationSeconds: 3600
+  # IAM Roles Anywhere: AWS's credential helper runs as a native sidecar of each pod that uses AWS and trades the
+  # workload's certificate for short-lived credentials of roleArn, which the AWS SDK reads on the pod's loopback. Set
+  # trustAnchorArn, profileArn, roleArn and certificateSecret together, and only while webIdentity.roleArn is empty.
+  rolesAnywhere:
+    # The trust anchor of the CA that issues the workload's certificate. The helper signs in its region.
+    trustAnchorArn: ""
+    # A profile in the trust anchor's region that lists roleArn.
+    profileArn: ""
+    # The IAM role whose trust policy allows rolesanywhere.amazonaws.com to assume it for the workload's certificate.
+    roleArn: ""
+    # A kubernetes.io/tls Secret whose tls.crt and tls.key hold the workload's certificate and private key, such as the
+    # Secret of a cert-manager Certificate. The helper reads both at each refresh, so a renewal needs no restart.
+    certificateSecret: ""
+    # The length of each session, 900 to 43200 seconds, within the profile's and the role's maximum.
+    sessionDurationSeconds: 3600
+    # The official credential helper image, pinned by tag and by the digest of its multi-architecture index; the digest
+    # wins when set.
+    image:
+      repository: public.ecr.aws/rolesanywhere/credential-helper
+      tag: 1.8.7-2026.12.11.17.54
+      digest: sha256:0dcc7f1bc7630d3bea5c80b9073ac1e6df8da32d5c1ee5b57b2bae5314647ebf
+      pullPolicy: IfNotPresent
+    resources:
+      requests:
+        cpu: 10m
+        memory: 32Mi
+      limits:
+        memory: 64Mi
 
 # Stored secrets and the Data Protection key ring are encrypted under a root key held outside the database; see "Secret
 # protection" in the chart's README.
@@ -655,14 +684,32 @@ managementConsole:
       pemSecret: ""
       # Keys a key management service holds, as for the client key ring. Each DPoP proof is then a call to the service.
       remoteKeys: {}
-  # The console's AWS identity, with the shape of the server's aws. One IAM role serves every AWS service a console pod
-  # calls.
+  # The console's AWS identity, with the shape of the server's aws: web identity federation or IAM Roles Anywhere, never
+  # both. One IAM role serves every AWS service a console pod calls.
   aws:
     webIdentity:
       # IAM role the console's service account assumes through the cluster's IAM OIDC identity provider.
       roleArn: ""
       audience: sts.amazonaws.com
       tokenExpirationSeconds: 3600
+    # IAM Roles Anywhere for the console's pods, with the fields and defaults of the server's aws.rolesAnywhere.
+    rolesAnywhere:
+      trustAnchorArn: ""
+      profileArn: ""
+      roleArn: ""
+      certificateSecret: ""
+      sessionDurationSeconds: 3600
+      image:
+        repository: public.ecr.aws/rolesanywhere/credential-helper
+        tag: 1.8.7-2026.12.11.17.54
+        digest: sha256:0dcc7f1bc7630d3bea5c80b9073ac1e6df8da32d5c1ee5b57b2bae5314647ebf
+        pullPolicy: IfNotPresent
+      resources:
+        requests:
+          cpu: 10m
+          memory: 32Mi
+        limits:
+          memory: 64Mi
   # The console's own workload identities for Azure and Google Cloud, through which it reaches the key management
   # services its remote keys name. Each has the shape of the server's identity of the same vendor under secretProtection
   # and federates the console's service account. The pods carry a vendor's credentials only when a remote key names that

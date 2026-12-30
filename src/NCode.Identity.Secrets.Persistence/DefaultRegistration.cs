@@ -4,6 +4,7 @@
 using JetBrains.Annotations;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Options;
 using NCode.Identity.Secrets.KeyWrapping;
 using NCode.Identity.Secrets.Persistence.Options;
 using NCode.Identity.Secrets.Persistence.Protection;
@@ -117,7 +118,9 @@ public static class DefaultRegistration
         /// <see cref="TimeProvider.System"/>.</description></item>
         /// <item><description><see cref="IKeyWrapper"/> - The ephemeral and local root key providers, which wrap master
         /// keys with a root key.</description></item>
-        /// <item><description>A catalog that selects the configured root key provider.</description></item>
+        /// <item><description>A catalog that selects the configured root key provider, among those wrappers and one
+        /// adapter for each key management service that registers NCode.Secrets'
+        /// <c>IRemoteKeyWrapper</c>.</description></item>
         /// <item><description>The recovery key wrapper, which wraps master keys with the configured recovery public
         /// key.</description></item>
         /// <item><description>The factory that creates and unwraps master keys.</description></item>
@@ -169,7 +172,18 @@ public static class DefaultRegistration
             serviceCollection.TryAddSingleton(TimeProvider.System);
             serviceCollection.TryAddEnumerableSingleton<IKeyWrapper, EphemeralKeyWrapper>();
             serviceCollection.TryAddEnumerableSingleton<IKeyWrapper, LocalKeyWrapper>();
-            serviceCollection.TryAddSingleton<IKeyWrapperCatalog, DefaultKeyWrapperCatalog>();
+            // The catalog holds the wrappers that hold their own key and one adapter for each key management service
+            // whose wrap contract is registered (ADR-1260).
+            serviceCollection.TryAddSingleton<IKeyWrapperCatalog>(serviceProvider =>
+            {
+                var keyWrappers = serviceProvider.GetServices<IKeyWrapper>();
+                var adapters = RemoteKeyWrapperAdapter.CreateAll(serviceProvider);
+                var allKeyWrappers = keyWrappers.Concat(adapters);
+                var optionsAccessor = serviceProvider.GetRequiredService<
+                    IOptions<SecretProtectionOptions>
+                >();
+                return new DefaultKeyWrapperCatalog(allKeyWrappers, optionsAccessor);
+            });
             serviceCollection.TryAddSingleton<IRecoveryKeyWrapper, RecoveryKeyWrapper>();
             serviceCollection.TryAddSingleton<MasterKeyFactory>();
             serviceCollection.TryAddSingleton<ISecretProtectorProvider, DefaultMasterKeyRing>();

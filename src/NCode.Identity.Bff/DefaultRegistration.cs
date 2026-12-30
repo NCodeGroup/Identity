@@ -233,6 +233,13 @@ public static class DefaultRegistration
                 IRateLimitSurface,
                 BffBackChannelLogoutRateLimitSurface
             >();
+            var bffHostSurface = new HostRateLimitSurface { Name = BffRateLimits.Surface };
+            serviceCollection.AddSingleton(bffHostSurface);
+            var backChannelLogoutHostSurface = new HostRateLimitSurface
+            {
+                Name = BffRateLimits.BackChannelLogoutSurface,
+            };
+            serviceCollection.AddSingleton(backChannelLogoutHostSurface);
             serviceCollection.TryAddEnumerableSingleton<
                 ICollectionDataSource<RateLimitDescriptor>,
                 BffRateLimitDescriptorDataSource

@@ -572,18 +572,47 @@
         "knownNetworks": {
           "type": "array",
           "items": {
-            "type": "string"
+            "type": "string",
+            "pattern": "^((25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])(\\.(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])){3}/(3[0-2]|[12]?[0-9])|[0-9A-Fa-f]{0,4}(:[0-9A-Fa-f]{0,4}){2,7}/(12[0-8]|1[01][0-9]|[1-9]?[0-9]))$"
           }
         },
         "knownProxies": {
           "type": "array",
           "items": {
-            "type": "string"
+            "type": "string",
+            "pattern": "^((25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])(\\.(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])){3}|[0-9A-Fa-f]{0,4}(:[0-9A-Fa-f]{0,4}){2,7})$"
           }
         },
         "forwardLimit": {
           "type": "integer",
           "minimum": 1
+        }
+      }
+    },
+    "rateLimiting": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "limits": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "api_address": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2147483647
+            },
+            "api_principal": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2147483647
+            },
+            "setup_attempts": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2147483647
+            }
+          }
         }
       }
     },

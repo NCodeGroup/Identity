@@ -4,7 +4,6 @@
 using Microsoft.Extensions.Logging;
 using NCode.Identity.OpenId.Authentication.Clients;
 using NCode.Identity.OpenId.Authentication.Coordination;
-using NCode.Identity.OpenId.Authentication.Metrics;
 using NCode.Identity.OpenId.Contexts;
 using NCode.Identity.RateLimiting;
 
@@ -20,7 +19,6 @@ internal sealed class DefaultTenantRateLimiter(
     IRequestRateLimiter rateLimiter,
     ITenantRateLimitCatalog catalog,
     TenantKeyspaces keyspaces,
-    AuthenticationMetrics metrics,
     ILogger<DefaultTenantRateLimiter> logger
 ) : ITenantRateLimiter
 {
@@ -29,8 +27,6 @@ internal sealed class DefaultTenantRateLimiter(
     private ITenantRateLimitCatalog Catalog { get; } = catalog;
 
     private TenantKeyspaces Keyspaces { get; } = keyspaces;
-
-    private AuthenticationMetrics Metrics { get; } = metrics;
 
     private ILogger<DefaultTenantRateLimiter> Logger { get; } = logger;
 
@@ -54,5 +50,5 @@ internal sealed class DefaultTenantRateLimiter(
 
     /// <inheritdoc />
     public RateLimitScope CreateScope(OpenIdContext openIdContext, OpenIdClient? client) =>
-        new TenantRateLimitScope(openIdContext, client, Catalog, Keyspaces, Metrics, Logger);
+        new TenantRateLimitScope(openIdContext, client, Catalog, Keyspaces, Logger);
 }

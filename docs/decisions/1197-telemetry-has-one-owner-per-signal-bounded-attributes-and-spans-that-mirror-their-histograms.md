@@ -109,13 +109,15 @@ already an attribute of the token endpoint's requests (§3). An event never cont
 
 ### 5. Mechanism instruments
 
-- **Rate limiting** (`NCode.Identity.OpenId.Authentication`): counter `ncode.identity.rate_limiting.requests`
-  (`{request}`) with `ncode.identity.rate_limiting.partition` (`tenant`, `address`, `client`, and the daily quotas'
-  `daily_requests` and `daily_token_requests` of
-  [ADR-1198](1198-a-daily-quota-counts-a-utc-day-and-a-tier-may-admit-a-bounded-billed-overage.md)) and
-  `ncode.identity.rate_limiting.result` (`admitted`, `overage` past a daily quota within its tier's allowance,
-  `rejected`, `store_unavailable`), recorded once per judged partition and tagged with the tenant's environment type
-  (§4), mirroring ASP.NET Core's `aspnetcore.rate_limiting.requests`. `store_unavailable` makes the fail-open path of
+- **Rate limiting** (`NCode.Identity.RateLimiting`): counter `ncode.identity.rate_limiting.requests` (`{request}`) with
+  `ncode.identity.rate_limiting.partition` (the name of a registered descriptor, such as the tenant scope's `tenant`,
+  `address`, `client`, and the daily quotas' `daily_requests` and `daily_token_requests` of
+  [ADR-1198](1198-a-daily-quota-counts-a-utc-day-and-a-tier-may-admit-a-bounded-billed-overage.md), or the host scope's
+  `api_address` and `bff_user`) and `ncode.identity.rate_limiting.result` (`admitted`, `overage` past a daily quota
+  within its tier's allowance, `rejected`, `store_unavailable`), recorded once per judged partition by the request rate
+  limiter, whatever the request's scope, mirroring ASP.NET Core's `aspnetcore.rate_limiting.requests`. A scope adds its
+  own bounded attributes through `RateLimitScope.GetMeasurementTags()`: the tenant scope adds the tenant's environment
+  type (§4), and the host scope adds none. `store_unavailable` makes the fail-open path of
   [ADR-1246](1246-rate-limits-are-registered-descriptors-counted-in-shared-coordination-counters.md) alertable.
 
 ### 6. Tenant, client, subject and address are never metric attributes

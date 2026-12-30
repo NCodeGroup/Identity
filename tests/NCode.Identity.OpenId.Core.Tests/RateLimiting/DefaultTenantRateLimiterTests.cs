@@ -40,6 +40,17 @@ public sealed class DefaultTenantRateLimiterTests : BaseTests, IAsyncLifetime
 
     private const string PartitionValue = "value";
 
+    // The meter, instrument, unit and attributes of the metric, as dashboards query them.
+    private const string MeterName = "NCode.Identity.RateLimiting";
+
+    private const string RequestsName = "ncode.identity.rate_limiting.requests";
+
+    private const string RequestsUnit = "{request}";
+
+    private const string PartitionAttribute = "ncode.identity.rate_limiting.partition";
+
+    private const string ResultAttribute = "ncode.identity.rate_limiting.result";
+
     // Fifteen seconds into the minute, so the previous window weighs three quarters.
     private static DateTimeOffset WindowStart { get; } = new(2026, 10, 19, 12, 0, 0, TimeSpan.Zero);
 
@@ -58,7 +69,7 @@ public sealed class DefaultTenantRateLimiterTests : BaseTests, IAsyncLifetime
 
     private TenantKeyspaces Keyspaces { get; } = SingleNodeCoordination.CreateTenantKeyspaces();
 
-    private AuthenticationMetrics Metrics { get; }
+    private IMeterFactory MeterFactory { get; }
 
     private FakeTimeProvider TimeProvider { get; } = new(Now);
 
@@ -91,12 +102,8 @@ public sealed class DefaultTenantRateLimiterTests : BaseTests, IAsyncLifetime
             .GetMeasurementSnapshot()
             .Select(measurement =>
                 (
-                    measurement.Tags.GetValueOrDefault(
-                        AuthenticationMetrics.RateLimitingPartitionAttribute
-                    ) as string,
-                    measurement.Tags.GetValueOrDefault(
-                        AuthenticationMetrics.RateLimitingResultAttribute
-                    ) as string
+                    measurement.Tags.GetValueOrDefault(PartitionAttribute) as string,
+                    measurement.Tags.GetValueOrDefault(ResultAttribute) as string
                 )
             )
             .ToList();
@@ -109,16 +116,12 @@ public sealed class DefaultTenantRateLimiterTests : BaseTests, IAsyncLifetime
         // The meter factory scopes the meter to this test, so the collector sees only this limiter's measurements.
         MetricsProvider = new ServiceCollection().AddMetrics().BuildServiceProvider();
         var meterFactory = MetricsProvider.GetRequiredService<IMeterFactory>();
-        Collector = new MetricCollector<long>(
-            meterFactory,
-            OpenIdAuthenticationMetrics.MeterName,
-            AuthenticationMetrics.RateLimitingRequestsName
-        );
+        Collector = new MetricCollector<long>(meterFactory, MeterName, RequestsName);
 
         MockCounterService = CreateStrictMock<ICounterService>();
         CoordinationServices = SingleNodeCoordination.CreateServiceProvider(TimeProvider);
         SharedCounterService = CoordinationServices.GetRequiredService<ICounterService>();
-        Metrics = new AuthenticationMetrics(meterFactory);
+        MeterFactory = meterFactory;
         MockContext = CreateStrictMock<OpenIdContext>();
         MockTenantSettings = CreateStrictMock<IReadOnlySettingCollection>();
 
@@ -192,6 +195,7 @@ public sealed class DefaultTenantRateLimiterTests : BaseTests, IAsyncLifetime
         serviceCollection.AddSingleton(counterService);
         serviceCollection.AddLogging();
         serviceCollection.AddSingleton<ICollectionDataSource<RateLimitDescriptor>>(dataSource);
+        serviceCollection.AddSingleton(MeterFactory);
         serviceCollection.AddRateLimitingServices();
         var options = new ServiceProviderOptions { ValidateOnBuild = true, ValidateScopes = true };
         var serviceProvider = serviceCollection.BuildServiceProvider(options);
@@ -200,7 +204,7 @@ public sealed class DefaultTenantRateLimiterTests : BaseTests, IAsyncLifetime
         var rateLimiter = serviceProvider.GetRequiredService<IRequestRateLimiter>();
         var tenantCatalog = new DictionaryTenantRateLimitCatalog(TenantRateLimits);
         var logger = new FakeLogger<DefaultTenantRateLimiter>(LogCollector);
-        return new DefaultTenantRateLimiter(rateLimiter, tenantCatalog, Keyspaces, Metrics, logger);
+        return new DefaultTenantRateLimiter(rateLimiter, tenantCatalog, Keyspaces, logger);
     }
 
     private void SetupPrevious(string name, long count, DateTimeOffset? windowStart = null)
@@ -380,6 +384,7 @@ public sealed class DefaultTenantRateLimiterTests : BaseTests, IAsyncLifetime
         await Limiter.AcquireAsync(Stage, MockContext.Object, null, CancellationToken.None);
 
         var measurement = Assert.Single(Collector.GetMeasurementSnapshot());
+        Assert.Equal(RequestsUnit, Collector.Instrument?.Unit);
         Assert.Equal(
             OpenIdConstants.TenantEnvironmentTypes.Production,
             measurement.Tags.GetValueOrDefault(AuthenticationMetrics.TenantEnvironmentTypeAttribute)

@@ -329,6 +329,55 @@ only.
 {{- end }}
 
 {{/*
+Refuses a trusted network whose address has bits set past its prefix length, such as 10.0.0.4/8, which the host
+refuses at start because it would trust the masked network. The schema checks the CIDR notation first, so each network
+is an IPv4 or IPv6 address and a prefix length. Takes the path of the value (path) and the networks (networks).
+Rendered for its side effect only.
+*/}}
+{{- define "identity-host.knownNetworksValidate" -}}
+{{- range $index, $network := .networks }}
+{{- $address := first (splitList "/" $network) }}
+{{- $prefix := atoi (last (splitList "/" $network)) }}
+{{- $canonical := true }}
+{{- if contains ":" $address }}
+{{- $halves := splitList "::" $address }}
+{{- $head := list }}
+{{- if first $halves }}
+{{- $head = splitList ":" (first $halves) }}
+{{- end }}
+{{- $tail := list }}
+{{- if and (eq (len $halves) 2) (last $halves) }}
+{{- $tail = splitList ":" (last $halves) }}
+{{- end }}
+{{- $groups := $head }}
+{{- range until (sub 8 (add (len $head) (len $tail)) | int) }}
+{{- $groups = append $groups "0" }}
+{{- end }}
+{{- $digits := "" }}
+{{- range concat $groups $tail }}
+{{- $digits = printf "%s%s" $digits (trunc -4 (printf "000%s" .)) }}
+{{- end }}
+{{- range $position, $digit := splitList "" $digits }}
+{{- $kept := max 0 (min 4 (sub $prefix (mul $position 4))) }}
+{{- if not (regexMatch (index (list "^0$" "^[08]$" "^[048cC]$" "^[02468aAcCeE]$" "^.$") $kept) $digit) }}
+{{- $canonical = false }}
+{{- end }}
+{{- end }}
+{{- else }}
+{{- range $position, $octet := splitList "." $address }}
+{{- $kept := max 0 (min 8 (sub $prefix (mul $position 8))) }}
+{{- if mod (atoi $octet) (index (list 256 128 64 32 16 8 4 2 1) $kept) }}
+{{- $canonical = false }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- if not $canonical }}
+{{- fail (printf "%s[%d] '%s' has bits set past its prefix length: write the network's first address, such as 10.0.0.0/8 for 10.0.0.4/8, as the host refuses any other network at start." $.path $index $network) }}
+{{- end }}
+{{- end }}
+{{- end }}
+
+{{/*
 Refuses a remote key id that does not name a key version the provider can sign with. Takes the path of the value, the
 provider, the key id and an example of the key's name (keyName) and Google Cloud KMS key ring (keyRing). Rendered for its
 side effect only.
@@ -376,6 +425,7 @@ applied. Rendered for its side effect only.
 {{- fail "database.runtimeRole must be a lower-case Postgres role name of letters, digits and underscores that does not start with a digit." }}
 {{- end }}
 {{- include "identity-host.coordinationValidate" (dict "path" "coordination" "scope" .Values.coordination) }}
+{{- include "identity-host.knownNetworksValidate" (dict "path" "forwardedHeaders.knownNetworks" "networks" .Values.forwardedHeaders.knownNetworks) }}
 {{- if and .Values.directory.url (not .Values.directory.clientId) }}
 {{- fail "directory.clientId must name the cell's machine client when directory.url is set." }}
 {{- end }}
@@ -1116,6 +1166,10 @@ same configuration the pods it rewraps keys for read.
 {{- end }}
 - name: ForwardedHeaders__ForwardLimit
   value: {{ .Values.forwardedHeaders.forwardLimit | quote }}
+{{- range $name, $limit := .Values.rateLimiting.limits }}
+- name: {{ printf "RateLimiting__Limits__%s" $name | quote }}
+  value: {{ $limit | int64 | quote }}
+{{- end }}
 - name: ApiReference__DocumentEnabled
   value: {{ .Values.apiReference.documentEnabled | quote }}
 - name: ApiReference__PageEnabled

@@ -325,6 +325,49 @@ jobs:
           helm template release "$CHART" --values "$CHART/ci/management-console-values.yaml" \
             --set backendTls.existingSecret=my-tls --set backendTls.ingressSecret=my-ingress > /dev/null
 
+      - name: Render the host's rate limits and refuse an invalid trusted proxy
+        run: |
+          base="$CHART/ci/single-replica-values.yaml"
+          refuse() {
+            if helm template release "$CHART" --values "$base" "$@" > /dev/null 2>&1; then
+              echo "::error::The chart rendered a release it must refuse: $*"
+              exit 1
+            fi
+          }
+          # The host's rate limits name its own limits, each from 1 to 2147483647 (ADR-1246).
+          refuse --set rateLimiting.limits.api_adress=2400
+          refuse --set rateLimiting.limits.bff_address=2400
+          refuse --set rateLimiting.limits.api_address=0
+          refuse --set rateLimiting.limits.api_principal=2147483648
+          refuse --set rateLimiting.limits.setup_attempts=0
+          host=$(helm template release "$CHART" --values "$base" --set rateLimiting.limits.api_address=2400 \
+            --show-only templates/deployment.yaml)
+          if ! grep -A1 'name: "RateLimiting__Limits__api_address"' <<< "$host" | grep -q 'value: "2400"'; then
+            echo "::error::The host must render rateLimiting.limits as RateLimiting__Limits__<name>."
+            exit 1
+          fi
+          # A values file reads every number as a float, so a limit of a million or more renders as an integer, never as
+          # 1e+06, which the host's strict binding refuses.
+          limits="$RUNNER_TEMP/host-limits-values.yaml"
+          printf 'rateLimiting:\n  limits:\n    api_principal: 1000000\n' > "$limits"
+          host=$(helm template release "$CHART" --values "$base" --values "$limits" \
+            --show-only templates/deployment.yaml)
+          if ! grep -A1 'name: "RateLimiting__Limits__api_principal"' <<< "$host" | grep -q 'value: "1000000"'; then
+            echo "::error::The host must render a limit from a values file as an integer."
+            exit 1
+          fi
+          # A trusted network is in CIDR notation with no bits set past its prefix, and a trusted proxy is an IP address.
+          refuse --set 'forwardedHeaders.knownNetworks={10.42.0.0}'
+          refuse --set 'forwardedHeaders.knownNetworks={10.0.0.4/8}'
+          refuse --set 'forwardedHeaders.knownNetworks={fd00::1/8}'
+          refuse --set 'forwardedHeaders.knownNetworks={10.42.0.0/33}'
+          refuse --set 'forwardedHeaders.knownNetworks={ingress}'
+          refuse --set 'forwardedHeaders.knownProxies={10.0.0.256}'
+          refuse --set 'forwardedHeaders.knownProxies={10.0.0.0/8}'
+          helm template release "$CHART" --values "$base" \
+            --set 'forwardedHeaders.knownNetworks={10.42.0.0/16,fd00::/8,192.168.1.128/25,fe80::/10}' \
+            --set 'forwardedHeaders.knownProxies={10.0.0.4,::1}' > /dev/null
+
       - name: Migrate before the rollout unless disabled
         run: |
           base="$CHART/ci/single-replica-values.yaml"

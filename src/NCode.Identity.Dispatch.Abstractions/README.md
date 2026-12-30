@@ -15,8 +15,9 @@ handler, and its `configureOptions` sets the kind's timeout and concurrency desc
 registers a kind without a handler. A package registers the kinds of the jobs it produces, so the vocabulary of kinds is
 open. A kind name is lowercase ASCII letters and digits in words joined by `.` or `-`, starting with a letter, and a
 name that another job type holds, or a job type registered under another name, throws. `AddDispatchServices()` from
-`NCode.Identity.Dispatch` registers the `IDispatchJobKindRegistry` that finds the kinds and mints the marker, and
-`AddInProcessJobDispatcher()` registers the default dispatcher.
+`NCode.Identity.Dispatch` registers the `IDispatchJobKindRegistry` that finds the kinds and mints the marker, and no
+dispatcher by itself: `AddOutboxJobDispatcher()` registers the durable outbox dispatcher, and
+`AddInProcessJobDispatcher()` the in-process dispatcher for a composition without a store.
 
 ## Dispatching
 
@@ -27,7 +28,7 @@ no kind names.
 
 ## Related Packages
 
-- `NCode.Identity.Dispatch` is the implementation, with the in-process dispatcher.
+- `NCode.Identity.Dispatch` is the implementation, with the outbox dispatcher and the in-process dispatcher.
 
 ## Documentation
 

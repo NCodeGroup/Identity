@@ -128,6 +128,8 @@ public static class DefaultRegistration
                 IRateLimitSurface,
                 DirectoryRateLimitSurface
             >();
+            var hostSurface = new HostRateLimitSurface { Name = DirectoryRateLimits.Surface };
+            serviceCollection.AddSingleton(hostSurface);
             serviceCollection.TryAddEnumerableSingleton<
                 ICollectionDataSource<RateLimitDescriptor>,
                 DirectoryRateLimitDescriptorDataSource

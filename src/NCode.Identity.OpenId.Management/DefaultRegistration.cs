@@ -113,6 +113,8 @@ public static class DefaultRegistration
                 IRateLimitSurface,
                 ManagementRateLimitSurface
             >();
+            var hostSurface = new HostRateLimitSurface { Name = ManagementRateLimits.Surface };
+            serviceCollection.AddSingleton(hostSurface);
             serviceCollection.TryAddEnumerableSingleton<
                 ICollectionDataSource<RateLimitDescriptor>,
                 ManagementRateLimitDescriptorDataSource

@@ -3881,7 +3881,8 @@ Until the first stable release, the [Unreleased] section describes the product a
   Copilot skills. The first Definition-of-Done stage checks every pair's name, description, and ordered workflow body,
   covering the generated workflows and the hand-written audit pair, with fixture tests proving that missing adapters,
   drift, and unsupported skill settings fail. Skills use the session's selected model and stay available for automatic
-  selection; Local prompts keep their model-selection metadata. [AGENTS.md](AGENTS.md#local-and-copilot-customizations)
+  selection; Local prompts keep their model-selection metadata.
+  [plan-tools.instructions.md](.github/instructions/plan-tools.instructions.md#local-and-copilot-customizations)
   explains model selection and Copilot's Review Migrations banner. See issue
   [#179](https://github.com/NCodeGroup/Identity/issues/179) and
   [ADR-1170](docs/decisions/1170-agent-work-is-planned-on-claude-opus-and-executed-step-by-step-on-claude-sonnet.md#dual-runtime-customization-contract).

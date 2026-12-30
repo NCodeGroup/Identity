@@ -82,6 +82,56 @@
         }
       }
     },
+    "awsRolesAnywhere": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "trustAnchorArn": {
+          "type": "string",
+          "pattern": "^(arn:aws[a-z-]*:rolesanywhere:[a-z0-9-]+:[0-9]{12}:trust-anchor/[0-9a-f-]{36})?$"
+        },
+        "profileArn": {
+          "type": "string",
+          "pattern": "^(arn:aws[a-z-]*:rolesanywhere:[a-z0-9-]+:[0-9]{12}:profile/[0-9a-f-]{36})?$"
+        },
+        "roleArn": {
+          "type": "string",
+          "pattern": "^(arn:aws[a-z-]*:iam::[0-9]{12}:role/[A-Za-z0-9+=,.@_/-]+)?$"
+        },
+        "certificateSecret": {
+          "type": "string"
+        },
+        "sessionDurationSeconds": {
+          "type": "integer",
+          "minimum": 900,
+          "maximum": 43200
+        },
+        "image": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "repository": {
+              "type": "string",
+              "minLength": 1
+            },
+            "tag": {
+              "type": "string"
+            },
+            "digest": {
+              "type": "string",
+              "pattern": "^(sha256:[0-9a-f]{64})?$"
+            },
+            "pullPolicy": {
+              "type": "string",
+              "enum": ["Always", "IfNotPresent", "Never"]
+            }
+          }
+        },
+        "resources": {
+          "type": "object"
+        }
+      }
+    },
     "azureWorkloadIdentity": {
       "type": "object",
       "additionalProperties": false,
@@ -795,6 +845,9 @@
       "properties": {
         "webIdentity": {
           "$ref": "#/definitions/awsWebIdentity"
+        },
+        "rolesAnywhere": {
+          "$ref": "#/definitions/awsRolesAnywhere"
         }
       }
     },
@@ -1671,6 +1724,9 @@
           "properties": {
             "webIdentity": {
               "$ref": "#/definitions/awsWebIdentity"
+            },
+            "rolesAnywhere": {
+              "$ref": "#/definitions/awsRolesAnywhere"
             }
           }
         },

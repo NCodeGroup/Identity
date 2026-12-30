@@ -137,9 +137,10 @@ root lives outside the database.
 - A database dump or backup exposes no secret and no grant payload without the root key, and key management service
   audit logs record every unwrap.
 - The vendor choice shrinks to keyless authentication, region, deletion protection and cost. AWS web identity federation
-  needs a publicly discoverable service-account issuer; a cluster without one uses the `local` provider.
-- The Helm chart mounts AWS web identity credentials only in a pod that selects `aws-kms`, and refuses a malformed key
-  ARN before the release renders.
+  needs a publicly discoverable service-account issuer; a cluster without one reaches AWS KMS through IAM Roles Anywhere
+  ([ADR-1560](1560-a-pod-reaches-aws-through-web-identity-or-iam-roles-anywhere.md)).
+- The Helm chart gives AWS credentials only to a pod that uses AWS KMS or Amazon SES, and refuses a malformed key ARN
+  before the release renders.
 - Losing the root key without a recovery key loses every stored secret and grant payload; Production makes operators
   decide.
 - A compromised replica still exposes the keys it has loaded; remote signing is the answer to that.

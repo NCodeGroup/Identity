@@ -1,0 +1,29 @@
+# A production release whose root key is in AWS KMS, reached through IAM Roles Anywhere on a cluster whose
+# service-account issuer AWS can't reach.
+cell:
+  name: ci-aws-roles-anywhere
+  region: ci
+  isControlPlane: true
+allowedHosts:
+  - id.example.com
+tenantResolution:
+  staticSingle:
+    issuer: https://id.example.com
+database:
+  existingSecret: identity-database
+  runtimeRole: ncode_identity_app
+migrations:
+  database:
+    existingSecret: identity-database-owner
+aws:
+  rolesAnywhere:
+    trustAnchorArn: arn:aws:rolesanywhere:us-west-2:111122223333:trust-anchor/11111111-2222-3333-4444-555555555555
+    profileArn: arn:aws:rolesanywhere:us-west-2:111122223333:profile/66666666-7777-8888-9999-000000000000
+    roleArn: arn:aws:iam::111122223333:role/ncode-identity-root-key
+    certificateSecret: identity-aws-workload
+secretProtection:
+  rootKeyProvider: aws-kms
+  awsKms:
+    keyArn: arn:aws:kms:us-west-2:111122223333:alias/ncode-identity-root
+  recovery:
+    publicKeyConfigMap: identity-recovery-key

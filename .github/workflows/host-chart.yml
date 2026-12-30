@@ -163,6 +163,24 @@ jobs:
           refuse --set environment=Staging --set secretProtection.local.keySecret=
           refuse --set secretProtection.rootKeyProvider=aws-kms
           refuse --set secretProtection.rootKeyProvider=aws-kms --set secretProtection.awsKms.keyArn=not-an-arn
+          # An AWS identity is web identity or IAM Roles Anywhere, never both, and IAM Roles Anywhere names its trust
+          # anchor, profile, role and certificate Secret together, its profile in the trust anchor's region (ADR-1560).
+          anywhere=(--set aws.rolesAnywhere.trustAnchorArn=arn:aws:rolesanywhere:us-west-2:111122223333:trust-anchor/11111111-2222-3333-4444-555555555555
+            --set aws.rolesAnywhere.profileArn=arn:aws:rolesanywhere:us-west-2:111122223333:profile/66666666-7777-8888-9999-000000000000
+            --set aws.rolesAnywhere.roleArn=arn:aws:iam::111122223333:role/x --set aws.rolesAnywhere.certificateSecret=identity-aws-workload)
+          helm template release "$CHART" --values "$base" "${anywhere[@]}" > /dev/null
+          refuse "${anywhere[@]}" --set aws.rolesAnywhere.certificateSecret=
+          refuse "${anywhere[@]}" --set aws.rolesAnywhere.roleArn=
+          refuse --set aws.rolesAnywhere.profileArn=arn:aws:rolesanywhere:us-west-2:111122223333:profile/66666666-7777-8888-9999-000000000000
+          refuse "${anywhere[@]}" --set aws.webIdentity.roleArn=arn:aws:iam::111122223333:role/x
+          refuse "${anywhere[@]}" --set aws.rolesAnywhere.profileArn=arn:aws:rolesanywhere:us-east-1:111122223333:profile/66666666-7777-8888-9999-000000000000
+          refuse "${anywhere[@]}" --set aws.rolesAnywhere.trustAnchorArn=arn:aws:iam::111122223333:role/x
+          refuse "${anywhere[@]}" --set aws.rolesAnywhere.sessionDurationSeconds=600
+          refuse "${anywhere[@]}" --set aws.rolesAnywhere.image.digest=sha256:0dcc
+          # The console's identity has the same rules.
+          console="$CHART/ci/management-console-values.yaml"
+          helm template release "$CHART" --values "$base" --values "$console" > /dev/null
+          refuse --values "$console" --set managementConsole.aws.rolesAnywhere.roleArn=arn:aws:iam::111122223333:role/x
           refuse --set secretProtection.rootKeyProvider=azure-key-vault
           refuse --set secretProtection.rootKeyProvider=azure-key-vault --set secretProtection.azureKeyVault.keyId=https://contoso.vault.azure.net/secrets/root
           refuse --set secretProtection.rootKeyProvider=azure-key-vault --set secretProtection.azureKeyVault.keyId=https://contoso.vault.azure.net/keys/root --set secretProtection.azureKeyVault.workloadIdentity.clientId=00000000-0000-0000-0000-000000000000
@@ -578,6 +596,79 @@ jobs:
             'GOOGLE_APPLICATION_CREDENTIALS' 'SecretProtection__RemoteKeyProviders__AzureKeyVault__TagPrefix' \
             'SecretProtection__RemoteKeyProviders__GoogleCloudKms__LabelPrefix'
           reject "$bound" '__AwsKms__Region' '__AzureKeyVault__VaultUri' '__GoogleCloudKms__KeyRing'
+
+      - name: Reach AWS through IAM Roles Anywhere where the cluster's issuer is private
+        run: |
+          expect() {
+            local rendered="$1"; shift
+            for expected in "$@"; do
+              if ! grep -q -- "$expected" <<< "$rendered"; then
+                echo "::error::The release lacks: $expected"
+                exit 1
+              fi
+            done
+          }
+          reject() {
+            local rendered="$1"; shift
+            for unexpected in "$@"; do
+              if grep -q -- "$unexpected" <<< "$rendered"; then
+                echo "::error::The release renders what it must not: $unexpected"
+                exit 1
+              fi
+            done
+          }
+          release="$CHART/ci/aws-roles-anywhere-values.yaml"
+          base="$CHART/ci/single-replica-values.yaml"
+          anywhere=(--set aws.rolesAnywhere.trustAnchorArn=arn:aws:rolesanywhere:us-west-2:111122223333:trust-anchor/11111111-2222-3333-4444-555555555555
+            --set aws.rolesAnywhere.profileArn=arn:aws:rolesanywhere:us-west-2:111122223333:profile/66666666-7777-8888-9999-000000000000
+            --set aws.rolesAnywhere.roleArn=arn:aws:iam::111122223333:role/x --set aws.rolesAnywhere.certificateSecret=identity-aws-workload)
+          rewrap=(--set secretProtection.rewrapJob.enabled=true --set secretProtection.rewrapJob.command=rewrap)
+          setup=(--set setup.token.existingSecret=identity-setup-token --set setup.job.enabled=true --set setup.job.existingSecret=identity-setup-root)
+          ses=(--set mail.amazonSes.region=us-east-1 --set mail.amazonSes.from=no-reply@example.com)
+          # The credential helper is a native sidecar, pinned by digest, that signs in the trust anchor's region and reads
+          # the workload's certificate from its Secret; the host reads the role's credentials from it on the pod's
+          # loopback and carries no web identity (ADR-1560).
+          host=$(helm template release "$CHART" --values "$release" --show-only templates/deployment.yaml)
+          expect "$host" 'initContainers:' 'name: aws-signing-helper' 'restartPolicy: Always' \
+            'image: "public.ecr.aws/rolesanywhere/credential-helper@sha256:' '- "us-west-2"' \
+            'secretName: identity-aws-workload' 'name: AWS_EC2_METADATA_SERVICE_ENDPOINT' 'value: http://127.0.0.1:9911/'
+          reject "$host" 'AWS_ROLE_ARN' 'aws-web-identity' 'AWS_ACCESS_KEY_ID'
+          # Both containers of the pod, the helper's and the host's, keep the restricted security context.
+          images=$(grep -c -E '^\s+image: ' <<< "$host")
+          restricted=$(grep -c -E '^\s+allowPrivilegeEscalation: false$' <<< "$host")
+          if [ "$images" -ne 2 ] || [ "$restricted" -ne 2 ]; then
+            echo "::error::A container of the host's pod lacks the restricted security context"
+            exit 1
+          fi
+          # The Jobs that read the root key carry the helper; the migration Job, which reads none, carries nothing of it.
+          expect "$(helm template release "$CHART" --values "$release" "${setup[@]}" \
+            --show-only templates/setup-job.yaml)" 'name: aws-signing-helper' 'name: AWS_EC2_METADATA_SERVICE_ENDPOINT'
+          expect "$(helm template release "$CHART" --values "$release" "${rewrap[@]}" \
+            --show-only templates/secret-protection-job.yaml)" 'name: aws-signing-helper'
+          expect "$(helm template release "$CHART" --values "$release" --set recovery.recoverSignIn.enabled=true \
+            --show-only templates/recovery-job.yaml)" 'name: aws-signing-helper'
+          reject "$(helm template release "$CHART" --values "$release" --show-only templates/migration-job.yaml)" \
+            'aws-signing-helper' 'AWS_EC2_METADATA_SERVICE_ENDPOINT' 'name: aws-roles-anywhere'
+          # Amazon SES alone gives the helper to the Deployment, the one pod that sends mail, and to no Job.
+          expect "$(helm template release "$CHART" --values "$base" "${anywhere[@]}" "${ses[@]}" \
+            --show-only templates/deployment.yaml)" 'name: aws-signing-helper' 'name: Mail__AmazonSes__Region'
+          reject "$(helm template release "$CHART" --values "$base" "${anywhere[@]}" "${ses[@]}" "${setup[@]}" \
+            --show-only templates/setup-job.yaml)" 'aws-signing-helper'
+          # A release that uses no AWS service carries no helper, whatever its identity values say.
+          reject "$(helm template release "$CHART" --values "$base" "${anywhere[@]}")" 'aws-signing-helper' \
+            'AWS_EC2_METADATA_SERVICE_ENDPOINT' 'name: aws-roles-anywhere'
+          # The console reaches AWS through an IAM Roles Anywhere identity of its own, which the server's pods never carry.
+          console=(--values "$CHART/ci/management-console-remote-keys-values.yaml"
+            --set managementConsole.aws.webIdentity.roleArn=
+            --set managementConsole.aws.rolesAnywhere.trustAnchorArn=arn:aws:rolesanywhere:us-west-2:111122223333:trust-anchor/11111111-2222-3333-4444-555555555555
+            --set managementConsole.aws.rolesAnywhere.profileArn=arn:aws:rolesanywhere:us-west-2:111122223333:profile/66666666-7777-8888-9999-000000000000
+            --set managementConsole.aws.rolesAnywhere.roleArn=arn:aws:iam::111122223333:role/ncode-identity-management-console
+            --set managementConsole.aws.rolesAnywhere.certificateSecret=identity-console-aws-workload)
+          expect "$(helm template release "$CHART" "${console[@]}" \
+            --show-only templates/management-console-deployment.yaml)" 'name: aws-signing-helper' \
+            'secretName: identity-console-aws-workload' 'name: AWS_EC2_METADATA_SERVICE_ENDPOINT'
+          reject "$(helm template release "$CHART" "${console[@]}" --show-only templates/deployment.yaml)" \
+            'aws-signing-helper' 'AWS_EC2_METADATA_SERVICE_ENDPOINT'
 
       - name: Render the cell's identity and the control plane it reaches
         run: |

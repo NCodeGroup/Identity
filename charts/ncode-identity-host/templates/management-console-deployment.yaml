@@ -76,6 +76,10 @@ spec:
             matchLabels:
               {{- include "identity-host.managementConsole.selectorLabels" . | nindent 14 }}
       {{- end }}
+      {{- with include "identity-host.kmsCredentials.awsSidecar" $credentials | trim }}
+      initContainers:
+        {{- . | nindent 8 }}
+      {{- end }}
       containers:
         - name: management-console
           image: {{ include "identity-host.managementConsole.image" . | quote }}

@@ -3254,9 +3254,10 @@ Until the first stable release, the [Unreleased] section describes the product a
   authorization error redirected to the client), and, on token requests that reach grant-handler selection,
   `ncode.identity.openid.grant_type` (a registered grant type, else `_OTHER`); the attribute names are constants on
   `OpenIdMetricAttributes`. `NCode.Identity.OpenId.Authentication` owns the meter
-  `OpenIdAuthenticationMetrics.MeterName` and the counter `ncode.identity.rate_limiting.requests` (`{request}`) by
-  `ncode.identity.rate_limiting.partition` and `ncode.identity.rate_limiting.result` (`admitted`, `rejected`,
-  `store_unavailable`). The opt-in `NCode.Identity.AspNetCore.OpenTelemetry` package provides
+  `OpenIdAuthenticationMetrics.MeterName`, and `NCode.Identity.RateLimiting` the meter `RateLimitingMetrics.MeterName`
+  and the counter `ncode.identity.rate_limiting.requests` (`{request}`) by `ncode.identity.rate_limiting.partition` and
+  `ncode.identity.rate_limiting.result` (`admitted`, `overage`, `rejected`, `store_unavailable`), which counts every
+  judgement of every rate-limit scope. The opt-in `NCode.Identity.AspNetCore.OpenTelemetry` package provides
   `AddOpenTelemetryMetrics(configuration)`, which the reference host and the directory host call: the family's meters,
   ASP.NET Core, Kestrel, `System.Net.Http` (bounded attributes only), and the runtime, exported over OTLP when
   `OTEL_EXPORTER_OTLP_ENDPOINT` is set; the exporter is added to the metrics pipeline only, so logs and traces stay the

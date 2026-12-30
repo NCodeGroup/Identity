@@ -203,8 +203,9 @@ only gets the sign-up verification out of the way.
 3. **Upgrade to Pay As You Go:** *Billing & Cost Management* → *Upgrade and Manage Payment*. The card is authorized for
    $100, which Oracle reverses. The upgrade keeps the Always Free resources, the monthly Ampere A1 allowance among them
    (1,500 OCPU-hours and 9,000 GB-hours, ≈ 2 OCPU / 12 GB always-on, which the lab's two nodes use whole), and exempts
-   the tenancy from idle-resource reclamation. Wait for the confirmation email. While a new account's billing is still
-   being provisioned, the upgrade isn't offered: steps 4 and 5 can go first, but create no servers before step 6.
+   the tenancy from idle-resource reclamation. The upgrade can take a day or two: wait for the confirmation email, and
+   for *Plan Type* on that page to read *Pay As You Go*. While a new account's billing is still being provisioned, the
+   upgrade isn't offered: steps 4 and 5 can go first, but create no servers before step 6.
 4. **Create the deployer's key** on the machine that deploys, so the private key never leaves it:
 
    ```bash

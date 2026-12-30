@@ -213,6 +213,27 @@ public class MailDeliveryJobHandlerTests : BaseTests, IAsyncLifetime
     }
 
     [Fact]
+    public async Task HandleAsync_WhenTheModelIsNull_CountsAFailureLogsAndRethrows()
+    {
+        var job = Job with { Model = JsonSerializer.SerializeToElement<CodeModel?>(null) };
+
+        var thrown = await Assert.ThrowsAsync<JsonException>(async () =>
+            await Handler.HandleAsync(job, Context, CancellationToken.None)
+        );
+
+        Assert.Equal("The 'code' mail model is null.", thrown.Message);
+
+        var measurement = Assert.Single(MessagesCollector.GetMeasurementSnapshot());
+        Assert.Equal(
+            MailDeliveryMetrics.FailedResult,
+            measurement.Tags[MailDeliveryMetrics.ResultAttribute]
+        );
+        var record = Assert.Single(Logger.Collector.GetSnapshot());
+        Assert.Equal(EventIds.MailDeliveryFailed, record.Id.Id);
+        Assert.Same(thrown, record.Exception);
+    }
+
+    [Fact]
     public async Task HandleAsync_WhenTheCallerCancels_PropagatesWithoutCountingOrLogging()
     {
         using var cancellationTokenSource = new CancellationTokenSource();

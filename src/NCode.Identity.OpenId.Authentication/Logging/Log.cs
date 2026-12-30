@@ -740,6 +740,18 @@ internal static partial class Log
         string reason
     );
 
+    [LoggerMessage(
+        EventId = EventIds.CibaPushApprovalRestoreFailed,
+        Level = LogLevel.Error,
+        Message = "The CIBA push delivery for client '{ClientId}' could not return request '{AuthReqId}' to the approved state after its tokens failed to mint."
+    )]
+    internal static partial void CibaPushApprovalRestoreFailed(
+        this ILogger logger,
+        string clientId,
+        string authReqId,
+        Exception exception
+    );
+
     // See ADR-1534.
     [LoggerMessage(
         EventId = EventIds.AuditStreamDeliveryFailed,

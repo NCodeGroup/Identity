@@ -96,7 +96,9 @@ poll, ping or push.**
      duplicate run of the job finds the request redeemed and issues nothing. The redemption is a status of the payload
      and not the consumption a poll spends, so that it applies after the request's lifetime and a failure to mint, also
      by cancellation, returns the request to `Approved` while it is still `Redeemed`, on its own bounded token, before
-     the failure reaches the dispatcher, which retries the job. A `POST` that fails after the tokens were issued is not
+     the failure reaches the dispatcher, which retries the job; a return that itself fails is logged with the client and
+     the `auth_req_id` and leaves the failure of the mint as the one the dispatcher sees. A `POST` that fails after the
+     tokens were issued is not
      re-minted, so the issuance is at most once and the client recovers by starting a new request. A delivery that is
      skipped logs its reason.
 9. **A denial reaches a ping or push client once.** Only the call that decides a request notifies: `DenyAsync`, also

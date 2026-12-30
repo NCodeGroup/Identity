@@ -30,12 +30,12 @@ namespace NCode.Identity.OpenId.Authentication.Endpoints.BackchannelAuthenticati
 /// job. Issuing the tokens redeems the approval once before the tokens are minted, so tokens are issued at most once
 /// per approval: a duplicate run of the job finds the request redeemed and issues nothing. A failure to mint the
 /// tokens, also by cancellation, returns the approval to its approved state before the failure reaches the dispatcher,
-/// so the retry issues them; a <c>POST</c> that fails after the tokens were issued does not mint another set, so such a
-/// push client recovers by starting a new request. A delivery that is skipped logs its reason. A delivery failure
-/// throws so the <see cref="IJobDispatcher"/> retries the job (up to its attempt limit), giving CIBA ping and error
-/// delivery at-least-once semantics. The response body is never read: the delivery waits for the status line and
-/// headers only, so a hostile endpoint cannot make the server buffer a body. A failed delivery logs its cause before it
-/// throws.
+/// so the retry issues them, and a return that itself fails is logged and leaves the failure of the mint as the one the
+/// dispatcher sees; a <c>POST</c> that fails after the tokens were issued does not mint another set, so such a push
+/// client recovers by starting a new request. A delivery that is skipped logs its reason. A delivery failure throws so
+/// the <see cref="IJobDispatcher"/> retries the job (up to its attempt limit), giving CIBA ping and error delivery
+/// at-least-once semantics. The response body is never read: the delivery waits for the status line and headers only,
+/// so a hostile endpoint cannot make the server buffer a body. A failed delivery logs its cause before it throws.
 /// </summary>
 internal sealed class CibaDeliveryJobHandler(
     IHttpClientFactory httpClientFactory,
@@ -228,11 +228,19 @@ internal sealed class CibaDeliveryJobHandler(
         }
         catch
         {
-            await PostCommitWork.RunAsync(
-                TimeProvider,
-                RestoreApprovalAsync,
-                (openIdContext, grantId)
-            );
+            // A restore that fails is logged and must not replace the mint's exception, which the dispatcher records.
+            try
+            {
+                await PostCommitWork.RunAsync(
+                    TimeProvider,
+                    RestoreApprovalAsync,
+                    (openIdContext, grantId)
+                );
+            }
+            catch (Exception restoreException)
+            {
+                Logger.CibaPushApprovalRestoreFailed(job.ClientId, job.AuthReqId, restoreException);
+            }
 
             throw;
         }

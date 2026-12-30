@@ -516,6 +516,55 @@ public class CibaDeliveryJobHandlerTests : BaseTests
     }
 
     [Fact]
+    public async Task HandleAsync_WhenPushAndTheTokensCannotBeMintedAndTheRestoreFails_ThrowsTheMintFailureAndLogsTheRestore()
+    {
+        var mockContext = SetupPushContext(
+            PersistedGrantStatus.Active,
+            DeviceAuthorizationStatus.Approved
+        );
+        var mockClient = SetupPushClient(mockContext);
+        var failure = new InvalidOperationException("The signing key is unavailable.");
+        var restoreFailure = new TimeoutException("The store is unavailable.");
+        MockTokenResponseService
+            .Setup(x =>
+                x.CreateTokenResponseAsync(
+                    mockContext.Object,
+                    mockClient.Object,
+                    It.IsAny<CibaGrant>(),
+                    ProofOfPossessionBinding.Unbound,
+                    CancellationToken.None
+                )
+            )
+            .Returns(() => throw failure)
+            .Verifiable();
+        var updates = 0;
+        MockPersistedGrantService
+            .Setup(x =>
+                x.UpdatePayloadIncludingExpiredAsync(
+                    mockContext.Object,
+                    PushGrantId,
+                    It.IsAny<Func<PersistedGrant<CibaGrant>, PersistedGrantUpdate<CibaGrant>?>>(),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .Returns(() => updates++ == 0 ? new ValueTask<bool>(true) : throw restoreFailure)
+            .Verifiable(Times.Exactly(2));
+
+        var thrown = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            Subject.HandleAsync(CreatePushJob(), Context(), CancellationToken.None).AsTask()
+        );
+
+        Assert.Same(failure, thrown);
+        var record = Assert.Single(
+            Logger.Collector.GetSnapshot(),
+            r => r.Id.Id == EventIds.CibaPushApprovalRestoreFailed
+        );
+        Assert.Same(restoreFailure, record.Exception);
+        Assert.Equal("client-1", record.GetStructuredStateValue("ClientId"));
+        Assert.Equal(AuthReqId, record.GetStructuredStateValue("AuthReqId"));
+    }
+
+    [Fact]
     public async Task HandleAsync_WhenPushAndThePostFailsAfterTheTokensWereMinted_MintsNothingOnTheRetry()
     {
         var errorHandler = new RecordingHttpMessageHandler(HttpStatusCode.ServiceUnavailable);

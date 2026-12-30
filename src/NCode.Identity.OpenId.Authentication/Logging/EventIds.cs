@@ -124,4 +124,10 @@ internal static class EventIds
     /// deliver.
     /// </summary>
     public const int CibaPushDeliverySkipped = Base + 85;
+
+    /// <summary>
+    /// Identifies the error that a CIBA push delivery could not return its approval to the approved state after the
+    /// tokens failed to mint.
+    /// </summary>
+    public const int CibaPushApprovalRestoreFailed = Base + 86;
 }

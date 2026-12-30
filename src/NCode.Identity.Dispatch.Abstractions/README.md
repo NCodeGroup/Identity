@@ -4,7 +4,9 @@ The contracts of NCode.Identity's background jobs: the job dispatcher port (`IJo
 alone or in the unit of work of the change it follows, the job (`IDispatchJob`) and its handler, the registered job
 kinds (`DispatchJobKind`, `DispatchJobKindOptions`, `IDispatchJobKindRegistry`), the store of dispatched jobs
 (`IDispatchJobStore`, `DispatchJobRecord`), the protector of their payloads (`IDispatchPayloadProtector`), the dispatch
-context and options, and the `DispatchLibrary` marker. A durable or distributed backend implements `IJobDispatcher`.
+context and options, the drain contracts (`DispatchJobClaim`, `ClaimedDispatchJob`, `DispatchJobFailure`), the owner of
+a job (`IDispatchJobOwnerContext`), the runner of a claimed job (`IDispatchJobRunner`), and the `DispatchLibrary`
+marker. A durable or distributed backend implements `IJobDispatcher`.
 
 ## Registration
 

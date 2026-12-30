@@ -6,14 +6,42 @@ directory issues and validates its own bearer tokens.
 
 ## Registration
 
-`builder.AddOpenIdDirectoryServer(configuration)` extends the `IServiceBuilder<OpenIdClientLibrary>` that
-`AddOpenIdClientLibrary()` returns, registers the store as the tenant, team, cell, platform and replicated-document
-directories, runs a hosted service that deletes the expired tenant move offers every hour, and binds
+`builder.AddOpenIdDirectoryServer(configuration, rateLimiting)` extends the `IServiceBuilder<OpenIdClientLibrary>` that
+`AddOpenIdClientLibrary()` returns and takes the `IServiceBuilder<RateLimitingLibrary>` that `AddRateLimitingServices()`
+from `NCode.Identity.RateLimiting` returns, the proof that the request rate limiter is registered. It registers the
+store as the tenant, team, cell, platform and replicated-document directories, runs a hosted service that deletes the
+expired tenant move offers every hour, registers the `directory` rate-limit surface and its limits, and binds
 `DirectoryServerOptions` strictly from the `DirectoryServer` section, which names the issuer, the control-plane cell and
 that cell's root tenant and is validated when the host starts. `endpoints.MapDirectory()` maps the API.
 
+```csharp
+var rateLimiting = builder.Services.AddRateLimitingServices();
+builder.Services.AddStrictOptions<RateLimitingOptions>(
+    builder.Configuration.GetSection(RateLimitingOptions.SectionName)
+);
+builder
+    .Services.AddSecretsLibrary()
+    .AddJoseLibrary()
+    .AddJwtLibrary()
+    .AddOpenIdClientLibrary()
+    .AddOpenIdDirectoryServer(builder.Configuration, rateLimiting);
+```
+
 The host registers the `IDbContextFactory<DirectoryDbContext>`, the JWT library, NCode.Jose's `IReplayCache` over
-coordination records and an `IPublicJwksReader`, and lists its host names in `AllowedHosts`.
+coordination records, an `IPublicJwksReader` and the coordination counters the rate limits count in
+(`AddIdentityCoordination`), binds the `RateLimiting` section that sets the limits, and lists its host names in
+`AllowedHosts`.
+
+## Rate Limits
+
+Every route of the directory API, the token route included, is limited in the host scope of
+`NCode.Identity.RateLimiting`, counted in the shared coordination counters: `directory_address`, 6,000 requests a minute
+from one remote address, judged before the token route reads its client assertion and before a bearer token is
+validated, and `directory_client`, 3,000 requests a minute of one authenticated cell, judged once its access token is
+validated. A request over either is answered `429 Too Many Requests` with `Retry-After` and `Cache-Control: no-store`,
+as a problem document whose `retryAfterSeconds` member repeats `Retry-After`. A request without a remote address is not
+counted by `directory_address`, and a coordination store that does not answer admits every request uncounted, as every
+rate limit does. `RateLimiting:Limits:directory_address` and `RateLimiting:Limits:directory_client` set other limits.
 
 ## Related Packages
 

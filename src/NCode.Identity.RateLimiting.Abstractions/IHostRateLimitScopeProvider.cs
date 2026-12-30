@@ -22,5 +22,7 @@ public interface IHostRateLimitScopeProvider
     /// <param name="surface">The name of the surface whose requests the scope counts, which a refusal is logged
     /// with.</param>
     /// <returns>The host scope of <paramref name="surface"/>.</returns>
+    /// <exception cref="InvalidOperationException">No registered <see cref="HostRateLimitSurface"/> names
+    /// <paramref name="surface"/>.</exception>
     RateLimitScope GetScope(string surface);
 }

@@ -165,6 +165,7 @@ public sealed class DefaultRegistrationTests : BaseTests
         serviceCollection.AddLogging();
         serviceCollection.AddSingleton(counterService);
         serviceCollection.Configure<CoordinationHostOptions>(options => options.Cluster = "test");
+        serviceCollection.AddSingleton(new HostRateLimitSurface { Name = "surface" });
 
         serviceCollection.AddRateLimitingServices();
 

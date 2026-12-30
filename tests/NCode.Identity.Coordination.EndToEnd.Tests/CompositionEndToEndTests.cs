@@ -182,8 +182,8 @@ public sealed class CompositionEndToEndTests(ProviderContainersFixture fixture)
         await using var departureEnumerator = departures.GetAsyncEnumerator(cancellation.Token);
         var departed = departureEnumerator.MoveNextAsync().AsTask();
 
-        // The watch reports only a member that leaves after its first view, and nothing signals that it holds one, so
-        // a probe node joins and leaves until the watch reports it, which proves the watch is live.
+        // The watch reports only a member that leaves after its first view, and nothing signals that it holds one, so a
+        // probe node joins and leaves until the watch reports it, which proves the watch is live.
         await ProveWatchIsLiveAsync(provider, cluster, departed, cancellation.Token);
         Assert.True(await departed);
         departed = departureEnumerator.MoveNextAsync().AsTask();

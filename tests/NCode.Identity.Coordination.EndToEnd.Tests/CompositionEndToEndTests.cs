@@ -110,23 +110,30 @@ public sealed class CompositionEndToEndTests(ProviderContainersFixture fixture)
 
     #region Dispatch Coordination Tests
 
-    private static async ValueTask WaitForMembersAsync(
-        IHost host,
-        int count,
+    private async ValueTask ProveWatchIsLiveAsync(
+        string provider,
+        string cluster,
+        Task<bool> departed,
         CancellationToken cancellationToken
     )
     {
-        var hostOptions = host
-            .Services.GetRequiredService<IOptions<CoordinationHostOptions>>()
-            .Value;
-        var keyspace = new Keyspace(hostOptions.Cluster, [.. hostOptions.KeyspaceSegments]);
-        var group = keyspace.CreateKey(hostOptions.Group);
-        var membership = host.Services.GetRequiredService<IMembershipService>();
-        var view = await membership.ReadAsync(group, null, cancellationToken);
-        while (view.Members.Length < count)
+        while (true)
         {
-            await Task.Delay(TimeSpan.FromMilliseconds(50), cancellationToken);
-            view = await membership.ReadAsync(group, null, cancellationToken);
+            using var probe = BuildHost(provider, cluster, $"probe-{Guid.NewGuid():N}"[..20]);
+            await probe.StartAsync(cancellationToken);
+            await probe
+                .Services.GetRequiredService<IHostSessionService>()
+                .WaitForSessionAsync(cancellationToken);
+            await probe.StopAsync(cancellationToken);
+
+            var winner = await Task.WhenAny(
+                departed,
+                Task.Delay(TimeSpan.FromSeconds(3), cancellationToken)
+            );
+            if (winner == departed)
+            {
+                return;
+            }
         }
     }
 
@@ -175,9 +182,11 @@ public sealed class CompositionEndToEndTests(ProviderContainersFixture fixture)
         await using var departureEnumerator = departures.GetAsyncEnumerator(cancellation.Token);
         var departed = departureEnumerator.MoveNextAsync().AsTask();
 
-        // The watch reports only a member that leaves after its first view, so the node stops once the group shows both
-        // members and the watch had a chance to take a view.
-        await WaitForMembersAsync(second, 2, cancellation.Token);
+        // The watch reports only a member that leaves after its first view, and nothing signals that it holds one, so
+        // a probe node joins and leaves until the watch reports it, which proves the watch is live.
+        await ProveWatchIsLiveAsync(provider, cluster, departed, cancellation.Token);
+        Assert.True(await departed);
+        departed = departureEnumerator.MoveNextAsync().AsTask();
         await first.StopAsync(cancellation.Token);
         var reported = await departed;
 

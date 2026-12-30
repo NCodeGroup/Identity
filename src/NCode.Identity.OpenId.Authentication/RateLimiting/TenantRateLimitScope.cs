@@ -1,6 +1,7 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: Apache-2.0
 
+using System.Diagnostics;
 using Microsoft.Extensions.Logging;
 using NCode.Coordination;
 using NCode.Identity.OpenId.Authentication.Clients;
@@ -17,15 +18,14 @@ namespace NCode.Identity.OpenId.Authentication.RateLimiting;
 /// <summary>
 /// The <see cref="RateLimitScope"/> of one request to a tenant: its counters lie in the tenant's keyspace, a limit is
 /// read from the setting its <see cref="TenantRateLimit"/> names, in the client's effective settings when the stage
-/// names a client and in the tenant's otherwise, and an unset limit is unlimited. Each judged limit is counted in
-/// <c>ncode.identity.rate_limiting.requests</c> with the tenant's environment type, a refusal is logged with the
-/// tenant's identifier, and the usage meters of a stage that admits the request are added to its rate-limit state.
+/// names a client and in the tenant's otherwise, and an unset limit is unlimited. The measurement of each judged limit
+/// carries the tenant's environment type, a refusal is logged with the tenant's identifier, and the usage meters of a
+/// stage that admits the request are added to its rate-limit state.
 /// </summary>
 /// <param name="openIdContext">The <see cref="OpenIdContext"/> of the request.</param>
 /// <param name="client">The confidential client the stage authenticated, if any.</param>
 /// <param name="catalog">The catalog of the registered tenant limits.</param>
 /// <param name="keyspaces">The provider of each tenant's keyspace.</param>
-/// <param name="metrics">The metrics the judgements are counted in.</param>
 /// <param name="logger">The logger a refusal is logged with.</param>
 // See ADR-1246, ADR-1198 and ADR-1199.
 internal sealed class TenantRateLimitScope(
@@ -33,7 +33,6 @@ internal sealed class TenantRateLimitScope(
     OpenIdClient? client,
     ITenantRateLimitCatalog catalog,
     TenantKeyspaces keyspaces,
-    AuthenticationMetrics metrics,
     ILogger logger
 ) : RateLimitScope
 {
@@ -47,8 +46,6 @@ internal sealed class TenantRateLimitScope(
 
     private TenantKeyspaces Keyspaces { get; } = keyspaces;
 
-    private AuthenticationMetrics Metrics { get; } = metrics;
-
     private ILogger Logger { get; } = logger;
 
     // The tenant's environment type tags each judgement's measurement; it is read once a limit applies to the request.
@@ -56,6 +53,16 @@ internal sealed class TenantRateLimitScope(
 
     /// <inheritdoc />
     public override Keyspace Keyspace => Keyspaces.ForTenant(OpenIdContext.Tenant.TenantId);
+
+    /// <inheritdoc />
+    public override TagList GetMeasurementTags()
+    {
+        EnvironmentType ??= Settings.GetValue(OpenIdSettingKeys.EnvironmentType);
+        return new TagList
+        {
+            { AuthenticationMetrics.TenantEnvironmentTypeAttribute, EnvironmentType },
+        };
+    }
 
     /// <inheritdoc />
     public override RateLimitAllowance? GetAllowance(RateLimitDescriptor descriptor)
@@ -85,7 +92,7 @@ internal sealed class TenantRateLimitScope(
         RateLimitDecision decision
     )
     {
-        RecordJudgements(judgements);
+        LogRefusals(judgements);
 
         var state = RateLimitRequestState.Get(OpenIdContext.Http);
         if (decision.IsRejected)
@@ -116,11 +123,10 @@ internal sealed class TenantRateLimitScope(
     }
 
     /// <summary>
-    /// Counts each judged limit in <c>ncode.identity.rate_limiting.requests</c> with the tenant's environment type, and
-    /// logs each refusal with the tenant's identifier; a judgement without a result is neither counted nor logged.
+    /// Logs each refusal of a stage with the tenant's identifier.
     /// </summary>
     /// <param name="judgements">The judgements of the stage.</param>
-    private void RecordJudgements(IReadOnlyList<RateLimitJudgement> judgements)
+    private void LogRefusals(IReadOnlyList<RateLimitJudgement> judgements)
     {
         foreach (var judgement in judgements)
         {
@@ -128,10 +134,6 @@ internal sealed class TenantRateLimitScope(
                 continue;
 
             var descriptor = judgement.Descriptor;
-            var environmentType =
-                EnvironmentType ?? Settings.GetValue(OpenIdSettingKeys.EnvironmentType);
-            Metrics.RateLimitJudged(descriptor.Name, result, environmentType);
-
             if (result == RateLimitResults.Rejected && judgement.Allowance is { } allowance)
                 Logger.RateLimitExceeded(
                     OpenIdContext.Tenant.TenantId,

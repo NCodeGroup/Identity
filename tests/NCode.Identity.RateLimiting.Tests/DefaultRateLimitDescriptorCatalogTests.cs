@@ -90,24 +90,31 @@ public sealed class DefaultRateLimitDescriptorCatalogTests : BaseTests
 
     #endregion
 
-    #region Contains Tests
+    #region TryGet Tests
 
     [Fact]
-    public void Contains_WhenADescriptorOfTheNameIsRegistered_ReturnsTrue()
+    public void TryGet_WhenADescriptorOfTheNameIsRegistered_ReturnsIt()
     {
-        var catalog = CreateCatalog([CreateDescriptor("limit")]);
+        var descriptor = CreateDescriptor("limit");
+        var catalog = CreateCatalog([descriptor]);
 
-        Assert.True(catalog.Contains("limit"));
+        var found = catalog.TryGet("limit", out var actual);
+
+        Assert.True(found);
+        Assert.Same(descriptor, actual);
     }
 
     [Theory]
     [InlineData("other")]
     [InlineData("LIMIT")]
-    public void Contains_WhenNoDescriptorOfTheNameIsRegistered_ReturnsFalse(string name)
+    public void TryGet_WhenNoDescriptorOfTheNameIsRegistered_ReturnsFalse(string name)
     {
         var catalog = CreateCatalog([CreateDescriptor("limit")]);
 
-        Assert.False(catalog.Contains(name));
+        var found = catalog.TryGet(name, out var actual);
+
+        Assert.False(found);
+        Assert.Null(actual);
     }
 
     #endregion

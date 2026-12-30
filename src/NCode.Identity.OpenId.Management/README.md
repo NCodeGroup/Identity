@@ -2,8 +2,9 @@
 
 The management API of NCode.Identity's OpenID Connect provider: the endpoints that manage the platform, teams, tenants
 and their promotion, connections, clients and machine clients, resource servers and client grants, principals and their
-roles, grants and sessions, audit records and audit streams, the caller's own assignments, and the capabilities the
-deployment offers. Each route authorizes the caller at the resource node it names before it reads.
+roles, grants and sessions, audit records and audit streams, the dispatch jobs a cell parked, the caller's own
+assignments, and the capabilities the deployment offers. Each route authorizes the caller at the resource node it names
+before it reads.
 
 ## Registration
 

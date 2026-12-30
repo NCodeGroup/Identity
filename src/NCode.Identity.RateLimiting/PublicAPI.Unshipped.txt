@@ -8,3 +8,5 @@ NCode.Identity.RateLimiting.Options.RateLimitingOptions
 NCode.Identity.RateLimiting.Options.RateLimitingOptions.Limits.get -> System.Collections.Generic.Dictionary<string!, int>!
 NCode.Identity.RateLimiting.Options.RateLimitingOptions.Limits.set -> void
 NCode.Identity.RateLimiting.Options.RateLimitingOptions.RateLimitingOptions() -> void
+NCode.Identity.RateLimiting.RateLimitingMetrics
+const NCode.Identity.RateLimiting.RateLimitingMetrics.MeterName = "NCode.Identity.RateLimiting" -> string!

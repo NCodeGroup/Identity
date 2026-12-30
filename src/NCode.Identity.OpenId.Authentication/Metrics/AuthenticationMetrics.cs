@@ -13,12 +13,6 @@ namespace NCode.Identity.OpenId.Authentication.Metrics;
 // See ADR-1197.
 internal sealed class AuthenticationMetrics
 {
-    internal const string RateLimitingRequestsName = "ncode.identity.rate_limiting.requests";
-
-    internal const string RateLimitingPartitionAttribute = "ncode.identity.rate_limiting.partition";
-
-    internal const string RateLimitingResultAttribute = "ncode.identity.rate_limiting.result";
-
     internal const string TenantEnvironmentTypeAttribute = "ncode.identity.tenant.environment_type";
 
     internal const string OutboundRetriesName = "ncode.identity.outbound_http.retries";
@@ -47,8 +41,6 @@ internal sealed class AuthenticationMetrics
 
     internal const string FailedResult = "failed";
 
-    private Counter<long> RateLimitingRequests { get; }
-
     private Counter<long> AdmissionShed { get; }
 
     private Counter<long> AuditStreamDeliveries { get; }
@@ -62,12 +54,6 @@ internal sealed class AuthenticationMetrics
     public AuthenticationMetrics(IMeterFactory meterFactory)
     {
         var meter = meterFactory.Create(OpenIdAuthenticationMetrics.MeterName);
-
-        RateLimitingRequests = meter.CreateCounter<long>(
-            RateLimitingRequestsName,
-            unit: "{request}",
-            description: "The number of requests judged against a rate-limit partition, by partition and result."
-        );
 
         AdmissionShed = meter.CreateCounter<long>(
             AdmissionShedName,
@@ -119,27 +105,6 @@ internal sealed class AuthenticationMetrics
     {
         var scopeTag = new KeyValuePair<string, object?>(TimeoutScopeAttribute, scope);
         OutboundTimeouts.Add(1, scopeTag);
-    }
-
-    /// <summary>
-    /// Records that a request was judged against a registered rate-limit descriptor.
-    /// </summary>
-    /// <param name="partition">The name of the registered rate-limit descriptor.</param>
-    /// <param name="result">The bounded result: <c>admitted</c>, <c>overage</c>, <c>rejected</c>, or
-    /// <c>store_unavailable</c>.</param>
-    /// <param name="environmentType">The tenant's registered environment type, a bounded value.</param>
-    public void RateLimitJudged(string partition, string result, string environmentType)
-    {
-        var partitionTag = new KeyValuePair<string, object?>(
-            RateLimitingPartitionAttribute,
-            partition
-        );
-        var resultTag = new KeyValuePair<string, object?>(RateLimitingResultAttribute, result);
-        var environmentTypeTag = new KeyValuePair<string, object?>(
-            TenantEnvironmentTypeAttribute,
-            environmentType
-        );
-        RateLimitingRequests.Add(1, partitionTag, resultTag, environmentTypeTag);
     }
 
     /// <summary>

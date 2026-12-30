@@ -13,16 +13,19 @@ namespace NCode.Identity.RateLimiting;
 /// <summary>
 /// Provides the default implementation of <see cref="IHostRateLimitScopeProvider"/>: the host scope of a surface counts
 /// in the keyspace <see cref="CoordinationHostOptions"/> names followed by the segment <see cref="KeyspaceSegment"/>,
-/// with the limits <see cref="RateLimitingOptions"/> sets. It creates the scope of a surface once, so a request that
-/// asks for it allocates nothing.
+/// with the limits <see cref="RateLimitingOptions"/> sets. It serves only the surfaces a registered
+/// <see cref="HostRateLimitSurface"/> names, and creates the scope of a surface once, so a request that asks for it
+/// allocates nothing.
 /// </summary>
 /// <param name="hostOptions">The host's coordination options, which name its keyspace.</param>
 /// <param name="options">The rate-limiting options, which set the host's limits.</param>
+/// <param name="surfaces">The registered surfaces the host scope judges.</param>
 /// <param name="logger">The logger each scope logs a refusal with.</param>
 // See ADR-1246.
 internal sealed class DefaultHostRateLimitScopeProvider(
     IOptions<CoordinationHostOptions> hostOptions,
     IOptions<RateLimitingOptions> options,
+    IEnumerable<HostRateLimitSurface> surfaces,
     ILogger<HostRateLimitScope> logger
 ) : IHostRateLimitScopeProvider
 {
@@ -41,6 +44,12 @@ internal sealed class DefaultHostRateLimitScopeProvider(
     /// </summary>
     private FrozenDictionary<string, int> Limits { get; } =
         options.Value.Limits.ToFrozenDictionary(StringComparer.Ordinal);
+
+    /// <summary>
+    /// Gets the names of the registered surfaces the host scope judges.
+    /// </summary>
+    private FrozenSet<string> Surfaces { get; } =
+        surfaces.Select(static surface => surface.Name).ToFrozenSet(StringComparer.Ordinal);
 
     /// <summary>
     /// Gets the logger each scope logs a refusal with.
@@ -65,6 +74,11 @@ internal sealed class DefaultHostRateLimitScopeProvider(
     public RateLimitScope GetScope(string surface)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(surface);
+
+        if (!Surfaces.Contains(surface))
+            throw new InvalidOperationException(
+                $"The host rate-limit scope serves no surface '{surface}': the package that registers the surface registers a HostRateLimitSurface of that name."
+            );
 
         return Scopes.GetOrAdd(
             surface,

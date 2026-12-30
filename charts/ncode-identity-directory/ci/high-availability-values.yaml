@@ -31,3 +31,6 @@ backendTls:
 rateLimiting:
   limits:
     directory_address: 12000
+forwardedHeaders:
+  knownNetworks:
+    - 10.42.0.0/16

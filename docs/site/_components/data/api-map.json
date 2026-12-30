@@ -2497,6 +2497,18 @@
       "package": "NCode.Identity.Dispatch.Abstractions"
     },
     {
+      "id": "ncode-identity-dispatch-parkeddispatchjob",
+      "group": "ncode-identity-dispatch-abstractions",
+      "type": "ParkedDispatchJob",
+      "member": null,
+      "signatures": [
+        "public sealed record ParkedDispatchJob"
+      ],
+      "summary": "Represents a parked job as an `IDispatchJobStore` lists it for an operator: what the job is and why it parked, never its payload.",
+      "page": "/packages/infrastructure-ports/",
+      "package": "NCode.Identity.Dispatch.Abstractions"
+    },
+    {
       "id": "ncode-identity-events-defaultregistration",
       "group": "ncode-identity-events",
       "type": "DefaultRegistration",
@@ -11653,6 +11665,18 @@
       "package": "NCode.Identity.OpenId.Management.Abstractions"
     },
     {
+      "id": "ncode-identity-openid-management-contracts-dispatch-dispatchjobresource",
+      "group": "ncode-identity-openid-management-abstractions",
+      "type": "DispatchJobResource",
+      "member": null,
+      "signatures": [
+        "public sealed class DispatchJobResource"
+      ],
+      "summary": "Represents a parked dispatch job: what the job is and why it parked. A job's payload never leaves the cell, so no response carries it.",
+      "page": "/packages/openid/",
+      "package": "NCode.Identity.OpenId.Management.Abstractions"
+    },
+    {
       "id": "ncode-identity-openid-management-contracts-encryptionkeys-encryptionkeyresource",
       "group": "ncode-identity-openid-management-abstractions",
       "type": "EncryptionKeyResource",
@@ -16235,6 +16259,30 @@
       "summary": "Contains the options of the host scope, which counts the requests of every surface that serves no tenant: the limit of each rate-limit descriptor the host sets in place of the descriptor's default limit.",
       "page": "/packages/rate-limiting/",
       "package": "NCode.Identity.RateLimiting"
+    },
+    {
+      "id": "ncode-identity-ratelimiting-ratelimitingmetrics",
+      "group": "ncode-identity-ratelimiting",
+      "type": "RateLimitingMetrics",
+      "member": null,
+      "signatures": [
+        "public static class RateLimitingMetrics"
+      ],
+      "summary": "Names the meter through which the rate-limiting library records its instruments, so a host can subscribe to it, for example with OpenTelemetry's `AddMeter`.",
+      "page": "/packages/rate-limiting/",
+      "package": "NCode.Identity.RateLimiting"
+    },
+    {
+      "id": "ncode-identity-ratelimiting-hostratelimitsurface",
+      "group": "ncode-identity-ratelimiting-abstractions",
+      "type": "HostRateLimitSurface",
+      "member": null,
+      "signatures": [
+        "public sealed class HostRateLimitSurface"
+      ],
+      "summary": "Names a rate-limit surface that the host scope judges, the scope of the surfaces that serve no tenant. A package registers one as a singleton for each such surface it registers, so the host scope serves only the surfaces registered this way, and a limit the host's configuration sets for a rate limit that counts none of them stops the host as it starts, as does a registration that names a surface no package registers.",
+      "page": "/packages/rate-limiting/",
+      "package": "NCode.Identity.RateLimiting.Abstractions"
     },
     {
       "id": "ncode-identity-ratelimiting-ihostratelimitscopeprovider",

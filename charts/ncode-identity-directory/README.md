@@ -162,8 +162,10 @@ The directory counts its requests by the limits of its `directory` rate-limit su
 ([ADR-1246](../../docs/decisions/1246-rate-limits-are-registered-descriptors-counted-in-shared-coordination-counters.md)).
 Set `rateLimiting.limits.directory_address` or `rateLimiting.limits.directory_client` to change a limit; the chart
 renders each as `RateLimiting__Limits__<name>`. The directory counts a cell by its forwarded address only behind a proxy
-that `ForwardedHeaders__KnownNetworks__<n>` or `ForwardedHeaders__KnownProxies__<n>` in `extraEnv` names; otherwise
-every cell counts as the ingress controller, and their requests share `directory_address`.
+that `forwardedHeaders.knownNetworks` or `forwardedHeaders.knownProxies` names, which the chart renders as
+`ForwardedHeaders__KnownNetworks__<n>` and `ForwardedHeaders__KnownProxies__<n>`, such as the pod CIDR of a cluster
+whose ingress controller runs in it; otherwise every cell counts as the ingress controller, and their requests share
+`directory_address`.
 
 ## What the chart refuses
 
@@ -177,6 +179,9 @@ Rendering fails, before anything is applied, when:
   below 60;
 - `rateLimiting.limits` names a limit other than `directory_address` and `directory_client`, or sets one below 1 or
   above 2,147,483,647;
+- `forwardedHeaders.knownNetworks` holds a value that is not a network in CIDR notation, such as `10.42.0.0/16`, or a
+  network whose address has bits set past its prefix length, such as `10.0.0.4/8`, `forwardedHeaders.knownProxies` one
+  that is not an IP address, or `forwardedHeaders.forwardLimit` is below 1;
 - `keys` names neither `pemSecret` nor a remote key, or two keys of the ring share an id, compared without case;
 - a remote key's `keyId` is not an AWS KMS key or alias ARN, a Key Vault key version identifier or a Cloud KMS crypto
   key version name, as its `provider` says;
@@ -240,6 +245,7 @@ hostnames are `allowedHosts`, attached to the Gateways in `httpRoute.parentRefs`
 | `keys.remoteKeys` | Keys a key management service holds, by key id: `provider`, `keyId`, `algorithm`, `secretType`, `keySizeBits` and, for an elliptic-curve key, `curve`. |
 | `tokenLifetime` | `DirectoryServer:TokenLifetime`, as a time span such as `00:05:00`, between `00:01:00` and `01:00:00`; the chart refuses a value outside it. |
 | `rateLimiting.limits.directory_address`, `.directory_client` | `RateLimiting:Limits:<name>`, the most requests one minute admits, as [Rate limits](#rate-limits) says; from 1 to 2,147,483,647. |
+| `forwardedHeaders.knownNetworks`, `.knownProxies`, `.forwardLimit` | `ForwardedHeaders`, the proxies whose `X-Forwarded-*` headers the directory trusts, as [Rate limits](#rate-limits) says; each network in CIDR notation, each proxy an IP address. |
 | `controlPlane.cell`, `.region`, `.kind`, `.tenantId`, `.issuer`, `.clientJwks` | The anchor, as [The anchor and the control-plane client](#the-anchor-and-the-control-plane-client) says. All required. |
 | `allowedHosts` | `AllowedHosts`; the probes send the first. Required; `*` is refused. |
 | `backup.location` | The `ncode.io/backup-location` annotation of the pods that own a database. The chart starts no backup. |

@@ -6,6 +6,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 using NCode.Identity.Dispatch;
 using NCode.Identity.OpenId.Persistence.EntityFramework.Dispatch.Entities;
+using NCode.Identity.Persistence;
 using NCode.Identity.Persistence.Stores;
 
 namespace NCode.Identity.OpenId.Persistence.EntityFramework.Dispatch.Stores;
@@ -19,8 +20,13 @@ namespace NCode.Identity.OpenId.Persistence.EntityFramework.Dispatch.Stores;
 /// and park run at once on the context's connection, on the database's clock.
 /// </remarks>
 // See ADR-1558.
-internal sealed class DispatchJobStore(IStoreProvider storeProvider, OpenIdDbContext dbContext)
-    : IDispatchJobStore
+internal sealed class DispatchJobStore(
+    IStoreProvider storeProvider,
+    IPageCursorProtector cursorProtector,
+    IEnumerable<IDispatchCoordinator> coordinators,
+    TimeProvider timeProvider,
+    OpenIdDbContext dbContext
+) : IDispatchJobStore
 {
     /// <summary>
     /// The statement that claims the due pending jobs of the given kinds, skipping the rows another claim locks, and
@@ -43,6 +49,11 @@ internal sealed class DispatchJobStore(IStoreProvider storeProvider, OpenIdDbCon
         RETURNING job."Id", job."Kind", job."TenantId", job."ProtectedPayload", job."Attempts", job."MaxAttempts",
             job."InitialBackoff", job."BackoffFactor", job."MaxBackoff", job."DueWhen", job."CreatedWhen"
         """;
+
+    /// <summary>
+    /// The name of the collection that the cursors of the parked job pages are bound to.
+    /// </summary>
+    private const string CursorCollection = nameof(DispatchJobEntity);
 
     /// <summary>
     /// Adds a parameter to a command.
@@ -99,6 +110,22 @@ internal sealed class DispatchJobStore(IStoreProvider storeProvider, OpenIdDbCon
     /// Gets the provider of the other stores of the unit of work.
     /// </summary>
     private IStoreProvider StoreProvider { get; } = storeProvider;
+
+    /// <summary>
+    /// Gets the protector of the continuation cursors of the parked job pages.
+    /// </summary>
+    private IPageCursorProtector CursorProtector { get; } = cursorProtector;
+
+    /// <summary>
+    /// Gets the coordinator that tells the drainers that a job is due, or <see langword="null"/> when none is
+    /// registered.
+    /// </summary>
+    private IDispatchCoordinator? Coordinator { get; } = coordinators.LastOrDefault();
+
+    /// <summary>
+    /// Gets the clock that bounds the publication of a wake.
+    /// </summary>
+    private TimeProvider TimeProvider { get; } = timeProvider;
 
     /// <summary>
     /// Gets the context whose model holds the <c>DispatchJobs</c> table.
@@ -278,6 +305,127 @@ internal sealed class DispatchJobStore(IStoreProvider storeProvider, OpenIdDbCon
             SET "DueWhen" = now() + {delay}, "Attempts" = GREATEST("Attempts" - 1, 0),
                 "ClaimOwner" = NULL, "ClaimToken" = NULL, "ClaimExpiresWhen" = NULL
             WHERE "Id" = {jobId} AND "ClaimToken" = {claimToken} AND "State" = {DispatchJobStates.Pending}
+            """,
+            cancellationToken
+        );
+        return rows == 1;
+    }
+
+    /// <inheritdoc />
+    public async ValueTask<PagedResult<ParkedDispatchJob>> GetParkedPageAsync(
+        PageRequest page,
+        CancellationToken cancellationToken
+    )
+    {
+        var afterId = CursorProtector.UnprotectKey(CursorCollection, page.Cursor);
+        var query = DbContext
+            .Set<DispatchJobEntity>()
+            .AsNoTracking()
+            .Where(entity => entity.State == DispatchJobStates.Parked);
+        if (afterId is { } after)
+        {
+            query = query.Where(entity => entity.Id > after);
+        }
+
+        // The payload is never selected, and a fetch of one extra row signals that another page exists.
+        var rows = await query
+            .OrderBy(entity => entity.Id)
+            .Select(entity => new
+            {
+                entity.Id,
+                entity.Kind,
+                entity.TenantId,
+                entity.Attempts,
+                entity.LastFailureType,
+                entity.LastFailureEventId,
+                entity.CreatedWhen,
+                entity.CompletedWhen,
+            })
+            .Take(page.Limit + 1)
+            .ToListAsync(cancellationToken);
+
+        var hasMore = rows.Count > page.Limit;
+        var count = hasMore ? page.Limit : rows.Count;
+        var items = new List<ParkedDispatchJob>(count);
+        foreach (var row in rows.Take(count))
+        {
+            DispatchJobFailure? failure = null;
+            if (row.LastFailureType is not null && row.LastFailureEventId is { } eventId)
+            {
+                failure = new DispatchJobFailure
+                {
+                    ExceptionType = row.LastFailureType,
+                    EventId = eventId,
+                };
+            }
+
+            // Parking sets the completion time of the row, so a parked row always has one.
+            var parkedWhen =
+                row.CompletedWhen
+                ?? throw new InvalidOperationException("A parked job has no parking time.");
+            var job = new ParkedDispatchJob
+            {
+                Id = row.Id,
+                Kind = row.Kind,
+                TenantId = row.TenantId,
+                Attempts = row.Attempts,
+                LastFailure = failure,
+                CreatedWhen = row.CreatedWhen,
+                ParkedWhen = parkedWhen,
+            };
+            items.Add(job);
+        }
+
+        var nextCursor = hasMore
+            ? CursorProtector.ProtectKey(CursorCollection, rows[count - 1].Id)
+            : null;
+        return new PagedResult<ParkedDispatchJob> { Items = items, NextCursor = nextCursor };
+    }
+
+    /// <inheritdoc />
+    public async ValueTask<bool> RetryParkedAsync(Guid jobId, CancellationToken cancellationToken)
+    {
+        var rows = await DbContext.Database.ExecuteSqlAsync(
+            $"""
+            UPDATE "DispatchJobs"
+            SET "State" = {DispatchJobStates.Pending}, "Attempts" = 0, "DueWhen" = now(), "CompletedWhen" = NULL,
+                "ClaimOwner" = NULL, "ClaimToken" = NULL, "ClaimExpiresWhen" = NULL
+            WHERE "Id" = {jobId} AND "State" = {DispatchJobStates.Parked}
+            """,
+            cancellationToken
+        );
+        if (rows != 1)
+        {
+            return false;
+        }
+
+        // The drainers are told that a job is due, which a lost wake delays by one poll interval.
+        if (Coordinator is { } coordinator)
+        {
+            await PostCommitWork.RunAsync(TimeProvider, PublishAsync, coordinator);
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    /// Publishes the wake that follows the return of a parked job to pending.
+    /// </summary>
+    /// <param name="coordinator">The coordinator that tells the drainers.</param>
+    /// <param name="cancellationToken">The token that bounds the publication.</param>
+    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation.</returns>
+    private static ValueTask PublishAsync(
+        IDispatchCoordinator coordinator,
+        CancellationToken cancellationToken
+    ) => coordinator.PublishWakeAsync(cancellationToken);
+
+    /// <inheritdoc />
+    public async ValueTask<bool> DiscardParkedAsync(Guid jobId, CancellationToken cancellationToken)
+    {
+        var rows = await DbContext.Database.ExecuteSqlAsync(
+            $"""
+            DELETE FROM "DispatchJobs"
+            WHERE "Id" = {jobId} AND "State" = {DispatchJobStates.Parked}
             """,
             cancellationToken
         );

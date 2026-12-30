@@ -1,9 +1,7 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: Apache-2.0
 
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
-using NCode.Identity.OpenId.Authentication.Metrics;
 using NCode.Identity.RateLimiting;
 using NCode.Identity.Settings;
 using NCode.LiveCollections;
@@ -39,9 +37,7 @@ internal static class DefaultRegistration
 
             var serviceCollection = builder.ServiceCollection;
 
-            serviceCollection.AddMetrics();
             serviceCollection.TryAddSingleton(TimeProvider.System);
-            serviceCollection.TryAddSingleton<AuthenticationMetrics>();
             serviceCollection.TryAddSingleton<ITenantRateLimiter, DefaultTenantRateLimiter>();
             serviceCollection.TryAddSingleton<
                 ITenantRateLimitScopeProvider,

@@ -1,0 +1,437 @@
+// Copyright © NCode Group
+// SPDX-License-Identifier: Apache-2.0
+
+using System.Security.Cryptography;
+using System.Text.Json;
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using NCode.Identity.Dispatch;
+using NCode.Identity.OpenId.Host.Database.EndToEnd.Tests.Infrastructure;
+using NCode.Identity.OpenId.Persistence.EntityFramework;
+using NCode.Identity.OpenId.Persistence.EntityFramework.Core;
+using NCode.Identity.OpenId.Persistence.EntityFramework.Dispatch;
+using NCode.Identity.OpenId.Persistence.Tenants;
+using NCode.Identity.Persistence.Stores;
+using Npgsql;
+using Xunit;
+
+namespace NCode.Identity.OpenId.Host.Database.EndToEnd.Tests;
+
+/// <summary>
+/// Proves on a real Postgres database that the outbox dispatcher's claim statement hands each due job to one drainer at
+/// a time, that an expired claim is taken again and a stale claim token changes nothing, and that the drainer retries a
+/// failing job and parks it after its last attempt or when its payload does not unprotect. Each test registers a kind
+/// of its own, so the tests that share the container never claim each other's rows.
+/// </summary>
+// See ADR-1558.
+[Collection(PostgresCollection.Name)]
+public sealed class DispatchJobOutboxEndToEndTests(PostgresFixture fixture)
+{
+    private const string PendingState = "pending";
+    private const string DeliveredState = "delivered";
+    private const string ParkedState = "parked";
+
+    private static TimeSpan PollDelay { get; } = TimeSpan.FromMilliseconds(100);
+    private static TimeSpan WaitLimit { get; } = TimeSpan.FromSeconds(30);
+
+    #region ClaimAsync Tests
+
+    [Fact]
+    public async Task ClaimAsync_FromTwoDrainersAtOnce_ClaimsEachRowOnce()
+    {
+        var kind = CreateKind();
+        await using var serviceProvider = CreateServiceProvider(kind, new HandlerProbe(), false);
+        var storeManagerFactory = serviceProvider.GetRequiredService<IStoreManagerFactory>();
+        var jobIds = await AddJobsAsync(storeManagerFactory, kind, 20, CancellationToken.None);
+        await using var firstManager = await storeManagerFactory.CreateAsync(
+            CancellationToken.None
+        );
+        await using var secondManager = await storeManagerFactory.CreateAsync(
+            CancellationToken.None
+        );
+        var firstStore = firstManager.GetStore<IDispatchJobStore>();
+        var secondStore = secondManager.GetStore<IDispatchJobStore>();
+
+        var firstTask = firstStore
+            .ClaimAsync(CreateClaim(kind, "first", Guid.NewGuid(), 20), CancellationToken.None)
+            .AsTask();
+        var secondTask = secondStore
+            .ClaimAsync(CreateClaim(kind, "second", Guid.NewGuid(), 20), CancellationToken.None)
+            .AsTask();
+        var claims = await Task.WhenAll(firstTask, secondTask);
+
+        var firstIds = claims[0].Select(x => x.Job.Id).ToHashSet();
+        var secondIds = claims[1].Select(x => x.Job.Id).ToHashSet();
+        Assert.Empty(firstIds.Intersect(secondIds));
+        Assert.Equal(jobIds.Order(), firstIds.Union(secondIds).Order());
+    }
+
+    [Fact]
+    public async Task ClaimAsync_AfterTheClaimExpires_ClaimsTheRowAgain()
+    {
+        var kind = CreateKind();
+        await using var serviceProvider = CreateServiceProvider(kind, new HandlerProbe(), false);
+        var storeManagerFactory = serviceProvider.GetRequiredService<IStoreManagerFactory>();
+        var jobIds = await AddJobsAsync(storeManagerFactory, kind, 1, CancellationToken.None);
+        await using var storeManager = await storeManagerFactory.CreateAsync(
+            CancellationToken.None
+        );
+        var store = storeManager.GetStore<IDispatchJobStore>();
+        var firstClaim = await store.ClaimAsync(
+            CreateClaim(kind, "first", Guid.NewGuid(), 10),
+            CancellationToken.None
+        );
+
+        var immediateClaim = await store.ClaimAsync(
+            CreateClaim(kind, "second", Guid.NewGuid(), 10),
+            CancellationToken.None
+        );
+        await Task.Delay(TimeSpan.FromSeconds(2), CancellationToken.None);
+        var laterClaim = await store.ClaimAsync(
+            CreateClaim(kind, "second", Guid.NewGuid(), 10),
+            CancellationToken.None
+        );
+
+        Assert.Equal(1, Assert.Single(firstClaim).Attempt);
+        Assert.Empty(immediateClaim);
+        var reclaimed = Assert.Single(laterClaim);
+        Assert.Equal(jobIds[0], reclaimed.Job.Id);
+        Assert.Equal(2, reclaimed.Attempt);
+    }
+
+    #endregion
+
+    #region CompleteAsync Tests
+
+    [Fact]
+    public async Task CompleteAsync_WithAStaleClaimToken_ChangesNothing()
+    {
+        var kind = CreateKind();
+        await using var serviceProvider = CreateServiceProvider(kind, new HandlerProbe(), false);
+        var storeManagerFactory = serviceProvider.GetRequiredService<IStoreManagerFactory>();
+        var jobIds = await AddJobsAsync(storeManagerFactory, kind, 1, CancellationToken.None);
+        await using var storeManager = await storeManagerFactory.CreateAsync(
+            CancellationToken.None
+        );
+        var store = storeManager.GetStore<IDispatchJobStore>();
+        var staleToken = Guid.NewGuid();
+        var currentToken = Guid.NewGuid();
+        await store.ClaimAsync(CreateClaim(kind, "first", staleToken, 10), CancellationToken.None);
+        await Task.Delay(TimeSpan.FromSeconds(2), CancellationToken.None);
+        await store.ClaimAsync(
+            CreateClaim(kind, "second", currentToken, 10),
+            CancellationToken.None
+        );
+
+        var staleResult = await store.CompleteAsync(jobIds[0], staleToken, CancellationToken.None);
+        var rowAfterStale = Assert.Single(await ReadRowsAsync(kind, CancellationToken.None));
+        var currentResult = await store.CompleteAsync(
+            jobIds[0],
+            currentToken,
+            CancellationToken.None
+        );
+        var rowAfterCurrent = Assert.Single(await ReadRowsAsync(kind, CancellationToken.None));
+
+        Assert.False(staleResult);
+        Assert.Equal(PendingState, rowAfterStale.State);
+        Assert.True(currentResult);
+        Assert.Equal(DeliveredState, rowAfterCurrent.State);
+        Assert.Null(rowAfterCurrent.ProtectedPayload);
+    }
+
+    #endregion
+
+    #region Drainer Tests
+
+    [Fact]
+    public async Task Drainer_WhenTheLastAttemptFails_ParksTheJob()
+    {
+        var kind = CreateKind();
+        await using var serviceProvider = CreateServiceProvider(kind, new HandlerProbe(), false);
+        var dispatcher = serviceProvider.GetRequiredService<IJobDispatcher>();
+        var options = new DispatchOptions
+        {
+            MaxAttempts = 2,
+            InitialBackoff = TimeSpan.FromMilliseconds(10),
+            MaxBackoff = TimeSpan.FromMilliseconds(20),
+        };
+        await dispatcher.DispatchAsync(new E2eJob("parks"), options, CancellationToken.None);
+        var drainer = serviceProvider.GetServices<IHostedService>().Single();
+
+        await drainer.StartAsync(CancellationToken.None);
+        JobRow parked;
+        try
+        {
+            parked = await WaitForStateAsync(kind, ParkedState, CancellationToken.None);
+        }
+        finally
+        {
+            await drainer.StopAsync(CancellationToken.None);
+        }
+
+        Assert.Equal(2, parked.Attempts);
+        Assert.Equal("System.InvalidOperationException", parked.LastFailureType);
+        Assert.NotNull(parked.ProtectedPayload);
+    }
+
+    [Fact]
+    public async Task Drainer_WhenThePayloadDoesNotUnprotect_ParksTheJob()
+    {
+        var kind = CreateKind();
+        var probe = new HandlerProbe();
+        await using var serviceProvider = CreateServiceProvider(kind, probe, true);
+        var dispatcher = serviceProvider.GetRequiredService<IJobDispatcher>();
+        await dispatcher.DispatchAsync(new E2eJob("unreadable"), null, CancellationToken.None);
+        var drainer = serviceProvider.GetServices<IHostedService>().Single();
+
+        await drainer.StartAsync(CancellationToken.None);
+        JobRow parked;
+        try
+        {
+            parked = await WaitForStateAsync(kind, ParkedState, CancellationToken.None);
+        }
+        finally
+        {
+            await drainer.StopAsync(CancellationToken.None);
+        }
+
+        Assert.Equal(1, parked.Attempts);
+        Assert.Equal("System.Security.Cryptography.CryptographicException", parked.LastFailureType);
+        Assert.Equal(0, probe.Runs);
+    }
+
+    #endregion
+
+    private static string CreateKind() => $"e2e-{Guid.NewGuid():N}";
+
+    private static DispatchJobClaim CreateClaim(string kind, string owner, Guid token, int limit) =>
+        new()
+        {
+            Owner = owner,
+            Token = token,
+            Duration = TimeSpan.FromSeconds(1),
+            Kinds = [kind],
+            Limit = limit,
+        };
+
+    private ServiceProvider CreateServiceProvider(
+        string kind,
+        HandlerProbe probe,
+        bool failToUnprotect
+    )
+    {
+        var serviceCollection = new ServiceCollection();
+        serviceCollection.AddLogging();
+        serviceCollection.AddSingleton<IDataProtectionProvider>(
+            new EphemeralDataProtectionProvider()
+        );
+        serviceCollection.AddSingleton<IAmbientTenantAccessor, TestAmbientTenantAccessor>();
+        serviceCollection.AddDbContextFactory<OpenIdDbContext>(
+            (serviceProvider, dbOptions) =>
+            {
+                var accessor = serviceProvider.GetRequiredService<IAmbientTenantAccessor>();
+                dbOptions.UseOpenIdNpgsql(fixture.RuntimeConnectionString, accessor);
+            }
+        );
+        serviceCollection
+            .AddEntityFrameworkCorePersistence<OpenIdDbContext>()
+            .AddDispatchEntityFramework();
+        serviceCollection.AddSingleton<IDispatchPayloadProtector>(
+            new FakePayloadProtector(failToUnprotect)
+        );
+        serviceCollection.AddSingleton<IDispatchJobOwnerContext>(new FakeOwnerContext());
+        serviceCollection.AddSingleton(probe);
+        serviceCollection
+            .AddDispatchServices()
+            .AddOutboxJobDispatcher(options =>
+            {
+                options.PollInterval = TimeSpan.FromMilliseconds(100);
+                options.ClaimDuration = TimeSpan.FromSeconds(30);
+            });
+        serviceCollection.AddDispatchJobHandler<E2eJob, FailingHandler>(
+            kind,
+            options => options.Timeout = TimeSpan.FromSeconds(5)
+        );
+        return serviceCollection.BuildServiceProvider();
+    }
+
+    private static async ValueTask<Guid[]> AddJobsAsync(
+        IStoreManagerFactory storeManagerFactory,
+        string kind,
+        int count,
+        CancellationToken cancellationToken
+    )
+    {
+        var now = DateTimeOffset.UtcNow;
+        var jobIds = new List<Guid>();
+        await using var storeManager = await storeManagerFactory.CreateAsync(cancellationToken);
+        var store = storeManager.GetStore<IDispatchJobStore>();
+        for (var index = 0; index < count; index++)
+        {
+            var jobId = Guid.CreateVersion7();
+            jobIds.Add(jobId);
+            var job = new DispatchJobRecord
+            {
+                Id = jobId,
+                Kind = kind,
+                ProtectedPayload = "e30=",
+                Options = DispatchOptions.Default,
+                DueWhen = now.AddMinutes(-1),
+                CreatedWhen = now,
+            };
+            await store.AddAsync(job, cancellationToken);
+        }
+
+        await storeManager.SaveChangesAsync(cancellationToken);
+        return jobIds.ToArray();
+    }
+
+    private async ValueTask<List<JobRow>> ReadRowsAsync(
+        string kind,
+        CancellationToken cancellationToken
+    )
+    {
+        await using var connection = new NpgsqlConnection(fixture.OwnerConnectionString);
+        await connection.OpenAsync(cancellationToken);
+        await using var command = new NpgsqlCommand(
+            """
+            SELECT "State", "Attempts", "LastFailureType", "ProtectedPayload"
+            FROM "DispatchJobs"
+            WHERE "Kind" = @kind
+            """,
+            connection
+        );
+        command.Parameters.AddWithValue("kind", kind);
+
+        var rows = new List<JobRow>();
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+        while (await reader.ReadAsync(cancellationToken))
+        {
+            var lastFailureType = reader.IsDBNull(2) ? null : reader.GetString(2);
+            var protectedPayload = reader.IsDBNull(3) ? null : reader.GetString(3);
+            rows.Add(
+                new JobRow(
+                    reader.GetString(0),
+                    reader.GetInt32(1),
+                    lastFailureType,
+                    protectedPayload
+                )
+            );
+        }
+
+        return rows;
+    }
+
+    private async ValueTask<JobRow> WaitForStateAsync(
+        string kind,
+        string state,
+        CancellationToken cancellationToken
+    )
+    {
+        var deadline = DateTimeOffset.UtcNow + WaitLimit;
+        while (DateTimeOffset.UtcNow < deadline)
+        {
+            var rows = await ReadRowsAsync(kind, cancellationToken);
+            var match = rows.FirstOrDefault(x => x.State == state);
+            if (match is not null)
+                return match;
+
+            await Task.Delay(PollDelay, cancellationToken);
+        }
+
+        throw new TimeoutException($"No '{kind}' job reached the '{state}' state in {WaitLimit}.");
+    }
+
+    private sealed record JobRow(
+        string State,
+        int Attempts,
+        string? LastFailureType,
+        string? ProtectedPayload
+    );
+
+    private sealed record E2eJob(string Name) : IDispatchJob;
+
+    private sealed class HandlerProbe
+    {
+        private int _runs;
+
+        public int Runs => Volatile.Read(ref _runs);
+
+        public void Record() => Interlocked.Increment(ref _runs);
+    }
+
+    private sealed class FailingHandler(HandlerProbe probe) : IDispatchJobHandler<E2eJob>
+    {
+        public async ValueTask HandleAsync(
+            E2eJob job,
+            DispatchContext context,
+            CancellationToken cancellationToken
+        )
+        {
+            probe.Record();
+            await Task.Yield();
+            throw new InvalidOperationException("The end-to-end handler always fails.");
+        }
+    }
+
+    private sealed class FakePayloadProtector(bool failToUnprotect) : IDispatchPayloadProtector
+    {
+        public ValueTask<string> ProtectAsync(
+            string? tenantId,
+            Guid jobId,
+            JsonElement payload,
+            CancellationToken cancellationToken
+        )
+        {
+            return ValueTask.FromResult(payload.GetRawText());
+        }
+
+        public ValueTask<JsonElement> UnprotectAsync(
+            string? tenantId,
+            Guid jobId,
+            string protectedPayload,
+            CancellationToken cancellationToken
+        )
+        {
+            if (failToUnprotect)
+                throw new CryptographicException("The end-to-end payload does not unprotect.");
+
+            var element = JsonSerializer.Deserialize<JsonElement>(protectedPayload);
+            return ValueTask.FromResult(element);
+        }
+    }
+
+    private sealed class FakeOwnerContext : IDispatchJobOwnerContext
+    {
+        public string? CurrentTenantId => null;
+
+        public IDisposable BeginScope(string? tenantId) => new NoopScope();
+
+        private sealed class NoopScope : IDisposable
+        {
+            public void Dispose() { }
+        }
+    }
+
+    private sealed class TestAmbientTenantAccessor : IAmbientTenantAccessor
+    {
+        public bool IsScoped => false;
+
+        public string? TenantId => null;
+
+        public bool IsUnscoped => true;
+
+        public string? UnscopedReason => "end-to-end dispatch test";
+
+        public IDisposable BeginScope(string tenantId) => new NoopScope();
+
+        public IDisposable BeginUnscoped(string reason) => new NoopScope();
+
+        private sealed class NoopScope : IDisposable
+        {
+            public void Dispose() { }
+        }
+    }
+}

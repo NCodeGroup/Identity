@@ -531,6 +531,57 @@ public class DefaultMasterKeyManagerTests : BaseTests
     }
 
     [Fact]
+    public async Task Rotate_WhenAParticipantFails_FailsTheRotationAndStoresNoSuccessor()
+    {
+        var active = CreateRow(1, Time.GetUtcNow().AddDays(-400));
+        var failure = new InvalidOperationException("enlist failed");
+        SetupRootKey();
+        SetupRecoveryNotConfigured();
+        SetupList(active);
+        SetupRetire(active);
+
+        var added = new List<PersistedMasterKey>();
+        var (insertStore, _) = EnqueueStoreManager();
+        insertStore
+            .Setup(x => x.AddAsync(It.IsAny<PersistedMasterKey>(), It.IsAny<CancellationToken>()))
+            .Returns(
+                (PersistedMasterKey row, CancellationToken _) =>
+                {
+                    added.Add(row);
+                    return ValueTask.CompletedTask;
+                }
+            )
+            .Verifiable();
+
+        var participant = CreateStrictMock<IMasterKeyRotationParticipant>();
+        participant
+            .Setup(x =>
+                x.EnlistAsync(
+                    It.IsAny<IStoreManager>(),
+                    It.IsAny<MasterKeyRotation>(),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .Returns(() => ValueTask.FromException(failure))
+            .Verifiable(Times.Once());
+        Participants.Add(participant.Object);
+
+        SetupFindActive(null);
+        var saved = new List<DateTimeOffset?>();
+        SetupRevert(active, saved);
+
+        var thrown = await Assert.ThrowsAsync<InvalidOperationException>(async () =>
+            await CreateManager().RotateAsync(Owner, CancellationToken.None)
+        );
+
+        Assert.Same(failure, thrown);
+        Assert.Single(added);
+        Assert.Null(active.RetiredWhen);
+        Assert.Equal([(DateTimeOffset?)null], saved);
+        Assert.Empty(Observer.Invocations);
+    }
+
+    [Fact]
     public async Task Rotate_WithoutAnyKey_CreatesTheFirstKeyAndReportsNoRetiredKey()
     {
         SetupRootKey();

@@ -15,8 +15,10 @@ from `NCode.Identity.Dispatch.Abstractions`, registers a job's kind and its hand
 ## The In-Process Dispatcher
 
 The in-process adapter runs each job by its kind: it refuses a job whose type no kind names, and the kind's timeout
-bounds each attempt. A job dispatched in a unit of work is queued only once that unit of work's save commits, and a unit
-of work that never commits queues nothing. The queue lives in memory, so a queued job is lost with its process.
+bounds each attempt. Its `MaxConcurrentJobs` consumers bound the jobs of every kind together: it doesn't read a kind's
+concurrency descriptor, which a dispatcher that drains a shared store of jobs enforces. A job dispatched in a unit of
+work is queued only once that unit of work's save commits, and a unit of work that never commits queues nothing. The
+queue lives in memory, so a queued job is lost with its process.
 
 ## Related Packages
 

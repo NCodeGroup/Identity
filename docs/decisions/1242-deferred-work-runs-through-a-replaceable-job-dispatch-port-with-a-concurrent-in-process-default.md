@@ -58,12 +58,13 @@ process, concurrently up to a limit, and its options bind from `OpenId:InProcess
   in `NCode.Identity.Dispatch.Abstractions`, registers the job type under a stable kind name with a handler, the
   schema-versioned serializer of `IPersistedPayloadSerializer`
   ([ADR-1395](1395-grant-payloads-have-one-versioned-serializer-and-a-stored-record-missing-written-members-fails-closed.md)),
-  a timeout and a concurrency descriptor (`DispatchJobKindOptions`); `AddDispatchJobKind<TJob>(kind)` registers a kind
-  without a handler. A kind name is lowercase ASCII letters and digits in words joined by `.` or `-`, starting with a
-  letter. A name that another job type holds, or a job type registered under another name, stops the registration.
-  `IDispatchJobKindRegistry`, which `AddDispatchServices()` registers, finds a kind by its name or its job type. The
-  vocabulary is open ([ADR-1150](1150-vocabularies-are-open-unless-provably-closed.md)): each package registers the
-  kinds of the jobs it produces.
+  a timeout and a concurrency descriptor (`DispatchJobKindOptions`), whose limit per concurrency key a dispatcher that
+  drains a shared store of jobs enforces; `AddDispatchJobKind<TJob>(kind)` registers a kind without a handler. A kind
+  name is lowercase ASCII letters and digits in words joined by `.` or `-`, starting with a letter. A name that another
+  job type holds, or a job type registered under another name, stops the registration. `IDispatchJobKindRegistry`, which
+  `AddDispatchServices()` registers, finds a kind by its name or its job type. The vocabulary is open
+  ([ADR-1150](1150-vocabularies-are-open-unless-provably-closed.md)): each package registers the kinds of the jobs it
+  produces.
 - `IDispatchJobHandler<TJob>` runs a job. Returning marks the attempt successful, and throwing fails it. Dispatch is at
   least once, so a handler is idempotent on `DispatchContext.DispatchId`.
 - `IJobDispatcher` is the adapter port, with two overloads that refuse a job whose type no kind names.
@@ -123,7 +124,11 @@ without rebuilding a request context on a worker. A durable adapter that persist
    job from it, so a scoped handler binds its dependencies per attempt.
 5. **Jobs run by kind.** A dispatch resolves the job's kind and refuses a job whose type no kind names. Each attempt
    runs the handlers of the kind's job type on a token that the kind's `Timeout` cancels, which fails the attempt as a
-   handler's own timeout does, and the log names the kind, never a CLR type.
+   handler's own timeout does, and the log names the kind, never a CLR type. The adapter does not read a kind's
+   concurrency descriptor: its `MaxConcurrentJobs` consumers bound the jobs of every kind together, and the outbox
+   dispatcher of
+   [ADR-1558](1558-a-dispatched-job-commits-with-its-change-to-a-database-outbox-that-the-cells-replicas-drain-under-claims.md)
+   bounds the deliveries of one concurrency key across the cell.
 6. **An enlisted job waits for its commit.** A job dispatched in a unit of work is queued from `IStoreManager.OnSaved`,
    once the save commits; a unit of work that never commits queues nothing.
 

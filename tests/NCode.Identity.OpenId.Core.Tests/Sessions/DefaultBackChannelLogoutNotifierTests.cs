@@ -42,18 +42,18 @@ public class DefaultBackChannelLogoutNotifierTests : BaseTests
     private Mock<IClientJwtCredentialSelector> MockClientJwtCredentialSelector { get; }
     private Mock<IJwtIssuer> MockJwtIssuer { get; }
     private Mock<ISubjectIdentifierService> MockSubjectIdentifierService { get; }
-    private Mock<IJobDispatcher> MockJobDispatcher { get; }
     private Mock<ILogger<DefaultBackChannelLogoutNotifier>> MockLogger { get; }
     private DefaultBackChannelLogoutNotifier Notifier { get; }
 
-    private BackChannelLogoutDeliveryJob? CapturedJob { get; set; }
+    private IDispatchJob? CreatedJob { get; set; }
+
+    private BackChannelLogoutDeliveryJob? CapturedJob => CreatedJob as BackChannelLogoutDeliveryJob;
 
     public DefaultBackChannelLogoutNotifierTests()
     {
         MockClientJwtCredentialSelector = CreateStrictMock<IClientJwtCredentialSelector>();
         MockJwtIssuer = CreateStrictMock<IJwtIssuer>();
         MockSubjectIdentifierService = CreateStrictMock<ISubjectIdentifierService>();
-        MockJobDispatcher = CreateStrictMock<IJobDispatcher>();
         MockLogger = CreateStrictMock<ILogger<DefaultBackChannelLogoutNotifier>>();
 
         Notifier = new DefaultBackChannelLogoutNotifier(
@@ -61,7 +61,6 @@ public class DefaultBackChannelLogoutNotifierTests : BaseTests
             MockClientJwtCredentialSelector.Object,
             MockJwtIssuer.Object,
             MockSubjectIdentifierService.Object,
-            MockJobDispatcher.Object,
             MockLogger.Object
         );
     }
@@ -154,22 +153,6 @@ public class DefaultBackChannelLogoutNotifierTests : BaseTests
             .ReturnsAsync(LogoutToken)
             .Verifiable();
 
-    private void SetupDispatch() =>
-        MockJobDispatcher
-            .Setup(x =>
-                x.DispatchAsync(
-                    It.IsAny<BackChannelLogoutDeliveryJob>(),
-                    It.IsAny<DispatchOptions?>(),
-                    It.IsAny<CancellationToken>()
-                )
-            )
-            .Callback(
-                (BackChannelLogoutDeliveryJob job, DispatchOptions? _, CancellationToken _) =>
-                    CapturedJob = job
-            )
-            .Returns(ValueTask.CompletedTask)
-            .Verifiable();
-
     private void SetupNotProtectedWarning(Exception? exception)
     {
         MockLogger.Setup(x => x.IsEnabled(LogLevel.Warning)).Returns(true).Verifiable();
@@ -200,9 +183,7 @@ public class DefaultBackChannelLogoutNotifierTests : BaseTests
         SetupCredentials(mockContext, mockClient, credentials);
         var captured = new JwtIssuanceParameters[1];
         SetupTokenGeneration(captured);
-        SetupDispatch();
-
-        await Notifier.NotifyAsync(
+        CreatedJob = await Notifier.CreateJobAsync(
             mockContext.Object,
             mockClient.Object,
             subjectId: null,
@@ -215,10 +196,10 @@ public class DefaultBackChannelLogoutNotifierTests : BaseTests
 
     #endregion
 
-    #region NotifyAsync Tests
+    #region CreateJobAsync Tests
 
     [Fact]
-    public async Task NotifyAsync_WhenConfigured_DispatchesSignedLogoutTokenDeliveryJob()
+    public async Task CreateJobAsync_WhenConfigured_CreatesSignedLogoutTokenDeliveryJob()
     {
         var mockContext = CreateContext(issuesToken: true);
         var mockClient = CreateClient(LogoutUri);
@@ -234,9 +215,7 @@ public class DefaultBackChannelLogoutNotifierTests : BaseTests
             .Verifiable();
         var captured = new JwtIssuanceParameters[1];
         SetupTokenGeneration(captured);
-        SetupDispatch();
-
-        await Notifier.NotifyAsync(
+        CreatedJob = await Notifier.CreateJobAsync(
             mockContext.Object,
             mockClient.Object,
             SubjectId,
@@ -261,7 +240,7 @@ public class DefaultBackChannelLogoutNotifierTests : BaseTests
     }
 
     [Fact]
-    public async Task NotifyAsync_WhenConfigured_IssuesATwoMinuteTokenWithoutNbf()
+    public async Task CreateJobAsync_WhenConfigured_IssuesATwoMinuteTokenWithoutNbf()
     {
         var expectedExpires = UtcNow.AddMinutes(2);
 
@@ -276,7 +255,7 @@ public class DefaultBackChannelLogoutNotifierTests : BaseTests
     }
 
     [Fact]
-    public async Task NotifyAsync_WhenConfigured_WritesAFreshJtiForEachToken()
+    public async Task CreateJobAsync_WhenConfigured_WritesAFreshJtiForEachToken()
     {
         var firstParameters = await IssueSessionLogoutTokenAsync(CancellationToken.None);
         var secondParameters = await IssueSessionLogoutTokenAsync(CancellationToken.None);
@@ -294,7 +273,7 @@ public class DefaultBackChannelLogoutNotifierTests : BaseTests
     }
 
     [Fact]
-    public async Task NotifyAsync_WhenConfigured_WritesTheBackChannelLogoutEvent()
+    public async Task CreateJobAsync_WhenConfigured_WritesTheBackChannelLogoutEvent()
     {
         var parameters = await IssueSessionLogoutTokenAsync(CancellationToken.None);
 
@@ -307,7 +286,7 @@ public class DefaultBackChannelLogoutNotifierTests : BaseTests
     }
 
     [Fact]
-    public async Task NotifyAsync_WhenThereIsNoSubject_IssuesALogoutTokenWithoutSub()
+    public async Task CreateJobAsync_WhenThereIsNoSubject_IssuesALogoutTokenWithoutSub()
     {
         var parameters = await IssueSessionLogoutTokenAsync(CancellationToken.None);
 
@@ -318,7 +297,7 @@ public class DefaultBackChannelLogoutNotifierTests : BaseTests
     }
 
     [Fact]
-    public async Task NotifyAsync_WhenConfigured_IssuesALogoutTokenWithoutNonce()
+    public async Task CreateJobAsync_WhenConfigured_IssuesALogoutTokenWithoutNonce()
     {
         var parameters = await IssueSessionLogoutTokenAsync(CancellationToken.None);
 
@@ -331,12 +310,12 @@ public class DefaultBackChannelLogoutNotifierTests : BaseTests
     }
 
     [Fact]
-    public async Task NotifyAsync_WhenNoBackChannelUri_DoesNothing()
+    public async Task CreateJobAsync_WhenNoBackChannelUri_DoesNothing()
     {
         var mockContext = CreateContext();
         var mockClient = CreateClient(backChannelLogoutUri: null);
 
-        await Notifier.NotifyAsync(
+        CreatedJob = await Notifier.CreateJobAsync(
             mockContext.Object,
             mockClient.Object,
             SubjectId,
@@ -348,12 +327,12 @@ public class DefaultBackChannelLogoutNotifierTests : BaseTests
     }
 
     [Fact]
-    public async Task NotifyAsync_WhenNoSubjectAndNoSession_DoesNothing()
+    public async Task CreateJobAsync_WhenNoSubjectAndNoSession_DoesNothing()
     {
         var mockContext = CreateContext();
         var mockClient = CreateClient(LogoutUri);
 
-        await Notifier.NotifyAsync(
+        CreatedJob = await Notifier.CreateJobAsync(
             mockContext.Object,
             mockClient.Object,
             subjectId: null,
@@ -365,7 +344,7 @@ public class DefaultBackChannelLogoutNotifierTests : BaseTests
     }
 
     [Fact]
-    public async Task NotifyAsync_WhenTheTenantDoesNotSupportBackChannelLogout_DoesNothing()
+    public async Task CreateJobAsync_WhenTheTenantDoesNotSupportBackChannelLogout_DoesNothing()
     {
         var mockContext = CreateContext(supported: false);
         var mockClient = CreateStrictMock<OpenIdClient>();
@@ -374,7 +353,7 @@ public class DefaultBackChannelLogoutNotifierTests : BaseTests
             .Returns(CreateStrictMock<IReadOnlySettingCollection>().Object)
             .Verifiable();
 
-        await Notifier.NotifyAsync(
+        CreatedJob = await Notifier.CreateJobAsync(
             mockContext.Object,
             mockClient.Object,
             SubjectId,
@@ -386,7 +365,7 @@ public class DefaultBackChannelLogoutNotifierTests : BaseTests
     }
 
     [Fact]
-    public async Task NotifyAsync_WhenTheTenantDoesNotSupportSessions_OmitsTheSid()
+    public async Task CreateJobAsync_WhenTheTenantDoesNotSupportSessions_OmitsTheSid()
     {
         var mockContext = CreateContext(sessionSupported: false, issuesToken: true);
         var mockClient = CreateClient(LogoutUri);
@@ -402,9 +381,7 @@ public class DefaultBackChannelLogoutNotifierTests : BaseTests
             .Verifiable();
         var captured = new JwtIssuanceParameters[1];
         SetupTokenGeneration(captured);
-        SetupDispatch();
-
-        await Notifier.NotifyAsync(
+        CreatedJob = await Notifier.CreateJobAsync(
             mockContext.Object,
             mockClient.Object,
             SubjectId,
@@ -419,7 +396,7 @@ public class DefaultBackChannelLogoutNotifierTests : BaseTests
     }
 
     [Fact]
-    public async Task NotifyAsync_WhenThereIsNoSession_DispatchesALogoutTokenWithTheSubjectAlone()
+    public async Task CreateJobAsync_WhenThereIsNoSession_CreatesALogoutTokenWithTheSubjectAlone()
     {
         const string projectedSubject = "pairwise-sub";
         var mockContext = CreateContext(issuesToken: true);
@@ -434,9 +411,7 @@ public class DefaultBackChannelLogoutNotifierTests : BaseTests
             .Verifiable();
         var captured = new JwtIssuanceParameters[1];
         SetupTokenGeneration(captured);
-        SetupDispatch();
-
-        await Notifier.NotifyAsync(
+        CreatedJob = await Notifier.CreateJobAsync(
             mockContext.Object,
             mockClient.Object,
             SubjectId,
@@ -453,7 +428,7 @@ public class DefaultBackChannelLogoutNotifierTests : BaseTests
     }
 
     [Fact]
-    public async Task NotifyAsync_WhenTheSessionIdIsEmpty_DispatchesALogoutTokenWithTheSubjectAlone()
+    public async Task CreateJobAsync_WhenTheSessionIdIsEmpty_CreatesALogoutTokenWithTheSubjectAlone()
     {
         const string projectedSubject = "pairwise-sub";
         var mockContext = CreateContext(issuesToken: true);
@@ -468,9 +443,7 @@ public class DefaultBackChannelLogoutNotifierTests : BaseTests
             .Verifiable();
         var captured = new JwtIssuanceParameters[1];
         SetupTokenGeneration(captured);
-        SetupDispatch();
-
-        await Notifier.NotifyAsync(
+        CreatedJob = await Notifier.CreateJobAsync(
             mockContext.Object,
             mockClient.Object,
             SubjectId,
@@ -487,7 +460,7 @@ public class DefaultBackChannelLogoutNotifierTests : BaseTests
     }
 
     [Fact]
-    public async Task NotifyAsync_WhenTheSubjectIdIsEmpty_DispatchesALogoutTokenWithTheSessionAlone()
+    public async Task CreateJobAsync_WhenTheSubjectIdIsEmpty_CreatesALogoutTokenWithTheSessionAlone()
     {
         var mockContext = CreateContext(issuesToken: true);
         var mockClient = CreateClient(LogoutUri);
@@ -497,9 +470,7 @@ public class DefaultBackChannelLogoutNotifierTests : BaseTests
         SetupCredentials(mockContext, mockClient, credentials);
         var captured = new JwtIssuanceParameters[1];
         SetupTokenGeneration(captured);
-        SetupDispatch();
-
-        await Notifier.NotifyAsync(
+        CreatedJob = await Notifier.CreateJobAsync(
             mockContext.Object,
             mockClient.Object,
             subjectId: string.Empty,
@@ -516,7 +487,7 @@ public class DefaultBackChannelLogoutNotifierTests : BaseTests
     }
 
     [Fact]
-    public async Task NotifyAsync_WhenClientRegistersIdTokenEncryption_EncryptsLogoutTokenWithIssuerInHeader()
+    public async Task CreateJobAsync_WhenClientRegistersIdTokenEncryption_EncryptsLogoutTokenWithIssuerInHeader()
     {
         var mockContext = CreateContext(issuesToken: true);
         var mockClient = CreateClient(LogoutUri);
@@ -533,9 +504,7 @@ public class DefaultBackChannelLogoutNotifierTests : BaseTests
         );
         var captured = new JwtIssuanceParameters[1];
         SetupTokenGeneration(captured);
-        SetupDispatch();
-
-        await Notifier.NotifyAsync(
+        CreatedJob = await Notifier.CreateJobAsync(
             mockContext.Object,
             mockClient.Object,
             subjectId: null,
@@ -550,7 +519,7 @@ public class DefaultBackChannelLogoutNotifierTests : BaseTests
     }
 
     [Fact]
-    public async Task NotifyAsync_WhenRegistrationCannotBeHonored_LogsWarningAndDoesNothing()
+    public async Task CreateJobAsync_WhenRegistrationCannotBeHonored_LogsWarningAndDoesNothing()
     {
         var mockContext = CreateContext();
         var mockClient = CreateClient(LogoutUri);
@@ -569,7 +538,7 @@ public class DefaultBackChannelLogoutNotifierTests : BaseTests
             .Verifiable();
         SetupNotProtectedWarning(exception);
 
-        await Notifier.NotifyAsync(
+        CreatedJob = await Notifier.CreateJobAsync(
             mockContext.Object,
             mockClient.Object,
             SubjectId,
@@ -581,7 +550,7 @@ public class DefaultBackChannelLogoutNotifierTests : BaseTests
     }
 
     [Fact]
-    public async Task NotifyAsync_WhenNoSigningCredentials_LogsWarningAndDoesNothing()
+    public async Task CreateJobAsync_WhenNoSigningCredentials_LogsWarningAndDoesNothing()
     {
         var mockContext = CreateContext();
         var mockClient = CreateClient(LogoutUri);
@@ -589,7 +558,7 @@ public class DefaultBackChannelLogoutNotifierTests : BaseTests
         SetupCredentials(mockContext, mockClient, new ClientJwtCredentials(null, null));
         SetupNotProtectedWarning(exception: null);
 
-        await Notifier.NotifyAsync(
+        CreatedJob = await Notifier.CreateJobAsync(
             mockContext.Object,
             mockClient.Object,
             SubjectId,

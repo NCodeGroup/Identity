@@ -18,7 +18,7 @@ namespace NCode.Identity.OpenId.Authentication.Sessions;
 /// <summary>
 /// Provides a default implementation of <see cref="IBackChannelLogoutNotifier"/> that builds a signed
 /// <c>logout_token</c> (OpenID Connect Back-Channel Logout 1.0) with NCode.Jose's <see cref="LogoutTokenBuilder"/> and
-/// dispatches a retryable <see cref="BackChannelLogoutDeliveryJob"/> that <c>POST</c>s it to the relying party's
+/// creates a retryable <see cref="BackChannelLogoutDeliveryJob"/> that <c>POST</c>s it to the relying party's
 /// registered <c>backchannel_logout_uri</c>. The token is protected like the client's ID tokens. A client without a
 /// configured endpoint or without a resolvable subject/session is skipped, and one whose registered protection cannot
 /// be honored is skipped with a warning; neither fails logout. A reachable-but-failing endpoint is retried out of band.
@@ -28,7 +28,6 @@ internal class DefaultBackChannelLogoutNotifier(
     IClientJwtCredentialSelector clientJwtCredentialSelector,
     IJwtIssuer jwtIssuer,
     ISubjectIdentifierService subjectIdentifierService,
-    IJobDispatcher jobDispatcher,
     ILogger<DefaultBackChannelLogoutNotifier> logger
 ) : IBackChannelLogoutNotifier
 {
@@ -37,11 +36,10 @@ internal class DefaultBackChannelLogoutNotifier(
         clientJwtCredentialSelector;
     private IJwtIssuer JwtIssuer { get; } = jwtIssuer;
     private ISubjectIdentifierService SubjectIdentifierService { get; } = subjectIdentifierService;
-    private IJobDispatcher JobDispatcher { get; } = jobDispatcher;
     private ILogger<DefaultBackChannelLogoutNotifier> Logger { get; } = logger;
 
     /// <inheritdoc />
-    public async ValueTask NotifyAsync(
+    public async ValueTask<IDispatchJob?> CreateJobAsync(
         OpenIdContext openIdContext,
         OpenIdClient openIdClient,
         string? subjectId,
@@ -56,7 +54,7 @@ internal class DefaultBackChannelLogoutNotifier(
         var tenantSettings = openIdContext.Tenant.SettingsProvider.Collection;
         if (!tenantSettings.GetValue(OpenIdSettingKeys.BackChannelLogoutSupported))
         {
-            return;
+            return null;
         }
 
         if (
@@ -64,7 +62,7 @@ internal class DefaultBackChannelLogoutNotifier(
             || string.IsNullOrEmpty(logoutUri)
         )
         {
-            return;
+            return null;
         }
 
         // The session identifier is sent only when the tenant advertises that its logout tokens carry one.
@@ -76,7 +74,7 @@ internal class DefaultBackChannelLogoutNotifier(
         // A logout_token must identify the subject, the session, or both.
         if (string.IsNullOrEmpty(subjectId) && string.IsNullOrEmpty(sessionId))
         {
-            return;
+            return null;
         }
 
         var openIdTenant = openIdContext.Tenant;
@@ -98,14 +96,14 @@ internal class DefaultBackChannelLogoutNotifier(
         catch (OpenIdException exception)
         {
             Logger.BackChannelLogoutTokenNotProtected(openIdClient.ClientId, exception);
-            return;
+            return null;
         }
 
         // A logout token is always signed (OpenID Connect Back-Channel Logout 1.0 §2.4).
         if (credentials.SigningCredentials is not { } signingCredentials)
         {
             Logger.BackChannelLogoutTokenNotProtected(openIdClient.ClientId, exception: null);
-            return;
+            return null;
         }
 
         // Project to the client's per-sector pseudonym so a pairwise client's logout_token carries the same `sub` it
@@ -135,13 +133,12 @@ internal class DefaultBackChannelLogoutNotifier(
         var logoutToken = await JwtIssuer.IssueAsync(parameters, cancellationToken);
 
         // Delivery runs as a durable, retryable dispatch job so a failed POST is retried out of band (and can run on a
-        // durable dispatcher adapter); it never fails the logout request.
-        var deliveryJob = new BackChannelLogoutDeliveryJob
+        // durable dispatcher adapter); the caller dispatches it in the unit of work that ends the session.
+        return new BackChannelLogoutDeliveryJob
         {
             ClientId = openIdClient.ClientId,
             LogoutUri = logoutUri,
             LogoutToken = logoutToken,
         };
-        await JobDispatcher.DispatchAsync(deliveryJob, cancellationToken: cancellationToken);
     }
 }

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 using Moq;
+using NCode.Identity.Dispatch;
 using NCode.Identity.OpenId.Authentication.Clients;
 using NCode.Identity.OpenId.Authentication.Sessions;
 using NCode.Identity.OpenId.Contexts;
@@ -13,15 +14,18 @@ public class DefaultBackChannelLogoutOnSessionTerminatedHandlerTests : BaseTests
 {
     private Mock<IOpenIdClientResolver> MockClientResolver { get; }
     private Mock<IBackChannelLogoutNotifier> MockNotifier { get; }
+    private Mock<IJobDispatcher> MockJobDispatcher { get; }
     private DefaultBackChannelLogoutOnSessionTerminatedHandler Handler { get; }
 
     public DefaultBackChannelLogoutOnSessionTerminatedHandlerTests()
     {
         MockClientResolver = CreateStrictMock<IOpenIdClientResolver>();
         MockNotifier = CreateStrictMock<IBackChannelLogoutNotifier>();
+        MockJobDispatcher = CreateStrictMock<IJobDispatcher>();
         Handler = new DefaultBackChannelLogoutOnSessionTerminatedHandler(
             MockClientResolver.Object,
-            MockNotifier.Object
+            MockNotifier.Object,
+            MockJobDispatcher.Object
         );
     }
 
@@ -51,10 +55,22 @@ public class DefaultBackChannelLogoutOnSessionTerminatedHandlerTests : BaseTests
             .ReturnsAsync((OpenIdClient?)null)
             .Verifiable();
 
+        var job = Mock.Of<IDispatchJob>();
         MockNotifier
             .Setup(x =>
-                x.NotifyAsync(context, client1, "subject-1", "sid-1", It.IsAny<CancellationToken>())
+                x.CreateJobAsync(
+                    context,
+                    client1,
+                    "subject-1",
+                    "sid-1",
+                    It.IsAny<CancellationToken>()
+                )
             )
+            .ReturnsAsync(job)
+            .Verifiable();
+
+        MockJobDispatcher
+            .Setup(x => x.DispatchAsync(job, null, It.IsAny<CancellationToken>()))
             .Returns(ValueTask.CompletedTask)
             .Verifiable();
 

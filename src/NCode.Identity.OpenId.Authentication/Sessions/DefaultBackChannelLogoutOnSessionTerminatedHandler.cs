@@ -1,6 +1,7 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: Apache-2.0
 
+using NCode.Identity.Dispatch;
 using NCode.Identity.OpenId.Authentication.Clients;
 using NCode.Mediator;
 
@@ -12,12 +13,14 @@ namespace NCode.Identity.OpenId.Authentication.Sessions;
 /// </summary>
 internal class DefaultBackChannelLogoutOnSessionTerminatedHandler(
     IOpenIdClientResolver clientResolver,
-    IBackChannelLogoutNotifier backChannelLogoutNotifier
+    IBackChannelLogoutNotifier backChannelLogoutNotifier,
+    IJobDispatcher jobDispatcher
 ) : ICommandHandler<OnSessionTerminatedCommand>, ISupportMediatorPriority
 {
     private IOpenIdClientResolver ClientResolver { get; } = clientResolver;
     private IBackChannelLogoutNotifier BackChannelLogoutNotifier { get; } =
         backChannelLogoutNotifier;
+    private IJobDispatcher JobDispatcher { get; } = jobDispatcher;
 
     /// <inheritdoc />
     public int MediatorPriority => DefaultMediatorPriorities.Low;
@@ -42,13 +45,17 @@ internal class DefaultBackChannelLogoutOnSessionTerminatedHandler(
                 continue;
             }
 
-            await BackChannelLogoutNotifier.NotifyAsync(
+            var job = await BackChannelLogoutNotifier.CreateJobAsync(
                 openIdContext,
                 client,
                 termination.SubjectId,
                 termination.SessionId,
                 cancellationToken
             );
+            if (job is not null)
+            {
+                await JobDispatcher.DispatchAsync(job, cancellationToken: cancellationToken);
+            }
         }
     }
 }

@@ -1355,7 +1355,7 @@ NCode.Identity.OpenId.Authentication.Sessions.SessionInfo.ExpiresWhen.init -> vo
 NCode.Identity.OpenId.Authentication.Sessions.SessionInfo.Grant.get -> NCode.Identity.OpenId.Authentication.Sessions.SessionGrant
 NCode.Identity.OpenId.Authentication.Sessions.SessionInfo.Grant.init -> void
 NCode.Identity.OpenId.Authentication.Sessions.IBackChannelLogoutNotifier
-NCode.Identity.OpenId.Authentication.Sessions.IBackChannelLogoutNotifier.NotifyAsync(NCode.Identity.OpenId.Contexts.OpenIdContext! openIdContext, NCode.Identity.OpenId.Authentication.Clients.OpenIdClient! openIdClient, string? subjectId, string? sessionId, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
+NCode.Identity.OpenId.Authentication.Sessions.IBackChannelLogoutNotifier.CreateJobAsync(NCode.Identity.OpenId.Contexts.OpenIdContext! openIdContext, NCode.Identity.OpenId.Authentication.Clients.OpenIdClient! openIdClient, string? subjectId, string? sessionId, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<NCode.Identity.Dispatch.IDispatchJob?>
 NCode.Identity.OpenId.Authentication.Sessions.IFrontChannelLogoutService
 NCode.Identity.OpenId.Authentication.Sessions.IFrontChannelLogoutService.GetLogoutUrisAsync(NCode.Identity.OpenId.Contexts.OpenIdContext! openIdContext, NCode.Identity.OpenId.Authentication.Endpoints.EndSession.Models.EndSessionSubject subject, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<System.Collections.Generic.IReadOnlyList<string!>!>
 NCode.Identity.OpenId.Authentication.Sessions.ISessionStateService

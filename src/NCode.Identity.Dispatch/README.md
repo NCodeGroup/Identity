@@ -28,11 +28,12 @@ drainers' wait for the next poll, the claims of a node that leaves the cell are 
 expiry, and permits bound the concurrent deliveries of a kind's concurrency key at the limit the kind declares and of
 one tenant at `MaxInFlightPerTenant`. A job that finds no permit is due again after `PermitDeferral`, randomized, and
 spends no attempt. Without a coordinator, or while its provider is down, the drainers poll, claims expire on their own,
-a tenant's jobs are unbounded, and a job whose kind declares a limit waits for a permit.
-A draining replica reports the outbox through the `NCode.Identity.Dispatch` meter (`DispatchMetrics.MeterName`): the
-pending count, the age of the oldest pending job, the parked count and, by kind, the delivered and failed attempts, and
-every `PruneInterval` one replica of the cell, the one whose coordinator claims the interval's window, deletes delivered
-jobs older than `DeliveredRetention` in bounded batches. `services.RequireDurableJobDispatcher()` refuses to start a host whose dispatcher is the in-process adapter.
+a tenant's jobs are unbounded, and a job whose kind declares a limit waits for a permit. A draining replica reports the
+outbox through the `NCode.Identity.Dispatch` meter (`DispatchMetrics.MeterName`): the pending count, the age of the
+oldest pending job, the parked count and, by kind, the delivered and failed attempts, and every `PruneInterval` one
+replica of the cell, the one whose coordinator claims the interval's window, deletes delivered jobs older than
+`DeliveredRetention` in bounded batches. `services.RequireDurableJobDispatcher()` refuses to start a host whose
+dispatcher is the in-process adapter.
 
 ## The In-Process Dispatcher
 

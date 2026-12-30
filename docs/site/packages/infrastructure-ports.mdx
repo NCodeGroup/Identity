@@ -21,7 +21,8 @@ it, and a host replaces an implementation by registering its own.
   identify the record, and the claim of a periodic pass's window, so one node of a cluster runs each pass.
 - [`NCode.Identity.Dispatch`](https://www.nuget.org/packages/NCode.Identity.Dispatch) holds the dispatch services and
   the outbox dispatcher, which writes each job in the unit of work of its change and drains it on every replica under
-  expiring claims, reports its backlog and attempts as metrics and prunes delivered jobs, and the in-process job dispatcher for a composition without a store.
+  expiring claims, reports its backlog and attempts as metrics and prunes delivered jobs, and the in-process job
+  dispatcher for a composition without a store.
 - [`NCode.Identity.Dispatch.Abstractions`](https://www.nuget.org/packages/NCode.Identity.Dispatch.Abstractions) holds
   the contracts of background jobs: the job dispatcher port (`IJobDispatcher`), which dispatches a job alone or in the
   unit of work of the change it follows, the job (`IDispatchJob`) and its handler, the registered job kinds and their

@@ -41,6 +41,10 @@ spec:
       {{- end }}
       securityContext:
         {{- include "identity-host.podSecurityContext" . | nindent 8 }}
+      {{- with include "identity-host.kmsCredentials.awsSidecar" (include "identity-host.kmsCredentials.server" . | fromYaml) | trim }}
+      initContainers:
+        {{- . | nindent 8 }}
+      {{- end }}
       containers:
         - name: setup
           image: {{ include "identity-host.image" . | quote }}

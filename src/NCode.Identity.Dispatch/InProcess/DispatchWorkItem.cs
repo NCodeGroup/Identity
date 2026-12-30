@@ -14,6 +14,11 @@ internal sealed record DispatchWorkItem
     public required Guid DispatchId { get; init; }
 
     /// <summary>
+    /// Gets the registered kind of the job, which names its handlers' job type and bounds each attempt.
+    /// </summary>
+    public required DispatchJobKind Kind { get; init; }
+
+    /// <summary>
     /// Gets the job to execute.
     /// </summary>
     public required IDispatchJob Job { get; init; }

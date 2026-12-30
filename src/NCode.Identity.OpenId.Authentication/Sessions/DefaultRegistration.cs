@@ -60,11 +60,12 @@ internal static class DefaultRegistration
                 DefaultBackChannelLogoutNotifier
             >();
 
-            // Back-channel logout delivery runs as a durable, retryable dispatch job; the handler performs the POST.
-            serviceCollection.TryAddEnumerableScoped<
-                IDispatchJobHandler<BackChannelLogoutDeliveryJob>,
+            // Back-channel logout delivery runs as a retryable dispatch job of its own kind; the handler performs the
+            // POST.
+            serviceCollection.AddDispatchJobHandler<
+                BackChannelLogoutDeliveryJob,
                 BackChannelLogoutDeliveryJobHandler
-            >();
+            >("back-channel-logout-delivery");
 
             // A session that ends while no request uses it is terminated in the background, once (ADR-1223).
             serviceCollection.AddOptions<EndedSessionTerminationOptions>().ValidateOnStart();

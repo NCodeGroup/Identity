@@ -5,11 +5,17 @@
         <Nullable>enable</Nullable>
         <LangVersion>latest</LangVersion>
         <RootNamespace>NCode.Identity.Dispatch</RootNamespace>
-        <Description>The contracts of NCode.Identity's background jobs: the job dispatcher port (IJobDispatcher), the job (IDispatchJob) and its handler, the dispatch context and options, and the DispatchLibrary marker.</Description>
+        <Description>The contracts of NCode.Identity's background jobs: the job dispatcher port (IJobDispatcher), which dispatches a job alone or in its change's unit of work, the job (IDispatchJob) and its handler, the registered job kinds and their registration (AddDispatchJobHandler), the store of dispatched jobs (IDispatchJobStore), the protector of their payloads, the dispatch context and options, and the DispatchLibrary marker.</Description>
     </PropertyGroup>
 
     <ItemGroup>
+        <ProjectReference Include="..\NCode.Identity.Json\NCode.Identity.Json.csproj" />
+        <ProjectReference Include="..\NCode.Identity.Persistence.Abstractions\NCode.Identity.Persistence.Abstractions.csproj" />
+    </ItemGroup>
+
+    <ItemGroup>
         <PackageReference Include="JetBrains.Annotations" PrivateAssets="All" />
+        <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" />
         <PackageReference Include="NCode.Registration" />
     </ItemGroup>
 </Project>

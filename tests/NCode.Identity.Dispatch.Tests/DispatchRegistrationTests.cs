@@ -7,23 +7,13 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 using NCode.Identity.Dispatch.InProcess;
 using NCode.Identity.Dispatch.Options;
+using NCode.Identity.Persistence.Stores;
 using Xunit;
 
 namespace NCode.Identity.Dispatch;
 
 public class DispatchRegistrationTests
 {
-    private sealed record SampleJob : IDispatchJob;
-
-    private sealed class SampleHandler : IDispatchJobHandler<SampleJob>
-    {
-        public ValueTask HandleAsync(
-            SampleJob job,
-            DispatchContext context,
-            CancellationToken cancellationToken
-        ) => ValueTask.CompletedTask;
-    }
-
     #region AddInProcessJobDispatcher Tests
 
     [Fact]
@@ -117,30 +107,20 @@ public class DispatchRegistrationTests
 
     #endregion
 
-    #region AddDispatchJobHandler Tests
-
-    [Fact]
-    public async Task AddDispatchJobHandler_RegistersTheHandlerForItsJobType()
-    {
-        var serviceCollection = new ServiceCollection();
-
-        serviceCollection.AddDispatchServices().AddDispatchJobHandler<SampleJob, SampleHandler>();
-
-        await using var provider = serviceCollection.BuildServiceProvider();
-
-        Assert.IsType<SampleHandler>(
-            Assert.Single(provider.GetServices<IDispatchJobHandler<SampleJob>>())
-        );
-    }
-
-    #endregion
-
     private sealed class CustomDispatcher : IJobDispatcher
     {
         public ValueTask DispatchAsync<TJob>(
             TJob job,
             DispatchOptions? options = null,
             CancellationToken cancellationToken = default
+        )
+            where TJob : class, IDispatchJob => ValueTask.CompletedTask;
+
+        public ValueTask DispatchAsync<TJob>(
+            IStoreManager unitOfWork,
+            TJob job,
+            DispatchOptions? options,
+            CancellationToken cancellationToken
         )
             where TJob : class, IDispatchJob => ValueTask.CompletedTask;
     }

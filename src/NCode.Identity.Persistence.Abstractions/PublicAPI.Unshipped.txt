@@ -48,6 +48,7 @@ NCode.Identity.Persistence.Stores.IStore<T>
 NCode.Identity.Persistence.Stores.IStore<T>.AddAsync(T item, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
 NCode.Identity.Persistence.Stores.IStore<T>.UpdateAsync(T item, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
 NCode.Identity.Persistence.Stores.IStoreManager
+NCode.Identity.Persistence.Stores.IStoreManager.OnSaved(System.Action! callback) -> void
 NCode.Identity.Persistence.Stores.IStoreManager.SaveChangesAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
 NCode.Identity.Persistence.Stores.IStoreManagerFactory
 NCode.Identity.Persistence.Stores.IStoreManagerFactory.CreateAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<NCode.Identity.Persistence.Stores.IStoreManager!>

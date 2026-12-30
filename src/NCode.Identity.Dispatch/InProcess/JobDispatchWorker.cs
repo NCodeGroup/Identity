@@ -13,9 +13,10 @@ namespace NCode.Identity.Dispatch.InProcess;
 
 /// <summary>
 /// Drains the <see cref="InProcessJobQueue"/> with <c>MaxConcurrentJobs</c> consumers, each running one job at a time,
-/// and executes each job's registered <see cref="IDispatchJobHandler{TJob}"/> in its own service scope, retrying failed
-/// attempts with exponential back-off up to the per-job attempt limit.
+/// and executes the <see cref="IDispatchJobHandler{TJob}"/>s of each job's kind in its own service scope, each attempt
+/// bounded by its kind's timeout, retrying failed attempts with exponential back-off up to the per-job attempt limit.
 /// </summary>
+// See ADR-1242 and ADR-1558.
 internal sealed class JobDispatchWorker(
     InProcessJobQueue queue,
     IServiceScopeFactory serviceScopeFactory,
@@ -28,7 +29,7 @@ internal sealed class JobDispatchWorker(
     private IOptions<InProcessJobDispatcherOptions> OptionsAccessor { get; } = optionsAccessor;
     private ILogger<JobDispatchWorker> Logger { get; } = logger;
 
-    // Cached per runtime job type: the closed IDispatchJobHandler<> service type to resolve and the delegate that
+    // Cached per kind's job type: the closed IDispatchJobHandler<> service type to resolve and the delegate that
     // invokes it. Handler instances are resolved per attempt from a fresh scope so scoped dependencies bind correctly.
     private static ConcurrentDictionary<Type, JobHandlerBinding> BindingCache { get; } = new();
 
@@ -64,12 +65,10 @@ internal sealed class JobDispatchWorker(
 
     private async ValueTask ProcessAsync(DispatchWorkItem item, CancellationToken stoppingToken)
     {
-        var jobType = item.Job.GetType();
-
         Exception? failure;
         try
         {
-            failure = await InvokeHandlersAsync(item, jobType, stoppingToken);
+            failure = await InvokeHandlersAsync(item, stoppingToken);
         }
         catch (Exception exception) when (!stoppingToken.IsCancellationRequested)
         {
@@ -79,18 +78,18 @@ internal sealed class JobDispatchWorker(
 
         if (failure is not null)
         {
-            Reschedule(item, jobType, failure, stoppingToken);
+            Reschedule(item, failure, stoppingToken);
         }
     }
 
-    // Runs every registered handler of the job and returns the first failure, or null when none failed.
+    // Runs every registered handler of the job, on a token its kind's timeout cancels, and returns the first failure,
+    // or null when none failed.
     private async ValueTask<Exception?> InvokeHandlersAsync(
         DispatchWorkItem item,
-        Type jobType,
         CancellationToken stoppingToken
     )
     {
-        var binding = GetBinding(jobType);
+        var binding = GetBinding(item.Kind.JobType);
 
         await using var scope = ServiceScopeFactory.CreateAsyncScope();
         var handlers = scope
@@ -100,10 +99,7 @@ internal sealed class JobDispatchWorker(
 
         if (handlers.Count == 0)
         {
-            Logger.NoJobHandlerRegistered(
-                binding.ServiceType.Name,
-                jobType.FullName ?? jobType.Name
-            );
+            Logger.NoJobHandlerRegistered(binding.ServiceType.Name, item.Kind.Name);
             return null;
         }
 
@@ -114,12 +110,16 @@ internal sealed class JobDispatchWorker(
             MaxAttempts = item.Options.MaxAttempts,
         };
 
+        using var attemptSource = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken);
+        attemptSource.CancelAfter(item.Kind.Options.Timeout);
+        var attemptToken = attemptSource.Token;
+
         Exception? failure = null;
         foreach (var handler in handlers)
         {
             try
             {
-                await binding.Invoker(handler, item.Job, context, stoppingToken);
+                await binding.Invoker(handler, item.Job, context, attemptToken);
             }
             catch (Exception exception) when (!stoppingToken.IsCancellationRequested)
             {
@@ -135,17 +135,16 @@ internal sealed class JobDispatchWorker(
     // Schedules a retry with exponential back-off, or abandons the job once its attempts are exhausted.
     private void Reschedule(
         DispatchWorkItem item,
-        Type jobType,
         Exception exception,
         CancellationToken stoppingToken
     )
     {
-        var typeName = jobType.FullName ?? jobType.Name;
+        var kindName = item.Kind.Name;
 
         if (item.Attempt >= item.Options.MaxAttempts)
         {
             Logger.JobAttemptsExhausted(
-                typeName,
+                kindName,
                 item.Attempt,
                 item.Options.MaxAttempts,
                 exception
@@ -153,7 +152,7 @@ internal sealed class JobDispatchWorker(
             return;
         }
 
-        Logger.JobHandlerFailed(typeName, item.Attempt, item.Options.MaxAttempts, exception);
+        Logger.JobHandlerFailed(kindName, item.Attempt, item.Options.MaxAttempts, exception);
 
         var backoff = ComputeBackoff(item.Options, item.Attempt);
         var next = item with { Attempt = item.Attempt + 1 };

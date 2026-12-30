@@ -15,18 +15,18 @@ internal static partial class Log
     [LoggerMessage(
         EventId = EventIds.JobDropped,
         Level = LogLevel.Warning,
-        Message = "The in-process dispatch queue is full; job '{JobType}' was dropped. Use a durable dispatcher adapter for at-least-once delivery."
+        Message = "The in-process dispatch queue is full; a '{JobKind}' job was dropped. Use a durable dispatcher adapter for at-least-once delivery."
     )]
-    internal static partial void JobDropped(this ILogger logger, string jobType);
+    internal static partial void JobDropped(this ILogger logger, string jobKind);
 
     [LoggerMessage(
         EventId = EventIds.JobHandlerFailed,
         Level = LogLevel.Warning,
-        Message = "Dispatch job '{JobType}' failed on attempt {Attempt} of {MaxAttempts}; a retry is scheduled."
+        Message = "A '{JobKind}' dispatch job failed on attempt {Attempt} of {MaxAttempts}; a retry is scheduled."
     )]
     internal static partial void JobHandlerFailed(
         this ILogger logger,
-        string jobType,
+        string jobKind,
         int attempt,
         int maxAttempts,
         Exception exception
@@ -35,11 +35,11 @@ internal static partial class Log
     [LoggerMessage(
         EventId = EventIds.JobAttemptsExhausted,
         Level = LogLevel.Error,
-        Message = "Dispatch job '{JobType}' failed on its final attempt {Attempt} of {MaxAttempts} and was abandoned."
+        Message = "A '{JobKind}' dispatch job failed on its final attempt {Attempt} of {MaxAttempts} and was abandoned."
     )]
     internal static partial void JobAttemptsExhausted(
         this ILogger logger,
-        string jobType,
+        string jobKind,
         int attempt,
         int maxAttempts,
         Exception exception
@@ -48,11 +48,11 @@ internal static partial class Log
     [LoggerMessage(
         EventId = EventIds.NoJobHandlerRegistered,
         Level = LogLevel.Error,
-        Message = "No '{HandlerType}' is registered to execute dispatch job '{JobType}'; the job was discarded."
+        Message = "No '{HandlerType}' is registered to execute a '{JobKind}' dispatch job; the job was discarded."
     )]
     internal static partial void NoJobHandlerRegistered(
         this ILogger logger,
         string handlerType,
-        string jobType
+        string jobKind
     );
 }

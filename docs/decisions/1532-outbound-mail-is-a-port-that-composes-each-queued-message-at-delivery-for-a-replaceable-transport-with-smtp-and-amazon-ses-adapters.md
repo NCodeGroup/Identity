@@ -56,13 +56,15 @@ the `Mail:Smtp` and `Mail:AmazonSes` sections.**
    `Auto-Submitted: auto-generated` ([RFC 3834](https://www.rfc-editor.org/rfc/rfc3834)).
 3. **Composition at delivery.** A stream can't cross the dispatcher, so a producer calls
    `IMailSender.SendAsync<TModel>(model)` with a serializable model, and the sender refuses a model type that no
-   registered `IMailComposer` handles before it queues anything. The job carries the model. On each attempt the
-   composer, a `MailComposer<TModel>` that `MailComposerRegistry` picks by model type, builds the message, the transport
-   delivers it, and the handler disposes it. The email-code model carries the code as an `int`, so the code is never
-   text before it is written into a sensitive buffer. `SendAsync` returns once the dispatcher accepts the job. A
-   delivery is tried four times, backing off from five seconds to one minute, so a code still arrives within its
-   lifetime. The in-process dispatcher holds the job in memory, so a replica that stops loses the messages it holds and
-   the end user asks for another code.
+   registered `IMailComposer` handles before it queues anything. The job carries the model's stable name and the model
+   as JSON. On each attempt the composer, a `MailComposer<TModel>` that `MailComposerRegistry` picks by that name,
+   builds the message, the transport delivers it, and the handler disposes it. The email-code model carries the code as
+   an `int`, and the job holds the model as JSON text in memory until its delivery ends. The job prints only the model's
+   name, and the model prints neither the code nor the address, so neither reaches a log, a debugger display or an
+   exception message through them. `SendAsync` returns once the dispatcher accepts the job. A delivery is tried four
+   times, backing off from five seconds to one minute, so a code still arrives within its lifetime. The in-process
+   dispatcher holds the job in memory, so a replica that stops loses the messages it holds and the end user asks for
+   another code.
 4. **MIME.** A message's parts are `multipart/alternative` for the text and HTML bodies, `multipart/related` when the
    HTML has linked resources, and `multipart/mixed` when the message has attachments. Each content's transfer encoding
    is explicit: the one the content names, else quoted-printable for text and base64 for everything else. Content that
@@ -133,10 +135,10 @@ the `Mail:Smtp` and `Mail:AmazonSes` sections.**
   `NCode.Identity.Mail.Mime`, registers through `AddMimeMailTransport` and takes `IMimeMessageFactory` by constructor
   injection.
 - A durable dispatcher stores the model, code included, until the message is delivered, so it protects job payloads at
-  rest ([#25](https://github.com/NCodeGroup/Identity/issues/25)). The job holds its model as `object`, so such a
-  dispatcher stores the model's type with the job and reads the model back only as a type that a registered
-  `IMailComposer` names as its `ModelType`; read back by the job's declared member types alone, the model would reach
-  the handler as data that no composer handles.
+  rest ([#25](https://github.com/NCodeGroup/Identity/issues/25)). The job holds the model's stable name,
+  `IMailComposer.ModelName`, and the model as JSON, so a stored job is plain data that names no CLR type, and the
+  composer of that name reads the model back as its `ModelType`. The name governs the model's shape: a model whose shape
+  changes is registered under another name, so a stored job is read back only as the shape its name was written with.
 
 ## References
 

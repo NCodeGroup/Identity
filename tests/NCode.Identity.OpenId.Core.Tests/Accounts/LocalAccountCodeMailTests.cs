@@ -1,6 +1,7 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: Apache-2.0
 
+using System.Text.Json;
 using NCode.Identity.OpenId.Accounts.Authentication.EmailCodes;
 using Xunit;
 
@@ -27,6 +28,29 @@ public class LocalAccountCodeMailTests : BaseTests
             "LocalAccountCodeMail { LanguageTag = en, LifetimeMinutes = 10 }",
             mail.ToString()
         );
+    }
+
+    #endregion
+
+    #region JSON Tests
+
+    [Fact]
+    public void Deserialize_OfTheSerializedModel_ReturnsAnEqualModel()
+    {
+        var mail = new LocalAccountCodeMail(
+            "user@example.com",
+            "Acme",
+            "Subject",
+            "{0} {1}",
+            "en",
+            123456,
+            10
+        );
+
+        var element = JsonSerializer.SerializeToElement(mail, JsonSerializerOptions.Web);
+        var roundTripped = element.Deserialize<LocalAccountCodeMail>(JsonSerializerOptions.Web);
+
+        Assert.Equal(mail, roundTripped);
     }
 
     #endregion

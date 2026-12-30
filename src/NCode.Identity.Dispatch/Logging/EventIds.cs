@@ -85,4 +85,19 @@ internal static class EventIds
     /// Identifies the event that a dispatch job's permit was not released and lasts until its node leaves.
     /// </summary>
     public const int OutboxPermitNotReleased = Base + 17;
+
+    /// <summary>
+    /// Identifies the event that the outbox's backlog could not be read to report it as metrics.
+    /// </summary>
+    public const int OutboxBacklogSampleFailed = Base + 18;
+
+    /// <summary>
+    /// Identifies the event that the prune pass deleted delivered dispatch jobs.
+    /// </summary>
+    public const int OutboxDeliveredPruned = Base + 19;
+
+    /// <summary>
+    /// Identifies the event that the prune pass of delivered dispatch jobs failed and runs again at the next interval.
+    /// </summary>
+    public const int OutboxPruneFailed = Base + 20;
 }

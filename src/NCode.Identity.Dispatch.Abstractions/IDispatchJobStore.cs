@@ -120,6 +120,31 @@ public interface IDispatchJobStore : IStore
     );
 
     /// <summary>
+    /// Reads the backlog of the outbox: the pending and parked jobs of every owner and the age of the oldest pending
+    /// job. It runs at once on the store's connection, outside <see cref="IStoreManager.SaveChangesAsync"/>.
+    /// </summary>
+    /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous
+    /// operation.</param>
+    /// <returns>The <see cref="DispatchBacklog"/>.</returns>
+    ValueTask<DispatchBacklog> GetBacklogAsync(CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Deletes delivered jobs that were delivered longer ago than a retention, oldest first, up to a limit, skipping
+    /// rows that another prune locks. It runs at once on the store's connection, outside
+    /// <see cref="IStoreManager.SaveChangesAsync"/>.
+    /// </summary>
+    /// <param name="retention">How long a delivered job is kept, on the store's clock.</param>
+    /// <param name="limit">The most jobs to delete.</param>
+    /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous
+    /// operation.</param>
+    /// <returns>The number of jobs deleted, which equals <paramref name="limit"/> when more may remain.</returns>
+    ValueTask<int> PruneDeliveredAsync(
+        TimeSpan retention,
+        int limit,
+        CancellationToken cancellationToken
+    );
+
+    /// <summary>
     /// Lists parked jobs in the order they were written, without their payloads. It runs at once on the store's
     /// connection, outside <see cref="IStoreManager.SaveChangesAsync"/>.
     /// </summary>

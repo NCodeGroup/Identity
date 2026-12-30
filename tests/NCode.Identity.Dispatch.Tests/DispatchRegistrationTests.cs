@@ -138,6 +138,26 @@ public class DispatchRegistrationTests : BaseTests
         Assert.IsType<OutboxJobDispatcher>(provider.GetRequiredService<IJobDispatcher>());
         Assert.IsType<DefaultDispatchJobRunner>(provider.GetRequiredService<IDispatchJobRunner>());
         Assert.Single(provider.GetServices<IHostedService>().OfType<OutboxJobDrainer>());
+        Assert.Single(provider.GetServices<IHostedService>().OfType<OutboxBacklogReporter>());
+        Assert.Single(provider.GetServices<IHostedService>().OfType<OutboxDeliveredPruneService>());
+    }
+
+    [Fact]
+    public async Task AddOutboxJobDispatcher_WhenDeliveredRetentionIsZero_RefusesTheOptions()
+    {
+        var serviceCollection = new ServiceCollection();
+        serviceCollection.AddLogging();
+        AddStrictDependencies(serviceCollection);
+
+        serviceCollection
+            .AddDispatchServices()
+            .AddOutboxJobDispatcher(options => options.DeliveredRetention = TimeSpan.Zero);
+
+        await using var provider = serviceCollection.BuildServiceProvider();
+
+        var optionsAccessor = provider.GetRequiredService<IOptions<DispatchDrainOptions>>();
+        var exception = Assert.Throws<OptionsValidationException>(() => optionsAccessor.Value);
+        Assert.Contains("DeliveredRetention", exception.Message, StringComparison.Ordinal);
     }
 
     [Fact]

@@ -26,7 +26,7 @@ public sealed class DefaultRateLimitSurfaceCatalogTests : BaseTests
         IRateLimitSurface[] surfaces = [CreateSurface("shared"), CreateSurface("shared")];
 
         var exception = Assert.Throws<InvalidOperationException>(() =>
-            new DefaultRateLimitSurfaceCatalog(surfaces)
+            new DefaultRateLimitSurfaceCatalog(surfaces, [])
         );
 
         Assert.Contains("'shared'", exception.Message, StringComparison.Ordinal);
@@ -41,10 +41,35 @@ public sealed class DefaultRateLimitSurfaceCatalogTests : BaseTests
         IRateLimitSurface[] surfaces = [CreateSurface(name)];
 
         var exception = Assert.Throws<InvalidOperationException>(() =>
-            new DefaultRateLimitSurfaceCatalog(surfaces)
+            new DefaultRateLimitSurfaceCatalog(surfaces, [])
         );
 
         Assert.Contains($"'{name}'", exception.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Constructor_WhenAHostSurfaceNamesNoRegisteredSurface_ThrowsNamingIt()
+    {
+        IRateLimitSurface[] surfaces = [CreateSurface("registered")];
+        HostRateLimitSurface[] hostSurfaces = [new() { Name = "misspelled" }];
+
+        var exception = Assert.Throws<InvalidOperationException>(() =>
+            new DefaultRateLimitSurfaceCatalog(surfaces, hostSurfaces)
+        );
+
+        Assert.Contains("'misspelled'", exception.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Constructor_WhenEachHostSurfaceNamesARegisteredSurface_CatalogsTheSurfaces()
+    {
+        var registered = CreateSurface("registered");
+        HostRateLimitSurface[] hostSurfaces = [new() { Name = "registered" }];
+
+        var catalog = new DefaultRateLimitSurfaceCatalog([registered], hostSurfaces);
+
+        var surface = catalog.Get("registered");
+        Assert.Same(registered, surface);
     }
 
     #endregion
@@ -56,7 +81,7 @@ public sealed class DefaultRateLimitSurfaceCatalogTests : BaseTests
     {
         var first = CreateSurface("first");
         var second = CreateSurface("second");
-        var catalog = new DefaultRateLimitSurfaceCatalog([first, second]);
+        var catalog = new DefaultRateLimitSurfaceCatalog([first, second], []);
 
         var surface = catalog.Get("second");
 
@@ -66,7 +91,7 @@ public sealed class DefaultRateLimitSurfaceCatalogTests : BaseTests
     [Fact]
     public void Get_WhenNoSurfaceIsRegisteredUnderTheName_ThrowsNamingIt()
     {
-        var catalog = new DefaultRateLimitSurfaceCatalog([CreateSurface("registered")]);
+        var catalog = new DefaultRateLimitSurfaceCatalog([CreateSurface("registered")], []);
 
         var exception = Assert.Throws<InvalidOperationException>(() => catalog.Get("unknown"));
 
@@ -81,7 +106,7 @@ public sealed class DefaultRateLimitSurfaceCatalogTests : BaseTests
     public void TryGet_WhenTheSurfaceIsRegistered_ReturnsIt()
     {
         var registered = CreateSurface("registered");
-        var catalog = new DefaultRateLimitSurfaceCatalog([registered]);
+        var catalog = new DefaultRateLimitSurfaceCatalog([registered], []);
 
         var found = catalog.TryGet("registered", out var surface);
 
@@ -92,7 +117,7 @@ public sealed class DefaultRateLimitSurfaceCatalogTests : BaseTests
     [Fact]
     public void TryGet_WhenNoSurfaceIsRegisteredUnderTheName_ReturnsFalse()
     {
-        var catalog = new DefaultRateLimitSurfaceCatalog([CreateSurface("registered")]);
+        var catalog = new DefaultRateLimitSurfaceCatalog([CreateSurface("registered")], []);
 
         var found = catalog.TryGet("unknown", out var surface);
 

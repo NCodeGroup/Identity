@@ -17,8 +17,9 @@ namespace NCode.Identity.RateLimiting;
 /// <remarks>
 /// Endpoints are complete only once the pipeline is built, so the check runs at <see cref="StartedAsync"/>, and a host
 /// without endpoint routing has no endpoints to check. Resolving the check builds the surface catalog, so a surface
-/// registered twice or under an empty name stops the host too. The catalog's refusal of a surface it lacks stays the
-/// backstop for an endpoint added after startup.
+/// registered twice or under an empty name, or a <see cref="HostRateLimitSurface"/> that names no registered surface,
+/// stops the host too. The catalog's refusal of a surface it lacks stays the backstop for an endpoint added after
+/// startup.
 /// </remarks>
 /// <param name="serviceProvider">The application's services, which hold the endpoints of a host that routes
 /// them.</param>

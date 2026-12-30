@@ -16256,7 +16256,7 @@
       "signatures": [
         "public sealed class HostRateLimitSurface"
       ],
-      "summary": "Names a rate-limit surface that the host scope judges, the scope of the surfaces that serve no tenant. A package registers one as a singleton for each such surface it registers, so the host scope serves only the surfaces registered this way, and a limit the host's configuration sets for a rate limit that counts none of them stops the host as it starts.",
+      "summary": "Names a rate-limit surface that the host scope judges, the scope of the surfaces that serve no tenant. A package registers one as a singleton for each such surface it registers, so the host scope serves only the surfaces registered this way, and a limit the host's configuration sets for a rate limit that counts none of them stops the host as it starts, as does a registration that names a surface no package registers.",
       "page": "/packages/rate-limiting/",
       "package": "NCode.Identity.RateLimiting.Abstractions"
     },

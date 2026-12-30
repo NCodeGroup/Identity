@@ -25,7 +25,7 @@ public sealed class RateLimitSurfaceStartupCheckTests : BaseTests
         var keyspace = new Keyspace("test", "rate-limits");
         var scope = new TestRateLimitScope(keyspace, limit: 1);
         var surface = new TestRateLimitSurface(RegisteredSurfaceName, scope);
-        return new DefaultRateLimitSurfaceCatalog([surface]);
+        return new DefaultRateLimitSurfaceCatalog([surface], []);
     }
 
     private static Endpoint CreateEndpoint(string displayName, params object[] metadata)

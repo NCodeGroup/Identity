@@ -2,6 +2,9 @@
 // SPDX-License-Identifier: Apache-2.0
 
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Testing;
+using NCode.Identity.OpenId.Persistence.EntityFramework.Logging;
 using NCode.Identity.Persistence.Stores;
 
 namespace NCode.Identity.OpenId.Persistence.EntityFramework.Stores;
@@ -24,9 +27,9 @@ public sealed class EntityStoreManagerTests
         public ScriptedDbContext CreateDbContext() => dbContext;
     }
 
-    private static EntityStoreManager<ScriptedDbContext> CreateStoreManager(
-        params Exception?[] outcomes
-    )
+    private FakeLogger<EntityStoreManager<ScriptedDbContext>> Logger { get; } = new();
+
+    private EntityStoreManager<ScriptedDbContext> CreateStoreManager(params Exception?[] outcomes)
     {
         var dbContext = new ScriptedDbContext();
         foreach (var outcome in outcomes)
@@ -36,7 +39,8 @@ public sealed class EntityStoreManagerTests
 
         return new EntityStoreManager<ScriptedDbContext>(
             Mock.Of<IServiceProvider>(),
-            new ScriptedDbContextFactory(dbContext)
+            new ScriptedDbContextFactory(dbContext),
+            Logger
         );
     }
 
@@ -102,6 +106,24 @@ public sealed class EntityStoreManagerTests
 
         await storeManager.SaveChangesAsync(CancellationToken.None);
         Assert.Equal(1, calls);
+    }
+
+    [Fact]
+    public async Task OnSaved_WhenACallbackThrows_LogsItAndRunsTheLaterCallbacks()
+    {
+        await using var storeManager = CreateStoreManager((Exception?)null);
+        var failure = new InvalidOperationException("failure");
+        List<int> calls = [];
+        storeManager.OnSaved(() => throw failure);
+        storeManager.OnSaved(() => calls.Add(2));
+
+        await storeManager.SaveChangesAsync(CancellationToken.None);
+
+        Assert.Equal([2], calls);
+        var record = Assert.Single(Logger.Collector.GetSnapshot());
+        Assert.Equal(LogLevel.Error, record.Level);
+        Assert.Equal(EventIds.SavedCallbackFailed, record.Id.Id);
+        Assert.Same(failure, record.Exception);
     }
 
     [Fact]

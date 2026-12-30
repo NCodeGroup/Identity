@@ -60,13 +60,25 @@ internal sealed class RemoteKeyWrapperAdapter(
     /// </summary>
     internal const string SessionName = "ncode-identity-root-key";
 
+    /// <summary>
+    /// The configuration key that names the root key, as the failures that refuse it name it.
+    /// </summary>
     private const string RootKeyIdKey =
         $"{SecretProtectionOptions.DefaultSectionName}:{nameof(SecretProtectionOptions.RootKeyId)}";
 
+    /// <summary>
+    /// Gets the key management service's wrap contract, which every wrap and unwrap goes through.
+    /// </summary>
     private IRemoteKeyWrapper Wrapper { get; } = wrapper;
 
+    /// <summary>
+    /// Gets the options that name the root key.
+    /// </summary>
     private IOptions<SecretProtectionOptions> ProtectionOptions { get; } = protectionOptions;
 
+    /// <summary>
+    /// Gets the options that name the cloud regions of the deployment's keys.
+    /// </summary>
     private IOptions<KeyResidencyOptions> ResidencyOptions { get; } = residencyOptions;
 
     /// <inheritdoc />
@@ -137,9 +149,8 @@ internal sealed class RemoteKeyWrapperAdapter(
             return false;
         }
 
-        var cloudRegions = ResidencyOptions.Value.CloudRegions;
         if (
-            cloudRegions.Count > 0
+            ResidencyOptions.Value.CloudRegions is { Count: > 0 } cloudRegions
             && Wrapper.TryGetLocation(keyReference, out var location)
             && !cloudRegions.Contains(location, StringComparer.Ordinal)
         )
@@ -247,7 +258,16 @@ internal sealed class RemoteKeyWrapperAdapter(
         return UnwrapUnderAsync(wrappedKey, access, context, destination, cancellationToken);
     }
 
-    // The one place a request is built, so the root and an owner's key are wrapped and unwrapped alike.
+    /// <summary>
+    /// Builds the request of a wrap or an unwrap. It is the one place a request is built, so the root and an owner's
+    /// key are wrapped and unwrapped alike.
+    /// </summary>
+    /// <param name="keyId">The identifier of the key to wrap or unwrap under.</param>
+    /// <param name="access">The identity through which the key is reached, or <see langword="null"/> to reach it as the
+    /// deployment.</param>
+    /// <param name="context">The context bound to the wrapped key.</param>
+    /// <returns>The request, which carries the context under <see cref="ContextLabel"/> and an access under the session
+    /// name <see cref="SessionName"/>.</returns>
     private static RemoteKeyWrapRequest CreateRequest(
         string keyId,
         KeyAccess? access,
@@ -268,6 +288,17 @@ internal sealed class RemoteKeyWrapperAdapter(
             Context = context,
         };
 
+    /// <summary>
+    /// Wraps a key under the key that <paramref name="keyId"/> names, which the caller has already checked.
+    /// </summary>
+    /// <param name="keyId">The identifier of the key to wrap under.</param>
+    /// <param name="access">The identity through which the key is reached, or <see langword="null"/> to reach it as the
+    /// deployment.</param>
+    /// <param name="key">The key to wrap.</param>
+    /// <param name="context">The context bound to the wrapped key.</param>
+    /// <param name="cancellationToken">The token that cancels the call to the service.</param>
+    /// <returns>The wrapped key, which names the key the service reported and holds the ciphertext as unpadded
+    /// base64url text.</returns>
     private async ValueTask<WrappedKey> WrapUnderAsync(
         string keyId,
         KeyAccess? access,
@@ -292,6 +323,20 @@ internal sealed class RemoteKeyWrapperAdapter(
         };
     }
 
+    /// <summary>
+    /// Unwraps a key under the key it recorded. A stored key that names no key of this service is a wrong key, as a
+    /// ciphertext the service rejects is, so it is refused before the service is called.
+    /// </summary>
+    /// <param name="wrappedKey">The wrapped key, which names the key it was wrapped under.</param>
+    /// <param name="access">The identity through which the key is reached, or <see langword="null"/> to reach it as the
+    /// deployment.</param>
+    /// <param name="context">The context bound to the wrapped key.</param>
+    /// <param name="destination">The writer that receives the unwrapped key.</param>
+    /// <param name="cancellationToken">The token that cancels the call to the service.</param>
+    /// <returns>A task that completes once the key is written to <paramref name="destination"/>.</returns>
+    /// <exception cref="CryptographicException">
+    /// Thrown when the wrapped key names a key this service does not accept.
+    /// </exception>
     private async ValueTask UnwrapUnderAsync(
         WrappedKey wrappedKey,
         KeyAccess? access,
@@ -303,7 +348,6 @@ internal sealed class RemoteKeyWrapperAdapter(
         ArgumentNullException.ThrowIfNull(wrappedKey);
         ArgumentNullException.ThrowIfNull(destination);
 
-        // A stored key that names no key of this service is a wrong key, as a ciphertext the service rejects is.
         if (!Wrapper.TryValidateKeyId(wrappedKey.KeyId, out var failure))
         {
             throw new CryptographicException(

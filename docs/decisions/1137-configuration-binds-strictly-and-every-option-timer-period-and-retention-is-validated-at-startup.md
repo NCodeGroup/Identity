@@ -109,8 +109,10 @@ period that a timer runs on is held to the range that every .NET timer accepts.*
     ```
 
     The root key's configuration is checked by its key wrapper, not by an options validator:
-    `IKeyWrapper.GetConfigurationFailures` returns the failures, and `DefaultKeyWrapperCatalog` collects them for the
-    selected provider only as the host starts, so a bad key identifier stops the host before it serves.
+    `IKeyWrapper.GetConfigurationFailures` returns the root's failures and
+    `IReferencedKeyWrapper.GetReferenceConfigurationFailures` those of each provider `OwnerRootKeys:Providers` lists,
+    and `DefaultKeyWrapperCatalog` collects them for the selected providers only as the host starts, so a bad key
+    identifier stops the host before it serves.
 
 ## Options considered
 

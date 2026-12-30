@@ -33,8 +33,8 @@ These forces shape where the second role lives:
   a release can remove it.
 - **More services are wanted** ([#173](https://github.com/NCodeGroup/Identity/issues/173)), so whatever one service
   costs is paid again for each.
-- **NCode.Secrets references no NCode.Identity package, and its public API is stable.** A member added to an interface
-  that callers implement breaks them.
+- **NCode.Secrets references no NCode.Identity package, and its callers implement its interfaces.** A member added to an
+  interface that callers implement breaks them, so a new capability gets a contract of its own.
 
 ## Decision
 
@@ -86,7 +86,7 @@ wraps root keys through one adapter over that contract that names no vendor.**
 | Vendor code in one place | No: about 430 lines a service here, over the client there | Yes | Yes | Yes |
 | Policy stays in NCode.Identity | Yes | No: the configured key, its setting names and the stored form go with it | Yes | Yes |
 | Separate capabilities | Yes | Yes | No | Yes |
-| Breaks callers of NCode.Secrets | No | No | Yes: everyone who implements a provider | No: additive |
+| Breaks callers of NCode.Secrets | No | No | Yes: everyone who implements a provider | No: a new contract in NCode.Secrets 2.0.0 |
 | Cost of another service | Two packages in two products | One package | One package | One package |
 | A wrapping fix ships in | One release | Two releases | Two releases | Two releases |
 
@@ -107,8 +107,8 @@ wraps root keys through one adapter over that contract that names no vendor.**
 - Another service is one NCode.Secrets package. NCode.Identity gains a registration line and no logic.
 - A change to a vendor's wrap call needs an NCode.Secrets release, which NCode.Identity then takes
   ([ADR-1545](1545-ncode-identity-takes-the-ncode-jose-and-ncode-secrets-products-releases-through-directory-packages-props.md)).
-- NCode.Secrets 2.0.0 published the contract, and NCode.Identity took that release with the adapter
-  ([#1296](https://github.com/NCodeGroup/Identity/issues/1296)).
+- `IRemoteKeyWrapper` is part of NCode.Secrets 2.0.0, a major release, so NCode.Identity needs NCode.Secrets 2.0.0 or
+  later ([#1296](https://github.com/NCodeGroup/Identity/issues/1296)).
 - A host that only signs with a service's keys also carries that package's wrapping code, unregistered. It adds no
   dependency, because both roles use the same SDK.
 - A root key outside the cell's cloud regions stops the host as it starts.

@@ -27,7 +27,8 @@ public class DefaultKeyWrapperCatalogTests : BaseTests
     private static DefaultKeyWrapperCatalog CreateCatalog(
         IEnumerable<IKeyWrapper> providers,
         string? rootKeyProvider = null,
-        string[]? ownerProviders = null
+        string[]? ownerProviders = null,
+        string? rootKeyId = null
     ) =>
         new(
             providers,
@@ -35,6 +36,7 @@ public class DefaultKeyWrapperCatalogTests : BaseTests
                 new SecretProtectionOptions
                 {
                     RootKeyProvider = rootKeyProvider,
+                    RootKeyId = rootKeyId,
                     OwnerRootKeys = new OwnerRootKeyOptions { Providers = ownerProviders ?? [] },
                 }
             )
@@ -248,6 +250,37 @@ public class DefaultKeyWrapperCatalogTests : BaseTests
 
         Assert.Contains($"names '{KeyWrapperNames.Local}', which is registered", exception.Message);
         Assert.EndsWith("the root key is bad. the reference is bad.", exception.Message);
+    }
+
+    [Fact]
+    public void Constructor_RootKeyIdWithARootThatHoldsItsOwnKey_ThrowsNamingTheSettingAndTheProvider()
+    {
+        var local = CreateProvider(KeyWrapperNames.Local);
+        local.Setup(x => x.GetConfigurationFailures()).Returns([]).Verifiable();
+
+        var exception = Assert.Throws<InvalidOperationException>(() =>
+            CreateCatalog([local.Object], rootKeyProvider: KeyWrapperNames.Local, rootKeyId: "key")
+        );
+
+        Assert.Equal(
+            $"SecretProtection:RootKeyId is set, but the root key provider '{KeyWrapperNames.Local}' holds its own key. Remove the setting.",
+            exception.Message
+        );
+    }
+
+    [Fact]
+    public void Constructor_RootKeyIdWithARootThatWrapsUnderANamedKey_Composes()
+    {
+        var awsKms = CreateReferencedProvider(RemoteKeyProviderNames.AwsKms);
+        awsKms.Setup(x => x.GetConfigurationFailures()).Returns([]).Verifiable();
+
+        var catalog = CreateCatalog(
+            [awsKms.Object],
+            rootKeyProvider: RemoteKeyProviderNames.AwsKms,
+            rootKeyId: "key"
+        );
+
+        Assert.Same(awsKms.Object, catalog.GetConfigured());
     }
 
     #endregion

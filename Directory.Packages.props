@@ -172,23 +172,23 @@
     <PackageVersion Include="AWSSDK.SimpleEmailV2" Version="4.1.1" />
   </ItemGroup>
 
-  <!-- Remote key provider and key wrapper (NCode.Secrets.AwsKms only); NCode.Identity.Secrets.RemoteKeys takes the SDK
-       through it. AWSSDK.SecurityToken is loaded by the AWS SDK at runtime to exchange a web identity token for
-       credentials. -->
+  <!-- The SDK of NCode.Secrets.AwsKms, which NCode.Identity.Secrets.RemoteKeys references: central transitive pinning
+       holds it at these versions. AWSSDK.SecurityToken, which NCode.Identity.Mail.AmazonSes also references, is loaded
+       by the AWS SDK at runtime to exchange a web identity token for credentials. -->
   <ItemGroup>
     <PackageVersion Include="AWSSDK.KeyManagementService" Version="4.1.101" />
     <PackageVersion Include="AWSSDK.SecurityToken" Version="4.1.100.1" />
   </ItemGroup>
 
-  <!-- Remote key provider and key wrapper (NCode.Secrets.AzureKeyVault only); NCode.Identity.Secrets.RemoteKeys takes
-       the SDK through it. -->
+  <!-- The SDK of NCode.Secrets.AzureKeyVault, which NCode.Identity.Secrets.RemoteKeys references: no project references
+       it directly, and central transitive pinning holds it at this version. -->
   <ItemGroup>
     <PackageVersion Include="Azure.Identity" Version="1.21.0" />
     <PackageVersion Include="Azure.Security.KeyVault.Keys" Version="4.11.0" />
   </ItemGroup>
 
-  <!-- Remote key provider and key wrapper (NCode.Secrets.GoogleCloudKms only); NCode.Identity.Secrets.RemoteKeys takes
-       the SDK through it. -->
+  <!-- The SDK of NCode.Secrets.GoogleCloudKms, which NCode.Identity.Secrets.RemoteKeys references: no project references
+       it directly, and central transitive pinning holds it at this version. -->
   <ItemGroup>
     <PackageVersion Include="Google.Cloud.Kms.V1" Version="3.28.0" />
   </ItemGroup>

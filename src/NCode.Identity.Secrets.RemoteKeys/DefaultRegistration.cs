@@ -77,7 +77,12 @@ public static class DefaultRegistration
         }
     }
 
-    // The providers create and use keys only in the cloud regions the composition names (ADR-1542 decision 5).
+    /// <summary>
+    /// Limits the remote key providers of AWS KMS and Google Cloud KMS to the cloud regions that the composition names
+    /// in <c>KeyResidencyOptions</c>.
+    /// </summary>
+    /// <param name="builder">The secrets-library builder whose services receive the setup.</param>
+    // See ADR-1542 decision 5.
     private static void AddKeyResidency(IServiceBuilder<SecretsLibrary> builder)
     {
         var serviceCollection = builder.ServiceCollection;

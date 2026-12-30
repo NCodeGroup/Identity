@@ -51,10 +51,10 @@ public class RemoteKeyWrapperAdapterTests
         return destination.WrittenSpan.ToArray();
     }
 
-    #region Name Tests
+    #region Name Property Tests
 
     [Fact]
-    public void Name_IsTheNameOfTheService()
+    public void Name_WhenCreated_ReturnsTheNameOfTheWrappedService()
     {
         var adapter = CreateAdapter();
 
@@ -224,6 +224,37 @@ public class RemoteKeyWrapperAdapterTests
     }
 
     [Fact]
+    public async Task WrapAsync_WithARootKeyOutsideTheCloudRegions_ThrowsWithoutCallingTheService()
+    {
+        ResidencyOptions.CloudRegions = ["us-east-1"];
+        var adapter = CreateAdapter();
+
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(async () =>
+            await adapter.WrapAsync(Key, Context, CancellationToken.None)
+        );
+
+        Assert.Equal(
+            "SecretProtection:RootKeyId names a key in 'eu-west-1', which is not one of the deployment's cloud regions: us-east-1.",
+            exception.Message
+        );
+        Assert.Empty(Wrapper.Requests);
+    }
+
+    [Fact]
+    public async Task WrapAsync_WhenTheServiceFailsOtherwiseThanOnAWrongKey_PropagatesTheFailureUnchanged()
+    {
+        var failure = new IOException("The service is unavailable.");
+        Wrapper.Failure = failure;
+        var adapter = CreateAdapter();
+
+        var exception = await Assert.ThrowsAsync<IOException>(async () =>
+            await adapter.WrapAsync(Key, Context, CancellationToken.None)
+        );
+
+        Assert.Same(failure, exception);
+    }
+
+    [Fact]
     public async Task WrapAsync_UnderAReferencedKeyWithAccess_SendsTheIdentityTheBindingAndTheSessionName()
     {
         var adapter = CreateAdapter();
@@ -258,8 +289,15 @@ public class RemoteKeyWrapperAdapterTests
         var adapter = CreateAdapter();
         var referencedKey = new ReferencedKey("key/eu-west-1/acme", Access: null);
 
-        await Assert.ThrowsAsync<ArgumentException>(async () =>
+        var exception = await Assert.ThrowsAsync<ArgumentException>(async () =>
             await adapter.WrapAsync(referencedKey, Key, Context, CancellationToken.None)
+        );
+
+        Assert.Equal("referencedKey", exception.ParamName);
+        Assert.StartsWith(
+            "The key reference names a key in 'eu-west-1', which is not one of the deployment's cloud regions: us-east-1.",
+            exception.Message,
+            StringComparison.Ordinal
         );
         Assert.Empty(Wrapper.Requests);
     }
@@ -271,8 +309,15 @@ public class RemoteKeyWrapperAdapterTests
         var access = new KeyAccess("someone", "tenant:acme");
         var referencedKey = new ReferencedKey("key/eu-west-1/acme", access);
 
-        await Assert.ThrowsAsync<ArgumentException>(async () =>
+        var exception = await Assert.ThrowsAsync<ArgumentException>(async () =>
             await adapter.WrapAsync(referencedKey, Key, Context, CancellationToken.None)
+        );
+
+        Assert.Equal("referencedKey", exception.ParamName);
+        Assert.StartsWith(
+            "The access identity is not an identity that 'fake-kms' accepts: The identity does not start with 'id-'.",
+            exception.Message,
+            StringComparison.Ordinal
         );
         Assert.Empty(Wrapper.Requests);
     }
@@ -331,6 +376,21 @@ public class RemoteKeyWrapperAdapterTests
         );
     }
 
+    [Fact]
+    public async Task UnwrapAsync_WhenTheServiceFailsOtherwiseThanOnAWrongKey_PropagatesTheFailureUnchanged()
+    {
+        var adapter = CreateAdapter();
+        var wrappedKey = await adapter.WrapAsync(Key, Context, CancellationToken.None);
+        var failure = new IOException("The service did not confirm the integrity of the response.");
+        Wrapper.Failure = failure;
+
+        var exception = await Assert.ThrowsAsync<IOException>(async () =>
+            await UnwrapAsync(adapter, wrappedKey, access: null, CancellationToken.None)
+        );
+
+        Assert.Same(failure, exception);
+    }
+
     #endregion
 
     #region CreateAll Tests
@@ -363,7 +423,7 @@ public class RemoteKeyWrapperAdapterTests
     #endregion
 
     // A key management service whose keys are named key/<location>/<name>: it "wraps" by appending the context to the
-    // key, and refuses to unwrap under another context.
+    // key, refuses to unwrap under another context, and fails every call with Failure once it is set.
     private sealed class FakeRemoteKeyWrapper : IRemoteKeyWrapper
     {
         public const string WrapperName = "fake-kms";
@@ -371,6 +431,8 @@ public class RemoteKeyWrapperAdapterTests
         public const string ReportedPrefix = "reported:";
 
         public List<RemoteKeyWrapRequest> Requests { get; } = [];
+
+        public Exception? Failure { get; set; }
 
         public string Name => WrapperName;
 
@@ -418,6 +480,9 @@ public class RemoteKeyWrapperAdapterTests
         )
         {
             Requests.Add(request);
+            if (Failure is not null)
+                return ValueTask.FromException<RemoteKeyWrapResult>(Failure);
+
             ciphertext.Write(key.Span);
             ciphertext.Write(request.Context.Span);
 
@@ -433,9 +498,15 @@ public class RemoteKeyWrapperAdapterTests
         )
         {
             Requests.Add(request);
+            if (Failure is not null)
+                return ValueTask.FromException(Failure);
+
             var keyLength = ciphertext.Length - request.Context.Length;
             if (keyLength < 0 || !ciphertext.Span[keyLength..].SequenceEqual(request.Context.Span))
-                throw new CryptographicException("The context does not match.");
+            {
+                var contextFailure = new CryptographicException("The context does not match.");
+                return ValueTask.FromException(contextFailure);
+            }
 
             key.Write(ciphertext.Span[..keyLength]);
             return ValueTask.CompletedTask;

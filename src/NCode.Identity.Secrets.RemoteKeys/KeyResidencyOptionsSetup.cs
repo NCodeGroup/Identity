@@ -13,7 +13,7 @@ namespace NCode.Identity.Secrets.RemoteKeys;
 /// <see cref="KeyResidencyOptions.CloudRegions"/> names, by replacing
 /// <see cref="AwsKmsRemoteKeyProviderOptions.AllowedRegions"/> and
 /// <see cref="GoogleCloudKmsRemoteKeyProviderOptions.AllowedLocations"/> with them. When it names no region, each list
-/// stays as configured. The key wrappers check residency in NCode.Identity's adapter instead.
+/// stays as configured. The key wrappers' residency is checked in NCode.Identity's adapter.
 /// </summary>
 /// <param name="keyResidencyOptionsAccessor">The options that name the cloud regions of the deployment's keys.</param>
 // See ADR-1235 and ADR-1542.

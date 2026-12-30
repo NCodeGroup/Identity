@@ -3,6 +3,8 @@
 {{- $shared := include "identity-host.coordinationShared" .Values.coordination }}
 {{- $googleCloudCredentials := include "identity-host.kmsCredentials.googleCloudCredentialConfiguration" (include "identity-host.kmsCredentials.server" . | fromYaml) }}
 {{- $mailCredentials := include "identity-host.kmsCredentials.mail" . | fromYaml }}
+{{- /* The server's credentials and the mail's never both carry the AWS identity, so at most one renders the sidecar. */}}
+{{- $awsSidecar := printf "%s%s" (include "identity-host.kmsCredentials.awsSidecar" (include "identity-host.kmsCredentials.server" . | fromYaml)) (include "identity-host.kmsCredentials.awsSidecar" $mailCredentials) | trim }}
 {{- $backupAnnotations := include "identity-host.backupAnnotations" . | trim }}
 {{- $probeHost := include "identity-host.probeHost" . }}
 apiVersion: apps/v1
@@ -73,6 +75,10 @@ spec:
           labelSelector:
             matchLabels:
               {{- include "identity-host.selectorLabels" . | nindent 14 }}
+      {{- end }}
+      {{- with $awsSidecar }}
+      initContainers:
+        {{- . | nindent 8 }}
       {{- end }}
       containers:
         - name: host

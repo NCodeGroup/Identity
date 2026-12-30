@@ -455,6 +455,7 @@ applied. Rendered for its side effect only.
 {{- end }}
 {{- end }}
 {{- include "identity-host.kmsCredentials.validate" (dict "credentials" (include "identity-host.kmsCredentials.server" . | fromYaml) "path" "secretProtection") }}
+{{- include "identity-host.kmsCredentials.validateAws" (dict "aws" .Values.aws "path" "aws") }}
 {{- if eq .Values.secretProtection.rootKeyProvider "google-cloud-kms" }}
 {{- $googleCloudKms := .Values.secretProtection.googleCloudKms }}
 {{- if not (regexMatch "^projects/[a-z0-9.:-]+/locations/[a-z0-9-]+/keyRings/[A-Za-z0-9_-]{1,63}/cryptoKeys/[A-Za-z0-9_-]{1,63}$" $googleCloudKms.keyName) }}
@@ -665,8 +666,8 @@ renders nothing for an empty one.
 {{/*
 The workload credentials of the host, as YAML that the kmsCredentials helpers take as a dict (after fromYaml): name is
 the component's full name, awsKms, azureKeyVault and googleCloudKms are "true" or empty by whether the component uses
-that service, and webIdentity, workloadIdentity and workloadIdentityFederation are its identity values in the shapes of
-aws.webIdentity, secretProtection.azureKeyVault.workloadIdentity and
+that service, and webIdentity, rolesAnywhere, workloadIdentity and workloadIdentityFederation are its identity values in
+the shapes of aws.webIdentity, aws.rolesAnywhere, secretProtection.azureKeyVault.workloadIdentity and
 secretProtection.googleCloudKms.workloadIdentityFederation. Takes the chart context.
 */}}
 {{- define "identity-host.kmsCredentials.server" -}}
@@ -676,6 +677,8 @@ azureKeyVault: {{ include "identity-host.usesKeyManagementService" (dict "root" 
 googleCloudKms: {{ include "identity-host.usesKeyManagementService" (dict "root" . "name" "google-cloud-kms") | quote }}
 webIdentity:
   {{- toYaml .Values.aws.webIdentity | nindent 2 }}
+rolesAnywhere:
+  {{- toYaml .Values.aws.rolesAnywhere | nindent 2 }}
 workloadIdentity:
   {{- toYaml .Values.secretProtection.azureKeyVault.workloadIdentity | nindent 2 }}
 workloadIdentityFederation:
@@ -697,6 +700,8 @@ azureKeyVault: ""
 googleCloudKms: ""
 webIdentity:
   {{- toYaml .Values.aws.webIdentity | nindent 2 }}
+rolesAnywhere:
+  {{- toYaml .Values.aws.rolesAnywhere | nindent 2 }}
 workloadIdentity: {}
 workloadIdentityFederation: {}
 {{- end }}
@@ -734,6 +739,96 @@ kmsCredentials.mail renders.
   value: {{ printf "%s/token" $awsWebIdentityRoot }}
 - name: AWS_ROLE_SESSION_NAME
   value: {{ .name | quote }}
+{{- end }}
+{{- if include "identity-host.kmsCredentials.awsRolesAnywhere" . }}
+# The SDK reads the instance metadata endpoint last, and the IAM Roles Anywhere credential helper beside the container
+# serves the role's short-lived credentials there, on the pod's loopback.
+- name: AWS_EC2_METADATA_SERVICE_ENDPOINT
+  value: http://127.0.0.1:9911/
+{{- end }}
+{{- end }}
+
+{{/*
+Whether the component reaches AWS through IAM Roles Anywhere: it uses AWS KMS or Amazon SES and names a profile under
+rolesAnywhere, which kmsCredentials.validateAws accepts only with its trust anchor, role and certificate Secret and no
+web identity role. Takes the dict that kmsCredentials.server, kmsCredentials.mail or kmsCredentials.managementConsole
+renders; renders "true" or nothing.
+*/}}
+{{- define "identity-host.kmsCredentials.awsRolesAnywhere" -}}
+{{- if and (or .awsKms .amazonSes) .rolesAnywhere.profileArn }}true{{ end }}
+{{- end }}
+
+{{/*
+The IAM Roles Anywhere credential helper, as an entry of the pod's initContainers: a native sidecar, which starts before
+the pod's containers and never holds a Job's pod open after its command has ended. It serves the role's short-lived
+credentials as an IMDSv2-compatible endpoint on the pod's loopback, and reads the certificate and key again at each
+refresh, so a certificate that cert-manager renews in place needs no restart. Empty unless
+kmsCredentials.awsRolesAnywhere holds. Takes the dict that kmsCredentials.server, kmsCredentials.mail or
+kmsCredentials.managementConsole renders.
+*/}}
+{{- define "identity-host.kmsCredentials.awsSidecar" -}}
+{{- if include "identity-host.kmsCredentials.awsRolesAnywhere" . }}
+{{- $rolesAnywhere := .rolesAnywhere }}
+{{- $certificateRoot := "/etc/ncode-identity/aws-roles-anywhere" }}
+- name: aws-signing-helper
+  {{- if $rolesAnywhere.image.digest }}
+  image: {{ printf "%s@%s" $rolesAnywhere.image.repository $rolesAnywhere.image.digest | quote }}
+  {{- else }}
+  image: {{ printf "%s:%s" $rolesAnywhere.image.repository $rolesAnywhere.image.tag | quote }}
+  {{- end }}
+  imagePullPolicy: {{ $rolesAnywhere.image.pullPolicy }}
+  restartPolicy: Always
+  args:
+    - serve
+    - --certificate
+    - {{ printf "%s/tls.crt" $certificateRoot }}
+    - --private-key
+    - {{ printf "%s/tls.key" $certificateRoot }}
+    - --trust-anchor-arn
+    - {{ $rolesAnywhere.trustAnchorArn | quote }}
+    - --profile-arn
+    - {{ $rolesAnywhere.profileArn | quote }}
+    - --role-arn
+    - {{ $rolesAnywhere.roleArn | quote }}
+    # IAM Roles Anywhere signs each session in the trust anchor's region.
+    - --region
+    - {{ index (splitList ":" $rolesAnywhere.trustAnchorArn) 3 | quote }}
+    - --session-duration
+    - {{ $rolesAnywhere.sessionDurationSeconds | quote }}
+    - --role-session-name
+    - {{ .name | quote }}
+    - --port
+    - "9911"
+  securityContext:
+    {{- include "identity-host.containerSecurityContext" . | nindent 4 }}
+  {{- with $rolesAnywhere.resources }}
+  resources:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+  volumeMounts:
+    - name: aws-roles-anywhere
+      mountPath: {{ $certificateRoot }}
+      readOnly: true
+{{- end }}
+{{- end }}
+
+{{/*
+Refuses an AWS identity the pods could not use: IAM Roles Anywhere without its trust anchor, profile, role and
+certificate Secret together, IAM Roles Anywhere beside a web identity role, or a profile outside the trust anchor's
+region. Checks the values whether or not a pod uses AWS. Rendered for its side effect only. Takes a dict with the
+identity values in the shape of aws as aws and their values path, such as aws, as path.
+*/}}
+{{- define "identity-host.kmsCredentials.validateAws" -}}
+{{- $rolesAnywhere := .aws.rolesAnywhere }}
+{{- $set := compact (list $rolesAnywhere.trustAnchorArn $rolesAnywhere.profileArn $rolesAnywhere.roleArn $rolesAnywhere.certificateSecret) }}
+{{- if and $set (lt (len $set) 4) }}
+{{- fail (printf "%s.rolesAnywhere needs trustAnchorArn, profileArn, roleArn and certificateSecret together, or none of them." .path) }}
+{{- end }}
+{{- if and $set .aws.webIdentity.roleArn }}
+{{- fail (printf "%s names one AWS identity: webIdentity.roleArn or rolesAnywhere, never both." .path) }}
+{{- end }}
+{{- if and $set (ne (index (splitList ":" $rolesAnywhere.trustAnchorArn) 3) (index (splitList ":" $rolesAnywhere.profileArn) 3)) }}
+{{- fail (printf "%s.rolesAnywhere.profileArn must be in the region of trustAnchorArn, where IAM Roles Anywhere signs each session." .path) }}
 {{- end }}
 {{- end }}
 
@@ -813,6 +908,18 @@ with an identity. Takes the dict that kmsCredentials.server or kmsCredentials.ma
           audience: {{ .webIdentity.audience | quote }}
           expirationSeconds: {{ .webIdentity.tokenExpirationSeconds }}
           path: token
+{{- end }}
+{{- if include "identity-host.kmsCredentials.awsRolesAnywhere" . }}
+# The workload's certificate and private key, which only the IAM Roles Anywhere credential helper mounts.
+- name: aws-roles-anywhere
+  secret:
+    secretName: {{ .rolesAnywhere.certificateSecret }}
+    defaultMode: 0440
+    items:
+      - key: tls.crt
+        path: tls.crt
+      - key: tls.key
+        path: tls.key
 {{- end }}
 {{- if and .azureKeyVault .workloadIdentity.clientId }}
 # The pod does not mount the default service account token, so this one is projected explicitly, for Azure only.
@@ -1390,6 +1497,8 @@ azureKeyVault: {{ include "identity-host.managementConsole.usesKeyManagementServ
 googleCloudKms: {{ include "identity-host.managementConsole.usesKeyManagementService" (dict "root" . "name" "google-cloud-kms") | quote }}
 webIdentity:
   {{- toYaml .Values.managementConsole.aws.webIdentity | nindent 2 }}
+rolesAnywhere:
+  {{- toYaml .Values.managementConsole.aws.rolesAnywhere | nindent 2 }}
 workloadIdentity:
   {{- toYaml .Values.managementConsole.secretProtection.azureKeyVault.workloadIdentity | nindent 2 }}
 workloadIdentityFederation:
@@ -1442,6 +1551,7 @@ is applied. Rendered for its side effect only.
 {{- end }}
 {{- include "identity-host.coordinationValidate" (dict "path" "managementConsole.coordination" "scope" $console.coordination) }}
 {{- include "identity-host.kmsCredentials.validate" (dict "credentials" (include "identity-host.kmsCredentials.managementConsole" . | fromYaml) "path" "managementConsole.secretProtection") }}
+{{- include "identity-host.kmsCredentials.validateAws" (dict "aws" .Values.managementConsole.aws "path" "managementConsole.aws") }}
 {{- end }}
 
 {{/*

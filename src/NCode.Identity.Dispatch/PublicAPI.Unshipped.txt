@@ -17,6 +17,10 @@ NCode.Identity.Dispatch.Options.DispatchDrainOptions.Enabled.get -> bool
 NCode.Identity.Dispatch.Options.DispatchDrainOptions.Enabled.set -> void
 NCode.Identity.Dispatch.Options.DispatchDrainOptions.MaxConcurrentJobs.get -> int
 NCode.Identity.Dispatch.Options.DispatchDrainOptions.MaxConcurrentJobs.set -> void
+NCode.Identity.Dispatch.Options.DispatchDrainOptions.MaxInFlightPerTenant.get -> int
+NCode.Identity.Dispatch.Options.DispatchDrainOptions.MaxInFlightPerTenant.set -> void
+NCode.Identity.Dispatch.Options.DispatchDrainOptions.PermitDeferral.get -> System.TimeSpan
+NCode.Identity.Dispatch.Options.DispatchDrainOptions.PermitDeferral.set -> void
 NCode.Identity.Dispatch.Options.DispatchDrainOptions.PollInterval.get -> System.TimeSpan
 NCode.Identity.Dispatch.Options.DispatchDrainOptions.PollInterval.set -> void
 NCode.Identity.Dispatch.Options.InProcessJobDispatcherOptions

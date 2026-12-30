@@ -33,4 +33,10 @@ public static class SecretProtectionPurposes
     /// </summary>
     // See ADR-1534.
     public const string AuditStreamSigningSecret = "audit-stream-signing-secret";
+
+    /// <summary>
+    /// The purpose of the payload of a dispatched job, which the outbox stores until it is delivered.
+    /// </summary>
+    // See ADR-1558.
+    public const string DispatchJobPayload = "dispatch-job-payload";
 }

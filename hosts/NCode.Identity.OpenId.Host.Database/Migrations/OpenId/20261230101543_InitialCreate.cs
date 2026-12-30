@@ -70,6 +70,34 @@ namespace NCode.Identity.OpenId.Host.Database.Migrations.OpenId
                 });
 
             migrationBuilder.CreateTable(
+                name: "DispatchJobs",
+                columns: table => new
+                {
+                    Id = table.Column<Guid>(type: "uuid", nullable: false),
+                    Kind = table.Column<string>(type: "character varying(100)", unicode: false, maxLength: 100, nullable: false),
+                    TenantId = table.Column<string>(type: "character varying(300)", unicode: false, maxLength: 300, nullable: true),
+                    ProtectedPayload = table.Column<string>(type: "text", nullable: true),
+                    State = table.Column<string>(type: "character varying(16)", unicode: false, maxLength: 16, nullable: false),
+                    Attempts = table.Column<int>(type: "integer", nullable: false),
+                    MaxAttempts = table.Column<int>(type: "integer", nullable: false),
+                    InitialBackoff = table.Column<TimeSpan>(type: "interval", nullable: false),
+                    BackoffFactor = table.Column<double>(type: "double precision", nullable: false),
+                    MaxBackoff = table.Column<TimeSpan>(type: "interval", nullable: false),
+                    DueWhen = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                    ClaimOwner = table.Column<string>(type: "character varying(200)", unicode: false, maxLength: 200, nullable: true),
+                    ClaimToken = table.Column<Guid>(type: "uuid", nullable: true),
+                    ClaimExpiresWhen = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                    LastFailureType = table.Column<string>(type: "character varying(300)", unicode: false, maxLength: 300, nullable: true),
+                    LastFailureEventId = table.Column<int>(type: "integer", nullable: true),
+                    CreatedWhen = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                    CompletedWhen = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_DispatchJobs", x => x.Id);
+                });
+
+            migrationBuilder.CreateTable(
                 name: "InstanceSetup",
                 columns: table => new
                 {
@@ -1150,6 +1178,11 @@ namespace NCode.Identity.OpenId.Host.Database.Migrations.OpenId
                 columns: new[] { "TenantId", "NormalizedSubjectId" });
 
             migrationBuilder.CreateIndex(
+                name: "IX_DispatchJobs_State_DueWhen",
+                table: "DispatchJobs",
+                columns: new[] { "State", "DueWhen" });
+
+            migrationBuilder.CreateIndex(
                 name: "IX_FederatedIdentities_ConnectionId",
                 table: "FederatedIdentities",
                 column: "ConnectionId");
@@ -1520,6 +1553,9 @@ namespace NCode.Identity.OpenId.Host.Database.Migrations.OpenId
 
             migrationBuilder.DropTable(
                 name: "DirectoryOutbox");
+
+            migrationBuilder.DropTable(
+                name: "DispatchJobs");
 
             migrationBuilder.DropTable(
                 name: "FederatedIdentities");

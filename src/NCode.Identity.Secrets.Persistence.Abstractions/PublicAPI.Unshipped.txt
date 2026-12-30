@@ -1,6 +1,7 @@
 #nullable enable
 const NCode.Identity.Secrets.Persistence.DataContracts.PersistedSecret.ResourceTypePrefix = "secret" -> string!
 const NCode.Identity.Secrets.Persistence.Protection.SecretOwnerTypes.Team = "team" -> string!
+const NCode.Identity.Secrets.Persistence.Protection.SecretProtectionPurposes.DispatchJobPayload = "dispatch-job-payload" -> string!
 const NCode.Identity.Secrets.Persistence.SecretMaxLengths.Algorithm = 100 -> int
 const NCode.Identity.Secrets.Persistence.SecretMaxLengths.EncodedValue = 8000 -> int
 const NCode.Identity.Secrets.Persistence.SecretMaxLengths.KeyId = 300 -> int
@@ -267,6 +268,7 @@ NCode.Identity.Secrets.Persistence.Protection.SecretProtectorProviderExtensions.
 override NCode.Identity.Secrets.Persistence.Protection.SecretOwner.ToString() -> string!
 static NCode.Identity.Secrets.Persistence.Protection.SecretOwner.ForTenant(string! tenantId) -> NCode.Identity.Secrets.Persistence.Protection.SecretOwner
 static NCode.Identity.Secrets.Persistence.Protection.SecretProtectionContext.ForAuditStreamSigningSecret(string! secretId) -> NCode.Identity.Secrets.Persistence.Protection.SecretProtectionContext
+static NCode.Identity.Secrets.Persistence.Protection.SecretProtectionContext.ForDispatchJobPayload(System.Guid jobId) -> NCode.Identity.Secrets.Persistence.Protection.SecretProtectionContext
 static NCode.Identity.Secrets.Persistence.Protection.SecretProtectionContext.ForGrantPayload(string! hashedKey) -> NCode.Identity.Secrets.Persistence.Protection.SecretProtectionContext
 static NCode.Identity.Secrets.Persistence.Protection.SecretProtectionContext.ForPersistedSecret(string! secretId) -> NCode.Identity.Secrets.Persistence.Protection.SecretProtectionContext
 NCode.Identity.Secrets.Persistence.SecretSerializerExtensions

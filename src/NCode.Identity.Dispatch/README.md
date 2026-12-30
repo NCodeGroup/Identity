@@ -1,8 +1,8 @@
 # NCode.Identity.Dispatch
 
-Background jobs for NCode.Identity: the dispatch services and the built-in in-process, self-scheduling job dispatcher,
-an in-memory queue drained by hosted workers that run several jobs at once and retry a failed job with exponential
-back-off.
+Background jobs for NCode.Identity: the dispatch services, the outbox dispatcher, which writes each job to a store in
+the unit of work of its change and drains the store on every replica under expiring claims, and the in-process,
+self-scheduling job dispatcher for a composition without a store.
 
 ## Registration
 
@@ -11,6 +11,19 @@ that finds the registered job kinds, and registers no dispatcher by itself. `Add
 that builder registers the in-process adapter as a default, so a deployment that registered its own `IJobDispatcher`
 first, for a durable or distributed backend, keeps it. `services.AddDispatchJobHandler<TJob, THandler>("kind-name")`,
 from `NCode.Identity.Dispatch.Abstractions`, registers a job's kind and its handler.
+
+## The Outbox Dispatcher
+
+`AddOutboxJobDispatcher(options => …)` registers the outbox dispatcher, its drainer and its runner. A dispatch protects
+the job's payload with `IDispatchPayloadProtector` under the owner `IDispatchJobOwnerContext` names and adds the row to
+the unit of work's `IDispatchJobStore`. Each replica's drainer claims up to `MaxConcurrentJobs` due rows of the kinds
+its `IDispatchJobRunner` runs (`CanRun`), which by default are the kinds whose handler the node registers, for
+`ClaimDuration`, which must exceed the longest job timeout, runs each through the runner, and completes it, retries it
+after exponential back-off with full jitter, or parks it; a payload that does not decrypt or deserialize parks its row
+at once, and any other failure to read it, such as a key management service that cannot be reached, fails the attempt.
+The drainer records each outcome on its own bounded token, so a host that stops as a job ends still records it, and one
+job's failure never fails the pass. `services.RequireDurableJobDispatcher()` refuses to start a host whose dispatcher is
+the in-process adapter.
 
 ## The In-Process Dispatcher
 

@@ -51,6 +51,7 @@ public static class PackageFamilies
                 "NCode.Identity.OpenId.Persistence.EntityFramework",
                 "NCode.Identity.OpenId.Persistence.EntityFramework.Accounts",
                 "NCode.Identity.OpenId.Persistence.EntityFramework.Core",
+                "NCode.Identity.OpenId.Persistence.EntityFramework.Dispatch",
                 "NCode.Identity.OpenId.Protocol.Abstractions",
             ]
         ),

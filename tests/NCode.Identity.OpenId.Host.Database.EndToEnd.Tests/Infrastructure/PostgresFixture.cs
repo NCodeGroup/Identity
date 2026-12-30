@@ -8,6 +8,7 @@ using NCode.Buffers;
 using NCode.Identity.OpenId.Persistence.EntityFramework;
 using NCode.Identity.OpenId.Persistence.EntityFramework.Accounts;
 using NCode.Identity.OpenId.Persistence.EntityFramework.Core;
+using NCode.Identity.OpenId.Persistence.EntityFramework.Dispatch;
 using Npgsql;
 using Testcontainers.PostgreSql;
 using Xunit;
@@ -71,6 +72,7 @@ public sealed class PostgresFixture : IAsyncLifetime
         var serviceProvider = new ServiceCollection()
             .AddSingleton<IDataProtectionProvider>(new EphemeralDataProtectionProvider())
             .AddEntityFrameworkCorePersistence<OpenIdDbContext>()
+            .AddDispatchEntityFramework()
             .AddLocalAccountEntityFramework()
             .ServiceCollection.BuildServiceProvider();
         ServiceProviderOrNull = serviceProvider;

@@ -52,6 +52,9 @@ packages hold the stored models and their Entity Framework Core stores.
   the core schema slice. It holds the entities of platforms, teams, tenants, clients, resource servers, scopes, grants,
   consents, role assignments, secrets and master keys, audit records and streams, and directory checkpoints, with the
   stores that read and write them.
+- [`NCode.Identity.OpenId.Persistence.EntityFramework.Dispatch`](https://www.nuget.org/packages/NCode.Identity.OpenId.Persistence.EntityFramework.Dispatch):
+  the dispatch schema slice, the `DispatchJobs` entity of the outbox dispatcher and its store, whose PostgreSQL claim
+  statement takes due rows with `FOR UPDATE SKIP LOCKED` on the database's clock.
 - [`NCode.Identity.OpenId.Protocol.Abstractions`](https://www.nuget.org/packages/NCode.Identity.OpenId.Protocol.Abstractions):
   the OAuth 2.0 and OpenID Connect wire vocabulary. `OpenIdProtocol` names the parameters, grant types, response types,
   error codes, claims and metadata the specifications define, with the `AbsoluteUri` and `LocalUrl` values.

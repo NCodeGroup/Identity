@@ -68,4 +68,17 @@ public readonly record struct SecretProtectionContext
     // See ADR-1534.
     public static SecretProtectionContext ForAuditStreamSigningSecret(string secretId) =>
         new(SecretProtectionPurposes.AuditStreamSigningSecret, secretId);
+
+    /// <summary>
+    /// Creates the context for the payload of a single dispatched job. The item identifier is the identifier of the
+    /// job.
+    /// </summary>
+    /// <param name="jobId">The identifier of the dispatched job.</param>
+    /// <returns>The <see cref="SecretProtectionContext"/> for the payload of the dispatched job.</returns>
+    // See ADR-1558.
+    public static SecretProtectionContext ForDispatchJobPayload(Guid jobId)
+    {
+        var itemId = jobId.ToString("D");
+        return new SecretProtectionContext(SecretProtectionPurposes.DispatchJobPayload, itemId);
+    }
 }

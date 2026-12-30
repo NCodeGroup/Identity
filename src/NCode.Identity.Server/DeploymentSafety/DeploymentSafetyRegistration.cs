@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.DataProtection.KeyManagement;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using NCode.Identity.AspNetCore;
+using NCode.Identity.Dispatch;
 using NCode.Identity.OpenId;
 using NCode.Identity.Secrets.KeyWrapping;
 using NCode.Identity.Secrets.Persistence.Options;
@@ -253,6 +254,9 @@ public static class DeploymentSafetyRegistration
                 DeploymentEnvironmentTypeValidator
             >();
             serviceCollection.AddOptions<OpenIdOptions>().ValidateOnStart();
+
+            // A deployment keeps its jobs across a replica's crash, so the in-process adapter is refused (ADR-1558).
+            serviceCollection.RequireDurableJobDispatcher();
 
             var violations = DeploymentSafetyRegistration.FindViolations(configuration);
             if (violations.Count == 0)

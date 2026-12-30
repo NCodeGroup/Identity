@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using NCode.Identity.Dispatch;
 using NCode.Identity.Mail;
 using NCode.Registration;
@@ -27,6 +28,26 @@ public sealed class IdentityServerBuilderTests : BaseTests
         Assert.DoesNotContain(
             serviceCollection,
             descriptor => descriptor.ServiceType.FullName == "NCode.PropertyBag.IPropertyBagFactory"
+        );
+    }
+
+    [Fact]
+    public void Constructor_WhenCreated_RegistersTheOutboxDispatcherAndItsDrainer()
+    {
+        var serviceCollection = new ServiceCollection();
+
+        _ = new IdentityServerBuilder(serviceCollection);
+
+        var dispatcher = Assert.Single(
+            serviceCollection,
+            descriptor => descriptor.ServiceType == typeof(IJobDispatcher)
+        );
+        Assert.Equal("OutboxJobDispatcher", dispatcher.ImplementationType?.Name);
+        Assert.Contains(
+            serviceCollection,
+            descriptor =>
+                descriptor.ServiceType == typeof(IHostedService)
+                && descriptor.ImplementationType?.Name == "OutboxJobDrainer"
         );
     }
 

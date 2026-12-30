@@ -148,15 +148,15 @@ bounded cost.**
    backstop for an endpoint added after start.
 7. **The surfaces.** Each surface's descriptors, in its scope, with each window's default limit:
 
-   | Surface                      | Endpoints                                                                                      | Scope  | `request` stage                                              | After authentication                                                                 |
-   |------------------------------|------------------------------------------------------------------------------------------------|--------|--------------------------------------------------------------|--------------------------------------------------------------------------------------|
-   | `openid`                     | the OpenID protocol group                                                                      | tenant | `address`, `tenant`, `daily_requests`                        | `client` (`client_authentication`), `daily_token_requests` (`token_request`)         |
-   | `interactive-authentication` | every route of the interactive sign-in and consent surface                                     | tenant | `address`, `tenant`                                          | none                                                                                 |
-   | `api`                        | the management API                                                                             | host   | `api_address`, 1,200 a minute                                | `api_principal` (`authenticated`, by `ManagementCallerGate`), 600 a minute           |
-   | `setup`                      | the one-time setup                                                                             | host   | `setup_attempts`, 10 a minute, fixed, its `POST` routes only | none                                                                                 |
-   | `bff`                        | the backend for frontend, the management console host and the Blazor and server-rendered hosts | host   | `bff_address`, 1,200 a minute; `bff_user`, 600 a minute      | none                                                                                 |
-   | `bff-backchannel-logout`     | the back-channel logout endpoint of the backend for frontend and the management console host   | host   | `bff_backchannel_logout`, 6,000 a minute                     | none                                                                                 |
-   | `directory`                  | the global directory API                                                                       | host   | `directory_address`, 600 a minute                            | `directory_client` (`authenticated`, by `DirectoryAuthenticationGate`), 600 a minute |
+   | Surface                      | Endpoints                                                                                      | Scope  | `request` stage                                              | After authentication                                                                   |
+   |------------------------------|------------------------------------------------------------------------------------------------|--------|--------------------------------------------------------------|----------------------------------------------------------------------------------------|
+   | `openid`                     | the OpenID protocol group                                                                      | tenant | `address`, `tenant`, `daily_requests`                        | `client` (`client_authentication`), `daily_token_requests` (`token_request`)           |
+   | `interactive-authentication` | every route of the interactive sign-in and consent surface                                     | tenant | `address`, `tenant`                                          | none                                                                                   |
+   | `api`                        | the management API                                                                             | host   | `api_address`, 1,200 a minute                                | `api_principal` (`authenticated`, by `ManagementCallerGate`), 600 a minute             |
+   | `setup`                      | the one-time setup                                                                             | host   | `setup_attempts`, 10 a minute, fixed, its `POST` routes only | none                                                                                   |
+   | `bff`                        | the backend for frontend, the management console host and the Blazor and server-rendered hosts | host   | `bff_address`, 1,200 a minute; `bff_user`, 600 a minute      | none                                                                                   |
+   | `bff-backchannel-logout`     | the back-channel logout endpoint of the backend for frontend and the management console host   | host   | `bff_backchannel_logout`, 6,000 a minute                     | none                                                                                   |
+   | `directory`                  | the global directory API                                                                       | host   | `directory_address`, 6,000 a minute                          | `directory_client` (`authenticated`, by `DirectoryAuthenticationGate`), 3,000 a minute |
 
    `address` and `tenant` count the `openid` and `interactive-authentication` surfaces together, so a tenant's
    per-minute limits cap its protocol and its interactive requests as one. Every host window but the setup's is one
@@ -182,12 +182,16 @@ bounded cost.**
    proven its identity before the limit is judged, and a public client's `client_id` is public (the address limit covers
    its callers). The tenant and daily selectors count every request in one partition, and `daily_requests` counts only a
    request its endpoint meters. `api_principal` counts the management caller by its subject, `directory_client` the
-   directory's calling client by its client ID, and `bff_user` the signed-in user by the digest of the session's issuer
-   and subject once the backend for frontend's authentication has resolved the request's session (`IBffSessionFeature`),
-   which it does before the endpoint runs; a request that `UseBff()`'s checks or authorization refuse never reaches the
-   gate, so it is not counted. `bff_backchannel_logout` counts the back-channel logout requests by remote address apart
-   from `bff_address`, with a default high enough for a provider that ends many sessions at once from one address.
-   Behind a proxy, a deployment must forward the client address for an address limit to count callers, not the proxy.
+   directory's calling client, a cell, by its client ID once `DirectoryAuthenticationGate` has validated its bearer
+   access token, and `bff_user` the signed-in user by the digest of the session's issuer and subject once the backend
+   for frontend's authentication has resolved the request's session (`IBffSessionFeature`), which it does before the
+   endpoint runs; a request that `UseBff()`'s checks or authorization refuse never reaches the gate, so it is not
+   counted. `bff_backchannel_logout` counts the back-channel logout requests by remote address apart from `bff_address`,
+   with a default high enough for a provider that ends many sessions at once from one address. `directory_address`
+   counts every directory request by remote address, the token route's included, since its client assertion is its
+   authentication, with a default high enough for the cells behind one egress address or one ingress controller, and
+   `directory_client`'s default stays far above a cell's change-feed polling and outbox publishing. Behind a proxy, a
+   deployment must forward the client address for an address limit to count callers, not the proxy.
 10. **The per-minute tenant limits are settings.** Each is an integer of at least 1 with no default, a limit (`IsLimit`)
     merged with `Min`, and not discoverable. `rate_limit_client_per_minute` applies to tenants and clients, the others
     to tenants. The authority that writes a limit is

@@ -72,7 +72,8 @@ parameters. An endpoint filter does only the work that follows binding.**
    authenticated caller without authority makes a cell read at most that much.
 6. **`DirectoryAuthenticationGate` authenticates the directory API.** The directory group validates the bearer access
    token against the directory's own issuer, audience and scope, answers `401`, and publishes the calling client for its
-   routes' handlers.
+   routes' handlers. It runs after the rate-limit gate that judges the request's address, and judges the client's own
+   rate limit once it has authenticated the client (ADR-1246).
 7. **An endpoint filter never authenticates.** An endpoint filter runs after binding, so a filter that authenticates
    costs a request its body. An authenticated API adds a gate.
 

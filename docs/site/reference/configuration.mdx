@@ -459,10 +459,24 @@ surface that serves no tenant.
   `<name>` admits in one window, such as `Limits:api_address`. Each name is a registered descriptor, and a name that no
   descriptor has stops the host with the registered names listed.
 
+## Dispatch:Drain
+
+`DispatchDrainOptions`, in the `NCode.Identity.Dispatch` package, binds the top-level `Dispatch:Drain` section. The
+identity host binds it. It tunes the drainer of the outbox dispatcher on each replica.
+
+- `Enabled` (boolean, `true`): whether this replica drains the cell's dispatched jobs; `false` leaves them to the
+  replicas of a separate worker deployment of the same image.
+- `ClaimDuration` (time span, `00:10:00`; longer than the longest timeout of a registered job kind): how long a claim
+  holds a job before another replica may claim it again.
+- `PollInterval` (time span, `00:00:05`; greater than zero): how long the drainer waits after a pass that claimed fewer
+  jobs than `MaxConcurrentJobs`.
+- `MaxConcurrentJobs` (integer, `16`; at least 1): the most jobs one pass claims and runs at once.
+
 ## InProcessJobDispatcher
 
 `InProcessJobDispatcherOptions`, in the `NCode.Identity.Dispatch` package, binds the `OpenId:InProcessJobDispatcher`
-subsection. The identity host binds it. It sizes the built-in in-process job dispatcher.
+subsection. The identity host binds it. It sizes the in-process job dispatcher of a composition that registers it in
+place of the outbox dispatcher.
 
 - `QueueCapacity` (integer, `1024`; at least 1): how many pending jobs the in-memory queue buffers before `FullMode`
   applies.

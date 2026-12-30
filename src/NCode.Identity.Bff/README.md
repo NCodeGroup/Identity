@@ -20,8 +20,9 @@ the rate limits.
 - `app.UseBff()` adds the BFF middleware, after CORS and before `UseAuthentication()` and `UseAuthorization()`.
 - `endpoints.MapBffEndpoints()` maps each frontend's endpoints, and `MapBffRemoteApi(…)` forwards a remote API;
   `AddBffTransforms()` and `AsBffRemoteApis()` do the same for routes YARP configures.
-- `AsBffApi()`, `AsBffPage()` and `AsBffHub()` mark a host's own endpoints, and `AddBffAccessTokenHandler(request)`
-  attaches a token to an `HttpClient`'s calls.
+- `AsBffApi()`, `AsBffPage()` and `AsBffHub()` mark a host's own endpoints, as `[BffApi]`, `[BffPage]` and `[BffHub]`
+  mark a controller, a Razor Page or a hub class, and `AddBffAccessTokenHandler(request)` attaches a token to an
+  `HttpClient`'s calls.
 - `app.UseBffSecurityHeaders()` opts in to the browser security headers, and each frontend can publish its client keys
   at `/bff/jwks`.
 
@@ -31,18 +32,21 @@ The host refuses to start when an endpoint's BFF metadata is incomplete. `servic
 ## Rate Limits
 
 Every endpoint the BFF maps or marks, through `MapBffEndpoints()`, `MapBffRemoteApi(…)`, `MapBffRemoteApis()`,
-`AsBffRemoteApis()`, `AsBffApi()`, `AsBffPage()` or `AsBffHub()`, is limited by the `bff` rate-limit surface
-(`BffRateLimits.Surface`), in the shared coordination counters: `bff_address`, 1,200 requests a minute from one client
-address, and `bff_user`, 600 requests a minute of one signed-in user, counted once the BFF's authentication has resolved
-the request's session. A hub's negotiate request and each of its connect requests count as requests, and a request
-without a remote address is not counted by `bff_address`. The back-channel logout endpoint, which the provider calls
-server to server, is limited by the `bff-backchannel-logout` surface (`BffRateLimits.BackChannelLogoutSurface`) instead:
+`AsBffRemoteApis()`, `AsBffApi()`, `AsBffPage()`, `AsBffHub()` or the attributes `[BffApi]`, `[BffPage]` and `[BffHub]`,
+is limited by the `bff` rate-limit surface (`BffRateLimits.Surface`), in the shared coordination counters:
+`bff_address`, 1,200 requests a minute from one client address, and `bff_user`, 600 requests a minute of one signed-in
+user. `UseBff()` judges `bff_address` before its anti-forgery checks and before it reads the session, so every request
+counts, whatever refuses it later, and `bff_user` once the checks passed and the session is resolved, before
+authorization. A hub's negotiate request and each of its connect requests count as requests, and a request without a
+remote address is not counted by `bff_address`. The back-channel logout endpoint, which the provider calls server to
+server, is limited by the `bff-backchannel-logout` surface (`BffRateLimits.BackChannelLogoutSurface`) instead:
 `bff_backchannel_logout`, 6,000 requests a minute from one client address, so the other requests from the provider's
 address never refuse a logout notification. A counter store that cannot be read admits the request.
 `RateLimiting:Limits:bff_address`, `RateLimiting:Limits:bff_user` and `RateLimiting:Limits:bff_backchannel_logout` set
 other limits. A request over a limit is answered `429` with `Retry-After` and `Cache-Control: no-store`: a page
-navigation gets a page that names the wait, and any other request a problem document. A controller the host maps names
-the surface with `WithRateLimiting(BffRateLimits.Surface)`.
+navigation gets a page that names the wait, and any other request a problem document. An endpoint the host maps that no
+mark covers names the surface with `WithRateLimiting(BffRateLimits.Surface)`, and one that must not be limited opts out
+with `WithoutRateLimiting()`.
 
 ## Related Packages
 

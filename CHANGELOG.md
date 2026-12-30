@@ -38,7 +38,7 @@ Until the first stable release, the [Unreleased] section describes the product a
 - **Every frontend is themed with NCode Brand's Instrument design system (`frontend`).** `@ncodegroup/identity-brand`
   (`frontend/packages/brand`) vendors NCode Brand's `mui/instrument.json`, its brace data (`brace/brace.json`), its
   tenant color derivation (`tokens/derive.mjs`, with its types and test vectors) and its two typefaces, Instrument Sans,
-  roman and italic, and Martian Mono, with their SIL Open Font License texts, from NCode Brand 0.30.0, the release
+  roman and italic, and Martian Mono, with their SIL Open Font License texts, from NCode Brand 0.31.0, the release
   `brand/` takes, pinned by SHA-256 in `frontend/packages/brand/brand.lock.json` and held by `pnpm run check:brand`, the
   frontend job and the `brand kit` stage of `./build/dod.ps1`, and every bundle loads them as a `brand` chunk of their
   own. Every app loads the typefaces from its own `assets/`, which its host serves under the page's `font-src 'self'`,
@@ -67,6 +67,7 @@ Until the first stable release, the [Unreleased] section describes the product a
   [#862](https://github.com/NCodeGroup/Identity/issues/862), [#939](https://github.com/NCodeGroup/Identity/issues/939),
   [#1085](https://github.com/NCodeGroup/Identity/issues/1085),
   [#1086](https://github.com/NCodeGroup/Identity/issues/1086),
+  [#1266](https://github.com/NCodeGroup/Identity/issues/1266),
   [ADR-1516](docs/decisions/1516-the-frontends-are-themed-with-ncode-brands-instrument-design-system-taken-from-a-vendored-release.md)).
 
 - **A setup wizard at `/setup` creates an instance's first administrator.** Setup runs once per platform, on the

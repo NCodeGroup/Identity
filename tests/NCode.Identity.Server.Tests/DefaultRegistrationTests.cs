@@ -5,6 +5,7 @@ using System.Reflection;
 using System.Text.Json;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Primitives;
@@ -29,6 +30,7 @@ using NCode.Jose.DPoP;
 using NCode.Jose.Replay;
 using NCode.LiveCollections;
 using NCode.Mediator;
+using NCode.Registration;
 using NCode.Secrets.RemoteKeys;
 using Xunit;
 
@@ -1329,13 +1331,38 @@ public sealed class DefaultRegistrationTests : BaseTests
         string expectedKey
     )
     {
-        using var host = BuildHost(new Dictionary<string, string?> { [key] = value });
+        using var host = BuildHost(
+            new Dictionary<string, string?> { [key] = value },
+            services =>
+            {
+                services.RemoveAll<IJobDispatcher>();
+                services.GetBuilder<DispatchLibrary>().AddInProcessJobDispatcher();
+            }
+        );
 
         var exception = await Assert.ThrowsAsync<OptionsValidationException>(() =>
             host.StartAsync()
         );
 
         Assert.Contains($"'{expectedKey}'", exception.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task AddIdentityServer_WhenADrainOptionIsInvalid_FailsToStart()
+    {
+        using var host = BuildHost(
+            new Dictionary<string, string?> { ["Dispatch:Drain:PollInterval"] = "00:00:00" }
+        );
+
+        var exception = await Assert.ThrowsAsync<OptionsValidationException>(() =>
+            host.StartAsync()
+        );
+
+        Assert.Contains(
+            "'Dispatch:Drain:PollInterval'",
+            exception.Message,
+            StringComparison.Ordinal
+        );
     }
 
     [Fact]

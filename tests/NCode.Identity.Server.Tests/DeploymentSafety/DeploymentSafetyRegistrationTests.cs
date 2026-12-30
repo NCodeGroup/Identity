@@ -10,8 +10,10 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 using Moq;
 using NCode.Identity.AspNetCore;
+using NCode.Identity.Dispatch;
 using NCode.Identity.OpenId;
 using NCode.Identity.OpenId.Tenants;
+using NCode.Identity.Persistence.Stores;
 using NCode.Identity.Secrets.Persistence.Options;
 using NCode.Identity.Server.DeploymentSafety;
 using Xunit;
@@ -77,6 +79,9 @@ public class DeploymentSafetyRegistrationTests
     {
         var serviceCollection = new ServiceCollection();
         serviceCollection.AddSingleton(CreateEnvironment(environmentName));
+
+        // A deployment composes a durable dispatcher, which this stub stands in for.
+        serviceCollection.AddSingleton<IJobDispatcher, DurableJobDispatcherStub>();
         return serviceCollection;
     }
 
@@ -375,6 +380,36 @@ public class DeploymentSafetyRegistrationTests
     }
 
     [Fact]
+    public async Task AddDeploymentSafety_WhenLocalDevelopmentIsOffAndTheDispatcherIsInProcess_FailsOnStart()
+    {
+        var serviceCollection = new ServiceCollection();
+        serviceCollection.AddSingleton(CreateEnvironment(Environments.Production));
+        serviceCollection.AddSingleton(
+            new Mock<IHostApplicationLifetime>(MockBehavior.Strict).Object
+        );
+        serviceCollection.AddLogging();
+        serviceCollection.AddDispatchServices().AddInProcessJobDispatcher();
+        serviceCollection.AddDeploymentSafety(CreateSafeConfiguration());
+        serviceCollection.Configure<KeyManagementOptions>(options =>
+        {
+            options.XmlRepository = new Mock<IXmlRepository>(MockBehavior.Strict).Object;
+            options.XmlEncryptor = new Mock<IXmlEncryptor>(MockBehavior.Strict).Object;
+        });
+        await using var serviceProvider = serviceCollection.BuildServiceProvider();
+
+        var exception = Assert.Throws<OptionsValidationException>(() =>
+            serviceProvider.GetRequiredService<IStartupValidator>().Validate()
+        );
+
+        var failure = Assert.Single(exception.Failures);
+        Assert.Contains(
+            "the job dispatcher is the in-process adapter",
+            failure,
+            StringComparison.Ordinal
+        );
+    }
+
+    [Fact]
     public void AddDeploymentSafety_WhenLocalDevelopmentIsOn_RegistersNoGate()
     {
         var configuration = CreateLocalDevelopmentConfiguration();
@@ -491,6 +526,26 @@ public class DeploymentSafetyRegistrationTests
         public bool IsProduction { get; } = isProduction;
 
         public IReadOnlyCollection<string> SecurityProfiles { get; } = [];
+    }
+
+    private sealed class DurableJobDispatcherStub : IJobDispatcher
+    {
+        public ValueTask DispatchAsync<TJob>(
+            TJob job,
+            DispatchOptions? options = null,
+            CancellationToken cancellationToken = default
+        )
+            where TJob : class, IDispatchJob =>
+            throw new NotSupportedException("The deployment-safety tests dispatch no job.");
+
+        public ValueTask DispatchAsync<TJob>(
+            IStoreManager unitOfWork,
+            TJob job,
+            DispatchOptions? options,
+            CancellationToken cancellationToken
+        )
+            where TJob : class, IDispatchJob =>
+            throw new NotSupportedException("The deployment-safety tests dispatch no job.");
     }
 
     #endregion

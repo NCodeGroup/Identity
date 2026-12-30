@@ -78,8 +78,10 @@ a principle by number.
 
 - The host's code is correct across interchangeable replicas; the production coding conventions carry that rule
   ([`csharp-production.instructions.md`](../../.github/instructions/csharp-production.instructions.md) §4).
-- The in-process `IJobDispatcher` loses in-flight jobs when a replica is replaced
-  ([#25](https://github.com/NCodeGroup/Identity/issues/25)), so a durable adapter is a prerequisite before the platform
+- The in-process `IJobDispatcher` loses in-flight jobs when a replica is replaced, so the server composes the outbox
+  dispatcher of
+  [ADR-1558](1558-a-dispatched-job-commits-with-its-change-to-a-database-outbox-that-the-cells-replicas-drain-under-claims.md),
+  the deployment posture refuses the in-process adapter, and a durable adapter is a prerequisite before the platform
   offers CIBA push or back-channel logout.
 - The accepted single points of failure are a cell's one datacenter and the developer-plan cluster's single-replica
   control plane

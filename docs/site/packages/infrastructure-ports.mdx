@@ -20,8 +20,8 @@ it, and a host replaces an implementation by registering its own.
   holds the coordination helpers the packages share: the key a feature records under, the digest of the values that
   identify the record, and the claim of a periodic pass's window, so one node of a cluster runs each pass.
 - [`NCode.Identity.Dispatch`](https://www.nuget.org/packages/NCode.Identity.Dispatch) holds the dispatch services and
-  the built-in in-process job dispatcher, an in-memory queue drained by hosted workers that run several jobs at once and
-  retry a failed job with exponential back-off.
+  the outbox dispatcher, which writes each job in the unit of work of its change and drains it on every replica under
+  expiring claims, and the in-process job dispatcher for a composition without a store.
 - [`NCode.Identity.Dispatch.Abstractions`](https://www.nuget.org/packages/NCode.Identity.Dispatch.Abstractions) holds
   the contracts of background jobs: the job dispatcher port (`IJobDispatcher`), which dispatches a job alone or in the
   unit of work of the change it follows, the job (`IDispatchJob`) and its handler, the registered job kinds and their
@@ -58,8 +58,9 @@ job references the contracts alone.
   `Coordination:Provider` names the provider: `in-process`, the default, for one node; `resp`; `postgresql`; or a
   provider the host registers itself.
 - *Background jobs:* `services.AddDispatchServices()` from `NCode.Identity.Dispatch` registers no dispatcher by itself;
-  `AddInProcessJobDispatcher()` on its builder registers the in-process dispatcher as a default, so a dispatcher a host
-  registered first, for a durable or distributed backend, stays.
+  `AddOutboxJobDispatcher()` on its builder registers the outbox dispatcher and its drainer, which `AddIdentityServer()`
+  composes, and `AddInProcessJobDispatcher()` the in-process dispatcher for a composition without a store; each is a
+  default, so a dispatcher a host registered first stays.
 - *Events:* `services.AddEventServices()` from `NCode.Identity.Events` registers the default publisher and the built-in
   subscribers; `AddBackgroundEventDelivery()` delivers the handlers that support it on a background worker.
 - *Mail:* `services.AddMailServices()` from `NCode.Identity.Mail` registers the sender and a transport that refuses

@@ -75,6 +75,7 @@
         <ProjectReference Include="..\..\src\NCode.Identity.OpenId.Persistence.EntityFramework\NCode.Identity.OpenId.Persistence.EntityFramework.csproj" />
         <ProjectReference Include="..\..\src\NCode.Identity.OpenId.Persistence.EntityFramework.Accounts\NCode.Identity.OpenId.Persistence.EntityFramework.Accounts.csproj" />
         <ProjectReference Include="..\..\src\NCode.Identity.OpenId.Persistence.EntityFramework.Core\NCode.Identity.OpenId.Persistence.EntityFramework.Core.csproj" />
+        <ProjectReference Include="..\..\src\NCode.Identity.OpenId.Persistence.EntityFramework.Dispatch\NCode.Identity.OpenId.Persistence.EntityFramework.Dispatch.csproj" />
         <ProjectReference Include="..\..\src\NCode.Identity.OpenId.Protocol.Abstractions\NCode.Identity.OpenId.Protocol.Abstractions.csproj" />
         <ProjectReference Include="..\..\src\NCode.Identity.OpenId.Setup\NCode.Identity.OpenId.Setup.csproj" />
         <ProjectReference Include="..\..\src\NCode.Identity.OpenId.Setup.Abstractions\NCode.Identity.OpenId.Setup.Abstractions.csproj" />

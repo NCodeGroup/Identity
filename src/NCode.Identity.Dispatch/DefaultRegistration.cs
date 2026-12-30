@@ -4,6 +4,8 @@
 using JetBrains.Annotations;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using NCode.Identity.Dispatch.InProcess;
+using NCode.Identity.Dispatch.Outbox;
 using NCode.Registration;
 
 namespace NCode.Identity.Dispatch;
@@ -36,6 +38,28 @@ public static class DefaultRegistration
             >();
 
             return serviceCollection.NewBuilder<DispatchLibrary>();
+        }
+
+        /// <summary>
+        /// Requires a durable <see cref="IJobDispatcher"/>: the host refuses to start when the dispatcher is the
+        /// in-process adapter, which loses its queued jobs with its process. A deployment composes the outbox
+        /// dispatcher or another durable adapter; a host for local development does not call this method.
+        /// </summary>
+        /// <returns>The same <see cref="IServiceCollection"/> so that calls can be chained.</returns>
+        [PublicAPI]
+        public IServiceCollection RequireDurableJobDispatcher()
+        {
+            ArgumentNullException.ThrowIfNull(serviceCollection);
+
+            serviceCollection
+                .AddOptions<DurableJobDispatcherRequirement>()
+                .Validate<IJobDispatcher>(
+                    (_, dispatcher) => dispatcher is not DefaultInProcessJobDispatcher,
+                    DurableJobDispatcherRequirement.InProcessRefusedMessage
+                )
+                .ValidateOnStart();
+
+            return serviceCollection;
         }
     }
 }

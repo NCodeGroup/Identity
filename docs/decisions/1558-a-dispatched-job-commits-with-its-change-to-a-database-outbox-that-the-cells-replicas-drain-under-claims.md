@@ -97,25 +97,30 @@ dispatcher, and PostgreSQL is its reference store.
 
 ### The drain
 
-6. **Every replica drains the cell's table.** A hosted drainer claims a batch of due rows of the kinds its node
-   registers: one statement updates the rows that a `SELECT … FOR UPDATE SKIP LOCKED` picks in order of their due time,
-   setting the claim's owner, the node's coordination session, a random claim token and an expiry, all on the database's
-   clock. The statement holds no lock past itself, so a delivery that waits on a slow receiver holds only its claim. A
-   row whose kind the node does not register stays for a node that does, so replicas of two releases drain side by side
-   during a rollout.
+6. **Every replica drains the cell's table.** A hosted drainer claims a batch of due rows of the kinds its node's runner
+   runs, as `IDispatchJobRunner.CanRun` answers, and the default runner runs each kind whose handler the node registers:
+   one statement updates the rows that a `SELECT … FOR UPDATE SKIP LOCKED` picks in order of their due time, setting the
+   claim's owner, the node's coordination session, a random claim token and an expiry, all on the database's clock. The
+   statement holds no lock past itself, so a delivery that waits on a slow receiver holds only its claim. A row whose
+   kind the node does not run stays for a node that does, so replicas of two releases drain side by side during a
+   rollout, and a job the default runner finds no handler for fails its attempt rather than completing unrun.
 7. **A claim expires.** A claim lasts `ClaimDuration`, which the options validator requires to exceed the longest
    registered job timeout, and a row whose claim expired is claimed again. A completion, a retry or a park updates the
    row only while it still holds the token the drainer claimed it with, so a drainer whose claim expired changes
-   nothing.
-8. **A job runs under its owner.** The drainer unprotects the payload, materializes the tenant's context through
-   `IOpenIdContextFactory.CreateForBackgroundAsync` for a tenant's job, and runs the kind's handlers in one async scope,
-   as the in-process drain runs them. A handler is idempotent on `DispatchContext.DispatchId`, because delivery is at
-   least once.
+   nothing. The drainer records each outcome in a unit of work of its own, on a token bounded as work that follows a
+   committed change is ([ADR-1351](1351-work-that-follows-a-committed-change-runs-on-its-own-bounded-token.md)), so a
+   host that stops as a job ends still records it; an outcome it cannot record is logged, and the job's claim expires.
+8. **A job runs under its owner.** The drainer unprotects the payload and runs the kind's handlers in one async scope
+   under the scope `IDispatchJobOwnerContext` begins, the tenant's ambient scope for a tenant's job, as the in-process
+   drain runs them; a handler that needs the tenant's `OpenIdContext` materializes it through
+   `IOpenIdContextFactory.CreateForBackgroundAsync`. A handler is idempotent on `DispatchContext.DispatchId`, because
+   delivery is at least once.
 9. **A failure backs off with jitter, then parks.** A failed attempt reschedules the row once, however many handlers
    failed, after the job's exponential back-off with full jitter. A row whose attempts are exhausted is parked: kept,
-   logged at Error and counted. A payload that does not unprotect, or that the serializer refuses, parks the row at
-   once, failing closed. A person retries or discards a parked row through the management API, and discarding it erases
-   its payload.
+   logged at Error and counted. A payload that does not decrypt, or that the serializer refuses, parks the row at once,
+   failing closed, while any other failure to read it, such as a key management service that cannot be reached, fails
+   the attempt as a handler's failure does. A person retries or discards a parked row through the management API, and
+   discarding it erases its payload.
 10. **A delivered row keeps no payload.** Completion erases the envelope with the state change, and a periodic pass,
     which one replica runs per interval through `PeriodicPassClaims`, deletes delivered rows older than
     `DeliveredRetention` in bounded batches.
@@ -152,9 +157,9 @@ dispatcher, and PostgreSQL is its reference store.
     image as a separate worker deployment of the cell and leave its serving replicas to serve. No drainer runs as a
     sidecar, and no queue spans cells.
 14. **A broker or a scheduler is a relay behind the outbox.** The drainer hands each claimed row to a runner, whose
-    default runs the kind's handlers in process. A package may register a runner that forwards the row to a broker or a
-    scheduler, which then owns its delivery; the outbox stays the commit point, so a deployment that adopts one keeps
-    the guarantee of item 1.
+    default runs the kind's handlers in process. A package may register a runner that runs a kind by forwarding its rows
+    to a broker or a scheduler, which then owns their delivery; the outbox stays the commit point, so a deployment that
+    adopts one keeps the guarantee of item 1.
 
 ## Options considered
 

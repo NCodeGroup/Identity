@@ -83,8 +83,9 @@ compiles it, no gate runs it as tests, and a `.Tests` project of its own unit-te
   `.Authentication(.Abstractions)` (endpoints, grant handlers, token/claims services), `.Management(.Abstractions)` (the
   `.Abstractions` package holds the wire contracts under the `NCode.Identity.OpenId.Management.Contracts` namespace),
   `.Messages.Abstractions`, `.Persistence.Abstractions` (the persisted models and store contracts),
-  `.Persistence.EntityFramework` (their stores) with its slices `NCode.Identity.OpenId.Persistence.EntityFramework.Core`
-  and `NCode.Identity.OpenId.Persistence.EntityFramework.Accounts`
+  `.Persistence.EntityFramework` (their stores) with its slices
+  `NCode.Identity.OpenId.Persistence.EntityFramework.Core`, `NCode.Identity.OpenId.Persistence.EntityFramework.Accounts`
+  and `NCode.Identity.OpenId.Persistence.EntityFramework.Dispatch`
   ([ADR-1052](docs/decisions/1052-entity-framework-persistence-is-a-reusable-framework-that-domain-slices-plug-into.md)),
   and `NCode.Identity.OpenId.Protocol.Abstractions` (the dependency-free OAuth/OIDC wire vocabulary `OpenIdProtocol`,
   shared by the OP and the protocol client —
@@ -260,10 +261,6 @@ so a bare ADR number names one record. Eleven family records override template r
   supersedes project-template ADR-0119's decision 5 and decision 3's Production condition, because a host runs the
   deployment posture in every environment unless `LocalDevelopment:Enabled` is set, and an environment name relaxes
   nothing.
-
-One family record conflicts with a template record:
-[ADR-1242](docs/decisions/1242-deferred-work-runs-through-a-replaceable-job-dispatch-port-with-a-concurrent-in-process-default.md)
-with project-template ADR-0141, tracked in [#25](https://github.com/NCodeGroup/Identity/issues/25).
 
 [`convention-audit.instructions.md`](.github/instructions/convention-audit.instructions.md) holds this repository's own
 sweeps for `/audit-conventions`.

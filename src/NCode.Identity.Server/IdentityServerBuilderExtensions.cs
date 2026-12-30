@@ -128,13 +128,16 @@ public static class IdentityServerBuilderExtensions
         /// no tenant, such as <c>RateLimiting:Limits:api_address</c>. The top-level <c>Cell</c> section binds
         /// <see cref="CellOptions"/>, which name the cell this host runs, its region and its kind. The cell's cloud
         /// regions become the <see cref="KeyResidencyOptions.CloudRegions"/> that a key management service adapter
-        /// keeps its keys in. The top-level <c>KeyRings</c> section holds the named key rings that the OpenID client
-        /// library loads, and the top-level <c>Directory</c> section (<see cref="DirectoryClientOptions"/>) selects the
-        /// remote global directory: a host whose <c>Directory:Url</c> is set reads the directory with its client
-        /// <c>Directory:ClientId</c> and the key ring <c>Directory:KeyRing</c>, and a host without it keeps the local
-        /// directory. It registers the AWS KMS, Azure Key Vault and Google Cloud KMS key wrappers, and each remote key
-        /// provider whose <c>SecretProtection:RemoteKeyProviders:&lt;Provider&gt;</c> section exists: AWS KMS, Azure
-        /// Key Vault, Google Cloud KMS and the key ring of the operating system's key stores.
+        /// keeps its keys in. The top-level <c>Dispatch:Drain</c> section binds <see cref="DispatchDrainOptions"/>:
+        /// whether the replica drains the cell's dispatched jobs, how long a claim lasts, how often an idle drainer
+        /// polls and how many jobs it runs at once. The top-level <c>KeyRings</c> section holds the named key rings
+        /// that the OpenID client library loads, and the top-level <c>Directory</c> section
+        /// (<see cref="DirectoryClientOptions"/>) selects the remote global directory: a host whose
+        /// <c>Directory:Url</c> is set reads the directory with its client <c>Directory:ClientId</c> and the key ring
+        /// <c>Directory:KeyRing</c>, and a host without it keeps the local directory. It registers the AWS KMS, Azure
+        /// Key Vault and Google Cloud KMS key wrappers, and each remote key provider whose
+        /// <c>SecretProtection:RemoteKeyProviders:&lt;Provider&gt;</c> section exists: AWS KMS, Azure Key Vault, Google
+        /// Cloud KMS and the key ring of the operating system's key stores.
         /// </summary>
         /// <remarks>
         /// Binding is strict and checked when the host starts: a key that maps to no option — a misspelling, or a
@@ -191,6 +194,7 @@ public static class IdentityServerBuilderExtensions
                 IdentityServerApiReferenceOptions.DefaultSectionName
             );
             var cellSection = configuration.GetSection(CellOptions.SectionName);
+            var dispatchDrainSection = configuration.GetSection(DispatchDrainOptions.SectionName);
             var rateLimitingSection = configuration.GetSection(RateLimitingOptions.SectionName);
 
             var serviceCollection = builder.ServiceCollection;
@@ -243,6 +247,9 @@ public static class IdentityServerBuilderExtensions
             serviceCollection.AddStrictOptions<InProcessJobDispatcherOptions>(
                 inProcessJobDispatcherSection
             );
+
+            // See ADR-1558.
+            serviceCollection.AddStrictOptions<DispatchDrainOptions>(dispatchDrainSection);
 
             serviceCollection.AddStrictOptions<IdentityServerApiReferenceOptions>(
                 apiReferenceSection

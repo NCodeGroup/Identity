@@ -5,7 +5,6 @@ using System.Threading.Channels;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
-using Moq;
 using NCode.Identity.Dispatch.InProcess;
 using NCode.Identity.Dispatch.Options;
 using NCode.Identity.Dispatch.Outbox;
@@ -14,8 +13,22 @@ using Xunit;
 
 namespace NCode.Identity.Dispatch;
 
-public class DispatchRegistrationTests
+public class DispatchRegistrationTests : BaseTests
 {
+    private void AddStrictDependencies(IServiceCollection serviceCollection)
+    {
+        // The registrations resolve these dependencies and call none of them, so a strict mock without a setup stands
+        // for each.
+        var store = CreateStrictMock<IDispatchJobStore>();
+        var factory = CreateStrictMock<IStoreManagerFactory>();
+        var protector = CreateStrictMock<IDispatchPayloadProtector>();
+        var ownerContext = CreateStrictMock<IDispatchJobOwnerContext>();
+        serviceCollection.AddSingleton(store.Object);
+        serviceCollection.AddSingleton(factory.Object);
+        serviceCollection.AddSingleton(protector.Object);
+        serviceCollection.AddSingleton(ownerContext.Object);
+    }
+
     #region AddInProcessJobDispatcher Tests
 
     [Fact]
@@ -112,14 +125,11 @@ public class DispatchRegistrationTests
     #region AddOutboxJobDispatcher Tests
 
     [Fact]
-    public async Task AddOutboxJobDispatcher_RegistersTheDispatcherTheRunnerAndTheDrainer()
+    public async Task AddOutboxJobDispatcher_WhenTheDependenciesAreRegistered_RegistersTheDispatcherTheRunnerAndTheDrainer()
     {
         var serviceCollection = new ServiceCollection();
         serviceCollection.AddLogging();
-        serviceCollection.AddSingleton(Mock.Of<IDispatchJobStore>());
-        serviceCollection.AddSingleton(Mock.Of<IStoreManagerFactory>());
-        serviceCollection.AddSingleton(Mock.Of<IDispatchPayloadProtector>());
-        serviceCollection.AddSingleton(Mock.Of<IDispatchJobOwnerContext>());
+        AddStrictDependencies(serviceCollection);
 
         serviceCollection.AddDispatchServices().AddOutboxJobDispatcher();
 
@@ -135,10 +145,7 @@ public class DispatchRegistrationTests
     {
         var serviceCollection = new ServiceCollection();
         serviceCollection.AddLogging();
-        serviceCollection.AddSingleton(Mock.Of<IDispatchJobStore>());
-        serviceCollection.AddSingleton(Mock.Of<IStoreManagerFactory>());
-        serviceCollection.AddSingleton(Mock.Of<IDispatchPayloadProtector>());
-        serviceCollection.AddSingleton(Mock.Of<IDispatchJobOwnerContext>());
+        AddStrictDependencies(serviceCollection);
         serviceCollection.AddSingleton<IJobDispatcher, CustomDispatcher>();
 
         serviceCollection.AddDispatchServices().AddOutboxJobDispatcher();

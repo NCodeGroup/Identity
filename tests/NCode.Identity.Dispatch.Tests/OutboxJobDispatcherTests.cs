@@ -3,6 +3,7 @@
 
 using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Time.Testing;
 using Moq;
 using NCode.Identity.Dispatch.Outbox;
 using NCode.Identity.Json;
@@ -12,8 +13,12 @@ using Xunit;
 
 namespace NCode.Identity.Dispatch;
 
-public class OutboxJobDispatcherTests
+public class OutboxJobDispatcherTests : BaseTests, IAsyncLifetime
 {
+    private const string KindName = "sample-delivery";
+    private const string TenantId = "tenant-a";
+    private const string ProtectedPayload = "protected-payload";
+
     private static DateTimeOffset Now { get; } = new(2026, 7, 1, 12, 0, 0, TimeSpan.Zero);
 
     private sealed record SampleJob : IDispatchJob
@@ -32,64 +37,75 @@ public class OutboxJobDispatcherTests
         ) => ValueTask.CompletedTask;
     }
 
-    private sealed class FixedTimeProvider(DateTimeOffset now) : TimeProvider
+    public OutboxJobDispatcherTests()
     {
-        public override DateTimeOffset GetUtcNow() => now;
+        var serviceCollection = new ServiceCollection();
+        serviceCollection.AddPersistedPayloadSerializer();
+        serviceCollection.AddDispatchServices();
+        serviceCollection.AddDispatchJobHandler<SampleJob, SampleHandler>(KindName);
+        Provider = serviceCollection.BuildServiceProvider();
+        var kindRegistry = Provider.GetRequiredService<IDispatchJobKindRegistry>();
+        var payloadSerializer = Provider.GetRequiredService<IPersistedPayloadSerializer>();
+
+        MockFactory = CreateStrictMock<IStoreManagerFactory>();
+        MockUnitOfWork = CreateStrictMock<IStoreManager>();
+        MockStore = CreateStrictMock<IDispatchJobStore>();
+        MockProtector = CreateStrictMock<IDispatchPayloadProtector>();
+        MockOwnerContext = CreateStrictMock<IDispatchJobOwnerContext>();
+        MockKeyGenerator = CreateStrictMock<ISurrogateKeyGenerator>();
+
+        Dispatcher = new OutboxJobDispatcher(
+            MockFactory.Object,
+            kindRegistry,
+            payloadSerializer,
+            MockProtector.Object,
+            MockOwnerContext.Object,
+            MockKeyGenerator.Object,
+            Time
+        );
     }
 
-    private sealed class Fixture
+    private ServiceProvider Provider { get; }
+    private Guid JobId { get; } = Guid.NewGuid();
+    private FakeTimeProvider Time { get; } = new(Now);
+    private Mock<IStoreManagerFactory> MockFactory { get; }
+    private Mock<IStoreManager> MockUnitOfWork { get; }
+    private Mock<IDispatchJobStore> MockStore { get; }
+    private Mock<IDispatchPayloadProtector> MockProtector { get; }
+    private Mock<IDispatchJobOwnerContext> MockOwnerContext { get; }
+    private Mock<ISurrogateKeyGenerator> MockKeyGenerator { get; }
+    private OutboxJobDispatcher Dispatcher { get; }
+
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    public async Task DisposeAsync() => await Provider.DisposeAsync();
+
+    private List<DispatchJobRecord> SetupEnlistment()
     {
-        public Fixture()
-        {
-            var serviceCollection = new ServiceCollection();
-            serviceCollection.AddPersistedPayloadSerializer();
-            serviceCollection.AddDispatchServices();
-            serviceCollection.AddDispatchJobHandler<SampleJob, SampleHandler>("sample-delivery");
-            Provider = serviceCollection.BuildServiceProvider();
-
-            Dispatcher = new OutboxJobDispatcher(
-                MockFactory.Object,
-                Provider.GetRequiredService<IDispatchJobKindRegistry>(),
-                Provider.GetRequiredService<IPersistedPayloadSerializer>(),
-                MockProtector.Object,
-                MockOwnerContext.Object,
-                MockKeyGenerator.Object,
-                new FixedTimeProvider(Now)
-            );
-        }
-
-        public ServiceProvider Provider { get; }
-        public Guid JobId { get; } = Guid.NewGuid();
-        public Mock<IStoreManagerFactory> MockFactory { get; } = new(MockBehavior.Strict);
-        public Mock<IStoreManager> MockUnitOfWork { get; } = new(MockBehavior.Strict);
-        public Mock<IDispatchJobStore> MockStore { get; } = new(MockBehavior.Strict);
-        public Mock<IDispatchPayloadProtector> MockProtector { get; } = new(MockBehavior.Strict);
-        public Mock<IDispatchJobOwnerContext> MockOwnerContext { get; } = new(MockBehavior.Strict);
-        public Mock<ISurrogateKeyGenerator> MockKeyGenerator { get; } = new(MockBehavior.Strict);
-        public OutboxJobDispatcher Dispatcher { get; }
-
-        public void SetupEnlistment(DispatchJobRecord[] added)
-        {
-            MockKeyGenerator.Setup(x => x.CreateKey()).Returns(JobId);
-            MockOwnerContext.SetupGet(x => x.CurrentTenantId).Returns("tenant-a");
-            MockProtector
-                .Setup(x =>
-                    x.ProtectAsync(
-                        "tenant-a",
-                        JobId,
-                        It.IsAny<JsonElement>(),
-                        It.IsAny<CancellationToken>()
-                    )
+        List<DispatchJobRecord> added = [];
+        MockKeyGenerator.Setup(x => x.CreateKey()).Returns(JobId).Verifiable();
+        MockOwnerContext.SetupGet(x => x.CurrentTenantId).Returns(TenantId).Verifiable();
+        MockProtector
+            .Setup(x =>
+                x.ProtectAsync(
+                    TenantId,
+                    JobId,
+                    It.IsAny<JsonElement>(),
+                    It.IsAny<CancellationToken>()
                 )
-                .ReturnsAsync("protected-payload");
-            MockUnitOfWork.Setup(x => x.GetStore<IDispatchJobStore>()).Returns(MockStore.Object);
-            MockStore
-                .Setup(x =>
-                    x.AddAsync(It.IsAny<DispatchJobRecord>(), It.IsAny<CancellationToken>())
-                )
-                .Callback<DispatchJobRecord, CancellationToken>((job, _) => added[0] = job)
-                .Returns(ValueTask.CompletedTask);
-        }
+            )
+            .ReturnsAsync(ProtectedPayload)
+            .Verifiable();
+        MockUnitOfWork
+            .Setup(x => x.GetStore<IDispatchJobStore>())
+            .Returns(MockStore.Object)
+            .Verifiable();
+        MockStore
+            .Setup(x => x.AddAsync(It.IsAny<DispatchJobRecord>(), It.IsAny<CancellationToken>()))
+            .Callback<DispatchJobRecord, CancellationToken>((job, _) => added.Add(job))
+            .Returns(ValueTask.CompletedTask)
+            .Verifiable();
+        return added;
     }
 
     #region DispatchAsync Tests
@@ -97,80 +113,56 @@ public class OutboxJobDispatcherTests
     [Fact]
     public async Task DispatchAsync_InAUnitOfWork_AddsTheProtectedJobToItsStore()
     {
-        var fixture = new Fixture();
-        await using var provider = fixture.Provider;
-        var added = new DispatchJobRecord[1];
-        fixture.SetupEnlistment(added);
+        var added = SetupEnlistment();
         var options = new DispatchOptions { Delay = TimeSpan.FromMinutes(5) };
         var job = new SampleJob { Endpoint = "https://example.test" };
+        var dueWhen = Now.AddMinutes(5);
 
-        await fixture.Dispatcher.DispatchAsync(
-            fixture.MockUnitOfWork.Object,
-            job,
-            options,
-            CancellationToken.None
-        );
+        await Dispatcher.DispatchAsync(MockUnitOfWork.Object, job, options, CancellationToken.None);
 
-        var record = added[0];
-        Assert.Equal(fixture.JobId, record.Id);
-        Assert.Equal("sample-delivery", record.Kind);
-        Assert.Equal("tenant-a", record.TenantId);
-        Assert.Equal("protected-payload", record.ProtectedPayload);
+        var record = Assert.Single(added);
+        Assert.Equal(JobId, record.Id);
+        Assert.Equal(KindName, record.Kind);
+        Assert.Equal(TenantId, record.TenantId);
+        Assert.Equal(ProtectedPayload, record.ProtectedPayload);
         Assert.Same(options, record.Options);
-        Assert.Equal(Now.AddMinutes(5), record.DueWhen);
+        Assert.Equal(dueWhen, record.DueWhen);
         Assert.Equal(Now, record.CreatedWhen);
-        fixture.MockStore.Verify(
-            x => x.AddAsync(It.IsAny<DispatchJobRecord>(), It.IsAny<CancellationToken>()),
-            Times.Once
-        );
     }
 
     [Fact]
     public async Task DispatchAsync_Alone_SavesAUnitOfWorkOfItsOwn()
     {
-        var fixture = new Fixture();
-        await using var provider = fixture.Provider;
-        var added = new DispatchJobRecord[1];
-        fixture.SetupEnlistment(added);
-        fixture
-            .MockFactory.Setup(x => x.CreateAsync(It.IsAny<CancellationToken>()))
-            .ReturnsAsync(fixture.MockUnitOfWork.Object);
-        fixture
-            .MockUnitOfWork.Setup(x => x.SaveChangesAsync(It.IsAny<CancellationToken>()))
-            .Returns(ValueTask.CompletedTask);
-        fixture.MockUnitOfWork.Setup(x => x.DisposeAsync()).Returns(ValueTask.CompletedTask);
+        var added = SetupEnlistment();
+        MockFactory
+            .Setup(x => x.CreateAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(MockUnitOfWork.Object)
+            .Verifiable();
+        MockUnitOfWork
+            .Setup(x => x.SaveChangesAsync(It.IsAny<CancellationToken>()))
+            .Returns(ValueTask.CompletedTask)
+            .Verifiable(Times.Once);
+        MockUnitOfWork
+            .Setup(x => x.DisposeAsync())
+            .Returns(ValueTask.CompletedTask)
+            .Verifiable(Times.Once);
         var job = new SampleJob { Endpoint = "https://example.test" };
 
-        await fixture.Dispatcher.DispatchAsync(job);
+        await Dispatcher.DispatchAsync(job);
 
-        var record = added[0];
+        var record = Assert.Single(added);
         Assert.Equal(Now, record.DueWhen);
         Assert.Same(DispatchOptions.Default, record.Options);
-        fixture.MockUnitOfWork.Verify(
-            x => x.SaveChangesAsync(It.IsAny<CancellationToken>()),
-            Times.Once
-        );
-        fixture.MockUnitOfWork.Verify(x => x.DisposeAsync(), Times.Once);
     }
 
     [Fact]
     public async Task DispatchAsync_WhenNoKindNamesTheJob_Throws()
     {
-        var fixture = new Fixture();
-        await using var provider = fixture.Provider;
         var job = new UnregisteredJob();
 
         await Assert.ThrowsAsync<InvalidOperationException>(async () =>
-            await fixture.Dispatcher.DispatchAsync(
-                fixture.MockUnitOfWork.Object,
-                job,
-                null,
-                CancellationToken.None
-            )
+            await Dispatcher.DispatchAsync(MockUnitOfWork.Object, job, null, CancellationToken.None)
         );
-
-        fixture.MockStore.VerifyNoOtherCalls();
-        fixture.MockUnitOfWork.VerifyNoOtherCalls();
     }
 
     #endregion

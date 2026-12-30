@@ -13,6 +13,7 @@ using NCode.Identity.AspNetCore;
 using NCode.Identity.Dispatch;
 using NCode.Identity.OpenId;
 using NCode.Identity.OpenId.Tenants;
+using NCode.Identity.Persistence.Stores;
 using NCode.Identity.Secrets.Persistence.Options;
 using NCode.Identity.Server.DeploymentSafety;
 using Xunit;
@@ -79,8 +80,8 @@ public class DeploymentSafetyRegistrationTests
         var serviceCollection = new ServiceCollection();
         serviceCollection.AddSingleton(CreateEnvironment(environmentName));
 
-        // A deployment composes a durable dispatcher, which this strict mock stands in for.
-        serviceCollection.AddSingleton(new Mock<IJobDispatcher>(MockBehavior.Strict).Object);
+        // A deployment composes a durable dispatcher, which this stub stands in for.
+        serviceCollection.AddSingleton<IJobDispatcher, DurableJobDispatcherStub>();
         return serviceCollection;
     }
 
@@ -525,6 +526,26 @@ public class DeploymentSafetyRegistrationTests
         public bool IsProduction { get; } = isProduction;
 
         public IReadOnlyCollection<string> SecurityProfiles { get; } = [];
+    }
+
+    private sealed class DurableJobDispatcherStub : IJobDispatcher
+    {
+        public ValueTask DispatchAsync<TJob>(
+            TJob job,
+            DispatchOptions? options = null,
+            CancellationToken cancellationToken = default
+        )
+            where TJob : class, IDispatchJob =>
+            throw new NotSupportedException("The deployment-safety tests dispatch no job.");
+
+        public ValueTask DispatchAsync<TJob>(
+            IStoreManager unitOfWork,
+            TJob job,
+            DispatchOptions? options,
+            CancellationToken cancellationToken
+        )
+            where TJob : class, IDispatchJob =>
+            throw new NotSupportedException("The deployment-safety tests dispatch no job.");
     }
 
     #endregion

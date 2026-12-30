@@ -9,6 +9,9 @@ static NCode.Identity.Coordination.IdentityCoordinationNeeds.All.get -> System.C
 static NCode.Identity.Coordination.IdentityCoordinationNeeds.AuditStreamCreateGuard.get -> NCode.Coordination.FeatureRequirement!
 static NCode.Identity.Coordination.IdentityCoordinationNeeds.ChangeNotification.get -> NCode.Coordination.FeatureRequirement!
 static NCode.Identity.Coordination.IdentityCoordinationNeeds.ClientAssertionReplay.get -> NCode.Coordination.FeatureRequirement!
+static NCode.Identity.Coordination.IdentityCoordinationNeeds.DispatchConcurrency.get -> NCode.Coordination.FeatureRequirement!
+static NCode.Identity.Coordination.IdentityCoordinationNeeds.DispatchMembership.get -> NCode.Coordination.FeatureRequirement!
+static NCode.Identity.Coordination.IdentityCoordinationNeeds.DispatchWake.get -> NCode.Coordination.FeatureRequirement!
 static NCode.Identity.Coordination.IdentityCoordinationNeeds.DPoPNonce.get -> NCode.Coordination.FeatureRequirement!
 static NCode.Identity.Coordination.IdentityCoordinationNeeds.DPoPProofReplay.get -> NCode.Coordination.FeatureRequirement!
 static NCode.Identity.Coordination.IdentityCoordinationNeeds.DirectoryAssertionReplay.get -> NCode.Coordination.FeatureRequirement!

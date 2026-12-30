@@ -22,7 +22,14 @@ its `IDispatchJobRunner` runs (`CanRun`), which by default are the kinds whose h
 after exponential back-off with full jitter, or parks it; a payload that does not decrypt or deserialize parks its row
 at once, and any other failure to read it, such as a key management service that cannot be reached, fails the attempt.
 The drainer records each outcome on its own bounded token, so a host that stops as a job ends still records it, and one
-job's failure never fails the pass. `services.RequireDurableJobDispatcher()` refuses to start a host whose dispatcher is
+job's failure never fails the pass. An `IDispatchCoordinator`, which `AddIdentityCoordination()` registers over
+NCode.Coordination, makes the drain fast and fair without holding a job: a wake that follows a commit of jobs ends the
+drainers' wait for the next poll, the claims of a node that leaves the cell are released at once instead of after their
+expiry, and permits bound the concurrent deliveries of a kind's concurrency key at the limit the kind declares and of one
+tenant at `MaxInFlightPerTenant`. A job that finds no permit is due again after `PermitDeferral`, randomized, and spends
+no attempt. Without a coordinator, or while its provider is down, the drainers poll, claims expire on their own, a
+tenant's jobs are unbounded, and a job whose kind declares a limit waits for a permit.
+`services.RequireDurableJobDispatcher()` refuses to start a host whose dispatcher is
 the in-process adapter.
 
 ## The In-Process Dispatcher

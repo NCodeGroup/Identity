@@ -106,6 +106,132 @@ public sealed class DispatchJobOutboxEndToEndTests(PostgresFixture fixture)
 
     #endregion
 
+    #region ReleaseOwnerAsync Tests
+
+    [Fact]
+    public async Task ReleaseOwnerAsync_ReleasesTheClaimsOfThatOwnerOnly()
+    {
+        var kind = CreateKind();
+        await using var serviceProvider = CreateServiceProvider(kind, new HandlerProbe(), false);
+        var storeManagerFactory = serviceProvider.GetRequiredService<IStoreManagerFactory>();
+        var jobIds = await AddJobsAsync(storeManagerFactory, kind, 2, CancellationToken.None);
+        await using var storeManager = await storeManagerFactory.CreateAsync(
+            CancellationToken.None
+        );
+        var store = storeManager.GetStore<IDispatchJobStore>();
+        // The owner is unique, because a release reaches every claim an owner holds, whichever kind it is on.
+        var owner = $"first-{Guid.NewGuid():N}";
+        var firstClaim = await store.ClaimAsync(
+            CreateClaim(kind, owner, Guid.NewGuid(), 1),
+            CancellationToken.None
+        );
+        var secondClaim = await store.ClaimAsync(
+            CreateClaim(kind, "second", Guid.NewGuid(), 1),
+            CancellationToken.None
+        );
+
+        var released = await store.ReleaseOwnerAsync(owner, CancellationToken.None);
+        var laterClaim = await store.ClaimAsync(
+            CreateClaim(kind, "third", Guid.NewGuid(), 10),
+            CancellationToken.None
+        );
+
+        Assert.Equal(1, released);
+        var firstJob = Assert.Single(firstClaim);
+        Assert.NotEqual(Assert.Single(secondClaim).Job.Id, firstJob.Job.Id);
+        var reclaimed = Assert.Single(laterClaim);
+        Assert.Equal(firstJob.Job.Id, reclaimed.Job.Id);
+        Assert.Equal(2, reclaimed.Attempt);
+        Assert.Equal(2, jobIds.Length);
+    }
+
+    #endregion
+
+    #region DeferAsync Tests
+
+    [Fact]
+    public async Task DeferAsync_ReleasesTheClaimWithoutSpendingTheAttempt()
+    {
+        var kind = CreateKind();
+        await using var serviceProvider = CreateServiceProvider(kind, new HandlerProbe(), false);
+        var storeManagerFactory = serviceProvider.GetRequiredService<IStoreManagerFactory>();
+        var jobIds = await AddJobsAsync(storeManagerFactory, kind, 1, CancellationToken.None);
+        await using var storeManager = await storeManagerFactory.CreateAsync(
+            CancellationToken.None
+        );
+        var store = storeManager.GetStore<IDispatchJobStore>();
+        var token = Guid.NewGuid();
+        await store.ClaimAsync(CreateClaim(kind, "first", token, 10), CancellationToken.None);
+
+        var stale = await store.DeferAsync(
+            jobIds[0],
+            Guid.NewGuid(),
+            TimeSpan.Zero,
+            CancellationToken.None
+        );
+        var deferred = await store.DeferAsync(
+            jobIds[0],
+            token,
+            TimeSpan.Zero,
+            CancellationToken.None
+        );
+        var laterClaim = await store.ClaimAsync(
+            CreateClaim(kind, "second", Guid.NewGuid(), 10),
+            CancellationToken.None
+        );
+
+        Assert.False(stale);
+        Assert.True(deferred);
+        Assert.Equal(1, Assert.Single(laterClaim).Attempt);
+    }
+
+    [Fact]
+    public async Task DeferAsync_WithADelay_LeavesTheJobUnclaimedUntilItIsDue()
+    {
+        var kind = CreateKind();
+        await using var serviceProvider = CreateServiceProvider(kind, new HandlerProbe(), false);
+        var storeManagerFactory = serviceProvider.GetRequiredService<IStoreManagerFactory>();
+        var jobIds = await AddJobsAsync(storeManagerFactory, kind, 1, CancellationToken.None);
+        await using var storeManager = await storeManagerFactory.CreateAsync(
+            CancellationToken.None
+        );
+        var store = storeManager.GetStore<IDispatchJobStore>();
+        var token = Guid.NewGuid();
+        await store.ClaimAsync(CreateClaim(kind, "first", token, 10), CancellationToken.None);
+
+        await store.DeferAsync(jobIds[0], token, TimeSpan.FromMinutes(5), CancellationToken.None);
+        var laterClaim = await store.ClaimAsync(
+            CreateClaim(kind, "second", Guid.NewGuid(), 10),
+            CancellationToken.None
+        );
+
+        Assert.Empty(laterClaim);
+    }
+
+    #endregion
+
+    #region Wake Tests
+
+    [Fact]
+    public async Task SaveChangesAsync_WithAnAddedJob_PublishesAWakeAfterTheCommit()
+    {
+        var kind = CreateKind();
+        var coordinator = new WakeCounter();
+        await using var serviceProvider = CreateServiceProvider(
+            kind,
+            new HandlerProbe(),
+            false,
+            coordinator
+        );
+        var storeManagerFactory = serviceProvider.GetRequiredService<IStoreManagerFactory>();
+
+        await AddJobsAsync(storeManagerFactory, kind, 3, CancellationToken.None);
+
+        Assert.Equal(1, coordinator.Wakes);
+    }
+
+    #endregion
+
     #region CompleteAsync Tests
 
     [Fact]
@@ -161,7 +287,7 @@ public sealed class DispatchJobOutboxEndToEndTests(PostgresFixture fixture)
             MaxBackoff = TimeSpan.FromMilliseconds(20),
         };
         await dispatcher.DispatchAsync(new E2eJob("parks"), options, CancellationToken.None);
-        var drainer = serviceProvider.GetServices<IHostedService>().Single();
+        var drainer = serviceProvider.GetServices<IHostedService>().First();
 
         await drainer.StartAsync(CancellationToken.None);
         JobRow parked;
@@ -187,7 +313,7 @@ public sealed class DispatchJobOutboxEndToEndTests(PostgresFixture fixture)
         await using var serviceProvider = CreateServiceProvider(kind, probe, true);
         var dispatcher = serviceProvider.GetRequiredService<IJobDispatcher>();
         await dispatcher.DispatchAsync(new E2eJob("unreadable"), null, CancellationToken.None);
-        var drainer = serviceProvider.GetServices<IHostedService>().Single();
+        var drainer = serviceProvider.GetServices<IHostedService>().First();
 
         await drainer.StartAsync(CancellationToken.None);
         JobRow parked;
@@ -222,10 +348,13 @@ public sealed class DispatchJobOutboxEndToEndTests(PostgresFixture fixture)
     private ServiceProvider CreateServiceProvider(
         string kind,
         HandlerProbe probe,
-        bool failToUnprotect
+        bool failToUnprotect,
+        IDispatchCoordinator? coordinator = null
     )
     {
         var serviceCollection = new ServiceCollection();
+        if (coordinator is not null)
+            serviceCollection.AddSingleton(coordinator);
         serviceCollection.AddLogging();
         serviceCollection.AddSingleton<IDataProtectionProvider>(
             new EphemeralDataProtectionProvider()
@@ -372,6 +501,34 @@ public sealed class DispatchJobOutboxEndToEndTests(PostgresFixture fixture)
     );
 
     private sealed record E2eJob(string Name) : IDispatchJob;
+
+    private sealed class WakeCounter : IDispatchCoordinator
+    {
+        private int _wakes;
+
+        public int Wakes => Volatile.Read(ref _wakes);
+
+        public ValueTask<string> GetClaimOwnerAsync(CancellationToken cancellationToken) =>
+            ValueTask.FromResult("wake-counter");
+
+        public ValueTask PublishWakeAsync(CancellationToken cancellationToken)
+        {
+            Interlocked.Increment(ref _wakes);
+            return ValueTask.CompletedTask;
+        }
+
+        public IAsyncEnumerable<DispatchWake> WatchWakesAsync(
+            CancellationToken cancellationToken
+        ) => throw new NotSupportedException();
+
+        public IAsyncEnumerable<string> WatchDeparturesAsync(CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
+
+        public ValueTask<IAsyncDisposable?> TryAcquirePermitAsync(
+            DispatchPermitRequest request,
+            CancellationToken cancellationToken
+        ) => throw new NotSupportedException();
+    }
 
     private sealed class HandlerProbe
     {

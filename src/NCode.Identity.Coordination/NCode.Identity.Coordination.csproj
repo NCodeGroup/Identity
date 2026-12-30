@@ -14,6 +14,7 @@
 
     <ItemGroup>
         <ProjectReference Include="..\NCode.Identity.Coordination.Abstractions\NCode.Identity.Coordination.Abstractions.csproj" />
+        <ProjectReference Include="..\NCode.Identity.Dispatch.Abstractions\NCode.Identity.Dispatch.Abstractions.csproj" />
         <ProjectReference Include="..\NCode.Identity.Registration\NCode.Identity.Registration.csproj" />
     </ItemGroup>
 
@@ -21,6 +22,7 @@
         <PackageReference Include="JetBrains.Annotations" PrivateAssets="All" />
         <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" />
         <PackageReference Include="Microsoft.Extensions.Diagnostics.HealthChecks" />
+        <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
         <PackageReference Include="NCode.Coordination" />
         <PackageReference Include="NCode.Jose.Abstractions" />
         <PackageReference Include="NCode.Registration" />

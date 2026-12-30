@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 using JetBrains.Annotations;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using NCode.Identity.Dispatch;
 using NCode.Identity.OpenId.Persistence.EntityFramework.Dispatch.Stores;
 using NCode.Identity.Persistence;
@@ -22,8 +23,8 @@ public static class DefaultRegistration
     {
         /// <summary>
         /// Registers the Entity Framework <see cref="IDispatchJobStore"/>, which writes each dispatched job as a row of
-        /// the <c>DispatchJobs</c> table and claims due rows with the PostgreSQL claim statement, and the model
-        /// contributor that adds the job entity to the shared <c>OpenIdDbContext</c>. The receiver proves the Entity
+        /// the <c>DispatchJobs</c> table and claims due rows with the PostgreSQL claim statement, the
+        /// interceptor that tells the drainers when a save committed jobs, and the model contributor that adds the job entity to the shared <c>OpenIdDbContext</c>. The receiver proves the Entity
         /// Framework persistence framework is registered.
         /// </summary>
         /// <returns>The <see cref="IServiceBuilder{T}"/> that was passed in, for chaining.</returns>
@@ -36,6 +37,14 @@ public static class DefaultRegistration
                 DispatchModelContributor
             >();
             serviceCollection.AddStore<OpenIdDbContext, IDispatchJobStore, DispatchJobStore>();
+
+            // After a save that inserted jobs commits, the interceptor tells the drainers through the registered
+            // IDispatchCoordinator, and tells nobody when none is registered.
+            serviceCollection.TryAddSingleton(TimeProvider.System);
+            serviceCollection.TryAddEnumerableSingleton<
+                IOpenIdSaveChangesInterceptor,
+                DispatchWakeInterceptor
+            >();
 
             return builder;
         }

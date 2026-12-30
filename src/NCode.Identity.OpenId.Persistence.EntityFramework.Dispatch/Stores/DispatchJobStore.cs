@@ -248,4 +248,39 @@ internal sealed class DispatchJobStore(IStoreProvider storeProvider, OpenIdDbCon
         );
         return rows == 1;
     }
+
+    /// <inheritdoc />
+    public async ValueTask<int> ReleaseOwnerAsync(string owner, CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(owner);
+
+        return await DbContext.Database.ExecuteSqlAsync(
+            $"""
+            UPDATE "DispatchJobs"
+            SET "ClaimOwner" = NULL, "ClaimToken" = NULL, "ClaimExpiresWhen" = NULL
+            WHERE "ClaimOwner" = {owner} AND "State" = {DispatchJobStates.Pending}
+            """,
+            cancellationToken
+        );
+    }
+
+    /// <inheritdoc />
+    public async ValueTask<bool> DeferAsync(
+        Guid jobId,
+        Guid claimToken,
+        TimeSpan delay,
+        CancellationToken cancellationToken
+    )
+    {
+        var rows = await DbContext.Database.ExecuteSqlAsync(
+            $"""
+            UPDATE "DispatchJobs"
+            SET "DueWhen" = now() + {delay}, "Attempts" = GREATEST("Attempts" - 1, 0),
+                "ClaimOwner" = NULL, "ClaimToken" = NULL, "ClaimExpiresWhen" = NULL
+            WHERE "Id" = {jobId} AND "ClaimToken" = {claimToken} AND "State" = {DispatchJobStates.Pending}
+            """,
+            cancellationToken
+        );
+        return rows == 1;
+    }
 }

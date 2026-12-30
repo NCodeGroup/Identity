@@ -67,7 +67,9 @@ public static class DispatchLibraryRegistration
         /// and parks a job after its last attempt. The registration is a default (<c>TryAdd</c>), so a deployment that
         /// registered its own <see cref="IJobDispatcher"/> first keeps that adapter. A host also registers the
         /// <see cref="IDispatchJobStore"/>, the <see cref="IDispatchPayloadProtector"/> and the
-        /// <see cref="IDispatchJobOwnerContext"/> the outbox needs.
+        /// <see cref="IDispatchJobOwnerContext"/> the outbox needs, and may register an
+        /// <see cref="IDispatchCoordinator"/> that wakes the drainer, releases the claims of a departed node and bounds
+        /// concurrent deliveries; without one the drainer polls and claims expire on their own.
         /// </summary>
         /// <param name="configureOptions">
         /// An optional callback to configure the drain's <see cref="DispatchDrainOptions"/> (whether it runs, its poll
@@ -97,7 +99,9 @@ public static class DispatchLibraryRegistration
             serviceCollection.AddPersistedPayloadSerializer();
             serviceCollection.TryAddSingleton<IJobDispatcher, OutboxJobDispatcher>();
             serviceCollection.TryAddSingleton<IDispatchJobRunner, DefaultDispatchJobRunner>();
+            serviceCollection.TryAddSingleton<IDispatchCoordinator, NoDispatchCoordinator>();
             serviceCollection.AddHostedService<OutboxJobDrainer>();
+            serviceCollection.AddHostedService<OutboxClaimReleaser>();
 
             return builder;
         }

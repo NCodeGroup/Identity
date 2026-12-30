@@ -7,6 +7,7 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 using NCode.Coordination;
 using NCode.Identity.Coordination.EndToEnd.Tests.Infrastructure;
+using NCode.Identity.Dispatch;
 using Xunit;
 
 namespace NCode.Identity.Coordination.EndToEnd.Tests;
@@ -46,13 +47,20 @@ public sealed class CompositionEndToEndTests(ProviderContainersFixture fixture)
     /// </summary>
     /// <param name="provider">The provider name: <c>in-process</c>, <c>resp</c> or <c>postgresql</c>.</param>
     /// <param name="cluster">The cluster the host joins.</param>
+    /// <param name="nodeId">The identifier of the node, or <see langword="null"/> for the machine's name.</param>
     /// <returns>The host, not yet started.</returns>
-    private IHost BuildHost(string provider, string cluster)
+    private IHost BuildHost(string provider, string cluster, string? nodeId = null)
     {
         var values = new Dictionary<string, string?>
         {
             [DefaultRegistration.ProviderKey] = provider,
         };
+        if (nodeId is not null)
+        {
+            values["Coordination:Host:NodeId"] = nodeId;
+            values["Coordination:Host:Address"] = nodeId;
+        }
+
         if (provider == "resp")
         {
             values["ConnectionStrings:" + DefaultRegistration.ConnectionStringName] =
@@ -96,6 +104,69 @@ public sealed class CompositionEndToEndTests(ProviderContainersFixture fixture)
         await host.StopAsync(cancellation.Token);
 
         Assert.Equal(HostSessionState.Active, state);
+    }
+
+    #endregion
+
+    #region Dispatch Coordination Tests
+
+    [Theory]
+    [InlineData("resp")]
+    [InlineData("postgresql")]
+    public async Task DispatchCoordinator_WithTwoNodes_WakesBoundsAndReportsTheDeparture(
+        string provider
+    )
+    {
+        using var cancellation = new CancellationTokenSource(Timeout);
+        var cluster = $"dispatch-{Guid.NewGuid():N}"[..20];
+        using var first = BuildHost(provider, cluster, "node-a");
+        using var second = BuildHost(provider, cluster, "node-b");
+        await first.StartAsync(cancellation.Token);
+        await second.StartAsync(cancellation.Token);
+        var firstSession = await first
+            .Services.GetRequiredService<IHostSessionService>()
+            .WaitForSessionAsync(cancellation.Token);
+        await second
+            .Services.GetRequiredService<IHostSessionService>()
+            .WaitForSessionAsync(cancellation.Token);
+        var firstCoordinator = first.Services.GetRequiredService<IDispatchCoordinator>();
+        var secondCoordinator = second.Services.GetRequiredService<IDispatchCoordinator>();
+
+        var request = new DispatchPermitRequest
+        {
+            Scope = DispatchPermitScopes.ConcurrencyKey,
+            Kind = "sample",
+            Key = "https://example.test",
+            Limit = 1,
+        };
+        var held = await firstCoordinator.TryAcquirePermitAsync(request, cancellation.Token);
+        var refused = await secondCoordinator.TryAcquirePermitAsync(request, cancellation.Token);
+        Assert.NotNull(held);
+        await held.DisposeAsync();
+        var granted = await secondCoordinator.TryAcquirePermitAsync(request, cancellation.Token);
+
+        var wakes = secondCoordinator.WatchWakesAsync(cancellation.Token);
+        await using var wakeEnumerator = wakes.GetAsyncEnumerator(cancellation.Token);
+        Assert.True(await wakeEnumerator.MoveNextAsync());
+        await firstCoordinator.PublishWakeAsync(cancellation.Token);
+        var woken = await wakeEnumerator.MoveNextAsync();
+
+        var departures = secondCoordinator.WatchDeparturesAsync(cancellation.Token);
+        await using var departureEnumerator = departures.GetAsyncEnumerator(cancellation.Token);
+        var departed = departureEnumerator.MoveNextAsync().AsTask();
+
+        // The watch reports only a member that leaves after its first view, so the node stops once it holds one.
+        await Task.Delay(TimeSpan.FromSeconds(3), cancellation.Token);
+        await first.StopAsync(cancellation.Token);
+        var reported = await departed;
+
+        Assert.Null(refused);
+        Assert.NotNull(granted);
+        Assert.True(woken);
+        Assert.True(reported);
+        var expectedOwner = CoordinationKeys.ComputeDigest(firstSession.Id.Value);
+        Assert.Equal(expectedOwner, departureEnumerator.Current);
+        await second.StopAsync(cancellation.Token);
     }
 
     #endregion

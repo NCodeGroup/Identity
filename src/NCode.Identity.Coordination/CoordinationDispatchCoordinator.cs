@@ -1,0 +1,232 @@
+// Copyright © NCode Group
+// SPDX-License-Identifier: Apache-2.0
+
+using System.Collections.Concurrent;
+using System.Globalization;
+using System.Runtime.CompilerServices;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
+using NCode.Coordination;
+using NCode.Identity.Coordination.Logging;
+using NCode.Identity.Dispatch;
+
+namespace NCode.Identity.Coordination;
+
+/// <summary>
+/// Provides the <see cref="IDispatchCoordinator"/> over NCode.Coordination: a wake is a notification on the cell's
+/// dispatch channel, a departure is a member that leaves the host membership group, a permit is a slot of a slot of semaphores
+/// bound to the host's session, and the claim owner names the host's session. Every key lies in the host's keyspace, so
+/// the nodes of one cell share it.
+/// </summary>
+// See ADR-1558.
+internal sealed class CoordinationDispatchCoordinator(
+    INotificationService notifications,
+    IMembershipService membership,
+    ISemaphoreService semaphores,
+    IHostSessionService sessions,
+    IOptions<CoordinationHostOptions> hostOptions,
+    TimeProvider timeProvider,
+    ILogger<CoordinationDispatchCoordinator> logger
+) : IDispatchCoordinator
+{
+    private const string WakePurpose = "dispatch-wake";
+    private const string PermitPurpose = "dispatch-permit";
+
+    /// <summary>
+    /// Creates the claim owner of a session: the digest of its token, which bounds the owner's length and keeps the
+    /// provider's token out of the database.
+    /// </summary>
+    /// <param name="session">The session of a node.</param>
+    /// <returns>The owner its claims carry.</returns>
+    internal static string CreateOwner(SessionId session) =>
+        CoordinationKeys.ComputeDigest(session.Value);
+
+    private INotificationService Notifications { get; } = notifications;
+
+    private IMembershipService Membership { get; } = membership;
+
+    private ISemaphoreService Semaphores { get; } = semaphores;
+
+    private IHostSessionService Sessions { get; } = sessions;
+
+    private IOptions<CoordinationHostOptions> HostOptions { get; } = hostOptions;
+
+    private TimeProvider TimeProvider { get; } = timeProvider;
+
+    private ILogger<CoordinationDispatchCoordinator> Logger { get; } = logger;
+
+    /// <summary>
+    /// Gets the owner that names the claims of a node that holds no session, which no departure releases, so they
+    /// expire on their own.
+    /// </summary>
+    private string SessionlessOwner { get; } =
+        CoordinationKeys.ComputeDigest("sessionless", Guid.NewGuid().ToString("N"));
+
+    /// <summary>
+    /// Gets the slots that deliveries of this node hold, so two of them never take the one slot a session may hold.
+    /// </summary>
+    private ConcurrentDictionary<CoordinationKey, byte> Held { get; } = new();
+
+    /// <summary>
+    /// Gets the keyspace the host's session and group live in.
+    /// </summary>
+    private Keyspace Keyspace
+    {
+        get
+        {
+            var options = HostOptions.Value;
+            return new Keyspace(options.Cluster, [.. options.KeyspaceSegments]);
+        }
+    }
+
+    /// <inheritdoc />
+    public ValueTask<string> GetClaimOwnerAsync(CancellationToken cancellationToken)
+    {
+        var session = Sessions.Current;
+        var owner = session is null ? SessionlessOwner : CreateOwner(session.Id);
+        return ValueTask.FromResult(owner);
+    }
+
+    /// <inheritdoc />
+    public async ValueTask PublishWakeAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            var key = Keyspace.CreateKey(WakePurpose);
+            var payload = "wake"u8.ToArray();
+            await Notifications.PublishAsync(key, payload, null, cancellationToken);
+        }
+        catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
+        {
+            Logger.DispatchWakeNotPublished(exception);
+        }
+    }
+
+    /// <inheritdoc />
+    public async IAsyncEnumerable<DispatchWake> WatchWakesAsync(
+        [EnumeratorCancellation] CancellationToken cancellationToken
+    )
+    {
+        var key = Keyspace.CreateKey(WakePurpose);
+        var notifications = Notifications.SubscribeAsync(key, null, cancellationToken);
+
+        // A resync, which tells this node it may have missed a wake, wakes it too.
+        await foreach (var notification in notifications.WithCancellation(cancellationToken))
+        {
+            yield return default;
+        }
+    }
+
+    /// <inheritdoc />
+    public async IAsyncEnumerable<string> WatchDeparturesAsync(
+        [EnumeratorCancellation] CancellationToken cancellationToken
+    )
+    {
+        var options = HostOptions.Value;
+        var group = Keyspace.CreateKey(options.Group);
+        var views = Membership.WatchAsync(group, null, cancellationToken);
+
+        HashSet<string>? previous = null;
+        await foreach (var view in views.WithCancellation(cancellationToken))
+        {
+            HashSet<string> current =
+            [
+                .. view.Members.Select(member => CreateOwner(member.Session)),
+            ];
+            if (previous is not null)
+            {
+                foreach (var owner in previous.Where(owner => !current.Contains(owner)))
+                {
+                    yield return owner;
+                }
+            }
+
+            previous = current;
+        }
+    }
+
+    /// <inheritdoc />
+    public async ValueTask<IAsyncDisposable?> TryAcquirePermitAsync(
+        DispatchPermitRequest request,
+        CancellationToken cancellationToken
+    )
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        var session =
+            Sessions.Current
+            ?? throw new InvalidOperationException("The host holds no coordination session.");
+        var terms = LeaseTerms.ForSession(session.Id);
+
+        // A session holds one slot of a semaphore, so a limit of N is N semaphores of one slot, and each delivery of
+        // this node holds a different one.
+        var first = Random.Shared.Next(request.Limit);
+        for (var offset = 0; offset < request.Limit; offset++)
+        {
+            var slot = (first + offset) % request.Limit;
+            var permit = await TryAcquireSlotAsync(request, slot, terms, cancellationToken);
+            if (permit is not null)
+            {
+                return permit;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// Tries to take one slot of a bound, unless a delivery of this node holds it already.
+    /// </summary>
+    /// <param name="request">The bound the slot belongs to.</param>
+    /// <param name="slot">The index of the slot.</param>
+    /// <param name="terms">The terms that bind the slot to the host's session.</param>
+    /// <param name="cancellationToken">The token that cancels the operation.</param>
+    /// <returns>The permit, or <see langword="null"/> when another delivery holds the slot.</returns>
+    /// <exception cref="InvalidOperationException">The semaphore cannot grant a slot.</exception>
+    private async ValueTask<DispatchPermit?> TryAcquireSlotAsync(
+        DispatchPermitRequest request,
+        int slot,
+        LeaseTerms terms,
+        CancellationToken cancellationToken
+    )
+    {
+        var slotName = slot.ToString(CultureInfo.InvariantCulture);
+        var kind = request.Kind ?? string.Empty;
+        var key = CoordinationKeys.Create(
+            Keyspace,
+            PermitPurpose,
+            request.Scope,
+            kind,
+            request.Key,
+            slotName
+        );
+        if (!Held.TryAdd(key, 0))
+        {
+            return null;
+        }
+
+        try
+        {
+            var result = await Semaphores.TryAcquireAsync(key, 1, terms, null, cancellationToken);
+            if (result.Status == SemaphoreAcquireStatus.Full)
+            {
+                Held.TryRemove(key, out _);
+                return null;
+            }
+
+            if (result.Grant is not { } grant || !result.IsAcquired)
+            {
+                throw new InvalidOperationException(
+                    $"The semaphore of the dispatch permit was not acquired: {result.Status}."
+                );
+            }
+
+            return new DispatchPermit(Semaphores, grant, Held, TimeProvider);
+        }
+        catch
+        {
+            Held.TryRemove(key, out _);
+            throw;
+        }
+    }
+}

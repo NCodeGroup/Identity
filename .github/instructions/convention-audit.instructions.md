@@ -1,5 +1,6 @@
 ---
-description: "NCode.Identity's own checks for /audit-conventions: the tested-or-excluded coverage sweep and the review-only sweeps of production code. Not applied automatically; the audit reads it because AGENTS.md lists it."
+description: "NCode.Identity's own checks for /audit-conventions: the tested-or-excluded coverage sweep and the review-only sweeps of production code. Its applyTo names only this file, so no other task loads it; the audit reads it because AGENTS.md lists it."
+applyTo: ".github/instructions/convention-audit.instructions.md"
 ---
 
 # Convention audit: NCode.Identity's checks

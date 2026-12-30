@@ -23,9 +23,9 @@ asked for it on its issue, and post no comment that only claims an issue. A pers
 
 ## Project Template
 
-- @.github/instructions/project-template.instructions.md — the plan-then-execute workflow and base conventions, from the
-  project template. Template updates replace it; never edit it. Where this file or a file it lists says otherwise, the
-  project's instruction wins.
+- [`project-template.instructions.md`](.github/instructions/project-template.instructions.md) — the plan-then-execute
+  workflow and base conventions, from the project template. Template updates replace it; never edit it. Where this file
+  or a file it lists says otherwise, the project's instruction wins.
 
 ## Layout
 
@@ -267,8 +267,13 @@ sweeps for `/audit-conventions`.
 
 The repository-wide agent rules — design posture, orientation, commit attribution and the push protocol — are in:
 
-- @.github/instructions/repository.instructions.md — Copilot applies it to every file, and Claude Code loads it through
-  this line.
+- [`repository.instructions.md`](.github/instructions/repository.instructions.md) — Copilot applies it to every file,
+  and [`.claude/rules/repository.md`](.claude/rules/repository.md) imports it for Claude Code.
+
+Name a file in `.github/instructions/` by a link here, never with an `@` in front: Copilot CLI loads every file there on
+its own, by its `applyTo`, and an `@` in this file or in `CLAUDE.md` loads it again, which can fill the model's context
+window before a session starts. Give each one an `applyTo`, since Copilot CLI loads a file without one in every session.
+Claude Code's imports go in `.claude/rules/`, where Copilot CLI follows none.
 
 The project template's generic [`csharp.instructions.md`](.github/instructions/csharp.instructions.md) also applies to
 every `.cs` file, and its [`csharp-tests.instructions.md`](.github/instructions/csharp-tests.instructions.md) to every

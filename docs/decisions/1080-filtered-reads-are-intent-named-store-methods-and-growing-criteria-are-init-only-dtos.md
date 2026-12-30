@@ -123,6 +123,6 @@ loads the full `PersistedResourceServer`.
   credential resolver's use of one audience's keys.
 - `NCode.Identity.Persistence.Abstractions`: `IResourceServerStore`, `ResourceServerScopeProjection`, `IGrantStore`,
   `GrantFilter`, `PageRequest` and `PagedResult<T>`.
-- [`csharp-production.instructions.md`](../../.github/instructions/csharp-production.instructions.md): the convention
+- [`csharp-persistence.instructions.md`](../../.github/instructions/csharp-persistence.instructions.md): the convention
   for day-to-day work.
 - RFC 6749 and RFC 8707: the case-sensitive scope and resource identifier comparison.

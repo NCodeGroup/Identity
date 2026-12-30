@@ -45,7 +45,7 @@ The forces on the design:
   service for the host and every other consumer of it.
 - **A single replica is a legitimate production deployment**, and a replica cannot know how many replicas run.
 - **Three hosts need the same composition**, and a host's `Program.cs` holds no branching
-  ([csharp-production §4](../../.github/instructions/csharp-production.instructions.md)).
+  ([csharp-hosts](../../.github/instructions/csharp-hosts.instructions.md)).
 
 ## Decision
 

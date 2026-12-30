@@ -168,4 +168,4 @@ any package may reference.**
   [ADR-1502](1502-code-a-self-hoster-could-use-is-public-and-identity-holds-the-products-and-platforms-decisions.md)
 - [project-template ADR-0104](project-template/0104-no-cross-assembly-internalsvisibleto.md),
   [project-template ADR-0105](project-template/0105-the-canonical-implementation-is-named-defaultfoo.md)
-- [`csharp-production.instructions.md`](../../.github/instructions/csharp-production.instructions.md) §2, §4.
+- [`csharp-packages.instructions.md`](../../.github/instructions/csharp-packages.instructions.md).

@@ -1900,12 +1900,12 @@ service of its own
 ([ADR-1558](../../docs/decisions/1558-a-dispatched-job-commits-with-its-change-to-a-database-outbox-that-the-cells-replicas-drain-under-claims.md)).
 `worker.enabled: true` renders a second Deployment, `<release>-ncode-identity-host-worker`, from the same image and
 configuration, that only drains the outbox, and the serving pods then receive `Dispatch__Drain__Enabled=false` while the
-worker's pods receive `true`, so the serving pods only serve. The worker has no Service, Ingress or
-PodDisruptionBudget, since it takes no traffic; its pods carry the component label `worker`, which no Service or
-selector of the serving pods matches. `worker.replicaCount` sets its replicas, and `worker.resources`,
-`worker.nodeSelector`, `worker.affinity` and `worker.tolerations` default to the serving pods' values when empty. The
-worker's pods share the serving pods' coordination state, so the chart refuses `worker.enabled` on the `in-process`
-coordination provider. `ci/worker-values.yaml` shows a release with a worker.
+worker's pods receive `true`, so the serving pods only serve. The worker has no Service, Ingress or PodDisruptionBudget,
+since it takes no traffic; its pods carry the component label `worker`, which no Service or selector of the serving pods
+matches. `worker.replicaCount` sets its replicas, and `worker.resources`, `worker.nodeSelector`, `worker.affinity` and
+`worker.tolerations` default to the serving pods' values when empty. The worker's pods share the serving pods'
+coordination state, so the chart refuses `worker.enabled` on the `in-process` coordination provider.
+`ci/worker-values.yaml` shows a release with a worker.
 
 ### Outbound mail
 

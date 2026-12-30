@@ -8240,7 +8240,7 @@
       "signatures": [
         "public interface IBackChannelLogoutNotifier"
       ],
-      "summary": "Delivers OpenID Connect Back-Channel Logout notifications: it builds a signed `logout_token` and sends it, server-to-server, to a relying party's registered `backchannel_logout_uri`. The transport is an abstraction because delivery policy (retries, fan-out, out-of-band queuing) is deployment-specific.",
+      "summary": "Creates OpenID Connect Back-Channel Logout notifications: it builds a signed `logout_token` and the job that sends it, server-to-server, to a relying party's registered `backchannel_logout_uri`, which the unit of work that ends the session dispatches. The transport is an abstraction because delivery policy (retries, fan-out, out-of-band queuing) is deployment-specific.",
       "page": "/packages/openid/",
       "package": "NCode.Identity.OpenId.Authentication.Abstractions"
     },
@@ -17133,6 +17133,18 @@
         "public interface IMasterKeyRewrapper"
       ],
       "summary": "Rewraps persisted master keys under the root of their owner: the root key the owner brings, or else the configured root key provider and recovery public key. Each master key is unwrapped by the root key provider it names, or from its recovery copy with the recovery private key, and wrapped again; its material does not change, so no replica needs to reload anything.",
+      "page": "/packages/secrets/",
+      "package": "NCode.Identity.Secrets.Persistence.Abstractions"
+    },
+    {
+      "id": "ncode-identity-secrets-persistence-protection-imasterkeyrotationparticipant",
+      "group": "ncode-identity-secrets-persistence-abstractions",
+      "type": "IMasterKeyRotationParticipant",
+      "member": null,
+      "signatures": [
+        "public interface IMasterKeyRotationParticipant"
+      ],
+      "summary": "Takes part in the unit of work that stores the successor of a rotated master key, so the work that must follow the rotation, such as the rewrap of the values the retired key protects, commits with the successor or not at all.",
       "page": "/packages/secrets/",
       "package": "NCode.Identity.Secrets.Persistence.Abstractions"
     },

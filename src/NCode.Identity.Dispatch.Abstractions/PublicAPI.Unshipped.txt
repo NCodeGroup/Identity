@@ -1,4 +1,12 @@
 #nullable enable
+const NCode.Identity.Dispatch.DispatchJobClaim.MaxOwnerLength = 200 -> int
+NCode.Identity.Dispatch.ClaimedDispatchJob
+NCode.Identity.Dispatch.ClaimedDispatchJob.Attempt.get -> int
+NCode.Identity.Dispatch.ClaimedDispatchJob.Attempt.init -> void
+NCode.Identity.Dispatch.ClaimedDispatchJob.ClaimToken.get -> System.Guid
+NCode.Identity.Dispatch.ClaimedDispatchJob.ClaimToken.init -> void
+NCode.Identity.Dispatch.ClaimedDispatchJob.Job.get -> NCode.Identity.Dispatch.DispatchJobRecord!
+NCode.Identity.Dispatch.ClaimedDispatchJob.Job.init -> void
 NCode.Identity.Dispatch.DispatchContext
 NCode.Identity.Dispatch.DispatchContext.Attempt.get -> int
 NCode.Identity.Dispatch.DispatchContext.Attempt.init -> void
@@ -7,6 +15,22 @@ NCode.Identity.Dispatch.DispatchContext.DispatchId.get -> System.Guid
 NCode.Identity.Dispatch.DispatchContext.DispatchId.init -> void
 NCode.Identity.Dispatch.DispatchContext.MaxAttempts.get -> int
 NCode.Identity.Dispatch.DispatchContext.MaxAttempts.init -> void
+NCode.Identity.Dispatch.DispatchJobClaim
+NCode.Identity.Dispatch.DispatchJobClaim.Duration.get -> System.TimeSpan
+NCode.Identity.Dispatch.DispatchJobClaim.Duration.init -> void
+NCode.Identity.Dispatch.DispatchJobClaim.Kinds.get -> System.Collections.Generic.IReadOnlyCollection<string!>!
+NCode.Identity.Dispatch.DispatchJobClaim.Kinds.init -> void
+NCode.Identity.Dispatch.DispatchJobClaim.Limit.get -> int
+NCode.Identity.Dispatch.DispatchJobClaim.Limit.init -> void
+NCode.Identity.Dispatch.DispatchJobClaim.Owner.get -> string!
+NCode.Identity.Dispatch.DispatchJobClaim.Owner.init -> void
+NCode.Identity.Dispatch.DispatchJobClaim.Token.get -> System.Guid
+NCode.Identity.Dispatch.DispatchJobClaim.Token.init -> void
+NCode.Identity.Dispatch.DispatchJobFailure
+NCode.Identity.Dispatch.DispatchJobFailure.EventId.get -> int
+NCode.Identity.Dispatch.DispatchJobFailure.EventId.init -> void
+NCode.Identity.Dispatch.DispatchJobFailure.ExceptionType.get -> string!
+NCode.Identity.Dispatch.DispatchJobFailure.ExceptionType.init -> void
 NCode.Identity.Dispatch.DispatchLibrary
 NCode.Identity.Dispatch.DispatchLibrary.DispatchLibrary() -> void
 NCode.Identity.Dispatch.DispatchOptions
@@ -23,6 +47,15 @@ NCode.Identity.Dispatch.DispatchOptions.MaxBackoff.init -> void
 NCode.Identity.Dispatch.IDispatchJob
 NCode.Identity.Dispatch.IDispatchJobHandler<TJob>
 NCode.Identity.Dispatch.IDispatchJobHandler<TJob>.HandleAsync(TJob! job, NCode.Identity.Dispatch.DispatchContext context, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
+NCode.Identity.Dispatch.IDispatchJobOwnerContext
+NCode.Identity.Dispatch.IDispatchJobOwnerContext.BeginScope(string? tenantId) -> System.IDisposable!
+NCode.Identity.Dispatch.IDispatchJobOwnerContext.CurrentTenantId.get -> string?
+NCode.Identity.Dispatch.IDispatchJobRunner
+NCode.Identity.Dispatch.IDispatchJobRunner.RunAsync(NCode.Identity.Dispatch.DispatchJobKind! kind, NCode.Identity.Dispatch.IDispatchJob! job, NCode.Identity.Dispatch.DispatchContext context, string? tenantId, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
+NCode.Identity.Dispatch.IDispatchJobStore.ClaimAsync(NCode.Identity.Dispatch.DispatchJobClaim! claim, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<System.Collections.Generic.IReadOnlyList<NCode.Identity.Dispatch.ClaimedDispatchJob!>!>
+NCode.Identity.Dispatch.IDispatchJobStore.CompleteAsync(System.Guid jobId, System.Guid claimToken, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<bool>
+NCode.Identity.Dispatch.IDispatchJobStore.ParkAsync(System.Guid jobId, System.Guid claimToken, NCode.Identity.Dispatch.DispatchJobFailure! failure, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<bool>
+NCode.Identity.Dispatch.IDispatchJobStore.RetryAsync(System.Guid jobId, System.Guid claimToken, System.TimeSpan delay, NCode.Identity.Dispatch.DispatchJobFailure! failure, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<bool>
 NCode.Identity.Dispatch.IJobDispatcher
 NCode.Identity.Dispatch.IJobDispatcher.DispatchAsync<TJob>(NCode.Identity.Persistence.Stores.IStoreManager! unitOfWork, TJob! job, NCode.Identity.Dispatch.DispatchOptions? options, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
 NCode.Identity.Dispatch.IJobDispatcher.DispatchAsync<TJob>(TJob! job, NCode.Identity.Dispatch.DispatchOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask

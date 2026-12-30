@@ -24,4 +24,65 @@ public interface IDispatchJobStore : IStore
     /// operation.</param>
     /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation.</returns>
     ValueTask AddAsync(DispatchJobRecord job, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Claims pending, due jobs of the claim's kinds whose claim is absent or expired, oldest due first, skipping rows
+    /// that another drainer holds, and counts the attempt each claim starts. It runs at once on the store's
+    /// connection, outside <see cref="IStoreManager.SaveChangesAsync"/>.
+    /// </summary>
+    /// <param name="claim">The <see cref="DispatchJobClaim"/> to make.</param>
+    /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous
+    /// operation.</param>
+    /// <returns>The jobs claimed.</returns>
+    ValueTask<IReadOnlyList<ClaimedDispatchJob>> ClaimAsync(DispatchJobClaim claim, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Marks a claimed job delivered and erases its payload. It runs at once on the store's connection, outside
+    /// <see cref="IStoreManager.SaveChangesAsync"/>.
+    /// </summary>
+    /// <param name="jobId">The identifier of the job.</param>
+    /// <param name="claimToken">The token of the claim that holds the job.</param>
+    /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous
+    /// operation.</param>
+    /// <returns><see langword="false"/> when the job no longer holds <paramref name="claimToken"/>; otherwise,
+    /// <see langword="true"/>.</returns>
+    ValueTask<bool> CompleteAsync(Guid jobId, Guid claimToken, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Returns a claimed job to pending, due after a delay. It runs at once on the store's connection, outside
+    /// <see cref="IStoreManager.SaveChangesAsync"/>.
+    /// </summary>
+    /// <param name="jobId">The identifier of the job.</param>
+    /// <param name="claimToken">The token of the claim that holds the job.</param>
+    /// <param name="delay">How long from now, on the database's clock, the next attempt is due.</param>
+    /// <param name="failure">Why the attempt failed.</param>
+    /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous
+    /// operation.</param>
+    /// <returns><see langword="false"/> when the job no longer holds <paramref name="claimToken"/>; otherwise,
+    /// <see langword="true"/>.</returns>
+    ValueTask<bool> RetryAsync(
+        Guid jobId,
+        Guid claimToken,
+        TimeSpan delay,
+        DispatchJobFailure failure,
+        CancellationToken cancellationToken
+    );
+
+    /// <summary>
+    /// Parks a claimed job, which no drainer claims again. It runs at once on the store's connection, outside
+    /// <see cref="IStoreManager.SaveChangesAsync"/>.
+    /// </summary>
+    /// <param name="jobId">The identifier of the job.</param>
+    /// <param name="claimToken">The token of the claim that holds the job.</param>
+    /// <param name="failure">Why the job is parked.</param>
+    /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous
+    /// operation.</param>
+    /// <returns><see langword="false"/> when the job no longer holds <paramref name="claimToken"/>; otherwise,
+    /// <see langword="true"/>.</returns>
+    ValueTask<bool> ParkAsync(
+        Guid jobId,
+        Guid claimToken,
+        DispatchJobFailure failure,
+        CancellationToken cancellationToken
+    );
 }

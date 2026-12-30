@@ -111,6 +111,14 @@ public class HostApplicationFactory : WebApplicationFactory<HostApiMarker>
     /// </summary>
     protected virtual bool SeedsDeveloperClients => false;
 
+    /// <summary>
+    /// Gets a value indicating whether the host dispatches its jobs in process. The in-memory database runs no claim
+    /// statement, so the hermetic host replaces the outbox dispatcher with the in-process adapter; a derived factory
+    /// that runs the deployment posture returns <see langword="false"/> and keeps the outbox dispatcher, whose jobs the
+    /// in-memory database stores and, with <c>Dispatch:Drain:Enabled</c> off, no drainer runs.
+    /// </summary>
+    protected virtual bool DispatchesInProcess => true;
+
     private string DatabaseName { get; } = $"it-{Guid.NewGuid():N}";
 
     private string KeyRingDatabaseName { get; } = $"it-keys-{Guid.NewGuid():N}";
@@ -1621,9 +1629,13 @@ public class HostApplicationFactory : WebApplicationFactory<HostApiMarker>
 
         builder.ConfigureTestServices(serviceCollection =>
         {
-            // The in-memory database runs no claim statement, so the hermetic host dispatches in process.
-            serviceCollection.RemoveAll<IJobDispatcher>();
-            serviceCollection.GetBuilder<DispatchLibrary>().AddInProcessJobDispatcher();
+            // The in-memory database runs no claim statement, so the hermetic host dispatches in process unless a
+            // derived factory keeps the deployment's outbox dispatcher.
+            if (DispatchesInProcess)
+            {
+                serviceCollection.RemoveAll<IJobDispatcher>();
+                serviceCollection.GetBuilder<DispatchLibrary>().AddInProcessJobDispatcher();
+            }
 
             // Replace the host's shared in-memory database with a per-factory isolated one.
             serviceCollection.RemoveAll<DbContextOptions<OpenIdDbContext>>();

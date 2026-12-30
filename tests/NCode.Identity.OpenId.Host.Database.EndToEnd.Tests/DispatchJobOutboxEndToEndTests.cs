@@ -589,6 +589,130 @@ public sealed class DispatchJobOutboxEndToEndTests(PostgresFixture fixture)
 
     #endregion
 
+    #region Owner Tests
+
+    [Fact]
+    public async Task HasPendingAsync_ReportsOnlyTheTenantThatOwnsAPendingJob()
+    {
+        var kind = CreateKind();
+        await using var serviceProvider = CreateServiceProvider(kind, new HandlerProbe(), false);
+        var storeManagerFactory = serviceProvider.GetRequiredService<IStoreManagerFactory>();
+        var tenantId = CreateTenantId();
+        await AddOwnedJobAsync(storeManagerFactory, kind, tenantId, "e30=", CancellationToken.None);
+        await using var storeManager = await storeManagerFactory.CreateAsync(
+            CancellationToken.None
+        );
+        var store = storeManager.GetStore<IDispatchJobStore>();
+
+        var ownerHasPending = await store.HasPendingAsync(tenantId, CancellationToken.None);
+        var otherHasPending = await store.HasPendingAsync(CreateTenantId(), CancellationToken.None);
+
+        Assert.True(ownerHasPending);
+        Assert.False(otherHasPending);
+    }
+
+    [Fact]
+    public async Task GetProtectedPayloadPageAsync_PagesTheOwnersPayloadsThatStartWithAPrefix()
+    {
+        var kind = CreateKind();
+        await using var serviceProvider = CreateServiceProvider(kind, new HandlerProbe(), false);
+        var storeManagerFactory = serviceProvider.GetRequiredService<IStoreManagerFactory>();
+        var prefix = $"k:{Guid.NewGuid():D}";
+        var tenantId = CreateTenantId();
+        var firstId = await AddOwnedJobAsync(storeManagerFactory, kind, tenantId, $"{prefix}|first", CancellationToken.None);
+        var secondId = await AddOwnedJobAsync(storeManagerFactory, kind, tenantId, $"{prefix}|second", CancellationToken.None);
+        await AddOwnedJobAsync(storeManagerFactory, kind, CreateTenantId(), $"{prefix}|other-tenant", CancellationToken.None);
+        await AddOwnedJobAsync(storeManagerFactory, kind, null, $"{prefix}|platform", CancellationToken.None);
+        await using var storeManager = await storeManagerFactory.CreateAsync(
+            CancellationToken.None
+        );
+        var store = storeManager.GetStore<IDispatchJobStore>();
+        string[] prefixes = [prefix];
+
+        var firstPage = await store.GetProtectedPayloadPageAsync(
+            tenantId,
+            prefixes,
+            new PageRequest { Limit = 1 },
+            CancellationToken.None
+        );
+        var secondPage = await store.GetProtectedPayloadPageAsync(
+            tenantId,
+            prefixes,
+            new PageRequest { Cursor = firstPage.NextCursor, Limit = 1 },
+            CancellationToken.None
+        );
+        var platformPage = await store.GetProtectedPayloadPageAsync(
+            null,
+            prefixes,
+            new PageRequest { Limit = 10 },
+            CancellationToken.None
+        );
+
+        var firstItem = Assert.Single(firstPage.Items);
+        Assert.Equal(firstId, firstItem.JobId);
+        Assert.NotNull(firstPage.NextCursor);
+        var secondItem = Assert.Single(secondPage.Items);
+        Assert.Equal(secondId, secondItem.JobId);
+        Assert.Equal($"{prefix}|second", secondItem.ProtectedPayload);
+        Assert.Null(secondPage.NextCursor);
+        var platformItem = Assert.Single(platformPage.Items);
+        Assert.Equal($"{prefix}|platform", platformItem.ProtectedPayload);
+    }
+
+    [Fact]
+    public async Task UpdateProtectedPayloadAsync_ReplacesThePayloadOnlyWhileTheRowHoldsTheOneRead()
+    {
+        var kind = CreateKind();
+        await using var serviceProvider = CreateServiceProvider(kind, new HandlerProbe(), false);
+        var storeManagerFactory = serviceProvider.GetRequiredService<IStoreManagerFactory>();
+        var jobId = await AddOwnedJobAsync(storeManagerFactory, kind, null, "read-payload", CancellationToken.None);
+        await using var storeManager = await storeManagerFactory.CreateAsync(
+            CancellationToken.None
+        );
+        var store = storeManager.GetStore<IDispatchJobStore>();
+
+        var first = await store.UpdateProtectedPayloadAsync(
+            jobId,
+            "read-payload",
+            "rewrapped-payload",
+            CancellationToken.None
+        );
+        var second = await store.UpdateProtectedPayloadAsync(
+            jobId,
+            "read-payload",
+            "other-payload",
+            CancellationToken.None
+        );
+
+        Assert.True(first);
+        Assert.False(second);
+        var row = Assert.Single(await ReadRowsAsync(kind, CancellationToken.None));
+        Assert.Equal("rewrapped-payload", row.ProtectedPayload);
+    }
+
+    private static string CreateTenantId() => $"e2e-{Guid.NewGuid():N}";
+
+    private static async ValueTask<Guid> AddOwnedJobAsync(
+        IStoreManagerFactory storeManagerFactory,
+        string kind,
+        string? tenantId,
+        string protectedPayload,
+        CancellationToken cancellationToken
+    )
+    {
+        var jobId = Guid.CreateVersion7();
+        await using var storeManager = await storeManagerFactory.CreateAsync(cancellationToken);
+        var store = storeManager.GetStore<IDispatchJobStore>();
+        await store.AddAsync(
+            CreateRecord(kind, jobId) with { TenantId = tenantId, ProtectedPayload = protectedPayload },
+            cancellationToken
+        );
+        await storeManager.SaveChangesAsync(cancellationToken);
+        return jobId;
+    }
+
+    #endregion
+
     // The drainer is the hosted service of a type the test assembly can't name.
     private static bool IsDrainer(IHostedService service) =>
         service.GetType().Name == "OutboxJobDrainer";

@@ -2,11 +2,13 @@
 // SPDX-License-Identifier: Apache-2.0
 
 using System.Collections.Concurrent;
+using System.IO.Pipelines;
 using System.Net;
 using System.Security.Cryptography;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
 using NCode.Identity.Bff;
+using NCode.Identity.OpenId.Client;
 using NCode.Identity.OpenId.Integration.Tests.Infrastructure;
 using NCode.Identity.OpenId.Settings;
 using NCode.Secrets.RemoteKeys;
@@ -244,6 +246,54 @@ public class BffEndToEndTests
             ) + exchanges.Count(exchange => exchange.DPoPProof is not null);
         Assert.Equal(expectedSignatures, kms.SignatureCount - signaturesAfterStart);
         Assert.Equal(1, kms.DecryptionCount - decryptionsAfterStart);
+    }
+
+    [Fact]
+    public async Task Login_WhenTheProvidersAnswerBreaksOff_RedirectsWithProviderUnavailable()
+    {
+        await using var factory = new HostApplicationFactory();
+        var coordination = BffTestHost.CreateCoordinationState();
+        await using var host = await BffTestHost.StartAsync(
+            factory,
+            coordination,
+            new BffTestHostOptions
+            {
+                ConfigureServices = serviceCollection =>
+                    serviceCollection
+                        .AddHttpClient(OpenIdClientDefaults.HttpClientName)
+                        .AddHttpMessageHandler(() => new BrokenOffResponseHandler()),
+            },
+            CancellationToken.None
+        );
+
+        using var login = await host.SendAsync(
+            HttpMethod.Get,
+            $"{BffDefaults.EndpointPrefix}/login?returnUrl=%2F",
+            [],
+            CancellationToken.None
+        );
+
+        Assert.Equal(HttpStatusCode.Redirect, login.StatusCode);
+        Assert.Equal("/?error=provider_unavailable", login.Headers.Location?.OriginalString);
+    }
+
+    /// <summary>
+    /// Answers every request with headers whose body then breaks off, as a provider whose connection drops does.
+    /// </summary>
+    private sealed class BrokenOffResponseHandler : DelegatingHandler
+    {
+        protected override async Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request,
+            CancellationToken cancellationToken
+        )
+        {
+            var pipe = new Pipe();
+            await pipe.Writer.CompleteAsync(new IOException("The response ended prematurely."));
+            return new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StreamContent(pipe.Reader.AsStream()),
+            };
+        }
     }
 
     private static async ValueTask<HttpResponseMessage> CompleteLoginAsync(

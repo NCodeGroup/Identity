@@ -23,6 +23,7 @@ internal sealed class EntityStoreManager<TDbContext>(
     private IServiceProvider ServiceProvider { get; } = serviceProvider;
     private TDbContext DbContext { get; } = contextFactory.CreateDbContext();
     private ConcurrentDictionary<Type, IStore> Stores { get; } = new();
+    private List<Action> SavedCallbacks { get; } = [];
 
     // ReSharper disable once StaticMemberInGenericType
     private static ConcurrentDictionary<Type, MethodInvoker> StoreMethodInvokers { get; } = new();
@@ -83,6 +84,14 @@ internal sealed class EntityStoreManager<TDbContext>(
     }
 
     /// <inheritdoc />
+    public void OnSaved(Action callback)
+    {
+        ArgumentNullException.ThrowIfNull(callback);
+
+        SavedCallbacks.Add(callback);
+    }
+
+    /// <inheritdoc />
     public async ValueTask SaveChangesAsync(CancellationToken cancellationToken)
     {
         try
@@ -96,6 +105,14 @@ internal sealed class EntityStoreManager<TDbContext>(
                 "The store was changed by another unit of work after it was read.",
                 exception
             );
+        }
+
+        // The callbacks are taken before any runs, so each runs once, after the commit it follows.
+        var callbacks = SavedCallbacks.ToArray();
+        SavedCallbacks.Clear();
+        foreach (var callback in callbacks)
+        {
+            callback();
         }
     }
 

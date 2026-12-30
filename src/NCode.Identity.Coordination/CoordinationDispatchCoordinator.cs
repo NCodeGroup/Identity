@@ -14,9 +14,9 @@ namespace NCode.Identity.Coordination;
 
 /// <summary>
 /// Provides the <see cref="IDispatchCoordinator"/> over NCode.Coordination: a wake is a notification on the cell's
-/// dispatch channel, a departure is a member that leaves the host membership group, a permit is a slot of a slot of
-/// semaphores bound to the host's session, and the claim owner names the host's session. Every key lies in the host's
-/// keyspace, so the nodes of one cell share it.
+/// dispatch channel, a departure is a member that leaves the host membership group, a permit is one of a bound's N
+/// one-slot semaphores, held under the host's session, and the claim owner names the host's session. Every key lies in
+/// the host's keyspace, so the nodes of one cell share it.
 /// </summary>
 // See ADR-1558.
 internal sealed class CoordinationDispatchCoordinator(
@@ -26,6 +26,7 @@ internal sealed class CoordinationDispatchCoordinator(
     IHostSessionService sessions,
     IOptions<CoordinationHostOptions> hostOptions,
     TimeProvider timeProvider,
+    Random random,
     ILogger<CoordinationDispatchCoordinator> logger
 ) : IDispatchCoordinator
 {
@@ -41,26 +42,61 @@ internal sealed class CoordinationDispatchCoordinator(
     internal static string CreateOwner(SessionId session) =>
         CoordinationKeys.ComputeDigest(session.Value);
 
+    /// <summary>
+    /// Creates the owner that names the claims of a node that holds no session: the digest of a random value.
+    /// </summary>
+    /// <returns>The owner of the claims of this process while it holds no session.</returns>
+    private static string CreateSessionlessOwner()
+    {
+        var token = Guid.NewGuid().ToString("N");
+        return CoordinationKeys.ComputeDigest("sessionless", token);
+    }
+
+    /// <summary>
+    /// Gets the notification primitive that carries the wake.
+    /// </summary>
     private INotificationService Notifications { get; } = notifications;
 
+    /// <summary>
+    /// Gets the membership primitive whose view tells which nodes left.
+    /// </summary>
     private IMembershipService Membership { get; } = membership;
 
+    /// <summary>
+    /// Gets the semaphore primitive whose slots are the permits.
+    /// </summary>
     private ISemaphoreService Semaphores { get; } = semaphores;
 
+    /// <summary>
+    /// Gets the host's coordination session.
+    /// </summary>
     private IHostSessionService Sessions { get; } = sessions;
 
+    /// <summary>
+    /// Gets the options that name the host's keyspace and membership group.
+    /// </summary>
     private IOptions<CoordinationHostOptions> HostOptions { get; } = hostOptions;
 
+    /// <summary>
+    /// Gets the clock that bounds the release of a permit.
+    /// </summary>
     private TimeProvider TimeProvider { get; } = timeProvider;
 
+    /// <summary>
+    /// Gets the source of the slot a permit request starts at.
+    /// </summary>
+    private Random Random { get; } = random;
+
+    /// <summary>
+    /// Gets the logger.
+    /// </summary>
     private ILogger<CoordinationDispatchCoordinator> Logger { get; } = logger;
 
     /// <summary>
     /// Gets the owner that names the claims of a node that holds no session, which no departure releases, so they
     /// expire on their own.
     /// </summary>
-    private string SessionlessOwner { get; } =
-        CoordinationKeys.ComputeDigest("sessionless", Guid.NewGuid().ToString("N"));
+    private string SessionlessOwner { get; } = CreateSessionlessOwner();
 
     /// <summary>
     /// Gets the slots that deliveries of this node hold, so two of them never take the one slot a session may hold.
@@ -96,8 +132,9 @@ internal sealed class CoordinationDispatchCoordinator(
             var payload = "wake"u8.ToArray();
             await Notifications.PublishAsync(key, payload, null, cancellationToken);
         }
-        catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
+        catch (Exception exception)
         {
+            // A wake is a hint, so every failure is absorbed, a timeout of the bounded token included.
             Logger.DispatchWakeNotPublished(exception);
         }
     }
@@ -160,7 +197,7 @@ internal sealed class CoordinationDispatchCoordinator(
 
         // A session holds one slot of a semaphore, so a limit of N is N semaphores of one slot, and each delivery of
         // this node holds a different one.
-        var first = Random.Shared.Next(request.Limit);
+        var first = Random.Next(request.Limit);
         for (var offset = 0; offset < request.Limit; offset++)
         {
             var slot = (first + offset) % request.Limit;

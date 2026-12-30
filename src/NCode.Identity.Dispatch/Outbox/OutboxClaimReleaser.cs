@@ -31,14 +31,29 @@ internal sealed class OutboxClaimReleaser(
     ILogger<OutboxClaimReleaser> logger
 ) : BackgroundService
 {
+    /// <summary>
+    /// Gets the coordinator that reports the nodes that left.
+    /// </summary>
     private IDispatchCoordinator Coordinator { get; } = coordinator;
 
+    /// <summary>
+    /// Gets the factory of the units of work that release the claims.
+    /// </summary>
     private IStoreManagerFactory StoreManagerFactory { get; } = storeManagerFactory;
 
+    /// <summary>
+    /// Gets the options of the drain.
+    /// </summary>
     private DispatchDrainOptions Options { get; } = optionsAccessor.Value;
 
+    /// <summary>
+    /// Gets the clock that times the back-off before the watch is opened again and bounds each release.
+    /// </summary>
     private TimeProvider TimeProvider { get; } = timeProvider;
 
+    /// <summary>
+    /// Gets the logger.
+    /// </summary>
     private ILogger<OutboxClaimReleaser> Logger { get; } = logger;
 
     /// <inheritdoc />
@@ -54,6 +69,9 @@ internal sealed class OutboxClaimReleaser(
             while (!stoppingToken.IsCancellationRequested)
             {
                 await WatchAsync(stoppingToken);
+
+                // The watch is opened again after a back-off of one poll interval, so a failing provider is not retried
+                // in a tight loop; it is no periodic work.
                 await Task.Delay(Options.PollInterval, TimeProvider, stoppingToken);
             }
         }

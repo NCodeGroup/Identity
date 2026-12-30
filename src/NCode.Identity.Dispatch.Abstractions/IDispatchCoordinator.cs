@@ -30,8 +30,9 @@ public interface IDispatchCoordinator
     ValueTask<string> GetClaimOwnerAsync(CancellationToken cancellationToken);
 
     /// <summary>
-    /// Tells the drainers of the cell that jobs were committed. A failure to tell them is absorbed, because a drainer
-    /// that is not told finds the jobs at its next poll.
+    /// Tells the drainers of the cell that jobs were committed. Every failure to tell them is absorbed, a cancellation
+    /// included, because a drainer that is not told finds the jobs at its next poll and the committed change must not
+    /// fail for it.
     /// </summary>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous
     /// operation.</param>
@@ -49,8 +50,9 @@ public interface IDispatchCoordinator
     IAsyncEnumerable<DispatchWake> WatchWakesAsync(CancellationToken cancellationToken);
 
     /// <summary>
-    /// Yields the claim owner of each node that leaves the cell, so the claims it held can be released at once. It
-    /// throws when the provider fails, and the caller opens it again.
+    /// Yields the claim owner of each node that leaves the cell, so the claims it held can be released at once. A node
+    /// whose coordination session ended is treated as departed even while it runs, and a job it still runs is delivered
+    /// again, because delivery is at least once. It throws when the provider fails, and the caller opens it again.
     /// </summary>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the
     /// enumeration.</param>

@@ -110,6 +110,26 @@ public sealed class CompositionEndToEndTests(ProviderContainersFixture fixture)
 
     #region Dispatch Coordination Tests
 
+    private static async ValueTask WaitForMembersAsync(
+        IHost host,
+        int count,
+        CancellationToken cancellationToken
+    )
+    {
+        var hostOptions = host
+            .Services.GetRequiredService<IOptions<CoordinationHostOptions>>()
+            .Value;
+        var keyspace = new Keyspace(hostOptions.Cluster, [.. hostOptions.KeyspaceSegments]);
+        var group = keyspace.CreateKey(hostOptions.Group);
+        var membership = host.Services.GetRequiredService<IMembershipService>();
+        var view = await membership.ReadAsync(group, null, cancellationToken);
+        while (view.Members.Length < count)
+        {
+            await Task.Delay(TimeSpan.FromMilliseconds(50), cancellationToken);
+            view = await membership.ReadAsync(group, null, cancellationToken);
+        }
+    }
+
     [Theory]
     [InlineData("resp")]
     [InlineData("postgresql")]
@@ -155,8 +175,9 @@ public sealed class CompositionEndToEndTests(ProviderContainersFixture fixture)
         await using var departureEnumerator = departures.GetAsyncEnumerator(cancellation.Token);
         var departed = departureEnumerator.MoveNextAsync().AsTask();
 
-        // The watch reports only a member that leaves after its first view, so the node stops once it holds one.
-        await Task.Delay(TimeSpan.FromSeconds(3), cancellation.Token);
+        // The watch reports only a member that leaves after its first view, so the node stops once the group shows both
+        // members and the watch had a chance to take a view.
+        await WaitForMembersAsync(second, 2, cancellation.Token);
         await first.StopAsync(cancellation.Token);
         var reported = await departed;
 

@@ -42,6 +42,7 @@ internal sealed class OutboxJobDrainer(
     IDispatchCoordinator coordinator,
     IOptions<DispatchDrainOptions> optionsAccessor,
     TimeProvider timeProvider,
+    Random random,
     ILogger<OutboxJobDrainer> logger
 ) : BackgroundService
 {
@@ -98,6 +99,11 @@ internal sealed class OutboxJobDrainer(
     /// Gets the clock that times the poll interval and bounds the recording of each outcome.
     /// </summary>
     private TimeProvider TimeProvider { get; } = timeProvider;
+
+    /// <summary>
+    /// Gets the source of the jitter that randomizes each delay.
+    /// </summary>
+    private Random Random { get; } = random;
 
     /// <summary>
     /// Gets the logger.
@@ -206,6 +212,8 @@ internal sealed class OutboxJobDrainer(
                     Logger.OutboxWakeWatchFailed(exception);
                 }
 
+                // The watch is opened again after a back-off of one poll interval, so a failing provider is not retried
+                // in a tight loop; it is no periodic work.
                 await Task.Delay(Options.PollInterval, TimeProvider, stoppingToken);
             }
         }
@@ -338,19 +346,21 @@ internal sealed class OutboxJobDrainer(
             MaxAttempts = options.MaxAttempts,
         };
 
-        try
+        // The permits are released however the run ends, a host that stops included.
+        await using (permits)
         {
-            await JobRunner.RunAsync(kind, dispatchJob, context, job.TenantId, stoppingToken);
-        }
-        catch (Exception exception) when (!stoppingToken.IsCancellationRequested)
-        {
-            await permits.DisposeAsync();
-            await FailAsync(claimed, kind, exception);
-            return;
-        }
+            try
+            {
+                await JobRunner.RunAsync(kind, dispatchJob, context, job.TenantId, stoppingToken);
+            }
+            catch (Exception exception) when (!stoppingToken.IsCancellationRequested)
+            {
+                await FailAsync(claimed, kind, exception);
+                return;
+            }
 
-        await permits.DisposeAsync();
-        await CompleteAsync(claimed);
+            await CompleteAsync(claimed);
+        }
     }
 
     /// <summary>
@@ -386,18 +396,8 @@ internal sealed class OutboxJobDrainer(
                 Limit = kindOptions.MaxConcurrency,
             };
 
-            bool granted;
-            try
-            {
-                granted = await TryAddPermitAsync(permits, request, stoppingToken);
-            }
-            catch (Exception exception) when (!stoppingToken.IsCancellationRequested)
-            {
-                Logger.OutboxPermitUnavailable(kind.Name, request.Scope, exception);
-                granted = false;
-            }
-
-            if (!granted)
+            // A job of a kind that declares a limit waits for a permit it cannot get.
+            if (!await TryTakePermitAsync(permits, kind, request, false, stoppingToken))
             {
                 await permits.DisposeAsync();
                 return null;
@@ -413,19 +413,8 @@ internal sealed class OutboxJobDrainer(
                 Limit = Options.MaxInFlightPerTenant,
             };
 
-            bool granted;
-            try
-            {
-                granted = await TryAddPermitAsync(permits, request, stoppingToken);
-            }
-            catch (Exception exception) when (!stoppingToken.IsCancellationRequested)
-            {
-                // The tenant bound protects only fairness, so a coordinator that fails costs only that.
-                Logger.OutboxPermitUnavailable(kind.Name, request.Scope, exception);
-                granted = true;
-            }
-
-            if (!granted)
+            // The tenant bound protects only fairness, so a coordinator that fails costs only that.
+            if (!await TryTakePermitAsync(permits, kind, request, true, stoppingToken))
             {
                 await permits.DisposeAsync();
                 return null;
@@ -436,20 +425,36 @@ internal sealed class OutboxJobDrainer(
     }
 
     /// <summary>
-    /// Asks the coordinator for one permit and adds it to the job's permits.
+    /// Asks the coordinator for one permit and adds it to the job's permits. A coordinator that fails is logged, and
+    /// the job goes on only when the bound is one that <paramref name="failOpen"/> lets it run without.
     /// </summary>
     /// <param name="permits">The permits the job holds so far.</param>
+    /// <param name="kind">The job's kind.</param>
     /// <param name="request">The permit to ask for.</param>
+    /// <param name="failOpen"><see langword="true"/> when the job runs without the permit if the bound cannot be
+    /// decided.</param>
     /// <param name="stoppingToken">The token that signals the host is stopping.</param>
-    /// <returns><see langword="true"/> when the permit was granted; <see langword="false"/> when the bound is
-    /// full.</returns>
-    private async ValueTask<bool> TryAddPermitAsync(
+    /// <returns><see langword="true"/> when the job may go on; <see langword="false"/> when the bound is full or cannot
+    /// be decided and the job waits for it.</returns>
+    private async ValueTask<bool> TryTakePermitAsync(
         DispatchPermits permits,
+        DispatchJobKind kind,
         DispatchPermitRequest request,
+        bool failOpen,
         CancellationToken stoppingToken
     )
     {
-        var permit = await Coordinator.TryAcquirePermitAsync(request, stoppingToken);
+        IAsyncDisposable? permit;
+        try
+        {
+            permit = await Coordinator.TryAcquirePermitAsync(request, stoppingToken);
+        }
+        catch (Exception exception) when (!stoppingToken.IsCancellationRequested)
+        {
+            Logger.OutboxPermitUnavailable(kind.Name, request.Scope, exception);
+            return failOpen;
+        }
+
         if (permit is null)
         {
             return false;
@@ -468,7 +473,7 @@ internal sealed class OutboxJobDrainer(
     /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation.</returns>
     private ValueTask DeferAsync(ClaimedDispatchJob claimed, DispatchJobKind kind)
     {
-        var fraction = 0.5 + (Random.Shared.NextDouble() / 2);
+        var fraction = 0.5 + (Random.NextDouble() / 2);
         var delay = Options.PermitDeferral * fraction;
         Logger.OutboxJobDeferred(kind.Name, delay);
         return RecordAsync(
@@ -527,7 +532,7 @@ internal sealed class OutboxJobDrainer(
         }
 
         Logger.OutboxJobFailed(kind.Name, attempt, options.MaxAttempts, exception);
-        var delay = DispatchBackoff.ComputeFullJitter(options, attempt, Random.Shared);
+        var delay = DispatchBackoff.ComputeFullJitter(options, attempt, Random);
         await RetryAsync(claimed, delay, exception);
     }
 

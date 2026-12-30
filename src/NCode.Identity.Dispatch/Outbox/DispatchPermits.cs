@@ -13,8 +13,14 @@ namespace NCode.Identity.Dispatch.Outbox;
 // See ADR-1558.
 internal sealed class DispatchPermits(ILogger logger) : IAsyncDisposable
 {
+    /// <summary>
+    /// Gets the logger.
+    /// </summary>
     private ILogger Logger { get; } = logger;
 
+    /// <summary>
+    /// Gets the permits the job holds.
+    /// </summary>
     private List<IAsyncDisposable> Held { get; } = [];
 
     /// <summary>

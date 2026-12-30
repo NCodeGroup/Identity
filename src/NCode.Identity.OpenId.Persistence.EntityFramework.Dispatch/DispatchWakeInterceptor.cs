@@ -18,7 +18,8 @@ namespace NCode.Identity.OpenId.Persistence.EntityFramework.Dispatch;
 /// </summary>
 /// <remarks>
 /// A save that runs synchronously publishes no wake, because publishing is asynchronous and the host saves
-/// asynchronously. The interceptor registers as a stateless singleton: the saves it follows are tracked by context.
+/// asynchronously. The interceptor is a singleton that holds only a table keyed by context, which records the pending
+/// saves that insert jobs, and it forgets each once the save ends.
 /// </remarks>
 // See ADR-1558.
 internal sealed class DispatchWakeInterceptor(
@@ -26,8 +27,14 @@ internal sealed class DispatchWakeInterceptor(
     TimeProvider timeProvider
 ) : SaveChangesInterceptor, IOpenIdSaveChangesInterceptor
 {
+    /// <summary>
+    /// Gets the coordinator that tells the drainers, or <see langword="null"/> when none is registered.
+    /// </summary>
     private IDispatchCoordinator? Coordinator { get; } = coordinators.LastOrDefault();
 
+    /// <summary>
+    /// Gets the clock that bounds the publication.
+    /// </summary>
     private TimeProvider TimeProvider { get; } = timeProvider;
 
     /// <summary>

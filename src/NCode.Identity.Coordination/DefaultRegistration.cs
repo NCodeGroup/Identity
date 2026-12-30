@@ -163,6 +163,7 @@ public static class DefaultRegistration
 
             // The dispatch drainers wake, release and bound through the host's coordination, whichever registers first.
             serviceCollection.TryAddSingleton(TimeProvider.System);
+            serviceCollection.TryAddSingleton(Random.Shared);
             var dispatchCoordinator = ServiceDescriptor.Singleton<
                 IDispatchCoordinator,
                 CoordinationDispatchCoordinator

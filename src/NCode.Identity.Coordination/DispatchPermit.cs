@@ -19,12 +19,24 @@ internal sealed class DispatchPermit(
     TimeProvider timeProvider
 ) : IAsyncDisposable
 {
+    /// <summary>
+    /// Gets the semaphore primitive the slot is released to.
+    /// </summary>
     private ISemaphoreService Semaphores { get; } = semaphores;
 
+    /// <summary>
+    /// Gets the grant of the slot.
+    /// </summary>
     private SemaphoreGrant Grant { get; } = grant;
 
+    /// <summary>
+    /// Gets the slots that deliveries of this node hold, which the permit leaves once it ends.
+    /// </summary>
     private ConcurrentDictionary<CoordinationKey, byte> Held { get; } = held;
 
+    /// <summary>
+    /// Gets the clock that bounds the release.
+    /// </summary>
     private TimeProvider TimeProvider { get; } = timeProvider;
 
     /// <inheritdoc />

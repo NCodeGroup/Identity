@@ -95,6 +95,7 @@ public static class DispatchLibraryRegistration
             >();
 
             serviceCollection.TryAddSingleton(TimeProvider.System);
+            serviceCollection.TryAddSingleton(Random.Shared);
             serviceCollection.AddSurrogateKeyGenerator();
             serviceCollection.AddPersistedPayloadSerializer();
             serviceCollection.TryAddSingleton<IJobDispatcher, OutboxJobDispatcher>();

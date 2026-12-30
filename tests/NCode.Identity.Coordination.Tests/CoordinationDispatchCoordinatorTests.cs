@@ -4,10 +4,11 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
-using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Logging.Testing;
 using Microsoft.Extensions.Options;
 using Moq;
 using NCode.Coordination;
+using NCode.Identity.Coordination.Logging;
 using NCode.Identity.Dispatch;
 using Xunit;
 
@@ -151,24 +152,27 @@ public class CoordinationDispatchCoordinatorTests : BaseTests
 
     private CoordinationDispatchCoordinator CreateCoordinator(
         IMembershipService membership,
-        HostSession? session = null
+        Mock<IHostSessionService> mockSessions,
+        INotificationService? notifications = null,
+        ISemaphoreService? semaphores = null
     )
     {
         var mockNotifications = CreateStrictMock<INotificationService>();
         var mockSemaphores = CreateStrictMock<ISemaphoreService>();
-        var mockSessions = CreateStrictMock<IHostSessionService>();
-        mockSessions.SetupGet(x => x.Current).Returns(session);
         var options = new CoordinationHostOptions { Cluster = Cluster };
         return new CoordinationDispatchCoordinator(
-            mockNotifications.Object,
+            notifications ?? mockNotifications.Object,
             membership,
-            mockSemaphores.Object,
+            semaphores ?? mockSemaphores.Object,
             mockSessions.Object,
             Options.Create(options),
             TimeProvider.System,
-            NullLogger<CoordinationDispatchCoordinator>.Instance
+            new Random(1),
+            Logger
         );
     }
+
+    private FakeLogger<CoordinationDispatchCoordinator> Logger { get; } = new();
 
     [Fact]
     public async Task WatchDeparturesAsync_WhenAMemberLeaves_YieldsItsOwner()
@@ -184,7 +188,10 @@ public class CoordinationDispatchCoordinatorTests : BaseTests
             )
             .Returns(Views(CreateView("a", "b"), CreateView("a", "b"), CreateView("b")))
             .Verifiable();
-        var coordinator = CreateCoordinator(mockMembership.Object);
+        var coordinator = CreateCoordinator(
+            mockMembership.Object,
+            CreateStrictMock<IHostSessionService>()
+        );
 
         var departed = new List<string>();
         await foreach (var owner in coordinator.WatchDeparturesAsync(CancellationToken.None))
@@ -211,7 +218,10 @@ public class CoordinationDispatchCoordinatorTests : BaseTests
             )
             .Returns(Views(CreateView("a"), CreateView("a", "b")))
             .Verifiable();
-        var coordinator = CreateCoordinator(mockMembership.Object);
+        var coordinator = CreateCoordinator(
+            mockMembership.Object,
+            CreateStrictMock<IHostSessionService>()
+        );
 
         var departed = new List<string>();
         await foreach (var owner in coordinator.WatchDeparturesAsync(CancellationToken.None))
@@ -226,7 +236,9 @@ public class CoordinationDispatchCoordinatorTests : BaseTests
     public async Task GetClaimOwnerAsync_WithoutAHostSession_NamesTheNodeByAStableOwner()
     {
         var mockMembership = CreateStrictMock<IMembershipService>();
-        var coordinator = CreateCoordinator(mockMembership.Object);
+        var mockSessions = CreateStrictMock<IHostSessionService>();
+        mockSessions.SetupGet(x => x.Current).Returns((HostSession?)null).Verifiable();
+        var coordinator = CreateCoordinator(mockMembership.Object, mockSessions);
 
         var first = await coordinator.GetClaimOwnerAsync(CancellationToken.None);
         var second = await coordinator.GetClaimOwnerAsync(CancellationToken.None);
@@ -239,11 +251,139 @@ public class CoordinationDispatchCoordinatorTests : BaseTests
     public async Task TryAcquirePermitAsync_WithoutAHostSession_Throws()
     {
         var mockMembership = CreateStrictMock<IMembershipService>();
-        var coordinator = CreateCoordinator(mockMembership.Object);
+        var mockSessions = CreateStrictMock<IHostSessionService>();
+        mockSessions.SetupGet(x => x.Current).Returns((HostSession?)null).Verifiable();
+        var coordinator = CreateCoordinator(mockMembership.Object, mockSessions);
 
         await Assert.ThrowsAsync<InvalidOperationException>(async () =>
             await coordinator.TryAcquirePermitAsync(CreateRequest("a", 1), CancellationToken.None)
         );
+    }
+
+    [Fact]
+    public async Task PublishWakeAsync_WhenThePublishFails_LogsItAndCompletes()
+    {
+        var mockNotifications = CreateStrictMock<INotificationService>();
+        mockNotifications
+            .Setup(x =>
+                x.PublishAsync(
+                    It.IsAny<CoordinationKey>(),
+                    It.IsAny<ReadOnlyMemory<byte>>(),
+                    It.IsAny<OperationOptions>(),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .ThrowsAsync(new InvalidOperationException("provider down"))
+            .Verifiable();
+        var coordinator = CreateCoordinator(
+            CreateStrictMock<IMembershipService>().Object,
+            CreateStrictMock<IHostSessionService>(),
+            mockNotifications.Object
+        );
+
+        await coordinator.PublishWakeAsync(CancellationToken.None);
+
+        var record = Assert.Single(Logger.Collector.GetSnapshot());
+        Assert.Equal(EventIds.DispatchWakeNotPublished, record.Id.Id);
+    }
+
+    [Fact]
+    public async Task PublishWakeAsync_WhenThePublishIsCancelled_LogsItAndCompletes()
+    {
+        using var cancellation = new CancellationTokenSource();
+        await cancellation.CancelAsync();
+        var mockNotifications = CreateStrictMock<INotificationService>();
+        mockNotifications
+            .Setup(x =>
+                x.PublishAsync(
+                    It.IsAny<CoordinationKey>(),
+                    It.IsAny<ReadOnlyMemory<byte>>(),
+                    It.IsAny<OperationOptions>(),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .ThrowsAsync(new OperationCanceledException(cancellation.Token))
+            .Verifiable();
+        var coordinator = CreateCoordinator(
+            CreateStrictMock<IMembershipService>().Object,
+            CreateStrictMock<IHostSessionService>(),
+            mockNotifications.Object
+        );
+
+        await coordinator.PublishWakeAsync(cancellation.Token);
+
+        Assert.Single(Logger.Collector.GetSnapshot());
+    }
+
+    [Fact]
+    public async Task TryAcquirePermitAsync_WhenTheReleaseFails_FreesTheSlotForTheNextPermit()
+    {
+        var keyspace = new Keyspace(Cluster, []);
+        var session = new HostSession(
+            new SessionId(keyspace, "session"),
+            new Member(new SessionId(keyspace, "session"), "node", "address"),
+            CancellationToken.None
+        );
+        var mockSessions = CreateStrictMock<IHostSessionService>();
+        mockSessions.SetupGet(x => x.Current).Returns(session).Verifiable();
+        var grants = new List<SemaphoreGrant>();
+        var mockSemaphores = CreateStrictMock<ISemaphoreService>();
+        mockSemaphores
+            .Setup(x =>
+                x.TryAcquireAsync(
+                    It.IsAny<CoordinationKey>(),
+                    1,
+                    It.IsAny<LeaseTerms>(),
+                    It.IsAny<OperationOptions>(),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .ReturnsAsync(
+                (
+                    CoordinationKey key,
+                    int _,
+                    LeaseTerms terms,
+                    OperationOptions _,
+                    CancellationToken _
+                ) =>
+                {
+                    var grant = new SemaphoreGrant(
+                        key,
+                        0,
+                        new FencingToken(1),
+                        new OwnerToken("owner"),
+                        terms
+                    );
+                    grants.Add(grant);
+                    return SemaphoreAcquireResult.Acquired(grant);
+                }
+            )
+            .Verifiable(Times.Exactly(2));
+        mockSemaphores
+            .Setup(x =>
+                x.ReleaseAsync(
+                    It.IsAny<SemaphoreGrant>(),
+                    It.IsAny<OperationOptions>(),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .ThrowsAsync(new InvalidOperationException("provider down"))
+            .Verifiable();
+        var coordinator = CreateCoordinator(
+            CreateStrictMock<IMembershipService>().Object,
+            mockSessions,
+            semaphores: mockSemaphores.Object
+        );
+        var request = CreateRequest("a", limit: 1);
+        var first = await coordinator.TryAcquirePermitAsync(request, CancellationToken.None);
+        Assert.NotNull(first);
+        Assert.Null(await coordinator.TryAcquirePermitAsync(request, CancellationToken.None));
+
+        await Assert.ThrowsAsync<InvalidOperationException>(async () => await first.DisposeAsync());
+        var second = await coordinator.TryAcquirePermitAsync(request, CancellationToken.None);
+
+        Assert.NotNull(second);
+        Assert.Equal(2, grants.Count);
     }
 
     #endregion

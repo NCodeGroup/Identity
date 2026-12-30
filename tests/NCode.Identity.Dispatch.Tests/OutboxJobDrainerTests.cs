@@ -83,6 +83,7 @@ public class OutboxJobDrainerTests : BaseTests, IAsyncLifetime
         public Exception? WatchFailure { get; set; }
         public Func<DispatchPermitRequest, IAsyncDisposable?> OnPermit { get; set; } =
             _ => new FakePermit();
+        public Exception? PermitFailure { get; set; }
         public List<DispatchPermitRequest> Requests { get; } = [];
 
         public ValueTask<string> GetClaimOwnerAsync(CancellationToken cancellationToken) =>
@@ -116,7 +117,9 @@ public class OutboxJobDrainerTests : BaseTests, IAsyncLifetime
         )
         {
             Requests.Add(request);
-            return ValueTask.FromResult(OnPermit(request));
+            return PermitFailure is null
+                ? ValueTask.FromResult(OnPermit(request))
+                : ValueTask.FromException<IAsyncDisposable?>(PermitFailure);
         }
     }
 
@@ -181,6 +184,7 @@ public class OutboxJobDrainerTests : BaseTests, IAsyncLifetime
             Coordinator,
             Microsoft.Extensions.Options.Options.Create(Options),
             timeProvider,
+            new Random(1),
             Logger
         );
 
@@ -742,6 +746,24 @@ public class OutboxJobDrainerTests : BaseTests, IAsyncLifetime
     }
 
     [Fact]
+    public async Task DrainOnceAsync_WhenTheJobFails_ReleasesItsPermitsAndRetriesIt()
+    {
+        SetupUnitsOfWork(2);
+        SetupClaim(attempt: 1);
+        SetupUnprotect();
+        Runner.Failure = new InvalidOperationException("boom");
+        SetupRetry();
+        var permit = new FakePermit();
+        Coordinator.OnPermit = _ => permit;
+        var drainer = CreateDrainer();
+
+        await drainer.DrainOnceAsync(CancellationToken.None);
+
+        Assert.True(permit.Disposed);
+        AssertLogged(EventIds.OutboxJobFailed, LogLevel.Warning);
+    }
+
+    [Fact]
     public async Task DrainOnceAsync_WhenTheKindsBoundIsFull_DefersTheJobWithoutRunningIt()
     {
         SetupUnitsOfWork(2);
@@ -788,7 +810,7 @@ public class OutboxJobDrainerTests : BaseTests, IAsyncLifetime
         SetupClaim(attempt: 1);
         SetupUnprotect();
         SetupDefer();
-        Coordinator.OnPermit = _ => throw new InvalidOperationException("provider down");
+        Coordinator.PermitFailure = new InvalidOperationException("provider down");
         var registry = CreateLimitedRegistry(limit: 1);
         var drainer = CreateDrainer(registry, Time);
 
@@ -808,7 +830,7 @@ public class OutboxJobDrainerTests : BaseTests, IAsyncLifetime
             .Setup(x => x.CompleteAsync(JobId, ClaimToken, It.IsAny<CancellationToken>()))
             .ReturnsAsync(true)
             .Verifiable();
-        Coordinator.OnPermit = _ => throw new InvalidOperationException("provider down");
+        Coordinator.PermitFailure = new InvalidOperationException("provider down");
         var drainer = CreateDrainer();
 
         await drainer.DrainOnceAsync(CancellationToken.None);

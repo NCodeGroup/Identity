@@ -623,6 +623,9 @@ deployment posture under every environment value. The checks below are the chart
 {{- if and .Values.worker.enabled (not (include "identity-host.coordinationShared" .Values.coordination)) }}
 {{- fail "worker.enabled requires coordination.provider resp or postgresql: the worker's pods and the serving pods share their coordination state through it." }}
 {{- end }}
+{{- if and (not .Values.worker.enabled) (or (ne (int .Values.worker.replicaCount) 1) .Values.worker.resources .Values.worker.nodeSelector .Values.worker.tolerations .Values.worker.affinity) }}
+{{- fail "worker settings are set and worker.enabled is false: set worker.enabled, or clear the worker settings." }}
+{{- end }}
 {{- end }}
 
 {{/*

@@ -142,6 +142,9 @@ jobs:
           refuse --set coordination.unknownKey=x
           # A worker Deployment needs a networked coordination provider and takes only its own values.
           refuse --set worker.enabled=true
+          refuse --set worker.replicaCount=2
+          refuse --set worker.resources.limits.memory=1Gi
+          refuse --set worker.nodeSelector.disk=ssd
           refuse --values "$CHART/ci/worker-values.yaml" --set worker.unknownKey=x
           refuse --values "$CHART/ci/worker-values.yaml" --set worker.replicaCount=0
           # A networked provider connects with a connection string or with the parts of an operator's Secret, never

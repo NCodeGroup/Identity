@@ -211,8 +211,6 @@ dispatcher, and PostgreSQL is its reference store.
   that must follow a commit goes through an outbox;
   [project-template ADR-0142](project-template/0142-data-that-grows-with-use-is-pruned-in-bounded-batches.md): data that
   grows with use is pruned in bounded batches;
-  [project-template ADR-0145](project-template/0145-outbound-calls-are-bounded-and-caller-supplied-urls-are-guarded.md):
-  outbound calls are bounded;
   [project-template ADR-0146](project-template/0146-secrets-are-never-logged-compared-in-constant-time-and-shown-once.md):
   secrets are never logged.
 - [ADR-1242](1242-deferred-work-runs-through-a-replaceable-job-dispatch-port-with-a-concurrent-in-process-default.md):

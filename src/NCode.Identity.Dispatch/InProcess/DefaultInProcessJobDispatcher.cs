@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 using Microsoft.Extensions.Hosting;
+using NCode.Identity.Persistence.Stores;
 
 namespace NCode.Identity.Dispatch.InProcess;
 
@@ -32,21 +33,49 @@ internal sealed class DefaultInProcessJobDispatcher(
     )
         where TJob : class, IDispatchJob
     {
+        var item = CreateWorkItem(job, options);
+        Schedule(item);
+
+        return ValueTask.CompletedTask;
+    }
+
+    /// <inheritdoc />
+    public ValueTask DispatchAsync<TJob>(
+        IStoreManager unitOfWork,
+        TJob job,
+        DispatchOptions? options,
+        CancellationToken cancellationToken
+    )
+        where TJob : class, IDispatchJob
+    {
+        ArgumentNullException.ThrowIfNull(unitOfWork);
+
+        // The job is refused now, while the caller can still roll back, and queued only once its change commits.
+        var item = CreateWorkItem(job, options);
+        unitOfWork.OnSaved(() => Schedule(item));
+
+        return ValueTask.CompletedTask;
+    }
+
+    private DispatchWorkItem CreateWorkItem(IDispatchJob job, DispatchOptions? options)
+    {
         ArgumentNullException.ThrowIfNull(job);
 
         var jobType = job.GetType();
         var kind = KindRegistry.GetKind(jobType);
-        var resolvedOptions = options ?? DispatchOptions.Default;
-        var item = new DispatchWorkItem
+        return new DispatchWorkItem
         {
             DispatchId = Guid.NewGuid(),
             Kind = kind,
             Job = job,
-            Options = resolvedOptions,
+            Options = options ?? DispatchOptions.Default,
             Attempt = 1,
         };
+    }
 
-        if (resolvedOptions.Delay is { } delay && delay > TimeSpan.Zero)
+    private void Schedule(DispatchWorkItem item)
+    {
+        if (item.Options.Delay is { } delay && delay > TimeSpan.Zero)
         {
             // Fire-and-forget: the delayed enqueue is bounded by the application-stopping token.
             _ = Queue
@@ -57,7 +86,5 @@ internal sealed class DefaultInProcessJobDispatcher(
         {
             Queue.Enqueue(item);
         }
-
-        return ValueTask.CompletedTask;
     }
 }

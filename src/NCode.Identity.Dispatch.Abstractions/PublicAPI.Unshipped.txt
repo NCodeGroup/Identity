@@ -24,6 +24,7 @@ NCode.Identity.Dispatch.IDispatchJob
 NCode.Identity.Dispatch.IDispatchJobHandler<TJob>
 NCode.Identity.Dispatch.IDispatchJobHandler<TJob>.HandleAsync(TJob! job, NCode.Identity.Dispatch.DispatchContext context, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
 NCode.Identity.Dispatch.IJobDispatcher
+NCode.Identity.Dispatch.IJobDispatcher.DispatchAsync<TJob>(NCode.Identity.Persistence.Stores.IStoreManager! unitOfWork, TJob! job, NCode.Identity.Dispatch.DispatchOptions? options, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
 NCode.Identity.Dispatch.IJobDispatcher.DispatchAsync<TJob>(TJob! job, NCode.Identity.Dispatch.DispatchOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask
 static NCode.Identity.Dispatch.DispatchOptions.Default.get -> NCode.Identity.Dispatch.DispatchOptions!
 const NCode.Identity.Dispatch.DispatchJobKind.MaxNameLength = 100 -> int

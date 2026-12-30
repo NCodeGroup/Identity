@@ -8,6 +8,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using NCode.Identity.Dispatch.InProcess;
 using NCode.Identity.Dispatch.Options;
+using NCode.Identity.Persistence.Stores;
 using Xunit;
 
 namespace NCode.Identity.Dispatch;
@@ -135,6 +136,32 @@ public class InProcessJobDispatchTests
 
             Retried.TrySetResult();
         }
+    }
+
+    private sealed class FakeUnitOfWork : IStoreManager
+    {
+        private List<Action> Callbacks { get; } = [];
+
+        public void OnSaved(Action callback) => Callbacks.Add(callback);
+
+        public ValueTask SaveChangesAsync(CancellationToken cancellationToken)
+        {
+            var callbacks = Callbacks.ToArray();
+            Callbacks.Clear();
+            foreach (var callback in callbacks)
+            {
+                callback();
+            }
+
+            return ValueTask.CompletedTask;
+        }
+
+        public TStore GetStore<TStore>()
+            where TStore : IStore => throw new NotSupportedException();
+
+        public object? GetService(Type serviceType) => throw new NotSupportedException();
+
+        public ValueTask DisposeAsync() => ValueTask.CompletedTask;
     }
 
     private sealed class TestHostApplicationLifetime : IHostApplicationLifetime
@@ -464,6 +491,94 @@ public class InProcessJobDispatchTests
         await provider.DisposeAsync();
 
         Assert.Contains(nameof(UnregisteredJob), exception.Message, StringComparison.Ordinal);
+        Assert.Empty(handler.Attempts);
+    }
+
+    #endregion
+
+    #region DispatchAsync In A Unit Of Work Tests
+
+    [Fact]
+    public async Task DispatchAsync_InAUnitOfWork_RunsTheJobOnlyOnceTheSaveCommits()
+    {
+        var handler = new RecordingHandler(throwTimes: 0);
+        var (provider, worker, dispatcher) = await StartAsync(
+            handler,
+            maxConcurrentJobs: null,
+            CancellationToken.None
+        );
+        var unitOfWork = new FakeUnitOfWork();
+
+        await dispatcher.DispatchAsync(
+            unitOfWork,
+            new RecordingJob { Name = "value" },
+            FastOptions,
+            CancellationToken.None
+        );
+
+        // A short wait in which a job queued before the save would run.
+        await Assert.ThrowsAsync<TimeoutException>(() =>
+            handler.Succeeded.WaitAsync(TimeSpan.FromMilliseconds(250))
+        );
+
+        await unitOfWork.SaveChangesAsync(CancellationToken.None);
+        await handler.Succeeded.WaitAsync(TimeSpan.FromSeconds(5));
+
+        await worker.StopAsync(CancellationToken.None);
+        await provider.DisposeAsync();
+
+        Assert.Single(handler.Attempts);
+    }
+
+    [Fact]
+    public async Task DispatchAsync_InAUnitOfWorkThatNeverSaves_RunsNothing()
+    {
+        var handler = new RecordingHandler(throwTimes: 0);
+        var (provider, worker, dispatcher) = await StartAsync(
+            handler,
+            maxConcurrentJobs: null,
+            CancellationToken.None
+        );
+        var unitOfWork = new FakeUnitOfWork();
+
+        await dispatcher.DispatchAsync(
+            unitOfWork,
+            new RecordingJob { Name = "value" },
+            FastOptions,
+            CancellationToken.None
+        );
+        await unitOfWork.DisposeAsync();
+        await Task.Delay(TimeSpan.FromMilliseconds(250));
+
+        await worker.StopAsync(CancellationToken.None);
+        await provider.DisposeAsync();
+
+        Assert.Empty(handler.Attempts);
+    }
+
+    [Fact]
+    public async Task DispatchAsync_InAUnitOfWork_WhenNoKindNamesTheJobType_ThrowsBeforeTheSave()
+    {
+        var handler = new RecordingHandler(throwTimes: 0);
+        var (provider, worker, dispatcher) = await StartAsync(
+            handler,
+            maxConcurrentJobs: null,
+            CancellationToken.None
+        );
+        var unitOfWork = new FakeUnitOfWork();
+
+        await Assert.ThrowsAsync<InvalidOperationException>(async () =>
+            await dispatcher.DispatchAsync(
+                unitOfWork,
+                new UnregisteredJob(),
+                FastOptions,
+                CancellationToken.None
+            )
+        );
+
+        await worker.StopAsync(CancellationToken.None);
+        await provider.DisposeAsync();
+
         Assert.Empty(handler.Attempts);
     }
 

@@ -37,6 +37,18 @@ internal class TenantStore(
             $"The '{nameof(RemoveOwnedRowsAsync)}' method could not be found."
         );
 
+    /// <summary>
+    /// Gets the generic method that removes the rows of one entity type that a tenant or no tenant owns.
+    /// </summary>
+    private static MethodInfo RemoveOptionalTenantRowsMethod { get; } =
+        typeof(TenantStore).GetMethod(
+            nameof(RemoveOptionalTenantRowsOfTypeAsync),
+            BindingFlags.Instance | BindingFlags.NonPublic
+        )
+        ?? throw new InvalidOperationException(
+            $"The '{nameof(RemoveOptionalTenantRowsOfTypeAsync)}' method could not be found."
+        );
+
     /// <inheritdoc />
     protected override IStoreProvider StoreProvider { get; } = storeProvider;
 
@@ -897,6 +909,7 @@ internal class TenantStore(
         DbContext.RoleAssignments.RemoveRange(roleAssignments);
 
         await RemoveTenantOwnedRowsAsync(tenantEntity.NormalizedTenantId, cancellationToken);
+        await RemoveOptionalTenantRowsAsync(tenantEntity.TenantId, cancellationToken);
 
         // A tenant's master keys belong to it through their owner, not a tenant column, so the generic removal above
         // does not reach them (ADR-1235).
@@ -970,6 +983,62 @@ internal class TenantStore(
             .Secrets.Where(secret => secretIds.Contains(secret.Id))
             .ToListAsync(cancellationToken);
         DbContext.Secrets.RemoveRange(secrets);
+    }
+
+    /// <summary>
+    /// Removes every row that names the tenant among the entities that a tenant or no tenant owns, such as the
+    /// dispatched jobs that another package contributes.
+    /// </summary>
+    /// <param name="tenantId">The identifier of the tenant whose rows are removed.</param>
+    /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
+    // See ADR-1212 and ADR-1558.
+    private async ValueTask RemoveOptionalTenantRowsAsync(
+        string tenantId,
+        CancellationToken cancellationToken
+    )
+    {
+        var clrTypes = DbContext
+            .Model.GetEntityTypes()
+            .Select(entityType => entityType.ClrType)
+            .Where(clrType => typeof(ISupportOptionalTenantEntity).IsAssignableFrom(clrType))
+            .Distinct()
+            .ToList();
+
+        foreach (var clrType in clrTypes)
+        {
+            if (
+                RemoveOptionalTenantRowsMethod
+                    .MakeGenericMethod(clrType)
+                    .Invoke(this, [tenantId, cancellationToken])
+                is not ValueTask removal
+            )
+            {
+                throw new InvalidOperationException(
+                    $"The '{nameof(RemoveOptionalTenantRowsOfTypeAsync)}' method did not return a task for '{clrType}'."
+                );
+            }
+
+            await removal;
+        }
+    }
+
+    /// <summary>
+    /// Removes the rows of one entity type that name a tenant.
+    /// </summary>
+    /// <typeparam name="TEntity">The type of the entity that a tenant or no tenant owns.</typeparam>
+    /// <param name="tenantId">The identifier of the tenant whose rows are removed.</param>
+    /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
+    private async ValueTask RemoveOptionalTenantRowsOfTypeAsync<TEntity>(
+        string tenantId,
+        CancellationToken cancellationToken
+    )
+        where TEntity : class, ISupportOptionalTenantEntity
+    {
+        var rows = await DbContext
+            .Set<TEntity>()
+            .Where(entity => entity.TenantId == tenantId)
+            .ToListAsync(cancellationToken);
+        DbContext.Set<TEntity>().RemoveRange(rows);
     }
 
     /// <summary>

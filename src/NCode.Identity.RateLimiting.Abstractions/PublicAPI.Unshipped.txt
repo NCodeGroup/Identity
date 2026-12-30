@@ -83,3 +83,4 @@ NCode.Identity.RateLimiting.HostRateLimitSurface
 NCode.Identity.RateLimiting.HostRateLimitSurface.HostRateLimitSurface() -> void
 NCode.Identity.RateLimiting.HostRateLimitSurface.Name.get -> string!
 NCode.Identity.RateLimiting.HostRateLimitSurface.Name.init -> void
+virtual NCode.Identity.RateLimiting.RateLimitScope.GetMeasurementTags() -> System.Diagnostics.TagList

@@ -79,3 +79,7 @@ NCode.Identity.RateLimiting.IRateLimitGate
 NCode.Identity.RateLimiting.RateLimitGateConventionBuilderExtensions
 NCode.Identity.RateLimiting.RateLimitGateConventionBuilderExtensions.extension<TBuilder>(TBuilder)
 NCode.Identity.RateLimiting.RateLimitGateConventionBuilderExtensions.extension<TBuilder>(TBuilder).WithRateLimiting(string! surface) -> TBuilder
+NCode.Identity.RateLimiting.HostRateLimitSurface
+NCode.Identity.RateLimiting.HostRateLimitSurface.HostRateLimitSurface() -> void
+NCode.Identity.RateLimiting.HostRateLimitSurface.Name.get -> string!
+NCode.Identity.RateLimiting.HostRateLimitSurface.Name.init -> void

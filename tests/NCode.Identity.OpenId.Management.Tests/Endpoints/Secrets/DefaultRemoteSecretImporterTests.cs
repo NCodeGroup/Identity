@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 using System.Buffers;
+using System.Diagnostics.CodeAnalysis;
 using System.Security.Cryptography;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
@@ -32,7 +33,7 @@ public sealed class DefaultRemoteSecretImporterTests : IAsyncLifetime
         var secrets = serviceCollection.AddSecretsLibrary();
         secrets.AddPersistenceLibrary();
         secrets.AddJoseLibrary();
-        serviceCollection.AddSingleton<IRemoteKeyProvider>(Provider);
+        serviceCollection.AddSingleton<IRemoteKeyService>(Provider);
         serviceCollection.AddSingleton<IRemoteKeyDescriptorSource>(Provider);
         ServiceProvider = serviceCollection.BuildServiceProvider();
 
@@ -370,7 +371,12 @@ public sealed class DefaultRemoteSecretImporterTests : IAsyncLifetime
     #endregion
 
     private sealed class StubKmsProvider
-        : IRemoteKeyProvider,
+        : IRemoteKeyManager,
+            IRemotePublicKeyReader,
+            IRemoteKeySigner,
+            IRemoteKeyDecryptor,
+            IRemoteKeyDecapsulator,
+            IRemoteKeyAgreement,
             IRemoteKeyDescriptorSource,
             IDisposable
     {
@@ -506,6 +512,27 @@ public sealed class DefaultRemoteSecretImporterTests : IAsyncLifetime
         }
 
         public bool IsInLocation(string keyId) => throw new NotSupportedException();
+
+        /// <inheritdoc />
+        public bool TryValidateKeyId(string keyId, [NotNullWhen(false)] out string? failure)
+        {
+            failure = null;
+            return true;
+        }
+
+        /// <inheritdoc />
+        public bool TryValidateIdentity(string identity, [NotNullWhen(false)] out string? failure)
+        {
+            failure = null;
+            return true;
+        }
+
+        /// <inheritdoc />
+        public bool TryGetLocation(string keyId, [NotNullWhen(true)] out string? location)
+        {
+            location = null;
+            return false;
+        }
 
         public ValueTask<int> DecryptAsync(
             RemoteDecryptionRequest request,

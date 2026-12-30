@@ -22,13 +22,17 @@ namespace NCode.Identity.OpenId.Persistence.EntityFramework.Dispatch.Stores;
 internal sealed class DispatchJobStore(IStoreProvider storeProvider, OpenIdDbContext dbContext)
     : IDispatchJobStore
 {
-    private const string ClaimSql = """
+    /// <summary>
+    /// The statement that claims the due pending jobs of the given kinds, skipping the rows another claim locks, and
+    /// returns the columns <see cref="Map"/> reads, in its order.
+    /// </summary>
+    private const string ClaimSql = $"""
         UPDATE "DispatchJobs" AS job
         SET "ClaimOwner" = @owner, "ClaimToken" = @token, "ClaimExpiresWhen" = now() + @duration,
             "Attempts" = job."Attempts" + 1
         FROM (
             SELECT candidate."Id" FROM "DispatchJobs" AS candidate
-            WHERE candidate."State" = 'pending' AND candidate."DueWhen" <= now()
+            WHERE candidate."State" = '{DispatchJobStates.Pending}' AND candidate."DueWhen" <= now()
               AND (candidate."ClaimExpiresWhen" IS NULL OR candidate."ClaimExpiresWhen" <= now())
               AND candidate."Kind" = ANY (@kinds)
             ORDER BY candidate."DueWhen"
@@ -40,8 +44,65 @@ internal sealed class DispatchJobStore(IStoreProvider storeProvider, OpenIdDbCon
             job."InitialBackoff", job."BackoffFactor", job."MaxBackoff", job."DueWhen", job."CreatedWhen"
         """;
 
+    /// <summary>
+    /// Adds a parameter to a command.
+    /// </summary>
+    /// <param name="command">The command that takes the parameter.</param>
+    /// <param name="name">The name of the parameter, without its prefix.</param>
+    /// <param name="value">The value of the parameter.</param>
+    private static void AddParameter(DbCommand command, string name, object value)
+    {
+        var parameter = command.CreateParameter();
+        parameter.ParameterName = name;
+        parameter.Value = value;
+        command.Parameters.Add(parameter);
+    }
+
+    /// <summary>
+    /// Reads a claimed job from a row that <see cref="ClaimSql"/> returns, by the position of each column it returns.
+    /// </summary>
+    /// <param name="reader">The reader positioned on the row.</param>
+    /// <param name="claimToken">The token of the claim that took the row.</param>
+    /// <returns>The claimed job.</returns>
+    private static ClaimedDispatchJob Map(DbDataReader reader, Guid claimToken)
+    {
+        var options = new DispatchOptions
+        {
+            MaxAttempts = reader.GetInt32(5),
+            InitialBackoff = reader.GetFieldValue<TimeSpan>(6),
+            BackoffFactor = reader.GetDouble(7),
+            MaxBackoff = reader.GetFieldValue<TimeSpan>(8),
+        };
+
+        var tenantId = reader.IsDBNull(2) ? null : reader.GetString(2);
+        var protectedPayload = reader.IsDBNull(3) ? string.Empty : reader.GetString(3);
+        var record = new DispatchJobRecord
+        {
+            Id = reader.GetGuid(0),
+            Kind = reader.GetString(1),
+            TenantId = tenantId,
+            ProtectedPayload = protectedPayload,
+            Options = options,
+            DueWhen = reader.GetFieldValue<DateTimeOffset>(9),
+            CreatedWhen = reader.GetFieldValue<DateTimeOffset>(10),
+        };
+
+        return new ClaimedDispatchJob
+        {
+            Job = record,
+            Attempt = reader.GetInt32(4),
+            ClaimToken = claimToken,
+        };
+    }
+
+    /// <summary>
+    /// Gets the provider of the other stores of the unit of work.
+    /// </summary>
     private IStoreProvider StoreProvider { get; } = storeProvider;
 
+    /// <summary>
+    /// Gets the context whose model holds the <c>DispatchJobs</c> table.
+    /// </summary>
     private OpenIdDbContext DbContext { get; } = dbContext;
 
     /// <inheritdoc />
@@ -103,7 +164,7 @@ internal sealed class DispatchJobStore(IStoreProvider storeProvider, OpenIdDbCon
             AddParameter(command, "kinds", kinds);
             AddParameter(command, "limit", claim.Limit);
 
-            var claimed = new List<ClaimedDispatchJob>();
+            var claimed = new List<ClaimedDispatchJob>(claim.Limit);
             await using var reader = await command.ExecuteReaderAsync(cancellationToken);
             while (await reader.ReadAsync(cancellationToken))
             {
@@ -129,9 +190,9 @@ internal sealed class DispatchJobStore(IStoreProvider storeProvider, OpenIdDbCon
         var rows = await DbContext.Database.ExecuteSqlAsync(
             $"""
             UPDATE "DispatchJobs"
-            SET "State" = 'delivered', "ProtectedPayload" = NULL, "CompletedWhen" = now(),
+            SET "State" = {DispatchJobStates.Delivered}, "ProtectedPayload" = NULL, "CompletedWhen" = now(),
                 "ClaimOwner" = NULL, "ClaimToken" = NULL, "ClaimExpiresWhen" = NULL
-            WHERE "Id" = {jobId} AND "ClaimToken" = {claimToken} AND "State" = 'pending'
+            WHERE "Id" = {jobId} AND "ClaimToken" = {claimToken} AND "State" = {DispatchJobStates.Pending}
             """,
             cancellationToken
         );
@@ -156,7 +217,7 @@ internal sealed class DispatchJobStore(IStoreProvider storeProvider, OpenIdDbCon
             UPDATE "DispatchJobs"
             SET "DueWhen" = now() + {delay}, "LastFailureType" = {failureType}, "LastFailureEventId" = {failureEventId},
                 "ClaimOwner" = NULL, "ClaimToken" = NULL, "ClaimExpiresWhen" = NULL
-            WHERE "Id" = {jobId} AND "ClaimToken" = {claimToken} AND "State" = 'pending'
+            WHERE "Id" = {jobId} AND "ClaimToken" = {claimToken} AND "State" = {DispatchJobStates.Pending}
             """,
             cancellationToken
         );
@@ -178,52 +239,13 @@ internal sealed class DispatchJobStore(IStoreProvider storeProvider, OpenIdDbCon
         var rows = await DbContext.Database.ExecuteSqlAsync(
             $"""
             UPDATE "DispatchJobs"
-            SET "State" = 'parked', "CompletedWhen" = now(),
+            SET "State" = {DispatchJobStates.Parked}, "CompletedWhen" = now(),
                 "LastFailureType" = {failureType}, "LastFailureEventId" = {failureEventId},
                 "ClaimOwner" = NULL, "ClaimToken" = NULL, "ClaimExpiresWhen" = NULL
-            WHERE "Id" = {jobId} AND "ClaimToken" = {claimToken} AND "State" = 'pending'
+            WHERE "Id" = {jobId} AND "ClaimToken" = {claimToken} AND "State" = {DispatchJobStates.Pending}
             """,
             cancellationToken
         );
         return rows == 1;
-    }
-
-    private static void AddParameter(DbCommand command, string name, object value)
-    {
-        var parameter = command.CreateParameter();
-        parameter.ParameterName = name;
-        parameter.Value = value;
-        command.Parameters.Add(parameter);
-    }
-
-    private static ClaimedDispatchJob Map(DbDataReader reader, Guid claimToken)
-    {
-        var options = new DispatchOptions
-        {
-            MaxAttempts = reader.GetInt32(5),
-            InitialBackoff = reader.GetFieldValue<TimeSpan>(6),
-            BackoffFactor = reader.GetDouble(7),
-            MaxBackoff = reader.GetFieldValue<TimeSpan>(8),
-        };
-
-        var tenantId = reader.IsDBNull(2) ? null : reader.GetString(2);
-        var protectedPayload = reader.IsDBNull(3) ? string.Empty : reader.GetString(3);
-        var record = new DispatchJobRecord
-        {
-            Id = reader.GetGuid(0),
-            Kind = reader.GetString(1),
-            TenantId = tenantId,
-            ProtectedPayload = protectedPayload,
-            Options = options,
-            DueWhen = reader.GetFieldValue<DateTimeOffset>(9),
-            CreatedWhen = reader.GetFieldValue<DateTimeOffset>(10),
-        };
-
-        return new ClaimedDispatchJob
-        {
-            Job = record,
-            Attempt = reader.GetInt32(4),
-            ClaimToken = claimToken,
-        };
     }
 }

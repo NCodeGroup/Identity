@@ -49,7 +49,7 @@ internal sealed class DispatchJobEntity
     /// Gets or sets the state of the job, one of the <see cref="DispatchJobStates"/> values.
     /// </summary>
     [Unicode(false)]
-    [MaxLength(16)]
+    [MaxLength(DispatchJobStates.MaxLength)]
     public required string State { get; set; }
 
     /// <summary>

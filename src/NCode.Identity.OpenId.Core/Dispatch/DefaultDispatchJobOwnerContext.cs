@@ -15,6 +15,9 @@ namespace NCode.Identity.OpenId.Dispatch;
 internal sealed class DefaultDispatchJobOwnerContext(IAmbientTenantAccessor ambientTenantAccessor)
     : IDispatchJobOwnerContext
 {
+    /// <summary>
+    /// Gets the accessor of the ambient tenant scope.
+    /// </summary>
     private IAmbientTenantAccessor AmbientTenantAccessor { get; } = ambientTenantAccessor;
 
     /// <inheritdoc />

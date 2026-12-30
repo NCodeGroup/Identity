@@ -22,10 +22,18 @@ internal sealed class DefaultDispatchPayloadProtector(
     ISecretProtectorProvider secretProtectorProvider
 ) : IDispatchPayloadProtector
 {
-    private ISecretProtectorProvider SecretProtectorProvider { get; } = secretProtectorProvider;
-
+    /// <summary>
+    /// Gets the owner whose master key protects a job's payload: the job's tenant, or the platform for a platform job.
+    /// </summary>
+    /// <param name="tenantId">The identifier of the job's tenant, or <see langword="null"/> for a platform job.</param>
+    /// <returns>The owner of the job's payload.</returns>
     private static SecretOwner GetOwner(string? tenantId) =>
         tenantId is null ? SecretOwner.Platform : SecretOwner.ForTenant(tenantId);
+
+    /// <summary>
+    /// Gets the provider of the protector of an owner.
+    /// </summary>
+    private ISecretProtectorProvider SecretProtectorProvider { get; } = secretProtectorProvider;
 
     /// <inheritdoc />
     public async ValueTask<string> ProtectAsync(

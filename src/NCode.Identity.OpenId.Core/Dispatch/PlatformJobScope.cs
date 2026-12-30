@@ -14,6 +14,9 @@ internal sealed class PlatformJobScope : IDisposable
     /// </summary>
     public static PlatformJobScope Instance { get; } = new();
 
+    /// <summary>
+    /// Initializes the shared <see cref="PlatformJobScope"/>, the only instance.
+    /// </summary>
     private PlatformJobScope() { }
 
     /// <inheritdoc />

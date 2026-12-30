@@ -10,6 +10,11 @@ namespace NCode.Identity.OpenId.Persistence.EntityFramework.Dispatch;
 internal static class DispatchJobStates
 {
     /// <summary>
+    /// The length of the longest value of the state column.
+    /// </summary>
+    public const int MaxLength = 16;
+
+    /// <summary>
     /// The job awaits delivery.
     /// </summary>
     public const string Pending = "pending";

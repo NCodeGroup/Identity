@@ -85,7 +85,8 @@ internal sealed class IdentityServerBuilder : IIdentityServerBuilder
 
         // The outbox dispatcher writes each job in the unit of work of its change and every replica drains it
         // (ADR-1558); a composition without a store removes IJobDispatcher and calls
-        // GetBuilder<DispatchLibrary>().AddInProcessJobDispatcher().
+        // GetBuilder<DispatchLibrary>().AddInProcessJobDispatcher() and sets Dispatch:Drain:Enabled to false, so the
+        // drainer never reads the store it lacks.
         serviceCollection.AddDispatchServices().AddOutboxJobDispatcher();
 
         // Mail is queued through the job dispatcher; the host registers the transport that delivers it (ADR-1532).

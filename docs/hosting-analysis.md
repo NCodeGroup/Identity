@@ -18,6 +18,71 @@ stateless services, redundancy by default, proven recoverability, and secure by 
 holds the topology the records decide, the sizing, capacity and prices behind it, and the analysis that informs the
 decisions still open.
 
+## Summary
+
+**Production starts on Akamai in Washington, DC, and moves to AWS cell by cell as customers need more than one
+datacenter.**
+
+| Question | Answer | Details |
+|---|---|---|
+| Where does production run? | Akamai LKE, with managed PostgreSQL: **$95** a month for the free developer plan, **$155** once paid plans need the HA control plane | [§1](#1-topology) |
+| What does the whole platform cost at the start? | About **$98–99** a month; the lab runs in OCI's free allowance | [Stages](#stages) |
+| How much can it serve? | An estimated 50,000–150,000 monthly active users; memory on the 2 GB nodes runs out first | [§3](#capacity-of-the-launch-cluster) |
+| What is its largest risk? | It runs in one datacenter, so its SLA can't credibly pass ~99.9% | [§4](#4-what-ha-means-and-what-it-costs) |
+| Where does a cell go that must survive losing a datacenter? | AWS EKS across three zones in **`us-east-2`** (Ohio): ~$225–250 a month, or **~$195–225** committed for a year | [§11](#11-growth-path-aws) |
+| Why Ohio? | AWS's post-event summaries name no failure there and 11 in `us-east-1`, at the same rates | [Which AWS region](#which-aws-region) |
+| Is another vendor better? | Google Cloud costs about $40 a month less than AWS for three zones, but adds a second vendor to every cell; Hetzner is not recommended | [Other vendors](#other-vendors-compared-with-latency-set-aside) |
+| Should the platform run its own PostgreSQL? | No. Only OCI makes it significantly cheaper, and one cell's saving doesn't pay for the work | [Where it would pay](#where-running-postgresql-would-pay) |
+| When are savings plans bought? | After two months of steady usage on AWS, for one year; they cut an entry-size bill by about 11%, and the starter database needs a Reserved Instance | [Savings Plans](#savings-plans-and-reservations) |
+| What does a customer who needs guaranteed capacity get? | A dedicated cell, from ~$150–250 a month of infrastructure | [§12](#12-shared-and-dedicated-cells) |
+
+## Contents
+
+- [1. Topology](#1-topology)
+    - [The production region](#the-production-region)
+    - [Environment model](#environment-model)
+    - [Stages](#stages)
+    - [Shared services](#shared-services)
+- [2. Reference architecture](#2-reference-architecture)
+    - [Domains and DNS](#domains-and-dns)
+    - [Cells and the global directory](#cells-and-the-global-directory)
+- [3. Compute sizing](#3-compute-sizing)
+    - [Capacity of the launch cluster](#capacity-of-the-launch-cluster)
+- [4. What HA means and what it costs](#4-what-ha-means-and-what-it-costs)
+- [5. Vendor prices](#5-vendor-prices)
+    - [Kubernetes compute, load balancer, bandwidth](#kubernetes-compute-load-balancer-bandwidth)
+    - [PostgreSQL](#postgresql)
+    - [Valkey](#valkey)
+    - [Better Stack, evaluated and not chosen](#better-stack-evaluated-and-not-chosen)
+    - [Other vendors compared, with latency set aside](#other-vendors-compared-with-latency-set-aside)
+- [6. Traefik, mTLS, and tenant PKI](#6-traefik-mtls-and-tenant-pki)
+    - [What the server does with the forwarded certificate](#what-the-server-does-with-the-forwarded-certificate)
+    - [Tenant trust stays in the server](#tenant-trust-stays-in-the-server)
+    - [TLS pass-through alternative](#tls-pass-through-alternative)
+- [7. Root key and remote keys (KMS)](#7-root-key-and-remote-keys-kms)
+- [8. Dev/test and conformance on Azure (Visual Studio credit)](#8-devtest-and-conformance-on-azure-visual-studio-credit)
+- [9. IaC and delivery](#9-iac-and-delivery)
+- [10. Pre-launch considerations](#10-pre-launch-considerations)
+- [11. Growth path: AWS](#11-growth-path-aws)
+    - [What AWS adds](#what-aws-adds)
+    - [Which AWS region](#which-aws-region)
+    - [What it costs](#what-it-costs)
+    - [Spot capacity](#spot-capacity)
+    - [Savings Plans and reservations](#savings-plans-and-reservations)
+    - [Serverless and container services](#serverless-and-container-services)
+    - [AWS starting points compared](#aws-starting-points-compared)
+    - [When and how to move](#when-and-how-to-move)
+- [12. Shared and dedicated cells](#12-shared-and-dedicated-cells)
+    - [The cell and its placement](#the-cell-and-its-placement)
+    - [Why a shared cell can't guarantee capacity](#why-a-shared-cell-cant-guarantee-capacity)
+    - [Kinds of cells and where they run](#kinds-of-cells-and-where-they-run)
+    - [Which cluster each cell uses](#which-cluster-each-cell-uses)
+    - [The cluster that hosts paid cells](#the-cluster-that-hosts-paid-cells)
+    - [What a dedicated cell on a shared cluster isolates and shares](#what-a-dedicated-cell-on-a-shared-cluster-isolates-and-shares)
+    - [Isolation by kind of cell](#isolation-by-kind-of-cell)
+    - [Gaps for dedicated cells](#gaps-for-dedicated-cells)
+- [13. Open decisions](#13-open-decisions)
+
 ## 1. Topology
 
 Decided in

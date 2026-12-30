@@ -12,9 +12,11 @@ using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Options;
 using NCode.Buffers;
 using NCode.Identity.AspNetCore;
+using NCode.Identity.OpenId.GlobalDirectory.Server.RateLimiting;
 using NCode.Identity.OpenId.GlobalDirectory.Server.Stores;
 using NCode.Identity.OpenId.GlobalDirectory.Server.Tokens;
 using NCode.Identity.OpenId.Tenants;
+using NCode.Identity.RateLimiting;
 using NCode.Identity.Secrets.Persistence;
 
 namespace NCode.Identity.OpenId.GlobalDirectory.Server;
@@ -2058,21 +2060,26 @@ public static class DirectoryEndpoints
     extension(IEndpointRouteBuilder endpoints)
     {
         /// <summary>
-        /// Maps the global directory API under <c>/directory/v1/</c>. The routes resolve
-        /// <see cref="ITenantDirectory"/>, <see cref="ITeamDirectory"/>, <see cref="IPlatformDirectory"/> and
-        /// <see cref="ICellDirectory"/> from the request services.
+        /// Maps the global directory API under <c>/directory/v1/</c>. Every route, the token route included, is limited
+        /// by the <c>directory</c> rate-limit surface, whose rate-limit gate judges the request's address before the
+        /// token route reads its client assertion and before the authentication gate validates a bearer token. The
+        /// routes resolve <see cref="ITenantDirectory"/>, <see cref="ITeamDirectory"/>,
+        /// <see cref="IPlatformDirectory"/> and <see cref="ICellDirectory"/> from the request services.
         /// </summary>
         /// <returns>The <see cref="RouteGroupBuilder"/> of the directory API.</returns>
         public RouteGroupBuilder MapDirectory()
         {
             ArgumentNullException.ThrowIfNull(endpoints);
 
-            // The directory API opts out of rate limiting until its rate-limit surface is registered (issue #1274).
+            // Every route counts in the directory surface's limits and declares their refusal, a 429 problem document:
+            // the rate-limit gate runs after the anchor gate, so a starting directory answers 503 without a count, and
+            // before the token route and the authentication gate spend any work on the request (ADR-1246).
             var root = endpoints
                 .MapGroup(RoutePrefix)
                 .AddEndpointGate<RouteGroupBuilder, DirectoryAnchorGate>()
+                .WithRateLimiting(DirectoryRateLimits.Surface)
                 .WithConfidentialBodies()
-                .WithoutRateLimiting();
+                .ProducesProblem(StatusCodes.Status429TooManyRequests);
 
             // The token endpoint is outside the authentication gate: its client assertion is its authentication.
             var tokenRequestSizeLimit = new RequestSizeLimitAttribute(

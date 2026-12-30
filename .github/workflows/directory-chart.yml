@@ -154,6 +154,39 @@ jobs:
           refuse --set tokenLifetime=00:60:00
           refuse --set tokenLifetime=00:00:60
           refuse --set tokenLifetime=00:75:00
+          # The rate limits name the directory's own limits, each from 1 to the most an int binds (ADR-1246).
+          refuse --set rateLimiting.limits.directory_adress=12000
+          refuse --set rateLimiting.limits.directory_address=0
+          refuse --set rateLimiting.limits.directory_client=0
+          refuse --set rateLimiting.limits.directory_address=2147483648
+          refuse --set rateLimiting.limits.directory_client=2147483648
+          directory=$(helm template release "$CHART" --values "$base" \
+            --set rateLimiting.limits.directory_address=12000 --show-only templates/deployment.yaml)
+          if ! grep -A1 'name: "RateLimiting__Limits__directory_address"' <<< "$directory" | grep -q 'value: "12000"'; then
+            echo "::error::The directory must render rateLimiting.limits as RateLimiting__Limits__<name>."
+            exit 1
+          fi
+          # A values file reads every number as a float, so a limit of a million or more renders as an integer, never as
+          # 1e+06, which the directory's strict binding refuses.
+          limits="$RUNNER_TEMP/directory-limits-values.yaml"
+          printf 'rateLimiting:\n  limits:\n    directory_client: 1000000\n' > "$limits"
+          directory=$(helm template release "$CHART" --values "$base" --values "$limits" \
+            --show-only templates/deployment.yaml)
+          if ! grep -A1 'name: "RateLimiting__Limits__directory_client"' <<< "$directory" | grep -q 'value: "1000000"'; then
+            echo "::error::The directory must render a limit from a values file as an integer."
+            exit 1
+          fi
+          # Each end of the range renders, so the schema admits every limit an int binds.
+          for name in directory_address directory_client; do
+            for value in 1 2147483647; do
+              directory=$(helm template release "$CHART" --values "$base" \
+                --set "rateLimiting.limits.$name=$value" --show-only templates/deployment.yaml)
+              if ! grep -A1 "name: \"RateLimiting__Limits__$name\"" <<< "$directory" | grep -q "value: \"$value\""; then
+                echo "::error::The directory must render rateLimiting.limits.$name=$value."
+                exit 1
+              fi
+            done
+          done
           # A remote key's id never collides with the key ring's PEM key.
           refuse --set "$key.provider=aws-kms" --set "$key.keyId=arn:aws:kms:us-west-2:111122223333:key/abcd" \
             --set "$key.algorithm=ES256" --set "$key.secretType=ecc" --set "$key.keySizeBits=256" \

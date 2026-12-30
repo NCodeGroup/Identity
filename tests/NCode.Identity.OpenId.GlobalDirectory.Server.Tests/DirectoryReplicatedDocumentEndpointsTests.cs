@@ -12,6 +12,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Moq;
+using NCode.Identity.RateLimiting;
 using NCode.Identity.Secrets.Persistence;
 using Xunit;
 
@@ -56,7 +57,10 @@ public class DirectoryReplicatedDocumentEndpointsTests : IAsyncLifetime
             IPublicJwksReader,
             DirectoryServerTestOptions.AcceptingPublicJwksReader
         >();
-        libraries.AddOpenIdDirectoryServer(builder.Configuration);
+        libraries.AddOpenIdDirectoryServer(
+            builder.Configuration,
+            builder.Services.AddRateLimitingServices()
+        );
 
         var app = builder.Build();
         app.MapDirectory();

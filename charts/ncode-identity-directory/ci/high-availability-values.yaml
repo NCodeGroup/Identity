@@ -28,3 +28,6 @@ migrations:
     existingSecret: directory-database-owner
 backendTls:
   existingSecret: directory-tls
+rateLimiting:
+  limits:
+    directory_address: 12000

@@ -12,6 +12,7 @@ using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using NCode.Identity.RateLimiting;
 using NCode.Identity.Secrets.Persistence;
 using NCode.Secrets.Keys;
 using Xunit;
@@ -49,7 +50,10 @@ public class DirectoryCellRegistryEndpointsTests : IAsyncLifetime
         );
         var libraries = DirectoryServerTestOptions.AddDirectoryTokenServices(builder.Services);
         builder.Services.AddSingleton<IPublicJwksReader, RefusingEmptyJwksReader>();
-        libraries.AddOpenIdDirectoryServer(builder.Configuration);
+        libraries.AddOpenIdDirectoryServer(
+            builder.Configuration,
+            builder.Services.AddRateLimitingServices()
+        );
 
         var app = builder.Build();
         app.MapDirectory();

@@ -451,8 +451,9 @@ The identity host binds it. It configures how tenant usage is recorded into the 
 
 ## RateLimiting
 
-`RateLimitingOptions`, in the `NCode.Identity.RateLimiting` package, binds the section. The identity host binds it. It
-configures the host scope, which counts the requests of every surface that serves no tenant.
+`RateLimitingOptions`, in the `NCode.Identity.RateLimiting` package, binds the section. The identity host, the global
+directory host and the management console host bind it. It configures the host scope, which counts the requests of every
+surface that serves no tenant.
 
 - `Limits:<name>` (integer, the descriptor's default limit; at least 1): the most requests the rate-limit descriptor
   `<name>` admits in one window, such as `Limits:api_address`. Each name is a registered descriptor, and a name that no

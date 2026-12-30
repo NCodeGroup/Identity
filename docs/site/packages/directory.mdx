@@ -31,10 +31,13 @@ When the `Directory:Url` setting is set, it registers the remote directories and
 validated when the host starts; otherwise it registers nothing, so a cell that runs on its own keeps the local adapters
 that `NCode.Identity.OpenId.Core` registers.
 
-The directory service references `NCode.Identity.OpenId.GlobalDirectory.Server` and calls
-`builder.AddOpenIdDirectoryServer(configuration)`, which registers the store as the tenant, team, cell, platform and
-replicated-document directories, runs a hosted service that deletes the expired tenant move offers every hour, and binds
-`DirectoryServerOptions` strictly from the `DirectoryServer` section. `endpoints.MapDirectory()` maps the API.
+The directory service references `NCode.Identity.OpenId.GlobalDirectory.Server` and `NCode.Identity.RateLimiting`, and
+calls `builder.AddOpenIdDirectoryServer(configuration, rateLimiting)` with the builder
+`AddRateLimitingServices(configuration)` returns, which registers the store as the tenant, team, cell, platform and
+replicated-document directories, runs a hosted service that deletes the expired tenant move offers every hour, registers
+the `directory` rate-limit surface, and binds `DirectoryServerOptions` strictly from the `DirectoryServer` section.
+`endpoints.MapDirectory()` maps the API, every route of which `directory_address` limits by remote address and
+`directory_client` by authenticated cell, set in `RateLimiting:Limits`.
 
 `NCode.Identity.OpenId.GlobalDirectory.Abstractions` holds contracts only and registers nothing; a host references it
 for the directory ports its own code uses.

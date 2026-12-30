@@ -534,6 +534,10 @@ migration Job sets its own environment and never receives that connection.
   value: {{ $controlPlane.issuer | quote }}
 - name: DirectoryServer__ControlPlane__ClientJwks
   value: {{ $controlPlane.clientJwks | quote }}
+{{- range $name, $limit := .Values.rateLimiting.limits }}
+- name: {{ printf "RateLimiting__Limits__%s" $name | quote }}
+  value: {{ $limit | int64 | quote }}
+{{- end }}
 {{- if .Values.keys.pemSecret }}
 - name: {{ printf "KeyRings__%s__PemFiles__0" .Values.keyRing }}
   value: {{ printf "/etc/ncode-identity/key-ring/%s.pem" .Values.keyRing | quote }}

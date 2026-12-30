@@ -49,6 +49,13 @@ keys:
 # between 00:01:00 and 01:00:00.
 tokenLifetime: "00:05:00"
 
+# The directory's rate limits, each the most requests one minute admits, from 1 to 2147483647, rendered as
+# RateLimiting__Limits__<name>: directory_address counts the requests from one client address, the token route's
+# included (6000 when unset), and directory_client the requests of one authenticated cell (3000 when unset). A request
+# over a limit is answered 429 with Retry-After (ADR-1246).
+rateLimiting:
+  limits: {}
+
 # The platform's control-plane cell, the only cell that writes the platform and the teams (DirectoryServer:ControlPlane).
 # Every value is required.
 controlPlane:

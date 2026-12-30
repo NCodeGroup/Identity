@@ -11,6 +11,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using NCode.Coordination;
 using NCode.Identity.AspNetCore;
+using NCode.Identity.RateLimiting;
 using Xunit;
 
 namespace NCode.Identity.OpenId.GlobalDirectory.Host.Tests;
@@ -127,19 +128,78 @@ public sealed class DirectoryHostTests
     #region Endpoints Tests
 
     [Fact]
-    public async Task Endpoints_InTheHost_AreEachOptedOutOfRateLimiting()
+    public async Task Endpoints_InTheHost_LimitEveryDirectoryRouteByTheDirectorySurface()
     {
-        // The directory host registers no rate-limit surface, so an endpoint that names one would fail its first
-        // request, and one that names neither a surface nor the opt-out would go unlimited: each endpoint opts out.
         await using var factory = new DirectoryHostFactory();
 
-        var unlimited = factory
+        var routes = factory
             .Services.GetRequiredService<EndpointDataSource>()
-            .Endpoints.Where(endpoint => endpoint.RateLimiting is not { Surface: null })
+            .Endpoints.OfType<RouteEndpoint>()
+            .Where(endpoint =>
+                endpoint.RoutePattern.RawText?.StartsWith("directory/v1/", StringComparison.Ordinal)
+                == true
+            )
+            .ToList();
+
+        Assert.NotEmpty(routes);
+        Assert.All(routes, endpoint => Assert.Equal("directory", endpoint.RateLimiting?.Surface));
+    }
+
+    [Fact]
+    public async Task Endpoints_InTheHost_OptOutOnlyTheHealthProbes()
+    {
+        await using var factory = new DirectoryHostFactory();
+
+        var optedOut = factory
+            .Services.GetRequiredService<EndpointDataSource>()
+            .Endpoints.OfType<RouteEndpoint>()
+            .Where(endpoint => endpoint.RateLimiting is not { Surface: not null })
+            .Select(endpoint => endpoint.RoutePattern.RawText)
+            .Order(StringComparer.Ordinal)
+            .ToList();
+
+        Assert.Equal(["/health/live", "/health/ready"], optedOut);
+    }
+
+    [Fact]
+    public async Task Endpoints_InTheHost_NameOnlyARegisteredSurface()
+    {
+        await using var factory = new DirectoryHostFactory();
+        var surfaces = factory
+            .Services.GetServices<IRateLimitSurface>()
+            .Select(surface => surface.Name)
+            .ToHashSet(StringComparer.Ordinal);
+
+        var unregistered = factory
+            .Services.GetRequiredService<EndpointDataSource>()
+            .Endpoints.Where(endpoint =>
+                endpoint.RateLimiting?.Surface is { } surface && !surfaces.Contains(surface)
+            )
             .Select(endpoint => endpoint.DisplayName ?? "(unnamed)")
             .ToList();
 
-        Assert.Empty(unlimited);
+        Assert.Empty(unregistered);
+    }
+
+    #endregion
+
+    #region Rate Limit Options Tests
+
+    [Fact]
+    public async Task StartAsync_WhenALimitNamesNoDirectoryLimit_RefusesToStart()
+    {
+        await using var host = new DirectoryHostFactory();
+        await using var factory = host.WithWebHostBuilder(builder =>
+            builder.UseSetting("RateLimiting:Limits:directory_adress", "100")
+        );
+
+        var exception = Assert.Throws<OptionsValidationException>(() => factory.Services);
+
+        Assert.Equal(
+            "'RateLimiting:Limits:directory_adress' names no registered rate limit; the registered rate limits are "
+                + "directory_address, directory_client.",
+            exception.Message
+        );
     }
 
     #endregion

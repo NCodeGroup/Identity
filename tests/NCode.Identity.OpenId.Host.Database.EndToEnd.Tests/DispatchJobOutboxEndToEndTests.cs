@@ -355,7 +355,9 @@ public sealed class DispatchJobOutboxEndToEndTests(PostgresFixture fixture)
 
         var listed = await ListParkedAsync(store, jobIds, 1, CancellationToken.None);
 
-        Assert.Equal([jobIds[0], jobIds[2]], listed.Select(x => x.Id).Order());
+        // Identifiers minted in the same millisecond sort in no fixed order, so both sides are sorted.
+        Guid[] parkedIds = [jobIds[0], jobIds[2]];
+        Assert.Equal(parkedIds.Order(), listed.Select(x => x.Id).Order());
         Assert.All(
             listed,
             job =>

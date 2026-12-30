@@ -15,7 +15,7 @@ namespace NCode.Identity.Secrets.Persistence.Protection;
 /// revoked reference fails to wrap and to unwrap. It counts its calls and records the access of its last wrap and
 /// unwrap.
 /// </summary>
-public sealed class FakeReferencedKeyWrapper(string name = "fake-kms") : IReferencedKeyWrapper
+internal sealed class FakeReferencedKeyWrapper(string name = "fake-kms") : IReferencedKeyWrapper
 {
     private ConcurrentDictionary<string, byte[]> Keys { get; } = new(StringComparer.Ordinal);
 

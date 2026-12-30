@@ -228,11 +228,13 @@ public class ManagementConsoleHostTests
             );
         });
 
-        var catalog = derived.Services.GetRequiredService<IRemoteKeyProviderCatalog>();
+        var catalog = derived.Services.GetRequiredService<IRemoteKeyServiceCatalog>();
 
-        Assert.True(catalog.TryGetProvider(RemoteKeyProviderNames.AwsKms, out _));
-        Assert.True(catalog.TryGetProvider(RemoteKeyProviderNames.AzureKeyVault, out _));
-        Assert.True(catalog.TryGetProvider(RemoteKeyProviderNames.GoogleCloudKms, out _));
+        Assert.True(catalog.TryGet<IRemoteKeyManager>(RemoteKeyProviderNames.AwsKms, out _));
+        Assert.True(catalog.TryGet<IRemoteKeyManager>(RemoteKeyProviderNames.AzureKeyVault, out _));
+        Assert.True(
+            catalog.TryGet<IRemoteKeyManager>(RemoteKeyProviderNames.GoogleCloudKms, out _)
+        );
     }
 
     [Fact]
@@ -241,10 +243,10 @@ public class ManagementConsoleHostTests
         await using var factory = new ManagementConsoleApplicationFactory();
         await using var derived = factory.WithWebHostBuilder(UseThePlatformsKeyRingStore);
 
-        var catalog = derived.Services.GetRequiredService<IRemoteKeyProviderCatalog>();
+        var catalog = derived.Services.GetRequiredService<IRemoteKeyServiceCatalog>();
 
-        Assert.True(catalog.TryGetProvider(RemoteKeyProviderNames.KeyRing, out _));
-        Assert.False(catalog.TryGetProvider(RemoteKeyProviderNames.AwsKms, out _));
+        Assert.True(catalog.TryGet<IRemotePublicKeyReader>(RemoteKeyProviderNames.KeyRing, out _));
+        Assert.False(catalog.TryGet<IRemoteKeyManager>(RemoteKeyProviderNames.AwsKms, out _));
     }
 
     [Fact]
@@ -252,12 +254,16 @@ public class ManagementConsoleHostTests
     {
         await using var factory = new ManagementConsoleApplicationFactory();
 
-        var catalog = factory.Services.GetRequiredService<IRemoteKeyProviderCatalog>();
+        var catalog = factory.Services.GetRequiredService<IRemoteKeyServiceCatalog>();
 
-        Assert.False(catalog.TryGetProvider(RemoteKeyProviderNames.AwsKms, out _));
-        Assert.False(catalog.TryGetProvider(RemoteKeyProviderNames.AzureKeyVault, out _));
-        Assert.False(catalog.TryGetProvider(RemoteKeyProviderNames.GoogleCloudKms, out _));
-        Assert.False(catalog.TryGetProvider(RemoteKeyProviderNames.KeyRing, out _));
+        Assert.False(catalog.TryGet<IRemoteKeyManager>(RemoteKeyProviderNames.AwsKms, out _));
+        Assert.False(
+            catalog.TryGet<IRemoteKeyManager>(RemoteKeyProviderNames.AzureKeyVault, out _)
+        );
+        Assert.False(
+            catalog.TryGet<IRemoteKeyManager>(RemoteKeyProviderNames.GoogleCloudKms, out _)
+        );
+        Assert.False(catalog.TryGet<IRemotePublicKeyReader>(RemoteKeyProviderNames.KeyRing, out _));
     }
 
     #endregion

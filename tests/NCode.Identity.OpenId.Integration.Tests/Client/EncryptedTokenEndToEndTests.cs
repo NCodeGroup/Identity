@@ -130,7 +130,7 @@ public class EncryptedTokenEndToEndTests
         serviceCollection
             .AddHttpClient(OpenIdClientDefaults.HttpClientName)
             .ConfigurePrimaryHttpMessageHandler(() => factory.Server.CreateHandler());
-        serviceCollection.AddSingleton<IRemoteKeyProvider>(kms);
+        serviceCollection.AddSingleton<IRemoteKeyService>(kms);
         serviceCollection.AddSingleton<IRemoteKeyDescriptorSource>(kms);
         serviceCollection.AddKeyedSingleton<ISecretKeyCollectionProvider>(
             KeyRing,

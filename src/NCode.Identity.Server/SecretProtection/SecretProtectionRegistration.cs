@@ -35,6 +35,7 @@ internal static class SecretProtectionRegistration
         FrozenSet.Create(
             StringComparer.OrdinalIgnoreCase,
             nameof(SecretProtectionOptions.RootKeyProvider),
+            nameof(SecretProtectionOptions.RootKeyId),
             nameof(SecretProtectionOptions.Recovery),
             nameof(SecretProtectionOptions.MasterKeys),
             nameof(SecretProtectionOptions.OwnerRootKeys),
@@ -60,8 +61,8 @@ internal static class SecretProtectionRegistration
     /// <param name="configuration">The <see cref="IConfiguration"/> that holds the
     /// <see cref="SecretProtectionOptions.DefaultSectionName"/> section.</param>
     /// <exception cref="InvalidOperationException">The section has a direct child other than the root key provider, the
-    /// recovery options, the master key options, the owner root key options, the remote key options, the root key
-    /// provider options and the remote key provider options.</exception>
+    /// root key identifier, the recovery options, the master key options, the owner root key options, the remote key
+    /// options, the root key provider options and the remote key provider options.</exception>
     public static void AddSecretProtection(
         IIdentityServerBuilder builder,
         IConfiguration configuration
@@ -93,6 +94,7 @@ internal static class SecretProtectionRegistration
             .Configure(options =>
             {
                 options.RootKeyProvider = section[nameof(SecretProtectionOptions.RootKeyProvider)];
+                options.RootKeyId = section[nameof(SecretProtectionOptions.RootKeyId)];
                 recoverySection.BindStrictly(options.Recovery);
                 masterKeysSection.BindStrictly(options.MasterKeys);
                 ownerRootKeysSection.BindStrictly(options.OwnerRootKeys);

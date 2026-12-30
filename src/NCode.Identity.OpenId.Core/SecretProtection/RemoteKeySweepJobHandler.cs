@@ -29,7 +29,7 @@ namespace NCode.Identity.OpenId.SecretProtection;
 /// </summary>
 // See ADR-1478.
 internal sealed class RemoteKeySweepJobHandler(
-    IRemoteKeyProviderCatalog remoteKeyProviderCatalog,
+    IRemoteKeyServiceCatalog remoteKeyServiceCatalog,
     IRemoteKeyDescriptorCatalog remoteKeyDescriptorCatalog,
     IStoreManagerFactory storeManagerFactory,
     IAmbientTenantAccessor ambientTenantAccessor,
@@ -43,7 +43,7 @@ internal sealed class RemoteKeySweepJobHandler(
 {
     private const int PageSize = 100;
 
-    private IRemoteKeyProviderCatalog RemoteKeyProviderCatalog { get; } = remoteKeyProviderCatalog;
+    private IRemoteKeyServiceCatalog RemoteKeyServiceCatalog { get; } = remoteKeyServiceCatalog;
     private IRemoteKeyDescriptorCatalog RemoteKeyDescriptorCatalog { get; } =
         remoteKeyDescriptorCatalog;
     private IStoreManagerFactory StoreManagerFactory { get; } = storeManagerFactory;
@@ -70,7 +70,7 @@ internal sealed class RemoteKeySweepJobHandler(
         var deployment = RemoteKeys.Deployment;
         if (
             string.IsNullOrEmpty(deployment)
-            || !RemoteKeyProviderCatalog.TryGetProvider(job.Provider, out var provider)
+            || !RemoteKeyServiceCatalog.TryGet<IRemoteKeyManager>(job.Provider, out var provider)
             || !RemoteKeyDescriptorCatalog.CreatesKeys(job.Provider)
         )
         {

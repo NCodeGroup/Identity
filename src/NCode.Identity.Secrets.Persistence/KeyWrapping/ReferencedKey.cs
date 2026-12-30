@@ -1,8 +1,6 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: Apache-2.0
 
-using JetBrains.Annotations;
-
 namespace NCode.Identity.Secrets.KeyWrapping;
 
 /// <summary>
@@ -13,5 +11,4 @@ namespace NCode.Identity.Secrets.KeyWrapping;
 /// <param name="Access">The identity that reaches the key, or <see langword="null"/> to reach it with the identity of
 /// the deployment.</param>
 // See ADR-1414.
-[PublicAPI]
-public sealed record ReferencedKey(string KeyReference, KeyAccess? Access);
+internal sealed record ReferencedKey(string KeyReference, KeyAccess? Access);

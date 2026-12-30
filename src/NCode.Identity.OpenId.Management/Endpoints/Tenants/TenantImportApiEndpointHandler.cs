@@ -61,7 +61,7 @@ internal class TenantImportApiEndpointHandler(
     IEnumerable<ITenantTransferContributor> tenantTransferContributors,
     IMasterKeyTransfer masterKeyTransfer,
     IJoseSerializer joseSerializer,
-    IRemoteKeyProviderCatalog remoteKeyProviderCatalog,
+    IRemoteKeyServiceCatalog remoteKeyServiceCatalog,
     ITenantDirectory tenantDirectory,
     IManagementAuditRecorder managementAuditRecorder,
     IOptions<CellOptions> cellOptions,
@@ -76,7 +76,7 @@ internal class TenantImportApiEndpointHandler(
     [.. tenantTransferContributors.OrderBy(contributor => contributor.Order)];
     private IMasterKeyTransfer MasterKeyTransfer { get; } = masterKeyTransfer;
     private IJoseSerializer JoseSerializer { get; } = joseSerializer;
-    private IRemoteKeyProviderCatalog RemoteKeyProviderCatalog { get; } = remoteKeyProviderCatalog;
+    private IRemoteKeyServiceCatalog RemoteKeyServiceCatalog { get; } = remoteKeyServiceCatalog;
     private ITenantDirectory TenantDirectory { get; } = tenantDirectory;
     private IManagementAuditRecorder ManagementAuditRecorder { get; } = managementAuditRecorder;
     private CellOptions CellOptions { get; } = cellOptions.Value;
@@ -325,7 +325,7 @@ internal class TenantImportApiEndpointHandler(
 
         // Each contributor and the master key transfer commit on their own, so a failure before the move removes what
         // was written and puts the remote keys back under the source cell's tag before the answer.
-        var retagged = new List<(IRemoteKeyProvider Provider, string KeyId)>();
+        var retagged = new List<(IRemoteKeyManager Provider, string KeyId)>();
         IResult? failure;
         try
         {
@@ -450,7 +450,7 @@ internal class TenantImportApiEndpointHandler(
         SecretKey privateKey,
         List<ITenantTransferContributor> contributors,
         Dictionary<string, JsonElement> sections,
-        List<(IRemoteKeyProvider Provider, string KeyId)> retagged,
+        List<(IRemoteKeyManager Provider, string KeyId)> retagged,
         CancellationToken cancellationToken
     )
     {
@@ -483,10 +483,15 @@ internal class TenantImportApiEndpointHandler(
         // Every provider is found before any key is retagged, so a key that this cell cannot retag refuses the import
         // while no key has changed, and so does a key outside the location this cell's provider uses, which this cell's
         // sweep would never list.
-        var providers = new List<(IRemoteKeyProvider Provider, string KeyId)>(remoteKeys.Count);
+        var providers = new List<(IRemoteKeyManager Provider, string KeyId)>(remoteKeys.Count);
         foreach (var remoteKey in remoteKeys)
         {
-            if (!RemoteKeyProviderCatalog.TryGetProvider(remoteKey.Provider, out var provider))
+            if (
+                !RemoteKeyServiceCatalog.TryGet<IRemoteKeyManager>(
+                    remoteKey.Provider,
+                    out var provider
+                )
+            )
             {
                 return Unprocessable(
                     $"The tenant's secrets reference a remote key of provider '{remoteKey.Provider}', which this cell does not register."
@@ -553,7 +558,7 @@ internal class TenantImportApiEndpointHandler(
         string tenantId,
         string sourceCell,
         List<ITenantTransferContributor> contributors,
-        List<(IRemoteKeyProvider Provider, string KeyId)> retagged,
+        List<(IRemoteKeyManager Provider, string KeyId)> retagged,
         CancellationToken cancellationToken
     )
     {
@@ -649,7 +654,7 @@ internal class TenantImportApiEndpointHandler(
         string tenantId,
         string sourceCell,
         List<ITenantTransferContributor> contributors,
-        List<(IRemoteKeyProvider Provider, string KeyId)> retagged,
+        List<(IRemoteKeyManager Provider, string KeyId)> retagged,
         CancellationToken cancellationToken
     )
     {

@@ -13,7 +13,8 @@ namespace NCode.Identity.Secrets.Persistence.Protection;
 /// Decorates a referenced key wrapper, records the access of every unwrap and refuses every wrap and unwrap under an
 /// access identity that it is told to refuse. A refused call throws <see cref="CryptographicException"/>.
 /// </summary>
-public sealed class IdentityRecordingKeyWrapper(IReferencedKeyWrapper inner) : IReferencedKeyWrapper
+internal sealed class IdentityRecordingKeyWrapper(IReferencedKeyWrapper inner)
+    : IReferencedKeyWrapper
 {
     private ConcurrentQueue<KeyAccess> UnwrapAccessQueue { get; } = new();
 

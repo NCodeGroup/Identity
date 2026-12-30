@@ -3,6 +3,7 @@
 
 using System.Buffers;
 using System.Collections.Concurrent;
+using System.Diagnostics.CodeAnalysis;
 using System.Runtime.CompilerServices;
 using System.Security.Cryptography;
 using NCode.Secrets;
@@ -19,7 +20,12 @@ namespace NCode.Identity.OpenId.Integration.Tests.Infrastructure;
 /// service used or destroyed a key.
 /// </summary>
 public sealed class TestRemoteKeyProvider
-    : IRemoteKeyProvider,
+    : IRemoteKeyManager,
+        IRemotePublicKeyReader,
+        IRemoteKeySigner,
+        IRemoteKeyDecryptor,
+        IRemoteKeyDecapsulator,
+        IRemoteKeyAgreement,
         IRemoteKeyDescriptorSource,
         IDisposable
 {
@@ -421,6 +427,27 @@ public sealed class TestRemoteKeyProvider
     /// <inheritdoc />
     // Every key the provider holds lies in its one location.
     public bool IsInLocation(string keyId) => Keys.ContainsKey(keyId);
+
+    /// <inheritdoc />
+    public bool TryValidateKeyId(string keyId, [NotNullWhen(false)] out string? failure)
+    {
+        failure = null;
+        return true;
+    }
+
+    /// <inheritdoc />
+    public bool TryValidateIdentity(string identity, [NotNullWhen(false)] out string? failure)
+    {
+        failure = null;
+        return true;
+    }
+
+    /// <inheritdoc />
+    public bool TryGetLocation(string keyId, [NotNullWhen(true)] out string? location)
+    {
+        location = null;
+        return false;
+    }
 
     /// <inheritdoc />
     public void Dispose()

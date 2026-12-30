@@ -89,9 +89,9 @@ product's as `NCodeGroup/Jose ADR-NNNN`, linked at the release tag that first ho
    - [ADR-1539](1539-secrets-management-is-ncode-identity-secrets-abstractions-over-the-ncode-secrets-key-model-and-neither-product-references-it.md):
      Secrets management is NCode.Identity.Secrets.Abstractions over the NCode.Secrets key model, and neither product
      references it (decisions 1 and 2 go; 3 to 5 stay);
-   - [ADR-1542](1542-each-key-management-service-has-a-key-wrapper-package-in-ncode-identity-that-uses-its-ncode-secrets-providers-client-and-applies-key-residency-to-both.md):
-     Each key management service has a key-wrapper package in NCode.Identity that uses its NCode.Secrets provider's
-     client and applies key residency to both (decisions 1, 2 and 5 go; 3 and 4 stay);
+   - [ADR-1542](1542-every-call-to-a-key-management-service-is-ncode-secrets-and-ncode-identity-wraps-root-keys-through-one-vendor-neutral-adapter.md):
+     Every call to a key management service is NCode.Secrets', and NCode.Identity wraps root keys through one
+     vendor-neutral adapter (decisions 1, 2 and 5 go; 3 and 4 stay);
    - [ADR-1543](1543-ncode-identity-json-keeps-the-persisted-payload-serializer-and-ncode-identity-time-the-periods-over-ncode-jose-json-and-ncode-jose-time.md):
      NCode.Identity.Json keeps the persisted-payload serializer and NCode.Identity.Time the periods, over
      NCode.Jose.Json and NCode.Jose.Time (decisions 1 and 3 go; 2, 4 and 5 stay).

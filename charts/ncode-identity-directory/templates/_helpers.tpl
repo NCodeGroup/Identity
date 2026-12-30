@@ -538,6 +538,16 @@ migration Job sets its own environment and never receives that connection.
 - name: {{ printf "RateLimiting__Limits__%s" $name | quote }}
   value: {{ $limit | int64 | quote }}
 {{- end }}
+{{- range $index, $network := .Values.forwardedHeaders.knownNetworks }}
+- name: ForwardedHeaders__KnownNetworks__{{ $index }}
+  value: {{ $network | quote }}
+{{- end }}
+{{- range $index, $proxy := .Values.forwardedHeaders.knownProxies }}
+- name: ForwardedHeaders__KnownProxies__{{ $index }}
+  value: {{ $proxy | quote }}
+{{- end }}
+- name: ForwardedHeaders__ForwardLimit
+  value: {{ .Values.forwardedHeaders.forwardLimit | quote }}
 {{- if .Values.keys.pemSecret }}
 - name: {{ printf "KeyRings__%s__PemFiles__0" .Values.keyRing }}
   value: {{ printf "/etc/ncode-identity/key-ring/%s.pem" .Values.keyRing | quote }}

@@ -56,6 +56,15 @@ tokenLifetime: "00:05:00"
 rateLimiting:
   limits: {}
 
+# The proxies whose X-Forwarded-* headers the directory trusts (ForwardedHeaders): each of knownNetworks a network in
+# CIDR notation, such as the pod CIDR when the ingress controller runs in the cluster, and each of knownProxies an IP
+# address. The directory counts a cell by its forwarded address only behind a proxy these name; otherwise every cell
+# counts as the ingress controller, and their requests share directory_address.
+forwardedHeaders:
+  knownNetworks: []
+  knownProxies: []
+  forwardLimit: 1
+
 # The platform's control-plane cell, the only cell that writes the platform and the teams (DirectoryServer:ControlPlane).
 # Every value is required.
 controlPlane:

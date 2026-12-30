@@ -77,7 +77,8 @@ internal sealed class JobDispatchWorker(
         }
     }
 
-    // Runs every registered handler of the job in a fresh scope and returns the first failure, or null when none failed.
+    // Runs every registered handler of the job in a fresh scope and returns the first failure, or null when none
+    // failed.
     private async ValueTask<Exception?> InvokeHandlersAsync(
         DispatchWorkItem item,
         CancellationToken stoppingToken

@@ -7,8 +7,8 @@ using NCode.Identity.Dispatch.Options;
 namespace NCode.Identity.Dispatch.Outbox;
 
 /// <summary>
-/// Validates the outbox drain's options when the host starts, so a claim that expires before a job's attempt can end,
-/// a poll that never waits or a pass that runs no job stops the host instead of running a job twice or never.
+/// Validates the outbox drain's options when the host starts, so a claim that expires before a job's attempt can end, a
+/// poll that never waits or a pass that runs no job stops the host instead of running a job twice or never.
 /// </summary>
 // See ADR-1558.
 internal sealed class DispatchDrainOptionsValidator(IDispatchJobKindRegistry kindRegistry)

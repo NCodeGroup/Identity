@@ -70,7 +70,8 @@ public readonly record struct SecretProtectionContext
         new(SecretProtectionPurposes.AuditStreamSigningSecret, secretId);
 
     /// <summary>
-    /// Creates the context for the payload of a single dispatched job. The item identifier is the identifier of the job.
+    /// Creates the context for the payload of a single dispatched job. The item identifier is the identifier of the
+    /// job.
     /// </summary>
     /// <param name="jobId">The identifier of the dispatched job.</param>
     /// <returns>The <see cref="SecretProtectionContext"/> for the payload of the dispatched job.</returns>

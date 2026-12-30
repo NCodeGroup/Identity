@@ -27,8 +27,8 @@ public interface IDispatchJobStore : IStore
 
     /// <summary>
     /// Claims pending, due jobs of the claim's kinds whose claim is absent or expired, oldest due first, skipping rows
-    /// that another drainer holds, and counts the attempt each claim starts. It runs at once on the store's
-    /// connection, outside <see cref="IStoreManager.SaveChangesAsync"/>.
+    /// that another drainer holds, and counts the attempt each claim starts. It runs at once on the store's connection,
+    /// outside <see cref="IStoreManager.SaveChangesAsync"/>.
     /// </summary>
     /// <param name="claim">The <see cref="DispatchJobClaim"/> to make.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous

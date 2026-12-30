@@ -10,8 +10,8 @@ using NCode.Identity.Secrets.Persistence.Protection;
 namespace NCode.Identity.OpenId.Dispatch;
 
 /// <summary>
-/// Provides the default implementation of <see cref="IDispatchPayloadProtector"/> that protects the payload of a
-/// stored job under the master key of its owner, the job's tenant or the platform.
+/// Provides the default implementation of <see cref="IDispatchPayloadProtector"/> that protects the payload of a stored
+/// job under the master key of its owner, the job's tenant or the platform.
 /// </summary>
 /// <remarks>
 /// The plaintext is written to and read from sensitive buffers and never becomes a string.

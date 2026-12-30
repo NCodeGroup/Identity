@@ -114,7 +114,7 @@ session dispatches, so the notification commits with the end or not at all (ADR-
 ([ADR-1242](1242-deferred-work-runs-through-a-replaceable-job-dispatch-port-with-a-concurrent-in-process-default.md))
 and the job delivers the token to the client's `backchannel_logout_uri`, so a failed delivery is retried out of band.
 
-The notifier follows the tenant's discovery. It sends nothing while `backchannel_logout_supported` is false and omits
+The notifier follows the tenant's discovery. It creates no job while `backchannel_logout_supported` is false and omits
 `sid` while `backchannel_logout_session_supported` is false. `LogoutChannelCoherenceRule`
 ([ADR-1206](1206-a-clients-settings-are-checked-by-registered-coherence-rules-wherever-they-are-written-or-bounded.md))
 keeps a client's registration within what its tenant supports.

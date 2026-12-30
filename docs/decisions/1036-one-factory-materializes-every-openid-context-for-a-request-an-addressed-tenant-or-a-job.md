@@ -29,7 +29,7 @@ Three forces shape how it is built:
   delegates to `ISessionService`, which is bound to an `OpenIdContext`: it keys the session grant on the context's
   tenant and dispatches the termination seam
   ([ADR-1112](1112-every-end-of-a-session-runs-one-termination-seam-once-revoking-the-grants-issued-under-it.md))
-  through its mediator, and the back-channel logout handler signs the logout token with that tenant's issuer and keys.
+  through its mediator, and the back-channel logout notifier signs the logout token with that tenant's issuer and keys.
   The request's own context carries the management host's tenant, so using it would key grants and sign logout tokens in
   the wrong tenant.
 

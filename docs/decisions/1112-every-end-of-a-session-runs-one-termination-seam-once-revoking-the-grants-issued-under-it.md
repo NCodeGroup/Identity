@@ -39,10 +39,12 @@ only once it has claimed the session, and which revokes every grant issued under
   It carries a `SessionTermination`: the reason, the subject id, the session id (`null` for a subject-wide termination)
   and the participating clients.
 - **The default handlers** are `DefaultRevokeGrantsOnSessionTerminatedHandler` (high priority; revokes through
-  `IPersistedGrantService.RevokeWhereAsync` by `SessionId`, or by `SubjectId` for a subject-wide termination),
-  `DefaultBackChannelLogoutOnSessionTerminatedHandler` (low priority) and `DefaultAuditSessionTerminatedHandler`, which
-  records `session.terminated`. A consumer extends the seam by registering another
-  `ICommandHandler<OnSessionTerminatedCommand>`.
+  `IPersistedGrantService.RevokeWhereAsync` by `SessionId`, or by `SubjectId` for a subject-wide termination) and
+  `DefaultAuditSessionTerminatedHandler`, which records `session.terminated`. A consumer extends the seam by registering
+  another `ICommandHandler<OnSessionTerminatedCommand>`.
+- **Back-channel logout commits with the end.** `DefaultSessionService` resolves each participating client, has
+  `IBackChannelLogoutNotifier.CreateJobAsync` build its job, and dispatches the jobs in the unit of work that ends the
+  session, before the seam runs, so they commit with the end or not at all (ADR-1380, ADR-1558).
 - **The reason is an open vocabulary** ([ADR-1150](1150-vocabularies-are-open-unless-provably-closed.md)), compared
   ordinally. `SessionTerminationReasons` names `logout`, `idle_timeout`, `absolute_expiry`, `account_deleted`,
   `account_disabled`, `concurrent_session_limit`, `administrative_revocation`, `global_sign_out`, `user_initiated`,
@@ -78,8 +80,10 @@ only once it has claimed the session, and which revokes every grant issued under
    revokes the session grant and every grant under its `sid` in one unit of work and returns the session grant as it
    revoked it (`PersistedGrant<TPayload>?`, with `Status` `Revoked` and the payload as stored), or `null` when the grant
    is unknown, belongs to another tenant or is revoked already. The payload is read from the envelope that the
-   committing attempt read, after the save, so a payload that cannot be read never keeps a session active.
-   `DefaultSessionService` dispatches a named session's termination only when its call claimed the session.
+   committing attempt read, before the save, and the overload that takes a job factory dispatches the jobs it builds
+   from that grant in the same unit of work; a payload that cannot be read never keeps a session active: the session is
+   revoked, no job follows and the result is `null`. `DefaultSessionService` dispatches a named session's termination
+   only when its call claimed the session, and its claim carries the session's back-channel logout jobs.
    `ISessionService.RevokeAsync` (the RP-initiated logout included), the eviction and the termination of an ended
    session ([ADR-1220](1220-an-end-user-session-is-a-grant-keyed-by-its-sid-bounded-by-idle-and-absolute-lifetimes.md),
    [ADR-1223](1223-a-session-that-ends-unused-is-terminated-once-in-the-background.md)) go through one private helper,
@@ -101,8 +105,9 @@ only once it has claimed the session, and which revokes every grant issued under
    page of the subject's session grants, skips the revoked ones without reading a payload, and claims each other, an
    ended session awaiting the background pass included, which is terminated with the subject-wide reason and its relying
    parties notified. It then revokes every grant of the subject with `RevokeWhereAsync` and a `GrantFilter` naming the
-   subject, so a failed dispatch leaves no grant active. It always dispatches one subject-wide termination, with a
-   `null` session id and the union of the claimed sessions' clients, also when it claimed none, so every handler
+   subject, in the unit of work that dispatches the subject-wide back-channel logout jobs for the union of the claimed
+   sessions' clients, so a failed dispatch leaves no grant active. It always dispatches one subject-wide termination,
+   with a `null` session id and the union of the claimed sessions' clients, also when it claimed none, so every handler
    observes it and a concurrent second call notifies no relying party.
 5. **Logout.** `DefaultEndSessionHandler` terminates the session a logout resolves with `ISessionService.RevokeAsync`
    and `SessionTerminationReasons.Logout`, which revokes that session's grants only. A logout that names no session, a

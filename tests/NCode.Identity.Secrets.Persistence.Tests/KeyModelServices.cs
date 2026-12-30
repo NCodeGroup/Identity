@@ -15,7 +15,7 @@ internal static class KeyModelServices
 {
     public static ServiceProvider Create(
         IEnumerable<IRemoteKeyDescriptorSource>? sources = null,
-        IEnumerable<IRemoteKeyProvider>? providers = null
+        IEnumerable<IRemoteKeyService>? services = null
     )
     {
         var serviceCollection = new ServiceCollection();
@@ -24,8 +24,8 @@ internal static class KeyModelServices
         foreach (var source in sources ?? [])
             serviceCollection.AddSingleton<IRemoteKeyDescriptorSource>(source);
 
-        foreach (var provider in providers ?? [])
-            serviceCollection.AddSingleton<IRemoteKeyProvider>(provider);
+        foreach (var service in services ?? [])
+            serviceCollection.AddSingleton<IRemoteKeyService>(service);
 
         return serviceCollection.BuildServiceProvider();
     }

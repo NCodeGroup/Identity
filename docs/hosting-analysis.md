@@ -936,7 +936,7 @@ year, with a larger database. AWS is still recommended, for three reasons:
   stack is built once.
 
 If $40 a month for each cell matters more than those, Google is a sound choice. The Google Cloud KMS key wrapper
-([ADR-1260](decisions/1260-a-key-wrapper-is-one-open-contract-and-each-key-management-service-has-a-key-wrapper-package.md))
+([ADR-1260](decisions/1260-a-key-wrapper-is-one-open-contract-and-one-adapter-wraps-under-the-keys-of-every-key-management-service.md))
 already covers its root key.
 
 #### Commitment discounts by vendor

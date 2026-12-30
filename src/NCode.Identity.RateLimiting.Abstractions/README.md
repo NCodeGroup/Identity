@@ -13,10 +13,12 @@ The package holds contracts only and registers nothing: `AddRateLimitingServices
 registers the limiter, the rate-limit gate and the host scope. A package adds a surface by registering an
 `IRateLimitSurface`, which gives the `RateLimitScope` of each request the gate judges and the body of the answer to a
 request it refuses, adds a limit by contributing a `RateLimitDescriptor` through
-`ICollectionDataSource<RateLimitDescriptor>`, and judges a stage of its own by calling
-`IRequestRateLimiter.AcquireAsync` with the `RateLimitScope` that gives the request's keyspace and limits, such as the
-host scope `IHostRateLimitScopeProvider.GetScope(surface)` gives. A group that must be judged before one of its own
-gates calls `WithRateLimiting(surface)` before adding that gate:
+`ICollectionDataSource<RateLimitDescriptor>`, and judges another stage of an endpoint's surface, such as `authenticated`
+once it knows the request's caller, by calling `IRateLimitGate.JudgeAsync(httpContext, stage, subject, …)`, which counts
+in the surface's scope and returns the refusal to answer with. A stage outside any endpoint's surface is judged by
+calling `IRequestRateLimiter.AcquireAsync` with the `RateLimitScope` that gives the request's keyspace and limits, such
+as the host scope `IHostRateLimitScopeProvider.GetScope(surface)` gives. A group that must be judged before one of its
+own gates calls `WithRateLimiting(surface)` before adding that gate:
 
 ```csharp
 group.WithRateLimiting("reports").AddEndpointGate<RouteGroupBuilder, ReportCallerGate>();

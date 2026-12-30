@@ -724,11 +724,13 @@ first. The _reasoning_ behind a non-obvious rule or seam lives in an ADR under
   [ADR-1520](../../docs/decisions/1520-a-caller-is-authenticated-before-its-request-body-is-read.md).
 - ✅ **Every endpoint is rate limited by a registered surface or opts out.** `MapEndpointGroups()` limits a root endpoint
   group by the surface its `Name` names, after the group's own gates; an endpoint a host maps outside the group tree
-  calls `WithRateLimiting(surface)`, and one that must not be limited, such as a health probe or public metadata, calls
-  `WithoutRateLimiting()`. A package that names a surface registers its `IRateLimitSurface`, and no endpoint or endpoint
-  filter judges the `request` stage itself. `EndpointRateLimitingTests` and `DirectoryHostTests` fail on an endpoint a
-  host maps with neither, and `RateLimitSurfaceStartupCheck` stops a host whose endpoint names a surface no package
-  registers. See
+  calls `WithRateLimiting(surface)` or carries an attribute that implements `IRateLimitingMetadata`, as `[BffApi]` does,
+  and one that must not be limited, such as a health probe or public metadata, calls `WithoutRateLimiting()`. A package
+  that names a surface registers its `IRateLimitSurface`, and no endpoint or endpoint filter judges the `request` stage
+  itself. A gate or a middleware that judges another stage of its endpoint's surface, such as `authenticated` once it
+  knows its caller, calls `IRateLimitGate.JudgeAsync`, which counts in the surface's scope and answers its refusal.
+  `EndpointRateLimitingTests` and `DirectoryHostTests` fail on an endpoint a host maps with neither, and
+  `RateLimitSurfaceStartupCheck` stops a host whose endpoint names a surface no package registers. See
   [ADR-1246](../../docs/decisions/1246-rate-limits-are-registered-descriptors-counted-in-shared-coordination-counters.md).
 - 👁 **A stored settings document that cannot be honored is answered `409` once, by the management route group.** A
   management request resolves a document a store holds with

@@ -11,6 +11,7 @@ namespace NCode.Identity.Mail;
 /// names.
 /// </summary>
 /// <param name="composers">The registered composers, one per model type and model name.</param>
+// See ADR-1532.
 internal sealed class MailComposerRegistry(IEnumerable<IMailComposer> composers)
 {
     /// <summary>

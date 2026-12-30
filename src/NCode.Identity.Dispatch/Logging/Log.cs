@@ -55,4 +55,55 @@ internal static partial class Log
         string handlerType,
         string jobKind
     );
+
+    [LoggerMessage(
+        EventId = EventIds.OutboxJobFailed,
+        Level = LogLevel.Warning,
+        Message = "A '{JobKind}' dispatch job failed on attempt {Attempt} of {MaxAttempts}; it is retried after a back-off."
+    )]
+    internal static partial void OutboxJobFailed(
+        this ILogger logger,
+        string jobKind,
+        int attempt,
+        int maxAttempts,
+        Exception exception
+    );
+
+    [LoggerMessage(
+        EventId = EventIds.OutboxJobParked,
+        Level = LogLevel.Error,
+        Message = "A '{JobKind}' dispatch job failed on attempt {Attempt} of {MaxAttempts} and was parked."
+    )]
+    internal static partial void OutboxJobParked(
+        this ILogger logger,
+        string jobKind,
+        int attempt,
+        int maxAttempts,
+        Exception exception
+    );
+
+    [LoggerMessage(
+        EventId = EventIds.OutboxJobPayloadUnreadable,
+        Level = LogLevel.Error,
+        Message = "The payload of a '{JobKind}' dispatch job does not unprotect or deserialize; the job was parked."
+    )]
+    internal static partial void OutboxJobPayloadUnreadable(
+        this ILogger logger,
+        string jobKind,
+        Exception exception
+    );
+
+    [LoggerMessage(
+        EventId = EventIds.OutboxJobClaimLost,
+        Level = LogLevel.Debug,
+        Message = "A '{JobKind}' dispatch job was claimed again before its outcome was recorded."
+    )]
+    internal static partial void OutboxJobClaimLost(this ILogger logger, string jobKind);
+
+    [LoggerMessage(
+        EventId = EventIds.OutboxDrainFailed,
+        Level = LogLevel.Error,
+        Message = "A pass of the dispatch outbox drainer failed; the next pass runs after the poll interval."
+    )]
+    internal static partial void OutboxDrainFailed(this ILogger logger, Exception exception);
 }

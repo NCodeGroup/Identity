@@ -18,4 +18,9 @@ internal static class EventIds
     public const int JobHandlerFailed = Base + 2;
     public const int JobAttemptsExhausted = Base + 3;
     public const int NoJobHandlerRegistered = Base + 4;
+    public const int OutboxJobFailed = Base + 5;
+    public const int OutboxJobParked = Base + 6;
+    public const int OutboxJobPayloadUnreadable = Base + 7;
+    public const int OutboxJobClaimLost = Base + 8;
+    public const int OutboxDrainFailed = Base + 9;
 }

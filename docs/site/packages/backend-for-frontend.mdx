@@ -51,8 +51,9 @@ A host that composes the pieces itself references `NCode.Identity.Bff` and calls
 `IServiceBuilder<OpenIdClientLibrary>` that `AddOpenIdClientLibrary()` returns, then
 `AddBffConfiguration(configuration)` to bind the `Bff` section. `app.UseBff()` adds the middleware after CORS and before
 `UseAuthentication()` and `UseAuthorization()`, `endpoints.MapBffEndpoints()` maps each frontend's endpoints, and
-`AsBffApi()`, `AsBffPage()` and `AsBffHub()` mark the host's own endpoints. The host refuses to start when an endpoint's
-BFF metadata is incomplete.
+`AsBffApi()`, `AsBffPage()` and `AsBffHub()` mark the host's own endpoints. An error handler that re-executes a failed
+request, such as `UseExceptionHandler(path)`, goes before `UseBff()`. The host refuses to start when an endpoint's BFF
+metadata is incomplete.
 
 A Blazor server host adds `NCode.Identity.Bff.Blazor` and calls `builder.AddBffBlazorLibrary()`; a WebAssembly project
 references `NCode.Identity.Bff.Blazor.Client` and calls `services.AddBffBlazorClient()`. The management console host

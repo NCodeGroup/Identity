@@ -7,10 +7,22 @@ using Microsoft.AspNetCore.Http;
 namespace NCode.Identity.Bff.Sessions;
 
 /// <summary>
-/// Holds the per-request state that <c>UseBff()</c> sets up and that the session resolver reads.
+/// Holds the per-request state that <c>UseBff()</c> sets up and that the session resolver reads. A request that an
+/// error handler runs through the pipeline again keeps it.
 /// </summary>
 internal sealed class BffRequestFeature
 {
+    /// <summary>
+    /// Gets the user the request arrived with, before authentication ran.
+    /// </summary>
+    public ClaimsPrincipal InitialUser { get; init; } = new(new ClaimsIdentity());
+
+    /// <summary>
+    /// Gets or sets a value indicating whether <c>UseBff()</c> completed its latest run for the request, so that its
+    /// next run re-executes the request.
+    /// </summary>
+    public bool IsRunCompleted { get; set; }
+
     /// <summary>
     /// Gets or sets the endpoint that the BFF request checks were run for.
     /// </summary>

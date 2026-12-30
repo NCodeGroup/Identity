@@ -855,9 +855,18 @@ The BFF then ends its session on every replica at once.
 
 **Middleware order.** CORS is outermost, then `UseBff()` (the address rate limit, anti-forgery and Fetch Metadata, then
 the user rate limit), then authentication and authorization. A `403` from the CSRF check must travel back out through
-CORS so the browser shows the real error rather than a generic CORS failure. The library checks the order and the
-presence of its endpoints at startup, and throws if `UseBff()` or `MapBffEndpoints()` is missing, so CSRF protection
-cannot be left out silently.
+CORS so the browser shows the real error rather than a generic CORS failure. An ASP.NET Core host can't inspect the
+pipeline it built, so the library checks the order on each request: with `UseBff()` missing, or called after
+`UseAuthentication()`, a request to a guarded endpoint fails with `500` and is never served without the checks, so CSRF
+protection cannot be left out silently.
+
+An error handler that re-executes a failed request, `UseExceptionHandler(path)` or
+`UseStatusCodePagesWithReExecute(path)`, goes before `UseBff()`, which then runs for the error page's endpoint too: the
+request is checked and authenticated as that endpoint's own mark says, and it counts once in each rate limit, however
+often it is re-executed. An error page that no mark covers answers any failed request, whatever its method, and sees no
+signed-in user. A page marked `AsBffPage()` or `[BffPage]` sees the user, and refuses a re-executed form post that
+carries no valid antiforgery token
+([ADR-1292](decisions/1292-the-bffs-cookie-authenticates-only-guarded-endpoints-which-refuse-cross-site-requests-and-reload-cookieless-navigations.md)).
 
 **Security headers.** `UseBffSecurityHeaders()` is opt-in
 ([ADR-1382](decisions/1382-the-bffs-browser-security-headers-and-its-client-key-endpoint-are-each-opt-in-for-the-host.md)).
@@ -1460,7 +1469,7 @@ The Playground stays a public client on purpose: it keeps the `@ncodegroup/ident
 | The OP rotates its signing key                               | Brief validation misses                                   | Unknown-`kid` refreshes                                           | Refresh the JWKS on an unknown `kid`, rate-limited.                                                               |
 | The BFF's DPoP or client key rotates                         | Existing sessions could break                             | Errors at the token endpoint                                      | Sessions keep their recorded key, and retired keys are kept for the maximum session lifetime ([§5.5](#55-token-management)). |
 | A key ring's KMS is unreachable, or its identity lacks a permission, when a replica starts | The replica does not start | The start error names the key ring, the key and the provider | Fix the KMS or the permission and restart the replica ([ADR-1479](decisions/1479-a-protocol-clients-and-a-bffs-keys-can-be-held-in-a-key-management-service.md)). |
-| `UseBff()` or `MapBffEndpoints()` missing, or out of order   | CSRF would be unenforced, or endpoints would `404`        | Startup check                                                     | The host refuses to start.                                                                                       |
+| `UseBff()` missing, or after `UseAuthentication()`           | CSRF would be unenforced                                  | A check on each request                                           | The request fails with `500`, and no guarded endpoint is served without the checks.                              |
 | The proxy strips `Sec-Fetch-*` or `Origin`                   | Fetch Metadata layer inactive                             | Absent-header counters                                            | Layers 1 to 3 of [§5.9](#59-browser-facing-hardening) still hold.                                                 |
 | Clock skew between the BFF and the OP                        | `iat` or `exp` rejections                                 | Validation failure reasons                                        | A bounded, configurable skew (60 seconds at most, matching the family's ceiling).                                 |
 

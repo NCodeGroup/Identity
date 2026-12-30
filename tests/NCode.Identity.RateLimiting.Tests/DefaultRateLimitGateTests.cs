@@ -235,6 +235,34 @@ public sealed class DefaultRateLimitGateTests : BaseTests
         );
     }
 
+    [Fact]
+    public async Task InvokeAsync_WhenTheRequestWasJudgedForAnotherSurface_JudgesItForItsEndpointsSurface()
+    {
+        // An error handler re-executes a request for an endpoint that names another surface.
+        const string errorSurfaceName = "error-surface";
+        SetEndpoint(RateLimitingMetadata.ForSurface(SurfaceName));
+        var scope = SetupScope();
+        SetupDecision(scope, RateLimitDecision.Admitted);
+        await Gate.InvokeAsync(HttpContext, CancellationToken.None);
+        SetEndpoint(RateLimitingMetadata.ForSurface(errorSurfaceName));
+        MockSurfaces.Setup(x => x.Get(errorSurfaceName)).Returns(MockSurface.Object).Verifiable();
+        MockRateLimiter
+            .Setup(x =>
+                x.AcquireAsync(
+                    RateLimitStages.Request,
+                    It.Is<RateLimitContext>(context => context.Surface == errorSurfaceName),
+                    scope,
+                    CancellationToken.None
+                )
+            )
+            .ReturnsAsync(RateLimitDecision.Admitted)
+            .Verifiable(Times.Once);
+
+        var result = await Gate.InvokeAsync(HttpContext, CancellationToken.None);
+
+        Assert.Null(result);
+    }
+
     #endregion
 
     #region JudgeAsync Tests

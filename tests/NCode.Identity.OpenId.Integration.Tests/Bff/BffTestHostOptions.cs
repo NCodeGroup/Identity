@@ -45,6 +45,12 @@ internal readonly record struct BffTestHostOptions
     public string? RemoteApiDestination { get; init; }
 
     /// <summary>
+    /// Gets a value indicating whether the host maps a BFF API that fails at <see cref="BffTestHost.FailingApiPath"/>
+    /// and answers its failure by re-executing the request for the BFF page at <see cref="BffTestHost.ErrorPagePath"/>.
+    /// </summary>
+    public bool UseErrorPage { get; init; }
+
+    /// <summary>
     /// Gets a value indicating whether the host sends the BFF's browser security headers
     /// (<c>UseBffSecurityHeaders()</c>).
     /// </summary>

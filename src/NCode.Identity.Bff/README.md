@@ -17,7 +17,9 @@ login transactions and indexes, whose transactions write a session and its index
 the refresh of a session's tokens and guard the retirement of a removed frontend's sessions, and whose counters count
 the rate limits.
 
-- `app.UseBff()` adds the BFF middleware, after CORS and before `UseAuthentication()` and `UseAuthorization()`.
+- `app.UseBff()` adds the BFF middleware, after CORS and before `UseAuthentication()` and `UseAuthorization()`. An error
+  handler that re-executes a failed request, such as `UseExceptionHandler(path)`, goes before it, and the BFF checks the
+  error page's endpoint as its own mark says.
 - `endpoints.MapBffEndpoints()` maps each frontend's endpoints, and `MapBffRemoteApi(…)` forwards a remote API;
   `AddBffTransforms()` and `AsBffRemoteApis()` do the same for routes YARP configures.
 - `AsBffApi()`, `AsBffPage()` and `AsBffHub()` mark a host's own endpoints, as `[BffApi]`, `[BffPage]` and `[BffHub]`

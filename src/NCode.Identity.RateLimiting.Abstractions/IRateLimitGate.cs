@@ -22,8 +22,9 @@ public interface IRateLimitGate : IEndpointGate
     /// <summary>
     /// Judges a stage of the surface the request's endpoint names, in the scope the surface gives the request, and
     /// answers a request it refuses as the gate answers the <see cref="RateLimitStages.Request"/> stage. A request is
-    /// not judged when its endpoint names no surface or opts out, or when the surface gives it no scope. Each stage is
-    /// judged once for a request: a later call for a judged stage, whoever makes it, lets the request through.
+    /// not judged when its endpoint names no surface or opts out, or when the surface gives it no scope. Each stage of
+    /// a surface is judged once for a request: a later call for a judged stage, whoever makes it, lets the request
+    /// through.
     /// </summary>
     /// <param name="httpContext">The <see cref="HttpContext"/> of the request.</param>
     /// <param name="stage">The name of the stage to judge, such as one of the <see cref="RateLimitStages"/>.</param>

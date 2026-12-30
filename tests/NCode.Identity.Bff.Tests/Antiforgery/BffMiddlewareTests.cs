@@ -188,6 +188,78 @@ public class BffMiddlewareTests : BaseTests
     }
 
     [Fact]
+    public async Task InvokeAsync_WhenItRunsAgainAfterAuthenticationInTheSameRun_Throws()
+    {
+        // A pipeline that calls UseBff() before and after UseAuthentication() re-executes nothing.
+        var httpContext = CreateContext(guarded: false);
+        var inner = CreateMiddleware(_ => Task.CompletedTask);
+        var outer = CreateMiddleware(context =>
+        {
+            context.Features.Set<IAuthenticationFeature>(new FakeAuthenticationFeature());
+            return inner.InvokeAsync(context, MockRateLimitGate.Object);
+        });
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            outer.InvokeAsync(httpContext, MockRateLimitGate.Object)
+        );
+    }
+
+    [Fact]
+    public async Task InvokeAsync_WhenTheRequestIsReExecuted_ChecksTheEndpointItRuns()
+    {
+        var httpContext = CreateContext(guarded: false);
+        var nextCount = 0;
+        var middleware = CreateMiddleware(context =>
+        {
+            ++nextCount;
+            context.Features.Set<IAuthenticationFeature>(new FakeAuthenticationFeature());
+            throw new TimeoutException();
+        });
+        await Assert.ThrowsAsync<TimeoutException>(() =>
+            middleware.InvokeAsync(httpContext, MockRateLimitGate.Object)
+        );
+        httpContext.SetEndpoint(CreateUnlimitedEndpoint(new BffApiAttribute()));
+        MockRecorder
+            .Setup(x =>
+                x.AntiforgeryRejectedAsync(
+                    httpContext,
+                    BffRequestGuard.AntiforgeryHeaderMissing,
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .Returns(ValueTask.CompletedTask)
+            .Verifiable(Times.Once);
+
+        await middleware.InvokeAsync(httpContext, MockRateLimitGate.Object);
+
+        Assert.Equal(1, nextCount);
+        Assert.Equal(StatusCodes.Status403Forbidden, httpContext.Response.StatusCode);
+    }
+
+    [Fact]
+    public async Task InvokeAsync_WhenTheRequestIsReExecutedForAnUnguardedEndpoint_RestoresTheInitialUser()
+    {
+        var httpContext = CreateContext(guarded: true);
+        httpContext.Request.Headers[BffDefaults.AntiforgeryHeaderName] =
+            BffDefaults.AntiforgeryHeaderValue;
+        var initialUser = httpContext.User;
+        var users = new List<ClaimsPrincipal>();
+        var middleware = CreateMiddleware(context =>
+        {
+            users.Add(context.User);
+            context.User = new ClaimsPrincipal(new ClaimsIdentity("test"));
+            return Task.CompletedTask;
+        });
+        await middleware.InvokeAsync(httpContext, MockRateLimitGate.Object);
+        httpContext.SetEndpoint(endpoint: null);
+
+        await middleware.InvokeAsync(httpContext, MockRateLimitGate.Object);
+
+        Assert.Equal([initialUser, initialUser], users);
+        Assert.Null(httpContext.Features.Get<BffRequestFeature>()?.CheckedEndpoint);
+    }
+
+    [Fact]
     public async Task InvokeAsync_GuardedWithoutHeader_Returns403AndSkipsNext()
     {
         var httpContext = CreateContext(guarded: true);
@@ -744,6 +816,27 @@ public class BffMiddlewareTests : BaseTests
         await middleware.InvokeAsync(httpContext, MockRateLimitGate.Object);
 
         Assert.True(nextCalled);
+    }
+
+    [Fact]
+    public async Task InvokeAsync_WhenTheRequestIsReExecutedForALimitedEndpoint_JudgesItsAddress()
+    {
+        var httpContext = CreateContext(guarded: false);
+        var nextCount = 0;
+        var middleware = CreateMiddleware(context =>
+        {
+            ++nextCount;
+            context.Features.Set<IAuthenticationFeature>(new FakeAuthenticationFeature());
+            return Task.CompletedTask;
+        });
+        await middleware.InvokeAsync(httpContext, MockRateLimitGate.Object);
+        httpContext.SetEndpoint(CreateEndpoint(new BffPageAttribute()));
+        var refusal = CreateRefusal(httpContext);
+        SetupAddressJudgement(httpContext, refusal);
+
+        await middleware.InvokeAsync(httpContext, MockRateLimitGate.Object);
+
+        Assert.Equal(1, nextCount);
     }
 
     [Fact]

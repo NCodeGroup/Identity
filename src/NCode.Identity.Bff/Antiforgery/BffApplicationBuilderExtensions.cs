@@ -25,7 +25,9 @@ public static class BffApplicationBuilderExtensions
         /// </summary>
         /// <remarks>
         /// Call it in this order: CORS, <c>UseBff()</c>, <c>UseAuthentication()</c>, <c>UseAuthorization()</c>. It
-        /// throws when <c>UseAuthentication()</c> ran before it.
+        /// throws when <c>UseAuthentication()</c> ran before it. Call a middleware that re-executes a failed request,
+        /// such as <c>UseExceptionHandler(path)</c> or <c>UseStatusCodePagesWithReExecute(path)</c>, before
+        /// <c>UseBff()</c>, so the error page's endpoint is checked, limited and authenticated as its own mark says.
         /// </remarks>
         /// <returns>The same builder, so that calls can be chained.</returns>
         public IApplicationBuilder UseBff()

@@ -22,9 +22,10 @@ namespace NCode.Identity.OpenId.Integration.Tests.Bff;
 /// provider: its login route is refused per remote address, its forwarded remote API per signed-in user, each with
 /// <c>429</c>, <c>Retry-After</c> and <c>Cache-Control: no-store</c>, a request that the anti-forgery checks or
 /// authorization refuse counts by its remote address, a refused page navigation is answered with a page under the BFF's
-/// security headers, and a request without a remote address is not counted by the address limit. Its back-channel
-/// logout route is counted by the <c>bff-backchannel-logout</c> surface's own limit, so a logout notification from an
-/// address over the address limit still ends the session.
+/// security headers, a failed request that is re-executed for the host's error page counts once, and a request without
+/// a remote address is not counted by the address limit. Its back-channel logout route is counted by the
+/// <c>bff-backchannel-logout</c> surface's own limit, so a logout notification from an address over the address limit
+/// still ends the session.
 /// </summary>
 public sealed class BffRateLimitTests
 {
@@ -82,6 +83,7 @@ public sealed class BffRateLimitTests
             ConfigureServices = serviceCollection =>
                 serviceCollection.AddSingleton<IStartupFilter, TestRemoteAddressStartupFilter>(),
             RemoteApiDestination = UnreachableDestination,
+            UseErrorPage = true,
             UseSecurityHeaders = useSecurityHeaders,
         };
         var coordination = BffTestHost.CreateCoordinationState();
@@ -442,6 +444,47 @@ public sealed class BffRateLimitTests
             CancellationToken.None
         );
 
+        await AssertTooManyRequestsProblemAsync(refused, CancellationToken.None);
+    }
+
+    #endregion
+
+    #region Error Page Tests
+
+    [Fact]
+    public async Task FailingApi_WhenItsRequestIsReExecutedForTheErrorPage_CountsOnceAndServesThePage()
+    {
+        // The error page takes the bff surface and a signed-in user, so a second count would refuse its first request.
+        await using var factory = new HostApplicationFactory();
+        var limits = new Dictionary<string, string?>
+        {
+            [BffRateLimits.Address] = "1",
+            [BffRateLimits.User] = "1",
+        };
+        await using var host = await StartHostAsync(factory, limits, false, CancellationToken.None);
+        await SignInAsync(factory, host, NoSettings, CancellationToken.None);
+        List<(string Name, string Value)> headers =
+        [
+            Antiforgery,
+            (TestRemoteAddressStartupFilter.HeaderName, RemoteAddress),
+        ];
+
+        using var failed = await host.SendAsync(
+            HttpMethod.Get,
+            BffTestHost.FailingApiPath,
+            headers,
+            CancellationToken.None
+        );
+        using var refused = await host.SendAsync(
+            HttpMethod.Get,
+            BffTestHost.FailingApiPath,
+            headers,
+            CancellationToken.None
+        );
+
+        var body = await failed.Content.ReadAsStringAsync();
+        Assert.Equal(HttpStatusCode.InternalServerError, failed.StatusCode);
+        Assert.Equal(BffTestHost.ErrorPageBody, body);
         await AssertTooManyRequestsProblemAsync(refused, CancellationToken.None);
     }
 

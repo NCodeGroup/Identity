@@ -19,7 +19,8 @@ namespace NCode.Identity.Bff.Antiforgery;
 /// Applies the BFF request checks before authentication, and answers the BFF's store and token failures. It judges the
 /// <c>bff</c> rate-limit surface around them: the limit of the request's address first, so a request that the checks or
 /// authorization refuse counts and a request over the limit costs no session read, and, once a guarded endpoint's
-/// request passed the checks, the limit of the user its session belongs to.
+/// request passed the checks, the limit of the user its session belongs to. It does the same for the endpoint of a
+/// re-executed request, such as an error page, without the caller the earlier run authenticated.
 /// </summary>
 internal class BffMiddleware(
     RequestDelegate next,
@@ -42,19 +43,9 @@ internal class BffMiddleware(
     /// <param name="rateLimitGate">The rate-limit gate, which the request's services resolve.</param>
     public async Task InvokeAsync(HttpContext context, IRateLimitGate rateLimitGate)
     {
-        if (context.Features.Get<IAuthenticationFeature>() is not null)
-        {
-            throw new InvalidOperationException(
-                "UseBff() must be called before UseAuthentication()."
-            );
-        }
-
-        var feature = new BffRequestFeature();
-        context.Features.Set(feature);
-
+        var feature = BeginRun(context);
         var endpoint = context.GetEndpoint();
-        if (BffGuardedEndpoints.IsGuarded(endpoint))
-            feature.CheckedEndpoint = endpoint;
+        feature.CheckedEndpoint = BffGuardedEndpoints.IsGuarded(endpoint) ? endpoint : null;
 
         // An endpoint that names another surface is judged by that surface's own gate, and one that opts out by none.
         var isLimited = string.Equals(
@@ -131,6 +122,41 @@ internal class BffMiddleware(
                 context.RequestAborted
             );
         }
+        finally
+        {
+            feature.IsRunCompleted = true;
+        }
+    }
+
+    /// <summary>
+    /// Begins a run of the pipeline for a request, and tells a run that re-executes the request, which an earlier run
+    /// of this middleware completed, from a pipeline that authenticates before this middleware runs.
+    /// </summary>
+    /// <param name="context">The current HTTP context.</param>
+    /// <returns>The state of the request, which a re-executed request keeps, its resolved session included.</returns>
+    /// <exception cref="InvalidOperationException"><c>UseAuthentication()</c> ran before this middleware in the same
+    /// run.</exception>
+    private static BffRequestFeature BeginRun(HttpContext context)
+    {
+        var feature = context.Features.Get<BffRequestFeature>();
+        if (feature is { IsRunCompleted: true })
+        {
+            // The earlier run authenticated its caller for the endpoint it ran, not for the one that runs next.
+            context.User = feature.InitialUser;
+            feature.IsRunCompleted = false;
+            return feature;
+        }
+
+        if (context.Features.Get<IAuthenticationFeature>() is not null)
+        {
+            throw new InvalidOperationException(
+                "UseBff() must be called before UseAuthentication()."
+            );
+        }
+
+        feature = new BffRequestFeature { InitialUser = context.User };
+        context.Features.Set(feature);
+        return feature;
     }
 
     /// <summary>

@@ -120,9 +120,10 @@ bounded cost.**
    the endpoint's surface before minimal APIs bind the endpoint's parameters, for a minimal API, a route YARP forwards,
    a Blazor component, a SignalR hub and a static asset alike. Its `JudgeAsync` judges any other stage of that surface,
    in the scope the surface gives and with the refusal the surface writes, so the management API's, the directory's and
-   the backend for frontend's authenticated stages share the gate's code. It judges each stage of a request once, at the
-   first call that finds the request's scope, so a gate that runs before the one that resolves what the surface counts
-   in, such as a root group's before a child group's, leaves the request to the later gate. A refusal is answered before
+   the backend for frontend's authenticated stages share the gate's code. It judges each stage of a surface once for a
+   request, at the first call that finds the request's scope, so a gate that runs before the one that resolves what the
+   surface counts in, such as a root group's before a child group's, leaves the request to the later gate, and a request
+   that an error handler re-executes counts once in each surface whose endpoints it runs. A refusal is answered before
    any endpoint work. A middleware that answers requests before they reach their endpoint calls the gate itself, so they
    count too: `UseBff()` judges the `request` stage of an endpoint that names the `bff` surface before its anti-forgery
    and Fetch Metadata checks and before any session is read, so a flood that those checks or authorization refuse is

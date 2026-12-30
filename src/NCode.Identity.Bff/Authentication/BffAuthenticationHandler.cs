@@ -22,7 +22,7 @@ namespace NCode.Identity.Bff.Authentication;
 /// Authenticates the requests to the endpoints the BFF guards from the BFF session cookie, and answers challenges and
 /// forbids. A page navigation that reaches a <c>SameSite=Strict</c> frontend without its session cookie is answered
 /// once with the same-origin reload page that <see cref="BffPageReload"/> writes before the challenge redirects to
-/// login.
+/// login. A request that is re-executed for another endpoint is authenticated for that endpoint again.
 /// </summary>
 internal class BffAuthenticationHandler(
     IOptionsMonitor<AuthenticationSchemeOptions> schemeOptions,
@@ -42,6 +42,26 @@ internal class BffAuthenticationHandler(
     private BffConnectionSessions Connections { get; } = connections;
     private BffCookies Cookies { get; } = cookies;
     private BffPageReload PageReload { get; } = pageReload;
+
+    private Endpoint? AuthenticatedEndpoint { get; set; }
+    private Task<AuthenticateResult>? Authentication { get; set; }
+
+    /// <summary>
+    /// Authenticates the request once for each endpoint it runs, because the base class keeps its first answer for the
+    /// whole request, and an error handler can run the request again for an endpoint the BFF guards otherwise.
+    /// </summary>
+    /// <returns>The result of the authentication for the request's current endpoint.</returns>
+    Task<AuthenticateResult> IAuthenticationHandler.AuthenticateAsync()
+    {
+        var endpoint = Context.GetEndpoint();
+        if (Authentication is null)
+            Authentication = AuthenticateAsync();
+        else if (!ReferenceEquals(AuthenticatedEndpoint, endpoint))
+            Authentication = HandleAuthenticateAsync();
+
+        AuthenticatedEndpoint = endpoint;
+        return Authentication;
+    }
 
     /// <inheritdoc />
     protected override async Task<AuthenticateResult> HandleAuthenticateAsync()

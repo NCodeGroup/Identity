@@ -13,9 +13,10 @@ namespace NCode.Identity.RateLimiting;
 /// any stage another package asks it to judge, and answers a refused request with a
 /// <see cref="RateLimitRefusalResult"/> before any endpoint work, whose body is the one the surface writes or, when it
 /// writes none, a problem document whose <c>retryAfterSeconds</c> member repeats <c>Retry-After</c>. An endpoint that
-/// names no surface, or opts out, is not judged, and each stage is judged once for a request, by the first call that
-/// finds its scope, so a gate that runs before the one that resolves what the surface counts in, such as a root group's
-/// before a child group's, leaves the request to the later gate.
+/// names no surface, or opts out, is not judged, and each stage of a surface is judged once for a request, by the first
+/// call that finds its scope, so a gate that runs before the one that resolves what the surface counts in, such as a
+/// root group's before a child group's, leaves the request to the later gate. A request that an error handler
+/// re-executes counts once in each surface whose endpoints it runs.
 /// </summary>
 /// <param name="surfaces">The catalog of the registered surfaces.</param>
 /// <param name="rateLimiter">The request rate limiter.</param>
@@ -26,8 +27,8 @@ internal sealed class DefaultRateLimitGate(
 ) : IRateLimitGate
 {
     /// <summary>
-    /// Gets the key that, with a stage's name, a request records in <see cref="HttpContext.Items"/> once a gate judged
-    /// the stage.
+    /// Gets the key that, with the names of a surface and a stage, a request records in <see cref="HttpContext.Items"/>
+    /// once a gate judged the surface's stage.
     /// </summary>
     private static object JudgedKey { get; } = new();
 
@@ -76,12 +77,12 @@ internal sealed class DefaultRateLimitGate(
         ArgumentNullException.ThrowIfNull(httpContext);
         ArgumentException.ThrowIfNullOrWhiteSpace(stage);
 
-        var judgedStageKey = (JudgedKey, stage);
-        if (httpContext.Items.ContainsKey(judgedStageKey))
-            return null;
-
         var endpoint = httpContext.GetEndpoint();
         if (endpoint.RateLimiting?.Surface is not { } surfaceName)
+            return null;
+
+        var judgedStageKey = (JudgedKey, surfaceName, stage);
+        if (httpContext.Items.ContainsKey(judgedStageKey))
             return null;
 
         var surface = Surfaces.Get(surfaceName);

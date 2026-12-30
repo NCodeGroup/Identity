@@ -2,7 +2,9 @@
 
 The contracts of NCode.Identity's HTTP building blocks: the HTTP result contracts (`IResultProvider`,
 `ISupportStatusCode`, `ISupportResponseHeaders`) and `HttpResultException`, `UriDescriptor`, the front-channel endpoint
-metadata (`IFrontChannelEndpointMetadata`) and the endpoint gate (`IEndpointGate`).
+metadata (`IFrontChannelEndpointMetadata`), the metadata that names an endpoint's rate-limit surface or opts it out
+(`IRateLimitingMetadata`), which a package's own endpoint attribute can implement, and the endpoint gate
+(`IEndpointGate`).
 
 ## Registration
 

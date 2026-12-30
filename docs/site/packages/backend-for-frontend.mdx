@@ -19,8 +19,8 @@ per request, and it forwards remote APIs with the right token through YARP.
 - [`NCode.Identity.Bff.Abstractions`](https://www.nuget.org/packages/NCode.Identity.Bff.Abstractions): the contracts of
   the BFF, the session record, metadata, store (`IBffSessionStore`) and validators, the connection session of a circuit
   or hub, the token requirements, requests and accessor (`IBffTokenAccessor`), the login gate (`IBffLoginGate`), the
-  endpoint attributes (`BffApiAttribute`, `BffPageAttribute`), the audit events and problem types, and the `BffLibrary`
-  marker.
+  endpoint attributes (`BffApiAttribute`, `BffPageAttribute`, `BffHubAttribute`), the names of the BFF's rate-limit
+  surfaces and their limits (`BffRateLimits`), the audit events and problem types, and the `BffLibrary` marker.
 - [`NCode.Identity.Bff.Blazor`](https://www.nuget.org/packages/NCode.Identity.Bff.Blazor): the opt-in Blazor server
   library, an `AuthenticationStateProvider` that revalidates a circuit's connection session and persists the user
   document for a WebAssembly client, and a circuit handler that lets a circuit's access token handlers obtain tokens
@@ -51,8 +51,9 @@ A host that composes the pieces itself references `NCode.Identity.Bff` and calls
 `IServiceBuilder<OpenIdClientLibrary>` that `AddOpenIdClientLibrary()` returns, then
 `AddBffConfiguration(configuration)` to bind the `Bff` section. `app.UseBff()` adds the middleware after CORS and before
 `UseAuthentication()` and `UseAuthorization()`, `endpoints.MapBffEndpoints()` maps each frontend's endpoints, and
-`AsBffApi()`, `AsBffPage()` and `AsBffHub()` mark the host's own endpoints. The host refuses to start when an endpoint's
-BFF metadata is incomplete.
+`AsBffApi()`, `AsBffPage()` and `AsBffHub()` mark the host's own endpoints. An error handler that re-executes a failed
+request, such as `UseExceptionHandler(path)`, goes before `UseBff()`. The host refuses to start when an endpoint's BFF
+metadata is incomplete.
 
 A Blazor server host adds `NCode.Identity.Bff.Blazor` and calls `builder.AddBffBlazorLibrary()`; a WebAssembly project
 references `NCode.Identity.Bff.Blazor.Client` and calls `services.AddBffBlazorClient()`. The management console host

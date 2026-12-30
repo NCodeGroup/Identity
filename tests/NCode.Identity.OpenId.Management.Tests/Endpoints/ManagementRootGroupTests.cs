@@ -118,5 +118,13 @@ public class ManagementRootGroupTests
             IResult result = TypedResults.StatusCode(StatusCodes.Status429TooManyRequests);
             return ValueTask.FromResult<IResult?>(result);
         }
+
+        /// <inheritdoc />
+        public ValueTask<IResult?> JudgeAsync(
+            HttpContext httpContext,
+            string stage,
+            object? subject,
+            CancellationToken cancellationToken
+        ) => InvokeAsync(httpContext, cancellationToken);
     }
 }

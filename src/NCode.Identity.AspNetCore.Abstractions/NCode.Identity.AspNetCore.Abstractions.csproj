@@ -5,7 +5,7 @@
         <Nullable>enable</Nullable>
         <ImplicitUsings>enable</ImplicitUsings>
         <RootNamespace>NCode.Identity.AspNetCore</RootNamespace>
-        <Description>The contracts of NCode.Identity's HTTP building blocks: the HTTP result executor and provider contracts, status-code and response-header support, HttpResultException, UriDescriptor and the front-channel endpoint metadata.</Description>
+        <Description>The contracts of NCode.Identity's HTTP building blocks: the HTTP result executor and provider contracts, status-code and response-header support, HttpResultException, UriDescriptor, the front-channel and rate-limiting endpoint metadata and the endpoint gate.</Description>
     </PropertyGroup>
 
     <ItemGroup>

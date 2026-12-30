@@ -158,7 +158,12 @@ public class DefaultBffUserTokenServiceTests : BaseTests, IAsyncLifetime
     private static DefaultHttpContext CreateHttpContext(BffSessionState? session)
     {
         var httpContext = new DefaultHttpContext();
-        var feature = new BffRequestFeature { IsResolved = true, Session = session };
+        var feature = new BffRequestFeature
+        {
+            InitialUser = httpContext.User,
+            IsResolved = true,
+            Session = session,
+        };
         httpContext.Features.Set(feature);
         return httpContext;
     }

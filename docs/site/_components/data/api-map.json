@@ -680,7 +680,7 @@
       "signatures": [
         "public static class RateLimitingEndpointExtensions"
       ],
-      "summary": "Provides extension members that read the `RateLimitingMetadata` of an `Endpoint`.",
+      "summary": "Provides extension members that read the `IRateLimitingMetadata` of an `Endpoint`.",
       "page": "/packages/foundation/",
       "package": "NCode.Identity.AspNetCore"
     },
@@ -692,7 +692,7 @@
       "signatures": [
         "public sealed class RateLimitingMetadata"
       ],
-      "summary": "Endpoint metadata that names the rate-limit surface whose limits count an endpoint's requests, or opts the endpoint out of rate limiting. The last instance in an endpoint's metadata wins, so an endpoint or a child group overrides what its group names.",
+      "summary": "Provides the default implementation of the `IRateLimitingMetadata` abstraction, which `WithRateLimiting(surface)` and `WithoutRateLimiting()` add to an endpoint or a group.",
       "page": "/packages/foundation/",
       "package": "NCode.Identity.AspNetCore"
     },
@@ -873,6 +873,18 @@
         "public interface IFrontChannelEndpointMetadata"
       ],
       "summary": "Represents endpoint metadata marking a front-channel endpoint: one the user agent navigates to (such as an OpenID Provider's authorization, continue, and end-session endpoints and its interactive login/consent surface) rather than one a client calls from script. Such an endpoint never answers a cross-origin request with CORS headers (FAPI 2.0 Security Profile §5.3.2.1), so the host applies no CORS policy to an endpoint that carries this metadata with `IsFrontChannel` set to `true`. It is not CORS metadata, so a host that adds no CORS middleware serves the endpoint unchanged.",
+      "page": "/packages/foundation/",
+      "package": "NCode.Identity.AspNetCore.Abstractions"
+    },
+    {
+      "id": "ncode-identity-aspnetcore-iratelimitingmetadata",
+      "group": "ncode-identity-aspnetcore-abstractions",
+      "type": "IRateLimitingMetadata",
+      "member": null,
+      "signatures": [
+        "public interface IRateLimitingMetadata"
+      ],
+      "summary": "Represents endpoint metadata that names the rate-limit surface whose limits count an endpoint's requests, or opts the endpoint out of rate limiting. The last instance in an endpoint's metadata wins, so an endpoint or a child group overrides what its group names. An attribute that implements it names the surface of every action, page, hub or route handler it marks.",
       "page": "/packages/foundation/",
       "package": "NCode.Identity.AspNetCore.Abstractions"
     },
@@ -1292,7 +1304,7 @@
       "signatures": [
         "public sealed class BffApiAttribute"
       ],
-      "summary": "Marks a local BFF API, so the anti-forgery header, Fetch Metadata and a BFF session are required, and a challenge answers `401`.",
+      "summary": "Marks a local BFF API, so the anti-forgery header, Fetch Metadata and a BFF session are required, and a challenge answers `401`. As endpoint metadata it names the `Surface` rate-limit surface, whose limits count the API's requests.",
       "page": "/packages/backend-for-frontend/",
       "package": "NCode.Identity.Bff.Abstractions"
     },
@@ -1388,7 +1400,7 @@
       "signatures": [
         "public sealed class BffHubAttribute"
       ],
-      "summary": "Marks a SignalR hub of the BFF host, so a BFF session authenticates its negotiate and connection requests when Fetch Metadata shows no cross-site request and the `Origin`, when sent, is the frontend's public origin or a trusted origin, and a challenge answers `401`.",
+      "summary": "Marks a SignalR hub of the BFF host, so a BFF session authenticates its negotiate and connection requests when Fetch Metadata shows no cross-site request and the `Origin`, when sent, is the frontend's public origin or a trusted origin, and a challenge answers `401`. As endpoint metadata it names the `Surface` rate-limit surface, whose limits count the hub's negotiate request and each of its connect requests.",
       "page": "/packages/backend-for-frontend/",
       "package": "NCode.Identity.Bff.Abstractions"
     },
@@ -1436,7 +1448,7 @@
       "signatures": [
         "public sealed class BffPageAttribute"
       ],
-      "summary": "Marks a page of the BFF host that a browser reaches by top-level navigation, so a BFF session authenticates it on `GET`, `HEAD`, `OPTIONS` and `TRACE` without a token and on a form post that passes Fetch Metadata and carries a valid antiforgery token, and a challenge redirects to the BFF login.",
+      "summary": "Marks a page of the BFF host that a browser reaches by top-level navigation, so a BFF session authenticates it on `GET`, `HEAD`, `OPTIONS` and `TRACE` without a token and on a form post that passes Fetch Metadata and carries a valid antiforgery token, and a challenge redirects to the BFF login. As endpoint metadata it names the `Surface` rate-limit surface, whose limits count the page's requests.",
       "page": "/packages/backend-for-frontend/",
       "package": "NCode.Identity.Bff.Abstractions"
     },
@@ -16232,7 +16244,7 @@
       "signatures": [
         "public interface IHostRateLimitScopeProvider"
       ],
-      "summary": "Provides the host scope, the `RateLimitScope` of a surface that serves no tenant: its counters lie in the host's keyspace, a limit is the one the host's configuration sets for the descriptor's name or else the descriptor's default limit, it has no overage, and it records no usage. A surface without a tenant gives it as the scope of each request it judges, and the authentication gate that judges such a surface's later stage passes it to `AcquireAsync`.",
+      "summary": "Provides the host scope, the `RateLimitScope` of a surface that serves no tenant: its counters lie in the host's keyspace, a limit is the one the host's configuration sets for the descriptor's name or else the descriptor's default limit, it has no overage, and it records no usage. A surface without a tenant gives it as the scope of each request, so the `IRateLimitGate` counts every stage of the surface's endpoints in it, and a package that judges a stage outside any endpoint passes it to `AcquireAsync`.",
       "page": "/packages/rate-limiting/",
       "package": "NCode.Identity.RateLimiting.Abstractions"
     },
@@ -16244,7 +16256,7 @@
       "signatures": [
         "public interface IRateLimitGate"
       ],
-      "summary": "The `IEndpointGate` that judges the `Request` stage of the surface an endpoint names, before minimal APIs bind the endpoint's parameters, and answers a request it refuses `429 Too Many Requests`. `WithRateLimiting(surface)` adds it to an endpoint or a group, and the rate-limiting library registers its implementation, so a package that holds only these contracts limits its own endpoints.",
+      "summary": "The `IEndpointGate` that judges the `Request` stage of the surface an endpoint names, before minimal APIs bind the endpoint's parameters, and answers a request it refuses `429 Too Many Requests`. `WithRateLimiting(surface)` adds it to an endpoint or a group, and the rate-limiting library registers its implementation, so a package that holds only these contracts limits its own endpoints. A package that judges another stage of the surface, such as once it knows the request's caller, or that must judge a request before its endpoint is reached, calls the gate itself.",
       "page": "/packages/rate-limiting/",
       "package": "NCode.Identity.RateLimiting.Abstractions"
     },
@@ -16256,7 +16268,7 @@
       "signatures": [
         "public interface IRateLimitSurface"
       ],
-      "summary": "A surface whose endpoints the rate-limit gate judges: the scope each request's limits are counted in, and the body of the answer to a request it refuses. A package registers one for each surface it names, and the gate selects it by `Name`, the name an endpoint's `WithRateLimiting(surface)` gives. The gate itself answers a refusal `429 Too Many Requests` with `Retry-After` and `Cache-Control: no-store`, whatever the surface.",
+      "summary": "A surface whose endpoints the rate-limit gate judges: the scope each request's limits are counted in, and the body of the answer to a request it refuses. A package registers one for each surface it names, and the gate selects it by `Name`, the name an endpoint's `IRateLimitingMetadata` gives, such as the one `WithRateLimiting(surface)` adds. The gate itself answers a refusal `429 Too Many Requests` with `Retry-After` and `Cache-Control: no-store`, whatever the surface.",
       "page": "/packages/rate-limiting/",
       "package": "NCode.Identity.RateLimiting.Abstractions"
     },
@@ -16268,7 +16280,7 @@
       "signatures": [
         "public interface IRequestRateLimiter"
       ],
-      "summary": "Judges a request against the rate limits and quotas registered for its surface and a named stage. A package that registers `RateLimitDescriptor` instances for a stage of its own judges that stage by calling `AcquireAsync` with the stage's name. Each call counts the request in every limit it judges, so a refused request still counts.",
+      "summary": "Judges a request against the rate limits and quotas registered for its surface and a named stage. A package that registers `RateLimitDescriptor` instances for a stage of its own judges that stage with the stage's name, through `JudgeAsync` for a stage of an endpoint's surface whose refusal the gate answers, or else by calling `AcquireAsync`. Each call counts the request in every limit it judges, so a refused request still counts.",
       "page": "/packages/rate-limiting/",
       "package": "NCode.Identity.RateLimiting.Abstractions"
     },
@@ -16388,7 +16400,7 @@
       "signatures": [
         "public static class RateLimitStages"
       ],
-      "summary": "Defines the names of the stages every surface shares. A stage is an open name: a package that judges a stage of its own names it in the `Stage` of its descriptors and passes the same name to `AcquireAsync`.",
+      "summary": "Defines the names of the stages every surface shares. A stage is an open name: a package that judges a stage of its own names it in the `Stage` of its descriptors and passes the same name to `JudgeAsync`, for a stage of an endpoint's surface, or else to `AcquireAsync`.",
       "page": "/packages/rate-limiting/",
       "package": "NCode.Identity.RateLimiting.Abstractions"
     },

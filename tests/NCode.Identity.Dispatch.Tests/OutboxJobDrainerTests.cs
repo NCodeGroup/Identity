@@ -1,9 +1,11 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: Apache-2.0
 
+using System.Diagnostics.Metrics;
 using System.Security.Cryptography;
 using System.Threading.Channels;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Diagnostics.Metrics.Testing;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Testing;
 using Microsoft.Extensions.Time.Testing;
@@ -111,6 +113,13 @@ public class OutboxJobDrainerTests : BaseTests, IAsyncLifetime
         public IAsyncEnumerable<string> WatchDeparturesAsync(CancellationToken cancellationToken) =>
             throw new NotSupportedException();
 
+        public ValueTask<bool> TryClaimPassAsync(
+            string pass,
+            TimeSpan interval,
+            DateTimeOffset now,
+            CancellationToken cancellationToken
+        ) => throw new NotSupportedException();
+
         public ValueTask<IAsyncDisposable?> TryAcquirePermitAsync(
             DispatchPermitRequest request,
             CancellationToken cancellationToken
@@ -127,11 +136,19 @@ public class OutboxJobDrainerTests : BaseTests, IAsyncLifetime
     {
         var serviceCollection = new ServiceCollection();
         serviceCollection.AddPersistedPayloadSerializer();
+        serviceCollection.AddMetrics();
         serviceCollection.AddDispatchServices();
         serviceCollection.AddDispatchJobHandler<SampleJob, SampleHandler>(KindName);
         Provider = serviceCollection.BuildServiceProvider();
         KindRegistry = Provider.GetRequiredService<IDispatchJobKindRegistry>();
         PayloadSerializer = Provider.GetRequiredService<IPersistedPayloadSerializer>();
+        var meterFactory = Provider.GetRequiredService<IMeterFactory>();
+        Metrics = new OutboxMetrics(meterFactory);
+        AttemptsCollector = new MetricCollector<long>(
+            meterFactory,
+            DispatchMetrics.MeterName,
+            OutboxMetrics.AttemptsName
+        );
 
         MockFactory = CreateStrictMock<IStoreManagerFactory>();
         MockUnitOfWork = CreateStrictMock<IStoreManager>();
@@ -142,6 +159,8 @@ public class OutboxJobDrainerTests : BaseTests, IAsyncLifetime
     private ServiceProvider Provider { get; }
     private IDispatchJobKindRegistry KindRegistry { get; }
     private IPersistedPayloadSerializer PayloadSerializer { get; }
+    private OutboxMetrics Metrics { get; }
+    private MetricCollector<long> AttemptsCollector { get; }
     private Mock<IStoreManagerFactory> MockFactory { get; }
     private Mock<IStoreManager> MockUnitOfWork { get; }
     private Mock<IDispatchJobStore> MockStore { get; }
@@ -182,6 +201,7 @@ public class OutboxJobDrainerTests : BaseTests, IAsyncLifetime
             MockProtector.Object,
             Runner,
             Coordinator,
+            Metrics,
             Microsoft.Extensions.Options.Options.Create(Options),
             timeProvider,
             new Random(1),
@@ -301,6 +321,14 @@ public class OutboxJobDrainerTests : BaseTests, IAsyncLifetime
         Assert.Contains(records, record => record.Id.Id == eventId && record.Level == level);
     }
 
+    private void AssertAttempt(string kind, string result)
+    {
+        var measurement = Assert.Single(AttemptsCollector.GetMeasurementSnapshot());
+        Assert.Equal(1, measurement.Value);
+        Assert.Equal(kind, measurement.Tags[OutboxMetrics.KindAttribute]);
+        Assert.Equal(result, measurement.Tags[OutboxMetrics.ResultAttribute]);
+    }
+
     private static TaskCompletionSource<(TimerCallback, object?)> NewSignal() =>
         new(TaskCreationOptions.RunContinuationsAsynchronously);
 
@@ -325,6 +353,7 @@ public class OutboxJobDrainerTests : BaseTests, IAsyncLifetime
         Assert.Equal(JobId, context.DispatchId);
         Assert.Equal(1, context.Attempt);
         Assert.Equal(3, context.MaxAttempts);
+        AssertAttempt(KindName, OutboxMetrics.DeliveredResult);
     }
 
     [Fact]
@@ -347,6 +376,7 @@ public class OutboxJobDrainerTests : BaseTests, IAsyncLifetime
         Assert.Equal(typeof(InvalidOperationException).FullName, failure.ExceptionType);
         Assert.Equal(EventIds.OutboxJobFailed, failure.EventId);
         AssertLogged(EventIds.OutboxJobFailed, LogLevel.Warning);
+        AssertAttempt(KindName, OutboxMetrics.FailedResult);
     }
 
     [Fact]
@@ -364,6 +394,39 @@ public class OutboxJobDrainerTests : BaseTests, IAsyncLifetime
         var failure = Assert.Single(failures);
         Assert.Equal(EventIds.OutboxJobParked, failure.EventId);
         AssertLogged(EventIds.OutboxJobParked, LogLevel.Error);
+        AssertAttempt(KindName, OutboxMetrics.FailedResult);
+    }
+
+    [Fact]
+    public async Task DrainOnceAsync_WhenTheRowsKindIsNotRegistered_CountsTheFailedAttemptUnderOther()
+    {
+        SetupUnitsOfWork(2);
+        var record = new DispatchJobRecord
+        {
+            Id = JobId,
+            Kind = "a-kind-this-node-lacks",
+            TenantId = TenantId,
+            ProtectedPayload = ProtectedPayload,
+            Options = new DispatchOptions { MaxAttempts = 3 },
+            DueWhen = DateTimeOffset.UnixEpoch,
+            CreatedWhen = DateTimeOffset.UnixEpoch,
+        };
+        var claimed = new ClaimedDispatchJob
+        {
+            Job = record,
+            Attempt = 1,
+            ClaimToken = ClaimToken,
+        };
+        MockStore
+            .Setup(x => x.ClaimAsync(It.IsAny<DispatchJobClaim>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync([claimed])
+            .Verifiable();
+        SetupPark();
+        var drainer = CreateDrainer();
+
+        await drainer.DrainOnceAsync(CancellationToken.None);
+
+        AssertAttempt(OutboxMetrics.OtherKind, OutboxMetrics.FailedResult);
     }
 
     [Fact]

@@ -330,6 +330,100 @@ public sealed class DispatchJobOutboxEndToEndTests(PostgresFixture fixture)
 
     #endregion
 
+    #region GetBacklogAsync Tests
+
+    [Fact]
+    public async Task GetBacklogAsync_AfterJobsAreAddedAndOneIsParked_CountsThemAndAgesTheOldest()
+    {
+        var kind = CreateKind();
+        await using var serviceProvider = CreateServiceProvider(kind, new HandlerProbe(), false);
+        var storeManagerFactory = serviceProvider.GetRequiredService<IStoreManagerFactory>();
+        await using var storeManager = await storeManagerFactory.CreateAsync(
+            CancellationToken.None
+        );
+        var store = storeManager.GetStore<IDispatchJobStore>();
+        var before = await store.GetBacklogAsync(CancellationToken.None);
+        var jobIds = await AddJobsAsync(storeManagerFactory, kind, 3, CancellationToken.None);
+        await ExecuteOwnerSqlAsync(
+            """UPDATE "DispatchJobs" SET "CreatedWhen" = now() - interval '2 hours' WHERE "Id" = @id""",
+            ("id", jobIds[0]),
+            CancellationToken.None
+        );
+
+        var afterAdd = await store.GetBacklogAsync(CancellationToken.None);
+        var claims = await store.ClaimAsync(
+            CreateClaim(kind, "first", Guid.NewGuid(), 10),
+            CancellationToken.None
+        );
+        var parkedJob = claims[0];
+        var failure = new DispatchJobFailure { ExceptionType = "Test", EventId = 1 };
+        await store.ParkAsync(
+            parkedJob.Job.Id,
+            parkedJob.ClaimToken,
+            failure,
+            CancellationToken.None
+        );
+        var afterPark = await store.GetBacklogAsync(CancellationToken.None);
+
+        Assert.Equal(before.Pending + 3, afterAdd.Pending);
+        Assert.Equal(before.Parked, afterAdd.Parked);
+        Assert.NotNull(afterAdd.OldestPendingAge);
+        Assert.True(afterAdd.OldestPendingAge >= TimeSpan.FromMinutes(119));
+        Assert.Equal(before.Pending + 2, afterPark.Pending);
+        Assert.Equal(before.Parked + 1, afterPark.Parked);
+    }
+
+    #endregion
+
+    #region PruneDeliveredAsync Tests
+
+    [Fact]
+    public async Task PruneDeliveredAsync_WithAnOldDeliveredJob_DeletesItInBatchesAndKeepsTheRest()
+    {
+        var kind = CreateKind();
+        await using var serviceProvider = CreateServiceProvider(kind, new HandlerProbe(), false);
+        var storeManagerFactory = serviceProvider.GetRequiredService<IStoreManagerFactory>();
+        await AddJobsAsync(storeManagerFactory, kind, 4, CancellationToken.None);
+        await using var storeManager = await storeManagerFactory.CreateAsync(
+            CancellationToken.None
+        );
+        var store = storeManager.GetStore<IDispatchJobStore>();
+        var claimed = await store.ClaimAsync(
+            CreateClaim(kind, "first", Guid.NewGuid(), 4),
+            CancellationToken.None
+        );
+        foreach (var job in claimed.Take(3))
+        {
+            await store.CompleteAsync(job.Job.Id, job.ClaimToken, CancellationToken.None);
+        }
+
+        // Two of the three delivered jobs are older than the retention; the fourth job is still pending.
+        await ExecuteOwnerSqlAsync(
+            """
+            UPDATE "DispatchJobs" SET "CompletedWhen" = now() - interval '10 days'
+            WHERE "Id" IN (@first, @second)
+            """,
+            ("first", claimed[0].Job.Id),
+            ("second", claimed[1].Job.Id),
+            CancellationToken.None
+        );
+
+        var retention = TimeSpan.FromDays(7);
+        var firstBatch = await store.PruneDeliveredAsync(retention, 1, CancellationToken.None);
+        var secondBatch = await store.PruneDeliveredAsync(retention, 10, CancellationToken.None);
+        var thirdBatch = await store.PruneDeliveredAsync(retention, 10, CancellationToken.None);
+        var rows = await ReadRowsAsync(kind, CancellationToken.None);
+
+        Assert.Equal(1, firstBatch);
+        Assert.Equal(1, secondBatch);
+        Assert.Equal(0, thirdBatch);
+        Assert.Equal(2, rows.Count);
+        Assert.Contains(rows, row => row.State == DeliveredState);
+        Assert.Contains(rows, row => row.State == PendingState);
+    }
+
+    #endregion
+
     #region Drainer Tests
 
     [Fact]
@@ -487,6 +581,34 @@ public sealed class DispatchJobOutboxEndToEndTests(PostgresFixture fixture)
         return jobIds.ToArray();
     }
 
+    private async ValueTask ExecuteOwnerSqlAsync(
+        string sql,
+        (string Name, Guid Value) parameter,
+        CancellationToken cancellationToken
+    )
+    {
+        await using var connection = new NpgsqlConnection(fixture.OwnerConnectionString);
+        await connection.OpenAsync(cancellationToken);
+        await using var command = new NpgsqlCommand(sql, connection);
+        command.Parameters.AddWithValue(parameter.Name, parameter.Value);
+        await command.ExecuteNonQueryAsync(cancellationToken);
+    }
+
+    private async ValueTask ExecuteOwnerSqlAsync(
+        string sql,
+        (string Name, Guid Value) first,
+        (string Name, Guid Value) second,
+        CancellationToken cancellationToken
+    )
+    {
+        await using var connection = new NpgsqlConnection(fixture.OwnerConnectionString);
+        await connection.OpenAsync(cancellationToken);
+        await using var command = new NpgsqlCommand(sql, connection);
+        command.Parameters.AddWithValue(first.Name, first.Value);
+        command.Parameters.AddWithValue(second.Name, second.Value);
+        await command.ExecuteNonQueryAsync(cancellationToken);
+    }
+
     // Ends every claim on the kind's rows on the database's clock, as the claim's duration passing would.
     private async ValueTask ExpireClaimsAsync(string kind, CancellationToken cancellationToken)
     {
@@ -593,6 +715,13 @@ public sealed class DispatchJobOutboxEndToEndTests(PostgresFixture fixture)
 
         public ValueTask<IAsyncDisposable?> TryAcquirePermitAsync(
             DispatchPermitRequest request,
+            CancellationToken cancellationToken
+        ) => throw new NotSupportedException();
+
+        public ValueTask<bool> TryClaimPassAsync(
+            string pass,
+            TimeSpan interval,
+            DateTimeOffset now,
             CancellationToken cancellationToken
         ) => throw new NotSupportedException();
     }

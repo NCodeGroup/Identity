@@ -36,6 +36,7 @@ the only package that references the OpenTelemetry SDK. It adds:
 | `NCode.Identity.OpenId.Authentication`  | `NCode.Identity.OpenId.Authentication`  | `OpenIdAuthenticationMetrics.MeterName` |
 | `NCode.Identity.Events`                 | `NCode.Identity.Events`                 | `EventMetrics.MeterName`                |
 | `NCode.Identity.Mail`                   | `NCode.Identity.Mail`                   | `MailMetrics.MeterName`                 |
+| `NCode.Identity.Dispatch`               | `NCode.Identity.Dispatch`               | `DispatchMetrics.MeterName`             |
 | `NCode.Identity.Bff`                    | `NCode.Identity.Bff`                    | `BffTelemetry.MeterName`                |
 | `NCode.Identity.OpenId.GlobalDirectory` | `NCode.Identity.OpenId.GlobalDirectory` | `GlobalDirectoryMetrics.MeterName`      |
 | `NCode.Identity.OpenId.Client`          | `NCode.Identity.OpenId.Client`          | `OpenIdClientMetrics.MeterName`         |
@@ -135,6 +136,35 @@ Counter, unit `{message}`, meter `NCode.Identity.Mail`. Recorded once for each d
 | Attribute                    | Values                                                  |
 | ---------------------------- | ------------------------------------------------------- |
 | `ncode.identity.mail.result` | `delivered`, `failed` (the transport raised an error)   |
+
+### `ncode.identity.dispatch.jobs.pending`
+
+Observable gauge, unit `{job}`, meter `NCode.Identity.Dispatch`. The number of dispatch jobs in the cell's outbox that
+are pending, whether due or waiting out a back-off, as the draining replica last read it
+([ADR-1558](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1558-a-dispatched-job-commits-with-its-change-to-a-database-outbox-that-the-cells-replicas-drain-under-claims.md)).
+Every replica that drains reports the cell's count, so aggregate it with a maximum, not a sum. It has no attributes.
+
+### `ncode.identity.dispatch.jobs.oldest_pending.age`
+
+Observable gauge, unit `s`, meter `NCode.Identity.Dispatch`. The seconds since the oldest pending dispatch job was
+created, `0` when none is pending. A value that grows means the drain falls behind, which an operator alerts on. It has
+no attributes.
+
+### `ncode.identity.dispatch.jobs.parked`
+
+Observable gauge, unit `{job}`, meter `NCode.Identity.Dispatch`. The number of dispatch jobs that are parked, after
+their last attempt or because their payload could not be read, and wait for a person. It has no attributes.
+
+### `ncode.identity.dispatch.job.attempts`
+
+Counter, unit `{attempt}`, meter `NCode.Identity.Dispatch`. Recorded once for each attempt to deliver a dispatch job
+that ended in a delivery or in a failure, a retried one and a parked one alike. An attempt that found no permit and
+waited is not counted.
+
+| Attribute                         | Values                                                                                              |
+| --------------------------------- | --------------------------------------------------------------------------------------------------- |
+| `ncode.identity.dispatch.kind`    | The job's registered kind, such as `mail-delivery`; `_OTHER` for a row whose kind the node does not register |
+| `ncode.identity.dispatch.result`  | `delivered`, `failed`                                                                               |
 
 ### `ncode.identity.directory.replica.age`
 

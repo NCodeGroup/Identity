@@ -31,3 +31,11 @@ NCode.Identity.Dispatch.Options.InProcessJobDispatcherOptions.MaxConcurrentJobs.
 NCode.Identity.Dispatch.Options.InProcessJobDispatcherOptions.MaxConcurrentJobs.set -> void
 NCode.Identity.Dispatch.Options.InProcessJobDispatcherOptions.QueueCapacity.get -> int
 NCode.Identity.Dispatch.Options.InProcessJobDispatcherOptions.QueueCapacity.set -> void
+const NCode.Identity.Dispatch.DispatchMetrics.MeterName = "NCode.Identity.Dispatch" -> string!
+NCode.Identity.Dispatch.DispatchMetrics
+NCode.Identity.Dispatch.Options.DispatchDrainOptions.DeliveredRetention.get -> System.TimeSpan
+NCode.Identity.Dispatch.Options.DispatchDrainOptions.DeliveredRetention.set -> void
+NCode.Identity.Dispatch.Options.DispatchDrainOptions.MetricsInterval.get -> System.TimeSpan
+NCode.Identity.Dispatch.Options.DispatchDrainOptions.MetricsInterval.set -> void
+NCode.Identity.Dispatch.Options.DispatchDrainOptions.PruneInterval.get -> System.TimeSpan
+NCode.Identity.Dispatch.Options.DispatchDrainOptions.PruneInterval.set -> void

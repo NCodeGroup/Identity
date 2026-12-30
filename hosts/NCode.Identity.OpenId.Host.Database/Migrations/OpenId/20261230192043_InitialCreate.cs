@@ -1178,6 +1178,11 @@ namespace NCode.Identity.OpenId.Host.Database.Migrations.OpenId
                 columns: new[] { "TenantId", "NormalizedSubjectId" });
 
             migrationBuilder.CreateIndex(
+                name: "IX_DispatchJobs_State_CompletedWhen",
+                table: "DispatchJobs",
+                columns: new[] { "State", "CompletedWhen" });
+
+            migrationBuilder.CreateIndex(
                 name: "IX_DispatchJobs_State_DueWhen",
                 table: "DispatchJobs",
                 columns: new[] { "State", "DueWhen" });

@@ -65,6 +65,41 @@ public class DispatchDrainOptionsValidatorTests
         );
     }
 
+    [Theory]
+    [InlineData(nameof(DispatchDrainOptions.MetricsInterval))]
+    [InlineData(nameof(DispatchDrainOptions.PruneInterval))]
+    public void Validate_WhenAReportingOrPruneIntervalIsZero_Fails(string property)
+    {
+        var validator = CreateValidator(TimeSpan.FromMinutes(5));
+        var options = new DispatchDrainOptions();
+        typeof(DispatchDrainOptions).GetProperty(property)!.SetValue(options, TimeSpan.Zero);
+
+        var result = validator.Validate(null, options);
+
+        Assert.True(result.Failed);
+        Assert.Contains(
+            $"DispatchDrainOptions.{property} ('Dispatch:Drain:{property}')",
+            result.FailureMessage,
+            StringComparison.Ordinal
+        );
+    }
+
+    [Fact]
+    public void Validate_WhenDeliveredRetentionIsNotPositive_Fails()
+    {
+        var validator = CreateValidator(TimeSpan.FromMinutes(5));
+        var options = new DispatchDrainOptions { DeliveredRetention = TimeSpan.Zero };
+
+        var result = validator.Validate(null, options);
+
+        Assert.True(result.Failed);
+        Assert.Contains(
+            "DispatchDrainOptions.DeliveredRetention ('Dispatch:Drain:DeliveredRetention')",
+            result.FailureMessage,
+            StringComparison.Ordinal
+        );
+    }
+
     [Fact]
     public void Validate_WhenMaxInFlightPerTenantIsNegative_Fails()
     {

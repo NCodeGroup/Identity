@@ -24,6 +24,7 @@ internal sealed class CoordinationDispatchCoordinator(
     IMembershipService membership,
     ISemaphoreService semaphores,
     IHostSessionService sessions,
+    IClaimService claims,
     IOptions<CoordinationHostOptions> hostOptions,
     TimeProvider timeProvider,
     Random random,
@@ -71,6 +72,11 @@ internal sealed class CoordinationDispatchCoordinator(
     /// Gets the host's coordination session.
     /// </summary>
     private IHostSessionService Sessions { get; } = sessions;
+
+    /// <summary>
+    /// Gets the claim primitive that gives a periodic pass to one node per interval.
+    /// </summary>
+    private IClaimService Claims { get; } = claims;
 
     /// <summary>
     /// Gets the options that name the host's keyspace and membership group.
@@ -265,5 +271,25 @@ internal sealed class CoordinationDispatchCoordinator(
             Held.TryRemove(key, out _);
             throw;
         }
+    }
+
+    /// <inheritdoc />
+    public ValueTask<bool> TryClaimPassAsync(
+        string pass,
+        TimeSpan interval,
+        DateTimeOffset now,
+        CancellationToken cancellationToken
+    )
+    {
+        ArgumentException.ThrowIfNullOrEmpty(pass);
+
+        return PeriodicPassClaims.TryClaimAsync(
+            Claims,
+            HostOptions.Value,
+            pass,
+            interval,
+            now,
+            cancellationToken
+        );
     }
 }

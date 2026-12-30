@@ -12,7 +12,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace NCode.Identity.OpenId.Host.Database.Migrations.OpenId
 {
     [DbContext(typeof(OpenIdDbContext))]
-    [Migration("20261230101543_InitialCreate")]
+    [Migration("20261230192043_InitialCreate")]
     partial class InitialCreate
     {
         /// <inheritdoc />
@@ -2254,6 +2254,8 @@ namespace NCode.Identity.OpenId.Host.Database.Migrations.OpenId
                         .HasColumnType("character varying(300)");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("State", "CompletedWhen");
 
                     b.HasIndex("State", "DueWhen");
 

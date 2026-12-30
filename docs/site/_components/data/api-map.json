@@ -2209,6 +2209,18 @@
       "package": "NCode.Identity.Dispatch"
     },
     {
+      "id": "ncode-identity-dispatch-dispatchmetrics",
+      "group": "ncode-identity-dispatch",
+      "type": "DispatchMetrics",
+      "member": null,
+      "signatures": [
+        "public static class DispatchMetrics"
+      ],
+      "summary": "Names the meter through which the outbox drainer records its instruments, so a host can subscribe to it, for example with OpenTelemetry's `AddMeter`.",
+      "page": "/packages/infrastructure-ports/",
+      "package": "NCode.Identity.Dispatch"
+    },
+    {
       "id": "ncode-identity-dispatch-options-dispatchdrainoptions",
       "group": "ncode-identity-dispatch",
       "type": "DispatchDrainOptions",
@@ -2216,7 +2228,7 @@
       "signatures": [
         "public sealed class DispatchDrainOptions"
       ],
-      "summary": "Configures how each replica drains the durable outbox of dispatched jobs: whether it drains at all, how long a claim on a job lasts, how often it polls for due jobs, how many claimed jobs it runs at once and how many jobs of one tenant run at once across the cell.",
+      "summary": "Configures how each replica drains the durable outbox of dispatched jobs: whether it drains at all, how long a claim on a job lasts, how often it polls for due jobs, how many claimed jobs it runs at once, how many jobs of one tenant run at once across the cell, how often it reports the backlog and how long delivered jobs are kept. A replica that does not drain neither reports the backlog nor prunes.",
       "page": "/packages/infrastructure-ports/",
       "package": "NCode.Identity.Dispatch"
     },
@@ -2241,6 +2253,18 @@
         "public sealed record ClaimedDispatchJob"
       ],
       "summary": "Represents a job that an `IDispatchJobStore` claimed for a drainer.",
+      "page": "/packages/infrastructure-ports/",
+      "package": "NCode.Identity.Dispatch.Abstractions"
+    },
+    {
+      "id": "ncode-identity-dispatch-dispatchbacklog",
+      "group": "ncode-identity-dispatch-abstractions",
+      "type": "DispatchBacklog",
+      "member": null,
+      "signatures": [
+        "public sealed record DispatchBacklog"
+      ],
+      "summary": "Represents the backlog of the dispatch outbox as an `IDispatchJobStore` reads it: the jobs that wait to be delivered, the oldest of them, and the jobs that are parked.",
       "page": "/packages/infrastructure-ports/",
       "package": "NCode.Identity.Dispatch.Abstractions"
     },

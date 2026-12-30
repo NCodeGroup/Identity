@@ -40,6 +40,7 @@ internal sealed class OutboxJobDrainer(
     IDispatchPayloadProtector payloadProtector,
     IDispatchJobRunner jobRunner,
     IDispatchCoordinator coordinator,
+    OutboxMetrics metrics,
     IOptions<DispatchDrainOptions> optionsAccessor,
     TimeProvider timeProvider,
     Random random,
@@ -89,6 +90,11 @@ internal sealed class OutboxJobDrainer(
     /// Gets the coordinator that wakes the drainer, names its claims' owner and grants permits.
     /// </summary>
     private IDispatchCoordinator Coordinator { get; } = coordinator;
+
+    /// <summary>
+    /// Gets the instruments that count each attempt.
+    /// </summary>
+    private OutboxMetrics Metrics { get; } = metrics;
 
     /// <summary>
     /// Gets the options of the drain.
@@ -541,12 +547,16 @@ internal sealed class OutboxJobDrainer(
     /// </summary>
     /// <param name="claimed">The claimed job.</param>
     /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation.</returns>
-    private ValueTask CompleteAsync(ClaimedDispatchJob claimed) =>
-        RecordAsync(
+    private ValueTask CompleteAsync(ClaimedDispatchJob claimed)
+    {
+        var metricKind = GetMetricKind(claimed);
+        Metrics.Delivered(metricKind);
+        return RecordAsync(
             claimed,
             (store, cancellationToken) =>
                 store.CompleteAsync(claimed.Job.Id, claimed.ClaimToken, cancellationToken)
         );
+    }
 
     /// <summary>
     /// Records that a claimed job is due again after a delay.
@@ -557,6 +567,8 @@ internal sealed class OutboxJobDrainer(
     /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation.</returns>
     private ValueTask RetryAsync(ClaimedDispatchJob claimed, TimeSpan delay, Exception exception)
     {
+        var metricKind = GetMetricKind(claimed);
+        Metrics.Failed(metricKind);
         var failure = CreateFailure(exception, EventIds.OutboxJobFailed);
         return RecordAsync(
             claimed,
@@ -580,6 +592,8 @@ internal sealed class OutboxJobDrainer(
     /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation.</returns>
     private ValueTask ParkAsync(ClaimedDispatchJob claimed, Exception exception, int eventId)
     {
+        var metricKind = GetMetricKind(claimed);
+        Metrics.Failed(metricKind);
         var failure = CreateFailure(exception, eventId);
         return RecordAsync(
             claimed,
@@ -587,6 +601,15 @@ internal sealed class OutboxJobDrainer(
                 store.ParkAsync(claimed.Job.Id, claimed.ClaimToken, failure, cancellationToken)
         );
     }
+
+    /// <summary>
+    /// Gets the name that a claimed job's kind records under in metrics: the kind's name when this node registers it,
+    /// otherwise <see langword="null"/>, so a row never creates a series with a value it chose.
+    /// </summary>
+    /// <param name="claimed">The claimed job.</param>
+    /// <returns>The name of the registered kind, or <see langword="null"/>.</returns>
+    private string? GetMetricKind(ClaimedDispatchJob claimed) =>
+        KindRegistry.TryGetKind(claimed.Job.Kind, out var kind) ? kind.Name : null;
 
     /// <summary>
     /// Records the outcome of a claimed job in a unit of work of its own, on a token that only

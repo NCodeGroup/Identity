@@ -470,6 +470,14 @@ identity host binds it. It tunes the drainer of the outbox dispatcher on each re
 - `PollInterval` (time span, `00:00:05`; a timer period): how long the drainer waits after a pass that claimed fewer
   jobs than `MaxConcurrentJobs`.
 - `MaxConcurrentJobs` (integer, `16`; at least 1): the most jobs one pass claims and runs at once.
+- `MetricsInterval` (time span, `00:00:15`; a timer period): how often this replica reads the outbox's backlog to report
+  it through the dispatch metrics.
+- `DeliveredRetention` (time span, `7.00:00:00`; greater than zero): how long a delivered job is kept before the prune
+  pass deletes it.
+- `PruneInterval` (time span, `01:00:00`; a timer period): how often the prune pass of delivered jobs runs, on one
+  replica of the cell per interval.
+
+A replica whose `Enabled` is `false` neither reports the backlog nor prunes.
 
 ## InProcessJobDispatcher
 

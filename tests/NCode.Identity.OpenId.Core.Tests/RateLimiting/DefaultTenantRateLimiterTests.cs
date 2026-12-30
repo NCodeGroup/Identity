@@ -40,8 +40,12 @@ public sealed class DefaultTenantRateLimiterTests : BaseTests, IAsyncLifetime
 
     private const string PartitionValue = "value";
 
-    // The rate-limiting package's instrument and attributes, which it keeps internal.
+    // The meter, instrument, unit and attributes of the metric, as dashboards query them.
+    private const string MeterName = "NCode.Identity.RateLimiting";
+
     private const string RequestsName = "ncode.identity.rate_limiting.requests";
+
+    private const string RequestsUnit = "{request}";
 
     private const string PartitionAttribute = "ncode.identity.rate_limiting.partition";
 
@@ -112,11 +116,7 @@ public sealed class DefaultTenantRateLimiterTests : BaseTests, IAsyncLifetime
         // The meter factory scopes the meter to this test, so the collector sees only this limiter's measurements.
         MetricsProvider = new ServiceCollection().AddMetrics().BuildServiceProvider();
         var meterFactory = MetricsProvider.GetRequiredService<IMeterFactory>();
-        Collector = new MetricCollector<long>(
-            meterFactory,
-            RateLimitingMetrics.MeterName,
-            RequestsName
-        );
+        Collector = new MetricCollector<long>(meterFactory, MeterName, RequestsName);
 
         MockCounterService = CreateStrictMock<ICounterService>();
         CoordinationServices = SingleNodeCoordination.CreateServiceProvider(TimeProvider);
@@ -384,6 +384,7 @@ public sealed class DefaultTenantRateLimiterTests : BaseTests, IAsyncLifetime
         await Limiter.AcquireAsync(Stage, MockContext.Object, null, CancellationToken.None);
 
         var measurement = Assert.Single(Collector.GetMeasurementSnapshot());
+        Assert.Equal(RequestsUnit, Collector.Instrument?.Unit);
         Assert.Equal(
             OpenIdConstants.TenantEnvironmentTypes.Production,
             measurement.Tags.GetValueOrDefault(AuthenticationMetrics.TenantEnvironmentTypeAttribute)

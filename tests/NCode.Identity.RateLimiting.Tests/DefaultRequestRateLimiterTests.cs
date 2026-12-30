@@ -31,6 +31,17 @@ public sealed class DefaultRequestRateLimiterTests : BaseTests, IAsyncLifetime
 
     private const string PartitionValue = "value";
 
+    // The meter, instrument, unit and attributes of the metric, as dashboards query them.
+    private const string MeterName = "NCode.Identity.RateLimiting";
+
+    private const string RequestsName = "ncode.identity.rate_limiting.requests";
+
+    private const string RequestsUnit = "{request}";
+
+    private const string PartitionAttribute = "ncode.identity.rate_limiting.partition";
+
+    private const string ResultAttribute = "ncode.identity.rate_limiting.result";
+
     // Fifteen seconds into the minute, so the previous window weighs three quarters.
     private static DateTimeOffset WindowStart { get; } = new(2026, 10, 19, 12, 0, 0, TimeSpan.Zero);
 
@@ -79,11 +90,7 @@ public sealed class DefaultRequestRateLimiterTests : BaseTests, IAsyncLifetime
         SharedCounterService = CoordinationServices.GetRequiredService<ICounterService>();
         var meterFactory = CoordinationServices.GetRequiredService<IMeterFactory>();
         Metrics = new RateLimitJudgementMetrics(meterFactory);
-        Collector = new MetricCollector<long>(
-            meterFactory,
-            RateLimitingMetrics.MeterName,
-            RateLimitJudgementMetrics.RequestsName
-        );
+        Collector = new MetricCollector<long>(meterFactory, MeterName, RequestsName);
         var keyspace = new Keyspace(Cluster, ScopeName);
         Scope = new RecordingRateLimitScope(keyspace);
         Limiter = CreateLimiter(MockCounterService.Object);
@@ -674,11 +681,9 @@ public sealed class DefaultRequestRateLimiterTests : BaseTests, IAsyncLifetime
 
         var measurement = Assert.Single(Collector.GetMeasurementSnapshot());
         Assert.Equal(1, measurement.Value);
-        Assert.Equal("within", measurement.Tags[RateLimitJudgementMetrics.PartitionAttribute]);
-        Assert.Equal(
-            RateLimitResults.Admitted,
-            measurement.Tags[RateLimitJudgementMetrics.ResultAttribute]
-        );
+        Assert.Equal(RequestsUnit, Collector.Instrument?.Unit);
+        Assert.Equal("within", measurement.Tags[PartitionAttribute]);
+        Assert.Equal(RateLimitResults.Admitted, measurement.Tags[ResultAttribute]);
         Assert.Equal("value", measurement.Tags["scope.attribute"]);
     }
 
@@ -694,11 +699,8 @@ public sealed class DefaultRequestRateLimiterTests : BaseTests, IAsyncLifetime
         await Limiter.AcquireAsync(Stage, Context, Scope, CancellationToken.None);
 
         var measurement = Assert.Single(Collector.GetMeasurementSnapshot());
-        Assert.Equal("limited", measurement.Tags[RateLimitJudgementMetrics.PartitionAttribute]);
-        Assert.Equal(
-            RateLimitResults.StoreUnavailable,
-            measurement.Tags[RateLimitJudgementMetrics.ResultAttribute]
-        );
+        Assert.Equal("limited", measurement.Tags[PartitionAttribute]);
+        Assert.Equal(RateLimitResults.StoreUnavailable, measurement.Tags[ResultAttribute]);
     }
 
     [Fact]

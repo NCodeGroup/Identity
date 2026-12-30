@@ -83,9 +83,10 @@ internal sealed class IdentityServerBuilder : IIdentityServerBuilder
 
         serviceCollection.AddEventServices();
 
-        // The in-process, self-scheduling job dispatcher is the default adapter; a host swaps in a durable or
-        // distributed backend (outbox, broker, scheduler cluster) by registering its own IJobDispatcher first.
-        serviceCollection.AddDispatchServices().AddInProcessJobDispatcher();
+        // The outbox dispatcher writes each job in the unit of work of its change and every replica drains it
+        // (ADR-1558); a composition without a store removes IJobDispatcher and calls
+        // GetBuilder<DispatchLibrary>().AddInProcessJobDispatcher().
+        serviceCollection.AddDispatchServices().AddOutboxJobDispatcher();
 
         // Mail is queued through the job dispatcher; the host registers the transport that delivers it (ADR-1532).
         MailLibraryBuilder = serviceCollection.AddMailServices();

@@ -10,6 +10,7 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 using Moq;
 using NCode.Identity.AspNetCore;
+using NCode.Identity.Dispatch;
 using NCode.Identity.OpenId;
 using NCode.Identity.OpenId.Tenants;
 using NCode.Identity.Secrets.Persistence.Options;
@@ -77,6 +78,9 @@ public class DeploymentSafetyRegistrationTests
     {
         var serviceCollection = new ServiceCollection();
         serviceCollection.AddSingleton(CreateEnvironment(environmentName));
+
+        // A deployment composes a durable dispatcher, which this strict mock stands in for.
+        serviceCollection.AddSingleton(new Mock<IJobDispatcher>(MockBehavior.Strict).Object);
         return serviceCollection;
     }
 
@@ -372,6 +376,36 @@ public class DeploymentSafetyRegistrationTests
         await using var serviceProvider = serviceCollection.BuildServiceProvider();
 
         serviceProvider.GetRequiredService<IStartupValidator>().Validate();
+    }
+
+    [Fact]
+    public async Task AddDeploymentSafety_WhenLocalDevelopmentIsOffAndTheDispatcherIsInProcess_FailsOnStart()
+    {
+        var serviceCollection = new ServiceCollection();
+        serviceCollection.AddSingleton(CreateEnvironment(Environments.Production));
+        serviceCollection.AddSingleton(
+            new Mock<IHostApplicationLifetime>(MockBehavior.Strict).Object
+        );
+        serviceCollection.AddLogging();
+        serviceCollection.AddDispatchServices().AddInProcessJobDispatcher();
+        serviceCollection.AddDeploymentSafety(CreateSafeConfiguration());
+        serviceCollection.Configure<KeyManagementOptions>(options =>
+        {
+            options.XmlRepository = new Mock<IXmlRepository>(MockBehavior.Strict).Object;
+            options.XmlEncryptor = new Mock<IXmlEncryptor>(MockBehavior.Strict).Object;
+        });
+        await using var serviceProvider = serviceCollection.BuildServiceProvider();
+
+        var exception = Assert.Throws<OptionsValidationException>(() =>
+            serviceProvider.GetRequiredService<IStartupValidator>().Validate()
+        );
+
+        var failure = Assert.Single(exception.Failures);
+        Assert.Contains(
+            "the job dispatcher is the in-process adapter",
+            failure,
+            StringComparison.Ordinal
+        );
     }
 
     [Fact]

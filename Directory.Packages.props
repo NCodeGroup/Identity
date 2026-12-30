@@ -112,7 +112,7 @@
     <PackageVersion Include="NCode.PropertyBag" Version="2.2.1" />
     <PackageVersion Include="NCode.PropertyBag.Abstractions" Version="2.2.1" />
     <PackageVersion Include="NCode.Registration" Version="1.5.1" />
-    <!-- The NCode.Jose product, which NCodeGroup/Jose publishes; every package at one release, also one no project references (ADR-1545). Release 2.0.0, the newest, is taken before it is three days old (published 2026-12-30): an explicit exception under project-template ADR-0009, decision 3, until 2027-01-02, removed once the version ages. -->
+    <!-- The NCode.Jose product, which NCodeGroup/Jose publishes; every package at one release, also one no project references (ADR-1545). Its newest release is taken without the three-day cooldown (ADR-1545). -->
     <PackageVersion Include="NCode.Cose" Version="2.0.0" />
     <PackageVersion Include="NCode.Cose.Abstractions" Version="2.0.0" />
     <PackageVersion Include="NCode.Cwt" Version="2.0.0" />
@@ -131,13 +131,13 @@
     <PackageVersion Include="NCode.Jwt.Abstractions" Version="2.0.0" />
     <PackageVersion Include="NCode.Jwt.AspNetCore" Version="2.0.0" />
     <PackageVersion Include="NCode.Jwt.SdJwt" Version="2.0.0" />
-    <!-- The NCode.Secrets product, the key model NCode.Jose builds on, which NCodeGroup/Secrets publishes; every package at one release, also one no project references (ADR-1545). Release 2.0.0, the newest, meets NCode.Jose 2.0.0's need of NCode.Secrets 2.0.0 or later and is taken before it is three days old (published 2026-12-30): an explicit exception under project-template ADR-0009, decision 3, until 2027-01-02, removed once the version ages. -->
-    <PackageVersion Include="NCode.Secrets" Version="2.0.0" />
-    <PackageVersion Include="NCode.Secrets.Abstractions" Version="2.0.0" />
-    <PackageVersion Include="NCode.Secrets.AwsKms" Version="2.0.0" />
-    <PackageVersion Include="NCode.Secrets.AzureKeyVault" Version="2.0.0" />
-    <PackageVersion Include="NCode.Secrets.GoogleCloudKms" Version="2.0.0" />
-    <PackageVersion Include="NCode.Secrets.KeyRing" Version="2.0.0" />
+    <!-- The NCode.Secrets product, the key model NCode.Jose builds on, which NCodeGroup/Secrets publishes; every package at one release, also one no project references (ADR-1545). Its newest release is taken without the three-day cooldown, and meets NCode.Jose's need of NCode.Secrets (ADR-1545). -->
+    <PackageVersion Include="NCode.Secrets" Version="2.0.1" />
+    <PackageVersion Include="NCode.Secrets.Abstractions" Version="2.0.1" />
+    <PackageVersion Include="NCode.Secrets.AwsKms" Version="2.0.1" />
+    <PackageVersion Include="NCode.Secrets.AzureKeyVault" Version="2.0.1" />
+    <PackageVersion Include="NCode.Secrets.GoogleCloudKms" Version="2.0.1" />
+    <PackageVersion Include="NCode.Secrets.KeyRing" Version="2.0.1" />
     <!-- The NCode.Coordination product, which NCodeGroup/Coordination publishes; every package NCode.Identity references at one release, as NCodeGroup/Coordination decides. -->
     <PackageVersion Include="NCode.Coordination" Version="0.36.0" />
     <PackageVersion Include="NCode.Coordination.Abstractions" Version="0.36.0" />

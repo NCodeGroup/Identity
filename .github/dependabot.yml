@@ -30,6 +30,14 @@ updates:
     open-pull-requests-limit: 5
     cooldown:
       default-days: 3
+      # The NCode.Jose and NCode.Secrets products are taken at their newest release at once (ADR-1545).
+      exclude:
+        - 'NCode.Jose*'
+        - 'NCode.Secrets*'
+        - 'NCode.Cose*'
+        - 'NCode.Cwt*'
+        - 'NCode.Jwk'
+        - 'NCode.Jwt*'
     ignore:
       # The repository's analyzers build against the Roslyn that EF Core Design pins exactly, older than the Roslyn of every SDK global.json admits, so this version moves with EF Core Design, deliberately (ADR-1486, ADR-1493).
       - dependency-name: 'Microsoft.CodeAnalysis.CSharp'

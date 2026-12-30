@@ -6,6 +6,7 @@ using NCode.Identity.Dispatch;
 using NCode.Identity.OpenId.Coordination;
 using NCode.Identity.OpenId.Core.Tests;
 using NCode.Identity.OpenId.SecretProtection;
+using NCode.Identity.Persistence.Stores;
 using NCode.Identity.Secrets.Persistence.Options;
 using NCode.Identity.Secrets.Persistence.Protection;
 using Xunit;
@@ -52,30 +53,11 @@ public sealed class MasterKeyChangeAnnouncerTests : BaseTests
     #region RotatedAsync Tests
 
     [Fact]
-    public async Task Rotated_NotifiesTheOwnerAndDispatchesADelayedRewrapJob()
+    public async Task Rotated_NotifiesTheOwnerAndDispatchesNoJob()
     {
         MockChangeNotifier
             .Setup(x =>
                 x.PublishAsync("master-key-changed", "tenant:acme", It.IsAny<CancellationToken>())
-            )
-            .Returns(ValueTask.CompletedTask)
-            .Verifiable();
-        DispatchOptions? options = null;
-        MasterKeyRewrapJob? job = null;
-        Dispatcher
-            .Setup(x =>
-                x.DispatchAsync(
-                    It.IsAny<MasterKeyRewrapJob>(),
-                    It.IsAny<DispatchOptions>(),
-                    It.IsAny<CancellationToken>()
-                )
-            )
-            .Callback<MasterKeyRewrapJob, DispatchOptions?, CancellationToken>(
-                (j, o, _) =>
-                {
-                    job = j;
-                    options = o;
-                }
             )
             .Returns(ValueTask.CompletedTask)
             .Verifiable();
@@ -86,10 +68,7 @@ public sealed class MasterKeyChangeAnnouncerTests : BaseTests
                 CancellationToken.None
             );
 
-        Assert.Equal("tenant", job?.OwnerType);
-        Assert.Equal("acme", job?.OwnerId);
-        Assert.Equal(TimeSpan.FromMinutes(10), options?.Delay);
-        Assert.Equal(5, options?.MaxAttempts);
+        Assert.Empty(Dispatcher.Invocations);
     }
 
     [Fact]
@@ -104,6 +83,63 @@ public sealed class MasterKeyChangeAnnouncerTests : BaseTests
 
         await CreateAnnouncer()
             .RotatedAsync(new MasterKeyRotation(Owner, Info(1), null), CancellationToken.None);
+
+        Assert.Empty(Dispatcher.Invocations);
+    }
+
+    #endregion
+
+    #region EnlistAsync Tests
+
+    [Fact]
+    public async Task Enlist_DispatchesADelayedRewrapJobInTheUnitOfWorkThatStoresTheSuccessor()
+    {
+        var unitOfWork = CreateStrictMock<IStoreManager>().Object;
+        DispatchOptions? options = null;
+        MasterKeyRewrapJob? job = null;
+        Dispatcher
+            .Setup(x =>
+                x.DispatchAsync(
+                    unitOfWork,
+                    It.IsAny<MasterKeyRewrapJob>(),
+                    It.IsAny<DispatchOptions>(),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .Callback<IStoreManager, MasterKeyRewrapJob, DispatchOptions?, CancellationToken>(
+                (_, j, o, _) =>
+                {
+                    job = j;
+                    options = o;
+                }
+            )
+            .Returns(ValueTask.CompletedTask)
+            .Verifiable(Times.Once());
+
+        await CreateAnnouncer()
+            .EnlistAsync(
+                unitOfWork,
+                new MasterKeyRotation(Owner, Info(2), Info(1, DateTimeOffset.UnixEpoch)),
+                CancellationToken.None
+            );
+
+        Assert.Equal("tenant", job?.OwnerType);
+        Assert.Equal("acme", job?.OwnerId);
+        Assert.Equal(TimeSpan.FromMinutes(10), options?.Delay);
+        Assert.Equal(5, options?.MaxAttempts);
+    }
+
+    [Fact]
+    public async Task Enlist_WithoutARetiredKey_DispatchesNoJob()
+    {
+        var unitOfWork = CreateStrictMock<IStoreManager>().Object;
+
+        await CreateAnnouncer()
+            .EnlistAsync(
+                unitOfWork,
+                new MasterKeyRotation(Owner, Info(1), null),
+                CancellationToken.None
+            );
 
         Assert.Empty(Dispatcher.Invocations);
     }

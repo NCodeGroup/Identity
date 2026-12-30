@@ -4,26 +4,27 @@
 using Microsoft.Extensions.Options;
 using NCode.Identity.Dispatch;
 using NCode.Identity.OpenId.Coordination;
+using NCode.Identity.Persistence.Stores;
 using NCode.Identity.Secrets.Persistence.Options;
 using NCode.Identity.Secrets.Persistence.Protection;
 
 namespace NCode.Identity.OpenId.SecretProtection;
 
 /// <summary>
-/// Tells every replica that the master keys of an owner changed, and after a rotation schedules the rewrap of the
-/// values the retired key protects.
+/// Tells every replica that the master keys of an owner changed, and schedules the rewrap of the values the retired key
+/// protects in the unit of work that stores the rotation's successor.
 /// </summary>
 /// <remarks>
 /// The rewrap job is delayed by twice the refresh interval, by which time every replica has reloaded the owner's keys
-/// whether or not it received the notification. The in-process dispatcher is not durable; the maintenance pass catches
-/// up anything a restart dropped.
+/// whether or not it received the notification. It commits with the successor or not at all, and the maintenance pass
+/// catches up anything it leaves.
 /// </remarks>
-// See ADR-1407.
+// See ADR-1407 and ADR-1558.
 internal sealed class MasterKeyChangeAnnouncer(
     IChangeNotifier changeNotifier,
     IJobDispatcher jobDispatcher,
     IOptions<SecretProtectionOptions> options
-) : IMasterKeyChangeObserver
+) : IMasterKeyChangeObserver, IMasterKeyRotationParticipant
 {
     private const int RewrapMaxAttempts = 5;
 
@@ -47,6 +48,17 @@ internal sealed class MasterKeyChangeAnnouncer(
             ownerName,
             cancellationToken
         );
+    }
+
+    /// <inheritdoc />
+    public async ValueTask EnlistAsync(
+        IStoreManager unitOfWork,
+        MasterKeyRotation rotation,
+        CancellationToken cancellationToken
+    )
+    {
+        ArgumentNullException.ThrowIfNull(unitOfWork);
+        ArgumentNullException.ThrowIfNull(rotation);
 
         if (rotation.RetiredKey is null)
             return;
@@ -61,7 +73,12 @@ internal sealed class MasterKeyChangeAnnouncer(
             Delay = Options.Value.MasterKeys.RefreshInterval * 2,
             MaxAttempts = RewrapMaxAttempts,
         };
-        await JobDispatcher.DispatchAsync(rewrapJob, dispatchOptions, cancellationToken);
+        await JobDispatcher.DispatchAsync(
+            unitOfWork,
+            rewrapJob,
+            dispatchOptions,
+            cancellationToken
+        );
     }
 
     /// <inheritdoc />

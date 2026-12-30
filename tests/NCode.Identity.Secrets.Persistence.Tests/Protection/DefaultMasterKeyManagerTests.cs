@@ -25,6 +25,7 @@ public class DefaultMasterKeyManagerTests : BaseTests
     private Mock<IProtectedValueSource> Source { get; }
     private Mock<IProtectedValueSource> OtherSource { get; }
     private Mock<IMasterKeyChangeObserver> Observer { get; }
+    private List<IMasterKeyRotationParticipant> Participants { get; } = [];
     private Queue<IStoreManager> StoreManagers { get; } = new();
     private FakeTimeProvider Time { get; } =
         new(new DateTimeOffset(2026, 11, 4, 12, 0, 0, TimeSpan.Zero));
@@ -68,6 +69,7 @@ public class DefaultMasterKeyManagerTests : BaseTests
             new DefaultNearestOwnerRootKeyResolver(Parents.Object),
             [Source.Object, OtherSource.Object],
             [Observer.Object],
+            Participants,
             Microsoft.Extensions.Options.Options.Create(
                 new SecretProtectionOptions { MasterKeys = KeyOptions }
             ),
@@ -167,6 +169,32 @@ public class DefaultMasterKeyManagerTests : BaseTests
             )
             .Returns(ValueTask.CompletedTask)
             .Verifiable(Times.Once());
+    }
+
+    // Registers a participant that records that it enlisted and the rotation it was given.
+    private List<MasterKeyRotation> SetupParticipant(List<string> events)
+    {
+        var rotations = new List<MasterKeyRotation>();
+        var participant = CreateStrictMock<IMasterKeyRotationParticipant>();
+        participant
+            .Setup(x =>
+                x.EnlistAsync(
+                    It.IsAny<IStoreManager>(),
+                    It.IsAny<MasterKeyRotation>(),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .Returns(
+                (IStoreManager _, MasterKeyRotation rotation, CancellationToken _) =>
+                {
+                    events.Add("enlist");
+                    rotations.Add(rotation);
+                    return ValueTask.CompletedTask;
+                }
+            )
+            .Verifiable(Times.Once());
+        Participants.Add(participant.Object);
+        return rotations;
     }
 
     private void SetupRecoveryNotConfigured() =>
@@ -449,6 +477,108 @@ public class DefaultMasterKeyManagerTests : BaseTests
         Assert.Equal(successor.KeyId, rotation.ActiveKey.KeyId);
         Assert.Equal(active.KeyId, rotation.RetiredKey?.KeyId);
         Assert.False(rotation.RetiredKey?.IsActive);
+    }
+
+    [Fact]
+    public async Task Rotate_EnlistsEachParticipantInTheUnitOfWorkThatStoresTheSuccessorBeforeItsSave()
+    {
+        var active = CreateRow(1, Time.GetUtcNow().AddDays(-400));
+        var events = new List<string>();
+        SetupRootKey();
+        SetupRecoveryNotConfigured();
+        SetupList(active);
+        SetupRetire(active, () => events.Add("retire"));
+        var (added, _) = SetupInsert(onSave: _ => events.Add("insert"));
+        var enlisted = SetupParticipant(events);
+        Provider.Setup(x => x.Evict(Owner)).Verifiable(Times.Once());
+        SetupObserverRotated();
+
+        await CreateManager().RotateAsync(Owner, CancellationToken.None);
+
+        Assert.Equal(["retire", "enlist", "insert"], events);
+        var rotation = Assert.Single(enlisted);
+        var successor = Assert.Single(added);
+        Assert.Equal(successor.KeyId, rotation.ActiveKey.KeyId);
+        Assert.Equal(active.KeyId, rotation.RetiredKey?.KeyId);
+    }
+
+    [Fact]
+    public async Task Rotate_WhenTheInsertFails_RollsBackTheWorkTheParticipantsEnlisted()
+    {
+        var active = CreateRow(1, Time.GetUtcNow().AddDays(-400));
+        var events = new List<string>();
+        SetupRootKey();
+        SetupRecoveryNotConfigured();
+        SetupList(active);
+        SetupRetire(active);
+        SetupInsert(
+            new InvalidOperationException("insert failed"),
+            onSave: _ => events.Add("insert")
+        );
+        SetupParticipant(events);
+        SetupFindActive(null);
+        var saved = new List<DateTimeOffset?>();
+        SetupRevert(active, saved);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(async () =>
+            await CreateManager().RotateAsync(Owner, CancellationToken.None)
+        );
+
+        Assert.Equal(["enlist", "insert"], events);
+        Assert.Null(active.RetiredWhen);
+        Assert.Equal([(DateTimeOffset?)null], saved);
+        Assert.Empty(Observer.Invocations);
+    }
+
+    [Fact]
+    public async Task Rotate_WhenAParticipantFails_FailsTheRotationAndStoresNoSuccessor()
+    {
+        var active = CreateRow(1, Time.GetUtcNow().AddDays(-400));
+        var failure = new InvalidOperationException("enlist failed");
+        SetupRootKey();
+        SetupRecoveryNotConfigured();
+        SetupList(active);
+        SetupRetire(active);
+
+        var added = new List<PersistedMasterKey>();
+        var (insertStore, _) = EnqueueStoreManager();
+        insertStore
+            .Setup(x => x.AddAsync(It.IsAny<PersistedMasterKey>(), It.IsAny<CancellationToken>()))
+            .Returns(
+                (PersistedMasterKey row, CancellationToken _) =>
+                {
+                    added.Add(row);
+                    return ValueTask.CompletedTask;
+                }
+            )
+            .Verifiable();
+
+        var participant = CreateStrictMock<IMasterKeyRotationParticipant>();
+        participant
+            .Setup(x =>
+                x.EnlistAsync(
+                    It.IsAny<IStoreManager>(),
+                    It.IsAny<MasterKeyRotation>(),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .Returns(() => ValueTask.FromException(failure))
+            .Verifiable(Times.Once());
+        Participants.Add(participant.Object);
+
+        SetupFindActive(null);
+        var saved = new List<DateTimeOffset?>();
+        SetupRevert(active, saved);
+
+        var thrown = await Assert.ThrowsAsync<InvalidOperationException>(async () =>
+            await CreateManager().RotateAsync(Owner, CancellationToken.None)
+        );
+
+        Assert.Same(failure, thrown);
+        Assert.Single(added);
+        Assert.Null(active.RetiredWhen);
+        Assert.Equal([(DateTimeOffset?)null], saved);
+        Assert.Empty(Observer.Invocations);
     }
 
     [Fact]

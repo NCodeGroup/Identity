@@ -719,3 +719,5 @@ const NCode.Identity.Secrets.Persistence.Protection.SecretOwner.PlatformOwnerId 
 static NCode.Identity.Secrets.Persistence.Protection.SecretOwner.Platform.get -> NCode.Identity.Secrets.Persistence.Protection.SecretOwner
 NCode.Identity.Secrets.Persistence.IPublicJwksReader
 NCode.Identity.Secrets.Persistence.IPublicJwksReader.TryRead(System.Text.Json.JsonElement jwks, out System.Collections.Generic.IReadOnlyList<NCode.Secrets.Keys.SecretKey!>? keys, out string? error) -> bool
+NCode.Identity.Secrets.Persistence.Protection.IMasterKeyRotationParticipant
+NCode.Identity.Secrets.Persistence.Protection.IMasterKeyRotationParticipant.EnlistAsync(NCode.Identity.Persistence.Stores.IStoreManager! unitOfWork, NCode.Identity.Secrets.Persistence.Protection.MasterKeyRotation! rotation, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask

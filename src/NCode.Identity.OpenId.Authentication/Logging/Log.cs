@@ -446,6 +446,17 @@ internal static partial class Log
     );
 
     [LoggerMessage(
+        EventId = EventIds.BackChannelLogoutJobFailed,
+        Level = LogLevel.Error,
+        Message = "The back-channel logout notification for client '{ClientId}' was not created because its logout token could not be built; the session still ends."
+    )]
+    internal static partial void BackChannelLogoutJobFailed(
+        this ILogger logger,
+        string clientId,
+        Exception exception
+    );
+
+    [LoggerMessage(
         EventId = EventIds.ForwardedClientCertificateMalformed,
         Level = LogLevel.Warning,
         Message = "The client certificate forwarded in the '{HeaderName}' header could not be decoded as the configured '{Format}' format; the request is refused. Check that OpenId:MutualTls:Format matches how the proxy encodes the certificate."
@@ -715,6 +726,29 @@ internal static partial class Log
         string clientId,
         string endpointUrl,
         string reason,
+        Exception exception
+    );
+
+    [LoggerMessage(
+        EventId = EventIds.CibaPushDeliverySkipped,
+        Level = LogLevel.Information,
+        Message = "Skipped the CIBA push delivery for client '{ClientId}': {Reason}"
+    )]
+    internal static partial void CibaPushDeliverySkipped(
+        this ILogger logger,
+        string clientId,
+        string reason
+    );
+
+    [LoggerMessage(
+        EventId = EventIds.CibaPushApprovalRestoreFailed,
+        Level = LogLevel.Error,
+        Message = "The CIBA push delivery for client '{ClientId}' could not return request '{AuthReqId}' to the approved state after its tokens failed to mint."
+    )]
+    internal static partial void CibaPushApprovalRestoreFailed(
+        this ILogger logger,
+        string clientId,
+        string authReqId,
         Exception exception
     );
 

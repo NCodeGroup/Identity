@@ -69,7 +69,11 @@ dispatcher, and PostgreSQL is its reference store.
 1. **A job enlists in its change's unit of work.** `IJobDispatcher.DispatchAsync(unitOfWork, job, options, …)` adds the
    job's row to the caller's `IStoreManager`, and the caller's `SaveChangesAsync` commits the change and the row
    together, or neither. A producer whose change is in the database dispatches inside that unit of work: the CIBA
-   decision, the session end that notifies relying parties, and the master key rotation that schedules its rewrap.
+   decision, the session end that notifies relying parties, and the master key rotation that schedules its rewrap. The
+   function that decides a change may run again after a lost race, so it has no side effect of its own: a job whose
+   creation is not repeatable, such as a CIBA push's tokens, is created once per call and reused by the attempts that
+   follow, and a job whose creation can fail, such as a logout token, is built before the change's writes are staged and
+   is skipped rather than failing the change.
 2. **A job with no change of its own dispatches alone.** `IJobDispatcher.DispatchAsync(job, options, …)` commits a unit
    of work that holds only the row, for a periodic pass's job, such as the remote key sweep, and for an effect whose
    change lives outside the database, such as the mail that follows an email code kept in a coordination record.

@@ -159,6 +159,29 @@ public interface ISessionService
     );
 
     /// <summary>
+    /// Terminates every session the specified subject holds as <c>RevokeAllAsync</c> does, and also notifies the
+    /// additional relying parties, such as the clients a logout request names, in the same subject-wide termination.
+    /// </summary>
+    /// <param name="openIdContext">The <see cref="OpenIdContext"/> instance associated with the current
+    /// request.</param>
+    /// <param name="subjectId">The stable, server-owned principal identifier whose sessions are terminated.</param>
+    /// <param name="reason">The reason the sessions are being terminated: one of
+    /// <see cref="SessionTerminationReasons"/> or an extension's own name.</param>
+    /// <param name="additionalClientIds">The identifiers of the clients to notify besides the ones the terminated
+    /// sessions list.</param>
+    /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
+    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing the number of
+    /// sessions this call terminated; a session a concurrent caller terminated first is not counted.</returns>
+    /// <exception cref="ArgumentException">The <paramref name="subjectId"/> is null or empty.</exception>
+    ValueTask<int> RevokeAllAsync(
+        OpenIdContext openIdContext,
+        string subjectId,
+        string reason,
+        IReadOnlyCollection<string> additionalClientIds,
+        CancellationToken cancellationToken
+    );
+
+    /// <summary>
     /// Terminates every session the specified subject holds <em>except</em> the one identified by
     /// <paramref name="exceptSessionId"/> ("sign out everywhere else"), terminating each remaining session individually
     /// through the <see cref="OnSessionTerminatedCommand"/> seam. A session no caller terminated is terminated, an

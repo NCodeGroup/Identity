@@ -84,9 +84,11 @@ a retired key is destroyed once a scan finds no value that still names it. The p
    destroyed automatically.
 10. **Announcement and rewrap job.** `IMasterKeyChangeObserver` receives a rotation and a destruction after the commit,
     on a bounded token of its own, and a failing observer is logged and swallowed. The family's observer publishes the
-    owner on the `master-key-changed` topic, which every replica's handler answers by evicting the owner, and after a
-    rotation dispatches a `MasterKeyRewrapJob` delayed by twice the refresh interval, by which time every replica has
-    reloaded. The dispatcher is not durable, so the job only brings the work forward.
+    owner on the `master-key-changed` topic, which every replica's handler answers by evicting the owner. As an
+    `IMasterKeyRotationParticipant`, it dispatches a `MasterKeyRewrapJob` in the unit of work that stores the successor,
+    so the job commits with the rotation or not at all (ADR-1558), delayed by twice the refresh interval, by which time
+    every replica has reloaded. A participant that fails fails the rotation. The job brings the work forward, and the
+    pass of item 11 catches up any owner it leaves.
 11. **A background pass is the durable path.** `MasterKeyMaintenanceService` waits for the platform to materialize and
     then runs every `MaintenanceInterval` (one day). One replica, the one that claims the interval's window through
     NCode.Coordination's claim primitive
@@ -124,8 +126,8 @@ a retired key is destroyed once a scan finds no value that still names it. The p
   protects.
 - **Rewrapping Data Protection ring keys in the database.** `IXmlRepository` never rewrites an element, and editing its
   table behind it bypasses Data Protection's own cache and format.
-- **Rotating on the Dispatch port alone.** The dispatcher is not durable. The pass under a claim is the durable path and
-  the job only makes it prompt.
+- **Rotating on the Dispatch port alone.** The rewrap job commits with the rotation, but a job can still be parked or
+  lost with its owner's data. The pass under a claim is the catch-up path and the job only makes it prompt.
 - **Destroying at retirement.** In-flight protectors, replicas that missed a notification and cookies protected by a
   ring key just before it expired still need the key.
 - **A closed list of envelope holders.** Packages protect their own data, so the holders are an open collection.
@@ -142,7 +144,7 @@ key only after a grace and a scan that finds no reference.
   key; the response to a compromised secret is rotating that secret.
 - A backup keeps the retired key it held.
 - A value that no registered source reports is lost when its key is destroyed unless `DestroyRetired` is `false`.
-- The rewrap of a large tenant's grants holds one dispatcher worker for its duration.
+- The rewrap of a large tenant's grants holds one dispatch drainer's delivery for its duration.
 - A rekey and a destruction are audited and a status read is not; the console shows the same view as the API.
 - A pass reads only the rows under a retired key, so an owner whose values are all under its active key costs one
   filtered query per source.

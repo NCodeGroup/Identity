@@ -25,4 +25,9 @@ public static class DeviceAuthorizationStatus
     /// Indicates the end user has denied the device authorization request.
     /// </summary>
     public const string Denied = "denied";
+
+    /// <summary>
+    /// Indicates the approved request has been redeemed for tokens, which are issued once per approval.
+    /// </summary>
+    public const string Redeemed = "redeemed";
 }

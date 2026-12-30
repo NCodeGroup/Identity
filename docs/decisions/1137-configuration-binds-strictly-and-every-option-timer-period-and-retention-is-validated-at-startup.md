@@ -109,8 +109,9 @@ period that a timer runs on is held to the range that every .NET timer accepts.*
     ```
 
     A validator reads registrations that have no dependencies, never a service that reads options:
-    `RateLimitingOptionsValidator` reads the registered rate-limit descriptors and `HostRateLimitSurface` instances, each of which the rate-limit surface catalog checks against the registered surfaces as the host starts,
-    and refuses a `RateLimiting:Limits:<name>` that names no descriptor, or a descriptor that counts no surface the
+    `RateLimitingOptionsValidator` reads the registered rate-limit descriptors and `HostRateLimitSurface` instances,
+    each of which the rate-limit surface catalog checks against the registered surfaces as the host starts, and
+    refuses a `RateLimiting:Limits:<name>` that names no descriptor, or a descriptor that counts no surface the
     host scope serves, naming the registered limits, or the surfaces the descriptor counts and those the host scope
     serves.
 

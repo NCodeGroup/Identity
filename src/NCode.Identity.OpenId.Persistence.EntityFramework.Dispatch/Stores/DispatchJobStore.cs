@@ -56,6 +56,11 @@ internal sealed class DispatchJobStore(
     private const string CursorCollection = nameof(DispatchJobEntity);
 
     /// <summary>
+    /// The name of the collection that the cursors of the protected payload pages are bound to.
+    /// </summary>
+    private const string PayloadCursorCollection = nameof(DispatchJobPayload);
+
+    /// <summary>
     /// Adds a parameter to a command.
     /// </summary>
     /// <param name="command">The command that takes the parameter.</param>
@@ -426,6 +431,117 @@ internal sealed class DispatchJobStore(
             $"""
             DELETE FROM "DispatchJobs"
             WHERE "Id" = {jobId} AND "State" = {DispatchJobStates.Parked}
+            """,
+            cancellationToken
+        );
+        return rows == 1;
+    }
+
+    /// <inheritdoc />
+    public async ValueTask<bool> HasPendingAsync(
+        string tenantId,
+        CancellationToken cancellationToken
+    )
+    {
+        ArgumentException.ThrowIfNullOrEmpty(tenantId);
+
+        return await DbContext
+            .Set<DispatchJobEntity>()
+            .AnyAsync(
+                entity => entity.TenantId == tenantId && entity.State == DispatchJobStates.Pending,
+                cancellationToken
+            );
+    }
+
+    /// <inheritdoc />
+    public async ValueTask<PagedResult<DispatchJobPayload>> GetProtectedPayloadPageAsync(
+        string? tenantId,
+        IReadOnlyCollection<string> payloadPrefixes,
+        PageRequest page,
+        CancellationToken cancellationToken
+    )
+    {
+        ArgumentNullException.ThrowIfNull(payloadPrefixes);
+
+        var prefixes = payloadPrefixes.ToList();
+        if (prefixes.Count == 0 || prefixes[0].Length == 0)
+        {
+            throw new ArgumentException(
+                "At least one non-empty prefix is required.",
+                nameof(payloadPrefixes)
+            );
+        }
+
+        var length = prefixes[0].Length;
+        if (prefixes.Any(prefix => prefix.Length != length))
+        {
+            throw new ArgumentException(
+                "The prefixes must all have the same length.",
+                nameof(payloadPrefixes)
+            );
+        }
+
+        var afterId = CursorProtector.UnprotectKey(PayloadCursorCollection, page.Cursor);
+        var query = DbContext
+            .Set<DispatchJobEntity>()
+            .AsNoTracking()
+            .Where(entity =>
+                entity.TenantId == tenantId
+                && entity.ProtectedPayload != null
+                && entity.ProtectedPayload.Length >= length
+                && prefixes.Contains(entity.ProtectedPayload.Substring(0, length))
+            );
+        if (afterId is { } after)
+        {
+            query = query.Where(entity => entity.Id > after);
+        }
+
+        // A fetch of one extra row signals that another page exists.
+        var rows = await query
+            .OrderBy(entity => entity.Id)
+            .Select(entity => new { entity.Id, entity.ProtectedPayload })
+            .Take(page.Limit + 1)
+            .ToListAsync(cancellationToken);
+
+        var hasMore = rows.Count > page.Limit;
+        var count = hasMore ? page.Limit : rows.Count;
+        var items = new List<DispatchJobPayload>(count);
+        foreach (var row in rows.Take(count))
+        {
+            var protectedPayload =
+                row.ProtectedPayload
+                ?? throw new InvalidOperationException("A selected job has no payload.");
+            var item = new DispatchJobPayload
+            {
+                JobId = row.Id,
+                ProtectedPayload = protectedPayload,
+            };
+            items.Add(item);
+        }
+
+        var nextCursor = hasMore
+            ? CursorProtector.ProtectKey(PayloadCursorCollection, rows[count - 1].Id)
+            : null;
+        return new PagedResult<DispatchJobPayload> { Items = items, NextCursor = nextCursor };
+    }
+
+    /// <inheritdoc />
+    public async ValueTask<bool> UpdateProtectedPayloadAsync(
+        Guid jobId,
+        string currentPayload,
+        string protectedPayload,
+        CancellationToken cancellationToken
+    )
+    {
+        ArgumentException.ThrowIfNullOrEmpty(currentPayload);
+        ArgumentException.ThrowIfNullOrEmpty(protectedPayload);
+
+        // The row changes only while it holds the payload that was read, so a completion that erased it since wins.
+        var rows = await DbContext.Database.ExecuteSqlAsync(
+            $"""
+            UPDATE "DispatchJobs"
+            SET "ProtectedPayload" = {protectedPayload}
+            WHERE "Id" = {jobId} AND "ProtectedPayload" = {currentPayload}
             """,
             cancellationToken
         );

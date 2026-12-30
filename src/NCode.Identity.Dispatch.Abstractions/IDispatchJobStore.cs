@@ -154,4 +154,53 @@ public interface IDispatchJobStore : IStore
     /// <returns><see langword="false"/> when no parked job has the identifier; otherwise,
     /// <see langword="true"/>.</returns>
     ValueTask<bool> DiscardParkedAsync(Guid jobId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Determines whether a tenant owns a pending job, which a drainer has yet to deliver or park. It runs at once on
+    /// the store's connection, outside <see cref="IStoreManager.SaveChangesAsync"/>.
+    /// </summary>
+    /// <param name="tenantId">The identifier of the tenant.</param>
+    /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous
+    /// operation.</param>
+    /// <returns><see langword="true"/> when the tenant owns a pending job; otherwise,
+    /// <see langword="false"/>.</returns>
+    ValueTask<bool> HasPendingAsync(string tenantId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Reads a page of the protected payloads of an owner's jobs that hold one, pending or parked, whose payload starts
+    /// with one of the prefixes, in the order of the jobs' identifiers. It runs at once on the store's connection,
+    /// outside <see cref="IStoreManager.SaveChangesAsync"/>.
+    /// </summary>
+    /// <param name="tenantId">The identifier of the tenant that owns the jobs, or <see langword="null"/> for the jobs
+    /// of the platform.</param>
+    /// <param name="payloadPrefixes">The prefixes, all of one length, that a payload starts with.</param>
+    /// <param name="page">The <see cref="PageRequest"/> that names the page.</param>
+    /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous
+    /// operation.</param>
+    /// <returns>The page of protected payloads.</returns>
+    ValueTask<PagedResult<DispatchJobPayload>> GetProtectedPayloadPageAsync(
+        string? tenantId,
+        IReadOnlyCollection<string> payloadPrefixes,
+        PageRequest page,
+        CancellationToken cancellationToken
+    );
+
+    /// <summary>
+    /// Replaces the protected payload of a job while the job still holds the payload that was read, so a job that was
+    /// delivered since, which keeps no payload, stays without one. It runs at once on the store's connection, outside
+    /// <see cref="IStoreManager.SaveChangesAsync"/>.
+    /// </summary>
+    /// <param name="jobId">The identifier of the job.</param>
+    /// <param name="currentPayload">The protected payload that was read.</param>
+    /// <param name="protectedPayload">The protected payload that replaces it.</param>
+    /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous
+    /// operation.</param>
+    /// <returns><see langword="false"/> when the job no longer holds <paramref name="currentPayload"/>; otherwise,
+    /// <see langword="true"/>.</returns>
+    ValueTask<bool> UpdateProtectedPayloadAsync(
+        Guid jobId,
+        string currentPayload,
+        string protectedPayload,
+        CancellationToken cancellationToken
+    );
 }

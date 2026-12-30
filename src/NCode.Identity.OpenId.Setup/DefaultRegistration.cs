@@ -3,6 +3,7 @@
 
 using JetBrains.Annotations;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using NCode.Identity.AspNetCore;
@@ -106,6 +107,8 @@ public static class DefaultRegistration
 
             // The setup surface's rate limit, judged by the rate-limit gate that limits the setup group (ADR-1246).
             serviceCollection.TryAddEnumerableSingleton<IRateLimitSurface, SetupRateLimitSurface>();
+            var hostSurface = new HostRateLimitSurface { Name = SetupRateLimits.Surface };
+            serviceCollection.AddSingleton(hostSurface);
             serviceCollection.TryAddEnumerableSingleton<
                 ICollectionDataSource<RateLimitDescriptor>,
                 SetupRateLimitDescriptorDataSource

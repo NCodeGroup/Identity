@@ -1,41 +1,80 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: Apache-2.0
 
-using Moq;
 using NCode.Identity.RateLimiting.Options;
+using NCode.LiveCollections.DataSources;
 using Xunit;
 
 namespace NCode.Identity.RateLimiting.Tests.Options;
 
 public sealed class RateLimitingOptionsValidatorTests : BaseTests
 {
-    private Mock<IRateLimitDescriptorCatalog> MockDescriptors { get; }
+    private const string HostSurface = "api";
 
-    private RateLimitingOptionsValidator Validator { get; }
+    #region Scaffolding
 
-    public RateLimitingOptionsValidatorTests()
+    private static RateLimitDescriptor CreateDescriptor(string name, params string[] surfaces) =>
+        new()
+        {
+            Name = name,
+            Surfaces = [.. surfaces],
+            Stage = RateLimitStages.Request,
+            Window = TimeSpan.FromMinutes(1),
+            PartitionValueSelector = static _ => string.Empty,
+        };
+
+    private static RateLimitingOptionsValidator CreateValidator(
+        IEnumerable<RateLimitDescriptor> descriptors,
+        params string[] hostSurfaces
+    )
     {
-        MockDescriptors = CreateStrictMock<IRateLimitDescriptorCatalog>();
-        Validator = new RateLimitingOptionsValidator(MockDescriptors.Object);
+        var dataSource = new StaticCollectionDataSource<RateLimitDescriptor>([.. descriptors]);
+        var catalog = new DefaultRateLimitDescriptorCatalog([dataSource]);
+        var surfaces = hostSurfaces.Select(static name => new HostRateLimitSurface { Name = name });
+        return new RateLimitingOptionsValidator(catalog, surfaces);
     }
+
+    private static RateLimitingOptions CreateOptions(string name, int limit) =>
+        new() { Limits = { [name] = limit } };
+
+    #endregion
 
     #region Validate Tests
 
     [Fact]
     public void Validate_WhenNoLimitIsSet_Succeeds()
     {
-        var result = Validator.Validate(null, new RateLimitingOptions());
+        var validator = CreateValidator([], HostSurface);
+
+        var result = validator.Validate(null, new RateLimitingOptions());
 
         Assert.True(result.Succeeded);
     }
 
     [Fact]
-    public void Validate_WhenEachLimitNamesARegisteredDescriptorAndIsAtLeastOne_Succeeds()
+    public void Validate_WhenEachLimitNamesARateLimitOfAHostSurfaceAndIsAtLeastOne_Succeeds()
     {
-        MockDescriptors.Setup(x => x.Contains("limit")).Returns(true).Verifiable();
-        var options = new RateLimitingOptions { Limits = { ["limit"] = 1 } };
+        var validator = CreateValidator(
+            [CreateDescriptor("api_address", HostSurface)],
+            HostSurface
+        );
+        var options = CreateOptions("api_address", 1);
 
-        var result = Validator.Validate(null, options);
+        var result = validator.Validate(null, options);
+
+        Assert.True(result.Succeeded);
+    }
+
+    [Fact]
+    public void Validate_WhenTheRateLimitCountsAHostSurfaceBesideAnother_Succeeds()
+    {
+        var validator = CreateValidator(
+            [CreateDescriptor("shared", "openid", HostSurface)],
+            HostSurface
+        );
+        var options = CreateOptions("shared", 10);
+
+        var result = validator.Validate(null, options);
 
         Assert.True(result.Succeeded);
     }
@@ -43,14 +82,16 @@ public sealed class RateLimitingOptionsValidatorTests : BaseTests
     [Fact]
     public void Validate_WhenALimitNamesNoRegisteredDescriptor_FailsNamingItsKeyAndTheSortedRegisteredNames()
     {
-        MockDescriptors.Setup(x => x.Contains("api_adress")).Returns(false).Verifiable();
-        MockDescriptors
-            .Setup(x => x.Names)
-            .Returns(new HashSet<string>(StringComparer.Ordinal) { "api_principal", "api_address" })
-            .Verifiable();
-        var options = new RateLimitingOptions { Limits = { ["api_adress"] = 10 } };
+        var validator = CreateValidator(
+            [
+                CreateDescriptor("api_principal", HostSurface),
+                CreateDescriptor("api_address", HostSurface),
+            ],
+            HostSurface
+        );
+        var options = CreateOptions("api_adress", 10);
 
-        var result = Validator.Validate(null, options);
+        var result = validator.Validate(null, options);
 
         Assert.True(result.Failed);
         var failure = Assert.Single(result.Failures!);
@@ -63,14 +104,10 @@ public sealed class RateLimitingOptionsValidatorTests : BaseTests
     [Fact]
     public void Validate_WhenALimitIsSetAndNoDescriptorIsRegistered_FailsSayingNoneIsRegistered()
     {
-        MockDescriptors.Setup(x => x.Contains("misspelled")).Returns(false).Verifiable();
-        MockDescriptors
-            .Setup(x => x.Names)
-            .Returns(new HashSet<string>(StringComparer.Ordinal))
-            .Verifiable();
-        var options = new RateLimitingOptions { Limits = { ["misspelled"] = 10 } };
+        var validator = CreateValidator([], HostSurface);
+        var options = CreateOptions("misspelled", 10);
 
-        var result = Validator.Validate(null, options);
+        var result = validator.Validate(null, options);
 
         Assert.True(result.Failed);
         var failure = Assert.Single(result.Failures!);
@@ -80,25 +117,63 @@ public sealed class RateLimitingOptionsValidatorTests : BaseTests
         );
     }
 
+    [Fact]
+    public void Validate_WhenALimitNamesARateLimitOfNoHostSurface_FailsNamingItsSurfacesAndTheHostSurfaces()
+    {
+        var validator = CreateValidator(
+            [CreateDescriptor("address", "openid", "interactive-authentication")],
+            "setup",
+            HostSurface
+        );
+        var options = CreateOptions("address", 10);
+
+        var result = validator.Validate(null, options);
+
+        Assert.True(result.Failed);
+        var failure = Assert.Single(result.Failures!);
+        Assert.Equal(
+            "'RateLimiting:Limits:address' names a rate limit of the surfaces interactive-authentication, openid, which the host scope does not judge; the host scope judges the surfaces api, setup.",
+            failure
+        );
+    }
+
+    [Fact]
+    public void Validate_WhenALimitNamesARateLimitAndNoHostSurfaceIsRegistered_FailsSayingNoneIsRegistered()
+    {
+        var validator = CreateValidator([CreateDescriptor("address", "openid")]);
+        var options = CreateOptions("address", 10);
+
+        var result = validator.Validate(null, options);
+
+        Assert.True(result.Failed);
+        var failure = Assert.Single(result.Failures!);
+        Assert.Equal(
+            "'RateLimiting:Limits:address' names a rate limit of the surfaces openid, which the host scope does not judge; no surface is registered for the host scope.",
+            failure
+        );
+    }
+
     [Theory]
     [InlineData(0)]
     [InlineData(-1)]
     public void Validate_WhenALimitIsBelowOne_FailsNamingItsKey(int limit)
     {
-        MockDescriptors.Setup(x => x.Contains("limit")).Returns(true).Verifiable();
-        var options = new RateLimitingOptions { Limits = { ["limit"] = limit } };
+        var validator = CreateValidator([CreateDescriptor("limit", HostSurface)], HostSurface);
+        var options = CreateOptions("limit", limit);
 
-        var result = Validator.Validate(null, options);
+        var result = validator.Validate(null, options);
 
         Assert.True(result.Failed);
         var failure = Assert.Single(result.Failures!);
-        Assert.Contains("'RateLimiting:Limits:limit'", failure, StringComparison.Ordinal);
+        Assert.Equal($"'RateLimiting:Limits:limit' must be at least 1; it is {limit}.", failure);
     }
 
     [Fact]
     public void Validate_WhenTheOptionsAreNull_Throws()
     {
-        Assert.Throws<ArgumentNullException>(() => Validator.Validate(null, null!));
+        var validator = CreateValidator([], HostSurface);
+
+        Assert.Throws<ArgumentNullException>(() => validator.Validate(null, null!));
     }
 
     #endregion

@@ -5,7 +5,8 @@ for each limit, the `IRateLimitSurface` a package registers for each surface it 
 `RateLimitScope` of a request, the `RateLimitStages`, the `RateLimitDecision` and `IRequestRateLimiter`, the
 remote-address selector `RateLimitSelectors.RemoteAddress`, the `IRateLimitGate` and the `WithRateLimiting(surface)`
 extension that adds it to an endpoint or a group, the `IHostRateLimitScopeProvider` of the surfaces that serve no
-tenant, and the `RateLimitingLibrary` marker.
+tenant, the `HostRateLimitSurface` a package registers for each surface it gives that host scope, and the
+`RateLimitingLibrary` marker.
 
 ## Registration
 
@@ -23,6 +24,10 @@ own gates calls `WithRateLimiting(surface)` before adding that gate:
 ```csharp
 group.WithRateLimiting("reports").AddEndpointGate<RouteGroupBuilder, ReportCallerGate>();
 ```
+
+A package that gives the host scope a surface registers a `HostRateLimitSurface` of its name beside the surface's
+`IRateLimitSurface`. The host stops at start when a `HostRateLimitSurface` names no registered `IRateLimitSurface`, and
+when a surface asks `IHostRateLimitScopeProvider.GetScope(surface)` for a surface no `HostRateLimitSurface` names.
 
 ## Related Packages
 

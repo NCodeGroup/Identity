@@ -1,6 +1,7 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: Apache-2.0
 
+using System.Diagnostics;
 using JetBrains.Annotations;
 using NCode.Coordination;
 
@@ -27,6 +28,14 @@ public abstract class RateLimitScope
     /// <returns>The <see cref="RateLimitAllowance"/> of the descriptor, or <see langword="null"/> when the request is
     /// not limited by it.</returns>
     public abstract RateLimitAllowance? GetAllowance(RateLimitDescriptor descriptor);
+
+    /// <summary>
+    /// Gets the attributes the scope adds to the measurement of each judged limit of the request, besides the limit's
+    /// name and result, such as the environment type of the tenant whose limits it reads. Each value is one of a
+    /// bounded set the scope controls, never a value from the request.
+    /// </summary>
+    /// <returns>The scope's attributes, which are none unless the scope overrides this method.</returns>
+    public virtual TagList GetMeasurementTags() => default;
 
     /// <summary>
     /// Observes the judgements of one stage, once the stage has decided the request.

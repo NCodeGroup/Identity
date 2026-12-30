@@ -12,6 +12,9 @@ public sealed class DefaultHostRateLimitScopeProviderTests : BaseTests
 {
     private static CoordinationHostOptions HostOptions { get; } = new() { Cluster = "cluster" };
 
+    private static HostRateLimitSurface[] HostSurfaces { get; } =
+    [new() { Name = "surface" }, new() { Name = "first" }, new() { Name = "second" }];
+
     #region Scaffolding
 
     private static DefaultHostRateLimitScopeProvider CreateProvider(
@@ -21,6 +24,7 @@ public sealed class DefaultHostRateLimitScopeProviderTests : BaseTests
         new(
             Microsoft.Extensions.Options.Options.Create(hostOptions),
             Microsoft.Extensions.Options.Options.Create(options),
+            HostSurfaces,
             NullLogger<HostRateLimitScope>.Instance
         );
 
@@ -109,6 +113,16 @@ public sealed class DefaultHostRateLimitScopeProviderTests : BaseTests
 
         Assert.NotSame(first, second);
         Assert.Equal("second", Assert.IsType<HostRateLimitScope>(second).Surface);
+    }
+
+    [Fact]
+    public void GetScope_WhenNoHostSurfaceOfTheNameIsRegistered_ThrowsNamingTheSurface()
+    {
+        var provider = CreateProvider(HostOptions, new RateLimitingOptions());
+
+        var exception = Assert.Throws<InvalidOperationException>(() => provider.GetScope("openid"));
+
+        Assert.Contains("'openid'", exception.Message, StringComparison.Ordinal);
     }
 
     [Theory]

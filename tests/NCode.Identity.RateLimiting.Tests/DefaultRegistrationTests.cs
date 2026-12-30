@@ -16,6 +16,17 @@ namespace NCode.Identity.RateLimiting.Tests;
 
 public sealed class DefaultRegistrationTests : BaseTests
 {
+    #region Scaffolding
+
+    private static TestRateLimitSurface CreateSurface(string name)
+    {
+        var keyspace = new Keyspace("test", "rate-limits");
+        var scope = new TestRateLimitScope(keyspace, limit: 1);
+        return new TestRateLimitSurface(name, scope);
+    }
+
+    #endregion
+
     #region AddRateLimitingServices Tests
 
     [Fact]
@@ -133,6 +144,59 @@ public sealed class DefaultRegistrationTests : BaseTests
     }
 
     [Fact]
+    public async Task AddRateLimitingServices_WhenAHostRateLimitSurfaceNamesNoRegisteredSurface_StopsTheHostFromStarting()
+    {
+        var builder = Host.CreateEmptyApplicationBuilder(new HostApplicationBuilderSettings());
+        builder.Services.AddRateLimitingServices();
+        builder.Services.AddSingleton(new HostRateLimitSurface { Name = "misspelled" });
+
+        using var host = builder.Build();
+
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            host.StartAsync(CancellationToken.None)
+        );
+        Assert.Contains("'misspelled'", exception.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task AddRateLimitingServices_WhenALimitNamesARateLimitOfNoHostSurface_StopsTheHostFromStarting()
+    {
+        var descriptor = new RateLimitDescriptor
+        {
+            Name = "address",
+            Surfaces = ["tenant"],
+            Stage = RateLimitStages.Request,
+            Window = TimeSpan.FromMinutes(1),
+            PartitionValueSelector = static _ => string.Empty,
+        };
+        var surface = CreateSurface("surface");
+        var builder = Host.CreateEmptyApplicationBuilder(new HostApplicationBuilderSettings());
+        builder.Services.AddRateLimitingServices();
+        builder.Services.AddSingleton<ICollectionDataSource<RateLimitDescriptor>>(
+            new StaticCollectionDataSource<RateLimitDescriptor>([descriptor])
+        );
+        builder.Services.AddSingleton<IRateLimitSurface>(surface);
+        builder.Services.AddSingleton(new HostRateLimitSurface { Name = "surface" });
+        builder.Services.Configure<RateLimitingOptions>(x => x.Limits["address"] = 10);
+
+        using var host = builder.Build();
+
+        var exception = await Assert.ThrowsAsync<OptionsValidationException>(() =>
+            host.StartAsync(CancellationToken.None)
+        );
+        Assert.Contains(
+            "'RateLimiting:Limits:address'",
+            exception.Message,
+            StringComparison.Ordinal
+        );
+        Assert.Contains(
+            "the host scope judges the surfaces surface",
+            exception.Message,
+            StringComparison.Ordinal
+        );
+    }
+
+    [Fact]
     public async Task AddRateLimitingServices_WhenEachLimitNamesARegisteredDescriptor_LetsTheHostStart()
     {
         var descriptor = new RateLimitDescriptor
@@ -148,6 +212,9 @@ public sealed class DefaultRegistrationTests : BaseTests
         builder.Services.AddSingleton<ICollectionDataSource<RateLimitDescriptor>>(
             new StaticCollectionDataSource<RateLimitDescriptor>([descriptor])
         );
+        var surface = CreateSurface("surface");
+        builder.Services.AddSingleton<IRateLimitSurface>(surface);
+        builder.Services.AddSingleton(new HostRateLimitSurface { Name = "surface" });
         builder.Services.Configure<RateLimitingOptions>(x => x.Limits["limit"] = 10);
 
         using var host = builder.Build();
@@ -164,6 +231,9 @@ public sealed class DefaultRegistrationTests : BaseTests
         serviceCollection.AddLogging();
         serviceCollection.AddSingleton(counterService);
         serviceCollection.Configure<CoordinationHostOptions>(options => options.Cluster = "test");
+        var surface = CreateSurface("surface");
+        serviceCollection.AddSingleton<IRateLimitSurface>(surface);
+        serviceCollection.AddSingleton(new HostRateLimitSurface { Name = "surface" });
 
         serviceCollection.AddRateLimitingServices();
 
@@ -221,6 +291,7 @@ public sealed class DefaultRegistrationTests : BaseTests
         serviceCollection.AddSingleton<ICollectionDataSource<RateLimitDescriptor>>(
             new StaticCollectionDataSource<RateLimitDescriptor>([descriptor])
         );
+        serviceCollection.AddSingleton(new HostRateLimitSurface { Name = "surface" });
 
         serviceCollection.AddRateLimitingServices(configuration);
 

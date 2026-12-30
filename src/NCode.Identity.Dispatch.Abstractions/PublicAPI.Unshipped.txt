@@ -51,3 +51,23 @@ abstract NCode.Identity.Dispatch.DispatchJobKind.Deserialize(System.Text.Json.Js
 abstract NCode.Identity.Dispatch.DispatchJobKind.Serialize(NCode.Identity.Dispatch.IDispatchJob! job, NCode.Identity.Json.IPersistedPayloadSerializer! serializer) -> System.Text.Json.JsonElement
 static NCode.Identity.Dispatch.DispatchJobKind.IsValidName(string? name) -> bool
 static NCode.Identity.Dispatch.DispatchJobKindOptions.DefaultTimeout.get -> System.TimeSpan
+NCode.Identity.Dispatch.DispatchJobRecord
+NCode.Identity.Dispatch.DispatchJobRecord.CreatedWhen.get -> System.DateTimeOffset
+NCode.Identity.Dispatch.DispatchJobRecord.CreatedWhen.init -> void
+NCode.Identity.Dispatch.DispatchJobRecord.DueWhen.get -> System.DateTimeOffset
+NCode.Identity.Dispatch.DispatchJobRecord.DueWhen.init -> void
+NCode.Identity.Dispatch.DispatchJobRecord.Id.get -> System.Guid
+NCode.Identity.Dispatch.DispatchJobRecord.Id.init -> void
+NCode.Identity.Dispatch.DispatchJobRecord.Kind.get -> string!
+NCode.Identity.Dispatch.DispatchJobRecord.Kind.init -> void
+NCode.Identity.Dispatch.DispatchJobRecord.Options.get -> NCode.Identity.Dispatch.DispatchOptions!
+NCode.Identity.Dispatch.DispatchJobRecord.Options.init -> void
+NCode.Identity.Dispatch.DispatchJobRecord.ProtectedPayload.get -> string!
+NCode.Identity.Dispatch.DispatchJobRecord.ProtectedPayload.init -> void
+NCode.Identity.Dispatch.DispatchJobRecord.TenantId.get -> string?
+NCode.Identity.Dispatch.DispatchJobRecord.TenantId.init -> void
+NCode.Identity.Dispatch.IDispatchJobStore
+NCode.Identity.Dispatch.IDispatchJobStore.AddAsync(NCode.Identity.Dispatch.DispatchJobRecord! job, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
+NCode.Identity.Dispatch.IDispatchPayloadProtector
+NCode.Identity.Dispatch.IDispatchPayloadProtector.ProtectAsync(string? tenantId, System.Guid jobId, System.Text.Json.JsonElement payload, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<string!>
+NCode.Identity.Dispatch.IDispatchPayloadProtector.UnprotectAsync(string? tenantId, System.Guid jobId, string! protectedPayload, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<System.Text.Json.JsonElement>

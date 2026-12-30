@@ -110,6 +110,23 @@ public sealed class CompositionEndToEndTests(ProviderContainersFixture fixture)
 
     #region Dispatch Coordination Tests
 
+    private static TimeSpan ProbeWindow { get; } = TimeSpan.FromSeconds(3);
+
+    private static string CreateProbeNodeId()
+    {
+        var token = Guid.NewGuid().ToString("N");
+        return $"probe-{token[..12]}";
+    }
+
+    /// <summary>
+    /// Joins and stops probe nodes until the departure watch reports a departure, which proves the watch holds a view.
+    /// </summary>
+    /// <param name="provider">The provider the probe nodes use.</param>
+    /// <param name="cluster">The cluster the probe nodes join.</param>
+    /// <param name="departed">The pending read of the watch's first departure.</param>
+    /// <param name="cancellationToken">The token that bounds the test.</param>
+    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation.</returns>
+    /// <exception cref="TimeoutException">The watch reported no probe within the test's time.</exception>
     private async ValueTask ProveWatchIsLiveAsync(
         string provider,
         string cluster,
@@ -117,24 +134,70 @@ public sealed class CompositionEndToEndTests(ProviderContainersFixture fixture)
         CancellationToken cancellationToken
     )
     {
-        while (true)
+        var probes = 0;
+        try
         {
-            using var probe = BuildHost(provider, cluster, $"probe-{Guid.NewGuid():N}"[..20]);
+            while (!departed.IsCompleted)
+            {
+                probes++;
+                await RunProbeAsync(provider, cluster, cancellationToken);
+                var window = Task.Delay(ProbeWindow, cancellationToken);
+                await Task.WhenAny(departed, window);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            throw new TimeoutException(
+                $"The departure watch reported none of {probes} probe nodes."
+            );
+        }
+
+        Assert.True(await departed);
+    }
+
+    private async ValueTask RunProbeAsync(
+        string provider,
+        string cluster,
+        CancellationToken cancellationToken
+    )
+    {
+        using var probe = BuildHost(provider, cluster, CreateProbeNodeId());
+        try
+        {
             await probe.StartAsync(cancellationToken);
             await probe
                 .Services.GetRequiredService<IHostSessionService>()
                 .WaitForSessionAsync(cancellationToken);
-            await probe.StopAsync(cancellationToken);
+        }
+        finally
+        {
+            await probe.StopAsync(CancellationToken.None);
+        }
+    }
 
-            var winner = await Task.WhenAny(
-                departed,
-                Task.Delay(TimeSpan.FromSeconds(3), cancellationToken)
-            );
-            if (winner == departed)
+    /// <summary>
+    /// Reads departures until the expected owner's, skipping the probe nodes' that the watch reports late.
+    /// </summary>
+    /// <param name="departures">The departure enumerator.</param>
+    /// <param name="expectedOwner">The owner whose departure is awaited.</param>
+    /// <param name="cancellationToken">The token that bounds the test.</param>
+    /// <returns><see langword="true"/> when the expected owner departed.</returns>
+    private static async ValueTask<bool> ReadDepartureOfAsync(
+        IAsyncEnumerator<string> departures,
+        string expectedOwner,
+        CancellationToken cancellationToken
+    )
+    {
+        while (await departures.MoveNextAsync())
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (departures.Current == expectedOwner)
             {
-                return;
+                return true;
             }
         }
+
+        return false;
     }
 
     [Theory]
@@ -185,17 +248,20 @@ public sealed class CompositionEndToEndTests(ProviderContainersFixture fixture)
         // The watch reports only a member that leaves after its first view, and nothing signals that it holds one, so a
         // probe node joins and leaves until the watch reports it, which proves the watch is live.
         await ProveWatchIsLiveAsync(provider, cluster, departed, cancellation.Token);
-        Assert.True(await departed);
-        departed = departureEnumerator.MoveNextAsync().AsTask();
         await first.StopAsync(cancellation.Token);
-        var reported = await departed;
+
+        // A probe's departure may still be queued behind the first node's, so the read skips the others' owners.
+        var expectedOwner = CoordinationKeys.ComputeDigest(firstSession.Id.Value);
+        var reported = await ReadDepartureOfAsync(
+            departureEnumerator,
+            expectedOwner,
+            cancellation.Token
+        );
 
         Assert.Null(refused);
         Assert.NotNull(granted);
         Assert.True(woken);
         Assert.True(reported);
-        var expectedOwner = CoordinationKeys.ComputeDigest(firstSession.Id.Value);
-        Assert.Equal(expectedOwner, departureEnumerator.Current);
         await second.StopAsync(cancellation.Token);
     }
 

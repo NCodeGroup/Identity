@@ -4,7 +4,6 @@ paths:
   - "src/**/Metrics/**/*.cs"
   - "src/**/*Metric*.cs"
   - "src/**/*Tracing*.cs"
-  - "src/**/*Activity*.cs"
   - "src/NCode.Identity.AspNetCore.OpenTelemetry/**/*.cs"
 ---
 

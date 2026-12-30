@@ -10,9 +10,9 @@ records, runs the gate, sweeps the review-only rules and ranks the findings. The
 The general C# rules are the project template's [csharp.instructions.md](csharp.instructions.md) and
 [csharp-tests.instructions.md](csharp-tests.instructions.md); this repository's own are in
 [csharp-production.instructions.md](csharp-production.instructions.md) and
-[csharp-testing.instructions.md](csharp-testing.instructions.md), and in the topic files the two index, where every
-rule, a pointer to a template rule included, is tagged ✅ tool-enforced, 👁 review-only or ⏳ rolling out: spend the
-manual effort on the 👁 rules.
+[csharp-testing.instructions.md](csharp-testing.instructions.md), and in the topic files that those two core files
+index, where every rule, a pointer to a template rule included, is tagged ✅ tool-enforced, 👁 review-only or ⏳ rolling
+out: spend the manual effort on the 👁 rules.
 
 ## Tested-or-excluded coverage
 

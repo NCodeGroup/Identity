@@ -8,7 +8,6 @@ paths:
   - "src/**/Keys/**/*.cs"
   - "src/**/*Jwt*.cs"
   - "src/**/*Jwk*.cs"
-  - "src/**/*JsonWebKey*.cs"
   - "src/**/*Assertion*.cs"
   - "src/**/*Claim*.cs"
   - "src/**/*Logout*.cs"

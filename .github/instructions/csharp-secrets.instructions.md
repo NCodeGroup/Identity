@@ -1,6 +1,6 @@
 ---
 description: "NCode.Identity C# conventions for secret bytes and text, buffers and binary encodings."
-applyTo: "src/NCode.Identity.Secrets*/**/*.cs,src/NCode.Identity.Cryptography*/**/*.cs,src/NCode.Identity.OpenId.Accounts*/**/*.cs,src/NCode.Identity.OpenId.Client/**/*.cs,src/NCode.Identity.OpenId.Authentication/Tokens/**/*.cs,src/NCode.Identity.Bff/Sessions/**/*.cs,src/**/Passwords/**/*.cs,src/**/Protection/**/*.cs,src/**/SecretProtection/**/*.cs,src/**/KeyWrapping/**/*.cs,src/**/*Secret*.cs,src/**/*Protector*.cs,src/**/*Credential*.cs,src/**/*Digest*.cs"
+applyTo: "src/NCode.Identity.Secrets*/**/*.cs,src/NCode.Identity.Cryptography*/**/*.cs,src/NCode.Identity.OpenId.Accounts*/**/*.cs,src/NCode.Identity.OpenId.Client/**/*.cs,src/NCode.Identity.OpenId.Authentication/Tokens/**/*.cs,src/NCode.Identity.Bff/Sessions/**/*.cs,src/**/Passwords/**/*.cs,src/**/Protection/**/*.cs,src/**/SecretProtection/**/*.cs,src/**/KeyWrapping/**/*.cs,src/**/*Secret*.cs,src/**/*Protector*.cs,src/**/*Credential*.cs"
 ---
 
 # C# conventions: secrets

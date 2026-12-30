@@ -123,7 +123,7 @@ the single source of truth in the scoped instruction files, auto-applied by path
   the project template's [`csharp.instructions.md`](csharp.instructions.md)
 - Test code (`*Tests` projects): [`instructions/csharp-testing.instructions.md`](csharp-testing.instructions.md), which
   refines the project template's [`csharp-tests.instructions.md`](csharp-tests.instructions.md)
-- Rules for one kind of code, such as stores, settings or endpoints: the topic files the two index,
+- Rules for one kind of code, such as stores, settings or endpoints: the topic files that those two files index,
   `instructions/csharp-<topic>.instructions.md`, which load only for the code they govern
 
 The _reasoning_ behind a non-obvious decision lives in an ADR under [`docs/decisions/`](../../docs/decisions/).

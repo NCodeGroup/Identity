@@ -13,7 +13,6 @@ paths:
   - "src/**/*Secret*.cs"
   - "src/**/*Protector*.cs"
   - "src/**/*Credential*.cs"
-  - "src/**/*Digest*.cs"
 ---
 
 # C# Conventions: secrets

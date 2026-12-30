@@ -3,6 +3,7 @@ paths:
   - "src/NCode.Identity.OpenId.Accounts*/**/*.cs"
   - "src/**/Passwords/**/*.cs"
   - "src/**/*Password*.cs"
+  - "src/NCode.Identity.Bff/**/*.cs"
 ---
 
 # C# Conventions: accounts

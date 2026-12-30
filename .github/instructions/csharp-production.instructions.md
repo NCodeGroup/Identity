@@ -30,7 +30,8 @@ which loads by itself when a file its `applyTo` names is touched. A path doesn't
 a change that a line below describes, read that file, whichever file the change is in:
 
 - [`csharp-accounts.instructions.md`](csharp-accounts.instructions.md), when the change sets, judges, hashes or verifies
-  a password or a one-time code, or ends sessions after such a change.
+  a password or a one-time code, ends sessions after such a change, or does work under a won lease or a logout, as the
+  BFF does.
 - [`csharp-background.instructions.md`](csharp-background.instructions.md), when the change adds a hosted service, a
   background pass, a cache another replica must hear about, a coordination record or counter, a property bag, or a fetch
   of a URL someone else supplies.
@@ -500,7 +501,8 @@ says for a pre-release project.
 ## 11. Logging & metrics
 
 The rules on log messages, event IDs, metrics and traces are in
-[`csharp-telemetry.instructions.md`](csharp-telemetry.instructions.md); one governs every message:
+[`csharp-telemetry.instructions.md`](csharp-telemetry.instructions.md). The rule on surrogate keys is here, because it
+governs every message, an exception's included:
 
 - 👁 **A log or exception message names a public identifier, never a surrogate key**: a `client_id`, a resource
   identifier or a tenant identifier, never an entity's `Id` or a foreign key

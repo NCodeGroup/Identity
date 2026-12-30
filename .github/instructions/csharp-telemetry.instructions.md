@@ -1,6 +1,6 @@
 ---
 description: "NCode.Identity C# conventions for log messages, event IDs, metrics and traces."
-applyTo: "src/**/Logging/**/*.cs,src/**/Metrics/**/*.cs,src/**/*Metric*.cs,src/**/*Tracing*.cs,src/**/*Activity*.cs,src/NCode.Identity.AspNetCore.OpenTelemetry/**/*.cs"
+applyTo: "src/**/Logging/**/*.cs,src/**/Metrics/**/*.cs,src/**/*Metric*.cs,src/**/*Tracing*.cs,src/NCode.Identity.AspNetCore.OpenTelemetry/**/*.cs"
 ---
 
 # C# conventions: telemetry

@@ -1,6 +1,6 @@
 ---
 description: "NCode.Identity C# conventions for passwords, one-time codes and the security effects that follow a committed change."
-applyTo: "src/NCode.Identity.OpenId.Accounts*/**/*.cs,src/**/Passwords/**/*.cs,src/**/*Password*.cs"
+applyTo: "src/NCode.Identity.OpenId.Accounts*/**/*.cs,src/**/Passwords/**/*.cs,src/**/*Password*.cs,src/NCode.Identity.Bff/**/*.cs"
 ---
 
 # C# conventions: accounts

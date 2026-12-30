@@ -1,6 +1,6 @@
 ---
 description: "NCode.Identity C# conventions for JSON Web Tokens, JSON Web Keys, client certificates and protocol times."
-applyTo: "src/NCode.Identity.OpenId.Client*/**/*.cs,src/NCode.Identity.OpenId.Authentication*/**/Tokens/**/*.cs,src/NCode.Identity.OpenId.Authentication*/**/Clients/**/*.cs,src/**/ClientCertificates/**/*.cs,src/**/Jwks/**/*.cs,src/**/Keys/**/*.cs,src/**/*Jwt*.cs,src/**/*Jwk*.cs,src/**/*JsonWebKey*.cs,src/**/*Assertion*.cs,src/**/*Claim*.cs,src/**/*Logout*.cs,src/**/*Request*Reader*.cs"
+applyTo: "src/NCode.Identity.OpenId.Client*/**/*.cs,src/NCode.Identity.OpenId.Authentication*/**/Tokens/**/*.cs,src/NCode.Identity.OpenId.Authentication*/**/Clients/**/*.cs,src/**/ClientCertificates/**/*.cs,src/**/Jwks/**/*.cs,src/**/Keys/**/*.cs,src/**/*Jwt*.cs,src/**/*Jwk*.cs,src/**/*Assertion*.cs,src/**/*Claim*.cs,src/**/*Logout*.cs,src/**/*Request*Reader*.cs"
 ---
 
 # C# conventions: JOSE

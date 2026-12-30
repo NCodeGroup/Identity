@@ -17,7 +17,6 @@ paths:
   - "src/**/*Publisher.cs"
   - "src/**/*Leases.cs"
   - "src/**/*Loader.cs"
-  - "src/**/*PropertyBag*.cs"
 ---
 
 # C# Conventions: background

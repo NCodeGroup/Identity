@@ -159,8 +159,11 @@ with errors such as a client aborting its request after 10 s, which the code und
   that only read code run beside it, so instruct them to run no build, test or package-manager command.
 - **Keep each build narrow.** Build with `-m:2`, run only the affected test projects (filtered where it helps), and
   leave the full Definition of Done to the push protocol's gate.
-- **Leave no idle build servers.** Set `MSBUILDDISABLENODEREUSE=1` for agent builds, and run
-  `dotnet build-server shutdown` when the work is done.
+- **Leave no idle build servers, and stop none that another session uses.** Set `MSBUILDDISABLENODEREUSE=1` for agent
+  builds, which keeps them from leaving idle MSBuild nodes. Once the work is done, run `dotnet build-server shutdown`
+  only when no other session is building on the machine: it shuts down the build servers that every session of the user
+  shares, so it can take them from another session's running build. When you can't tell whether one is building, leave
+  the servers running.
 - **Re-run a test that fails under contention alone before you treat its failure as real.** A timeout in an integration
   test while another build ran is evidence of contention, not of a defect.
 - **Never kill or find a process by a pattern that appears in your own command line.** `pkill -f '<pattern>'` or

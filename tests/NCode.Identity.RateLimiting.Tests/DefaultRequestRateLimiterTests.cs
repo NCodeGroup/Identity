@@ -2,9 +2,12 @@
 // SPDX-License-Identifier: Apache-2.0
 
 using System.Collections.Immutable;
+using System.Diagnostics;
+using System.Diagnostics.Metrics;
 using System.Globalization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Diagnostics.Metrics.Testing;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Testing;
 using Microsoft.Extensions.Time.Testing;
@@ -48,6 +51,10 @@ public sealed class DefaultRequestRateLimiterTests : BaseTests, IAsyncLifetime
 
     private FakeLogCollector LogCollector { get; } = new();
 
+    private RateLimitJudgementMetrics Metrics { get; }
+
+    private MetricCollector<long> Collector { get; }
+
     private RecordingRateLimitScope Scope { get; }
 
     private RateLimitContext Context { get; } =
@@ -70,6 +77,13 @@ public sealed class DefaultRequestRateLimiterTests : BaseTests, IAsyncLifetime
         MockCounterService = CreateStrictMock<ICounterService>();
         CoordinationServices = CreateCoordinationServices(TimeProvider);
         SharedCounterService = CoordinationServices.GetRequiredService<ICounterService>();
+        var meterFactory = CoordinationServices.GetRequiredService<IMeterFactory>();
+        Metrics = new RateLimitJudgementMetrics(meterFactory);
+        Collector = new MetricCollector<long>(
+            meterFactory,
+            RateLimitingMetrics.MeterName,
+            RateLimitJudgementMetrics.RequestsName
+        );
         var keyspace = new Keyspace(Cluster, ScopeName);
         Scope = new RecordingRateLimitScope(keyspace);
         Limiter = CreateLimiter(MockCounterService.Object);
@@ -78,6 +92,14 @@ public sealed class DefaultRequestRateLimiterTests : BaseTests, IAsyncLifetime
     public Task InitializeAsync() => Task.CompletedTask;
 
     public async Task DisposeAsync() => await CoordinationServices.DisposeAsync();
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing)
+            Collector.Dispose();
+
+        base.Dispose(disposing);
+    }
 
     #region Scaffolding
 
@@ -104,6 +126,7 @@ public sealed class DefaultRequestRateLimiterTests : BaseTests, IAsyncLifetime
             MockCatalog.Object,
             counterService,
             TimeProvider,
+            Metrics,
             logger
         );
     }
@@ -637,6 +660,58 @@ public sealed class DefaultRequestRateLimiterTests : BaseTests, IAsyncLifetime
         );
     }
 
+    [Fact]
+    public async Task AcquireAsync_WhenALimitIsJudged_CountsItByItsNameAndResultWithTheScopesAttributes()
+    {
+        var descriptor = CreateDescriptor("within", limit: 10);
+        SetupStage(descriptor);
+        SetupPrevious("within", 4);
+        var increment = CreateSlidingIncrement("within", bound: 7);
+        SetupIncrements([increment], null, 7);
+        Scope.MeasurementTags = new TagList { { "scope.attribute", "value" } };
+
+        await Limiter.AcquireAsync(Stage, Context, Scope, CancellationToken.None);
+
+        var measurement = Assert.Single(Collector.GetMeasurementSnapshot());
+        Assert.Equal(1, measurement.Value);
+        Assert.Equal("within", measurement.Tags[RateLimitJudgementMetrics.PartitionAttribute]);
+        Assert.Equal(
+            RateLimitResults.Admitted,
+            measurement.Tags[RateLimitJudgementMetrics.ResultAttribute]
+        );
+        Assert.Equal("value", measurement.Tags["scope.attribute"]);
+    }
+
+    [Fact]
+    public async Task AcquireAsync_WhenTheStoreThrows_CountsEachLimitAsStoreUnavailable()
+    {
+        SetupLimitedStage();
+        MockCounterService
+            .Setup(x => x.ReadAsync(It.IsAny<CoordinationKey>(), null, CancellationToken.None))
+            .ThrowsAsync(new InvalidOperationException("The store is unavailable."))
+            .Verifiable();
+
+        await Limiter.AcquireAsync(Stage, Context, Scope, CancellationToken.None);
+
+        var measurement = Assert.Single(Collector.GetMeasurementSnapshot());
+        Assert.Equal("limited", measurement.Tags[RateLimitJudgementMetrics.PartitionAttribute]);
+        Assert.Equal(
+            RateLimitResults.StoreUnavailable,
+            measurement.Tags[RateLimitJudgementMetrics.ResultAttribute]
+        );
+    }
+
+    [Fact]
+    public async Task AcquireAsync_WhenTheScopeGivesNoAllowance_CountsNothing()
+    {
+        var descriptor = CreateDescriptor("unlimited", limit: null);
+        SetupStage(descriptor);
+
+        await Limiter.AcquireAsync(Stage, Context, Scope, CancellationToken.None);
+
+        Assert.Empty(Collector.GetMeasurementSnapshot());
+    }
+
     #endregion
 
     /// <summary>
@@ -646,6 +721,8 @@ public sealed class DefaultRequestRateLimiterTests : BaseTests, IAsyncLifetime
     private sealed class RecordingRateLimitScope(Keyspace keyspace) : RateLimitScope
     {
         public Dictionary<string, RateLimitAllowance> Allowances { get; } = [];
+
+        public TagList MeasurementTags { get; set; }
 
         public List<(
             string Stage,
@@ -657,6 +734,8 @@ public sealed class DefaultRequestRateLimiterTests : BaseTests, IAsyncLifetime
 
         public override RateLimitAllowance? GetAllowance(RateLimitDescriptor descriptor) =>
             Allowances.TryGetValue(descriptor.Name, out var allowance) ? allowance : null;
+
+        public override TagList GetMeasurementTags() => MeasurementTags;
 
         public override void OnJudged(
             string stage,

@@ -1,6 +1,7 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: Apache-2.0
 
+using System.Diagnostics;
 using System.Globalization;
 using Microsoft.Extensions.Logging;
 using NCode.Coordination;
@@ -26,14 +27,16 @@ namespace NCode.Identity.RateLimiting;
 /// of the store must not refuse every request, nor make every request wait for it. After a failure the store is not
 /// called again for <see cref="StoreRetryInterval"/>, so an outage costs one bounded wait per interval per replica
 /// rather than one per check; a warning is logged when the store first fails and an information message when it answers
-/// again, so an outage is logged once rather than once per request. The scope observes the result of every judged
-/// limit, so the fail-open path is as visible as a refusal.
+/// again, so an outage is logged once rather than once per request. Each judged limit is counted in
+/// <c>ncode.identity.rate_limiting.requests</c> by its name and result, with the attributes the request's scope adds,
+/// and the scope observes the result of every judged limit, so the fail-open path is as visible as a refusal.
 /// </summary>
 // See ADR-1246 and ADR-1198.
 internal class DefaultRequestRateLimiter(
     IRateLimitDescriptorCatalog catalog,
     ICounterService counterService,
     TimeProvider timeProvider,
+    RateLimitJudgementMetrics metrics,
     ILogger<DefaultRequestRateLimiter> logger
 ) : IRequestRateLimiter
 {
@@ -60,6 +63,8 @@ internal class DefaultRequestRateLimiter(
     private ICounterService CounterService { get; } = counterService;
 
     private TimeProvider TimeProvider { get; } = timeProvider;
+
+    private RateLimitJudgementMetrics Metrics { get; } = metrics;
 
     private ILogger<DefaultRequestRateLimiter> Logger { get; } = logger;
 
@@ -142,7 +147,8 @@ internal class DefaultRequestRateLimiter(
     }
 
     /// <summary>
-    /// Hands a stage's judgements and decision to the request's scope to observe, then returns the decision.
+    /// Counts a stage's judgements, hands them and the decision to the request's scope to observe, then returns the
+    /// decision.
     /// </summary>
     /// <param name="scope">The <see cref="RateLimitScope"/> of the request.</param>
     /// <param name="stage">The name of the stage.</param>
@@ -150,15 +156,39 @@ internal class DefaultRequestRateLimiter(
     /// judges them.</param>
     /// <param name="decision">The <see cref="RateLimitDecision"/> of the stage.</param>
     /// <returns>The <paramref name="decision"/>.</returns>
-    private static RateLimitDecision Decide(
+    private RateLimitDecision Decide(
         RateLimitScope scope,
         string stage,
         IReadOnlyList<RateLimitJudgement> judgements,
         RateLimitDecision decision
     )
     {
+        RecordJudgements(scope, judgements);
         scope.OnJudged(stage, judgements, decision);
         return decision;
+    }
+
+    /// <summary>
+    /// Counts each judged limit of a stage in <c>ncode.identity.rate_limiting.requests</c>, with the attributes the
+    /// request's scope adds, which the scope gives once for the stage; a judgement without a result, of a descriptor
+    /// the scope gave no allowance, is not counted.
+    /// </summary>
+    /// <param name="scope">The <see cref="RateLimitScope"/> of the request.</param>
+    /// <param name="judgements">The judgements of the stage.</param>
+    private void RecordJudgements(
+        RateLimitScope scope,
+        IReadOnlyList<RateLimitJudgement> judgements
+    )
+    {
+        TagList? tags = null;
+        foreach (var judgement in judgements)
+        {
+            if (judgement.Result is not { } result)
+                continue;
+
+            tags ??= scope.GetMeasurementTags();
+            Metrics.Judged(judgement.Descriptor.Name, result, tags.Value);
+        }
     }
 
     // A call that has already completed, as every call to the in-process store has, is not given a timer. A call that
@@ -208,7 +238,7 @@ internal class DefaultRequestRateLimiter(
     /// for each of the <paramref name="limits"/>.</param>
     /// <param name="limits">The limits of the stage that the scope gave an allowance.</param>
     /// <returns><see cref="RateLimitDecision.Admitted"/>.</returns>
-    private static RateLimitDecision AdmitUncounted(
+    private RateLimitDecision AdmitUncounted(
         RateLimitScope scope,
         string stage,
         List<RateLimitJudgement> judgements,

@@ -889,16 +889,25 @@ public class OutboxJobDrainerTests : BaseTests, IAsyncLifetime
     [Fact]
     public async Task ExecuteAsync_WhenTheWakeWatchFails_LogsItAndKeepsPolling()
     {
+        var firstPass = new TaskCompletionSource(
+            TaskCreationOptions.RunContinuationsAsynchronously
+        );
         SetupUnitsOfWork(1);
         MockStore
             .Setup(x => x.ClaimAsync(It.IsAny<DispatchJobClaim>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync([])
+            .Returns(() =>
+            {
+                firstPass.SetResult();
+                return new ValueTask<IReadOnlyList<ClaimedDispatchJob>>([]);
+            })
             .Verifiable(Times.Once);
         Coordinator.WatchFailure = new InvalidOperationException("provider down");
         using var drainer = CreateDrainer();
 
         await drainer.StartAsync(CancellationToken.None);
         await WaitForLogAsync(EventIds.OutboxWakeWatchFailed, CancellationToken.None);
+        // The watch and the drain start side by side, so the watch can fail before the first pass claims.
+        await firstPass.Task.WaitAsync(WaitTimeout);
         await drainer.StopAsync(CancellationToken.None);
 
         AssertLogged(EventIds.OutboxWakeWatchFailed, LogLevel.Warning);

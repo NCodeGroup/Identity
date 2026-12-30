@@ -2071,14 +2071,15 @@ public static class DirectoryEndpoints
         {
             ArgumentNullException.ThrowIfNull(endpoints);
 
-            // Every route counts in the directory surface's limits: the rate-limit gate runs after the anchor gate, so
-            // a starting directory answers 503 without a count, and before the token route and the authentication gate
-            // spend any work on the request (ADR-1246).
+            // Every route counts in the directory surface's limits and declares their refusal, a 429 problem document:
+            // the rate-limit gate runs after the anchor gate, so a starting directory answers 503 without a count, and
+            // before the token route and the authentication gate spend any work on the request (ADR-1246).
             var root = endpoints
                 .MapGroup(RoutePrefix)
                 .AddEndpointGate<RouteGroupBuilder, DirectoryAnchorGate>()
                 .WithRateLimiting(DirectoryRateLimits.Surface)
-                .WithConfidentialBodies();
+                .WithConfidentialBodies()
+                .ProducesProblem(StatusCodes.Status429TooManyRequests);
 
             // The token endpoint is outside the authentication gate: its client assertion is its authentication.
             var tokenRequestSizeLimit = new RequestSizeLimitAttribute(

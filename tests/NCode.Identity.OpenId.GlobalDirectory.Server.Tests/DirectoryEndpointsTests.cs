@@ -10,6 +10,7 @@ using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.Metadata;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Data.Sqlite;
@@ -2920,6 +2921,33 @@ public class DirectoryEndpointsTests : IAsyncLifetime
         Assert.Equal(
             DirectoryLimits.MaxTokenRequestBytes,
             endpoint.Metadata.GetMetadata<IRequestSizeLimitMetadata>()?.MaxRequestBodySize
+        );
+    }
+
+    [Fact]
+    public void MapDirectoryEndpoints_EveryRoute_DeclaresTooManyRequestsAsAProblem()
+    {
+        var app = App ?? throw new InvalidOperationException();
+        var dataSource = app.Services.GetRequiredService<EndpointDataSource>();
+
+        var directoryEndpoints = dataSource
+            .Endpoints.OfType<RouteEndpoint>()
+            .Where(endpoint =>
+                endpoint.RoutePattern.RawText?.StartsWith("directory/v1/", StringComparison.Ordinal)
+                == true
+            )
+            .ToList();
+
+        Assert.NotEmpty(directoryEndpoints);
+        Assert.All(
+            directoryEndpoints,
+            endpoint =>
+                Assert.Contains(
+                    endpoint.Metadata.GetOrderedMetadata<IProducesResponseTypeMetadata>(),
+                    metadata =>
+                        metadata.StatusCode == StatusCodes.Status429TooManyRequests
+                        && metadata.Type == typeof(ProblemDetails)
+                )
         );
     }
 

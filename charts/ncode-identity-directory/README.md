@@ -153,6 +153,18 @@ A PodDisruptionBudget (`podDisruptionBudget`) lets a voluntary disruption, such 
 replica keeps serving through it, while a single replica's eviction has downtime, as its update does.
 `podDisruptionBudget.enabled: false` renders no budget.
 
+## Rate limits
+
+The directory counts its requests by the limits of its `directory` rate-limit surface, in its coordination's counters:
+`directory_address`, 6,000 requests a minute from one client address, the token route's included, and
+`directory_client`, 3,000 requests a minute of one authenticated cell. A request over a limit is answered `429` with
+`Retry-After`, and a coordination store that does not answer admits every request uncounted
+([ADR-1246](../../docs/decisions/1246-rate-limits-are-registered-descriptors-counted-in-shared-coordination-counters.md)).
+Set `rateLimiting.limits.directory_address` or `rateLimiting.limits.directory_client` to change a limit; the chart
+renders each as `RateLimiting__Limits__<name>`. The directory counts a cell by its forwarded address only behind a proxy
+that `ForwardedHeaders__KnownNetworks__<n>` or `ForwardedHeaders__KnownProxies__<n>` in `extraEnv` names; otherwise
+every cell counts as the ingress controller, and their requests share `directory_address`.
+
 ## What the chart refuses
 
 Rendering fails, before anything is applied, when:
@@ -163,6 +175,8 @@ Rendering fails, before anything is applied, when:
 - `keyRing` is empty;
 - `tokenLifetime` is not a time span between `00:01:00` and `01:00:00`, with hours below 24 and minutes and seconds
   below 60;
+- `rateLimiting.limits` names a limit other than `directory_address` and `directory_client`, or sets one below 1 or
+  above 2,147,483,647;
 - `keys` names neither `pemSecret` nor a remote key, or two keys of the ring share an id, compared without case;
 - a remote key's `keyId` is not an AWS KMS key or alias ARN, a Key Vault key version identifier or a Cloud KMS crypto
   key version name, as its `provider` says;
@@ -225,6 +239,7 @@ hostnames are `allowedHosts`, attached to the Gateways in `httpRoute.parentRefs`
 | `keys.pemSecret` | Secret holding the private key under `<keyRing>.pem`. |
 | `keys.remoteKeys` | Keys a key management service holds, by key id: `provider`, `keyId`, `algorithm`, `secretType`, `keySizeBits` and, for an elliptic-curve key, `curve`. |
 | `tokenLifetime` | `DirectoryServer:TokenLifetime`, as a time span such as `00:05:00`, between `00:01:00` and `01:00:00`; the chart refuses a value outside it. |
+| `rateLimiting.limits.directory_address`, `.directory_client` | `RateLimiting:Limits:<name>`, the most requests one minute admits, as [Rate limits](#rate-limits) says; from 1 to 2,147,483,647. |
 | `controlPlane.cell`, `.region`, `.kind`, `.tenantId`, `.issuer`, `.clientJwks` | The anchor, as [The anchor and the control-plane client](#the-anchor-and-the-control-plane-client) says. All required. |
 | `allowedHosts` | `AllowedHosts`; the probes send the first. Required; `*` is refused. |
 | `backup.location` | The `ncode.io/backup-location` annotation of the pods that own a database. The chart starts no backup. |

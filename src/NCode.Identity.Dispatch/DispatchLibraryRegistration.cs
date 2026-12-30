@@ -11,8 +11,9 @@ using NCode.Registration;
 namespace NCode.Identity.Dispatch;
 
 /// <summary>
-/// Provides opt-in extension methods for the <see cref="DispatchLibrary"/> builder, so dispatcher and handler
-/// registrations cannot be added without first calling <c>AddDispatchServices</c>.
+/// Provides opt-in extension methods for the <see cref="DispatchLibrary"/> builder, so a dispatcher registration cannot
+/// be added without first calling <c>AddDispatchServices</c>. A package registers its jobs' kinds and handlers with
+/// <c>AddDispatchJobHandler</c> on the service collection.
 /// </summary>
 [PublicAPI]
 public static class DispatchLibraryRegistration
@@ -53,23 +54,6 @@ public static class DispatchLibraryRegistration
             serviceCollection.TryAddSingleton<InProcessJobQueue>();
             serviceCollection.TryAddSingleton<IJobDispatcher, DefaultInProcessJobDispatcher>();
             serviceCollection.AddHostedService<JobDispatchWorker>();
-
-            return builder;
-        }
-
-        /// <summary>
-        /// Registers an <see cref="IDispatchJobHandler{TJob}"/> that executes dispatched jobs of type
-        /// <typeparamref name="TJob"/>.
-        /// </summary>
-        /// <typeparam name="TJob">The type of job the handler executes.</typeparam>
-        /// <typeparam name="THandler">The concrete handler implementation to register.</typeparam>
-        /// <returns>The same <see cref="IServiceBuilder{T}"/> so that calls can be chained.</returns>
-        [PublicAPI]
-        public IServiceBuilder<DispatchLibrary> AddDispatchJobHandler<TJob, THandler>()
-            where TJob : class, IDispatchJob
-            where THandler : class, IDispatchJobHandler<TJob>
-        {
-            builder.ServiceCollection.TryAddEnumerableScoped<IDispatchJobHandler<TJob>, THandler>();
 
             return builder;
         }

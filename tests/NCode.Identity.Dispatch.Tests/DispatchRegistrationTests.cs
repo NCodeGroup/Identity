@@ -13,17 +13,6 @@ namespace NCode.Identity.Dispatch;
 
 public class DispatchRegistrationTests
 {
-    private sealed record SampleJob : IDispatchJob;
-
-    private sealed class SampleHandler : IDispatchJobHandler<SampleJob>
-    {
-        public ValueTask HandleAsync(
-            SampleJob job,
-            DispatchContext context,
-            CancellationToken cancellationToken
-        ) => ValueTask.CompletedTask;
-    }
-
     #region AddInProcessJobDispatcher Tests
 
     [Fact]
@@ -113,24 +102,6 @@ public class DispatchRegistrationTests
         >();
         var exception = Assert.Throws<OptionsValidationException>(() => optionsAccessor.Value);
         Assert.Contains("MaxConcurrentJobs", exception.Message, StringComparison.Ordinal);
-    }
-
-    #endregion
-
-    #region AddDispatchJobHandler Tests
-
-    [Fact]
-    public async Task AddDispatchJobHandler_RegistersTheHandlerForItsJobType()
-    {
-        var serviceCollection = new ServiceCollection();
-
-        serviceCollection.AddDispatchServices().AddDispatchJobHandler<SampleJob, SampleHandler>();
-
-        await using var provider = serviceCollection.BuildServiceProvider();
-
-        Assert.IsType<SampleHandler>(
-            Assert.Single(provider.GetServices<IDispatchJobHandler<SampleJob>>())
-        );
     }
 
     #endregion

@@ -112,6 +112,31 @@ public class InProcessJobDispatchTests
         }
     }
 
+    private sealed record SlowJob : IDispatchJob;
+
+    private sealed record UnregisteredJob : IDispatchJob;
+
+    private sealed class SlowFirstAttemptHandler : IDispatchJobHandler<SlowJob>
+    {
+        public ConcurrentQueue<int> Attempts { get; } = [];
+        public TaskCompletionSource Retried { get; } =
+            new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public async ValueTask HandleAsync(
+            SlowJob job,
+            DispatchContext context,
+            CancellationToken cancellationToken
+        )
+        {
+            Attempts.Enqueue(context.Attempt);
+
+            if (context.Attempt == 1)
+                await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
+
+            Retried.TrySetResult();
+        }
+    }
+
     private sealed class TestHostApplicationLifetime : IHostApplicationLifetime
     {
         public CancellationToken ApplicationStarted => CancellationToken.None;
@@ -137,6 +162,13 @@ public class InProcessJobDispatchTests
         serviceCollection.AddSingleton<IHostApplicationLifetime, TestHostApplicationLifetime>();
         serviceCollection.AddSingleton<InProcessJobQueue>();
         serviceCollection.AddSingleton<IJobDispatcher, DefaultInProcessJobDispatcher>();
+        serviceCollection.AddDispatchServices();
+        serviceCollection.AddDispatchJobKind<RecordingJob>("test-recording");
+        serviceCollection.AddDispatchJobKind<GatedJob>("test-gated");
+        serviceCollection.AddDispatchJobKind<SlowJob>(
+            "test-slow",
+            options => options.Timeout = TimeSpan.FromMilliseconds(100)
+        );
 
         registerHandlers(serviceCollection);
 
@@ -393,6 +425,46 @@ public class InProcessJobDispatchTests
 
         // The first attempt failed before any handler ran, and the only consumer survived to run the retry.
         Assert.Equal([2], handler.Attempts.Select(x => x.Attempt));
+    }
+
+    [Fact]
+    public async Task DispatchAsync_WhenAnAttemptOutlivesItsKindsTimeout_CancelsAndRetriesIt()
+    {
+        var handler = new SlowFirstAttemptHandler();
+        var (provider, worker, dispatcher) = await StartAsync(
+            handler,
+            maxConcurrentJobs: null,
+            CancellationToken.None
+        );
+
+        await dispatcher.DispatchAsync(new SlowJob(), FastOptions);
+        await handler.Retried.Task.WaitAsync(TimeSpan.FromSeconds(5));
+
+        await worker.StopAsync(CancellationToken.None);
+        await provider.DisposeAsync();
+
+        Assert.Equal([1, 2], handler.Attempts);
+    }
+
+    [Fact]
+    public async Task DispatchAsync_WhenNoKindNamesTheJobType_Throws()
+    {
+        var handler = new RecordingHandler(throwTimes: 0);
+        var (provider, worker, dispatcher) = await StartAsync(
+            handler,
+            maxConcurrentJobs: null,
+            CancellationToken.None
+        );
+
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(async () =>
+            await dispatcher.DispatchAsync(new UnregisteredJob(), FastOptions)
+        );
+
+        await worker.StopAsync(CancellationToken.None);
+        await provider.DisposeAsync();
+
+        Assert.Contains(nameof(UnregisteredJob), exception.Message, StringComparison.Ordinal);
+        Assert.Empty(handler.Attempts);
     }
 
     #endregion

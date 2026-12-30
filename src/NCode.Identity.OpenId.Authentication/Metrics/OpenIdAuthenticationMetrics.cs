@@ -12,7 +12,7 @@ public static class OpenIdAuthenticationMetrics
 {
     /// <summary>
     /// The name of the meter that records the protocol-endpoint mechanism instruments, such as
-    /// <c>ncode.identity.rate_limiting.requests</c>.
+    /// <c>ncode.identity.admission.shed</c>.
     /// </summary>
     public const string MeterName = "NCode.Identity.OpenId.Authentication";
 }

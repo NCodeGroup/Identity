@@ -16261,6 +16261,30 @@
       "package": "NCode.Identity.RateLimiting"
     },
     {
+      "id": "ncode-identity-ratelimiting-ratelimitingmetrics",
+      "group": "ncode-identity-ratelimiting",
+      "type": "RateLimitingMetrics",
+      "member": null,
+      "signatures": [
+        "public static class RateLimitingMetrics"
+      ],
+      "summary": "Names the meter through which the rate-limiting library records its instruments, so a host can subscribe to it, for example with OpenTelemetry's `AddMeter`.",
+      "page": "/packages/rate-limiting/",
+      "package": "NCode.Identity.RateLimiting"
+    },
+    {
+      "id": "ncode-identity-ratelimiting-hostratelimitsurface",
+      "group": "ncode-identity-ratelimiting-abstractions",
+      "type": "HostRateLimitSurface",
+      "member": null,
+      "signatures": [
+        "public sealed class HostRateLimitSurface"
+      ],
+      "summary": "Names a rate-limit surface that the host scope judges, the scope of the surfaces that serve no tenant. A package registers one as a singleton for each such surface it registers, so the host scope serves only the surfaces registered this way, and a limit the host's configuration sets for a rate limit that counts none of them stops the host as it starts, as does a registration that names a surface no package registers.",
+      "page": "/packages/rate-limiting/",
+      "package": "NCode.Identity.RateLimiting.Abstractions"
+    },
+    {
       "id": "ncode-identity-ratelimiting-ihostratelimitscopeprovider",
       "group": "ncode-identity-ratelimiting-abstractions",
       "type": "IHostRateLimitScopeProvider",

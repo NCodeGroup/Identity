@@ -3,6 +3,7 @@
 
 using System.Collections.Frozen;
 using System.Collections.Immutable;
+using System.Diagnostics.CodeAnalysis;
 using NCode.LiveCollections;
 
 namespace NCode.Identity.RateLimiting;
@@ -36,6 +37,11 @@ internal sealed class DefaultRateLimitDescriptorCatalog : IRateLimitDescriptorCa
     private FrozenSet<string> Names { get; }
 
     /// <summary>
+    /// Gets the registered descriptors by their ordinal name.
+    /// </summary>
+    private FrozenDictionary<string, RateLimitDescriptor> DescriptorsByName { get; }
+
+    /// <summary>
     /// Initializes a new instance of the <see cref="DefaultRateLimitDescriptorCatalog"/> class.
     /// </summary>
     /// <param name="dataSources">The data sources that contribute the rate-limit descriptors.</param>
@@ -44,6 +50,7 @@ internal sealed class DefaultRateLimitDescriptorCatalog : IRateLimitDescriptorCa
     )
     {
         var names = new HashSet<string>(StringComparer.Ordinal);
+        var descriptorsByName = new Dictionary<string, RateLimitDescriptor>(StringComparer.Ordinal);
         var descriptorsByStage = new Dictionary<(string, string), List<RateLimitDescriptor>>();
 
         foreach (var dataSource in dataSources)
@@ -56,6 +63,7 @@ internal sealed class DefaultRateLimitDescriptorCatalog : IRateLimitDescriptorCa
                     );
 
                 Validate(descriptor, names);
+                descriptorsByName.Add(descriptor.Name, descriptor);
 
                 foreach (var surface in descriptor.Surfaces.Distinct(StringComparer.Ordinal))
                 {
@@ -72,6 +80,7 @@ internal sealed class DefaultRateLimitDescriptorCatalog : IRateLimitDescriptorCa
         }
 
         Names = names.ToFrozenSet(StringComparer.Ordinal);
+        DescriptorsByName = descriptorsByName.ToFrozenDictionary(StringComparer.Ordinal);
         DescriptorsByStage = descriptorsByStage.ToFrozenDictionary(
             static pair => pair.Key,
             static pair =>
@@ -89,7 +98,8 @@ internal sealed class DefaultRateLimitDescriptorCatalog : IRateLimitDescriptorCa
     IReadOnlySet<string> IRateLimitDescriptorCatalog.Names => Names;
 
     /// <inheritdoc />
-    public bool Contains(string name) => Names.Contains(name);
+    public bool TryGet(string name, [NotNullWhen(true)] out RateLimitDescriptor? descriptor) =>
+        DescriptorsByName.TryGetValue(name, out descriptor);
 
     /// <summary>
     /// Determines whether a name of a descriptor, a surface or a stage is empty or contains whitespace.

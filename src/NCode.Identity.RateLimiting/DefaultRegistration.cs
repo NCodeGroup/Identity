@@ -23,14 +23,14 @@ public static class DefaultRegistration
     extension(IServiceCollection serviceCollection)
     {
         /// <summary>
-        /// Registers the rate-limiting library: the request rate limiter, the catalogs of the registered rate-limit
-        /// descriptors and surfaces, the rate-limit gate that <c>WithRateLimiting(surface)</c> adds, the convention
-        /// that limits every root endpoint group <c>MapEndpointGroups()</c> maps by the surface its name names, the
-        /// check that stops the host at start when an endpoint names a surface no package registers, and the host scope
-        /// of the surfaces that serve no tenant, with the <see cref="RateLimitingOptions"/> that set its limits,
-        /// validated when the host starts. The limiter counts through the
-        /// <see cref="NCode.Coordination.ICounterService"/> the composition root registers, so the limits hold across
-        /// every node that shares its coordination store.
+        /// Registers the rate-limiting library: the request rate limiter and the metrics it counts each judgement in,
+        /// the catalogs of the registered rate-limit descriptors and surfaces, the rate-limit gate that
+        /// <c>WithRateLimiting(surface)</c> adds, the convention that limits every root endpoint group
+        /// <c>MapEndpointGroups()</c> maps by the surface its name names, the check that stops the host at start when
+        /// an endpoint names a surface no package registers, and the host scope of the surfaces that serve no tenant,
+        /// with the <see cref="RateLimitingOptions"/> that set its limits, validated when the host starts. The limiter
+        /// counts through the <see cref="NCode.Coordination.ICounterService"/> the composition root registers, so the
+        /// limits hold across every node that shares its coordination store.
         /// </summary>
         /// <returns>The <see cref="IServiceBuilder{T}"/> for the rate-limiting library so that calls can be
         /// chained.</returns>
@@ -40,6 +40,8 @@ public static class DefaultRegistration
             ArgumentNullException.ThrowIfNull(serviceCollection);
 
             serviceCollection.TryAddSingleton(TimeProvider.System);
+            serviceCollection.AddMetrics();
+            serviceCollection.TryAddSingleton<RateLimitJudgementMetrics>();
             serviceCollection.TryAddSingleton<IRequestRateLimiter, DefaultRequestRateLimiter>();
             serviceCollection.TryAddSingleton<
                 IRateLimitDescriptorCatalog,

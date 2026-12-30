@@ -40,6 +40,7 @@ the only package that references the OpenTelemetry SDK. It adds:
 | `NCode.Identity.Bff`                    | `NCode.Identity.Bff`                    | `BffTelemetry.MeterName`                |
 | `NCode.Identity.OpenId.GlobalDirectory` | `NCode.Identity.OpenId.GlobalDirectory` | `GlobalDirectoryMetrics.MeterName`      |
 | `NCode.Identity.OpenId.Client`          | `NCode.Identity.OpenId.Client`          | `OpenIdClientMetrics.MeterName`         |
+| `NCode.Identity.RateLimiting`           | `NCode.Identity.RateLimiting`           | `RateLimitingMetrics.MeterName`         |
 | `NCode.Buffers`                         | `NCode.Buffers`                         | `BufferMetrics.MeterName`               |
 
 ## Protocol requests: `http.server.request.duration`
@@ -68,18 +69,20 @@ client authentications, which `ncode.identity.rate_limiting.requests` does not c
 
 ### `ncode.identity.rate_limiting.requests`
 
-Counter, unit `{request}`, meter `NCode.Identity.OpenId.Authentication`. Recorded once for each registered rate-limit
-descriptor a stage judges for a protocol request
-([ADR-1246](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1246-rate-limits-are-registered-descriptors-counted-in-shared-coordination-counters.md)),
-including the daily quotas
+Counter, unit `{request}`, meter `NCode.Identity.RateLimiting`. The request rate limiter records it once for each
+registered rate-limit descriptor a stage judges, whatever the request's scope: the protocol and sign-in requests a
+tenant's scope counts, with the daily quotas
 ([ADR-1198](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1198-a-daily-quota-counts-a-utc-day-and-a-tier-may-admit-a-bounded-billed-overage.md))
-and the overage a tier admits past them.
+and the overage a tier admits past them, and the management API, setup, backend for frontend and directory requests the
+host scope counts
+([ADR-1246](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1246-rate-limits-are-registered-descriptors-counted-in-shared-coordination-counters.md)).
+A descriptor the request's scope sets no limit for is not recorded.
 
 | Attribute                                | Values                                                                                                                                                |
 | ---------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ncode.identity.rate_limiting.partition` | the `Name` of a registered `RateLimitDescriptor`: `address`, `tenant`, `client`, `daily_requests`, `daily_token_requests`, or one a package registers |
+| `ncode.identity.rate_limiting.partition` | the `Name` of a registered `RateLimitDescriptor`: `address`, `tenant`, `client`, `api_address`, `bff_user`, or another one a package registers        |
 | `ncode.identity.rate_limiting.result`    | `admitted`, `overage`, `rejected`, `store_unavailable` (fail open)                                                                                    |
-| `ncode.identity.tenant.environment_type` | The tenant's registered environment type, such as `production` or `development` (a bounded value, never the tenant's free-form `environment_name`)    |
+| `ncode.identity.tenant.environment_type` | In a tenant's scope only: the tenant's registered environment type, such as `production` (never the tenant's free-form `environment_name`)           |
 
 ### `ncode.identity.admission.shed`
 

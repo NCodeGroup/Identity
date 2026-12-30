@@ -159,7 +159,7 @@ public class SecretProtectionRegistrationTests : BaseTests
             StringComparison.Ordinal
         );
         Assert.EndsWith(
-            "Its recognized keys are MasterKeys, OwnerRootKeys, Recovery, RemoteKeyProviders, RemoteKeys, RootKeyProvider, RootKeyProviders.",
+            "Its recognized keys are MasterKeys, OwnerRootKeys, Recovery, RemoteKeyProviders, RemoteKeys, RootKeyId, RootKeyProvider, RootKeyProviders.",
             exception.Message,
             StringComparison.Ordinal
         );

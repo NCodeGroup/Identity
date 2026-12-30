@@ -84,9 +84,11 @@ a retired key is destroyed once a scan finds no value that still names it. The p
    destroyed automatically.
 10. **Announcement and rewrap job.** `IMasterKeyChangeObserver` receives a rotation and a destruction after the commit,
     on a bounded token of its own, and a failing observer is logged and swallowed. The family's observer publishes the
-    owner on the `master-key-changed` topic, which every replica's handler answers by evicting the owner, and after a
-    rotation dispatches a `MasterKeyRewrapJob` delayed by twice the refresh interval, by which time every replica has
-    reloaded. The dispatcher is not durable, so the job only brings the work forward.
+    owner on the `master-key-changed` topic, which every replica's handler answers by evicting the owner. As an
+    `IMasterKeyRotationParticipant`, it dispatches a `MasterKeyRewrapJob` in the unit of work that stores the successor,
+    so the job commits with the rotation or not at all (ADR-1558), delayed by twice the refresh interval, by which time
+    every replica has reloaded. A participant that fails fails the rotation. The job brings the work forward, and the
+    pass of item 11 catches up any owner it leaves.
 11. **A background pass is the durable path.** `MasterKeyMaintenanceService` waits for the platform to materialize and
     then runs every `MaintenanceInterval` (one day). One replica, the one that claims the interval's window through
     NCode.Coordination's claim primitive

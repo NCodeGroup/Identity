@@ -90,7 +90,9 @@ poll, ping or push.**
      endpoint with the same credential.
 9. **A denial reaches a ping or push client once.** Only the call that decides a request notifies: `DenyAsync`, also
    when it denies a refused approval, dispatches a `CibaDeliveryJob` only when its own update decided the request. A
-   call that finds the request decided already dispatches nothing.
+   call that finds the request decided already dispatches nothing. The update that decides the request, an approval's or
+   a denial's, carries the job, which `IPersistedGrantService` dispatches in the unit of work that writes the decision,
+   so the delivery commits with the decision or not at all (ADR-1558).
    - A ping carries `auth_req_id`, and the token endpoint answers `access_denied` when the client polls.
    - A push carries `auth_req_id` and `error=access_denied`, with no tokens and no `error_description`. The job holds
      the code in `CibaDeliveryJob.Error`, and `CibaDeliveryJobHandler` adds it to the body.

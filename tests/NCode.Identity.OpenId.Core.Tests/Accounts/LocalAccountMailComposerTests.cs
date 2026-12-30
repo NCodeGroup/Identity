@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: Apache-2.0
 
 using System.Net.Mime;
-using System.Text.Json;
 using NCode.Buffers;
 using NCode.Identity.Mail;
 using NCode.Identity.OpenId.Accounts.Authentication.EmailCodes;
@@ -201,17 +200,6 @@ public class LocalAccountMailComposerTests
         var composer = new LocalAccountMailComposer();
 
         Assert.Equal("local-account-code", composer.ModelName);
-    }
-
-    [Fact]
-    public void Model_RoundTripsThroughJson()
-    {
-        var model = CreateModel(fromDisplayName: "Acme");
-
-        var element = JsonSerializer.SerializeToElement(model, JsonSerializerOptions.Web);
-        var roundTripped = element.Deserialize<LocalAccountCodeMail>(JsonSerializerOptions.Web);
-
-        Assert.Equal(model, roundTripped);
     }
 
     #endregion

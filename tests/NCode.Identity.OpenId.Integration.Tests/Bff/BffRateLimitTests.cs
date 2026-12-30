@@ -20,10 +20,11 @@ namespace NCode.Identity.OpenId.Integration.Tests.Bff;
 /// <summary>
 /// Proves the <c>bff</c> rate-limit surface through a backend-for-frontend (BFF) host wired to the NCode OpenID
 /// provider: its login route is refused per remote address, its forwarded remote API per signed-in user, each with
-/// <c>429</c>, <c>Retry-After</c> and <c>Cache-Control: no-store</c>, a refused page navigation is answered with a page
-/// under the BFF's security headers, and a request without a remote address is not counted by the address limit. Its
-/// back-channel logout route is counted by the <c>bff-backchannel-logout</c> surface's own limit, so a logout
-/// notification from an address over the address limit still ends the session.
+/// <c>429</c>, <c>Retry-After</c> and <c>Cache-Control: no-store</c>, a request that the anti-forgery checks or
+/// authorization refuse counts by its remote address, a refused page navigation is answered with a page under the BFF's
+/// security headers, and a request without a remote address is not counted by the address limit. Its back-channel
+/// logout route is counted by the <c>bff-backchannel-logout</c> surface's own limit, so a logout notification from an
+/// address over the address limit still ends the session.
 /// </summary>
 public sealed class BffRateLimitTests
 {
@@ -38,6 +39,9 @@ public sealed class BffRateLimitTests
 
     // No server listens on the discard port, so a forwarded request is answered 502 and never reaches a remote API.
     private const string UnreachableDestination = "https://127.0.0.1:9/";
+
+    private const string SessionCookieName =
+        $"{BffDefaults.SessionCookieName}.{BffTestHost.FrontendName}";
 
     private static string LoginPath { get; } = $"{BffDefaults.EndpointPrefix}/login?returnUrl=%2F";
 
@@ -352,6 +356,69 @@ public sealed class BffRateLimitTests
     #endregion
 
     #region Remote API Tests
+
+    [Fact]
+    public async Task RemoteApi_WhenTheAntiforgeryChecksRefuseARequest_CountsItByItsAddress()
+    {
+        await using var factory = new HostApplicationFactory();
+        var limits = new Dictionary<string, string?> { [BffRateLimits.Address] = "1" };
+        await using var host = await StartHostAsync(factory, limits, false, CancellationToken.None);
+        List<(string Name, string Value)> headers =
+        [
+            (TestRemoteAddressStartupFilter.HeaderName, RemoteAddress),
+        ];
+        using var withoutHeader = await host.SendAsync(
+            HttpMethod.Get,
+            BffTestHost.RemoteApiPath,
+            headers,
+            CancellationToken.None
+        );
+        Assert.Equal(HttpStatusCode.Forbidden, withoutHeader.StatusCode);
+
+        using var refused = await host.SendAsync(
+            HttpMethod.Get,
+            BffTestHost.RemoteApiPath,
+            headers,
+            CancellationToken.None
+        );
+
+        await AssertTooManyRequestsProblemAsync(refused, CancellationToken.None);
+    }
+
+    [Fact]
+    public async Task ApiToken_WhenAnAddressSendsForgedSessionCookies_CountsThemAndStopsReadingTheirSessions()
+    {
+        // The BFF deletes the cookie of a session its store doesn't hold, so an answer that deletes no cookie proves
+        // that the refused request's session was not read.
+        await using var factory = new HostApplicationFactory();
+        var limits = new Dictionary<string, string?> { [BffRateLimits.Address] = "1" };
+        await using var host = await StartHostAsync(factory, limits, false, CancellationToken.None);
+        var forgedSession = new string('A', 43);
+        List<(string Name, string Value)> headers =
+        [
+            Antiforgery,
+            (TestRemoteAddressStartupFilter.HeaderName, RemoteAddress),
+            ("Cookie", $"{SessionCookieName}={forgedSession}"),
+        ];
+        using var withoutSession = await host.SendAsync(
+            HttpMethod.Get,
+            BffTestHost.ApiTokenPath,
+            headers,
+            CancellationToken.None
+        );
+        Assert.Equal(HttpStatusCode.Unauthorized, withoutSession.StatusCode);
+        Assert.True(withoutSession.Headers.Contains("Set-Cookie"));
+
+        using var refused = await host.SendAsync(
+            HttpMethod.Get,
+            BffTestHost.ApiTokenPath,
+            headers,
+            CancellationToken.None
+        );
+
+        await AssertTooManyRequestsProblemAsync(refused, CancellationToken.None);
+        Assert.False(refused.Headers.Contains("Set-Cookie"));
+    }
 
     [Fact]
     public async Task RemoteApi_WhenASignedInUserIsOverTheUserLimit_IsRefusedWithRetryAfterAndNoStore()

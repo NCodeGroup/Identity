@@ -9,7 +9,7 @@ namespace NCode.Identity.RateLimiting;
 
 /// <summary>
 /// The <see cref="IRateLimitGate"/> that judges the <see cref="RateLimitStages.Request"/> stage of the surface an
-/// endpoint's last <see cref="RateLimitingMetadata"/> names, before minimal APIs bind the endpoint's parameters, and
+/// endpoint's last <see cref="IRateLimitingMetadata"/> names, before minimal APIs bind the endpoint's parameters, and
 /// any stage another package asks it to judge, and answers a refused request with a
 /// <see cref="RateLimitRefusalResult"/> before any endpoint work, whose body is the one the surface writes or, when it
 /// writes none, a problem document whose <c>retryAfterSeconds</c> member repeats <c>Retry-After</c>. An endpoint that

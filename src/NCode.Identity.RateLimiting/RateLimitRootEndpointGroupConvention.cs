@@ -12,7 +12,7 @@ namespace NCode.Identity.RateLimiting;
 /// The <see cref="IRootEndpointGroupConvention"/> that limits every root endpoint group by the surface its
 /// <see cref="IEndpointGroup.Name"/> names. It adds the rate-limit gate after the group's own gates, so a gate that
 /// resolves what the surface counts in, such as the request's tenant, runs first, and it names the surface as the
-/// endpoints' first <see cref="RateLimitingMetadata"/>, so any <c>WithRateLimiting</c> or <c>WithoutRateLimiting()</c>
+/// endpoints' first <see cref="IRateLimitingMetadata"/>, so any <c>WithRateLimiting</c> or <c>WithoutRateLimiting()</c>
 /// the group, a child group or an endpoint adds wins over it.
 /// </summary>
 // See ADR-1246.

@@ -1698,3 +1698,21 @@ NCode.Identity.OpenId.Management.Contracts.Secrets.RotateTenantKeyRequest.HandOv
 NCode.Identity.OpenId.Management.Contracts.Secrets.RotateTenantKeyRequest.RetiresWhen.get -> System.DateTimeOffset?
 NCode.Identity.OpenId.Management.Contracts.Secrets.RotateTenantKeyRequest.RetiresWhen.init -> void
 NCode.Identity.OpenId.Management.Contracts.Secrets.RotateTenantKeyRequest.RotateTenantKeyRequest() -> void
+NCode.Identity.OpenId.Management.Contracts.Dispatch.DispatchJobResource
+NCode.Identity.OpenId.Management.Contracts.Dispatch.DispatchJobResource.Attempts.get -> int
+NCode.Identity.OpenId.Management.Contracts.Dispatch.DispatchJobResource.Attempts.init -> void
+NCode.Identity.OpenId.Management.Contracts.Dispatch.DispatchJobResource.CreatedWhen.get -> System.DateTimeOffset
+NCode.Identity.OpenId.Management.Contracts.Dispatch.DispatchJobResource.CreatedWhen.init -> void
+NCode.Identity.OpenId.Management.Contracts.Dispatch.DispatchJobResource.DispatchJobResource() -> void
+NCode.Identity.OpenId.Management.Contracts.Dispatch.DispatchJobResource.Id.get -> string!
+NCode.Identity.OpenId.Management.Contracts.Dispatch.DispatchJobResource.Id.init -> void
+NCode.Identity.OpenId.Management.Contracts.Dispatch.DispatchJobResource.Kind.get -> string!
+NCode.Identity.OpenId.Management.Contracts.Dispatch.DispatchJobResource.Kind.init -> void
+NCode.Identity.OpenId.Management.Contracts.Dispatch.DispatchJobResource.LastFailureEventId.get -> int?
+NCode.Identity.OpenId.Management.Contracts.Dispatch.DispatchJobResource.LastFailureEventId.init -> void
+NCode.Identity.OpenId.Management.Contracts.Dispatch.DispatchJobResource.LastFailureType.get -> string?
+NCode.Identity.OpenId.Management.Contracts.Dispatch.DispatchJobResource.LastFailureType.init -> void
+NCode.Identity.OpenId.Management.Contracts.Dispatch.DispatchJobResource.ParkedWhen.get -> System.DateTimeOffset
+NCode.Identity.OpenId.Management.Contracts.Dispatch.DispatchJobResource.ParkedWhen.init -> void
+NCode.Identity.OpenId.Management.Contracts.Dispatch.DispatchJobResource.TenantId.get -> string?
+NCode.Identity.OpenId.Management.Contracts.Dispatch.DispatchJobResource.TenantId.init -> void

@@ -12,7 +12,8 @@ the same builder. The store writes each dispatched job as a row of `DispatchJobs
 claim is one PostgreSQL `UPDATE … FROM (SELECT … FOR UPDATE SKIP LOCKED) … RETURNING` statement on the database's clock:
 a drainer takes pending, due rows whose claim is absent or expired, oldest due first, and counts the attempt each claim
 starts. Completing, retrying and parking a job match the row's claim token, so a drainer whose claim expired changes
-nothing.
+nothing. Parked rows are listed in keyset pages without their payloads, returned to pending with their attempts reset, or
+deleted with their payloads, each by the row's identifier and only while it is parked.
 
 ## Related Packages
 

@@ -12,9 +12,9 @@ namespace NCode.Identity.OpenId.Client.Http;
 
 /// <summary>
 /// Sends requests to an OpenID provider with a timeout and a response size cap. It streams each response body into
-/// pooled memory that is zeroed when released, because a body may carry tokens. A provider that cannot be reached, does
-/// not answer in time, breaks off its answer, or answers with a body that is too large or malformed is an
-/// <see cref="OpenIdProviderException"/>.
+/// pooled memory that is zeroed when released, because a body may carry tokens. A call throws an
+/// <see cref="OpenIdProviderException"/> when the provider cannot be reached, does not answer in time or breaks off its
+/// answer, and when the body is too large, or is not the valid JSON or UTF-8 that its media type declares.
 /// </summary>
 internal class ProviderHttpClient(
     IHttpClientFactory httpClientFactory,

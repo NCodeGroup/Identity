@@ -49,7 +49,8 @@ session that it opens for itself with a key of its own and the shortest time to 
    bootstrap or upgrade Flux and to apply what OpenTofu keeps in the cluster.
 6. **Production is decided apart.** The same answer does not fit production on Akamai LKE: LKE offers no private API
    endpoint and no bastion, and its control plane ACL, free on every cluster, takes up to 20 minutes to apply a change,
-   so a run cannot open it for itself.
+   so production's API stays closed and only a run that bootstraps Flux opens it
+   ([ADR-1561](1561-the-pipeline-reaches-productions-lke-api-only-to-bootstrap-flux.md)).
 
 ## Options considered
 
@@ -83,7 +84,9 @@ session that it opens for itself with a key of its own and the shortest time to 
 - The lab's access costs nothing: OKE Basic's control plane, the private endpoint and the bastion are free.
 - The OKE component of `NCodeGroup/identity-platform` creates the private endpoint, its network security group and the
   bastion, and the `live/lab` root's workflow opens and deletes the session around each step that reaches the API.
-- Production's access to the LKE API needs a decision of its own, made when production's root is built.
+- Production's access to the LKE API is
+  [ADR-1561](1561-the-pipeline-reaches-productions-lke-api-only-to-bootstrap-flux.md)'s: Flux pulls from Git, and the
+  control plane ACL opens only for a run that bootstraps Flux.
 
 ## References
 
@@ -91,6 +94,8 @@ session that it opens for itself with a key of its own and the shortest time to 
   infrastructure code is public on GitHub, and its state and backups live in AWS
 - [ADR-1521](1521-the-hosted-platform-runs-production-on-akamai-lke-in-washington-dc-and-its-lab-on-oci-oke-basic-in-phoenix.md):
   The hosted platform runs production on Akamai LKE in Washington, DC, and its lab on OCI OKE Basic in Phoenix
+- [ADR-1561](1561-the-pipeline-reaches-productions-lke-api-only-to-bootstrap-flux.md): The pipeline reaches production's
+  LKE API only to bootstrap Flux
 - [Hosting analysis](../hosting-analysis.md): the security hardening that keeps the Kubernetes API reachable only from
   the pipeline
 - [Accessing a cluster's private Kubernetes API endpoint through a bastion](https://docs.oracle.com/en-us/iaas/Content/ContEng/Tasks/contengsettingupbastion.htm),

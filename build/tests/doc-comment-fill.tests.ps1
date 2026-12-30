@@ -713,7 +713,7 @@ try {
             '.claude/agents/planner.md', '.claude/commands/plan.md', '.claude/command-parts/plan/part-1.md',
             '.github/agents/planner.agent.md', '.github/prompts/plan.prompt.md', '.github/skills/plan/SKILL.md',
             '.template/README.md', 'docs/decisions/project-template/0001-a.md', 'CLAUDE.md', 'changelog.d/README.md',
-            '.claude/rules/csharp.md', '.claude/rules/csharp-tests.md',
+            '.claude/rules/agents.md', '.claude/rules/csharp.md', '.claude/rules/csharp-tests.md',
             '.github/instructions/csharp.instructions.md', '.github/instructions/csharp-tests.instructions.md',
             '.github/instructions/project-template.instructions.md', 'docs/best-practices-criteria.md',
             'frontend/AGENTS.md', 'brand/vendor/notes.md')) {

@@ -4,7 +4,7 @@
   [ADR-1521](decisions/1521-the-hosted-platform-runs-production-on-akamai-lke-in-washington-dc-and-its-lab-on-oci-oke-basic-in-phoenix.md)
   records the topology, and each section names the record that decides it; [§13](#13-open-decisions) lists the decisions
   still open.
-- **Updated:** 2026-12-29.
+- **Updated:** 2026-12-30.
 - **Prices captured:** 2026-10-18, list **monthly USD, excluding tax**, from each vendor's live pricing page or public
   read-only API (Akamai `api.linode.com/v4/*`); Akamai's US regions, their capabilities and regional prices re-checked
   2026-11-14; Akamai's node, load balancer, control plane and PostgreSQL prices, AWS's entry-size prices
@@ -1329,7 +1329,11 @@ the stacks and components is [#87](https://github.com/NCodeGroup/Identity/issues
 - **Supply chain:** GitHub secret scanning with push protection, Dependabot, image scanning (Trivy), and signed images
   with SBOM / provenance via GitHub artifact attestations; deploy by signed digest only.
 - **Kubernetes:** Pod Security `restricted`, default-deny NetworkPolicies (only Traefik → app and app → Postgres /
-  Valkey / key vault), read-only root filesystems, the Kubernetes API reachable only from the pipeline, no SSH.
+  Valkey / key vault), read-only root filesystems, the Kubernetes API reachable only from the pipeline, no SSH. The
+  pipeline reaches the lab's API through an OCI Bastion session
+  ([ADR-1559](decisions/1559-the-pipeline-reaches-the-lab-clusters-api-through-an-oci-bastion-session.md)) and
+  production's only to bootstrap Flux, through a control plane ACL that admits no other address
+  ([ADR-1561](decisions/1561-the-pipeline-reaches-productions-lke-api-only-to-bootstrap-flux.md)).
 - **Management surfaces:** the console host `manage.` sits behind an IP allow-list in addition to OAuth, and the
   management API at `/api` on `auth.` authenticates only access tokens the control-plane tenant issued
   ([ADR-1191](decisions/1191-a-management-request-is-authenticated-by-the-control-plane-tenant-and-scoped-by-its-routes-tenant.md)),

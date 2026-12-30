@@ -48,8 +48,16 @@ public sealed class CompositionEndToEndTests(ProviderContainersFixture fixture)
     /// <param name="provider">The provider name: <c>in-process</c>, <c>resp</c> or <c>postgresql</c>.</param>
     /// <param name="cluster">The cluster the host joins.</param>
     /// <param name="nodeId">The identifier of the node, or <see langword="null"/> for the machine's name.</param>
+    /// <param name="configureServices">
+    /// Changes the services the composition registered, or <see langword="null"/> to keep them.
+    /// </param>
     /// <returns>The host, not yet started.</returns>
-    private IHost BuildHost(string provider, string cluster, string? nodeId = null)
+    private IHost BuildHost(
+        string provider,
+        string cluster,
+        string? nodeId = null,
+        Action<IServiceCollection>? configureServices = null
+    )
     {
         var values = new Dictionary<string, string?>
         {
@@ -77,6 +85,7 @@ public sealed class CompositionEndToEndTests(ProviderContainersFixture fixture)
         var builder = Host.CreateEmptyApplicationBuilder(settings);
         builder.Services.AddLogging();
         builder.Services.AddIdentityCoordination(configuration, cluster);
+        configureServices?.Invoke(builder.Services);
         return builder.Build();
     }
 
@@ -110,6 +119,27 @@ public sealed class CompositionEndToEndTests(ProviderContainersFixture fixture)
 
     #region Dispatch Coordination Tests
 
+    /// <summary>
+    /// Wraps the provider's membership service in an <see cref="ObservedMembershipService"/>.
+    /// </summary>
+    /// <param name="services">The services a host's composition registered.</param>
+    private static void ObserveMembership(IServiceCollection services)
+    {
+        var descriptor = services.Last(service =>
+            service.ServiceType == typeof(IMembershipService)
+        );
+        var innerType = descriptor.ImplementationType;
+        Assert.NotNull(innerType);
+        services.AddSingleton(provider =>
+        {
+            var inner = (IMembershipService)ActivatorUtilities.CreateInstance(provider, innerType);
+            return new ObservedMembershipService(inner);
+        });
+        services.AddSingleton<IMembershipService>(provider =>
+            provider.GetRequiredService<ObservedMembershipService>()
+        );
+    }
+
     private static async ValueTask WaitForMembersAsync(
         IHost host,
         int count,
@@ -140,7 +170,7 @@ public sealed class CompositionEndToEndTests(ProviderContainersFixture fixture)
         using var cancellation = new CancellationTokenSource(Timeout);
         var cluster = $"dispatch-{Guid.NewGuid():N}"[..20];
         using var first = BuildHost(provider, cluster, "node-a");
-        using var second = BuildHost(provider, cluster, "node-b");
+        using var second = BuildHost(provider, cluster, "node-b", ObserveMembership);
         await first.StartAsync(cancellation.Token);
         await second.StartAsync(cancellation.Token);
         var firstSession = await first
@@ -171,13 +201,15 @@ public sealed class CompositionEndToEndTests(ProviderContainersFixture fixture)
         await firstCoordinator.PublishWakeAsync(cancellation.Token);
         var woken = await wakeEnumerator.MoveNextAsync();
 
+        // The watch reports only a member that leaves after its first view, so the node stops once the group shows both
+        // members and the watch handled a view of them.
+        await WaitForMembersAsync(second, 2, cancellation.Token);
         var departures = secondCoordinator.WatchDeparturesAsync(cancellation.Token);
         await using var departureEnumerator = departures.GetAsyncEnumerator(cancellation.Token);
         var departed = departureEnumerator.MoveNextAsync().AsTask();
 
-        // The watch reports only a member that leaves after its first view, so the node stops once the group shows both
-        // members and the watch had a chance to take a view.
-        await WaitForMembersAsync(second, 2, cancellation.Token);
+        var membership = second.Services.GetRequiredService<ObservedMembershipService>();
+        await membership.FirstViewHandled.WaitAsync(cancellation.Token);
         await first.StopAsync(cancellation.Token);
         var reported = await departed;
 

@@ -19,7 +19,7 @@ Identity package may reference them, and no package of the NCode.Jose product do
   writes a body only for an endpoint that opts in.
 - [`NCode.Identity.AspNetCore.Abstractions`](https://www.nuget.org/packages/NCode.Identity.AspNetCore.Abstractions): the
   contracts of those building blocks: the HTTP result contracts, `HttpResultException`, `UriDescriptor`, the
-  front-channel endpoint metadata and the endpoint gate.
+  front-channel and rate-limiting endpoint metadata and the endpoint gate.
 - [`NCode.Identity.Json`](https://www.nuget.org/packages/NCode.Identity.Json): the schema-versioned serializer of the
   payloads stored at rest as JSON, and the JSON converters only NCode Identity uses. A stored payload names its schema
   version, so a stored record that lacks a member its version wrote fails closed.

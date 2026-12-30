@@ -19,6 +19,7 @@ namespace NCode.Identity.OpenId.Persistence.EntityFramework.Dispatch.Entities;
 // See ADR-1558.
 [Index(nameof(State), nameof(DueWhen))]
 [Index(nameof(State), nameof(CompletedWhen))]
+[Index(nameof(State), nameof(CreatedWhen))]
 internal sealed class DispatchJobEntity
 {
     /// <summary>

@@ -21,6 +21,12 @@ public sealed class DispatchDrainOptions
     public const string SectionName = "Dispatch:Drain";
 
     /// <summary>
+    /// Gets the longest <see cref="DeliveredRetention"/> a host accepts, 100 years of 365 days, which any store's clock
+    /// can subtract from the present.
+    /// </summary>
+    public static TimeSpan MaxDeliveredRetention { get; } = TimeSpan.FromDays(36500);
+
+    /// <summary>
     /// Gets or sets a value that indicates whether this replica drains the outbox. A replica that only produces jobs
     /// sets it to <c>false</c>. The default is <c>true</c>.
     /// </summary>
@@ -65,8 +71,8 @@ public sealed class DispatchDrainOptions
     public TimeSpan MetricsInterval { get; set; } = TimeSpan.FromSeconds(15);
 
     /// <summary>
-    /// Gets or sets how long a delivered job is kept before the prune pass deletes it. It must be greater than zero.
-    /// The default is 7 days.
+    /// Gets or sets how long a delivered job is kept before the prune pass deletes it. It must be greater than zero and
+    /// at most <see cref="MaxDeliveredRetention"/>, so the store can subtract it from its clock. The default is 7 days.
     /// </summary>
     public TimeSpan DeliveredRetention { get; set; } = TimeSpan.FromDays(7);
 

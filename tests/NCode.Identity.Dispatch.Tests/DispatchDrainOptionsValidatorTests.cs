@@ -66,13 +66,19 @@ public class DispatchDrainOptionsValidatorTests
     }
 
     [Theory]
-    [InlineData(nameof(DispatchDrainOptions.MetricsInterval))]
-    [InlineData(nameof(DispatchDrainOptions.PruneInterval))]
-    public void Validate_WhenAReportingOrPruneIntervalIsZero_Fails(string property)
+    [InlineData(nameof(DispatchDrainOptions.MetricsInterval), 0)]
+    [InlineData(nameof(DispatchDrainOptions.PruneInterval), 0)]
+    [InlineData(nameof(DispatchDrainOptions.MetricsInterval), 4_294_967_295)]
+    [InlineData(nameof(DispatchDrainOptions.PruneInterval), 4_294_967_295)]
+    public void Validate_WhenAReportingOrPruneIntervalIsOutsideTheTimerPeriods_Fails(
+        string property,
+        long milliseconds
+    )
     {
         var validator = CreateValidator(TimeSpan.FromMinutes(5));
         var options = new DispatchDrainOptions();
-        typeof(DispatchDrainOptions).GetProperty(property)!.SetValue(options, TimeSpan.Zero);
+        var interval = TimeSpan.FromMilliseconds(milliseconds);
+        typeof(DispatchDrainOptions).GetProperty(property)!.SetValue(options, interval);
 
         var result = validator.Validate(null, options);
 
@@ -82,6 +88,26 @@ public class DispatchDrainOptionsValidatorTests
             result.FailureMessage,
             StringComparison.Ordinal
         );
+    }
+
+    [Theory]
+    [InlineData(nameof(DispatchDrainOptions.MetricsInterval), 1)]
+    [InlineData(nameof(DispatchDrainOptions.PruneInterval), 1)]
+    [InlineData(nameof(DispatchDrainOptions.MetricsInterval), 4_294_967_294)]
+    [InlineData(nameof(DispatchDrainOptions.PruneInterval), 4_294_967_294)]
+    public void Validate_WhenAReportingOrPruneIntervalIsAtAnEdgeOfTheTimerPeriods_Succeeds(
+        string property,
+        long milliseconds
+    )
+    {
+        var validator = CreateValidator(TimeSpan.FromMinutes(5));
+        var options = new DispatchDrainOptions();
+        var interval = TimeSpan.FromMilliseconds(milliseconds);
+        typeof(DispatchDrainOptions).GetProperty(property)!.SetValue(options, interval);
+
+        var result = validator.Validate(null, options);
+
+        Assert.True(result.Succeeded);
     }
 
     [Fact]
@@ -98,6 +124,36 @@ public class DispatchDrainOptionsValidatorTests
             result.FailureMessage,
             StringComparison.Ordinal
         );
+    }
+
+    [Fact]
+    public void Validate_WhenDeliveredRetentionExceedsTheMaximum_Fails()
+    {
+        var validator = CreateValidator(TimeSpan.FromMinutes(5));
+        var retention = DispatchDrainOptions.MaxDeliveredRetention + TimeSpan.FromTicks(1);
+        var options = new DispatchDrainOptions { DeliveredRetention = retention };
+
+        var result = validator.Validate(null, options);
+
+        Assert.True(result.Failed);
+        Assert.Contains(
+            "DispatchDrainOptions.DeliveredRetention ('Dispatch:Drain:DeliveredRetention')",
+            result.FailureMessage,
+            StringComparison.Ordinal
+        );
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(36500L * TimeSpan.TicksPerDay)]
+    public void Validate_WhenDeliveredRetentionIsAtAnEdge_Succeeds(long ticks)
+    {
+        var validator = CreateValidator(TimeSpan.FromMinutes(5));
+        var options = new DispatchDrainOptions { DeliveredRetention = TimeSpan.FromTicks(ticks) };
+
+        var result = validator.Validate(null, options);
+
+        Assert.True(result.Succeeded);
     }
 
     [Fact]

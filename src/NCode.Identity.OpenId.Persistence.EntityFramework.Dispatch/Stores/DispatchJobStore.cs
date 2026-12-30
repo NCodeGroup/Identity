@@ -46,14 +46,18 @@ internal sealed class DispatchJobStore(IStoreProvider storeProvider, OpenIdDbCon
 
     /// <summary>
     /// The statement that counts the pending and parked jobs and reads the age of the oldest pending job on the
-    /// database's clock, in the columns <see cref="GetBacklogAsync"/> reads.
+    /// database's clock, in the columns <see cref="GetBacklogAsync"/> reads. The oldest job is the first row of the
+    /// index on the state and the creation time.
     /// </summary>
     private const string BacklogSql = $"""
-        SELECT COUNT(*) FILTER (WHERE "State" = '{DispatchJobStates.Pending}'),
-            COUNT(*) FILTER (WHERE "State" = '{DispatchJobStates.Parked}'),
-            EXTRACT(EPOCH FROM (now() - MIN("CreatedWhen") FILTER (WHERE "State" = '{DispatchJobStates.Pending}')))::double precision
-        FROM "DispatchJobs"
-        WHERE "State" IN ('{DispatchJobStates.Pending}', '{DispatchJobStates.Parked}')
+        SELECT
+            (SELECT COUNT(*) FROM "DispatchJobs" WHERE "State" = '{DispatchJobStates.Pending}'),
+            (SELECT COUNT(*) FROM "DispatchJobs" WHERE "State" = '{DispatchJobStates.Parked}'),
+            (SELECT EXTRACT(EPOCH FROM (now() - oldest."CreatedWhen"))::double precision
+             FROM "DispatchJobs" AS oldest
+             WHERE oldest."State" = '{DispatchJobStates.Pending}'
+             ORDER BY oldest."CreatedWhen"
+             LIMIT 1)
         """;
 
     /// <summary>

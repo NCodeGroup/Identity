@@ -39,3 +39,4 @@ NCode.Identity.Dispatch.Options.DispatchDrainOptions.MetricsInterval.get -> Syst
 NCode.Identity.Dispatch.Options.DispatchDrainOptions.MetricsInterval.set -> void
 NCode.Identity.Dispatch.Options.DispatchDrainOptions.PruneInterval.get -> System.TimeSpan
 NCode.Identity.Dispatch.Options.DispatchDrainOptions.PruneInterval.set -> void
+static NCode.Identity.Dispatch.Options.DispatchDrainOptions.MaxDeliveredRetention.get -> System.TimeSpan

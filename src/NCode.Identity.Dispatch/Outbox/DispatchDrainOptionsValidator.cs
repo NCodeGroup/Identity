@@ -69,10 +69,13 @@ internal sealed class DispatchDrainOptionsValidator(IDispatchJobKindRegistry kin
             );
         }
 
-        if (options.DeliveredRetention <= TimeSpan.Zero)
+        if (
+            options.DeliveredRetention <= TimeSpan.Zero
+            || options.DeliveredRetention > DispatchDrainOptions.MaxDeliveredRetention
+        )
         {
             failures.Add(
-                $"{nameof(DispatchDrainOptions)}.{nameof(DispatchDrainOptions.DeliveredRetention)} ('{DispatchDrainOptions.SectionName}:{nameof(DispatchDrainOptions.DeliveredRetention)}') must be greater than zero; it is {options.DeliveredRetention}."
+                $"{nameof(DispatchDrainOptions)}.{nameof(DispatchDrainOptions.DeliveredRetention)} ('{DispatchDrainOptions.SectionName}:{nameof(DispatchDrainOptions.DeliveredRetention)}') must be greater than zero and at most {DispatchDrainOptions.MaxDeliveredRetention}; it is {options.DeliveredRetention}."
             );
         }
 

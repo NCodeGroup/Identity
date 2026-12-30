@@ -28,6 +28,8 @@ public class OutboxBacklogReporterTests : BaseTests, IAsyncLifetime
     private FakeLogger<OutboxBacklogReporter> Logger { get; } = new();
     private DispatchDrainOptions Options { get; } = new() { Enabled = true };
 
+    private static TimeSpan WaitTimeout { get; } = TimeSpan.FromSeconds(10);
+
     public OutboxBacklogReporterTests()
     {
         Provider = new ServiceCollection().AddMetrics().BuildServiceProvider();
@@ -57,20 +59,22 @@ public class OutboxBacklogReporterTests : BaseTests, IAsyncLifetime
             Logger
         );
 
-    private void SetupUnitOfWork()
+    private void SetupUnitOfWork() => SetupUnitsOfWork(1);
+
+    private void SetupUnitsOfWork(int count)
     {
         MockFactory
             .Setup(x => x.CreateAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync(MockUnitOfWork.Object)
-            .Verifiable(Times.Once);
+            .Verifiable(Times.Exactly(count));
         MockUnitOfWork
             .Setup(x => x.GetStore<IDispatchJobStore>())
             .Returns(MockStore.Object)
-            .Verifiable(Times.Once);
+            .Verifiable(Times.Exactly(count));
         MockUnitOfWork
             .Setup(x => x.DisposeAsync())
             .Returns(ValueTask.CompletedTask)
-            .Verifiable(Times.Once);
+            .Verifiable(Times.Exactly(count));
     }
 
     #region SampleAsync Tests
@@ -94,7 +98,9 @@ public class OutboxBacklogReporterTests : BaseTests, IAsyncLifetime
         await reporter.SampleAsync(CancellationToken.None);
 
         PendingCollector.RecordObservableInstruments();
-        Assert.Equal(4, Assert.Single(PendingCollector.GetMeasurementSnapshot()).Value);
+        var measurements = PendingCollector.GetMeasurementSnapshot();
+        var measurement = Assert.Single(measurements);
+        Assert.Equal(4, measurement.Value);
     }
 
     [Fact]
@@ -121,13 +127,57 @@ public class OutboxBacklogReporterTests : BaseTests, IAsyncLifetime
     #region ExecuteAsync Tests
 
     [Fact]
-    public async Task StartAsync_WhenTheReplicaDoesNotDrain_ReadsNothing()
+    public async Task StartAsync_WhenTheReplicaDrains_SamplesAtTheStartAndOnEachInterval()
+    {
+        var samples = new List<TaskCompletionSource>
+        {
+            new(TaskCreationOptions.RunContinuationsAsynchronously),
+            new(TaskCreationOptions.RunContinuationsAsynchronously),
+        };
+        var count = 0;
+        SetupUnitsOfWork(2);
+        MockStore
+            .Setup(x => x.GetBacklogAsync(It.IsAny<CancellationToken>()))
+            .Returns(() =>
+            {
+                var index = Interlocked.Increment(ref count) - 1;
+                samples[index].TrySetResult();
+                var backlog = new DispatchBacklog
+                {
+                    Pending = index,
+                    OldestPendingAge = null,
+                    Parked = 0,
+                };
+                return ValueTask.FromResult(backlog);
+            })
+            .Verifiable(Times.Exactly(2));
+        var reporter = CreateReporter();
+
+        await reporter.StartAsync(CancellationToken.None);
+        await samples[0].Task.WaitAsync(WaitTimeout);
+        // The first sample is taken before the timer's first wait, so a tick is pending once the clock advances.
+        Time.Advance(Options.MetricsInterval);
+        await samples[1].Task.WaitAsync(WaitTimeout);
+        await reporter.StopAsync(CancellationToken.None);
+
+        PendingCollector.RecordObservableInstruments();
+        var measurements = PendingCollector.GetMeasurementSnapshot();
+        var measurement = Assert.Single(measurements);
+        Assert.Equal(1, measurement.Value);
+    }
+
+    [Fact]
+    public async Task StartAsync_WhenTheReplicaDoesNotDrain_ReadsNothingEvenAfterAnInterval()
     {
         Options.Enabled = false;
         var reporter = CreateReporter();
 
         await reporter.StartAsync(CancellationToken.None);
+        Time.Advance(Options.MetricsInterval);
         await reporter.StopAsync(CancellationToken.None);
+
+        Assert.Empty(MockFactory.Invocations);
+        Assert.Empty(Logger.Collector.GetSnapshot());
     }
 
     #endregion

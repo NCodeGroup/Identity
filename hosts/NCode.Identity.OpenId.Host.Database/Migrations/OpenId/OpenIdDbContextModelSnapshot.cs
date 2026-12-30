@@ -2254,6 +2254,8 @@ namespace NCode.Identity.OpenId.Host.Database.Migrations.OpenId
 
                     b.HasIndex("State", "CompletedWhen");
 
+                    b.HasIndex("State", "CreatedWhen");
+
                     b.HasIndex("State", "DueWhen");
 
                     b.ToTable("DispatchJobs", (string)null);

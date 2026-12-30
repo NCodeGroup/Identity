@@ -346,7 +346,7 @@ public sealed class DispatchJobOutboxEndToEndTests(PostgresFixture fixture)
         var jobIds = await AddJobsAsync(storeManagerFactory, kind, 3, CancellationToken.None);
         await ExecuteOwnerSqlAsync(
             """UPDATE "DispatchJobs" SET "CreatedWhen" = now() - interval '2 hours' WHERE "Id" = @id""",
-            ("id", jobIds[0]),
+            [("id", jobIds[0])],
             CancellationToken.None
         );
 
@@ -403,8 +403,7 @@ public sealed class DispatchJobOutboxEndToEndTests(PostgresFixture fixture)
             UPDATE "DispatchJobs" SET "CompletedWhen" = now() - interval '10 days'
             WHERE "Id" IN (@first, @second)
             """,
-            ("first", claimed[0].Job.Id),
-            ("second", claimed[1].Job.Id),
+            [("first", claimed[0].Job.Id), ("second", claimed[1].Job.Id)],
             CancellationToken.None
         );
 
@@ -583,29 +582,18 @@ public sealed class DispatchJobOutboxEndToEndTests(PostgresFixture fixture)
 
     private async ValueTask ExecuteOwnerSqlAsync(
         string sql,
-        (string Name, Guid Value) parameter,
+        (string Name, Guid Value)[] parameters,
         CancellationToken cancellationToken
     )
     {
         await using var connection = new NpgsqlConnection(fixture.OwnerConnectionString);
         await connection.OpenAsync(cancellationToken);
         await using var command = new NpgsqlCommand(sql, connection);
-        command.Parameters.AddWithValue(parameter.Name, parameter.Value);
-        await command.ExecuteNonQueryAsync(cancellationToken);
-    }
+        foreach (var (name, value) in parameters)
+        {
+            command.Parameters.AddWithValue(name, value);
+        }
 
-    private async ValueTask ExecuteOwnerSqlAsync(
-        string sql,
-        (string Name, Guid Value) first,
-        (string Name, Guid Value) second,
-        CancellationToken cancellationToken
-    )
-    {
-        await using var connection = new NpgsqlConnection(fixture.OwnerConnectionString);
-        await connection.OpenAsync(cancellationToken);
-        await using var command = new NpgsqlCommand(sql, connection);
-        command.Parameters.AddWithValue(first.Name, first.Value);
-        command.Parameters.AddWithValue(second.Name, second.Value);
         await command.ExecuteNonQueryAsync(cancellationToken);
     }
 

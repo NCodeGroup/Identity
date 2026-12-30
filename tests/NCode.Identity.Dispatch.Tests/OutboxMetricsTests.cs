@@ -11,6 +11,9 @@ namespace NCode.Identity.Dispatch;
 
 public class OutboxMetricsTests : IAsyncLifetime
 {
+    // The names, units and attributes are the metrics reference's contract, so the tests spell them out.
+    private const string MeterName = "NCode.Identity.Dispatch";
+
     private ServiceProvider Provider { get; }
     private IMeterFactory MeterFactory { get; }
     private OutboxMetrics Metrics { get; }
@@ -27,82 +30,138 @@ public class OutboxMetricsTests : IAsyncLifetime
     public async Task DisposeAsync() => await Provider.DisposeAsync();
 
     private MetricCollector<T> Collect<T>(string name)
-        where T : struct => new(MeterFactory, DispatchMetrics.MeterName, name);
+        where T : struct => new(MeterFactory, MeterName, name);
+
+    private static DispatchBacklog CreateBacklog(
+        long pending,
+        TimeSpan? oldestPendingAge,
+        long parked
+    ) =>
+        new()
+        {
+            Pending = pending,
+            OldestPendingAge = oldestPendingAge,
+            Parked = parked,
+        };
 
     #region Report Tests
 
     [Fact]
-    public void Report_WhenABacklogIsReported_GaugesTheCountsAndTheOldestAge()
+    public void Report_WhenABacklogIsReported_GaugesThePendingCount()
     {
-        var pending = Collect<long>(OutboxMetrics.PendingName);
-        var age = Collect<double>(OutboxMetrics.OldestPendingAgeName);
-        var parked = Collect<long>(OutboxMetrics.ParkedName);
-        var backlog = new DispatchBacklog
-        {
-            Pending = 7,
-            OldestPendingAge = TimeSpan.FromSeconds(90),
-            Parked = 2,
-        };
+        var pending = Collect<long>("ncode.identity.dispatch.jobs.pending");
+        var backlog = CreateBacklog(7, TimeSpan.FromSeconds(90), 2);
 
         Metrics.Report(backlog);
         pending.RecordObservableInstruments();
+
+        var measurements = pending.GetMeasurementSnapshot();
+        var measurement = Assert.Single(measurements);
+        Assert.Equal(7, measurement.Value);
+        Assert.Equal("{job}", pending.Instrument?.Unit);
+    }
+
+    [Fact]
+    public void Report_WhenABacklogIsReported_GaugesTheOldestPendingAgeInSeconds()
+    {
+        var age = Collect<double>("ncode.identity.dispatch.jobs.oldest_pending.age");
+        var backlog = CreateBacklog(7, TimeSpan.FromSeconds(90), 2);
+
+        Metrics.Report(backlog);
         age.RecordObservableInstruments();
+
+        var measurements = age.GetMeasurementSnapshot();
+        var measurement = Assert.Single(measurements);
+        Assert.Equal(90, measurement.Value);
+        Assert.Equal("s", age.Instrument?.Unit);
+    }
+
+    [Fact]
+    public void Report_WhenABacklogIsReported_GaugesTheParkedCount()
+    {
+        var parked = Collect<long>("ncode.identity.dispatch.jobs.parked");
+        var backlog = CreateBacklog(7, TimeSpan.FromSeconds(90), 2);
+
+        Metrics.Report(backlog);
         parked.RecordObservableInstruments();
 
-        Assert.Equal(7, Assert.Single(pending.GetMeasurementSnapshot()).Value);
-        Assert.Equal(90, Assert.Single(age.GetMeasurementSnapshot()).Value);
-        Assert.Equal(2, Assert.Single(parked.GetMeasurementSnapshot()).Value);
+        var measurements = parked.GetMeasurementSnapshot();
+        var measurement = Assert.Single(measurements);
+        Assert.Equal(2, measurement.Value);
+        Assert.Equal("{job}", parked.Instrument?.Unit);
     }
 
     [Fact]
     public void Report_WhenNothingIsPending_GaugesAZeroAge()
     {
-        var age = Collect<double>(OutboxMetrics.OldestPendingAgeName);
-        var backlog = new DispatchBacklog
-        {
-            Pending = 0,
-            OldestPendingAge = null,
-            Parked = 0,
-        };
+        var age = Collect<double>("ncode.identity.dispatch.jobs.oldest_pending.age");
+        var backlog = CreateBacklog(0, null, 0);
 
         Metrics.Report(backlog);
         age.RecordObservableInstruments();
 
-        Assert.Equal(0, Assert.Single(age.GetMeasurementSnapshot()).Value);
+        var measurements = age.GetMeasurementSnapshot();
+        var measurement = Assert.Single(measurements);
+        Assert.Equal(0, measurement.Value);
     }
 
     [Fact]
     public void Report_WhenNoBacklogWasReported_GaugesNothing()
     {
-        var pending = Collect<long>(OutboxMetrics.PendingName);
+        var pending = Collect<long>("ncode.identity.dispatch.jobs.pending");
 
         pending.RecordObservableInstruments();
 
-        Assert.Empty(pending.GetMeasurementSnapshot());
+        var measurements = pending.GetMeasurementSnapshot();
+        Assert.Empty(measurements);
     }
 
     #endregion
 
-    #region Attempt Tests
+    #region Delivered Tests
 
     [Fact]
-    public void Delivered_WhenAKindIsGiven_CountsAnAttemptByKindAndResult()
+    public void Delivered_WhenAKindIsGiven_CountsADeliveredAttemptOfThatKind()
     {
-        var attempts = Collect<long>(OutboxMetrics.AttemptsName);
+        var attempts = Collect<long>("ncode.identity.dispatch.job.attempts");
 
-        Metrics.Delivered("mail");
-        Metrics.Failed("mail");
+        Metrics.Delivered("mail-delivery");
+
+        var measurements = attempts.GetMeasurementSnapshot();
+        var measurement = Assert.Single(measurements);
+        Assert.Equal(1, measurement.Value);
+        Assert.Equal("mail-delivery", measurement.Tags["ncode.identity.dispatch.kind"]);
+        Assert.Equal("delivered", measurement.Tags["ncode.identity.dispatch.result"]);
+        Assert.Equal("{attempt}", attempts.Instrument?.Unit);
+    }
+
+    #endregion
+
+    #region Failed Tests
+
+    [Fact]
+    public void Failed_WhenAKindIsGiven_CountsAFailedAttemptOfThatKind()
+    {
+        var attempts = Collect<long>("ncode.identity.dispatch.job.attempts");
+
+        Metrics.Failed("mail-delivery");
+
+        var measurements = attempts.GetMeasurementSnapshot();
+        var measurement = Assert.Single(measurements);
+        Assert.Equal("mail-delivery", measurement.Tags["ncode.identity.dispatch.kind"]);
+        Assert.Equal("failed", measurement.Tags["ncode.identity.dispatch.result"]);
+    }
+
+    [Fact]
+    public void Failed_WhenTheKindIsNotRegistered_CountsItUnderOther()
+    {
+        var attempts = Collect<long>("ncode.identity.dispatch.job.attempts");
+
         Metrics.Failed(null);
 
-        var snapshot = attempts.GetMeasurementSnapshot();
-        Assert.Equal(3, snapshot.Count);
-        Assert.Equal("mail", snapshot[0].Tags[OutboxMetrics.KindAttribute]);
-        Assert.Equal(
-            OutboxMetrics.DeliveredResult,
-            snapshot[0].Tags[OutboxMetrics.ResultAttribute]
-        );
-        Assert.Equal(OutboxMetrics.FailedResult, snapshot[1].Tags[OutboxMetrics.ResultAttribute]);
-        Assert.Equal(OutboxMetrics.OtherKind, snapshot[2].Tags[OutboxMetrics.KindAttribute]);
+        var measurements = attempts.GetMeasurementSnapshot();
+        var measurement = Assert.Single(measurements);
+        Assert.Equal("_OTHER", measurement.Tags["ncode.identity.dispatch.kind"]);
     }
 
     #endregion

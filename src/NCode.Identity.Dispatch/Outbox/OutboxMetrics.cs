@@ -14,20 +14,44 @@ namespace NCode.Identity.Dispatch.Outbox;
 // See ADR-1558 and ADR-1197.
 internal sealed class OutboxMetrics
 {
+    /// <summary>
+    /// The name of the counter of the attempts to deliver a dispatch job, in `{attempt}`.
+    /// </summary>
     internal const string AttemptsName = "ncode.identity.dispatch.job.attempts";
 
+    /// <summary>
+    /// The name of the gauge of the pending jobs, in `{job}`.
+    /// </summary>
     internal const string PendingName = "ncode.identity.dispatch.jobs.pending";
 
+    /// <summary>
+    /// The name of the gauge of the seconds since the oldest pending job was created, in `s`.
+    /// </summary>
     internal const string OldestPendingAgeName = "ncode.identity.dispatch.jobs.oldest_pending.age";
 
+    /// <summary>
+    /// The name of the gauge of the parked jobs, in `{job}`.
+    /// </summary>
     internal const string ParkedName = "ncode.identity.dispatch.jobs.parked";
 
+    /// <summary>
+    /// The attribute that names the registered kind of an attempt's job, or <see cref="OtherKind"/>.
+    /// </summary>
     internal const string KindAttribute = "ncode.identity.dispatch.kind";
 
+    /// <summary>
+    /// The attribute that names the result of an attempt: <see cref="DeliveredResult"/> or <see cref="FailedResult"/>.
+    /// </summary>
     internal const string ResultAttribute = "ncode.identity.dispatch.result";
 
+    /// <summary>
+    /// The result of an attempt whose handlers delivered the job.
+    /// </summary>
     internal const string DeliveredResult = "delivered";
 
+    /// <summary>
+    /// The result of an attempt that failed, whether the job is retried or parked.
+    /// </summary>
     internal const string FailedResult = "failed";
 
     /// <summary>
@@ -36,8 +60,14 @@ internal sealed class OutboxMetrics
     /// </summary>
     internal const string OtherKind = "_OTHER";
 
+    /// <summary>
+    /// Gets the counter of the attempts to deliver a dispatch job.
+    /// </summary>
     private Counter<long> Attempts { get; }
 
+    /// <summary>
+    /// Gets or sets the backlog the gauges report until the next one, or <see langword="null"/> before the first.
+    /// </summary>
     private DispatchBacklog? Backlog { get; set; }
 
     /// <summary>
@@ -94,6 +124,9 @@ internal sealed class OutboxMetrics
         Backlog = backlog;
     }
 
+    /// <summary>
+    /// Counts one attempt under the job's kind and a result.
+    /// </summary>
     private void Attempt(string? kind, string result)
     {
         var kindTag = new KeyValuePair<string, object?>(KindAttribute, kind ?? OtherKind);
@@ -101,6 +134,9 @@ internal sealed class OutboxMetrics
         Attempts.Add(1, kindTag, resultTag);
     }
 
+    /// <summary>
+    /// Reads one value of the last reported backlog for a gauge, or nothing before the first backlog.
+    /// </summary>
     private IEnumerable<Measurement<T>> Observe<T>(Func<DispatchBacklog, T> select)
         where T : struct
     {

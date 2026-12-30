@@ -21,6 +21,8 @@ public class OutboxDeliveredPruneServiceTests : BaseTests
     private Mock<IStoreManager> MockUnitOfWork { get; }
     private Mock<IDispatchJobStore> MockStore { get; }
     private Mock<IDispatchCoordinator> MockCoordinator { get; }
+    private static TimeSpan WaitTimeout { get; } = TimeSpan.FromSeconds(10);
+
     private FakeTimeProvider Time { get; } = new(Now);
     private FakeLogger<OutboxDeliveredPruneService> Logger { get; } = new();
 
@@ -167,13 +169,56 @@ public class OutboxDeliveredPruneServiceTests : BaseTests
     #region ExecuteAsync Tests
 
     [Fact]
-    public async Task StartAsync_WhenTheReplicaDoesNotDrain_PrunesNothing()
+    public async Task StartAsync_WhenTheReplicaDrains_RunsAPassOnEachInterval()
+    {
+        var pass = new TaskCompletionSource<DateTimeOffset>(
+            TaskCreationOptions.RunContinuationsAsynchronously
+        );
+        MockCoordinator
+            .Setup(x =>
+                x.TryClaimPassAsync(
+                    OutboxDeliveredPruneService.PassName,
+                    Options.PruneInterval,
+                    It.IsAny<DateTimeOffset>(),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .Callback<string, TimeSpan, DateTimeOffset, CancellationToken>(
+                (_, _, now, _) => pass.TrySetResult(now)
+            )
+            .ReturnsAsync(false)
+            .Verifiable(Times.AtLeastOnce);
+        var service = CreateService();
+
+        await service.StartAsync(CancellationToken.None);
+        Assert.False(pass.Task.IsCompleted);
+        // The hosted service creates its timer on its own thread, so the clock advances until a tick arrives.
+        using var limit = new CancellationTokenSource(WaitTimeout);
+        while (!pass.Task.IsCompleted)
+        {
+            Time.Advance(Options.PruneInterval);
+            await Task.Delay(10, limit.Token);
+        }
+
+        var claimedAt = await pass.Task;
+        await service.StopAsync(CancellationToken.None);
+
+        Assert.True(claimedAt >= Now + Options.PruneInterval);
+    }
+
+    [Fact]
+    public async Task StartAsync_WhenTheReplicaDoesNotDrain_ClaimsAndPrunesNothingEvenAfterAnInterval()
     {
         Options.Enabled = false;
         var service = CreateService();
 
         await service.StartAsync(CancellationToken.None);
+        Time.Advance(Options.PruneInterval);
         await service.StopAsync(CancellationToken.None);
+
+        Assert.Empty(MockCoordinator.Invocations);
+        Assert.Empty(MockFactory.Invocations);
+        Assert.Empty(Logger.Collector.GetSnapshot());
     }
 
     #endregion

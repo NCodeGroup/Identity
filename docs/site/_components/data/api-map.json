@@ -2521,6 +2521,18 @@
       "package": "NCode.Identity.Dispatch.Abstractions"
     },
     {
+      "id": "ncode-identity-dispatch-parkeddispatchjob",
+      "group": "ncode-identity-dispatch-abstractions",
+      "type": "ParkedDispatchJob",
+      "member": null,
+      "signatures": [
+        "public sealed record ParkedDispatchJob"
+      ],
+      "summary": "Represents a parked job as an `IDispatchJobStore` lists it for an operator: what the job is and why it parked, never its payload.",
+      "page": "/packages/infrastructure-ports/",
+      "package": "NCode.Identity.Dispatch.Abstractions"
+    },
+    {
       "id": "ncode-identity-events-defaultregistration",
       "group": "ncode-identity-events",
       "type": "DefaultRegistration",
@@ -11673,6 +11685,18 @@
         "public sealed class UpdateConnectionRequest"
       ],
       "summary": "Represents the mutable metadata of a connection that a JSON Patch document may modify. The name and the strategy are immutable.",
+      "page": "/packages/openid/",
+      "package": "NCode.Identity.OpenId.Management.Abstractions"
+    },
+    {
+      "id": "ncode-identity-openid-management-contracts-dispatch-dispatchjobresource",
+      "group": "ncode-identity-openid-management-abstractions",
+      "type": "DispatchJobResource",
+      "member": null,
+      "signatures": [
+        "public sealed class DispatchJobResource"
+      ],
+      "summary": "Represents a parked dispatch job: what the job is and why it parked. A job's payload never leaves the cell, so no response carries it.",
       "page": "/packages/openid/",
       "package": "NCode.Identity.OpenId.Management.Abstractions"
     },

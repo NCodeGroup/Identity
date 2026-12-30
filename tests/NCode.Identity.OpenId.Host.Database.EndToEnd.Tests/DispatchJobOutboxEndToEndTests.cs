@@ -423,6 +423,204 @@ public sealed class DispatchJobOutboxEndToEndTests(PostgresFixture fixture)
 
     #endregion
 
+    #region Parked Job Tests
+
+    [Fact]
+    public async Task GetParkedPageAsync_ListsOnlyParkedJobsWithTheirFailureAndAcrossPages()
+    {
+        var kind = CreateKind();
+        await using var serviceProvider = CreateServiceProvider(kind, new HandlerProbe(), false);
+        var storeManagerFactory = serviceProvider.GetRequiredService<IStoreManagerFactory>();
+        var jobIds = await AddJobsAsync(storeManagerFactory, kind, 3, CancellationToken.None);
+        await using var storeManager = await storeManagerFactory.CreateAsync(
+            CancellationToken.None
+        );
+        var store = storeManager.GetStore<IDispatchJobStore>();
+        var token = Guid.NewGuid();
+        await store.ClaimAsync(CreateClaim(kind, "owner", token, 10), CancellationToken.None);
+        var failure = new DispatchJobFailure
+        {
+            ExceptionType = "System.InvalidOperationException",
+            EventId = 42,
+        };
+        await store.ParkAsync(jobIds[0], token, failure, CancellationToken.None);
+        await store.ParkAsync(jobIds[2], token, failure, CancellationToken.None);
+
+        var listed = await ListParkedAsync(store, jobIds, 1, CancellationToken.None);
+
+        Assert.Equal([jobIds[0], jobIds[2]], listed.Select(x => x.Id).Order());
+        Assert.All(
+            listed,
+            job =>
+            {
+                Assert.Equal(kind, job.Kind);
+                Assert.Equal(1, job.Attempts);
+                Assert.Equal(failure, job.LastFailure);
+            }
+        );
+    }
+
+    [Fact]
+    public async Task RetryParkedAsync_WhenTheJobIsParked_ReturnsTheJobToPendingWithItsAttemptsReset()
+    {
+        var kind = CreateKind();
+        await using var serviceProvider = CreateServiceProvider(kind, new HandlerProbe(), false);
+        var storeManagerFactory = serviceProvider.GetRequiredService<IStoreManagerFactory>();
+        await using var storeManager = await storeManagerFactory.CreateAsync(
+            CancellationToken.None
+        );
+        var store = storeManager.GetStore<IDispatchJobStore>();
+        var jobId = await ParkOneJobAsync(storeManagerFactory, store, kind, CancellationToken.None);
+
+        var retried = await store.RetryParkedAsync(jobId, CancellationToken.None);
+
+        var row = Assert.Single(await ReadRowsAsync(kind, CancellationToken.None));
+        Assert.True(retried);
+        Assert.Equal(PendingState, row.State);
+        Assert.Equal(0, row.Attempts);
+        Assert.NotNull(row.ProtectedPayload);
+    }
+
+    [Fact]
+    public async Task RetryParkedAsync_WhenTheJobIsParked_MakesTheJobDueForTheNextClaim()
+    {
+        var kind = CreateKind();
+        await using var serviceProvider = CreateServiceProvider(kind, new HandlerProbe(), false);
+        var storeManagerFactory = serviceProvider.GetRequiredService<IStoreManagerFactory>();
+        await using var storeManager = await storeManagerFactory.CreateAsync(
+            CancellationToken.None
+        );
+        var store = storeManager.GetStore<IDispatchJobStore>();
+        var jobId = await ParkOneJobAsync(storeManagerFactory, store, kind, CancellationToken.None);
+        await store.RetryParkedAsync(jobId, CancellationToken.None);
+
+        var claimed = await store.ClaimAsync(
+            CreateClaim(kind, "owner", Guid.NewGuid(), 10),
+            CancellationToken.None
+        );
+
+        var claimedJob = Assert.Single(claimed);
+        Assert.Equal(jobId, claimedJob.Job.Id);
+        Assert.Equal(1, claimedJob.Attempt);
+    }
+
+    [Fact]
+    public async Task RetryParkedAsync_WhenTheJobIsParked_PublishesAWake()
+    {
+        var kind = CreateKind();
+        var coordinator = new WakeCounter();
+        await using var serviceProvider = CreateServiceProvider(
+            kind,
+            new HandlerProbe(),
+            false,
+            coordinator
+        );
+        var storeManagerFactory = serviceProvider.GetRequiredService<IStoreManagerFactory>();
+        await using var storeManager = await storeManagerFactory.CreateAsync(
+            CancellationToken.None
+        );
+        var store = storeManager.GetStore<IDispatchJobStore>();
+        var jobId = await ParkOneJobAsync(storeManagerFactory, store, kind, CancellationToken.None);
+        var wakesBefore = coordinator.Wakes;
+
+        await store.RetryParkedAsync(jobId, CancellationToken.None);
+
+        Assert.Equal(wakesBefore + 1, coordinator.Wakes);
+    }
+
+    [Fact]
+    public async Task RetryParkedAsync_WhenTheJobIsAlreadyPending_ReturnsFalseAndChangesNothing()
+    {
+        var kind = CreateKind();
+        await using var serviceProvider = CreateServiceProvider(kind, new HandlerProbe(), false);
+        var storeManagerFactory = serviceProvider.GetRequiredService<IStoreManagerFactory>();
+        await using var storeManager = await storeManagerFactory.CreateAsync(
+            CancellationToken.None
+        );
+        var store = storeManager.GetStore<IDispatchJobStore>();
+        var jobId = await ParkOneJobAsync(storeManagerFactory, store, kind, CancellationToken.None);
+        await store.RetryParkedAsync(jobId, CancellationToken.None);
+
+        var retriedAgain = await store.RetryParkedAsync(jobId, CancellationToken.None);
+
+        Assert.False(retriedAgain);
+        var row = Assert.Single(await ReadRowsAsync(kind, CancellationToken.None));
+        Assert.Equal(PendingState, row.State);
+    }
+
+    [Fact]
+    public async Task RetryParkedAsync_WhenNoJobHasTheIdentifier_ReturnsFalse()
+    {
+        var kind = CreateKind();
+        await using var serviceProvider = CreateServiceProvider(kind, new HandlerProbe(), false);
+        var storeManagerFactory = serviceProvider.GetRequiredService<IStoreManagerFactory>();
+        await using var storeManager = await storeManagerFactory.CreateAsync(
+            CancellationToken.None
+        );
+        var store = storeManager.GetStore<IDispatchJobStore>();
+
+        var retried = await store.RetryParkedAsync(Guid.CreateVersion7(), CancellationToken.None);
+
+        Assert.False(retried);
+    }
+
+    [Fact]
+    public async Task DiscardParkedAsync_WhenTheJobIsParked_DeletesTheJobAndItsPayload()
+    {
+        var kind = CreateKind();
+        await using var serviceProvider = CreateServiceProvider(kind, new HandlerProbe(), false);
+        var storeManagerFactory = serviceProvider.GetRequiredService<IStoreManagerFactory>();
+        await using var storeManager = await storeManagerFactory.CreateAsync(
+            CancellationToken.None
+        );
+        var store = storeManager.GetStore<IDispatchJobStore>();
+        var jobId = await ParkOneJobAsync(storeManagerFactory, store, kind, CancellationToken.None);
+
+        var discarded = await store.DiscardParkedAsync(jobId, CancellationToken.None);
+
+        Assert.True(discarded);
+        Assert.Empty(await ReadRowsAsync(kind, CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task DiscardParkedAsync_WhenTheJobIsAlreadyDiscarded_ReturnsFalse()
+    {
+        var kind = CreateKind();
+        await using var serviceProvider = CreateServiceProvider(kind, new HandlerProbe(), false);
+        var storeManagerFactory = serviceProvider.GetRequiredService<IStoreManagerFactory>();
+        await using var storeManager = await storeManagerFactory.CreateAsync(
+            CancellationToken.None
+        );
+        var store = storeManager.GetStore<IDispatchJobStore>();
+        var jobId = await ParkOneJobAsync(storeManagerFactory, store, kind, CancellationToken.None);
+        await store.DiscardParkedAsync(jobId, CancellationToken.None);
+
+        var discardedAgain = await store.DiscardParkedAsync(jobId, CancellationToken.None);
+
+        Assert.False(discardedAgain);
+    }
+
+    [Fact]
+    public async Task DiscardParkedAsync_WhenTheJobIsPending_ReturnsFalseAndKeepsTheJob()
+    {
+        var kind = CreateKind();
+        await using var serviceProvider = CreateServiceProvider(kind, new HandlerProbe(), false);
+        var storeManagerFactory = serviceProvider.GetRequiredService<IStoreManagerFactory>();
+        var jobIds = await AddJobsAsync(storeManagerFactory, kind, 1, CancellationToken.None);
+        await using var storeManager = await storeManagerFactory.CreateAsync(
+            CancellationToken.None
+        );
+        var store = storeManager.GetStore<IDispatchJobStore>();
+
+        var discarded = await store.DiscardParkedAsync(jobIds[0], CancellationToken.None);
+
+        Assert.False(discarded);
+        var row = Assert.Single(await ReadRowsAsync(kind, CancellationToken.None));
+        Assert.Equal(PendingState, row.State);
+    }
+
+    #endregion
+
     #region Drainer Tests
 
     [Fact]
@@ -487,6 +685,44 @@ public sealed class DispatchJobOutboxEndToEndTests(PostgresFixture fixture)
     // The drainer is the hosted service of a type the test assembly can't name.
     private static bool IsDrainer(IHostedService service) =>
         service.GetType().Name == "OutboxJobDrainer";
+
+    // Adds one job of the kind, claims it and parks it, and returns its identifier.
+    private static async ValueTask<Guid> ParkOneJobAsync(
+        IStoreManagerFactory storeManagerFactory,
+        IDispatchJobStore store,
+        string kind,
+        CancellationToken cancellationToken
+    )
+    {
+        var jobIds = await AddJobsAsync(storeManagerFactory, kind, 1, cancellationToken);
+        var token = Guid.NewGuid();
+        await store.ClaimAsync(CreateClaim(kind, "owner", token, 10), cancellationToken);
+        var failure = new DispatchJobFailure { ExceptionType = "System.Exception", EventId = 1 };
+        await store.ParkAsync(jobIds[0], token, failure, cancellationToken);
+        return jobIds[0];
+    }
+
+    // Lists the parked jobs among the given identifiers by reading every parked page of the cell, whatever other tests
+    // parked.
+    private static async ValueTask<List<ParkedDispatchJob>> ListParkedAsync(
+        IDispatchJobStore store,
+        Guid[] jobIds,
+        int limit,
+        CancellationToken cancellationToken
+    )
+    {
+        var listed = new List<ParkedDispatchJob>();
+        string? cursor = null;
+        do
+        {
+            var request = new PageRequest { Cursor = cursor, Limit = limit };
+            var page = await store.GetParkedPageAsync(request, cancellationToken);
+            listed.AddRange(page.Items.Where(job => jobIds.Contains(job.Id)));
+            cursor = page.NextCursor;
+        } while (cursor is not null);
+
+        return listed;
+    }
 
     private static string CreateKind() => $"e2e-{Guid.NewGuid():N}";
 

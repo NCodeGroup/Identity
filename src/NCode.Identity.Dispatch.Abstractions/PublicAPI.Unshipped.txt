@@ -139,3 +139,21 @@ NCode.Identity.Dispatch.DispatchBacklog.Pending.init -> void
 NCode.Identity.Dispatch.IDispatchCoordinator.TryClaimPassAsync(string! pass, System.TimeSpan interval, System.DateTimeOffset now, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<bool>
 NCode.Identity.Dispatch.IDispatchJobStore.GetBacklogAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<NCode.Identity.Dispatch.DispatchBacklog!>
 NCode.Identity.Dispatch.IDispatchJobStore.PruneDeliveredAsync(System.TimeSpan retention, int limit, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<int>
+NCode.Identity.Dispatch.ParkedDispatchJob
+NCode.Identity.Dispatch.ParkedDispatchJob.Attempts.get -> int
+NCode.Identity.Dispatch.ParkedDispatchJob.Attempts.init -> void
+NCode.Identity.Dispatch.ParkedDispatchJob.CreatedWhen.get -> System.DateTimeOffset
+NCode.Identity.Dispatch.ParkedDispatchJob.CreatedWhen.init -> void
+NCode.Identity.Dispatch.ParkedDispatchJob.Id.get -> System.Guid
+NCode.Identity.Dispatch.ParkedDispatchJob.Id.init -> void
+NCode.Identity.Dispatch.ParkedDispatchJob.Kind.get -> string!
+NCode.Identity.Dispatch.ParkedDispatchJob.Kind.init -> void
+NCode.Identity.Dispatch.ParkedDispatchJob.LastFailure.get -> NCode.Identity.Dispatch.DispatchJobFailure?
+NCode.Identity.Dispatch.ParkedDispatchJob.LastFailure.init -> void
+NCode.Identity.Dispatch.ParkedDispatchJob.ParkedWhen.get -> System.DateTimeOffset
+NCode.Identity.Dispatch.ParkedDispatchJob.ParkedWhen.init -> void
+NCode.Identity.Dispatch.ParkedDispatchJob.TenantId.get -> string?
+NCode.Identity.Dispatch.ParkedDispatchJob.TenantId.init -> void
+NCode.Identity.Dispatch.IDispatchJobStore.DiscardParkedAsync(System.Guid jobId, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<bool>
+NCode.Identity.Dispatch.IDispatchJobStore.GetParkedPageAsync(NCode.Identity.Persistence.Stores.PageRequest page, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<NCode.Identity.Persistence.Stores.PagedResult<NCode.Identity.Dispatch.ParkedDispatchJob!>!>
+NCode.Identity.Dispatch.IDispatchJobStore.RetryParkedAsync(System.Guid jobId, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<bool>

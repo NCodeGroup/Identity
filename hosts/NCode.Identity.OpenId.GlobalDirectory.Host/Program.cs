@@ -16,8 +16,8 @@ using NCode.Jwt;
 using NCode.Secrets;
 
 // COMPOSITION-ONLY HOST: this file is a flat list of turnkey Add*/Use*/Map* calls. Reusable startup logic does NOT
-// belong here — put it in the owning package as an extension. See csharp-production.instructions.md §4. The 'migrate'
-// command's dispatch below is the one exception: only the entry point can return an exit code.
+// belong here — put it in the owning package as an extension. See csharp-hosts.instructions.md. The 'migrate' command's
+// dispatch below is the one exception: only the entry point can return an exit code.
 
 // OFFLINE COMMAND: 'migrate' applies the directory's migrations and exits, for a one-off Job that runs this image. See
 // DirectoryMigrateCommand.

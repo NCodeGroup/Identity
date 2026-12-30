@@ -1639,6 +1639,80 @@ public class DefaultPersistedGrantServiceTests : BaseTests
     }
 
     [Fact]
+    public async Task UpdatePayloadAsync_WhenTheGrantIsExpired_ReturnsFalseWithoutCallingTheUpdate()
+    {
+        var envelope = CreateEnvelope();
+        envelope.ExpiresWhen = DateTimeOffset.UtcNow.AddMinutes(-1);
+        var called = false;
+        SetupLookup(envelope);
+
+        var updated = await Service.UpdatePayloadAsync<string>(
+            OpenIdContext,
+            CreateGrantId(),
+            grant =>
+            {
+                called = true;
+                return new PersistedGrantUpdate<string> { Payload = grant.Payload };
+            },
+            CancellationToken.None
+        );
+
+        Assert.False(updated);
+        Assert.False(called);
+    }
+
+    [Fact]
+    public async Task UpdatePayloadIncludingExpiredAsync_WhenTheGrantIsExpired_AppliesTheUpdate()
+    {
+        var envelope = CreateEnvelope();
+        envelope.ExpiresWhen = DateTimeOffset.UtcNow.AddMinutes(-1);
+        PersistedGrantStatus? received = null;
+        SetupLookup(envelope);
+        SetupDeserialize();
+        SetupSerializeUpdatedPayload();
+        SetupUpdate(envelope, ValueTask.CompletedTask);
+        SetupSaveChanges(ValueTask.CompletedTask);
+
+        var updated = await Service.UpdatePayloadIncludingExpiredAsync<string>(
+            OpenIdContext,
+            CreateGrantId(),
+            grant =>
+            {
+                received = grant.Status;
+                return new PersistedGrantUpdate<string> { Payload = grant.Payload };
+            },
+            CancellationToken.None
+        );
+
+        Assert.True(updated);
+        Assert.Equal(PersistedGrantStatus.Expired, received);
+        Assert.Equal("protected-updated", envelope.ProtectedPayload);
+    }
+
+    [Fact]
+    public async Task UpdatePayloadIncludingExpiredAsync_WhenTheGrantIsRevoked_ReturnsFalseWithoutCallingTheUpdate()
+    {
+        var envelope = CreateEnvelope(revokedWhen: DateTimeOffset.UtcNow);
+        envelope.ExpiresWhen = DateTimeOffset.UtcNow.AddMinutes(-1);
+        var called = false;
+        SetupLookup(envelope);
+
+        var updated = await Service.UpdatePayloadIncludingExpiredAsync<string>(
+            OpenIdContext,
+            CreateGrantId(),
+            grant =>
+            {
+                called = true;
+                return new PersistedGrantUpdate<string> { Payload = grant.Payload };
+            },
+            CancellationToken.None
+        );
+
+        Assert.False(updated);
+        Assert.False(called);
+    }
+
+    [Fact]
     public async Task UpdatePayloadAsync_WhenTheFirstSaveLosesARace_AppliesTheUpdateToTheGrantReadAgain()
     {
         var first = CreateEnvelope();

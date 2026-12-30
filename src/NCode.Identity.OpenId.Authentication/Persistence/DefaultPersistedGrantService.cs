@@ -849,9 +849,47 @@ internal class DefaultPersistedGrantService(
         );
 
     /// <inheritdoc />
-    public async ValueTask<bool> UpdatePayloadAsync<TPayload>(
+    public ValueTask<bool> UpdatePayloadIncludingExpiredAsync<TPayload>(
         OpenIdContext openIdContext,
         PersistedGrantId grantId,
+        Func<PersistedGrant<TPayload>, PersistedGrantUpdate<TPayload>?> update,
+        CancellationToken cancellationToken
+    ) =>
+        UpdatePayloadCoreAsync<TPayload>(
+            openIdContext,
+            grantId,
+            includeExpired: true,
+            (stored, _) =>
+            {
+                var change = update(stored);
+                return ValueTask.FromResult(change);
+            },
+            cancellationToken
+        );
+
+    /// <inheritdoc />
+    public ValueTask<bool> UpdatePayloadAsync<TPayload>(
+        OpenIdContext openIdContext,
+        PersistedGrantId grantId,
+        Func<
+            PersistedGrant<TPayload>,
+            CancellationToken,
+            ValueTask<PersistedGrantUpdate<TPayload>?>
+        > update,
+        CancellationToken cancellationToken
+    ) =>
+        UpdatePayloadCoreAsync(
+            openIdContext,
+            grantId,
+            includeExpired: false,
+            update,
+            cancellationToken
+        );
+
+    private async ValueTask<bool> UpdatePayloadCoreAsync<TPayload>(
+        OpenIdContext openIdContext,
+        PersistedGrantId grantId,
+        bool includeExpired,
         Func<
             PersistedGrant<TPayload>,
             CancellationToken,
@@ -877,8 +915,14 @@ internal class DefaultPersistedGrantService(
             if (!string.Equals(envelope.TenantId, grantId.TenantId, StringComparison.Ordinal))
                 return false;
 
-            if (GetStatus(utcNow, envelope) != PersistedGrantStatus.Active)
+            var status = GetStatus(utcNow, envelope);
+            if (
+                status != PersistedGrantStatus.Active
+                && !(includeExpired && status == PersistedGrantStatus.Expired)
+            )
+            {
                 return false;
+            }
 
             var jsonSerializerOptions = openIdContext.Environment.JsonSerializerOptions;
 
@@ -895,7 +939,7 @@ internal class DefaultPersistedGrantService(
 
             var stored = new PersistedGrant<TPayload>
             {
-                Status = PersistedGrantStatus.Active,
+                Status = status,
                 TenantId = envelope.TenantId,
                 ClientId = envelope.ClientId,
                 SubjectId = envelope.SubjectId,

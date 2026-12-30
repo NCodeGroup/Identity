@@ -729,6 +729,17 @@ internal static partial class Log
         Exception exception
     );
 
+    [LoggerMessage(
+        EventId = EventIds.CibaPushDeliverySkipped,
+        Level = LogLevel.Information,
+        Message = "Skipped the CIBA push delivery for client '{ClientId}': {Reason}"
+    )]
+    internal static partial void CibaPushDeliverySkipped(
+        this ILogger logger,
+        string clientId,
+        string reason
+    );
+
     // See ADR-1534.
     [LoggerMessage(
         EventId = EventIds.AuditStreamDeliveryFailed,

@@ -360,6 +360,32 @@ public interface IPersistedGrantService
     );
 
     /// <summary>
+    /// Changes the payload of a grant that is active or expired, but not revoked, as <c>UpdatePayloadAsync</c> does,
+    /// for a change that must land after the grant's lifetime has passed, such as the one-time redemption of an
+    /// approved request whose delivery runs late.
+    /// </summary>
+    /// <remarks>
+    /// The function may run more than once, so it decides from its argument only. The grant it receives has the status
+    /// <see cref="PersistedGrantStatus.Active"/> or <see cref="PersistedGrantStatus.Expired"/>.
+    /// </remarks>
+    /// <param name="openIdContext">The <see cref="OpenIdContext"/> instance associated with the current
+    /// request.</param>
+    /// <param name="grantId">Contains the identifiers of the persisted grant.</param>
+    /// <param name="update">The function that receives the grant as stored and returns the change to apply, or
+    /// <c>null</c> to leave the grant unchanged.</param>
+    /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
+    /// <typeparam name="TPayload">The type of the payload for the persisted grant.</typeparam>
+    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing <c>true</c> if this
+    /// call changed the grant. The result is <c>false</c> when the grant does not exist or is revoked, in which case
+    /// the function is not called, and when the function returns <c>null</c>.</returns>
+    ValueTask<bool> UpdatePayloadIncludingExpiredAsync<TPayload>(
+        OpenIdContext openIdContext,
+        PersistedGrantId grantId,
+        Func<PersistedGrant<TPayload>, PersistedGrantUpdate<TPayload>?> update,
+        CancellationToken cancellationToken
+    );
+
+    /// <summary>
     /// Changes the payload, and optionally the expiration, of a grant that is still active as <c>UpdatePayloadAsync</c>
     /// does, with a function that is asynchronous, and dispatches the jobs of the change in the unit of work of the
     /// attempt that writes it, before its save, so they commit with the change or not at all.

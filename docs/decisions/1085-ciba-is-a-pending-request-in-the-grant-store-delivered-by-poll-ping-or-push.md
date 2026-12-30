@@ -89,9 +89,13 @@ poll, ping or push.**
    - Push `POST`s the token response from `ICibaTokenResponseService`, the same tokens a poll issues, to the same
      endpoint with the same credential. The job carries identifiers only, the tenant, the client and the `auth_req_id`,
      so no token exists until `CibaDeliveryJobHandler` delivers: it issues the tokens in the tenant of the request when
-     it runs, and only for a request that is still `Approved`, so an approval that never commits issues none and a
-     persisted job holds none. A delivery attempt that fails leaves tokens that were never disclosed, which expire with
-     their lifetimes.
+     it runs, and only for a request that is `Approved`, also after the request's lifetime has passed, so an approval
+     that never commits issues none, a persisted job holds none and a late job still delivers. Issuing redeems the
+     approval once, as a poll does: the handler moves the request from `Approved` to `Redeemed` through
+     `UpdatePayloadIncludingExpiredAsync` before it mints, so tokens are issued at most once per approval, and a retry
+     or a duplicate run of the job finds the request redeemed and issues nothing. A `POST` that fails after the tokens
+     were issued is not re-minted, and the client recovers by starting a new request. A delivery that is skipped logs
+     its reason.
 9. **A denial reaches a ping or push client once.** Only the call that decides a request notifies: `DenyAsync`, also
    when it denies a refused approval, dispatches a `CibaDeliveryJob` only when its own update decided the request. A
    call that finds the request decided already dispatches nothing. The update that decides the request, an approval's or

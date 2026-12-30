@@ -37,6 +37,8 @@ public class CibaDeliveryJobHandlerTests : BaseTests
     private Mock<IPersistedGrantService> MockPersistedGrantService { get; }
     private Mock<IOpenIdClientResolver> MockClientResolver { get; }
     private Mock<ICibaTokenResponseService> MockTokenResponseService { get; }
+    private PersistedGrant<CibaGrant>? StoredGrant { get; set; }
+    private PersistedGrantId PushGrantId { get; set; }
     private ServiceProvider RootServiceProvider { get; }
     private RecordingHttpMessageHandler Handler { get; }
     private FakeLogger<CibaDeliveryJobHandler> Logger { get; } = new();
@@ -70,6 +72,8 @@ public class CibaDeliveryJobHandlerTests : BaseTests
         public Uri? RequestUri { get; private set; }
         public string? RequestBody { get; private set; }
         public string? Authorization { get; private set; }
+
+        public void Reset() => RequestBody = null;
 
         protected override async Task<HttpResponseMessage> SendAsync(
             HttpRequestMessage request,
@@ -202,7 +206,8 @@ public class CibaDeliveryJobHandlerTests : BaseTests
 
     private Mock<OpenIdContext> SetupPushContext(
         PersistedGrantStatus? grantStatus,
-        string payloadStatus = DeviceAuthorizationStatus.Approved
+        string payloadStatus = DeviceAuthorizationStatus.Approved,
+        int runs = 1
     )
     {
         var mockContext = CreateStrictMock<OpenIdContext>();
@@ -215,7 +220,7 @@ public class CibaDeliveryJobHandlerTests : BaseTests
         MockAmbientTenantAccessor
             .Setup(x => x.BeginScope(TenantId))
             .Returns(Mock.Of<IDisposable>())
-            .Verifiable(Times.Once);
+            .Verifiable(Times.Exactly(runs));
         MockOpenIdContextFactory
             .Setup(x =>
                 x.CreateForBackgroundAsync(
@@ -225,7 +230,7 @@ public class CibaDeliveryJobHandlerTests : BaseTests
                 )
             )
             .ReturnsAsync(mockContext.Object)
-            .Verifiable(Times.Once);
+            .Verifiable(Times.Exactly(runs));
 
         var grantId = new PersistedGrantId
         {
@@ -233,6 +238,7 @@ public class CibaDeliveryJobHandlerTests : BaseTests
             GrantType = OpenIdConstants.PersistedGrantTypes.Ciba,
             HashedKey = AuthReqId,
         };
+        PushGrantId = grantId;
         MockPersistedGrantService
             .Setup(x =>
                 x.CreateGrantId(TenantId, OpenIdConstants.PersistedGrantTypes.Ciba, AuthReqId)
@@ -240,7 +246,7 @@ public class CibaDeliveryJobHandlerTests : BaseTests
             .Returns(grantId)
             .Verifiable();
 
-        PersistedGrant<CibaGrant>? grant = grantStatus is null
+        StoredGrant = grantStatus is null
             ? null
             : new PersistedGrant<CibaGrant>
             {
@@ -261,15 +267,45 @@ public class CibaDeliveryJobHandlerTests : BaseTests
             .Setup(x =>
                 x.GetOrDefaultAsync<CibaGrant>(mockContext.Object, grantId, CancellationToken.None)
             )
-            .ReturnsAsync(grant)
+            .Returns(() => new ValueTask<PersistedGrant<CibaGrant>?>(StoredGrant))
             .Verifiable();
 
         return mockContext;
     }
 
+    private void SetupRedemption(Mock<OpenIdContext> mockContext, PersistedGrantId grantId)
+    {
+        MockPersistedGrantService
+            .Setup(x =>
+                x.UpdatePayloadIncludingExpiredAsync(
+                    mockContext.Object,
+                    grantId,
+                    It.IsAny<Func<PersistedGrant<CibaGrant>, PersistedGrantUpdate<CibaGrant>?>>(),
+                    CancellationToken.None
+                )
+            )
+            .Returns(
+                (
+                    OpenIdContext _,
+                    PersistedGrantId _,
+                    Func<PersistedGrant<CibaGrant>, PersistedGrantUpdate<CibaGrant>?> update,
+                    CancellationToken _
+                ) =>
+                {
+                    if (StoredGrant is not { } stored || update(stored) is not { } change)
+                        return new ValueTask<bool>(false);
+
+                    StoredGrant = stored with { Payload = change.Payload };
+                    return new ValueTask<bool>(true);
+                }
+            )
+            .Verifiable();
+    }
+
     private Mock<OpenIdClient> SetupPushClient(Mock<OpenIdContext> mockContext)
     {
         var mockClient = CreateStrictMock<OpenIdClient>();
+        SetupRedemption(mockContext, PushGrantId);
         MockClientResolver
             .Setup(x =>
                 x.ResolveClientOrDefaultAsync(
@@ -346,6 +382,95 @@ public class CibaDeliveryJobHandlerTests : BaseTests
         Assert.Equal("openid api", root.GetProperty(OpenIdProtocol.Parameters.Scope).GetString());
     }
 
+    private Mock<ITokenResponse> SetupMinimalTokenResponse(
+        Mock<OpenIdContext> mockContext,
+        Mock<OpenIdClient> mockClient,
+        Times times
+    )
+    {
+        var mockTokenResponse = CreateStrictMock<ITokenResponse>();
+        mockTokenResponse.SetupGet(x => x.AccessToken).Returns("access-token-value");
+        mockTokenResponse.SetupGet(x => x.TokenType).Returns(OpenIdProtocol.TokenTypes.Bearer);
+        mockTokenResponse.SetupGet(x => x.ExpiresIn).Returns((TimeSpan?)null);
+        mockTokenResponse.SetupGet(x => x.RefreshToken).Returns((string?)null);
+        mockTokenResponse.SetupGet(x => x.RefreshTokenExpiresIn).Returns((TimeSpan?)null);
+        mockTokenResponse.SetupGet(x => x.IdToken).Returns((string?)null);
+        mockTokenResponse.SetupGet(x => x.Scopes).Returns((List<string>?)null);
+
+        MockTokenResponseService
+            .Setup(x =>
+                x.CreateTokenResponseAsync(
+                    mockContext.Object,
+                    mockClient.Object,
+                    It.IsAny<CibaGrant>(),
+                    ProofOfPossessionBinding.Unbound,
+                    CancellationToken.None
+                )
+            )
+            .Returns(new ValueTask<ITokenResponse>(mockTokenResponse.Object))
+            .Verifiable(times);
+
+        return mockTokenResponse;
+    }
+
+    [Fact]
+    public async Task HandleAsync_WhenPushAndTheApprovedRequestExpired_IssuesAndPostsTheTokens()
+    {
+        SetupHttpClient();
+        var mockContext = SetupPushContext(PersistedGrantStatus.Expired);
+        var mockClient = SetupPushClient(mockContext);
+        SetupMinimalTokenResponse(mockContext, mockClient, Times.Once());
+
+        await Subject.HandleAsync(CreatePushJob(), Context(), CancellationToken.None);
+
+        var root = JsonElement.Parse(Handler.RequestBody!);
+        Assert.Equal(
+            "access-token-value",
+            root.GetProperty(OpenIdProtocol.Parameters.AccessToken).GetString()
+        );
+        Assert.Equal(DeviceAuthorizationStatus.Redeemed, StoredGrant?.Payload.Status);
+    }
+
+    [Fact]
+    public async Task HandleAsync_WhenPushRunsTwiceForOneApproval_IssuesTheTokensOnce()
+    {
+        SetupHttpClient();
+        var mockContext = SetupPushContext(
+            PersistedGrantStatus.Active,
+            DeviceAuthorizationStatus.Approved,
+            runs: 2
+        );
+        var mockClient = SetupPushClient(mockContext);
+        SetupMinimalTokenResponse(mockContext, mockClient, Times.Once());
+
+        await Subject.HandleAsync(CreatePushJob(), Context(), CancellationToken.None);
+        Handler.Reset();
+        await Subject.HandleAsync(CreatePushJob(), Context(), CancellationToken.None);
+
+        Assert.Null(Handler.RequestBody);
+        AssertPushSkipped("already_redeemed");
+    }
+
+    [Fact]
+    public async Task HandleAsync_WhenPushAndTheGrantIsRevoked_IssuesNoTokensAndLogsTheSkip()
+    {
+        SetupPushContext(PersistedGrantStatus.Revoked);
+
+        await Subject.HandleAsync(CreatePushJob(), Context(), CancellationToken.None);
+
+        Assert.Null(Handler.RequestBody);
+        AssertPushSkipped("grant_revoked");
+    }
+
+    private void AssertPushSkipped(string reason)
+    {
+        var record = Assert.Single(
+            Logger.Collector.GetSnapshot(),
+            r => r.Id.Id == EventIds.CibaPushDeliverySkipped
+        );
+        Assert.Equal(reason, record.GetStructuredStateValue("Reason"));
+    }
+
     [Fact]
     public async Task HandleAsync_WhenPushAndTheRequestIsNoLongerApproved_IssuesNoTokensAndPostsNothing()
     {
@@ -354,6 +479,7 @@ public class CibaDeliveryJobHandlerTests : BaseTests
         await Subject.HandleAsync(CreatePushJob(), Context(), CancellationToken.None);
 
         Assert.Null(Handler.RequestBody);
+        AssertPushSkipped("not_approved");
     }
 
     [Fact]
@@ -364,6 +490,7 @@ public class CibaDeliveryJobHandlerTests : BaseTests
         await Subject.HandleAsync(CreatePushJob(), Context(), CancellationToken.None);
 
         Assert.Null(Handler.RequestBody);
+        AssertPushSkipped("grant_unavailable");
     }
 
     [Fact]

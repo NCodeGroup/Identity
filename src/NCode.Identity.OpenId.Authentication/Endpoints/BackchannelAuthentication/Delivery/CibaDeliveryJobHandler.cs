@@ -23,12 +23,15 @@ namespace NCode.Identity.OpenId.Authentication.Endpoints.BackchannelAuthenticati
 /// Executes a <see cref="CibaDeliveryJob"/> by <c>POST</c>ing the CIBA client notification (the completion ping, the
 /// tokens, or the error payload of a denied push request per CIBA Core §12) to the client's
 /// <c>client_notification_endpoint</c>, authenticated with the client notification token. A push delivery issues its
-/// tokens when it runs, in the tenant of the request and for a request that is still approved, so a token exists only
-/// for an approval that committed; an attempt that fails leaves tokens that were never disclosed, which expire. A
-/// delivery failure throws so the <see cref="IJobDispatcher"/> retries the job (up to its attempt limit), giving CIBA
-/// push and ping delivery at-least-once semantics. The response body is never read: the delivery waits for the status
-/// line and headers only, so a hostile endpoint cannot make the server buffer a body. A failed delivery logs its cause
-/// before it throws.
+/// tokens when it runs, in the tenant of the request and for a request that is approved, also after the request's
+/// lifetime has passed, so a token exists only for an approval that committed and an approval is never lost to a late
+/// job. Issuing the tokens redeems the approval once, as a poll does, before the tokens are minted, so tokens are
+/// issued at most once per approval: a later attempt or a duplicate run of the job finds the request redeemed and
+/// issues nothing, and a <c>POST</c> that fails after the tokens were issued does not mint another set. A delivery that
+/// is skipped logs its reason. A delivery failure throws so the <see cref="IJobDispatcher"/> retries the job (up to its
+/// attempt limit), giving CIBA ping and error delivery at-least-once semantics. The response body is never read: the
+/// delivery waits for the status line and headers only, so a hostile endpoint cannot make the server buffer a body. A
+/// failed delivery logs its cause before it throws.
 /// </summary>
 internal sealed class CibaDeliveryJobHandler(
     IHttpClientFactory httpClientFactory,
@@ -122,8 +125,10 @@ internal sealed class CibaDeliveryJobHandler(
     }
 
     /// <summary>
-    /// Issues the tokens of a push delivery and adds them to the notification body. No token is issued for a request
-    /// that is no longer approved or whose client no longer resolves, and such a delivery has nothing to send.
+    /// Issues the tokens of a push delivery and adds them to the notification body. The approval is redeemed once,
+    /// before the tokens are minted, and also after the request's lifetime has passed. No token is issued for a request
+    /// that is revoked, missing, not approved, already redeemed or whose client no longer resolves, and such a delivery
+    /// logs why it has nothing to send.
     /// </summary>
     /// <param name="job">The <see cref="CibaDeliveryJob"/> being delivered.</param>
     /// <param name="body">The notification body.</param>
@@ -157,15 +162,20 @@ internal sealed class CibaDeliveryJobHandler(
             cancellationToken
         );
 
-        if (
-            persistedGrantOrNull
-            is not {
-                Status: PersistedGrantStatus.Active,
-                Payload.Status: DeviceAuthorizationStatus.Approved
-            } persistedGrant
-        )
+        if (persistedGrantOrNull is not { } persistedGrant)
+            return SkipDelivery(job, "grant_unavailable");
+
+        if (persistedGrant.Status is PersistedGrantStatus.Revoked)
+            return SkipDelivery(job, "grant_revoked");
+
+        if (persistedGrant.Payload.Status != DeviceAuthorizationStatus.Approved)
         {
-            return false;
+            return SkipDelivery(
+                job,
+                persistedGrant.Payload.Status == DeviceAuthorizationStatus.Redeemed
+                    ? "already_redeemed"
+                    : "not_approved"
+            );
         }
 
         var openIdClient = await ClientResolver.ResolveClientOrDefaultAsync(
@@ -174,14 +184,36 @@ internal sealed class CibaDeliveryJobHandler(
             cancellationToken
         );
         if (openIdClient is null)
-            return false;
+            return SkipDelivery(job, "client_unavailable");
+
+        // Redeeming the approval before minting makes the tokens exist at most once per approval: a retry or a
+        // duplicate run finds the request redeemed. The redemption also applies after the request's lifetime.
+        CibaGrant? redeemedPayload = null;
+        var redeemed = await PersistedGrantService.UpdatePayloadIncludingExpiredAsync<CibaGrant>(
+            openIdContext,
+            grantId,
+            stored =>
+            {
+                if (stored.Payload.Status != DeviceAuthorizationStatus.Approved)
+                    return null;
+
+                redeemedPayload = stored.Payload;
+                return new PersistedGrantUpdate<CibaGrant>
+                {
+                    Payload = stored.Payload with { Status = DeviceAuthorizationStatus.Redeemed },
+                };
+            },
+            cancellationToken
+        );
+        if (!redeemed || redeemedPayload is not { } approvedPayload)
+            return SkipDelivery(job, "already_redeemed");
 
         // Push delivery has no token-endpoint request, so there is no proof of possession to bind; the tokens are plain
         // bearer. A push-mode client never polls the token endpoint (CIBA Core §10.3).
         var tokenResponse = await TokenResponseService.CreateTokenResponseAsync(
             openIdContext,
             openIdClient,
-            persistedGrant.Payload,
+            approvedPayload,
             ProofOfPossessionBinding.Unbound,
             cancellationToken
         );
@@ -208,5 +240,11 @@ internal sealed class CibaDeliveryJobHandler(
             body[OpenIdProtocol.Parameters.Scope] = string.Join(' ', scopes);
 
         return true;
+    }
+
+    private bool SkipDelivery(CibaDeliveryJob job, string reason)
+    {
+        Logger.CibaPushDeliverySkipped(job.ClientId, reason);
+        return false;
     }
 }

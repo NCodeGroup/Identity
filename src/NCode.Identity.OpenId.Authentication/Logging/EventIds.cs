@@ -118,4 +118,10 @@ internal static class EventIds
     /// it.
     /// </summary>
     public const int BackChannelLogoutJobFailed = Base + 84;
+
+    /// <summary>
+    /// Identifies the information that a CIBA push delivery was skipped because its request no longer has tokens to
+    /// deliver.
+    /// </summary>
+    public const int CibaPushDeliverySkipped = Base + 85;
 }

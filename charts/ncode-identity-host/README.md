@@ -713,8 +713,8 @@ Then set `secretProtection.rootKeyProvider=azure-key-vault`,
 `secretProtection.azureKeyVault.keyId=https://<vault>.vault.azure.net/keys/ncode-identity-root`,
 `secretProtection.azureKeyVault.workloadIdentity.tenantId=<tenant ID>`, and
 `secretProtection.azureKeyVault.workloadIdentity.clientId=<client ID>`; `ci/azure-key-vault-values.yaml` shows a
-release. The chart sets `SecretProtection__RootKeyProviders__AzureKeyVault__KeyId`. When `clientId` is set, it also
-mounts a projected service-account token (audience `secretProtection.azureKeyVault.workloadIdentity.audience`, default
+release. The chart sets `SecretProtection__RootKeyId`. When `clientId` is set, it also mounts a projected
+service-account token (audience `secretProtection.azureKeyVault.workloadIdentity.audience`, default
 `api://AzureADTokenExchange`, valid for `tokenExpirationSeconds`, at least 600) read-only at
 `/var/run/secrets/tokens/azure/token`, and sets `AZURE_TENANT_ID`, `AZURE_CLIENT_ID`, `AZURE_FEDERATED_TOKEN_FILE`, and
 `AZURE_TOKEN_CREDENTIALS=WorkloadIdentityCredential`, so Azure.Identity tries exactly that one credential. It does this
@@ -767,10 +767,10 @@ Then set `secretProtection.rootKeyProvider=google-cloud-kms`,
 `secretProtection.googleCloudKms.workloadIdentityFederation.provider` to the provider's resource name,
 `projects/<project number>/locations/global/workloadIdentityPools/<pool>/providers/<provider>`;
 `ci/google-cloud-kms-values.yaml` shows a release that impersonates a service account. The chart sets
-`SecretProtection__RootKeyProviders__GoogleCloudKms__KeyName`. When `provider` is set, it also renders a ConfigMap,
-`<release full name>-google-cloud`, holding an `external_account` credential configuration, and projects it together
-with a service-account token (audience `https://iam.googleapis.com/<provider>`, valid for `tokenExpirationSeconds`, at
-least 600) read-only at `/var/run/secrets/tokens/google`. It sets `GOOGLE_APPLICATION_CREDENTIALS` to
+`SecretProtection__RootKeyId`. When `provider` is set, it also renders a ConfigMap, `<release full name>-google-cloud`,
+holding an `external_account` credential configuration, and projects it together with a service-account token (audience
+`https://iam.googleapis.com/<provider>`, valid for `tokenExpirationSeconds`, at least 600) read-only at
+`/var/run/secrets/tokens/google`. It sets `GOOGLE_APPLICATION_CREDENTIALS` to
 `/var/run/secrets/tokens/google/credential-configuration.json`, and annotates the pod with the configuration's checksum,
 so a change restarts it. It does this only for the `google-cloud-kms` provider, so a pod that uses another provider
 never carries Google Cloud credentials. On GKE with Workload Identity Federation for GKE, which supplies credentials

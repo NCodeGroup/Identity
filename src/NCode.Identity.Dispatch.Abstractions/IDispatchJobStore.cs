@@ -120,8 +120,8 @@ public interface IDispatchJobStore : IStore
     );
 
     /// <summary>
-    /// Lists parked jobs in the order they were written, without their payloads. It runs at once on the store's connection, outside
-    /// <see cref="IStoreManager.SaveChangesAsync"/>.
+    /// Lists parked jobs in the order they were written, without their payloads. It runs at once on the store's
+    /// connection, outside <see cref="IStoreManager.SaveChangesAsync"/>.
     /// </summary>
     /// <param name="page">The <see cref="PageRequest"/> that names the page.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous
@@ -144,8 +144,8 @@ public interface IDispatchJobStore : IStore
     ValueTask<bool> RetryParkedAsync(Guid jobId, CancellationToken cancellationToken);
 
     /// <summary>
-    /// Discards a parked job, which erases its payload with the job. It runs at once on the store's connection,
-    /// outside <see cref="IStoreManager.SaveChangesAsync"/>.
+    /// Discards a parked job, which erases its payload with the job. It runs at once on the store's connection, outside
+    /// <see cref="IStoreManager.SaveChangesAsync"/>.
     /// </summary>
     /// <param name="jobId">The identifier of the job.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous

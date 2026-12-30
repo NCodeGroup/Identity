@@ -119,8 +119,8 @@ dispatcher, and PostgreSQL is its reference store.
    failed, after the job's exponential back-off with full jitter. A row whose attempts are exhausted is parked: kept,
    logged at Error and counted. A payload that does not decrypt, or that the serializer refuses, parks the row at once,
    failing closed, while any other failure to read it, such as a key management service that cannot be reached, fails
-   the attempt as a handler's failure does. A person lists the parked rows without their payloads, and retries or discards one, through
-   the management API, authorized at the cell's node before it reads
+   the attempt as a handler's failure does. A person lists the parked rows without their payloads, and retries or
+   discards one, through the management API, authorized at the cell's node before it reads
    ([ADR-1424](1424-a-management-route-authorizes-at-the-node-it-names-before-it-reads-through-replaceable-validators.md)):
    retrying returns the row to pending, due at once, with its attempts reset, and discarding deletes the row and its
    payload. A row's identifier in the API is an opaque, authenticated handle that only the cell that listed it reads,

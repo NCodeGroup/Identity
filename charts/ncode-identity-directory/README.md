@@ -179,9 +179,9 @@ Rendering fails, before anything is applied, when:
   below 60;
 - `rateLimiting.limits` names a limit other than `directory_address` and `directory_client`, or sets one below 1 or
   above 2,147,483,647;
-- `forwardedHeaders.knownNetworks` holds a value that is not a network in CIDR notation, such as `10.42.0.0/16`,
-  `forwardedHeaders.knownProxies` one that is not an IP address, or `forwardedHeaders.forwardLimit` is below 1; the
-  directory also refuses at start a network whose address has bits set past its prefix length, such as `10.0.0.4/8`;
+- `forwardedHeaders.knownNetworks` holds a value that is not a network in CIDR notation, such as `10.42.0.0/16`, or a
+  network whose address has bits set past its prefix length, such as `10.0.0.4/8`, `forwardedHeaders.knownProxies` one
+  that is not an IP address, or `forwardedHeaders.forwardLimit` is below 1;
 - `keys` names neither `pemSecret` nor a remote key, or two keys of the ring share an id, compared without case;
 - a remote key's `keyId` is not an AWS KMS key or alias ARN, a Key Vault key version identifier or a Cloud KMS crypto
   key version name, as its `provider` says;

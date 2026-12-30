@@ -127,6 +127,55 @@ only.
 {{- end }}
 
 {{/*
+Refuses a trusted network whose address has bits set past its prefix length, such as 10.0.0.4/8, which the directory
+refuses at start because it would trust the masked network. The schema checks the CIDR notation first, so each network
+is an IPv4 or IPv6 address and a prefix length. Takes the path of the value (path) and the networks (networks).
+Rendered for its side effect only.
+*/}}
+{{- define "identity-directory.knownNetworksValidate" -}}
+{{- range $index, $network := .networks }}
+{{- $address := first (splitList "/" $network) }}
+{{- $prefix := atoi (last (splitList "/" $network)) }}
+{{- $canonical := true }}
+{{- if contains ":" $address }}
+{{- $halves := splitList "::" $address }}
+{{- $head := list }}
+{{- if first $halves }}
+{{- $head = splitList ":" (first $halves) }}
+{{- end }}
+{{- $tail := list }}
+{{- if and (eq (len $halves) 2) (last $halves) }}
+{{- $tail = splitList ":" (last $halves) }}
+{{- end }}
+{{- $groups := $head }}
+{{- range until (sub 8 (add (len $head) (len $tail)) | int) }}
+{{- $groups = append $groups "0" }}
+{{- end }}
+{{- $digits := "" }}
+{{- range concat $groups $tail }}
+{{- $digits = printf "%s%s" $digits (trunc -4 (printf "000%s" .)) }}
+{{- end }}
+{{- range $position, $digit := splitList "" $digits }}
+{{- $kept := max 0 (min 4 (sub $prefix (mul $position 4))) }}
+{{- if not (regexMatch (index (list "^0$" "^[08]$" "^[048cC]$" "^[02468aAcCeE]$" "^.$") $kept) $digit) }}
+{{- $canonical = false }}
+{{- end }}
+{{- end }}
+{{- else }}
+{{- range $position, $octet := splitList "." $address }}
+{{- $kept := max 0 (min 8 (sub $prefix (mul $position 8))) }}
+{{- if mod (atoi $octet) (index (list 256 128 64 32 16 8 4 2 1) $kept) }}
+{{- $canonical = false }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- if not $canonical }}
+{{- fail (printf "%s[%d] '%s' has bits set past its prefix length: write the network's first address, such as 10.0.0.0/8 for 10.0.0.4/8, as the directory refuses any other network at start." $.path $index $network) }}
+{{- end }}
+{{- end }}
+{{- end }}
+
+{{/*
 Refuses a remote key id that does not name a key version the provider can sign with. Takes the path of the value, the
 provider, the key id and an example of the key's name (keyName) and Google Cloud KMS key ring (keyRing). Rendered for its
 side effect only.
@@ -720,6 +769,7 @@ Refuses a directory the host would refuse, before anything is applied. Rendered 
 {{- end }}
 {{- include "identity-directory.serviceUrlValidate" (dict "path" "issuer" "value" .Values.issuer "httpsOnly" false) }}
 {{- include "identity-directory.serviceUrlValidate" (dict "path" "controlPlane.issuer" "value" .Values.controlPlane.issuer "httpsOnly" false) }}
+{{- include "identity-directory.knownNetworksValidate" (dict "path" "forwardedHeaders.knownNetworks" "networks" .Values.forwardedHeaders.knownNetworks) }}
 {{- $clientJwks := .Values.controlPlane.clientJwks | fromJson }}
 {{- if not (hasKey $clientJwks "keys") }}
 {{- fail "controlPlane.clientJwks must be the JSON Web Key Set, as JSON text, of the control-plane cell's client: an object with a keys array." }}

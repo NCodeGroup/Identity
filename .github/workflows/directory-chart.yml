@@ -285,8 +285,11 @@ jobs:
               exit 1
             fi
           }
-          # A trusted network is in CIDR notation, a trusted proxy is an IP address, and the limit is at least 1.
+          # A trusted network is in CIDR notation with no bits set past its prefix, a trusted proxy is an IP address,
+          # and the limit is at least 1.
           refuse --set 'forwardedHeaders.knownNetworks={10.42.0.0}'
+          refuse --set 'forwardedHeaders.knownNetworks={10.0.0.4/8}'
+          refuse --set 'forwardedHeaders.knownNetworks={fd00::1/8}'
           refuse --set 'forwardedHeaders.knownNetworks={10.42.0.0/33}'
           refuse --set 'forwardedHeaders.knownNetworks={ingress}'
           refuse --set 'forwardedHeaders.knownProxies={10.0.0.256}'
@@ -294,7 +297,7 @@ jobs:
           refuse --set forwardedHeaders.forwardLimit=0
           refuse --set forwardedHeaders.unknownKey=x
           directory=$(helm template release "$CHART" --values "$base" \
-            --set 'forwardedHeaders.knownNetworks={10.42.0.0/16,fd00::/8}' \
+            --set 'forwardedHeaders.knownNetworks={10.42.0.0/16,fd00::/8,192.168.1.128/25,fe80::/10}' \
             --set 'forwardedHeaders.knownProxies={10.0.0.4,::1}' --show-only templates/deployment.yaml)
           for pair in 'ForwardedHeaders__KnownNetworks__0|10.42.0.0/16' 'ForwardedHeaders__KnownNetworks__1|fd00::/8' \
             'ForwardedHeaders__KnownProxies__0|10.0.0.4' 'ForwardedHeaders__KnownProxies__1|::1' \

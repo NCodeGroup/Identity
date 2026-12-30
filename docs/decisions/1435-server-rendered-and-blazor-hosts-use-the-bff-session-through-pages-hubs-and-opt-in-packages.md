@@ -52,8 +52,8 @@ package that depends on nothing but the runtime.**
    trusted origin. A challenge is a `401` problem and a forbid is a `403` problem. A hub request slides the session. An
    endpoint that is both an API and a hub is an API, and one that is both a hub and a page is a hub: API outranks hub,
    and hub outranks page. The anti-forgery header does not guard a hub, because a browser `WebSocket` cannot send it.
-   `AsBffHub()`, as `AsBffApi()` and `AsBffPage()` do, limits the endpoint by the BFF's `bff` rate-limit surface, so a
-   hub's negotiate request and each of its connect requests count as requests
+   The mark, as an API's and a page's do, also limits the endpoint by the BFF's `bff` rate-limit surface, so a hub's
+   negotiate request and each of its connect requests count as requests
    ([ADR-1246](1246-rate-limits-are-registered-descriptors-counted-in-shared-coordination-counters.md)).
 3. **A connection holds the session.** The principal of a hub request carries an `IBffConnectionSession` in a
    `BffConnectionIdentity`, whose copies drop it. The connection session holds the session handle in process memory for

@@ -38,7 +38,13 @@ public class BffNoneTokenRequirementTests : BaseTests
             )
             : null;
         var httpContext = new DefaultHttpContext();
-        httpContext.Features.Set(new BffRequestFeature { IsResolved = true, Session = session });
+        var feature = new BffRequestFeature
+        {
+            InitialUser = httpContext.User,
+            IsResolved = true,
+            Session = session,
+        };
+        httpContext.Features.Set(feature);
         return httpContext;
     }
 

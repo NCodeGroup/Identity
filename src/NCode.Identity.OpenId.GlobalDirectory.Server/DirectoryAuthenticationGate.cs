@@ -6,7 +6,6 @@ using System.Text.Json;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
 using NCode.Identity.AspNetCore;
-using NCode.Identity.OpenId.GlobalDirectory.Server.RateLimiting;
 using NCode.Identity.OpenId.GlobalDirectory.Server.Tokens;
 using NCode.Identity.RateLimiting;
 using NCode.Jose;
@@ -29,13 +28,11 @@ namespace NCode.Identity.OpenId.GlobalDirectory.Server;
 /// address already. A request refused here costs no more than its headers.
 /// </summary>
 /// <param name="tokenIssuer">The issuer that validates the directory's own access tokens.</param>
-/// <param name="rateLimiter">The request rate limiter that judges the authenticated client's limit.</param>
-/// <param name="hostScopes">The provider of the host scope the client's limit counts in.</param>
+/// <param name="rateLimitGate">The rate-limit gate that judges the authenticated client's limit.</param>
 // See ADR-1536, ADR-1520 and ADR-1246.
 internal sealed class DirectoryAuthenticationGate(
     DirectoryTokenIssuer tokenIssuer,
-    IRequestRateLimiter rateLimiter,
-    IHostRateLimitScopeProvider hostScopes
+    IRateLimitGate rateLimitGate
 ) : IEndpointGate
 {
     /// <summary>
@@ -86,14 +83,9 @@ internal sealed class DirectoryAuthenticationGate(
     private DirectoryTokenIssuer TokenIssuer { get; } = tokenIssuer;
 
     /// <summary>
-    /// Gets the request rate limiter that judges the authenticated client's limit.
+    /// Gets the rate-limit gate that judges the authenticated client's limit.
     /// </summary>
-    private IRequestRateLimiter RateLimiter { get; } = rateLimiter;
-
-    /// <summary>
-    /// Gets the provider of the host scope that the authenticated client's limit counts in.
-    /// </summary>
-    private IHostRateLimitScopeProvider HostScopes { get; } = hostScopes;
+    private IRateLimitGate RateLimitGate { get; } = rateLimitGate;
 
     /// <inheritdoc />
     public async ValueTask<IResult?> InvokeAsync(
@@ -129,44 +121,17 @@ internal sealed class DirectoryAuthenticationGate(
         var identity = new ClaimsIdentity([clientIdClaim, scopeClaim], AuthenticationType);
         var caller = new ClaimsPrincipal(identity);
 
-        var retryAfter = await JudgeCallerAsync(httpContext, caller, cancellationToken);
-        if (retryAfter is { } wait)
-            return DirectoryRateLimitRefusal.Create(httpContext, wait);
+        var refusal = await RateLimitGate.JudgeAsync(
+            httpContext,
+            RateLimitStages.Authenticated,
+            caller,
+            cancellationToken
+        );
+        if (refusal is not null)
+            return refusal;
 
         httpContext.User = caller;
 
         return null;
-    }
-
-    /// <summary>
-    /// Judges the <c>directory</c> surface's <see cref="RateLimitStages.Authenticated"/> stage for an authenticated
-    /// client, in the surface's host scope.
-    /// </summary>
-    /// <param name="httpContext">The <see cref="HttpContext"/> of the request.</param>
-    /// <param name="caller">The authenticated client, the stage's subject.</param>
-    /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous
-    /// operation.</param>
-    /// <returns>How long the client waits before retrying when a limit refuses it, or <see langword="null"/> when the
-    /// stage admits it.</returns>
-    private async ValueTask<TimeSpan?> JudgeCallerAsync(
-        HttpContext httpContext,
-        ClaimsPrincipal caller,
-        CancellationToken cancellationToken
-    )
-    {
-        var context = new RateLimitContext
-        {
-            HttpContext = httpContext,
-            Surface = DirectoryRateLimits.Surface,
-            Subject = caller,
-        };
-        var scope = HostScopes.GetScope(DirectoryRateLimits.Surface);
-        var decision = await RateLimiter.AcquireAsync(
-            RateLimitStages.Authenticated,
-            context,
-            scope,
-            cancellationToken
-        );
-        return decision.RetryAfter;
     }
 }

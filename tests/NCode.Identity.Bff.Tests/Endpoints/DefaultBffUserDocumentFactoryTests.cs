@@ -92,6 +92,7 @@ public class DefaultBffUserDocumentFactoryTests : BaseTests
 
         var feature = new BffRequestFeature
         {
+            InitialUser = httpContext.User,
             IsResolved = true,
             Session = session,
             CheckedEndpoint = httpContext.GetEndpoint(),

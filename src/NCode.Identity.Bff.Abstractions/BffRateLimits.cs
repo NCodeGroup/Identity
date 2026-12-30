@@ -17,8 +17,9 @@ namespace NCode.Identity.Bff;
 public static class BffRateLimits
 {
     /// <summary>
-    /// The name of the backend for frontend's rate-limit surface, which a host names with <c>WithRateLimiting</c> on an
-    /// endpoint it maps beside the BFF's own, such as a controller.
+    /// The name of the backend for frontend's rate-limit surface, which <see cref="BffApiAttribute"/>,
+    /// <see cref="BffPageAttribute"/> and <see cref="BffHubAttribute"/> name for what they mark, and which a host names
+    /// with <c>WithRateLimiting</c> on any other endpoint it maps beside the BFF's own, such as a static page.
     /// </summary>
     public const string Surface = "bff";
 

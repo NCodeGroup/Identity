@@ -33,6 +33,9 @@ internal sealed class BffTestHost : IAsyncDisposable
     public const string KeyRing = "bff-e2e";
     public const string ApiTokenPath = "/api/token";
     public const string RemoteApiPath = "/api/remote";
+    public const string FailingApiPath = "/api/failing";
+    public const string ErrorPagePath = "/error";
+    public const string ErrorPageBody = "The error page.";
 
     private static Uri BaseAddress { get; } = new("https://bff.example/");
 
@@ -161,6 +164,8 @@ internal sealed class BffTestHost : IAsyncDisposable
         var app = builder.Build();
         if (options.UseSecurityHeaders)
             app.UseBffSecurityHeaders();
+        if (options.UseErrorPage)
+            app.UseExceptionHandler(ErrorPagePath);
         // A misordered pipeline, which UseBff() must refuse at request time.
         if (authenticateBeforeBff)
             app.UseAuthentication();
@@ -187,6 +192,13 @@ internal sealed class BffTestHost : IAsyncDisposable
             .AsBffApi();
         if (remoteApiDestination is not null)
             app.MapBffRemoteApi(RemoteApiPath, remoteApiDestination);
+        if (options.UseErrorPage)
+        {
+            app.MapGet(FailingApiPath, static string () => throw new TimeoutException()).AsBffApi();
+            app.MapGet(ErrorPagePath, static () => ErrorPageBody)
+                .AsBffPage()
+                .RequireAuthorization();
+        }
 
         await app.StartAsync(cancellationToken);
         var server = app.GetTestServer();

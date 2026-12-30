@@ -3,6 +3,7 @@
 
 using System.Buffers;
 using System.Collections.Concurrent;
+using System.Diagnostics.CodeAnalysis;
 using System.Security.Cryptography;
 using NCode.Secrets;
 using NCode.Secrets.KeyTypes;
@@ -17,7 +18,12 @@ namespace NCode.Identity.OpenId.Client.Tests.KeyRings;
 /// another key than the one whose public half it returns.
 /// </summary>
 internal sealed class FakeRemoteKeyProvider
-    : IRemoteKeyProvider,
+    : IRemoteKeyManager,
+        IRemotePublicKeyReader,
+        IRemoteKeySigner,
+        IRemoteKeyDecryptor,
+        IRemoteKeyDecapsulator,
+        IRemoteKeyAgreement,
         IRemoteKeyDescriptorSource,
         IDisposable
 {
@@ -110,6 +116,24 @@ internal sealed class FakeRemoteKeyProvider
 
     /// <inheritdoc />
     public IEnumerable<RemoteKeyAlgorithm> Algorithms => Rows;
+
+    /// <summary>
+    /// Creates the services of the provider, as the catalog groups them, for a test that resolves a key itself.
+    /// </summary>
+    /// <returns>The services, holding each contract the provider implements.</returns>
+    public RemoteKeyServices CreateServices()
+    {
+        KeyValuePair<Type, IRemoteKeyService>[] contracts =
+        [
+            new(typeof(IRemoteKeyManager), this),
+            new(typeof(IRemotePublicKeyReader), this),
+            new(typeof(IRemoteKeySigner), this),
+            new(typeof(IRemoteKeyDecryptor), this),
+            new(typeof(IRemoteKeyDecapsulator), this),
+            new(typeof(IRemoteKeyAgreement), this),
+        ];
+        return RemoteKeyServices.Create(ProviderName, isDescribed: true, contracts);
+    }
 
     /// <inheritdoc />
     public ValueTask<RemoteKeyCreationResult> CreateKeyAsync(
@@ -220,6 +244,27 @@ internal sealed class FakeRemoteKeyProvider
 
     /// <inheritdoc />
     public bool IsInLocation(string keyId) => throw new NotSupportedException();
+
+    /// <inheritdoc />
+    public bool TryValidateKeyId(string keyId, [NotNullWhen(false)] out string? failure)
+    {
+        failure = null;
+        return true;
+    }
+
+    /// <inheritdoc />
+    public bool TryValidateIdentity(string identity, [NotNullWhen(false)] out string? failure)
+    {
+        failure = null;
+        return true;
+    }
+
+    /// <inheritdoc />
+    public bool TryGetLocation(string keyId, [NotNullWhen(true)] out string? location)
+    {
+        location = null;
+        return false;
+    }
 
     /// <inheritdoc />
     public void Dispose()

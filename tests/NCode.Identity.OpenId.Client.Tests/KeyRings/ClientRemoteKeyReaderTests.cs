@@ -29,7 +29,7 @@ public sealed class ClientRemoteKeyReaderTests : BaseTests, IAsyncLifetime
         var serviceCollection = new ServiceCollection();
         serviceCollection.AddLogging();
         serviceCollection.AddSecretsLibrary().AddJoseLibrary();
-        serviceCollection.AddSingleton<IRemoteKeyProvider>(RemoteKeyProvider);
+        serviceCollection.AddSingleton<IRemoteKeyService>(RemoteKeyProvider);
         serviceCollection.AddSingleton<IRemoteKeyDescriptorSource>(RemoteKeyProvider);
         serviceCollection.AddSingleton<ClientRemoteKeyReader>();
         Provider = serviceCollection.BuildServiceProvider();
@@ -181,7 +181,7 @@ public sealed class ClientRemoteKeyReaderTests : BaseTests, IAsyncLifetime
         var reader = new ClientRemoteKeyReader(mockResolver.Object, mockProver.Object);
         var resolution = new RemoteKeyResolution
         {
-            Provider = RemoteKeyProvider,
+            Services = RemoteKeyProvider.CreateServices(),
             Algorithm = RemoteKeyProvider.Algorithms.Single(row => row.Algorithm == "ES256"),
         };
         var key = new DisposableSecretKey(new KeyMetadata { KeyId = "client-sig" });

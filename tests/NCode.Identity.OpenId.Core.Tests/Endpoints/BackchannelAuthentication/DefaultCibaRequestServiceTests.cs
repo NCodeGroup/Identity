@@ -4,7 +4,6 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authentication;
 using Moq;
-using NCode.Identity.Dispatch;
 using NCode.Identity.OpenId.Authentication.Clients;
 using NCode.Identity.OpenId.Authentication.Endpoints.BackchannelAuthentication;
 using NCode.Identity.OpenId.Authentication.Endpoints.BackchannelAuthentication.Delivery;
@@ -31,18 +30,15 @@ public class DefaultCibaRequestServiceTests : BaseTests
     private const string Endpoint = "https://client.test/ciba";
 
     private Mock<IPersistedGrantService> MockPersistedGrantService { get; }
-    private Mock<IJobDispatcher> MockJobDispatcher { get; }
     private Mock<ICibaTokenResponseService> MockTokenResponseService { get; }
     private DefaultCibaRequestService Service { get; }
 
     public DefaultCibaRequestServiceTests()
     {
         MockPersistedGrantService = CreateStrictMock<IPersistedGrantService>();
-        MockJobDispatcher = CreateStrictMock<IJobDispatcher>();
         MockTokenResponseService = CreateStrictMock<ICibaTokenResponseService>();
         Service = new DefaultCibaRequestService(
             MockPersistedGrantService.Object,
-            MockJobDispatcher.Object,
             MockTokenResponseService.Object
         );
     }
@@ -132,13 +128,15 @@ public class DefaultCibaRequestServiceTests : BaseTests
             .Verifiable();
     }
 
+    private PersistedGrantUpdate<CibaGrant>? Decided { get; set; }
+
+    private CibaDeliveryJob? CapturedJob => Decided?.Jobs is [CibaDeliveryJob job] ? job : null;
+
     private Func<PersistedGrantUpdate<CibaGrant>?> SetupDecision(
         PersistedGrant<CibaGrant> stored,
         bool decided = true
     )
     {
-        Func<PersistedGrant<CibaGrant>, PersistedGrantUpdate<CibaGrant>?>? captured = null;
-
         MockPersistedGrantService
             .Setup(x =>
                 x.UpdatePayloadAsync<CibaGrant>(
@@ -148,18 +146,52 @@ public class DefaultCibaRequestServiceTests : BaseTests
                     It.IsAny<CancellationToken>()
                 )
             )
-            .Callback(
+            .Returns(
                 (
                     OpenIdContext _,
                     PersistedGrantId _,
                     Func<PersistedGrant<CibaGrant>, PersistedGrantUpdate<CibaGrant>?> update,
                     CancellationToken _
-                ) => captured = update
-            )
-            .ReturnsAsync(decided)
-            .Verifiable();
+                ) =>
+                {
+                    Decided = update(stored);
+                    return new ValueTask<bool>(decided);
+                }
+            );
 
-        return () => captured?.Invoke(stored);
+        MockPersistedGrantService
+            .Setup(x =>
+                x.UpdatePayloadAsync<CibaGrant>(
+                    It.IsAny<OpenIdContext>(),
+                    It.IsAny<PersistedGrantId>(),
+                    It.IsAny<
+                        Func<
+                            PersistedGrant<CibaGrant>,
+                            CancellationToken,
+                            ValueTask<PersistedGrantUpdate<CibaGrant>?>
+                        >
+                    >(),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .Returns(
+                async (
+                    OpenIdContext _,
+                    PersistedGrantId _,
+                    Func<
+                        PersistedGrant<CibaGrant>,
+                        CancellationToken,
+                        ValueTask<PersistedGrantUpdate<CibaGrant>?>
+                    > update,
+                    CancellationToken token
+                ) =>
+                {
+                    Decided = await update(stored, token);
+                    return decided;
+                }
+            );
+
+        return () => Decided;
     }
 
     private void SetupClientEndpoint(Mock<OpenIdClient> mockClient, string? endpoint)
@@ -170,25 +202,6 @@ public class DefaultCibaRequestServiceTests : BaseTests
         mockSettings
             .Setup(x => x.GetValue(OpenIdSettingKeys.ClientNotificationEndpoint))
             .Returns(endpoint ?? string.Empty)
-            .Verifiable();
-    }
-
-    private CibaDeliveryJob? CapturedJob { get; set; }
-
-    private void SetupDispatch()
-    {
-        MockJobDispatcher
-            .Setup(x =>
-                x.DispatchAsync(
-                    It.IsAny<CibaDeliveryJob>(),
-                    It.IsAny<DispatchOptions?>(),
-                    It.IsAny<CancellationToken>()
-                )
-            )
-            .Callback(
-                (CibaDeliveryJob job, DispatchOptions? _, CancellationToken _) => CapturedJob = job
-            )
-            .Returns(ValueTask.CompletedTask)
             .Verifiable();
     }
 
@@ -256,6 +269,38 @@ public class DefaultCibaRequestServiceTests : BaseTests
     }
 
     [Fact]
+    public async Task ApproveAsync_WhenAnotherRequestDecidedFirst_IssuesNoPushTokens()
+    {
+        var (mockContext, mockClient) = CreateScaffold();
+        SetupSubjectValidation(mockContext);
+        SetupLookup(
+            CreateGrant(
+                DeviceAuthorizationStatus.Pending,
+                OpenIdProtocol.BackchannelTokenDeliveryModes.Push
+            )
+        );
+
+        SetupDecision(
+            CreateGrant(
+                DeviceAuthorizationStatus.Approved,
+                OpenIdProtocol.BackchannelTokenDeliveryModes.Push
+            ),
+            decided: false
+        );
+
+        var result = await Service.ApproveAsync(
+            mockContext.Object,
+            mockClient.Object,
+            AuthReqId,
+            CreateSubject(),
+            CancellationToken.None
+        );
+
+        Assert.False(result);
+        Assert.Null(Decided);
+    }
+
+    [Fact]
     public async Task ApproveAsync_WhenTheStoredRequestIsNoLongerPending_MakesNoChange()
     {
         var (mockContext, mockClient) = CreateScaffold();
@@ -306,8 +351,6 @@ public class DefaultCibaRequestServiceTests : BaseTests
                 OpenIdProtocol.BackchannelTokenDeliveryModes.Ping
             )
         );
-
-        SetupDispatch();
 
         var result = await Service.ApproveAsync(
             mockContext.Object,
@@ -371,8 +414,6 @@ public class DefaultCibaRequestServiceTests : BaseTests
             )
             .Returns(new ValueTask<ITokenResponse>(mockTokenResponse.Object))
             .Verifiable();
-
-        SetupDispatch();
 
         var result = await Service.ApproveAsync(
             mockContext.Object,
@@ -443,8 +484,6 @@ public class DefaultCibaRequestServiceTests : BaseTests
                 OpenIdProtocol.BackchannelTokenDeliveryModes.Ping
             )
         );
-
-        SetupDispatch();
 
         var result = await Service.ApproveAsync(
             mockContext.Object,
@@ -525,8 +564,6 @@ public class DefaultCibaRequestServiceTests : BaseTests
             )
         );
 
-        SetupDispatch();
-
         var result = await Service.DenyAsync(
             mockContext.Object,
             mockClient.Object,
@@ -560,8 +597,6 @@ public class DefaultCibaRequestServiceTests : BaseTests
                 OpenIdProtocol.BackchannelTokenDeliveryModes.Push
             )
         );
-
-        SetupDispatch();
 
         var result = await Service.DenyAsync(
             mockContext.Object,

@@ -341,10 +341,14 @@ describe('App (platform ↔ team ↔ tenant boundary)', () => {
     expect(await screen.findByRole('heading', { name: 'Platform settings' })).toBeInTheDocument();
     expect(window.location.pathname).toBe('/settings');
 
-    const requestedUrls = fetchMock.mock.calls.map(([input]) =>
-      input instanceof Request ? input.url : String(input),
-    );
-    expect(requestedUrls).toContain('https://api.test/api/platform/settings');
+    // The heading renders in the commit that mounts the settings queries, and the settings request starts in an effect
+    // React runs after that commit, so the test waits for the request rather than reading the calls once.
+    await waitFor(() => {
+      const requestedUrls = fetchMock.mock.calls.map(([input]) =>
+        input instanceof Request ? input.url : String(input),
+      );
+      expect(requestedUrls).toContain('https://api.test/api/platform/settings');
+    });
   });
 
   it('switches to the platform Encryption keys surface', async () => {

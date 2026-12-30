@@ -43,15 +43,15 @@ start:
 
 `builder.Services.AddRateLimitingServices()` registers the request rate limiter, the catalogs of the registered
 descriptors and surfaces, the rate-limit gate as the `IRateLimitGate` that `WithRateLimiting(surface)` adds, the
-convention that limits every root endpoint group, the check that stops the host at start when an endpoint names a
-surface no package registers, and the host scope with its `RateLimitingOptions`, validated at start, and returns the
-`IServiceBuilder<RateLimitingLibrary>` that a package whose rate limits the limiter judges takes as the proof that the
-limiter is registered, as `AddOpenIdAuthenticationLibrary(joseBuilder, rateLimitingBuilder)` from
-`NCode.Identity.OpenId.Authentication` does. `builder.Services.AddRateLimitingServices(builder.Configuration)` registers
-the same and binds `RateLimitingOptions` strictly from the top-level `RateLimiting` section, so a key that maps to no
-option stops the host as it starts. The limiter counts through the `ICounterService` that the host's
-`AddIdentityCoordination()` registers. `builder.Services.AddIdentityServer()` from `NCode.Identity.Server` makes this
-call for you.
+convention that limits every root endpoint group, the check that stops the host at start when an endpoint or a
+`HostRateLimitSurface` names a surface no package registers, and the host scope with its `RateLimitingOptions`,
+validated at start, and returns the `IServiceBuilder<RateLimitingLibrary>` that a package whose rate limits the limiter
+judges takes as the proof that the limiter is registered, as
+`AddOpenIdAuthenticationLibrary(joseBuilder, rateLimitingBuilder)` from `NCode.Identity.OpenId.Authentication` does.
+`builder.Services.AddRateLimitingServices(builder.Configuration)` registers the same and binds `RateLimitingOptions`
+strictly from the top-level `RateLimiting` section, so a key that maps to no option stops the host as it starts. The
+limiter counts through the `ICounterService` that the host's `AddIdentityCoordination()` registers.
+`builder.Services.AddIdentityServer()` from `NCode.Identity.Server` makes this call for you.
 
 ## Related Packages
 

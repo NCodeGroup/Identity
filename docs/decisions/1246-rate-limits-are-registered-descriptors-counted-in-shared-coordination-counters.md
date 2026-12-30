@@ -102,9 +102,11 @@ bounded cost.**
    - **The host scope**, of every surface without a tenant, counts in the host's keyspace. It serves the surfaces a
      registered `HostRateLimitSurface` names: a package registers one, a singleton of its surface's name, for each
      surface it gives the host scope, and `IHostRateLimitScopeProvider.GetScope(surface)` throws an
-     `InvalidOperationException` naming any other surface. A limit is read from `RateLimiting:Limits:<descriptor name>`
-     (`RateLimitingOptions`, an integer of at least 1 that names a registered descriptor of a surface the host scope
-     serves, bound strictly and validated at start,
+     `InvalidOperationException` naming any other surface. The surface catalog, built as the host starts, throws one
+     naming a `HostRateLimitSurface` that no registered `IRateLimitSurface` matches, and a host surface takes its scope
+     as it is created, so one that no `HostRateLimitSurface` names stops the host as the catalog creates it. A limit is
+     read from `RateLimiting:Limits:<descriptor name>` (`RateLimitingOptions`, an integer of at least 1 that names a
+     registered descriptor of a surface the host scope serves, bound strictly and validated at start,
      [ADR-1137](1137-configuration-binds-strictly-and-every-option-timer-period-and-retention-is-validated-at-startup.md)),
      and otherwise is the descriptor's `DefaultLimit`. A limit set for a descriptor only the tenant scope judges, such
      as `address`, stops the host with an error that names the surfaces the descriptor counts and those the host scope

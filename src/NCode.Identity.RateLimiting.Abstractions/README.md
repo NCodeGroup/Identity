@@ -25,6 +25,10 @@ own gates calls `WithRateLimiting(surface)` before adding that gate:
 group.WithRateLimiting("reports").AddEndpointGate<RouteGroupBuilder, ReportCallerGate>();
 ```
 
+A package that gives the host scope a surface registers a `HostRateLimitSurface` of its name beside the surface's
+`IRateLimitSurface`. The host stops at start when a `HostRateLimitSurface` names no registered `IRateLimitSurface`, and
+when a surface asks `IHostRateLimitScopeProvider.GetScope(surface)` for a surface no `HostRateLimitSurface` names.
+
 ## Related Packages
 
 - `NCode.Identity.RateLimiting` is the implementation.

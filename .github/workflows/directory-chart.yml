@@ -176,6 +176,17 @@ jobs:
             echo "::error::The directory must render a limit from a values file as an integer."
             exit 1
           fi
+          # Each end of the range renders, so the schema admits every limit an int binds.
+          for name in directory_address directory_client; do
+            for value in 1 2147483647; do
+              directory=$(helm template release "$CHART" --values "$base" \
+                --set "rateLimiting.limits.$name=$value" --show-only templates/deployment.yaml)
+              if ! grep -A1 "name: \"RateLimiting__Limits__$name\"" <<< "$directory" | grep -q "value: \"$value\""; then
+                echo "::error::The directory must render rateLimiting.limits.$name=$value."
+                exit 1
+              fi
+            done
+          done
           # A remote key's id never collides with the key ring's PEM key.
           refuse --set "$key.provider=aws-kms" --set "$key.keyId=arn:aws:kms:us-west-2:111122223333:key/abcd" \
             --set "$key.algorithm=ES256" --set "$key.secretType=ecc" --set "$key.keySizeBits=256" \

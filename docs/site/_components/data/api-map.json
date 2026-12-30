@@ -207,6 +207,10 @@
       "title": "NCode.Identity.OpenId.Persistence.EntityFramework.Core"
     },
     {
+      "id": "ncode-identity-openid-persistence-entityframework-dispatch",
+      "title": "NCode.Identity.OpenId.Persistence.EntityFramework.Dispatch"
+    },
+    {
       "id": "ncode-identity-openid-protocol-abstractions",
       "title": "NCode.Identity.OpenId.Protocol.Abstractions"
     },
@@ -2205,6 +2209,18 @@
       "package": "NCode.Identity.Dispatch"
     },
     {
+      "id": "ncode-identity-dispatch-options-dispatchdrainoptions",
+      "group": "ncode-identity-dispatch",
+      "type": "DispatchDrainOptions",
+      "member": null,
+      "signatures": [
+        "public sealed class DispatchDrainOptions"
+      ],
+      "summary": "Configures how each replica drains the durable outbox of dispatched jobs: whether it drains at all, how long a claim on a job lasts, how often it polls for due jobs and how many claimed jobs it runs at once.",
+      "page": "/packages/infrastructure-ports/",
+      "package": "NCode.Identity.Dispatch"
+    },
+    {
       "id": "ncode-identity-dispatch-options-inprocessjobdispatcheroptions",
       "group": "ncode-identity-dispatch",
       "type": "InProcessJobDispatcherOptions",
@@ -2217,6 +2233,18 @@
       "package": "NCode.Identity.Dispatch"
     },
     {
+      "id": "ncode-identity-dispatch-claimeddispatchjob",
+      "group": "ncode-identity-dispatch-abstractions",
+      "type": "ClaimedDispatchJob",
+      "member": null,
+      "signatures": [
+        "public sealed record ClaimedDispatchJob"
+      ],
+      "summary": "Represents a job that an `IDispatchJobStore` claimed for a drainer.",
+      "page": "/packages/infrastructure-ports/",
+      "package": "NCode.Identity.Dispatch.Abstractions"
+    },
+    {
       "id": "ncode-identity-dispatch-dispatchcontext",
       "group": "ncode-identity-dispatch-abstractions",
       "type": "DispatchContext",
@@ -2225,6 +2253,30 @@
         "public readonly record struct DispatchContext"
       ],
       "summary": "Carries the ambient state of a single execution attempt for a dispatched job, passed to the `IDispatchJobHandler` so a handler can make a delivery idempotent and reason about retries.",
+      "page": "/packages/infrastructure-ports/",
+      "package": "NCode.Identity.Dispatch.Abstractions"
+    },
+    {
+      "id": "ncode-identity-dispatch-dispatchjobclaim",
+      "group": "ncode-identity-dispatch-abstractions",
+      "type": "DispatchJobClaim",
+      "member": null,
+      "signatures": [
+        "public sealed record DispatchJobClaim"
+      ],
+      "summary": "Represents a drainer's request to claim due jobs from an `IDispatchJobStore`.",
+      "page": "/packages/infrastructure-ports/",
+      "package": "NCode.Identity.Dispatch.Abstractions"
+    },
+    {
+      "id": "ncode-identity-dispatch-dispatchjobfailure",
+      "group": "ncode-identity-dispatch-abstractions",
+      "type": "DispatchJobFailure",
+      "member": null,
+      "signatures": [
+        "public sealed record DispatchJobFailure"
+      ],
+      "summary": "Represents why an attempt of a job failed, as an `IDispatchJobStore` records it: never an exception's message, which may carry the job's payload.",
       "page": "/packages/infrastructure-ports/",
       "package": "NCode.Identity.Dispatch.Abstractions"
     },
@@ -2333,6 +2385,30 @@
         "public interface IDispatchJobKindRegistry"
       ],
       "summary": "Provides the registered `DispatchJobKind`s, by name and by job type, so a dispatcher stores a job under its kind's name and runs a stored job by its kind.",
+      "page": "/packages/infrastructure-ports/",
+      "package": "NCode.Identity.Dispatch.Abstractions"
+    },
+    {
+      "id": "ncode-identity-dispatch-idispatchjobownercontext",
+      "group": "ncode-identity-dispatch-abstractions",
+      "type": "IDispatchJobOwnerContext",
+      "member": null,
+      "signatures": [
+        "public interface IDispatchJobOwnerContext"
+      ],
+      "summary": "Provides the owner of a dispatched job and runs a job under its owner.",
+      "page": "/packages/infrastructure-ports/",
+      "package": "NCode.Identity.Dispatch.Abstractions"
+    },
+    {
+      "id": "ncode-identity-dispatch-idispatchjobrunner",
+      "group": "ncode-identity-dispatch-abstractions",
+      "type": "IDispatchJobRunner",
+      "member": null,
+      "signatures": [
+        "public interface IDispatchJobRunner"
+      ],
+      "summary": "Provides the invocation of a job's handler under its owner.",
       "page": "/packages/infrastructure-ports/",
       "package": "NCode.Identity.Dispatch.Abstractions"
     },
@@ -15079,6 +15155,18 @@
       "summary": "Represents an entity framework data contract for a tenant's usage of one meter on one UTC calendar day. The tenant is referenced by identifier, not by a foreign key, so the ledger outlives a deleted tenant; replicas add to an entry under its concurrency token.",
       "page": "/packages/openid/",
       "package": "NCode.Identity.OpenId.Persistence.EntityFramework.Core"
+    },
+    {
+      "id": "ncode-identity-openid-persistence-entityframework-dispatch-defaultregistration",
+      "group": "ncode-identity-openid-persistence-entityframework-dispatch",
+      "type": "DefaultRegistration",
+      "member": null,
+      "signatures": [
+        "public static class DefaultRegistration"
+      ],
+      "summary": "Provides extension methods to register the Entity Framework dispatch schema slice.",
+      "page": "/packages/openid/",
+      "package": "NCode.Identity.OpenId.Persistence.EntityFramework.Dispatch"
     },
     {
       "id": "ncode-identity-openid-absoluteuri",

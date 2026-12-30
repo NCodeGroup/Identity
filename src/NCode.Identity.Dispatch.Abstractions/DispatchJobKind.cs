@@ -109,6 +109,9 @@ internal sealed class DispatchJobKind<TJob>(string name, DispatchJobKindOptions 
     : DispatchJobKind(name, typeof(TJob), options)
     where TJob : class, IDispatchJob
 {
+    /// <summary>
+    /// Gets the options with which the serializer writes a job of the kind and reads it back: the web defaults.
+    /// </summary>
     private static JsonSerializerOptions JsonOptions { get; } = new(JsonSerializerDefaults.Web);
 
     /// <inheritdoc />

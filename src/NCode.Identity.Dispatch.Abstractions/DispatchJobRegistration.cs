@@ -100,8 +100,17 @@ public static class DispatchJobRegistration
         }
     }
 
-    // Returns the kind registered under the name for the same job type, or null when neither is registered, and refuses
-    // a name or a job type that another registration holds.
+    /// <summary>
+    /// Finds the kind registered under <paramref name="kind"/> for <paramref name="jobType"/>, and refuses a name or a
+    /// job type that another registration holds.
+    /// </summary>
+    /// <param name="serviceCollection">The <see cref="IServiceCollection"/> that holds the registered kinds.</param>
+    /// <param name="kind">The stable name of the kind.</param>
+    /// <param name="jobType">The type of the jobs of the kind.</param>
+    /// <returns>The registered kind, or <see langword="null"/> when neither the name nor the job type is
+    /// registered.</returns>
+    /// <exception cref="InvalidOperationException">Thrown when another job type is registered under
+    /// <paramref name="kind"/>, or <paramref name="jobType"/> is registered under another name.</exception>
     private static DispatchJobKind? FindKind(
         IServiceCollection serviceCollection,
         string kind,
@@ -142,12 +151,20 @@ public static class DispatchJobRegistration
         return null;
     }
 
+    /// <summary>
+    /// Checks the options of the kind named <paramref name="kind"/>.
+    /// </summary>
+    /// <param name="kind">The stable name of the kind.</param>
+    /// <param name="options">The configured options of the kind.</param>
+    /// <exception cref="ArgumentException">Thrown when the timeout is not greater than zero or is longer than
+    /// <see cref="DispatchJobKindOptions.MaxTimeout"/>, when the concurrency limit is negative, or when the limit and
+    /// the concurrency key are not set together.</exception>
     private static void Validate(string kind, DispatchJobKindOptions options)
     {
-        if (options.Timeout <= TimeSpan.Zero)
+        if (options.Timeout <= TimeSpan.Zero || options.Timeout > DispatchJobKindOptions.MaxTimeout)
         {
             throw new ArgumentException(
-                $"The dispatch job kind '{kind}' has a Timeout of {options.Timeout}; it must be greater than zero."
+                $"The dispatch job kind '{kind}' has a Timeout of {options.Timeout}; it must be greater than zero and at most {DispatchJobKindOptions.MaxTimeout}."
             );
         }
 

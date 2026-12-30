@@ -143,9 +143,25 @@ public class DispatchJobRegistrationTests
         serviceCollection.AddDispatchServices();
         var kind = new string('a', DispatchJobKind.MaxNameLength + 1);
 
-        Assert.Throws<ArgumentException>(() =>
+        var exception = Assert.Throws<ArgumentException>(() =>
             serviceCollection.AddDispatchJobKind<SampleJob>(kind)
         );
+
+        Assert.Equal("kind", exception.ParamName);
+    }
+
+    [Fact]
+    public async Task AddDispatchJobKind_WhenTheNameIsAtTheLengthLimit_RegistersTheKind()
+    {
+        var serviceCollection = new ServiceCollection();
+        serviceCollection.AddDispatchServices();
+        var kind = new string('a', DispatchJobKind.MaxNameLength);
+
+        serviceCollection.AddDispatchJobKind<SampleJob>(kind);
+
+        await using var provider = serviceCollection.BuildServiceProvider();
+        var registry = provider.GetRequiredService<IDispatchJobKindRegistry>();
+        Assert.Equal(kind, registry.GetKind(typeof(SampleJob)).Name);
     }
 
     [Fact]
@@ -162,6 +178,62 @@ public class DispatchJobRegistrationTests
         );
 
         Assert.Contains("Timeout", exception.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void AddDispatchJobKind_WhenTheTimeoutIsLongerThanTheMaximum_Throws()
+    {
+        var serviceCollection = new ServiceCollection();
+        serviceCollection.AddDispatchServices();
+
+        var exception = Assert.Throws<ArgumentException>(() =>
+            serviceCollection.AddDispatchJobKind<SampleJob>(
+                "sample-delivery",
+                options =>
+                    options.Timeout =
+                        DispatchJobKindOptions.MaxTimeout + TimeSpan.FromMilliseconds(1)
+            )
+        );
+
+        Assert.Contains("Timeout", exception.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task AddDispatchJobKind_WhenTheTimeoutIsTheMaximum_AppliesIt()
+    {
+        var serviceCollection = new ServiceCollection();
+        serviceCollection.AddDispatchServices();
+
+        serviceCollection.AddDispatchJobKind<SampleJob>(
+            "sample-delivery",
+            options => options.Timeout = DispatchJobKindOptions.MaxTimeout
+        );
+
+        await using var provider = serviceCollection.BuildServiceProvider();
+        var kind = provider
+            .GetRequiredService<IDispatchJobKindRegistry>()
+            .GetKind(typeof(SampleJob));
+        Assert.Equal(DispatchJobKindOptions.MaxTimeout, kind.Options.Timeout);
+    }
+
+    [Fact]
+    public void AddDispatchJobKind_WhenAConcurrencyKeyHasNoLimit_Throws()
+    {
+        var serviceCollection = new ServiceCollection();
+        serviceCollection.AddDispatchServices();
+
+        var exception = Assert.Throws<ArgumentException>(() =>
+            serviceCollection.AddDispatchJobKind<SampleJob>(
+                "sample-delivery",
+                options => options.ConcurrencyKey = job => ((SampleJob)job).Endpoint
+            )
+        );
+
+        Assert.Contains(
+            "a MaxConcurrency of 0 with a ConcurrencyKey",
+            exception.Message,
+            StringComparison.Ordinal
+        );
     }
 
     [Fact]
@@ -208,6 +280,50 @@ public class DispatchJobRegistrationTests
     #endregion
 
     #region IDispatchJobKindRegistry Tests
+
+    [Fact]
+    public async Task GetRequiredService_WhenTwoKindsShareAName_Throws()
+    {
+        var otherCollection = new ServiceCollection();
+        otherCollection.AddDispatchJobKind<OtherJob>("sample-delivery");
+        var otherKind = (DispatchJobKind)Assert.Single(otherCollection).ImplementationInstance!;
+        var serviceCollection = new ServiceCollection();
+        serviceCollection.AddDispatchServices();
+        serviceCollection.AddDispatchJobKind<SampleJob>("sample-delivery");
+        serviceCollection.AddSingleton(otherKind);
+
+        await using var provider = serviceCollection.BuildServiceProvider();
+
+        var exception = Assert.Throws<InvalidOperationException>(() =>
+            provider.GetRequiredService<IDispatchJobKindRegistry>()
+        );
+        Assert.Equal(
+            "More than one dispatch job kind is registered under the name 'sample-delivery'.",
+            exception.Message
+        );
+    }
+
+    [Fact]
+    public async Task GetRequiredService_WhenTwoKindsShareAJobType_Throws()
+    {
+        var otherCollection = new ServiceCollection();
+        otherCollection.AddDispatchJobKind<SampleJob>("sample-retry");
+        var otherKind = (DispatchJobKind)Assert.Single(otherCollection).ImplementationInstance!;
+        var serviceCollection = new ServiceCollection();
+        serviceCollection.AddDispatchServices();
+        serviceCollection.AddDispatchJobKind<SampleJob>("sample-delivery");
+        serviceCollection.AddSingleton(otherKind);
+
+        await using var provider = serviceCollection.BuildServiceProvider();
+
+        var exception = Assert.Throws<InvalidOperationException>(() =>
+            provider.GetRequiredService<IDispatchJobKindRegistry>()
+        );
+        Assert.Equal(
+            $"More than one dispatch job kind is registered for the job type '{typeof(SampleJob)}'.",
+            exception.Message
+        );
+    }
 
     [Fact]
     public async Task GetKind_WhenTheJobTypeIsNotRegistered_Throws()

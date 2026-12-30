@@ -52,6 +52,7 @@ abstract NCode.Identity.Dispatch.DispatchJobKind.Deserialize(System.Text.Json.Js
 abstract NCode.Identity.Dispatch.DispatchJobKind.Serialize(NCode.Identity.Dispatch.IDispatchJob! job, NCode.Identity.Json.IPersistedPayloadSerializer! serializer) -> System.Text.Json.JsonElement
 static NCode.Identity.Dispatch.DispatchJobKind.IsValidName(string? name) -> bool
 static NCode.Identity.Dispatch.DispatchJobKindOptions.DefaultTimeout.get -> System.TimeSpan
+static NCode.Identity.Dispatch.DispatchJobKindOptions.MaxTimeout.get -> System.TimeSpan
 NCode.Identity.Dispatch.DispatchJobRecord
 NCode.Identity.Dispatch.DispatchJobRecord.CreatedWhen.get -> System.DateTimeOffset
 NCode.Identity.Dispatch.DispatchJobRecord.CreatedWhen.init -> void

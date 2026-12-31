@@ -249,13 +249,18 @@ public sealed class LocalAccountApiEndpointHandlerTests : IDisposable
             },
         ]);
 
+        Handler = CreateHandler(localAccountStoreCatalog);
+    }
+
+    private LocalAccountApiEndpointHandler CreateHandler(LocalAccountStoreCatalog catalog)
+    {
         var localAccountPasswords = new LocalAccountPasswords(
             MockEffectiveSettingsResolver.Object,
             MockPasswordPolicy.Object,
             new StoredTenantSettingsReader(MockEffectiveSettingsResolver.Object)
         );
 
-        Handler = new LocalAccountApiEndpointHandler(
+        return new LocalAccountApiEndpointHandler(
             MockStoreManagerFactory.Object,
             MockAuthorizationService.Object,
             MockCryptoService.Object,
@@ -264,7 +269,7 @@ public sealed class LocalAccountApiEndpointHandlerTests : IDisposable
                 MockLocalAccountValidator.Object,
                 MockCryptoService.Object,
                 localAccountPasswords,
-                localAccountStoreCatalog
+                catalog
             ),
             MockManagementAuditRecorder.Object,
             MockSessionService.Object,
@@ -272,7 +277,7 @@ public sealed class LocalAccountApiEndpointHandlerTests : IDisposable
             localAccountPasswords,
             MockPostCommitSecurityEffects.Object,
             MockAmbientTenantAccessor.Object,
-            localAccountStoreCatalog,
+            catalog,
             new ControlPlaneDefaultConnectionReader(
                 MockTenantResolver.Object,
                 new StoredTenantSettingsReader(MockEffectiveSettingsResolver.Object)
@@ -2424,11 +2429,15 @@ public sealed class LocalAccountApiEndpointHandlerTests : IDisposable
         SetupAccount(CreateAccount());
         SetupIdentity();
         SetupTenantContext();
+        SetupCredentials(CreateCredential("credential-1"), CreateCredential("credential-2"));
         MockCredentialStore
             .Setup(x =>
-                x.RemoveAsync(LocalAccountId, "credential-1", It.IsAny<CancellationToken>())
+                x.RemoveAsync(
+                    It.Is<PersistedLocalAccountCredential>(c => c.CredentialId == "credential-1"),
+                    It.IsAny<CancellationToken>()
+                )
             )
-            .ReturnsAsync(CreateCredential("credential-1"))
+            .Returns(ValueTask.CompletedTask)
             .Verifiable();
         SetupSaved();
         MockPostCommitSecurityEffects
@@ -2476,12 +2485,7 @@ public sealed class LocalAccountApiEndpointHandlerTests : IDisposable
         SetupAuthorizeUpdate(error: null);
         SetupAccount(CreateAccount());
         SetupNoIdentity();
-        MockCredentialStore
-            .Setup(x =>
-                x.RemoveAsync(LocalAccountId, "credential-1", It.IsAny<CancellationToken>())
-            )
-            .ReturnsAsync((PersistedLocalAccountCredential?)null)
-            .Verifiable();
+        SetupCredentials(CreateCredential("credential-2"));
 
         var result = await Handler.RemoveSecondFactorAsync(
             CreateHttpContext(),
@@ -2529,6 +2533,80 @@ public sealed class LocalAccountApiEndpointHandlerTests : IDisposable
         );
 
         Assert.IsType<NoContent>(result);
+    }
+
+    private LocalAccountApiEndpointHandler CreateHandlerWithoutCredentialStore()
+    {
+        var catalog = new LocalAccountStoreCatalog([
+            new LocalAccountStoreRegistration
+            {
+                Name = "default",
+                CreateStore = _ => MockLocalAccountStore.Object,
+                CreateTransferStore = _ =>
+                    MockRepository.Create<ILocalAccountTransferStore>().Object,
+            },
+        ]);
+        return CreateHandler(catalog);
+    }
+
+    [Fact]
+    public async Task ListSecondFactorsAsync_StoreWithoutCredentials_ListsNone()
+    {
+        SetupAuthorizationSucceeds();
+        SetupAccountForGet(CreateAccount());
+        var handler = CreateHandlerWithoutCredentialStore();
+
+        var result = await handler.ListSecondFactorsAsync(
+            CreateHttpContext(),
+            TenantId,
+            ConnectionId,
+            LocalAccountId,
+            CancellationToken.None
+        );
+
+        var json = Assert.IsType<
+            JsonHttpResult<CollectionResource<LocalAccountSecondFactorResource>>
+        >(result);
+        Assert.NotNull(json.Value);
+        Assert.Empty(json.Value.Items);
+    }
+
+    [Fact]
+    public async Task RemoveSecondFactorsAsync_StoreWithoutCredentials_ReturnsNoContent()
+    {
+        SetupAuthorizeUpdate(error: null);
+        SetupAccount(CreateAccount());
+        var handler = CreateHandlerWithoutCredentialStore();
+
+        var result = await handler.RemoveSecondFactorsAsync(
+            CreateHttpContext(),
+            TenantId,
+            ConnectionId,
+            LocalAccountId,
+            CancellationToken.None
+        );
+
+        Assert.IsType<NoContent>(result);
+    }
+
+    [Fact]
+    public async Task RemoveSecondFactorAsync_StoreWithoutCredentials_ReturnsNotFound()
+    {
+        SetupAuthorizeUpdate(error: null);
+        SetupAccount(CreateAccount());
+        var handler = CreateHandlerWithoutCredentialStore();
+
+        var result = await handler.RemoveSecondFactorAsync(
+            CreateHttpContext(),
+            TenantId,
+            ConnectionId,
+            LocalAccountId,
+            "credential-1",
+            CancellationToken.None
+        );
+
+        var problem = Assert.IsType<ProblemHttpResult>(result);
+        Assert.Equal(StatusCodes.Status404NotFound, problem.StatusCode);
     }
 
     #endregion

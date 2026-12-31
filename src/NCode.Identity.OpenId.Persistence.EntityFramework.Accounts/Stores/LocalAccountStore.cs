@@ -884,30 +884,32 @@ internal sealed class LocalAccountStore(
     }
 
     /// <inheritdoc />
-    async ValueTask<PersistedLocalAccountCredential?> ILocalAccountCredentialStore.RemoveAsync(
-        string localAccountId,
-        string credentialId,
+    async ValueTask ILocalAccountCredentialStore.RemoveAsync(
+        PersistedLocalAccountCredential credential,
         CancellationToken cancellationToken
     )
     {
-        var account = await GetEntityByIdOrDefaultAsync(localAccountId, cancellationToken);
-        if (account is null)
-        {
-            return null;
-        }
-
-        var entity = await GetCredentialEntityOrDefaultAsync(
-            account,
-            credentialId,
+        var account = await GetEntityByIdOrDefaultAsync(
+            credential.LocalAccountId,
             cancellationToken
         );
+        var entity = account is null
+            ? null
+            : await GetCredentialEntityOrDefaultAsync(
+                account,
+                credential.CredentialId,
+                cancellationToken
+            );
         if (entity is null)
         {
-            return null;
+            throw new StoreConcurrencyException("The credential was removed by another request.");
         }
 
+        // The save fails when another save changed the row since the caller read it.
+        DbContext.Entry(entity).Property(e => e.ConcurrencyToken).OriginalValue =
+            credential.ConcurrencyToken;
+
         Credentials.Remove(entity);
-        return MapFromCredentialEntity(entity);
     }
 
     /// <inheritdoc />

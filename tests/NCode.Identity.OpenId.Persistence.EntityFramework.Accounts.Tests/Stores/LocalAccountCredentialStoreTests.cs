@@ -337,33 +337,29 @@ public sealed class LocalAccountCredentialStoreTests : IAsyncLifetime
         var drop = listed.Single(credential => credential.Name == "drop");
         DbContext.ChangeTracker.Clear();
 
-        var removed = await Credentials.RemoveAsync(
-            AccountA,
-            drop.CredentialId,
-            CancellationToken.None
-        );
+        await Credentials.RemoveAsync(drop, CancellationToken.None);
         await SaveAndDetachAsync();
 
-        Assert.NotNull(removed);
-        Assert.Equal("drop", removed.Name);
         var after = await Credentials.GetByAccountAsync(AccountA, CancellationToken.None);
         var remaining = Assert.Single(after);
         Assert.Equal("keep", remaining.Name);
     }
 
     [Fact]
-    public async Task RemoveAsync_UnknownCredential_ReturnsNull()
+    public async Task RemoveAsync_CredentialRemovedSinceTheRead_Throws()
     {
         await AddAccountAsync(TenantA, AccountA, "alice");
         Accessor.TenantId = TenantA;
+        await AddCredentialAsync(CreateCredential(AccountA, Totp, "drop"), default);
+        var listed = await Credentials.GetByAccountAsync(AccountA, CancellationToken.None);
+        var read = Assert.Single(listed);
+        DbContext.ChangeTracker.Clear();
+        await Credentials.RemoveAsync(read, CancellationToken.None);
+        await SaveAndDetachAsync();
 
-        var removed = await Credentials.RemoveAsync(
-            AccountA,
-            "unknown-credential",
-            CancellationToken.None
+        await Assert.ThrowsAsync<StoreConcurrencyException>(async () =>
+            await Credentials.RemoveAsync(read, CancellationToken.None)
         );
-
-        Assert.Null(removed);
     }
 
     [Fact]

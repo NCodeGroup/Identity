@@ -73,18 +73,14 @@ public interface ILocalAccountCredentialStore : IStore
     );
 
     /// <summary>
-    /// Stages the removal of a credential.
+    /// Stages the removal of a credential as the caller read it, under its concurrency token, so a credential removed
+    /// since the read fails the save with a <c>StoreConcurrencyException</c>, as every store's concurrent save does.
     /// </summary>
-    /// <param name="localAccountId">The identifier of the local account that holds the credential.</param>
-    /// <param name="credentialId">The identifier of the credential.</param>
+    /// <param name="credential">The credential to remove, as it was read.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
-    /// <returns>
-    /// The <see cref="ValueTask"/> that represents the asynchronous operation, containing the credential that is staged
-    /// for removal, or <c>null</c> when the account or the credential does not exist.
-    /// </returns>
-    ValueTask<PersistedLocalAccountCredential?> RemoveAsync(
-        string localAccountId,
-        string credentialId,
+    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation.</returns>
+    ValueTask RemoveAsync(
+        PersistedLocalAccountCredential credential,
         CancellationToken cancellationToken
     );
 

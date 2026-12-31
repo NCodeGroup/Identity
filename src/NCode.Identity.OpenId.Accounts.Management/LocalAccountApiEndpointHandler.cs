@@ -1479,8 +1479,8 @@ internal class LocalAccountApiEndpointHandler(
     /// <summary>
     /// Removes one second factor of a local account and ends the sessions of its principal.
     /// </summary>
-    /// <response code="204">The second factor was removed, or the account's store holds no second factors.</response>
-    /// <response code="404">The connection, the local account or the second factor does not exist, or the connection is not a local connection.</response>
+    /// <response code="204">The second factor was removed.</response>
+    /// <response code="404">The connection, the local account or the second factor does not exist, the connection is not a local connection, or the account's store holds no second factors.</response>
     internal virtual ValueTask<IResult> RemoveSecondFactorAsync(
         HttpContext httpContext,
         [FromRoute] string tenantId,
@@ -1501,7 +1501,7 @@ internal class LocalAccountApiEndpointHandler(
     /// <summary>
     /// Removes every second factor of a local account and ends the sessions of its principal.
     /// </summary>
-    /// <response code="204">The second factors were removed, or the account's store holds no second factors.</response>
+    /// <response code="204">The second factors were removed, or the account holds none.</response>
     /// <response code="404">The connection or the local account does not exist, or the connection is not a local connection.</response>
     internal virtual ValueTask<IResult> RemoveSecondFactorsAsync(
         HttpContext httpContext,
@@ -1561,7 +1561,12 @@ internal class LocalAccountApiEndpointHandler(
         );
         if (credentialStore is null)
         {
-            return TypedResults.NoContent();
+            if (credentialId is null)
+            {
+                return TypedResults.NoContent();
+            }
+
+            return ManagementProblems.ResourceNotFound();
         }
 
         // An account with an identity has its principal's sessions ended, so the tenant's context is created before
@@ -1588,16 +1593,19 @@ internal class LocalAccountApiEndpointHandler(
         }
         else
         {
-            var target = await credentialStore.RemoveAsync(
+            var existing = await credentialStore.GetByAccountAsync(
                 localAccountId,
-                credentialId,
                 cancellationToken
+            );
+            var target = existing.FirstOrDefault(credential =>
+                string.Equals(credential.CredentialId, credentialId, StringComparison.Ordinal)
             );
             if (target is null)
             {
                 return ManagementProblems.ResourceNotFound();
             }
 
+            await credentialStore.RemoveAsync(target, cancellationToken);
             removed = [target];
         }
 

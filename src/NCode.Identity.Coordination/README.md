@@ -15,7 +15,10 @@ lifetime.
   `CoordinationConnection` section holds its parts instead, the values an operator writes to its Secret: `Host`, `Port`,
   `Username`, `Password` and, for `postgresql` alone, `Name`, the database. The host assembles the parts into a
   connection that uses TLS and verifies the server's certificate, against only the authorities in the PEM file that
-  `CaCertificatesPath` names when it is set, and a password keeps every character it holds.
+  `CaCertificatesPath` names when it is set, and a password keeps every character it holds. For `resp`, the `Sentinel`
+  section finds the server through the Sentinels that monitor it, in place of `Host` and `Port`: `Addresses`, a list of
+  their hosts and ports, `ServiceName`, the name under which they monitor the server, and their own `Username` and
+  `Password`, without which the host sends them no credentials.
 - `Coordination:Host` configures the session: `Cluster` defaults to `cluster`, `NodeId` and `Address` to the machine
   name. The `coordination` health check, tagged `ready`, reports the host not ready while it holds no session.
 

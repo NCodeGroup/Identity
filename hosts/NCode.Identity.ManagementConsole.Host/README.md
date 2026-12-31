@@ -54,8 +54,9 @@ the deployment provides:
   `in-process` by default, and the connection string of a networked one, `resp` for Valkey or `postgresql`, or its parts
   as `CoordinationConnection__*` entries, which the host assembles into a connection that uses TLS and verifies the
   server's certificate, against only the authorities in the PEM file that `CoordinationConnection__CaCertificatesPath`
-  names when it is set. A networked provider is required for more than one replica, and naming one with neither form or
-  with both stops the host at start
+  names when it is set, and which finds a Valkey server through the Sentinels that `CoordinationConnection__Sentinel__*`
+  names in place of its host and port. A networked provider is required for more than one replica, and naming one with
+  neither form or with both stops the host at start
   ([ADR-1554](../../docs/decisions/1554-the-hosts-compose-ncode-coordination-through-one-package-that-binds-the-configured-provider-and-requires-each-needs-guarantees.md)).
 
 `RateLimiting__Limits__bff_address` and `RateLimiting__Limits__bff_user` set the console's rate limits, 1,200 requests a

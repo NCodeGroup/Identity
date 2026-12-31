@@ -266,6 +266,7 @@ The records are grouped by area; within an area they are in number order.
 | [1401](./1401-userinfo-authenticates-an-access-token-returns-enricher-built-claims-and-audits-disclosures-on-opt-in.md) | UserInfo authenticates an access token, returns enricher-built claims, and audits disclosures on opt-in | Accepted |
 | [1498](./1498-protocol-endpoints-answer-the-x-fapi-interaction-id-header.md) | Protocol endpoints answer the x-fapi-interaction-id header | Accepted |
 | [1565](./1565-an-upstream-token-selects-its-connection-by-issuer-and-counts-only-for-opted-in-uses.md) | An upstream token selects its connection by issuer and counts only for opted-in uses | Accepted |
+| [1576](./1576-a-saml-assertion-is-a-presented-token-that-the-saml-bearer-grant-spends-once.md) | A SAML assertion is a presented token that the SAML bearer grant spends once | Accepted |
 
 ### Client authentication and outbound calls
 

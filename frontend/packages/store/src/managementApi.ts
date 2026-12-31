@@ -1046,13 +1046,19 @@ export const managementApi = createApi({
         { type: 'LocalAccount', id: tenantTag(tenantId, localAccountId) },
       ],
     }),
-    listLocalAccountSecondFactors: build.query<CollectionResource<LocalAccountSecondFactor>, LocalAccountArgs>({
+    listLocalAccountSecondFactors: build.query<
+      CollectionResource<LocalAccountSecondFactor>,
+      LocalAccountArgs
+    >({
       query: (args) => inCell(args.cell, localAccountRoute(args, '/second-factors')),
       providesTags: (_result, _error, { tenantId, localAccountId }) => [
         { type: 'LocalAccount', id: tenantTag(tenantId, localAccountId) },
       ],
     }),
-    removeLocalAccountSecondFactor: build.mutation<void, LocalAccountArgs & { credentialId: string }>({
+    removeLocalAccountSecondFactor: build.mutation<
+      void,
+      LocalAccountArgs & { credentialId: string }
+    >({
       query: (args) =>
         inCell(args.cell, {
           url: localAccountRoute(args, `/second-factors/${encodeURIComponent(args.credentialId)}`),

@@ -15,6 +15,9 @@ import {
   apiErrorMessage,
   useGetLocalAccountClaimsQuery,
   useGetLocalAccountMetadataQuery,
+  useListLocalAccountSecondFactorsQuery,
+  useRemoveLocalAccountSecondFactorMutation,
+  useRemoveLocalAccountSecondFactorsMutation,
   useSetLocalAccountClaimsMutation,
   useSetLocalAccountMetadataMutation,
   type ApiError,
@@ -23,6 +26,7 @@ import {
   DataStateBoundary,
   LocalAccountClaimsEditor,
   LocalAccountMetadataEditor,
+  LocalAccountSecondFactorList,
 } from '@ncodegroup/identity-ui';
 
 export type LocalAccountDetailPageProps = {
@@ -31,17 +35,18 @@ export type LocalAccountDetailPageProps = {
   readonly onBack: () => void;
 };
 
-type LocalAccountSurface = 'claims' | 'metadata';
+type LocalAccountSurface = 'claims' | 'metadata' | 'secondFactors';
 
 /**
  * Container: drills into a single local account to edit its profile claims and, when it has an owning principal, its
- * metadata. The parent supplies the account and owns the drill-in selection. Both surfaces save with the concurrency
+ * metadata, and lists and removes its second factors. The parent supplies the account and owns the drill-in selection. Both surfaces save with the concurrency
  * token of the document they loaded, so a concurrent change surfaces as a failed save. Owns only tab and error state.
  */
 export function LocalAccountDetailPage({ account, cell, onBack }: LocalAccountDetailPageProps) {
   const [surface, setSurface] = useState<LocalAccountSurface>('claims');
   const [claimsError, setClaimsError] = useState<string | undefined>();
   const [metadataError, setMetadataError] = useState<string | undefined>();
+  const [secondFactorError, setSecondFactorError] = useState<string | undefined>();
   const hasPrincipal = account.principalId !== null;
   const address = {
     tenantId: account.tenantId,
@@ -60,6 +65,15 @@ export function LocalAccountDetailPage({ account, cell, onBack }: LocalAccountDe
     isLoading: metadataLoading,
     error: metadataLoadError,
   } = useGetLocalAccountMetadataQuery(address, { skip: !hasPrincipal });
+  const {
+    data: secondFactors,
+    isLoading: secondFactorsLoading,
+    error: secondFactorsLoadError,
+  } = useListLocalAccountSecondFactorsQuery(address, { skip: surface !== 'secondFactors' });
+  const [removeSecondFactor, { isLoading: isRemovingOne }] =
+    useRemoveLocalAccountSecondFactorMutation();
+  const [removeAllSecondFactors, { isLoading: isRemovingAll }] =
+    useRemoveLocalAccountSecondFactorsMutation();
   const [setLocalAccountClaims, { isLoading: isSavingClaims }] = useSetLocalAccountClaimsMutation();
   const [setLocalAccountMetadata, { isLoading: isSavingMetadata }] =
     useSetLocalAccountMetadataMutation();
@@ -94,7 +108,17 @@ export function LocalAccountDetailPage({ account, cell, onBack }: LocalAccountDe
     }
   };
 
-  const activeSurface: LocalAccountSurface = hasPrincipal ? surface : 'claims';
+  const removeFactors = async (remove: () => Promise<unknown>) => {
+    setSecondFactorError(undefined);
+    try {
+      await remove();
+    } catch (failure) {
+      setSecondFactorError(apiErrorMessage(failure as ApiError));
+    }
+  };
+
+  const activeSurface: LocalAccountSurface =
+    surface === 'metadata' && !hasPrincipal ? 'claims' : surface;
 
   return (
     <>
@@ -133,6 +157,11 @@ export function LocalAccountDetailPage({ account, cell, onBack }: LocalAccountDe
         {hasPrincipal ? (
           <Tab value="metadata" label="Metadata" data-testid="local-account-tab-metadata" />
         ) : null}
+        <Tab
+          value="secondFactors"
+          label="Second factors"
+          data-testid="local-account-tab-second-factors"
+        />
       </Tabs>
       {activeSurface === 'claims' ? (
         <DataStateBoundary
@@ -145,6 +174,25 @@ export function LocalAccountDetailPage({ account, cell, onBack }: LocalAccountDe
               isSaving={isSavingClaims}
               error={claimsError}
               onSave={(next) => void saveClaims(claims, next)}
+            />
+          ) : null}
+        </DataStateBoundary>
+      ) : activeSurface === 'secondFactors' ? (
+        <DataStateBoundary
+          isLoading={secondFactorsLoading}
+          error={
+            secondFactorsLoadError ? apiErrorMessage(secondFactorsLoadError as ApiError) : undefined
+          }
+        >
+          {secondFactors ? (
+            <LocalAccountSecondFactorList
+              factors={secondFactors.items}
+              isRemoving={isRemovingOne || isRemovingAll}
+              error={secondFactorError}
+              onRemove={(credentialId) =>
+                void removeFactors(() => removeSecondFactor({ ...address, credentialId }).unwrap())
+              }
+              onRemoveAll={() => void removeFactors(() => removeAllSecondFactors(address).unwrap())}
             />
           ) : null}
         </DataStateBoundary>

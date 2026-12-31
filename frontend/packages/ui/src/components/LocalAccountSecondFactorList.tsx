@@ -22,7 +22,8 @@ export type LocalAccountSecondFactorListProps = {
 };
 
 /** What a confirmed action does: remove one factor, or every factor of the account. */
-type PendingAction = { readonly kind: 'one'; readonly credentialId: string } | { readonly kind: 'all' };
+type PendingAction =
+  { readonly kind: 'one'; readonly credentialId: string } | { readonly kind: 'all' };
 
 /** Formats an ISO-8601 instant for display, falling back to the raw value if it is unparseable. */
 function formatInstant(value: string): string {

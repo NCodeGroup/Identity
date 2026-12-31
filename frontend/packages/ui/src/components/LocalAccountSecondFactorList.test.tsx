@@ -54,6 +54,21 @@ describe('LocalAccountSecondFactorList', () => {
     expect(onRemove).toHaveBeenCalledWith('c2');
   });
 
+  it('does not remove a factor when the confirmation is cancelled', () => {
+    const onRemove = vi.fn();
+    render(
+      <LocalAccountSecondFactorList
+        factors={factors}
+        isRemoving={false}
+        onRemove={onRemove}
+        onRemoveAll={vi.fn()}
+      />,
+    );
+    fireEvent.click(screen.getByTestId('second-factor-remove-c2'));
+    fireEvent.click(screen.getByTestId('confirm-cancel'));
+    expect(onRemove).not.toHaveBeenCalled();
+  });
+
   it('resets all factors after confirmation', () => {
     const onRemoveAll = vi.fn();
     render(

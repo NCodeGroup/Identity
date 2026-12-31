@@ -132,7 +132,8 @@ Its twin, identity-directory.coordinationShared in the directory chart, changes 
 The coordination environment entries of a host container: the provider Coordination:Provider names and, for a
 networked provider, ConnectionStrings:coordination from the Secret the scope names, or each part of an operator's Secret
 as a CoordinationConnection entry from the key its *Key value names, with the path of the authorities that
-coordinationVolumes mounts from parts.caCertificates (ADR-1510). Takes the scope.
+coordinationVolumes mounts from parts.caCertificates. Sentinels that parts.sentinel names take the place of the host and
+the port, which they name (ADR-1510). Takes the scope.
 Its twin, identity-directory.coordinationEnv in the directory chart, changes with it.
 */}}
 {{- define "identity-host.coordinationEnv" -}}
@@ -146,9 +147,28 @@ Its twin, identity-directory.coordinationEnv in the directory chart, changes wit
       key: {{ .connectionStringKey | quote }}
 {{- else if .parts.existingSecret }}
 {{- $parts := .parts }}
-{{- range $part := list (list "Host" "hostKey") (list "Port" "portKey") (list "Name" "databaseKey") (list "Username" "usernameKey") (list "Password" "passwordKey") }}
+{{- $sentinel := $parts.sentinel }}
+{{- $address := ternary (list (list "Host" "hostKey") (list "Port" "portKey")) list (empty $sentinel.addresses) }}
+{{- range $part := concat $address (list (list "Name" "databaseKey") (list "Username" "usernameKey") (list "Password" "passwordKey")) }}
 {{- with index $parts (last $part) }}
 - name: CoordinationConnection__{{ first $part }}
+  valueFrom:
+    secretKeyRef:
+      name: {{ $parts.existingSecret }}
+      key: {{ . | quote }}
+{{- end }}
+{{- end }}
+{{- range $index, $sentinelAddress := $sentinel.addresses }}
+- name: CoordinationConnection__Sentinel__Addresses__{{ $index }}
+  value: {{ $sentinelAddress | quote }}
+{{- end }}
+{{- with $sentinel.serviceName }}
+- name: CoordinationConnection__Sentinel__ServiceName
+  value: {{ . | quote }}
+{{- end }}
+{{- range $part := list (list "Username" "usernameKey") (list "Password" "passwordKey") }}
+{{- with index $sentinel (last $part) }}
+- name: CoordinationConnection__Sentinel__{{ first $part }}
   valueFrom:
     secretKeyRef:
       name: {{ $parts.existingSecret }}
@@ -205,8 +225,9 @@ Its twin, identity-directory.coordinationVolumes in the directory chart, changes
 {{/*
 Refuses a coordination scope whose provider and Secrets disagree: a networked provider without the Secret that holds its
 connection string or its parts, or with both; a Secret for the in-process provider, which connects to nothing; parts
-the provider can't connect with; or authorities of the server's certificate without parts, or in both a Secret and a
-ConfigMap. Takes a dict with the scope's values path as path and the scope as scope. Rendered for its side effect only.
+the provider can't connect with; authorities of the server's certificate without parts, or in both a Secret and a
+ConfigMap; or Sentinels that are incomplete, that have no parts, or that the provider can't connect through. Takes a
+dict with the scope's values path as path and the scope as scope. Rendered for its side effect only.
 Its twin, identity-directory.coordinationValidate in the directory chart, changes with it.
 */}}
 {{- define "identity-host.coordinationValidate" -}}
@@ -229,8 +250,23 @@ Its twin, identity-directory.coordinationValidate in the directory chart, change
 {{- if and (or $ca.existingSecret $ca.existingConfigMap) (not $parts.existingSecret) }}
 {{- fail (printf "%s.parts.caCertificates is set, but %s.parts.existingSecret is empty: the authorities verify the server the parts connect to, so set the parts or clear %s.parts.caCertificates." .path .path .path) }}
 {{- end }}
+{{- $sentinel := $parts.sentinel }}
+{{- if or $sentinel.addresses $sentinel.serviceName $sentinel.usernameKey $sentinel.passwordKey }}
+{{- if not $parts.existingSecret }}
+{{- fail (printf "%s.parts.sentinel is set, but %s.parts.existingSecret is empty: the Sentinels name the server the parts connect to, so set the parts or clear %s.parts.sentinel." .path .path .path) }}
+{{- end }}
+{{- if ne $scope.provider "resp" }}
+{{- fail (printf "%s.parts.sentinel is set, but the %s provider connects through no Sentinels: set %s.provider to resp or clear %s.parts.sentinel." .path $scope.provider .path .path) }}
+{{- end }}
+{{- if or (not $sentinel.addresses) (not $sentinel.serviceName) }}
+{{- fail (printf "%s.parts.sentinel must name the Sentinels in addresses and the service they monitor in serviceName." .path) }}
+{{- end }}
+{{- if $parts.portKey }}
+{{- fail (printf "%s.parts.portKey is set, but the Sentinels that %s.parts.sentinel names give the server's port: clear one of them." .path .path) }}
+{{- end }}
+{{- end }}
 {{- if $parts.existingSecret }}
-{{- if not $parts.hostKey }}
+{{- if not (or $parts.hostKey $sentinel.addresses) }}
 {{- fail (printf "%s.parts.hostKey must name the key that holds the host in the Secret." .path) }}
 {{- end }}
 {{- if eq $scope.provider "postgresql" }}

@@ -230,8 +230,9 @@ coordination:
   connectionStringKey: connection-string
   # The parts of a Valkey or PostgreSQL operator's Secret (CoordinationConnection), each under the key its *Key value
   # names; an empty key passes no part. The host assembles them into a connection that uses TLS and verifies the
-  # server's certificate. hostKey is required; postgresql also requires databaseKey, usernameKey and passwordKey, such
-  # as dbname, user and password for a CloudNativePG cluster's <cluster>-app Secret; resp takes no databaseKey.
+  # server's certificate. hostKey is required unless sentinel names the server; postgresql also requires databaseKey,
+  # usernameKey and passwordKey, such as dbname, user and password for a CloudNativePG cluster's <cluster>-app Secret;
+  # resp takes no databaseKey.
   parts:
     existingSecret: ""
     hostKey: host
@@ -239,6 +240,16 @@ coordination:
     databaseKey: ""
     usernameKey: ""
     passwordKey: password
+    # The Sentinels that name the primary of a Valkey service (CoordinationConnection:Sentinel), for resp alone:
+    # addresses lists the host of each, with its port unless it is 26379, and serviceName is the name under which they
+    # monitor the primary, both required together. The Sentinels take the place of hostKey, which the pods then don't
+    # read, and of portKey, which is then refused. usernameKey and passwordKey name the keys of the Sentinels' own
+    # credentials in parts.existingSecret; without them the pods send the Sentinels none, never the server's.
+    sentinel:
+      addresses: []
+      serviceName: ""
+      usernameKey: ""
+      passwordKey: ""
     # The authorities that sign the server's certificate when the pods don't trust them already, such as the ca.crt of
     # a CloudNativePG cluster's <cluster>-ca Secret: existingSecret or existingConfigMap, never both, holds a PEM bundle
     # under key. The pods mount it and verify the server against those authorities alone
@@ -769,6 +780,11 @@ managementConsole:
       databaseKey: ""
       usernameKey: ""
       passwordKey: password
+      sentinel:
+        addresses: []
+        serviceName: ""
+        usernameKey: ""
+        passwordKey: ""
       caCertificates:
         existingSecret: ""
         existingConfigMap: ""

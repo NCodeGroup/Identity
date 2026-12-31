@@ -152,8 +152,10 @@ waiting, and a remote key awaits the service.
 - **A header's `kid` narrows the keys.** When the JWE header names a `kid` that an eligible decryption key has, the JWT
   validator tries only the keys with that id, so a well-addressed token costs at most one service call per key, and a
   token whose `kid` names a held key that does not decrypt it is refused.
-- **COSE never uses a remote key.** COSE and CWT decryption is synchronous, and the synchronous `TryUnwrapKey` of these
-  algorithms refuses a remote key.
+- **COSE and CWT decrypt through the same seam.** `ICoseSerializer.DecryptAsync` unwraps a `COSE_Encrypt` recipient's
+  content key through the algorithm's `UnwrapKeyAsync`, so a recipient key the service holds unwraps it there, and
+  `ICwtValidator.ValidateAsync` validates an encrypted CWT addressed to such a key. The synchronous `Decrypt`, and the
+  `Verify` of a `COSE_Mac` recipient, unwrap with local keys only.
 
 > [!TIP]
 > [ADR-1471](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1471-a-tenants-signing-and-encryption-keys-can-be-held-in-a-key-management-service.md),
@@ -475,8 +477,6 @@ the ECDH shared secret of one message passes through the replica, never the key.
   under a fresh key name once its key is full or deleted. An identity without the `list` and `delete` key permissions
   leaves each destroyed version in the vault, disabled.
 - **Azure Key Vault and Google Cloud KMS hold no `ECDH-ES` key.** A tenant in either holds `RSA-OAEP*` encryption keys.
-- **COSE decryption never uses a remote key.** COSE and CWT decryption is synchronous, so a COSE message encrypted to a
-  remote key does not decrypt.
 - **The platform's, clients' and resource servers' keys stay local.** A tenant's keys, and a protocol client's or a
   BFF's key ring keys, can be held in a service.
 

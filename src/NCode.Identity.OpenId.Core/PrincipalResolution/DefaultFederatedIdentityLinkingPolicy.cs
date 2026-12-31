@@ -13,15 +13,41 @@ namespace NCode.Identity.OpenId.PrincipalResolution;
 
 /// <summary>
 /// Provides the default implementation of <see cref="IFederatedIdentityLinkingPolicy"/>: a new identity whose verified
-/// join key (an email address) matches an existing identity is attached to that identity's principal; otherwise a new
-/// principal is provisioned. The kind of a join key is the name of the claim it is read from, so connections that join
-/// on different claims never match each other's keys. Two already-established principals are never merged
+/// join key (an email address) matches identities of exactly one principal is attached to that principal; otherwise a
+/// new principal is provisioned. The kind of a join key is the name of the claim it is read from, so connections that
+/// join on different claims never match each other's keys. Two already-established principals are never merged
 /// automatically. The join/verified claim names and linking knobs are settings of the connection the identity signs in
 /// through.
 /// </summary>
 // See ADR-1035.
 internal class DefaultFederatedIdentityLinkingPolicy : IFederatedIdentityLinkingPolicy
 {
+    /// <summary>
+    /// Gets the one principal that owns every matched identity.
+    /// </summary>
+    /// <param name="matches">The identities that assert the join key.</param>
+    /// <returns>The identifier of the principal, or <see langword="null"/> when no identity matched or the matches
+    /// belong to several principals, none of which the key singles out.</returns>
+    private static string? GetSinglePrincipalIdOrDefault(
+        IReadOnlyList<PersistedFederatedIdentity> matches
+    )
+    {
+        string? principalId = null;
+        foreach (var match in matches)
+        {
+            if (principalId is null)
+            {
+                principalId = match.PrincipalId;
+            }
+            else if (!string.Equals(principalId, match.PrincipalId, StringComparison.Ordinal))
+            {
+                return null;
+            }
+        }
+
+        return principalId;
+    }
+
     /// <inheritdoc />
     public async ValueTask<FederatedIdentityLinkDecision> ResolveLinkAsync(
         OpenIdContext openIdContext,
@@ -64,7 +90,7 @@ internal class DefaultFederatedIdentityLinkingPolicy : IFederatedIdentityLinking
 
         return new FederatedIdentityLinkDecision
         {
-            LinkedPrincipalId = matches.Count > 0 ? matches[0].PrincipalId : null,
+            LinkedPrincipalId = GetSinglePrincipalIdOrDefault(matches),
             JoinKey = joinKey,
         };
     }

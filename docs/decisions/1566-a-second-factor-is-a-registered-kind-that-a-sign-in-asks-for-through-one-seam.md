@@ -1,4 +1,4 @@
-# 1562. A second factor is a registered kind that a sign-in asks for through one seam
+# 1566. A second factor is a registered kind that a sign-in asks for through one seam
 
 - **Status:** Accepted
 - **Date:** 2026-12-31

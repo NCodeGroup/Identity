@@ -7,7 +7,7 @@
 ## Context
 
 `totp` and `recovery_code` are two of the second-factor kinds of
-[ADR-1562](1562-a-second-factor-is-a-registered-kind-that-a-sign-in-asks-for-through-one-seam.md). The end user types
+[ADR-1566](1566-a-second-factor-is-a-registered-kind-that-a-sign-in-asks-for-through-one-seam.md). The end user types
 both, so both can be watched and replayed, a short one can be guessed, and the server holds what verifies them. Forces:
 
 - **Authenticator apps fix the parameters.** An app reads the secret from an `otpauth://` URI, and Google
@@ -38,11 +38,11 @@ A code of either kind is accepted once, and 100 consecutive failures suspend the
    setting. Each authenticator's data records its algorithm, digits and period, so a credential enrolled with other
    parameters would verify beside the rest. The server's `TimeProvider` gives the time.
 2. **The secret is 160 random bits** from the platform's cryptographic generator. It is stored as an envelope under the
-   tenant's master key (ADR-1562 decision 5) and read only to judge a code.
+   tenant's master key (ADR-1566 decision 5) and read only to judge a code.
 3. **Three time steps are accepted:** the current one, the one before and the one after, so a code is good for at most
    90 seconds. No clock offset is learned or stored.
 4. **A time step is accepted once.** The credential keeps the last step it accepted, and only a later one is accepted.
-   The new step is saved by the one conditional write of ADR-1562 decision 5, so of two requests with one code exactly
+   The new step is saved by the one conditional write of ADR-1566 decision 5, so of two requests with one code exactly
    one signs in.
 5. **An enrollment is confirmed with a current code.** `BeginAsync` creates the secret in the pending enrollment, and
    `ConfirmAsync` stores the credential once a code made from the secret is right. A wrong code leaves the enrollment
@@ -75,18 +75,18 @@ A code of either kind is accepted once, and 100 consecutive failures suspend the
 10. **A code signs in once.** The conditional write that spends it removes its hash, and the security page says how many
     are left.
 11. **The end user asks for the set.** The security page generates it for an account that holds an authenticator, after
-    the proof of ADR-1562 decision 10, and shows it once, in the response that creates it. A new set replaces the one
+    the proof of ADR-1566 decision 10, and shows it once, in the response that creates it. A new set replaces the one
     before it in one write. No set is made unasked, at an enrollment or during a sign-in: codes that nobody saved
     recover nothing. The security page points out that an account with an authenticator has none.
 12. **Codes stand in for an authenticator and never replace one.** They complete a second factor and the proof before a
     change of factors, so an end user who lost a device signs in with one, removes the lost authenticator and enrolls
-    another. They go with the last authenticator (ADR-1562 decision 14).
+    another. They go with the last authenticator (ADR-1566 decision 14).
 13. **An administrator's removal and the break-glass commands are the other way back**, for an end user who lost the
     device and the codes.
 
 ### Limits
 
-14. **100 consecutive failures suspend a credential.** Beside the per-account limit of ADR-1562 decision 9, each
+14. **100 consecutive failures suspend a credential.** Beside the per-account limit of ADR-1566 decision 9, each
     credential that a wrong code was judged against counts one more consecutive failure in its row, and an accepted code
     sets that credential's count to zero. At 100 the credential is suspended: it judges no code, the listings show it as
     suspended, and it stays so until the end user, with another factor, or an administrator removes it, or a new set
@@ -135,7 +135,7 @@ A code of either kind is accepted once, and 100 consecutive failures suspend the
 
 ## References
 
-- [ADR-1562](1562-a-second-factor-is-a-registered-kind-that-a-sign-in-asks-for-through-one-seam.md): A second factor is
+- [ADR-1566](1566-a-second-factor-is-a-registered-kind-that-a-sign-in-asks-for-through-one-seam.md): A second factor is
   a registered kind that a sign-in asks for through one seam
 - [RFC 6238](https://www.rfc-editor.org/rfc/rfc6238) §4.1 and §5.2, and
   [RFC 4226](https://www.rfc-editor.org/rfc/rfc4226) §4, read 2026-12-31

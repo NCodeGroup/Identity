@@ -354,9 +354,9 @@ The records are grouped by area; within an area they are in number order.
 | [1534](./1534-a-tenants-audit-records-stream-to-its-endpoints-read-forward-from-the-audit-store-and-signed-as-standard-webhooks.md) | A tenant's audit records stream to its endpoints, read forward from the audit store and signed as Standard Webhooks | Accepted |
 | [1535](./1535-a-tenant-signs-users-in-through-named-connections-and-a-local-account-belongs-to-one.md) | A tenant signs users in through named connections, and a local account belongs to one | Accepted |
 | [1536](./1536-a-platforms-global-plane-is-a-standalone-directory-and-a-dedicated-control-plane-cell-and-every-other-cell-runs-and-is-managed-on-its-own.md) | A platform's global plane is a standalone directory and a dedicated control-plane cell, and every other cell runs and is managed on its own | Accepted |
-| [1562](./1562-a-second-factor-is-a-registered-kind-that-a-sign-in-asks-for-through-one-seam.md) | A second factor is a registered kind that a sign-in asks for through one seam | Accepted |
 | [1563](./1563-a-totp-code-and-a-recovery-code-are-each-accepted-once-and-limited-per-account.md) | A TOTP code and a recovery code are each accepted once and limited per account | Accepted |
 | [1564](./1564-a-passkey-is-a-second-factor-scoped-to-its-tenants-issuer-host.md) | A passkey is a second factor scoped to its tenant's issuer host | Accepted |
+| [1566](./1566-a-second-factor-is-a-registered-kind-that-a-sign-in-asks-for-through-one-seam.md) | A second factor is a registered kind that a sign-in asks for through one seam | Accepted |
 
 ### Frontend, BFF and browser security
 

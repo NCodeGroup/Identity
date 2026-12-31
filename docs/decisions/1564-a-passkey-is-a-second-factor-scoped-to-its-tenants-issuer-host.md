@@ -7,7 +7,7 @@
 ## Context
 
 `passkey` is a second-factor kind of
-[ADR-1562](1562-a-second-factor-is-a-registered-kind-that-a-sign-in-asks-for-through-one-seam.md): a WebAuthn credential
+[ADR-1566](1566-a-second-factor-is-a-registered-kind-that-a-sign-in-asks-for-through-one-seam.md): a WebAuthn credential
 whose private key the end user's authenticator holds. It is the one kind that a phishing page can't relay, because the
 browser binds the signature to the site's address. [Web Authentication Level 3](https://www.w3.org/TR/webauthn-3/), a
 W3C Recommendation, defines the ceremonies and what the relying party verifies. Forces:
@@ -60,7 +60,7 @@ cryptography, attestation isn't asked for, and a signature counter that doesn't 
    - Tenants that share a host, as under the path strategy, share an RP ID and an origin. The server keeps them apart:
      it looks a credential up only among those of the account that is signing in, in its own tenant.
    - Each credential records its RP ID. One whose RP ID isn't the tenant's, because the issuer moved to another host,
-     can't be used, doesn't count as held (ADR-1562 decision 7), and is listed as registered for another address.
+     can't be used, doesn't count as held (ADR-1566 decision 7), and is listed as registered for another address.
    - The kind is unavailable while the issuer's host is an IP address, which is no valid RP ID.
 4. **Attestation is `none`.** A statement that arrives anyway is neither verified nor stored, and the credential counts
    as one without attestation. NIST SP 800-63B-4 §4.1.3 says that missing attestation should not block authenticators
@@ -90,7 +90,7 @@ cryptography, attestation isn't asked for, and a signature counter that doesn't 
 10. **A registration is stored once WebAuthn §7.1's checks pass:** the type `webauthn.create`, the challenge, the
     origin, the RP ID hash, user presence, the backup flags' consistency, a registered algorithm with a key that fits
     it, and a credential identifier of at most 1023 bytes that no account in the connection's store has in the tenant
-    (ADR-1562 decision 5). An account holds at most ten passkeys.
+    (ADR-1566 decision 5). An account holds at most ten passkeys.
 11. **A sign-in is accepted once WebAuthn §7.2's checks pass:** the credential is one of the account's, a returned user
     handle is the account's, the type is `webauthn.get`, the challenge, the origin and the RP ID hash match, the user
     was present, the backup flags are consistent, the backup-eligible flag equals the stored one, the signature verifies
@@ -115,7 +115,7 @@ cryptography, attestation isn't asked for, and a signature counter that doesn't 
     | Backup state                         | Registration and every use | Shown to the end user: synced or on one device                 |
     | AAGUID                               | Registration               | Item 4                                                         |
 
-    The name, the instants and the identifier the server mints are the credential's own (ADR-1562 decision 5).
+    The name, the instants and the identifier the server mints are the credential's own (ADR-1566 decision 5).
 14. **A passkey needs script.** The no-JavaScript forms of the security page, the challenge page and the enrollment page
     of a sign-in say so and offer the other kinds. After a removal the bundle tells the browser which credentials remain
     (`PublicKeyCredential.signalAllAcceptedCredentials`), where the browser has that method, so a password manager stops
@@ -162,7 +162,7 @@ cryptography, attestation isn't asked for, and a signature counter that doesn't 
 
 ## References
 
-- [ADR-1562](1562-a-second-factor-is-a-registered-kind-that-a-sign-in-asks-for-through-one-seam.md): A second factor is
+- [ADR-1566](1566-a-second-factor-is-a-registered-kind-that-a-sign-in-asks-for-through-one-seam.md): A second factor is
   a registered kind that a sign-in asks for through one seam
 - [Web Authentication Level 3](https://www.w3.org/TR/webauthn-3/) §5.4, §5.9, §5.11, §6.1, §7.1, §7.2, §13.4, §15.1 and
   §16, read 2026-12-31

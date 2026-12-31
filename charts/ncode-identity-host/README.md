@@ -280,8 +280,9 @@ Rendering fails, before anything is applied, when:
   neither `existingSecret` nor `parts.existingSecret`, or sets both, or is `in-process` and sets either, because
   `in-process` connects to nothing; its parts leave out a key the provider needs or name one it doesn't take; its
   `parts.caCertificates` names both a Secret and a ConfigMap or is set without the parts; or its `parts.sentinel` leaves
-  out `addresses` or `serviceName`, holds an address that is not a host with an optional port, or is set without the
-  parts, for `postgresql` or beside `parts.portKey`;
+  out `addresses` or `serviceName`, holds an address that the chart's schema refuses, such as one with a scheme, a port
+  outside 1 to 65535 or a shortened IPv4 address (the host checks each address in full as it starts), or is set without
+  the parts, for `postgresql` or beside `parts.portKey`;
 - `setup.token.existingSecret` is set and `setup.token.key` is empty, or `setup.job.enabled` is `true` and
   `setup.job.existingSecret`, `setup.job.userNameKey` or `setup.job.passwordKey` is empty;
 - the `StaticSingle` strategy has no `https` issuer;

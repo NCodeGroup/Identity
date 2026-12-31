@@ -223,8 +223,9 @@ Rendering fails, before anything is applied, when:
   and neither `coordination.existingSecret` nor `coordination.parts.existingSecret` is set, or both are, or it is
   `in-process` and either is set, or the parts leave out a key the provider needs or name one it doesn't take, or
   `coordination.parts.caCertificates` names both a Secret and a ConfigMap or is set without the parts, or
-  `coordination.parts.sentinel` leaves out `addresses` or `serviceName`, holds an address that is not a host with an
-  optional port, or is set without the parts, for `postgresql` or beside `coordination.parts.portKey`;
+  `coordination.parts.sentinel` leaves out `addresses` or `serviceName`, holds an address that the chart's schema
+  refuses, such as one with a scheme, a port outside 1 to 65535 or a shortened IPv4 address (the host checks each
+  address in full as it starts), or is set without the parts, for `postgresql` or beside `coordination.parts.portKey`;
 - neither `database.existingSecret` nor `database.parts.existingSecret` is set, or neither
   `migrations.database.existingSecret` nor `migrations.database.parts.existingSecret` is set, or a connection sets both
   forms, or leaves a required key empty;

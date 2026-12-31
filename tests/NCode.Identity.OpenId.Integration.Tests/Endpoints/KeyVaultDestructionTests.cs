@@ -138,7 +138,8 @@ public class KeyVaultDestructionTests : IAsyncLifetime
     #endregion
 
     // Creates a signing key of the tenant in the vault through the management API and returns its secret's identifier.
-    // The tenant's successive keys for one algorithm share one group, so they are versions of one key of the vault.
+    // The tenant's successive keys for one algorithm share one group, so they are versions of one key of the vault
+    // until that key holds the most versions it may or is deleted.
     private async ValueTask<string> CreateSecretAsync(
         HttpClient client,
         CancellationToken cancellationToken

@@ -5281,6 +5281,18 @@
       "package": "NCode.Identity.OpenId.Accounts.Abstractions"
     },
     {
+      "id": "ncode-identity-openid-accounts-datacontracts-localaccountcredentiallimits",
+      "group": "ncode-identity-openid-accounts-abstractions",
+      "type": "LocalAccountCredentialLimits",
+      "member": null,
+      "signatures": [
+        "public static class LocalAccountCredentialLimits"
+      ],
+      "summary": "Contains the limits of a local account's second-factor credentials.",
+      "page": "/packages/accounts/",
+      "package": "NCode.Identity.OpenId.Accounts.Abstractions"
+    },
+    {
       "id": "ncode-identity-openid-accounts-datacontracts-localaccountnameprojection",
       "group": "ncode-identity-openid-accounts-abstractions",
       "type": "LocalAccountNameProjection",
@@ -5793,6 +5805,18 @@
         "public sealed class AuditRecordOptions"
       ],
       "summary": "Contains the options for keeping audit records in the audit store, where an operator queries them after the logs that also carry them have rotated.",
+      "page": "/packages/openid/",
+      "package": "NCode.Identity.OpenId.Authentication"
+    },
+    {
+      "id": "ncode-identity-openid-authentication-claimshaping-claimshapingapifactory",
+      "group": "ncode-identity-openid-authentication",
+      "type": "ClaimShapingApiFactory",
+      "member": null,
+      "signatures": [
+        "public static class ClaimShapingApiFactory"
+      ],
+      "summary": "Creates the `IClaimShapingApi` that the server hands each `IClaimShaper`, so a host can run a shaper outside a request, such as in a unit test, under the rules the server applies.",
       "page": "/packages/openid/",
       "package": "NCode.Identity.OpenId.Authentication"
     },
@@ -6469,18 +6493,6 @@
       "package": "NCode.Identity.OpenId.Authentication.Abstractions"
     },
     {
-      "id": "ncode-identity-openid-authentication-claimshaping-claimshapingapi",
-      "group": "ncode-identity-openid-authentication-abstractions",
-      "type": "ClaimShapingApi",
-      "member": null,
-      "signatures": [
-        "public sealed class ClaimShapingApi"
-      ],
-      "summary": "Reads and changes the claims of one token or response for an `IClaimShaper`. It works over the payload claims and the subject claims, and refuses to change a type in `All`.",
-      "page": "/packages/openid/",
-      "package": "NCode.Identity.OpenId.Authentication.Abstractions"
-    },
-    {
       "id": "ncode-identity-openid-authentication-claimshaping-claimshapingcontext",
       "group": "ncode-identity-openid-authentication-abstractions",
       "type": "ClaimShapingContext",
@@ -6561,6 +6573,18 @@
         "public interface IClaimShaperCatalog"
       ],
       "summary": "Holds the registered claim shapers, validated as a set, and the order they run in at each stage.",
+      "page": "/packages/openid/",
+      "package": "NCode.Identity.OpenId.Authentication.Abstractions"
+    },
+    {
+      "id": "ncode-identity-openid-authentication-claimshaping-iclaimshapingapi",
+      "group": "ncode-identity-openid-authentication-abstractions",
+      "type": "IClaimShapingApi",
+      "member": null,
+      "signatures": [
+        "public interface IClaimShapingApi"
+      ],
+      "summary": "Reads and changes the claims of one token or response for an `IClaimShaper`. It works over the payload claims and the subject claims, and refuses to change a type in `All`.",
       "page": "/packages/openid/",
       "package": "NCode.Identity.OpenId.Authentication.Abstractions"
     },

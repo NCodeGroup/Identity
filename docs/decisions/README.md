@@ -364,6 +364,7 @@ The records are grouped by area; within an area they are in number order.
 | [1568](./1568-a-passkey-is-a-second-factor-scoped-to-its-tenants-issuer-host.md) | A passkey is a second factor scoped to its tenant's issuer host | Accepted |
 | [1572](./1572-a-tenant-federates-over-openid-connect-or-saml-and-not-over-ws-federation.md) | A tenant federates over OpenID Connect or SAML and not over WS-Federation | Accepted |
 | [1573](./1573-the-saml-strategy-reads-only-the-octets-a-verified-signature-covers.md) | The SAML strategy reads only the octets a verified signature covers | Accepted |
+| [1574](./1574-a-saml-sign-in-takes-one-solicited-signed-assertion-and-one-name-identifier-format.md) | A SAML sign-in takes one solicited, signed assertion and one name identifier format | Accepted |
 
 ### Frontend, BFF and browser security
 

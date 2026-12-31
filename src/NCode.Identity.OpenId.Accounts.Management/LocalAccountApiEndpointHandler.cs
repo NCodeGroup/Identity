@@ -50,6 +50,10 @@ PUT    api/tenants/{tenantId}/connections/{connectionId}/local-accounts/{localAc
 GET    api/tenants/{tenantId}/connections/{connectionId}/local-accounts/{localAccountId}/metadata
 PATCH  api/tenants/{tenantId}/connections/{connectionId}/local-accounts/{localAccountId}/metadata
 
+GET    api/tenants/{tenantId}/connections/{connectionId}/local-accounts/{localAccountId}/second-factors
+DELETE api/tenants/{tenantId}/connections/{connectionId}/local-accounts/{localAccountId}/second-factors
+DELETE api/tenants/{tenantId}/connections/{connectionId}/local-accounts/{localAccountId}/second-factors/{credentialId}
+
 POST   api/platform/local-accounts
 GET    api/platform/local-accounts
 
@@ -85,6 +89,22 @@ internal class LocalAccountApiEndpointHandler(
 ) : ManagementApiEndpointHandler, IEndpointProvider
 {
     private const string PrincipalRoleRemovalReason = "principal role removal";
+
+    // A credential that failed this many times is suspended. See ADR-1567.
+    private const int SuspendedFailureCount = 100;
+
+    private static LocalAccountSecondFactorResource ToSecondFactorResource(
+        PersistedLocalAccountCredential credential
+    ) =>
+        new()
+        {
+            CredentialId = credential.CredentialId,
+            Kind = credential.Kind,
+            Name = credential.Name,
+            CreatedAt = credential.CreatedWhen,
+            LastUsedAt = credential.LastUsedWhen,
+            IsSuspended = credential.FailureCount >= SuspendedFailureCount,
+        };
 
     private static LocalAccountClaimsResource ToClaimsResource(
         string tenantId,
@@ -331,6 +351,25 @@ internal class LocalAccountApiEndpointHandler(
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status412PreconditionFailed)
             .ProducesProblem(StatusCodes.Status415UnsupportedMediaType);
+
+        accounts
+            .MapGet("/{localAccountId}/second-factors", ListSecondFactorsAsync)
+            .Produces<CollectionResource<LocalAccountSecondFactorResource>>()
+            .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound);
+        accounts
+            .MapDelete("/{localAccountId}/second-factors/{credentialId}", RemoveSecondFactorAsync)
+            .Produces(StatusCodes.Status204NoContent)
+            .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound);
+        accounts
+            .MapDelete("/{localAccountId}/second-factors", RemoveSecondFactorsAsync)
+            .Produces(StatusCodes.Status204NoContent)
+            .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound);
     }
 
     internal virtual LocalAccountResource ToLocalAccountResource(
@@ -1384,6 +1423,223 @@ internal class LocalAccountApiEndpointHandler(
         );
 
         httpContext.Response.Headers.ETag = ManagementEntityTags.Format(principal.ConcurrencyToken);
+        return TypedResults.NoContent();
+    }
+
+    /// <summary>
+    /// Lists the second factors of a local account, as metadata only.
+    /// </summary>
+    /// <response code="200">The second factors of the local account.</response>
+    /// <response code="404">The connection or the local account does not exist, or the connection is not a local connection.</response>
+    internal virtual async ValueTask<IResult> ListSecondFactorsAsync(
+        HttpContext httpContext,
+        [FromRoute] string tenantId,
+        [FromRoute] string connectionId,
+        [FromRoute] string localAccountId,
+        CancellationToken cancellationToken
+    )
+    {
+        var tenantResource = TenantScopeResource.For(tenantId);
+        return await ProcessGetAsync<
+            IReadOnlyList<LocalAccountSecondFactorResource>,
+            CollectionResource<LocalAccountSecondFactorResource>
+        >(
+            httpContext,
+            tenantResource,
+            Operations.Read,
+            async token =>
+            {
+                await using var storeManager = await StoreManagerFactory.CreateAsync(token);
+                var located = await FindAccountAsync(
+                    storeManager,
+                    connectionId,
+                    localAccountId,
+                    token
+                );
+                if (located is not { } found)
+                {
+                    return null;
+                }
+
+                var credentialStore = LocalAccountStoreCatalog.GetCredentialStoreOrDefault(
+                    storeManager,
+                    found.Connection
+                );
+                if (credentialStore is null)
+                {
+                    return [];
+                }
+
+                var credentials = await credentialStore.GetByAccountAsync(localAccountId, token);
+                return credentials.Select(ToSecondFactorResource).ToList();
+            },
+            items => new CollectionResource<LocalAccountSecondFactorResource> { Items = items },
+            cancellationToken
+        );
+    }
+
+    /// <summary>
+    /// Removes one second factor of a local account and ends the sessions of its principal.
+    /// </summary>
+    /// <response code="204">The second factor was removed, or the account's store holds no second factors.</response>
+    /// <response code="404">The connection, the local account or the second factor does not exist, or the connection is not a local connection.</response>
+    internal virtual ValueTask<IResult> RemoveSecondFactorAsync(
+        HttpContext httpContext,
+        [FromRoute] string tenantId,
+        [FromRoute] string connectionId,
+        [FromRoute] string localAccountId,
+        [FromRoute] string credentialId,
+        CancellationToken cancellationToken
+    ) =>
+        RemoveSecondFactorsCoreAsync(
+            httpContext,
+            tenantId,
+            connectionId,
+            localAccountId,
+            credentialId,
+            cancellationToken
+        );
+
+    /// <summary>
+    /// Removes every second factor of a local account and ends the sessions of its principal.
+    /// </summary>
+    /// <response code="204">The second factors were removed, or the account's store holds no second factors.</response>
+    /// <response code="404">The connection or the local account does not exist, or the connection is not a local connection.</response>
+    internal virtual ValueTask<IResult> RemoveSecondFactorsAsync(
+        HttpContext httpContext,
+        [FromRoute] string tenantId,
+        [FromRoute] string connectionId,
+        [FromRoute] string localAccountId,
+        CancellationToken cancellationToken
+    ) =>
+        RemoveSecondFactorsCoreAsync(
+            httpContext,
+            tenantId,
+            connectionId,
+            localAccountId,
+            null,
+            cancellationToken
+        );
+
+    /// <summary>
+    /// Removes one second factor of a local account, or every one when no credential is named, then ends the sessions
+    /// of the account's principal and audits the removal without any name, secret or data.
+    /// </summary>
+    private async ValueTask<IResult> RemoveSecondFactorsCoreAsync(
+        HttpContext httpContext,
+        string tenantId,
+        string connectionId,
+        string localAccountId,
+        string? credentialId,
+        CancellationToken cancellationToken
+    )
+    {
+        var authorizationError = await LocalAccountValidator.AuthorizeUpdateAsync(
+            httpContext.User,
+            tenantId,
+            cancellationToken
+        );
+        if (authorizationError is not null)
+        {
+            return ToErrorResult(authorizationError);
+        }
+
+        await using var storeManager = await StoreManagerFactory.CreateAsync(cancellationToken);
+
+        var located = await FindAccountAsync(
+            storeManager,
+            connectionId,
+            localAccountId,
+            cancellationToken
+        );
+        if (located is not { } found)
+        {
+            return ManagementProblems.ResourceNotFound();
+        }
+
+        var credentialStore = LocalAccountStoreCatalog.GetCredentialStoreOrDefault(
+            storeManager,
+            found.Connection
+        );
+        if (credentialStore is null)
+        {
+            return TypedResults.NoContent();
+        }
+
+        // An account with an identity has its principal's sessions ended, so the tenant's context is created before
+        // anything is written: a tenant that is not served refuses the request here.
+        var principalId = await FindPrincipalIdAsync(
+            storeManager,
+            found.Connection.ConnectionId,
+            localAccountId,
+            cancellationToken
+        );
+
+        await using var tenantContext = principalId is null
+            ? null
+            : await CreateTenantContextAsync(httpContext, tenantId, cancellationToken);
+
+        IReadOnlyList<PersistedLocalAccountCredential> removed;
+        if (credentialId is null)
+        {
+            removed = await credentialStore.RemoveAllAsync(localAccountId, cancellationToken);
+            if (removed.Count == 0)
+            {
+                return TypedResults.NoContent();
+            }
+        }
+        else
+        {
+            var held = await credentialStore.GetByAccountAsync(localAccountId, cancellationToken);
+            var target = held.FirstOrDefault(credential =>
+                string.Equals(credential.CredentialId, credentialId, StringComparison.Ordinal)
+            );
+            if (
+                target is null
+                || !await credentialStore.RemoveAsync(
+                    localAccountId,
+                    credentialId,
+                    cancellationToken
+                )
+            )
+            {
+                return ManagementProblems.ResourceNotFound();
+            }
+
+            removed = [target];
+        }
+
+        await storeManager.SaveChangesAsync(cancellationToken);
+
+        if (tenantContext is not null && principalId is not null)
+        {
+            // The change is committed, so the termination runs on its own bounded token and a failure is logged. See
+            // ADR-1566 and ADR-1351.
+            await PostCommitSecurityEffects.TerminateSessionsAsync(
+                tenantContext,
+                principalId,
+                SessionTerminationReasons.SecondFactorRemoved
+            );
+        }
+
+        // The audit names the kind and the identifier of each removed credential, never a name, secret or data.
+        var removedSecondFactors = removed
+            .Select(credential => new
+            {
+                kind = credential.Kind,
+                credentialId = credential.CredentialId,
+            })
+            .ToList();
+        var auditValues = new { removedSecondFactors };
+        var resourceValues = ToResourceValues(auditValues);
+        await ManagementAuditRecorder.RecordLocalAccountChangedAsync(
+            httpContext,
+            tenantId,
+            localAccountId,
+            ResourceChangeTypes.Updated,
+            resourceValues
+        );
+
         return TypedResults.NoContent();
     }
 

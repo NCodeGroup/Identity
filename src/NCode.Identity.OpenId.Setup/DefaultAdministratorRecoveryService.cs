@@ -16,6 +16,7 @@ using NCode.Identity.OpenId.Accounts.Management.Auditing;
 using NCode.Identity.OpenId.Accounts.Management.Contracts;
 using NCode.Identity.OpenId.Accounts.Stores;
 using NCode.Identity.OpenId.Authentication.Passwords;
+using NCode.Identity.OpenId.Authentication.Subject;
 using NCode.Identity.OpenId.Connections;
 using NCode.Identity.OpenId.GlobalDirectory;
 using NCode.Identity.OpenId.Management;
@@ -51,6 +52,7 @@ internal sealed class DefaultAdministratorRecoveryService(
     ILocalAccountCreator localAccountCreator,
     LocalAccountStoreCatalog localAccountStoreCatalog,
     IPasswordAttemptLimiter passwordAttemptLimiter,
+    IPostCommitSecurityEffects postCommitSecurityEffects,
     IManagementAuditRecorder managementAuditRecorder,
     ICryptoService cryptoService,
     IPlatformTopology platformTopology,
@@ -71,6 +73,9 @@ internal sealed class DefaultAdministratorRecoveryService(
     private LocalAccountStoreCatalog LocalAccountStoreCatalog { get; } = localAccountStoreCatalog;
 
     private IPasswordAttemptLimiter PasswordAttemptLimiter { get; } = passwordAttemptLimiter;
+
+    private IPostCommitSecurityEffects PostCommitSecurityEffects { get; } =
+        postCommitSecurityEffects;
 
     private IManagementAuditRecorder ManagementAuditRecorder { get; } = managementAuditRecorder;
 

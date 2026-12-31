@@ -15,6 +15,7 @@ using NCode.Identity.OpenId.Accounts.Management.Auditing;
 using NCode.Identity.OpenId.Accounts.Management.Contracts;
 using NCode.Identity.OpenId.Accounts.Stores;
 using NCode.Identity.OpenId.Authentication.Passwords;
+using NCode.Identity.OpenId.Authentication.Subject;
 using NCode.Identity.OpenId.Connections;
 using NCode.Identity.OpenId.GlobalDirectory;
 using NCode.Identity.OpenId.Management;
@@ -60,6 +61,7 @@ public sealed class DefaultAdministratorRecoveryServiceTests : IDisposable
     private Mock<IDisposable> MockTenantScope { get; }
     private Mock<ILocalAccountCreator> MockLocalAccountCreator { get; }
     private Mock<IPasswordAttemptLimiter> MockPasswordAttemptLimiter { get; }
+    private Mock<IPostCommitSecurityEffects> MockPostCommitSecurityEffects { get; }
     private Mock<IManagementAuditRecorder> MockAuditRecorder { get; }
     private Mock<ICryptoService> MockCryptoService { get; }
     private List<ResourceChangeAuditEvent> AuditEvents { get; } = [];
@@ -83,6 +85,7 @@ public sealed class DefaultAdministratorRecoveryServiceTests : IDisposable
         MockTenantScope = MockRepository.Create<IDisposable>();
         MockLocalAccountCreator = MockRepository.Create<ILocalAccountCreator>();
         MockPasswordAttemptLimiter = MockRepository.Create<IPasswordAttemptLimiter>();
+        MockPostCommitSecurityEffects = MockRepository.Create<IPostCommitSecurityEffects>();
         MockAuditRecorder = MockRepository.Create<IManagementAuditRecorder>();
         MockCryptoService = MockRepository.Create<ICryptoService>();
     }
@@ -117,6 +120,7 @@ public sealed class DefaultAdministratorRecoveryServiceTests : IDisposable
             MockLocalAccountCreator.Object,
             new LocalAccountStoreCatalog([registration]),
             MockPasswordAttemptLimiter.Object,
+            MockPostCommitSecurityEffects.Object,
             MockAuditRecorder.Object,
             MockCryptoService.Object,
             topology.Object,
@@ -427,6 +431,62 @@ public sealed class DefaultAdministratorRecoveryServiceTests : IDisposable
         Assert.IsType<LocalAccountChangedAuditEvent>(AuditEvents[0]);
         Assert.Equal(ResourceChangeTypes.Updated, AuditEvents[0].ChangeType);
         Assert.IsType<RoleAssignmentChangedAuditEvent>(AuditEvents[1]);
+        MockMediator.Verify(
+            x =>
+                x.SendAsync(
+                    new TenantChangedCommand(TenantId, false),
+                    It.IsAny<CancellationToken>()
+                ),
+            Times.Once
+        );
+    }
+
+    [Fact]
+    public async Task RecoverAsync_AttemptResetThatFails_StillAnnouncesAndAudits()
+    {
+        var account = CreateAccount(isEnabled: true);
+        var added = new List<PersistedRoleAssignment>();
+        SetupTenantAndStores();
+        SetupAccount(account);
+        SetupIdentity(PrincipalId);
+        SetupCredentialRemoval([]);
+        SetupRoleStore([], added);
+        SetupSaveAndReset();
+        MockLocalAccountStore
+            .Setup(x =>
+                x.SetPasswordAsync(
+                    LocalAccountId,
+                    It.IsAny<ReadOnlyMemory<byte>>(),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .Returns(ValueTask.CompletedTask)
+            .Verifiable(Times.Once());
+        MockPasswordAttemptLimiter
+            .Setup(x =>
+                x.ResetAsync(
+                    TenantId,
+                    ConnectionId,
+                    LocalAccountAttemptKeys.ForAccount(LocalAccountId),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .ThrowsAsync(new InvalidOperationException("counter store down"));
+        MockPostCommitSecurityEffects
+            .Setup(x =>
+                x.ResetPasswordAttemptsAsync(
+                    TenantId,
+                    ConnectionId,
+                    LocalAccountAttemptKeys.ForAccount(LocalAccountId)
+                )
+            )
+            .Returns(ValueTask.CompletedTask);
+        var service = CreateService();
+
+        var result = await service.RecoverAsync(CreateOptions(), CancellationToken.None);
+
+        Assert.True(result.Succeeded);
+        Assert.Equal(2, AuditEvents.Count);
         MockMediator.Verify(
             x =>
                 x.SendAsync(

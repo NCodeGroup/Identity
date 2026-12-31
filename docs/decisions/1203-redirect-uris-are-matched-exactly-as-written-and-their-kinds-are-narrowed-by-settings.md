@@ -111,8 +111,8 @@ Several weaknesses follow from anything looser than an ordinal comparison of the
 - **A closed enum of redirect URI schemes.** Rejected: a sibling package may need another kind, so the kinds are an open
   vocabulary that settings narrow.
 - **Refuse an unregistered redirect URI with `unauthorized_client`.** Rejected: RFC 6749 §4.1.2.1 defines that code for
-  a client that may not use the requested response type, not for a parameter that is invalid, and the OpenID
-  Foundation's conformance suites expect `invalid_request` at the PAR endpoint.
+  a client that may not request a code that way, not for a parameter that is invalid, and the OpenID Foundation's
+  conformance suites expect `invalid_request` at the PAR endpoint.
 - **`invalid_request` at the PAR endpoint and `unauthorized_client` at the authorization endpoint.** Rejected: one check
   in the delivery resolver serves both endpoints (decision 5), and two codes for one refusal would split it.
 - **Exact ordinal match of the string as written, with a port-only loopback exception and kinds narrowed by settings.**

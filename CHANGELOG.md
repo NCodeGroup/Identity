@@ -5435,13 +5435,14 @@ Until the first stable release, the [Unreleased] section describes the product a
   ([NCodeGroup/Jose ADR-1392](https://github.com/NCodeGroup/Jose/blob/v0.1.0/docs/decisions/1392-ecdsa-and-eddsa-algorithms-are-fully-specified-and-bound-to-their-curve-and-es256k-is-opt-in.md),
   issue [#333](https://github.com/NCodeGroup/Identity/issues/333)).
 
-- **A pushed `request_uri` is consumed once and bound to the client that pushed it, and client secrets are never
+- **A pushed `request_uri` authorizes once and is bound to the client that pushed it, and client secrets are never
   persisted with it**
   ([ADR-1089](docs/decisions/1089-a-pushed-authorization-request-is-a-single-use-client-bound-grant-expanded-before-anything-is-trusted.md)).
-  A replay is rejected, a `request_uri` issued to another client is rejected with `invalid_request_uri`, and
-  `client_secret`, `client_assertion` and `client_assertion_type` are stripped before persistence and never replayed.
-  The PAR endpoint derives the response delivery when a request is pushed (RFC 9126 §2.1), so it refuses a
-  `redirect_uri` the client has not registered at push time rather than at the authorization endpoint
+  A second authorization from it is rejected, a `request_uri` issued to another client is rejected with
+  `invalid_request_uri`, and `client_secret`, `client_assertion` and `client_assertion_type` are stripped before
+  persistence and never replayed. The PAR endpoint derives the response delivery when a request is pushed (RFC 9126
+  §2.1), so it refuses a `redirect_uri` the client has not registered at push time rather than at the authorization
+  endpoint
   ([ADR-1201](docs/decisions/1201-authorization-responses-are-delivered-by-registered-response-mode-handlers.md), issue
   [#238](https://github.com/NCodeGroup/Identity/issues/238)).
 

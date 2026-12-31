@@ -144,7 +144,7 @@ Each module below exercises OP behavior that a specification requires; the OP be
   `request_not_supported` answers only a client that may not send a request object at all
   ([ADR-1202](../decisions/1202-fapi-1-0-advanced-is-a-registered-profile-and-only-a-request-objects-parameters-count.md)).
   The FAPI 1.0 Advanced plan's `ensure-request-object-signature-algorithm-is-not-none` module expects that code; the
-  Basic OP plan's unsigned-request-object modules stay skipped, because `none` is not advertised.
+  Basic OP plan's unsigned-request-object modules are skipped, because `none` is not advertised.
 - **Access-token revocation on authorization-code reuse (`oidcc-codereuse-30seconds`)** — RFC 6749 §4.1.2 says the OP
   SHOULD revoke the tokens issued from a reused code _"when possible"_. The OP rejects the second code use with
   `invalid_grant` (one-time codes), enforces PKCE `S256`, and treats a second redemption of a consumed code as a

@@ -356,6 +356,7 @@ The records are grouped by area; within an area they are in number order.
 | [1535](./1535-a-tenant-signs-users-in-through-named-connections-and-a-local-account-belongs-to-one.md) | A tenant signs users in through named connections, and a local account belongs to one | Accepted |
 | [1536](./1536-a-platforms-global-plane-is-a-standalone-directory-and-a-dedicated-control-plane-cell-and-every-other-cell-runs-and-is-managed-on-its-own.md) | A platform's global plane is a standalone directory and a dedicated control-plane cell, and every other cell runs and is managed on its own | Accepted |
 | [1562](./1562-a-redirect-connection-signs-a-user-in-through-a-single-use-transaction-bound-to-the-browser.md) | A redirect connection signs a user in through a single-use transaction bound to the browser | Accepted |
+| [1564](./1564-a-connection-maps-only-listed-claims-and-vouches-for-emails-only-in-its-trusted-domains.md) | A connection maps only listed claims and vouches for emails only in its trusted domains | Accepted |
 
 ### Frontend, BFF and browser security
 

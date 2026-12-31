@@ -6022,16 +6022,15 @@ Until the first stable release, the [Unreleased] section describes the product a
   issue [#280](https://github.com/NCodeGroup/Identity/issues/280)).
 
 - **One password policy judges the passwords of local accounts.** The management API's create and reset, the
-  self-service change and reset, instance setup, `recover-admin` for the account it creates, and the developer and
-  conformance seeders judge the password with `IPasswordPolicy` (`PasswordPolicyContext`, `PasswordPolicyResult`,
-  `PasswordPolicyErrors`) against the effective settings of the account's connection: at least `password_min_length`
-  characters (15 by default, never below 8, counted as Unicode code points), at most `password_max_length` (128 by
-  default, never below 64), no composition rules, and not on a blocklist — the bundled list of 46,483 common passwords
-  and the account's own user name, email or the part of the email before the `@`; a deployment adds a breached-password
-  checker by registering an `IPasswordBlocklist`. The management API answers a refused password `400`; the change and
-  reset pages show guidance for `password_too_short`, `password_too_long` or `password_blocklisted`, the
-  `PasswordPolicyErrors` code that `InteractivePasswordChangeResult.Error` carries. `recover-admin` requires at least 15
-  characters of the password it gives an account that exists
+  self-service change and reset, instance setup, `recover-admin`, and the developer and conformance seeders judge the
+  password with `IPasswordPolicy` (`PasswordPolicyContext`, `PasswordPolicyResult`, `PasswordPolicyErrors`) against the
+  effective settings of the account's connection: at least `password_min_length` characters (15 by default, never below
+  8, counted as Unicode code points), at most `password_max_length` (128 by default, never below 64), no composition
+  rules, and not on a blocklist — the bundled list of 46,483 common passwords and the account's own user name, email or
+  the part of the email before the `@`; a deployment adds a breached-password checker by registering an
+  `IPasswordBlocklist`. The management API answers a refused password `400`; the change and reset pages show guidance
+  for `password_too_short`, `password_too_long` or `password_blocklisted`, the `PasswordPolicyErrors` code that
+  `InteractivePasswordChangeResult.Error` carries
   ([ADR-1236](docs/decisions/1236-a-password-is-judged-by-one-policy-wherever-it-is-set.md), issue
   [#292](https://github.com/NCodeGroup/Identity/issues/292)).
 

@@ -980,7 +980,7 @@ Until the first stable release, the [Unreleased] section describes the product a
   with and destroys keys by their identifiers, but creates and lists none: the setting cannot name it, the management
   API refuses to create a key in it, the sweep skips it, and the tag of the keys a provider creates is `Cell:Name`, from
   which the host derives `SecretProtection:RemoteKeys:Deployment`. A change of custody hands each key over after the
-  activation delay (`custody_changed`), a successor is a new version of its KMS key (a new tagged key on AWS KMS), a
+  activation delay (`custody_changed`), a successor is a new version of its KMS key, or a new key of its group, a
   removed key the server created is destroyed in its KMS after the commit, each SDK retries a repeatable call with
   jittered exponential back-off, and a key creation is made once; the setting's domain and the provisioning check read
   the descriptors, never the providers, and a provider signs, decrypts and agrees into the caller's buffer. The
@@ -1022,7 +1022,7 @@ Until the first stable release, the [Unreleased] section describes the product a
   other's keys. At start and every `SecretProtection:RemoteKeys:SweepInterval` (one day), one replica dispatches a
   `RemoteKeySweepJob` per provider that creates keys through the dispatch port, logging a provider whose dispatch fails
   and dispatching the others; the job lists the cell's keys older than `SweepGracePeriod` (one day, between one hour and
-  365 days) through `IRemoteKeyProvider.ListKeysAsync`, then reads the references every stored secret holds
+  365 days) through `IRemoteKeyManager.ListKeysAsync`, then reads the references every stored secret holds
   (`IRemoteKeyReferenceStore`), and destroys each key none names through `IRemoteSecretDestroyer.DestroyKeyAsync`,
   recording `remote_key.destroyed` with the reason `orphaned` in the control-plane tenant; `SweepEnabled` turns it off.
   The Helm chart's `secretProtection.remoteKeys` sets `sweepEnabled` (`true`), `sweepInterval` and `sweepGracePeriod`

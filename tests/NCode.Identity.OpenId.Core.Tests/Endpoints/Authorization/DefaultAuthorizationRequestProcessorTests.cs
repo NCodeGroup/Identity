@@ -3,6 +3,8 @@
 
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authentication;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Testing;
 using Moq;
 using NCode.Identity.OpenId.Authentication.Clients;
 using NCode.Identity.OpenId.Authentication.Endpoints.Authorization;
@@ -11,12 +13,14 @@ using NCode.Identity.OpenId.Authentication.Endpoints.Authorization.Messages;
 using NCode.Identity.OpenId.Authentication.Endpoints.Authorization.Results;
 using NCode.Identity.OpenId.Authentication.Endpoints.Continue;
 using NCode.Identity.OpenId.Authentication.Endpoints.PushedAuthorization;
+using NCode.Identity.OpenId.Authentication.Logging;
 using NCode.Identity.OpenId.Authentication.Subject;
 using NCode.Identity.OpenId.Contexts;
 using NCode.Identity.OpenId.Environments;
 using NCode.Identity.OpenId.Errors;
 using NCode.Identity.OpenId.Exceptions;
 using NCode.Identity.OpenId.Messages;
+using NCode.Identity.OpenId.Tenants;
 using NCode.Identity.Secrets.Persistence.Protection;
 using NCode.Mediator;
 using Xunit;
@@ -36,6 +40,7 @@ public class DefaultAuthorizationRequestProcessorTests : BaseTests
     private Mock<IAuthorizationRequest> MockAuthorizationRequest { get; }
     private Mock<IPushedAuthorizationRequestService> MockPushedAuthorizationRequestService { get; }
     private AuthorizationResponseDelivery Delivery { get; }
+    private FakeLogger<DefaultAuthorizationRequestProcessor> Logger { get; } = new();
 
     public DefaultAuthorizationRequestProcessorTests()
     {
@@ -59,7 +64,8 @@ public class DefaultAuthorizationRequestProcessorTests : BaseTests
         new(
             CreateStrictMock<IContinueService>().Object,
             MockPushedAuthorizationRequestService.Object,
-            translators
+            translators,
+            Logger
         );
 
     private void SetupMediatorThrows(Exception exception)
@@ -251,6 +257,11 @@ public class DefaultAuthorizationRequestProcessorTests : BaseTests
             .Verifiable();
         MockContext.SetupGet(x => x.ErrorFactory).Returns(mockErrorFactory.Object).Verifiable();
 
+        var mockTenant = CreateStrictMock<OpenIdTenant>();
+        mockTenant.SetupGet(x => x.TenantId).Returns("tenant-1").Verifiable();
+        MockContext.SetupGet(x => x.Tenant).Returns(mockTenant.Object).Verifiable();
+        MockClient.SetupGet(x => x.ClientId).Returns("client-1").Verifiable();
+
         var processor = CreateProcessor();
 
         var disposition = await processor.ProcessRequestAsync(
@@ -275,6 +286,17 @@ public class DefaultAuthorizationRequestProcessorTests : BaseTests
                     It.IsAny<CancellationToken>()
                 ),
             Times.Never
+        );
+        var record = Assert.Single(Logger.Collector.GetSnapshot());
+        Assert.Equal(EventIds.PushedAuthorizationRequestReused, record.Id.Id);
+        Assert.Equal(LogLevel.Warning, record.Level);
+        Assert.Contains(
+            record.StructuredState ?? [],
+            x => x is { Key: "ClientId", Value: "client-1" }
+        );
+        Assert.Contains(
+            record.StructuredState ?? [],
+            x => x is { Key: "TenantId", Value: "tenant-1" }
         );
     }
 
@@ -313,6 +335,7 @@ public class DefaultAuthorizationRequestProcessorTests : BaseTests
         var result = Assert.IsType<AuthorizationResult>(disposition.HttpResult);
         Assert.Same(ticket, result.Ticket);
         Assert.Null(result.Error);
+        Assert.Empty(Logger.Collector.GetSnapshot());
         Assert.Same(Delivery, result.Delivery);
     }
 

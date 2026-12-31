@@ -130,4 +130,10 @@ internal static class EventIds
     /// tokens failed to mint.
     /// </summary>
     public const int CibaPushApprovalRestoreFailed = Base + 86;
+
+    /// <summary>
+    /// Identifies the warning that a client presented a pushed authorization request that an authorization was already
+    /// issued from, which is refused.
+    /// </summary>
+    public const int PushedAuthorizationRequestReused = Base + 87;
 }

@@ -2,11 +2,13 @@
 // SPDX-License-Identifier: Apache-2.0
 
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Primitives;
 using NCode.Identity.Cryptography;
 using NCode.Identity.OpenId.Authentication.Clients;
 using NCode.Identity.OpenId.Authentication.Endpoints.PushedAuthorization.Grants;
 using NCode.Identity.OpenId.Authentication.Endpoints.PushedAuthorization.Results;
+using NCode.Identity.OpenId.Authentication.Logging;
 using NCode.Identity.OpenId.Authentication.Messages;
 using NCode.Identity.OpenId.Authentication.Persistence;
 using NCode.Identity.OpenId.Contexts;
@@ -25,12 +27,14 @@ namespace NCode.Identity.OpenId.Authentication.Endpoints.PushedAuthorization;
 internal sealed class DefaultPushedAuthorizationRequestService(
     TimeProvider timeProvider,
     ICryptoService cryptoService,
-    IPersistedGrantService persistedGrantService
+    IPersistedGrantService persistedGrantService,
+    ILogger<DefaultPushedAuthorizationRequestService> logger
 ) : IPushedAuthorizationRequestService
 {
     private TimeProvider TimeProvider { get; } = timeProvider;
     private ICryptoService CryptoService { get; } = cryptoService;
     private IPersistedGrantService PersistedGrantService { get; } = persistedGrantService;
+    private ILogger<DefaultPushedAuthorizationRequestService> Logger { get; } = logger;
 
     // Client-authentication secrets are never persisted as part of the pushed request; they authenticate the push
     // itself and are not replayed at the authorization endpoint.
@@ -119,6 +123,13 @@ internal sealed class DefaultPushedAuthorizationRequestService(
                 openIdContext,
                 grantId,
                 cancellationToken
+            );
+
+        // A revoked grant is one an authorization was issued from, which CompleteAsync records.
+        if (persistedGrantOrNull is { Status: PersistedGrantStatus.Revoked })
+            Logger.PushedAuthorizationRequestReused(
+                openIdClient.ClientId,
+                openIdContext.Tenant.TenantId
             );
 
         if (persistedGrantOrNull is not { Status: PersistedGrantStatus.Active } persistedGrant)

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 using Microsoft.AspNetCore.Authentication;
+using Microsoft.Extensions.Logging;
 using NCode.Identity.AspNetCore;
 using NCode.Identity.OpenId.Authentication.Clients;
 using NCode.Identity.OpenId.Authentication.Endpoints.Authorization.Commands;
@@ -9,6 +10,7 @@ using NCode.Identity.OpenId.Authentication.Endpoints.Authorization.Messages;
 using NCode.Identity.OpenId.Authentication.Endpoints.Authorization.Results;
 using NCode.Identity.OpenId.Authentication.Endpoints.Continue;
 using NCode.Identity.OpenId.Authentication.Endpoints.PushedAuthorization;
+using NCode.Identity.OpenId.Authentication.Logging;
 using NCode.Identity.OpenId.Authentication.Subject;
 using NCode.Identity.OpenId.Contexts;
 using NCode.Identity.OpenId.Errors;
@@ -25,7 +27,8 @@ namespace NCode.Identity.OpenId.Authentication.Endpoints.Authorization;
 internal class DefaultAuthorizationRequestProcessor(
     IContinueService continueService,
     IPushedAuthorizationRequestService pushedAuthorizationRequestService,
-    IEnumerable<IOpenIdExceptionTranslator> exceptionTranslators
+    IEnumerable<IOpenIdExceptionTranslator> exceptionTranslators,
+    ILogger<DefaultAuthorizationRequestProcessor> logger
 ) : IAuthorizationRequestProcessor
 {
     private IContinueService ContinueService { get; } = continueService;
@@ -34,6 +37,8 @@ internal class DefaultAuthorizationRequestProcessor(
         pushedAuthorizationRequestService;
 
     private IOpenIdExceptionTranslator[] ExceptionTranslators { get; } = [.. exceptionTranslators];
+
+    private ILogger<DefaultAuthorizationRequestProcessor> Logger { get; } = logger;
 
     /// <inheritdoc />
     public async ValueTask<ReadOnlyEndpointDisposition> ProcessRequestAsync(
@@ -241,6 +246,10 @@ internal class DefaultAuthorizationRequestProcessor(
             )
         )
         {
+            Logger.PushedAuthorizationRequestReused(
+                openIdClient.ClientId,
+                openIdContext.Tenant.TenantId
+            );
             var usedError = openIdContext
                 .ErrorFactory.InvalidRequestUri(
                     "The specified 'request_uri' has already been used."

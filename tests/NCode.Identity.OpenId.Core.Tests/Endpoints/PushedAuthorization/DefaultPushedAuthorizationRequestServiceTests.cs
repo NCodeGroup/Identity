@@ -4,6 +4,8 @@
 using System.Globalization;
 using System.Runtime.CompilerServices;
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Testing;
 using Microsoft.Extensions.Primitives;
 using Microsoft.Extensions.Time.Testing;
 using Moq;
@@ -12,6 +14,7 @@ using NCode.Identity.Cryptography;
 using NCode.Identity.OpenId.Authentication.Clients;
 using NCode.Identity.OpenId.Authentication.Endpoints.PushedAuthorization;
 using NCode.Identity.OpenId.Authentication.Endpoints.PushedAuthorization.Grants;
+using NCode.Identity.OpenId.Authentication.Logging;
 using NCode.Identity.OpenId.Authentication.Messages;
 using NCode.Identity.OpenId.Authentication.Persistence;
 using NCode.Identity.OpenId.Contexts;
@@ -35,6 +38,7 @@ public class DefaultPushedAuthorizationRequestServiceTests : BaseTests
         DateTimeOffset.Parse("2026-01-01T00:00:00Z", CultureInfo.InvariantCulture);
 
     private FakeTimeProvider TimeProvider { get; } = new(UtcNow);
+    private FakeLogger<DefaultPushedAuthorizationRequestService> Logger { get; } = new();
     private Mock<ICryptoService> MockCryptoService { get; }
     private Mock<IPersistedGrantService> MockPersistedGrantService { get; }
     private DefaultPushedAuthorizationRequestService Service { get; }
@@ -46,7 +50,8 @@ public class DefaultPushedAuthorizationRequestServiceTests : BaseTests
         Service = new DefaultPushedAuthorizationRequestService(
             TimeProvider,
             MockCryptoService.Object,
-            MockPersistedGrantService.Object
+            MockPersistedGrantService.Object,
+            Logger
         );
     }
 
@@ -301,6 +306,7 @@ public class DefaultPushedAuthorizationRequestServiceTests : BaseTests
         );
 
         Assert.Equal(OpenIdProtocol.ErrorCodes.InvalidRequestUri, capturedCode.Value);
+        Assert.Empty(Logger.Collector.GetSnapshot());
     }
 
     [Fact]
@@ -402,6 +408,8 @@ public class DefaultPushedAuthorizationRequestServiceTests : BaseTests
             )
             .Verifiable();
 
+        mockClient.SetupGet(x => x.ClientId).Returns(ClientId).Verifiable();
+
         // An authorization was issued from the pushed request, which revoked it.
         MockPersistedGrantService
             .Setup(x =>
@@ -443,6 +451,17 @@ public class DefaultPushedAuthorizationRequestServiceTests : BaseTests
         );
 
         Assert.Equal(OpenIdProtocol.ErrorCodes.InvalidRequestUri, capturedCode.Value);
+        var record = Assert.Single(Logger.Collector.GetSnapshot());
+        Assert.Equal(EventIds.PushedAuthorizationRequestReused, record.Id.Id);
+        Assert.Equal(LogLevel.Warning, record.Level);
+        Assert.Contains(
+            record.StructuredState ?? [],
+            x => x is { Key: "ClientId", Value: ClientId }
+        );
+        Assert.Contains(
+            record.StructuredState ?? [],
+            x => x is { Key: "TenantId", Value: TenantId }
+        );
     }
 
     #endregion

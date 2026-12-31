@@ -22,6 +22,11 @@ internal class FederatedIdentityStore(
     OpenIdDbContext openIdDbContext
 ) : CoreBaseStore<PersistedFederatedIdentity, FederatedIdentityEntity>, IFederatedIdentityStore
 {
+    /// <summary>
+    /// Reads the join key an identity was recorded with, which exists only when both its kind and its value are stored.
+    /// </summary>
+    /// <param name="entity">The entity whose join key is read.</param>
+    /// <returns>The join key, or <see langword="null"/> when the entity holds no kind or no value.</returns>
     private static FederatedIdentityJoinKey? GetJoinKeyOrDefault(FederatedIdentityEntity entity) =>
         entity is { JoinKeyKind: { } kind, JoinKey: { } value }
             ? new FederatedIdentityJoinKey(kind, value)

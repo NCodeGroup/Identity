@@ -97,13 +97,22 @@ persistence types in its signature, so the persistence-free interactive package 
 an existing principal. The settings are the connection's effective settings, the four `federated_identity_*` settings
 that apply at the `connection` scope beneath `tenant`:
 
-- `federated_identity_join_claim` names the claim that is the join key.
+- `federated_identity_join_claim` names the claim the join key is read from.
 - With `federated_identity_require_verified`, the claim that `federated_identity_verified_claim` names must be `true`,
   or nothing is recorded.
 - `federated_identity_explicit_only` records the key but never attaches.
 
-Otherwise a new identity attaches to the principal of an existing identity with the same join key. Two established
-principals are never merged automatically, because that is where account-takeover risk concentrates.
+A join key is a value qualified by its kind, `FederatedIdentityJoinKey(Kind, Value)`, and the kind is the name of the
+claim the value was read from. The model, `IFederatedIdentityStore.GetByJoinKeyAsync` and the database index carry both,
+and a key matches only a key of the same kind, compared ordinally, with an equal value, compared without regard to case.
+So a value one connection reads from `employee_id` never matches the same text another connection reads from `email`.
+The kinds are an open vocabulary ([ADR-1150](1150-vocabularies-are-open-unless-provably-closed.md)): a replacement
+policy names kinds of its own.
+
+Otherwise a new identity attaches to the principal that owns every existing identity with the same join key. When those
+identities belong to several principals, the key singles out none of them, so the new identity attaches to none and gets
+a principal of its own, with its key recorded. Two established principals are never merged automatically, because that
+is where account-takeover risk concentrates.
 
 By default the join claim is `email`, the verified claim is `email_verified`, verification is required and explicit-only
 is off, so a new identity attaches only on a verified email.
@@ -115,6 +124,11 @@ is off, so a new identity attaches only on a verified email.
 - **Organization-scoped principals.** Rejected: a human in two organizations duplicates, which is the problem this
   record exists to avoid.
 - **A cross-tenant principal.** Rejected: tenant isolation is preferred over a singleton that spans tenants.
+- **A join key that is its value alone.** Rejected: connections that join on different claims would share one key space,
+  so a value a user can edit at one provider, equal to another person's email address, would draw that person's identity
+  to the editor's principal.
+- **Attaching to the first of several principals with the key.** Rejected: which one is first says nothing about whose
+  the new identity is, and signing in as the wrong one is an account takeover.
 - **Explicit-only linking by default.** Rejected: it leaves duplicates until someone links them. Deterministic
   attachment on a verified join key is the default, and explicit-only is a setting.
 - **Naming the actor `Subject`.** Rejected: "subject" is the OpenID term for the upstream `sub`, so reusing it for the

@@ -48,6 +48,11 @@ delegation, and accepts only tokens the tenant issued, validated through the rep
   [ADR-1225](1225-every-grant-that-issues-tokens-for-a-subject-validates-it.md)) and carries its tenant in
   `AuthenticationProperties` (`OpenIdConstants.AuthenticationPropertyItems.TenantId`). The actor is not
   subject-validated.
+- **Refusals.** An input token that is invalid, or that a policy refuses, is answered with `invalid_request` and status
+  `400`, as RFC 8693 section 2.2.2 requires, never with `invalid_grant`. That covers the validation of either token, the
+  requester entitlement, a `subject_token` of a client that acts for itself, the delegation rules, a subject that
+  resolves to no principal, an `auth_time` that is missing or too old to start a refresh token's family, and a subject
+  that subject validation refuses. The description names the reason.
 - **Outputs.** `requested_token_type` defaults to `access_token`. `refresh_token` also returns an access token, is gated
   per client by `token_exchange_allow_refresh_token` and starts its family at the subject token's `auth_time`
   ([ADR-1297](1297-a-refresh-token-family-expires-at-a-fixed-horizon-that-the-token-response-announces.md)). `id_token`
@@ -74,8 +79,10 @@ delegation, and accepts only tokens the tenant issued, validated through the rep
 - An external issuer is added by registering an `ISubjectTokenValidator`, with no change to the grant handler.
 - A pairwise `sub` is never reversed, so an exchange whose subject token carries one resolves only when
   `IPrincipalResolver` can resolve it forward; the default public subject type resolves directly.
+- A client tells a bad input token, which is `invalid_request`, from a grant it may not use, which is
+  `unauthorized_client`, and from a target it may not reach, which is `invalid_target`.
 - Tests cover each accepted and rejected token type, the requester entitlement, the `may_act` and `act` rules, the three
-  requested token types and the scope intersection.
+  requested token types, the scope intersection and the error code of each refusal.
 
 ## References
 

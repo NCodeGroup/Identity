@@ -19,10 +19,12 @@ namespace NCode.Identity.OpenId.Core.PrincipalResolution;
 
 public sealed class DefaultFederatedIdentityLinkingPolicyTests : BaseTests
 {
-    private const string JoinKey = "user@example.com";
+    private const string Email = "user@example.com";
     private const string TenantId = "tenant-1";
     private const string ConnectionId = "connection-1";
     private const string MatchedPrincipalId = "principal-9";
+
+    private static FederatedIdentityJoinKey JoinKey { get; } = new("email", Email);
 
     // The policy reads its settings from the connection in order and stops at the first one that settles the decision:
     // a subject without a join claim reads no verification setting, and an unverified one never reads whether linking
@@ -31,13 +33,14 @@ public sealed class DefaultFederatedIdentityLinkingPolicyTests : BaseTests
         bool explicitOnly = false,
         bool requireVerified = true,
         bool readsVerification = true,
-        bool readsExplicitOnly = true
+        bool readsExplicitOnly = true,
+        string joinClaim = "email"
     )
     {
         var settings = CreateStrictMock<IReadOnlySettingCollection>();
         settings
             .Setup(x => x.GetValue(OpenIdSettingKeys.FederatedIdentityJoinClaim))
-            .Returns("email")
+            .Returns(joinClaim)
             .Verifiable();
         if (readsVerification)
         {
@@ -88,8 +91,20 @@ public sealed class DefaultFederatedIdentityLinkingPolicyTests : BaseTests
     private static ClaimsPrincipal CreateUser(params Claim[] claims) =>
         new(new ClaimsIdentity(claims, "test"));
 
-    private static ClaimsPrincipal VerifiedUser(string email = JoinKey) =>
+    private static ClaimsPrincipal VerifiedUser(string email = Email) =>
         CreateUser(new Claim("email", email), new Claim("email_verified", "true"));
+
+    private static ConnectionIdentity CreateIdentity(
+        ResolvedConnection connection,
+        ClaimsPrincipal user
+    ) =>
+        new()
+        {
+            Connection = connection,
+            Subject = "subject-1",
+            Issuer = "https://issuer.example",
+            User = user,
+        };
 
     private static PersistedFederatedIdentity Identity(string principalId) =>
         new()
@@ -104,6 +119,24 @@ public sealed class DefaultFederatedIdentityLinkingPolicyTests : BaseTests
             ConcurrencyToken = string.Empty,
         };
 
+    private IStoreManager CreateStoreManager(
+        FederatedIdentityJoinKey joinKey,
+        IReadOnlyList<PersistedFederatedIdentity> matches
+    )
+    {
+        var manager = CreateStrictMock<IStoreManager>();
+        var identityStore = CreateStrictMock<IFederatedIdentityStore>();
+        manager
+            .Setup(x => x.GetStore<IFederatedIdentityStore>())
+            .Returns(identityStore.Object)
+            .Verifiable();
+        identityStore
+            .Setup(x => x.GetByJoinKeyAsync(joinKey, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(matches)
+            .Verifiable();
+        return manager.Object;
+    }
+
     [Fact]
     public async Task ResolveLinkAsync_WhenNoJoinClaim_ReturnsEmptyDecision()
     {
@@ -115,8 +148,7 @@ public sealed class DefaultFederatedIdentityLinkingPolicyTests : BaseTests
 
         var decision = await policy.ResolveLinkAsync(
             openIdContext,
-            connection,
-            CreateUser(),
+            CreateIdentity(connection, CreateUser()),
             manager.Object,
             CancellationToken.None
         );
@@ -136,8 +168,10 @@ public sealed class DefaultFederatedIdentityLinkingPolicyTests : BaseTests
 
         var decision = await policy.ResolveLinkAsync(
             openIdContext,
-            connection,
-            CreateUser(new Claim("email", JoinKey), new Claim("email_verified", "false")),
+            CreateIdentity(
+                connection,
+                CreateUser(new Claim("email", Email), new Claim("email_verified", "false"))
+            ),
             manager.Object,
             CancellationToken.None
         );
@@ -158,8 +192,7 @@ public sealed class DefaultFederatedIdentityLinkingPolicyTests : BaseTests
 
         var decision = await policy.ResolveLinkAsync(
             openIdContext,
-            connection,
-            VerifiedUser(),
+            CreateIdentity(connection, VerifiedUser()),
             manager.Object,
             CancellationToken.None
         );
@@ -171,17 +204,7 @@ public sealed class DefaultFederatedIdentityLinkingPolicyTests : BaseTests
     [Fact]
     public async Task ResolveLinkAsync_WhenVerifiedMatch_AttachesToExistingPrincipal()
     {
-        var manager = CreateStrictMock<IStoreManager>();
-        var identityStore = CreateStrictMock<IFederatedIdentityStore>();
-
-        manager
-            .Setup(x => x.GetStore<IFederatedIdentityStore>())
-            .Returns(identityStore.Object)
-            .Verifiable();
-        identityStore
-            .Setup(x => x.GetByJoinKeyAsync(JoinKey, It.IsAny<CancellationToken>()))
-            .ReturnsAsync([Identity(MatchedPrincipalId)])
-            .Verifiable();
+        var manager = CreateStoreManager(JoinKey, [Identity(MatchedPrincipalId)]);
 
         var openIdContext = CreateOpenIdContext();
         var connection = CreateConnection();
@@ -189,9 +212,8 @@ public sealed class DefaultFederatedIdentityLinkingPolicyTests : BaseTests
 
         var decision = await policy.ResolveLinkAsync(
             openIdContext,
-            connection,
-            VerifiedUser(),
-            manager.Object,
+            CreateIdentity(connection, VerifiedUser()),
+            manager,
             CancellationToken.None
         );
 
@@ -200,19 +222,12 @@ public sealed class DefaultFederatedIdentityLinkingPolicyTests : BaseTests
     }
 
     [Fact]
-    public async Task ResolveLinkAsync_WhenVerifiedNoMatch_RecordsJoinKeyWithoutLink()
+    public async Task ResolveLinkAsync_WhenTheMatchesBelongToOnePrincipal_AttachesToIt()
     {
-        var manager = CreateStrictMock<IStoreManager>();
-        var identityStore = CreateStrictMock<IFederatedIdentityStore>();
-
-        manager
-            .Setup(x => x.GetStore<IFederatedIdentityStore>())
-            .Returns(identityStore.Object)
-            .Verifiable();
-        identityStore
-            .Setup(x => x.GetByJoinKeyAsync(JoinKey, It.IsAny<CancellationToken>()))
-            .ReturnsAsync([])
-            .Verifiable();
+        var manager = CreateStoreManager(
+            JoinKey,
+            [Identity(MatchedPrincipalId), Identity(MatchedPrincipalId)]
+        );
 
         var openIdContext = CreateOpenIdContext();
         var connection = CreateConnection();
@@ -220,9 +235,80 @@ public sealed class DefaultFederatedIdentityLinkingPolicyTests : BaseTests
 
         var decision = await policy.ResolveLinkAsync(
             openIdContext,
-            connection,
-            VerifiedUser(),
-            manager.Object,
+            CreateIdentity(connection, VerifiedUser()),
+            manager,
+            CancellationToken.None
+        );
+
+        Assert.Equal(MatchedPrincipalId, decision.LinkedPrincipalId);
+        Assert.Equal(JoinKey, decision.JoinKey);
+    }
+
+    [Fact]
+    public async Task ResolveLinkAsync_WhenTheMatchesBelongToSeveralPrincipals_RecordsJoinKeyWithoutLink()
+    {
+        var manager = CreateStoreManager(
+            JoinKey,
+            [Identity(MatchedPrincipalId), Identity("principal-10")]
+        );
+
+        var openIdContext = CreateOpenIdContext();
+        var connection = CreateConnection();
+        var policy = new DefaultFederatedIdentityLinkingPolicy();
+
+        var decision = await policy.ResolveLinkAsync(
+            openIdContext,
+            CreateIdentity(connection, VerifiedUser()),
+            manager,
+            CancellationToken.None
+        );
+
+        Assert.Null(decision.LinkedPrincipalId);
+        Assert.Equal(JoinKey, decision.JoinKey);
+    }
+
+    [Fact]
+    public async Task ResolveLinkAsync_WhenTheConnectionJoinsOnAnotherClaim_MatchesAKeyOfThatKind()
+    {
+        const string employeeId = "e-1234";
+        var joinKey = new FederatedIdentityJoinKey("employee_id", employeeId);
+        var manager = CreateStoreManager(joinKey, []);
+
+        var openIdContext = CreateOpenIdContext();
+        var connection = CreateConnection(joinClaim: "employee_id");
+        var policy = new DefaultFederatedIdentityLinkingPolicy();
+
+        var decision = await policy.ResolveLinkAsync(
+            openIdContext,
+            CreateIdentity(
+                connection,
+                CreateUser(
+                    new Claim("email", Email),
+                    new Claim("employee_id", employeeId),
+                    new Claim("email_verified", "true")
+                )
+            ),
+            manager,
+            CancellationToken.None
+        );
+
+        Assert.Null(decision.LinkedPrincipalId);
+        Assert.Equal(joinKey, decision.JoinKey);
+    }
+
+    [Fact]
+    public async Task ResolveLinkAsync_WhenVerifiedNoMatch_RecordsJoinKeyWithoutLink()
+    {
+        var manager = CreateStoreManager(JoinKey, []);
+
+        var openIdContext = CreateOpenIdContext();
+        var connection = CreateConnection();
+        var policy = new DefaultFederatedIdentityLinkingPolicy();
+
+        var decision = await policy.ResolveLinkAsync(
+            openIdContext,
+            CreateIdentity(connection, VerifiedUser()),
+            manager,
             CancellationToken.None
         );
 

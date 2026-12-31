@@ -914,6 +914,7 @@ internal sealed class InteractiveAuthenticationEndpointHandler(
         // every ticket-construction site (ADR-1035).
         principal = await NormalizeSubjectToPrincipalAsync(
             openIdContext,
+            selectedConnection,
             principal,
             httpContext.RequestAborted
         );
@@ -1078,24 +1079,44 @@ internal sealed class InteractiveAuthenticationEndpointHandler(
 
     /// <summary>
     /// Resolves the verified credential to the stable, server-owned principal id and returns a principal whose subject
-    /// claim is that principal id, so the cookie, session, and every grant key on one subject.
+    /// claim is that principal id, so the cookie, session, and every grant key on one subject. The credential is an
+    /// identity of the connection the end user signs in through, so the subject the verifier answers names an end user
+    /// within that connection alone.
     /// </summary>
+    /// <param name="openIdContext">The context of the request, whose claim types carry the subject.</param>
+    /// <param name="connection">The connection the end user signs in through.</param>
+    /// <param name="principal">The principal the verifier answered.</param>
+    /// <param name="cancellationToken">The token to monitor for cancellation requests.</param>
+    /// <returns>The principal whose subject is the resolved principal id.</returns>
+    /// <exception cref="InvalidOperationException">The verifier answered a principal that names no subject.</exception>
     // See ADR-1035.
     private async ValueTask<ClaimsPrincipal> NormalizeSubjectToPrincipalAsync(
         OpenIdContext openIdContext,
+        ResolvedConnection connection,
         ClaimsPrincipal principal,
         CancellationToken cancellationToken
     )
     {
+        var subject = openIdContext.GetSubjectId(principal);
+        if (string.IsNullOrEmpty(subject))
+        {
+            throw new InvalidOperationException(
+                "The credential verifier answered a principal that names no subject, so nobody is signed in."
+            );
+        }
+
+        var identity = new ConnectionIdentity
+        {
+            Connection = connection,
+            Subject = subject,
+            Issuer = principal.FindFirst(JoseClaimNames.Payload.Iss)?.Value,
+            User = principal,
+        };
         var principalId = await PrincipalResolver.ResolvePrincipalIdAsync(
             openIdContext,
-            principal,
+            identity,
             cancellationToken
         );
-        if (string.IsNullOrEmpty(principalId))
-        {
-            return principal;
-        }
 
         return openIdContext.NormalizeSubjectId(principal, principalId);
     }

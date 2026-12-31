@@ -37,10 +37,16 @@ public static class OpenIdMaxLengths
     public const int Issuer = 1000;
 
     /// <summary>
-    /// Specifies the maximum length of a federated identity's <c>JoinKey</c> (such as a verified email address used by
-    /// the linking policy).
+    /// Specifies the maximum length of the value of a federated identity's <c>JoinKey</c> (such as a verified email
+    /// address used by the linking policy).
     /// </summary>
     public const int JoinKey = 300;
+
+    /// <summary>
+    /// Specifies the maximum length of the kind of a federated identity's <c>JoinKey</c> (such as the name of the claim
+    /// the linking policy read its value from).
+    /// </summary>
+    public const int JoinKeyKind = 300;
 
     /// <summary>
     /// Specifies the maximum length of a role's <c>Name</c>.

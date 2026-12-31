@@ -124,8 +124,9 @@ The identity's subject is the provider's subject, unchanged: the `sub` of an Ope
 claim, because every other claim can be reassigned to another person.
 
 An upstream subject means something only inside its connection. A path that has authenticated an `UpstreamIdentity`
-resolves it by `(ConnectionId, Subject)` and by nothing else: it is never read as a `PrincipalId` or as the principal of
-a client, the two readings that
+hands `IPrincipalResolver.ResolvePrincipalIdAsync` a `ConnectionIdentity`: the connection, the provider's subject and
+issuer, and the `ClaimsPrincipal` the factory built. It resolves by `(ConnectionId, Subject)`, compared verbatim, and by
+nothing else: it is never read as a `PrincipalId` or as the principal of a client, the two readings that
 [ADR-1035](1035-an-end-user-is-one-tenant-scoped-principal-that-every-authentication-entry-point-resolves-to.md) gives
 the subject of a principal the server issued. Without that rule, a provider that chose another user's `PrincipalId` as a
 subject would sign in as that user.
@@ -149,10 +150,16 @@ provider speaks for. `IFederatedIdentityLinkingPolicy` reads the result through 
 with the default settings an unverified email is neither recorded as a join key nor matched, so a connection can attach
 only to a principal whose join key lies in its listed domains.
 
+A join key matches only a key of the same kind, which is the claim it was read from
+([ADR-1035](1035-an-end-user-is-one-tenant-scoped-principal-that-every-authentication-entry-point-resolves-to.md)), so
+an email this section vouches for is never compared with a value another connection read from another claim. When equal
+keys belong to several principals, the identity attaches to none of them and gets a principal of its own.
+
 A tenant that joins on another claim sets `federated_identity_join_claim` and `federated_identity_verified_claim`, the
 latter a claim type the server does not own, and maps both from the provider. That setting, like turning
 `federated_identity_require_verified` off, gives up the bound of the trusted domains: the connection's provider is then
-trusted for every join key it sends, which can be another user's, and that is the operator's explicit choice.
+trusted for every join key it sends, which can be another user's, and that is the operator's explicit choice. The trust
+reaches only the principals whose recorded key was read from the same claim, never one known by another claim alone.
 
 ### 7. The first sign-in
 

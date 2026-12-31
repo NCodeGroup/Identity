@@ -102,20 +102,22 @@ store. The local-account routes nest under their connection,
 ### 2. An identity is keyed by its connection
 
 `FederatedIdentity` carries a required `ConnectionId` and is unique on `(tenant, ConnectionId, subject)`. It records the
-upstream `iss` as an optional `Issuer` when the principal carries one, for audit and display, and that issuer is not
-part of any key. A local connection's subject is the local account's id.
+upstream `iss` as an optional `Issuer` when the authenticated identity has one, for audit and display, and that issuer
+is not part of any key. A local connection's subject is the local account's id.
 
 The connection comes from the path that authenticated the user, never from an upstream claim. The interactive verifier,
 the password grant and each strategy's callback attach the connection's `ConnectionId` to the `ClaimsPrincipal` they
 produce under the claim type `urn:ncode:identity:connection`, and the `idp` claim holds the connection's `Name`. Both
-claim types are the server's: no sign-in path copies an upstream claim of either type. Principal resolution looks up
-`(ConnectionId, subject)` and provisions only a principal whose connection claim names an enabled connection. Any other
-principal keeps its raw subject as its reference and is never provisioned
+claim types are the server's: no sign-in path copies an upstream claim of either type. A sign-in path resolves its
+identity through the `ResolvedConnection` it authenticated with, never through the claim: principal resolution finds
+`(ConnectionId, subject)`, provisions it on first sight and refuses a disabled connection. Any other principal is only
+looked up, keeps its raw subject as its reference when that names no principal, and is never provisioned
 ([ADR-1035](1035-an-end-user-is-one-tenant-scoped-principal-that-every-authentication-entry-point-resolves-to.md)).
 
 Subject validation resolves the subject's connection from that claim and refuses with `access_denied` an unknown or
 disabled connection, a connection the client's `allowed_connections` does not list, and a connection that differs from
-the connection the request names.
+the connection the request names. Token exchange answers such a refusal with `invalid_request`
+([ADR-1101](1101-token-exchange-issues-delegation-and-impersonation-tokens-from-tokens-the-tenant-issued.md)).
 
 ### 3. A local account belongs to one local connection
 
@@ -262,7 +264,8 @@ local-accounts section's records by connection id.
 - [#64](https://github.com/NCodeGroup/Identity/issues/64) adds strategies to a resource that exists, with enablement,
   linkage, management routes and settings in place.
 - Every sign-in path attaches a connection: the interactive verifier, the password grant, token exchange's subject
-  validation and every host-registered scheme. A path that does not provisions nothing, which fails closed.
+  validation and every host-registered scheme. A path that resolves no identity of a connection provisions nothing,
+  which fails closed.
 - The model is larger: one more resource, one more scope and one more request parameter. The default connection keeps it
   out of sight for a tenant that needs one.
 - Subject validation reads the subject's connection from the store on every grant, authorization and CIBA request. Each

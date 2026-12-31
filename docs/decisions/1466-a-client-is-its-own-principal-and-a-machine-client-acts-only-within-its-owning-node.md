@@ -63,8 +63,8 @@ roles only at its owning node or beneath it.**
    resolver as soon as the bearer token authenticates, before the endpoint runs. Authorization and the audit recorder
    reuse the answer, so a change a client makes for itself, deleting itself included, is audited as
    `AuditActor.Client(clientId)`.
-6. **Every refusal of a client acting for itself asks the resolver.** Token exchange answers `invalid_grant` for such a
-   `subject_token`, and a client's own token is a valid `actor_token`. UserInfo answers `invalid_token`. No endpoint
+6. **Every refusal of a client acting for itself asks the resolver.** Token exchange answers `invalid_request` for such
+   a `subject_token`, and a client's own token is a valid `actor_token`. UserInfo answers `invalid_token`. No endpoint
    compares a subject with a client's principal itself.
 7. **A machine client has one owning node.** It is a control-plane-tenant client owned by the platform or by one team,
    recorded as `OwningNodeType` and `OwningNodeId` on `PersistedClient` and as `owningNodeType` and `owningNodeId` on

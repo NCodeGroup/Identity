@@ -4465,6 +4465,18 @@
       "package": "NCode.Identity.OpenId.Abstractions"
     },
     {
+      "id": "ncode-identity-openid-principalresolution-connectionidentity",
+      "group": "ncode-identity-openid-abstractions",
+      "type": "ConnectionIdentity",
+      "member": null,
+      "signatures": [
+        "public sealed class ConnectionIdentity"
+      ],
+      "summary": "Contains an identity that a connection has just authenticated and that is not resolved to a principal yet, such as a local account that verified its password or a user an upstream provider signed in. The connection and the subject name it together, and the subject means nothing outside the connection: it is never read as the identifier of a principal or as the principal of a client.",
+      "page": "/packages/openid/",
+      "package": "NCode.Identity.OpenId.Abstractions"
+    },
+    {
       "id": "ncode-identity-openid-principalresolution-federatedidentitylinkdecision",
       "group": "ncode-identity-openid-abstractions",
       "type": "FederatedIdentityLinkDecision",
@@ -4508,7 +4520,7 @@
       "signatures": [
         "public interface IPrincipalResolver"
       ],
-      "summary": "Provides an abstraction that resolves an authenticated caller to a stable, server-owned principal identifier (the value authority references and that is emitted as the `sub` claim).",
+      "summary": "Provides an abstraction that resolves who a request acts for to a stable, server-owned principal identifier (the value authority references and that is emitted as the `sub` claim). It takes two inputs that never mix: a caller whose subject the server issued, which it only looks up, and an identity a connection has just authenticated, which it finds by the connection and the subject alone and provisions on first sight.",
       "page": "/packages/openid/",
       "package": "NCode.Identity.OpenId.Abstractions"
     },
@@ -13641,6 +13653,18 @@
         "public sealed class ClientNameProjection"
       ],
       "summary": "Contains a lightweight read projection of a client's principal and client identifier, without its settings, secrets or resource server, for a reader that names the client's principal.",
+      "page": "/packages/openid/",
+      "package": "NCode.Identity.OpenId.Persistence.Abstractions"
+    },
+    {
+      "id": "ncode-identity-openid-persistence-datacontracts-federatedidentityjoinkey",
+      "group": "ncode-identity-openid-persistence-abstractions",
+      "type": "FederatedIdentityJoinKey",
+      "member": null,
+      "signatures": [
+        "public readonly record struct FederatedIdentityJoinKey"
+      ],
+      "summary": "Contains the join key of a federated identity, which the linking policy matches to attach a new identity to an existing principal: a value, qualified by the kind of thing it identifies. Two keys match only when both their kinds and their values do, so a value read as an email address never matches the same text read as an employee number.",
       "page": "/packages/openid/",
       "package": "NCode.Identity.OpenId.Persistence.Abstractions"
     },

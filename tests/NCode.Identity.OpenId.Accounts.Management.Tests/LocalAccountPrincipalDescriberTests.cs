@@ -470,6 +470,72 @@ public sealed class LocalAccountPrincipalDescriberTests : IDisposable
         Assert.Single(result);
     }
 
+    [Fact]
+    public async Task FindAsync_WhenTheAccountsOfTwoPrincipalsDifferOnlyInCase_DescribesEachAsItsOwn()
+    {
+        SetupIdentityStore();
+        SetupConnectionStore();
+        SetupIdentityNames(
+            [
+                CreateIdentityName(ConnectionId, "acc-1", "p1"),
+                CreateIdentityName(ConnectionId, "ACC-1", "p2"),
+            ],
+            "p1",
+            "p2"
+        );
+        SetupConnectionById(CreateConnection(), ConnectionId);
+        SetupAccountsByIds(
+            [CreateAccount("acc-1", "alice"), CreateAccount("ACC-1", "bob")],
+            "acc-1",
+            "ACC-1"
+        );
+
+        var query = new ControlPlanePrincipalQuery { PrincipalIds = ["p1", "p2"] };
+
+        var result = await Describer.FindAsync(
+            MockStoreManager.Object,
+            query,
+            CancellationToken.None
+        );
+
+        Assert.Equal(["p1", "p2"], result.Select(x => x.PrincipalId));
+    }
+
+    [Fact]
+    public async Task FindAsync_WhenTheAccountsOfTwoUserNamesDifferOnlyInCase_DescribesEachAsItsOwn()
+    {
+        SetupIdentityStore();
+        SetupDefaultConnectionName(CreateConnection());
+        MockAccountStore
+            .Setup(x =>
+                x.GetNamesByUserNamesAsync(
+                    ConnectionId,
+                    It.Is<IReadOnlyCollection<string>>(y => Names(y, "alice", "bob")),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .ReturnsAsync([CreateAccount("acc-1", "alice"), CreateAccount("ACC-1", "bob")])
+            .Verifiable();
+        SetupIdentitiesBySubject(
+            [
+                CreateIdentity(ConnectionId, "acc-1", "p1"),
+                CreateIdentity(ConnectionId, "ACC-1", "p2"),
+            ],
+            "acc-1",
+            "ACC-1"
+        );
+
+        var query = new ControlPlanePrincipalQuery { UserNames = ["alice", "bob"] };
+
+        var result = await Describer.FindAsync(
+            MockStoreManager.Object,
+            query,
+            CancellationToken.None
+        );
+
+        Assert.Equal(["p1", "p2"], result.Select(x => x.PrincipalId));
+    }
+
     #endregion
 
     private void SetupIdentitiesBySubject(

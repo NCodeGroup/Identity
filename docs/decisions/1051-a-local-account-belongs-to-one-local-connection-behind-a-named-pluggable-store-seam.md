@@ -9,7 +9,8 @@
 The stack authenticates an end-user by delegating to an ASP.NET Core authentication scheme at the subject-authentication
 seam
 ([ADR-1401](1401-userinfo-authenticates-an-access-token-returns-enricher-built-claims-and-audits-disclosures-on-opt-in.md)):
-the host presents a `ClaimsPrincipal`, and the runtime resolves it to a durable `PrincipalId`
+the host presents a `ClaimsPrincipal`, and the runtime looks up the durable `PrincipalId` its subject names, or keeps
+the raw subject as the reference when it names none
 ([ADR-1035](1035-an-end-user-is-one-tenant-scoped-principal-that-every-authentication-entry-point-resolves-to.md)). That
 is sufficient when another authority has already authenticated the user, but it leaves three capabilities with no
 first-class shape:
@@ -63,10 +64,13 @@ required `ConnectionId`, an optional user name, an optional email, claims, enabl
 | `PersistedLocalAccount` | credential, profile and status payload     | local connections only (1:1)         |
 
 External identities never grow password or profile columns, and resolution and linking operate on one uniform linkage
-with no local special case. A local sign-in resolves like any other: the interactive verifier and the password grant
-attach the connection's id to the principal under `urn:ncode:identity:connection`, and the account's identity yields the
-`PrincipalId` the `sub` claim carries. The payload is a data contract, like every other; pluggability is expressed by
-the store seam, not by turning the record into an interface.
+with no local special case. A local sign-in resolves like any other: the interactive sign-in and the password grant hand
+`IPrincipalResolver` a `ConnectionIdentity` of the connection and the account's subject in it, and the identity it finds
+or provisions yields the `PrincipalId` the `sub` claim carries. The `ClaimsPrincipal` of the sign-in also carries the
+connection's id under `urn:ncode:identity:connection`, which subject validation reads and principal resolution never
+does ([ADR-1535](1535-a-tenant-signs-users-in-through-named-connections-and-a-local-account-belongs-to-one.md)). The
+payload is a data contract, like every other; pluggability is expressed by the store seam, not by turning the record
+into an interface.
 
 A user name and an email are each unique within the connection and a null never conflicts, so two connections of one
 tenant can hold the same email. The `local_account_identifier` setting decides whether an account needs an email, a user
@@ -195,6 +199,8 @@ plus its identity in the connection.
 - **A `ConnectionIdentity` name for the linkage.** Rejected: it splits the `Federated*` family into mixed vocabulary
   with no clean pair, since `Identity` collides with `ClaimsIdentity` and the product name. The prefix already means
   "this system's persisted identity type", so an identity of a local connection fits the existing name.
+  `ConnectionIdentity` names the input of principal resolution, an identity a connection has just authenticated, not the
+  persisted linkage.
 - **One namespace of local accounts per tenant, with one store.** Rejected: a tenant cannot keep two groups of users
   apart, give each its own backend and password policy, or let the same email exist in both
   ([ADR-1535](1535-a-tenant-signs-users-in-through-named-connections-and-a-local-account-belongs-to-one.md)).

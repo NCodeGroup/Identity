@@ -28,13 +28,15 @@ NCode.Identity's rules for client authentication, stored grants, sessions and su
   state with no durable row. See
   [ADR-1192](../../docs/decisions/1192-dynamic-client-registration-rides-the-client-and-grant-stores-authorized-by-single-use-initial-access-tokens.md).
 - 👁 **Every grant that issues tokens for a subject validates it before it spends its credential.** A token grant sends
-  `ValidateSubjectAuthenticationCommand` through `TokenGrantSubjectValidation.ValidateAsync` from its
+  `ValidateSubjectAuthenticationCommand` through `TokenGrantSubjectValidation` from its
   `ValidateTokenGrantCommand<TGrant>` handler, an out-of-band approval sends it with no request, and a stored credential
-  issued to a client (an authorization code, a device code, an `auth_req_id`) is redeemed only by that client. The end
-  user's standing (a blocked principal, a disabled or deleted local account) is `ValidateSubjectStandingCommand`, which
-  every `ValidateSubjectAuthenticationCommand` includes, the interactive sign-in sends before it creates a session, and
-  the authorization request answers with `access_denied` instead of a login challenge; a capability with its own reason
-  to refuse an end user adds a `ValidateSubjectStandingCommand` handler with `TryAddEnumerable`. See
+  issued to a client (an authorization code, a device code, an `auth_req_id`) is redeemed only by that client.
+  `ValidateAsync` throws the refusal; token exchange reads it with `GetErrorOrDefaultAsync` and answers
+  `invalid_request`, the code RFC 8693 §2.2.2 gives a refused `subject_token`. The end user's standing (a blocked
+  principal, a disabled or deleted local account) is `ValidateSubjectStandingCommand`, which every
+  `ValidateSubjectAuthenticationCommand` includes, the interactive sign-in sends before it creates a session, and the
+  authorization request answers with `access_denied` instead of a login challenge; a capability with its own reason to
+  refuse an end user adds a `ValidateSubjectStandingCommand` handler with `TryAddEnumerable`. See
   [ADR-1225](../../docs/decisions/1225-every-grant-that-issues-tokens-for-a-subject-validates-it.md) and
   [ADR-1229](../../docs/decisions/1229-a-blocked-disabled-or-deleted-end-user-loses-its-sessions-and-is-refused-with-access-denied.md).
 - 👁 **A refresh-token rotation spends the presented token and stores its successor in one unit of work**

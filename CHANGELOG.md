@@ -1452,12 +1452,14 @@ Until the first stable release, the [Unreleased] section describes the product a
   `aud`. The subject is resolved forward through `IPrincipalResolver`, never by reversing a pairwise `sub`; effective
   scopes and audiences are downscoped through the RFC 8707 `resource` and RFC 8693 `audience` parameters; and
   refresh-token issuance from an exchange is gated per client by `token_exchange_allow_refresh_token` (off by default).
-  A token the exchange issues starts its lifetime when it is issued, so a token exchanged late in a long session is
-  valid for its full lifetime, and its `auth_time` carries the subject's original authentication. The grant is secure by
-  default: it is not in the baseline `grant_types_supported`, so an operator opts in (the conformance tenant does).
-  `ITokenRequest` / `ITokenResponse` and `TokenExchangeGrant` carry the exchange. External and enterprise-IdP federation
-  is out of scope and tracked as issue [#64](https://github.com/NCodeGroup/Identity/issues/64); the
-  `ISubjectTokenValidator` seam is its extension point.
+  An input token that is invalid, or that a policy refuses, its subject's standing included, is answered with
+  `invalid_request`, as RFC 8693 §2.2.2 requires, so a client tells a bad input token from a bad grant by the code
+  ([#1461](https://github.com/NCodeGroup/Identity/issues/1461)). A token the exchange issues starts its lifetime when it
+  is issued, so a token exchanged late in a long session is valid for its full lifetime, and its `auth_time` carries the
+  subject's original authentication. The grant is secure by default: it is not in the baseline `grant_types_supported`,
+  so an operator opts in (the conformance tenant does). `ITokenRequest` / `ITokenResponse` and `TokenExchangeGrant`
+  carry the exchange. External and enterprise-IdP federation is out of scope and tracked as issue
+  [#64](https://github.com/NCodeGroup/Identity/issues/64); the `ISubjectTokenValidator` seam is its extension point.
 
 - **`refresh_token_reuse_interval` lets a client retry a refresh with its rotated refresh token.** The interval is off
   by default and at most 60 seconds. A rotated refresh token that is presented within the interval is answered as the
@@ -2186,7 +2188,7 @@ Until the first stable release, the [Unreleased] section describes the product a
   the client's `client_id` (RFC 9068 §2.2), and `IPrincipalResolver` resolves such a subject to the client's principal
   through `IClientPrincipalResolver` while the client is enabled and to none when it is disabled, never provisioning a
   federated principal for it. `IClientPrincipalResolver` answers each caller once per request, so a request reads the
-  client its caller acts as at most once. Token exchange refuses such a token as its `subject_token` (`invalid_grant`)
+  client its caller acts as at most once. Token exchange refuses such a token as its `subject_token` (`invalid_request`)
   and accepts it as its `actor_token`, and UserInfo refuses it (`invalid_token`), both as `IClientPrincipalResolver`
   decides. A machine client becomes the owner of what it creates within its owning node, its management changes are
   audited with the `client` actor, which the management API resolves when it authenticates the caller, so a machine
@@ -4700,11 +4702,13 @@ Until the first stable release, the [Unreleased] section describes the product a
   [ADR-1535](docs/decisions/1535-a-tenant-signs-users-in-through-named-connections-and-a-local-account-belongs-to-one.md)).
 
 - **An identity is keyed by the connection that authenticated it.** A federated identity is unique on
-  `(tenant, connection, subject)` and the connection comes from a server-owned claim, never from an upstream claim; a
-  disabled connection's subjects are refused with `access_denied`; failed-password limits count per connection account;
-  a disabled connection, and a connection whose strategy is not `local`, mails no password reset code and refuses a
-  reset, answering a reset request as a tenant with resets off does, so the answer tells nothing about an account
-  ([#931](https://github.com/NCodeGroup/Identity/issues/931),
+  `(tenant, connection, subject)`, its subject is compared verbatim as the case-sensitive string it is, and the
+  connection comes from the path that authenticated the identity, never from an upstream claim; a disabled connection's
+  subjects are refused with `access_denied`, or with `invalid_request` at token exchange; failed-password limits count
+  per connection account; a disabled connection, and a connection whose strategy is not `local`, mails no password reset
+  code and refuses a reset, answering a reset request as a tenant with resets off does, so the answer tells nothing
+  about an account ([#931](https://github.com/NCodeGroup/Identity/issues/931),
+  [#1476](https://github.com/NCodeGroup/Identity/issues/1476),
   [ADR-1535](docs/decisions/1535-a-tenant-signs-users-in-through-named-connections-and-a-local-account-belongs-to-one.md)).
 
 - **A tenant's colors keep every text, key and focus ring readable.** `createAppTheme` passes `branding_primary_color`
@@ -5718,12 +5722,13 @@ Until the first stable release, the [Unreleased] section describes the product a
 - **Every authentication entry point resolves the verified credential to one stable, server-owned principal id** (issue
   [#60](https://github.com/NCodeGroup/Identity/issues/60),
   [ADR-1035](docs/decisions/1035-an-end-user-is-one-tenant-scoped-principal-that-every-authentication-entry-point-resolves-to.md)).
-  Interactive login (after the pluggable `IInteractiveCredentialVerifier`, before the session is established),
-  resource-owner-password and bearer re-authentication all key grants, consent, sessions and revocation by
-  `SubjectAuthentication.PrincipalId`, so revoking everything for a subject and reusing consent span a user's activity
-  however they authenticated, and the internal `LocalAccountId` is never emitted as `sub`
+  Interactive login (after the pluggable `IInteractiveCredentialVerifier`, before the session is established) and the
+  resource-owner-password grant resolve the identity their connection authenticated, provisioning its principal on first
+  sight, bearer re-authentication looks the principal of its token up, and all of them key grants, consent, sessions and
+  revocation by `SubjectAuthentication.PrincipalId`, so revoking everything for a subject and reusing consent span a
+  user's activity however they authenticated, and the internal `LocalAccountId` is never emitted as `sub`
   ([ADR-1035](docs/decisions/1035-an-end-user-is-one-tenant-scoped-principal-that-every-authentication-entry-point-resolves-to.md)).
-  `IPrincipalResolver.ResolvePrincipalIdAsync(OpenIdContext, ClaimsPrincipal, CancellationToken)` is a self-contained
+  `IPrincipalResolver.ResolvePrincipalIdAsync(OpenIdContext, ConnectionIdentity, CancellationToken)` is a self-contained
   unit of work with no persistence types in its signature. The persistence and request `SubjectId` members hold the
   resolved principal id.
 
@@ -5759,17 +5764,18 @@ Until the first stable release, the [Unreleased] section describes the product a
 
 - **A blocked principal is shut out everywhere.** Blocking terminates every session of the principal with `user_blocked`
   (`SessionTerminationReasons.UserBlocked`), which revokes its grants and sends back-channel logout, and keeps its
-  consents; every grant refuses a blocked principal with `access_denied`, and the authorization request and the
-  interactive sign-in refuse it with `access_denied`
+  consents; every grant refuses a blocked principal with `access_denied`, or with `invalid_request` at token exchange,
+  and the authorization request and the interactive sign-in refuse it with `access_denied`
   ([ADR-1229](docs/decisions/1229-a-blocked-disabled-or-deleted-end-user-loses-its-sessions-and-is-refused-with-access-denied.md),
   issue [#289](https://github.com/NCodeGroup/Identity/issues/289)).
 
 - **Every grant that issues tokens for a subject validates it.** The device-code grant, the CIBA grant (at the token
   endpoint, and at the approval for every delivery mode) and the token-exchange grant send
   `ValidateSubjectAuthenticationCommand`, the device-code and CIBA grants before they spend their credential, so a
-  disabled, deleted or blocked end user is refused with `access_denied`, and a refused CIBA approval denies the request.
-  A device code and an `auth_req_id` are redeemed only by the client they were issued to (`invalid_grant`). The device
-  verification endpoint checks the server-side session of its cookie and asks for a login when that session has ended.
+  disabled, deleted or blocked end user is refused with `access_denied`, or with `invalid_request` at token exchange,
+  where it makes the `subject_token` unacceptable, and a refused CIBA approval denies the request. A device code and an
+  `auth_req_id` are redeemed only by the client they were issued to (`invalid_grant`). The device verification endpoint
+  checks the server-side session of its cookie and asks for a login when that session has ended.
   `ValidateSubjectAuthenticationCommand.OpenIdRequest` is nullable (`null` outside a protocol request skips the
   request's `max_age`, `acr_values` and `claims` checks), and `ICibaRequestService.ApproveAsync` returns `false` for a
   refused approving subject
@@ -5854,8 +5860,8 @@ Until the first stable release, the [Unreleased] section describes the product a
   protocol client reads it as `TokenResponse.RefreshTokenExpiresIn`, which the BFF uses to cap a session. A token whose
   family has passed its horizon is refused, so shortening the lifetime ends existing families, and introspection reports
   such a token as inactive. Token exchange starts the family of a refresh token it issues at the subject token's
-  `auth_time` and refuses a subject token without one with `invalid_grant`. `ITokenService` returns `IssuedRefreshToken`
-  for refresh tokens, and `RefreshTokenGrant` carries `LineageCreatedWhen`
+  `auth_time` and refuses a subject token without one with `invalid_request`. `ITokenService` returns
+  `IssuedRefreshToken` for refresh tokens, and `RefreshTokenGrant` carries `LineageCreatedWhen`
   ([ADR-1297](docs/decisions/1297-a-refresh-token-family-expires-at-a-fixed-horizon-that-the-token-response-announces.md),
   issue [#417](https://github.com/NCodeGroup/Identity/issues/417)).
 

@@ -32,7 +32,7 @@ which is sound only when the value is a fixed horizon that never moves later wit
    envelope because nothing queries it: a fresh issuance sets it to its own issuance time, and a rotation or a retry
    carries the presented token's value forward through `CreateSecurityTokenRequest.RefreshTokenLineageCreatedWhen`. A
    refresh token issued by token exchange starts its family at the subject token's `auth_time`, not at the exchange, and
-   the exchange is refused with `invalid_grant` when the subject token carries no `auth_time` or the horizon counted
+   the exchange is refused with `invalid_request` when the subject token carries no `auth_time` or the horizon counted
    from it has passed, so exchange cannot renew a family.
 2. **The policies say how a token expires within its family.** Under `absolute`, every token of the family expires at
    the family's horizon. Under `sliding`, a token expires `refresh_token_sliding_lifetime` (clients, `Min`, default 15

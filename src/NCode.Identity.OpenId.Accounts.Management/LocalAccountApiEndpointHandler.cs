@@ -157,7 +157,8 @@ internal class LocalAccountApiEndpointHandler(
     /// </remarks>
     /// <param name="storeManager">The store manager that reads the identity.</param>
     /// <param name="connectionId">The identifier of the connection that holds the account.</param>
-    /// <param name="localAccountId">The identifier of the local account.</param>
+    /// <param name="localAccountId">The identifier of the local account as its store holds it, which is the subject of
+    /// its identity. A route's identifier can differ from it in case.</param>
     /// <param name="cancellationToken">The token that cancels the read.</param>
     /// <returns>The identifier of the principal, or <see langword="null"/> when the account has no identity.</returns>
     private static async ValueTask<string?> FindPrincipalIdAsync(
@@ -195,10 +196,7 @@ internal class LocalAccountApiEndpointHandler(
         var identities = await storeManager
             .GetStore<IFederatedIdentityStore>()
             .GetByConnectionSubjectsAsync(connectionId, localAccountIds, cancellationToken);
-        var principalIds = new Dictionary<string, string>(
-            identities.Count,
-            StringComparer.OrdinalIgnoreCase
-        );
+        var principalIds = new Dictionary<string, string>(identities.Count, StringComparer.Ordinal);
         foreach (var identity in identities)
         {
             principalIds[identity.Subject] = identity.PrincipalId;
@@ -706,7 +704,7 @@ internal class LocalAccountApiEndpointHandler(
         var principalId = await FindPrincipalIdAsync(
             storeManager,
             connection.ConnectionId,
-            localAccountId,
+            account.LocalAccountId,
             cancellationToken
         );
 
@@ -792,7 +790,7 @@ internal class LocalAccountApiEndpointHandler(
         var identityStore = storeManager.GetStore<IFederatedIdentityStore>();
         var identity = await identityStore.GetByConnectionSubjectAsync(
             connection.ConnectionId,
-            localAccountId,
+            account.LocalAccountId,
             cancellationToken
         );
         string? removedPrincipalId = null;
@@ -1012,7 +1010,7 @@ internal class LocalAccountApiEndpointHandler(
                 var principalId = await FindPrincipalIdAsync(
                     storeManager,
                     connection.ConnectionId,
-                    route.LocalAccountId,
+                    account.LocalAccountId,
                     cancellationToken
                 );
 
@@ -1118,7 +1116,7 @@ internal class LocalAccountApiEndpointHandler(
         var principalId = await FindPrincipalIdAsync(
             storeManager,
             connection.ConnectionId,
-            localAccountId,
+            account.LocalAccountId,
             cancellationToken
         );
 
@@ -1418,7 +1416,7 @@ internal class LocalAccountApiEndpointHandler(
             .GetStore<IFederatedIdentityStore>()
             .GetByConnectionSubjectAsync(
                 found.Connection.ConnectionId,
-                localAccountId,
+                found.Account.LocalAccountId,
                 cancellationToken
             );
         if (identity is null)

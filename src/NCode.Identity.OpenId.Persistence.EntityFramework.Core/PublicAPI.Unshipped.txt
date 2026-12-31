@@ -141,12 +141,12 @@ NCode.Identity.OpenId.Persistence.EntityFramework.Core.Entities.FederatedIdentit
 NCode.Identity.OpenId.Persistence.EntityFramework.Core.Entities.FederatedIdentityEntity.Issuer.init -> void
 NCode.Identity.OpenId.Persistence.EntityFramework.Core.Entities.FederatedIdentityEntity.JoinKey.get -> string?
 NCode.Identity.OpenId.Persistence.EntityFramework.Core.Entities.FederatedIdentityEntity.JoinKey.init -> void
+NCode.Identity.OpenId.Persistence.EntityFramework.Core.Entities.FederatedIdentityEntity.JoinKeyKind.get -> string?
+NCode.Identity.OpenId.Persistence.EntityFramework.Core.Entities.FederatedIdentityEntity.JoinKeyKind.init -> void
 NCode.Identity.OpenId.Persistence.EntityFramework.Core.Entities.FederatedIdentityEntity.NormalizedFederatedIdentityId.get -> string!
 NCode.Identity.OpenId.Persistence.EntityFramework.Core.Entities.FederatedIdentityEntity.NormalizedFederatedIdentityId.init -> void
 NCode.Identity.OpenId.Persistence.EntityFramework.Core.Entities.FederatedIdentityEntity.NormalizedJoinKey.get -> string?
 NCode.Identity.OpenId.Persistence.EntityFramework.Core.Entities.FederatedIdentityEntity.NormalizedJoinKey.init -> void
-NCode.Identity.OpenId.Persistence.EntityFramework.Core.Entities.FederatedIdentityEntity.NormalizedSubject.get -> string!
-NCode.Identity.OpenId.Persistence.EntityFramework.Core.Entities.FederatedIdentityEntity.NormalizedSubject.init -> void
 NCode.Identity.OpenId.Persistence.EntityFramework.Core.Entities.FederatedIdentityEntity.NormalizedTenantId.get -> string!
 NCode.Identity.OpenId.Persistence.EntityFramework.Core.Entities.FederatedIdentityEntity.NormalizedTenantId.init -> void
 NCode.Identity.OpenId.Persistence.EntityFramework.Core.Entities.FederatedIdentityEntity.Subject.get -> string!

@@ -16,8 +16,8 @@ namespace NCode.Identity.OpenId.Persistence.EntityFramework.Core.Entities;
 /// natural key. The complimentary DTO for this entity is <c>PersistedFederatedIdentity</c>.
 /// </summary>
 [Index(nameof(TenantId), nameof(NormalizedFederatedIdentityId), IsUnique = true)]
-[Index(nameof(TenantId), nameof(ConnectionId), nameof(NormalizedSubject), IsUnique = true)]
-[Index(nameof(TenantId), nameof(NormalizedJoinKey))]
+[Index(nameof(TenantId), nameof(ConnectionId), nameof(Subject), IsUnique = true)]
+[Index(nameof(TenantId), nameof(JoinKeyKind), nameof(NormalizedJoinKey))]
 public sealed class FederatedIdentityEntity : ISupportTenantEntity, ISupportConcurrencyToken
 {
     /// <summary>
@@ -77,24 +77,26 @@ public sealed class FederatedIdentityEntity : ISupportTenantEntity, ISupportConc
     public required string? Issuer { get; init; }
 
     /// <summary>
-    /// Gets the subject value (the OpenID <c>sub</c>) as issued by the connection.
+    /// Gets the subject value (the OpenID <c>sub</c>) as issued by the connection. It is a case-sensitive string, so it
+    /// is indexed and matched verbatim: two subjects that differ only in case name two end users.
     /// </summary>
+    // See ADR-1052.
     [Unicode(false)]
     [MaxLength(OpenIdMaxLengths.SubjectId)]
     public required string Subject { get; init; }
 
     /// <summary>
-    /// Gets the value of <see cref="Subject"/> in lowercase so that lookups can be sargable for DBMS engines that don't
-    /// support case-insensitive indices.
+    /// Gets the kind of <see cref="JoinKey"/>, such as the name of the claim its value was read from. Kinds are
+    /// compared verbatim. This value is <c>null</c> when the connection asserts no usable join key.
     /// </summary>
     [Unicode(false)]
-    [MaxLength(OpenIdMaxLengths.SubjectId)]
-    public required string NormalizedSubject { get; init; }
+    [MaxLength(OpenIdMaxLengths.JoinKeyKind)]
+    public required string? JoinKeyKind { get; init; }
 
     /// <summary>
-    /// Gets the optional join key (such as a verified email address) asserted by this connection identity, used by the
-    /// linking policy to deterministically attach a new identity to an existing principal. This value is <c>null</c>
-    /// when the connection asserts no usable join key.
+    /// Gets the value of the optional join key (such as a verified email address) asserted by this connection identity,
+    /// used by the linking policy to attach a new identity to an existing principal. This value is <c>null</c> when the
+    /// connection asserts no usable join key.
     /// </summary>
     [Unicode(false)]
     [MaxLength(OpenIdMaxLengths.JoinKey)]

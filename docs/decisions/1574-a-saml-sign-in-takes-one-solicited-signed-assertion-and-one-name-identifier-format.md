@@ -11,8 +11,8 @@ signs a user in through the two steps of a redirect connection
 ([ADR-1562](1562-a-redirect-connection-signs-a-user-in-through-a-single-use-transaction-bound-to-the-browser.md)): it
 begins with a request to the provider and completes with the provider's response.
 [ADR-1573](1573-the-saml-strategy-reads-only-the-octets-a-verified-signature-covers.md) turns that response into a
-`SamlAssertion` whose every value a trusted key signed. What is left to decide is which signed assertions sign a user
-in, and as whom.
+`SamlAssertion` in which a trusted key signed everything the assertion says. What is left to decide is which signed
+assertions sign a user in, and as whom.
 
 The forces:
 
@@ -145,8 +145,10 @@ subject, the provider's entity identifier as the issuer, `AuthnInstant` as the a
   attribute that repeats adds its values. A value with an element inside and an `EncryptedAttribute` refuse the sign-in,
   and `NameFormat`, `FriendlyName` and `xsi:type` are ignored.
 - The `NameID` is the subject and no claim. An operator who wants the email sends it as an attribute.
-- SAML asserts nothing about an email's verification, so `email` counts as verified only under `trust_unmarked_email`
-  and the trusted domains.
+- SAML itself says nothing about an email's verification, so `email` counts as verified only under
+  `trust_unmarked_email` and the trusted domains. An attribute named `email_verified` is the one exception: it is judged
+  as [ADR-1564](1564-a-connection-maps-only-listed-claims-and-vouches-for-emails-only-in-its-trusted-domains.md) section
+  6 judges that claim, trusted domains included.
 - Without `claims`, the default mapping reads the names that Entra ID and AD FS send and the LDAP names that other
   providers send:
 
@@ -168,8 +170,8 @@ subject, the provider's entity identifier as the issuer, `AuthnInstant` as the a
 ### 7. Failures
 
 A refusal is a reason of the strategy's own vocabulary, which the server logs with the tenant and the connection. The
-user sees `connection_failed`. A provider's `StatusMessage`, and no part of a response, reaches a page, a log or an
-audit record.
+user sees `connection_failed`. No text of a response, such as a provider's `StatusMessage`, reaches a page or an audit
+record, and none reaches a log, except the name identifier format that section 5 logs.
 
 ## Options considered
 

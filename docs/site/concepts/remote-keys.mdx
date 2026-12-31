@@ -478,7 +478,9 @@ the ECDH shared secret of one message passes through the replica, never the key.
 - **An Azure key holds at most `MaxKeyVersions` versions.** Key Vault deletes whole keys only, so removing a record
   disables its version, and the key is deleted, recoverably, once none of its versions is enabled; a group continues
   under a fresh key name once its key is full or deleted. An identity without the `list` and `delete` key permissions
-  leaves each destroyed version in the vault, disabled.
+  leaves each destroyed version in the vault, disabled. The sweep lists enabled versions only, so a key whose deletion
+  is refused or fails after its last version is disabled stays in the vault until a later key of its group becomes a
+  version of it and is destroyed, or an operator deletes it.
 - **Azure Key Vault and Google Cloud KMS hold no `ECDH-ES` key.** A tenant in either holds `RSA-OAEP*` encryption keys.
 - **The platform's, clients' and resource servers' keys stay local.** A tenant's keys, and a protocol client's or a
   BFF's key ring keys, can be held in a service.

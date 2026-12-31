@@ -17,9 +17,6 @@ namespace NCode.Identity.Coordination.EndToEnd.Tests.Infrastructure;
 /// </summary>
 public sealed class SentinelContainerFixture : IAsyncLifetime
 {
-    private const string Image =
-        "valkey/valkey:9.2.0@sha256:1c2b25b09f354c66fe994733acdf12fcfd4bdf6f3bd92b88a93a70378d884056";
-
     /// <summary>
     /// The name of the service the Sentinels monitor.
     /// </summary>
@@ -89,7 +86,7 @@ public sealed class SentinelContainerFixture : IAsyncLifetime
 
         var script = CreateScript();
         var waitStrategy = Wait.ForUnixContainer().UntilMessageIsLogged(ReadyMessage);
-        var builder = new ContainerBuilder(Image)
+        var builder = new ContainerBuilder(ProviderContainersFixture.ValkeyImage)
             .WithResourceMapping(certificateBytes, CertificateFile)
             .WithResourceMapping(privateKeyBytes, PrivateKeyFile)
             .WithEntrypoint("sh", "-c")

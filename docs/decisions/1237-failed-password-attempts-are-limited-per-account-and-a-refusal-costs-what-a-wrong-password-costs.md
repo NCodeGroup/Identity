@@ -119,7 +119,7 @@ verified, a refusal included, is counted under that key.**
    clear the count through `IPostCommitSecurityEffects.ResetPasswordAttemptsAsync` after the commit and, for a reset,
    the termination of the sessions, before the audit record, on its own bounded token
    ([ADR-1351](1351-work-that-follows-a-committed-change-runs-on-its-own-bounded-token.md)). The recovery of an
-   administrator, `recover-admin`, clears the count of the account it creates or restores through `ResetAsync` after its
+   administrator, `recover-admin`, clears the count of the account it creates or restores the same way, after its
    commit. A reset restores the access of the end user whose password was being guessed.
 10. **An identifier that no account matches is counted too.** The store returns the key of the identifier as submitted,
     so the count, the refusal and the answer of the limit are the same for an identifier that an account matches and for

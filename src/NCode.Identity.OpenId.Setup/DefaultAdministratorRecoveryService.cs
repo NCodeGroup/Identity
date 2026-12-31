@@ -15,7 +15,6 @@ using NCode.Identity.OpenId.Accounts.Management;
 using NCode.Identity.OpenId.Accounts.Management.Auditing;
 using NCode.Identity.OpenId.Accounts.Management.Contracts;
 using NCode.Identity.OpenId.Accounts.Stores;
-using NCode.Identity.OpenId.Authentication.Passwords;
 using NCode.Identity.OpenId.Authentication.Subject;
 using NCode.Identity.OpenId.Connections;
 using NCode.Identity.OpenId.GlobalDirectory;
@@ -39,9 +38,10 @@ namespace NCode.Identity.OpenId.Setup;
 /// <see cref="BuiltInRoles.CellAdmin"/> at the cell's node, and any other cell refuses recovery. An existing account is
 /// enabled and gets the new password, a missing one is created as setup creates the root administrator, and the role
 /// assignment is added when the principal lacks it. The changes are staged on one store manager and saved once, then
-/// the account's failed password attempts are cleared and each change is audited. An existing account also loses every
-/// second-factor credential it holds, so the restored administrator signs in with the new password alone, and the
-/// audit names the kind and identifier of each removed credential, never a name or a secret.
+/// the account's failed password attempts are cleared through <see cref="IPostCommitSecurityEffects"/> and each
+/// change is audited. An existing account also loses every second-factor credential it holds, so the restored
+/// administrator signs in with the new password alone, and the audit names the kind and identifier of each removed
+/// credential, never a name or a secret.
 /// </summary>
 // See ADR-1536.
 internal sealed class DefaultAdministratorRecoveryService(
@@ -51,7 +51,6 @@ internal sealed class DefaultAdministratorRecoveryService(
     IAmbientTenantAccessor ambientTenantAccessor,
     ILocalAccountCreator localAccountCreator,
     LocalAccountStoreCatalog localAccountStoreCatalog,
-    IPasswordAttemptLimiter passwordAttemptLimiter,
     IPostCommitSecurityEffects postCommitSecurityEffects,
     IManagementAuditRecorder managementAuditRecorder,
     ICryptoService cryptoService,
@@ -71,8 +70,6 @@ internal sealed class DefaultAdministratorRecoveryService(
     private ILocalAccountCreator LocalAccountCreator { get; } = localAccountCreator;
 
     private LocalAccountStoreCatalog LocalAccountStoreCatalog { get; } = localAccountStoreCatalog;
-
-    private IPasswordAttemptLimiter PasswordAttemptLimiter { get; } = passwordAttemptLimiter;
 
     private IPostCommitSecurityEffects PostCommitSecurityEffects { get; } =
         postCommitSecurityEffects;
@@ -183,11 +180,13 @@ internal sealed class DefaultAdministratorRecoveryService(
             await storeManager.SaveChangesAsync(cancellationToken);
 
             var attemptKey = LocalAccountAttemptKeys.ForAccount(recovered.LocalAccountId);
-            await PasswordAttemptLimiter.ResetAsync(
+
+            // The change is committed, so clearing runs on its own bounded token and a failure is logged. See ADR-1237
+            // and ADR-1351.
+            await PostCommitSecurityEffects.ResetPasswordAttemptsAsync(
                 tenantId,
                 connection.ConnectionId,
-                attemptKey,
-                cancellationToken
+                attemptKey
             );
         }
 

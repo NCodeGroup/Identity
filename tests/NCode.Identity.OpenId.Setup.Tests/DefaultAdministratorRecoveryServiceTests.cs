@@ -14,7 +14,6 @@ using NCode.Identity.OpenId.Accounts.Management;
 using NCode.Identity.OpenId.Accounts.Management.Auditing;
 using NCode.Identity.OpenId.Accounts.Management.Contracts;
 using NCode.Identity.OpenId.Accounts.Stores;
-using NCode.Identity.OpenId.Authentication.Passwords;
 using NCode.Identity.OpenId.Authentication.Subject;
 using NCode.Identity.OpenId.Connections;
 using NCode.Identity.OpenId.GlobalDirectory;
@@ -60,7 +59,6 @@ public sealed class DefaultAdministratorRecoveryServiceTests : IDisposable
     private Mock<IDisposable> MockUnscopedScope { get; }
     private Mock<IDisposable> MockTenantScope { get; }
     private Mock<ILocalAccountCreator> MockLocalAccountCreator { get; }
-    private Mock<IPasswordAttemptLimiter> MockPasswordAttemptLimiter { get; }
     private Mock<IPostCommitSecurityEffects> MockPostCommitSecurityEffects { get; }
     private Mock<IManagementAuditRecorder> MockAuditRecorder { get; }
     private Mock<ICryptoService> MockCryptoService { get; }
@@ -84,7 +82,6 @@ public sealed class DefaultAdministratorRecoveryServiceTests : IDisposable
         MockUnscopedScope = MockRepository.Create<IDisposable>();
         MockTenantScope = MockRepository.Create<IDisposable>();
         MockLocalAccountCreator = MockRepository.Create<ILocalAccountCreator>();
-        MockPasswordAttemptLimiter = MockRepository.Create<IPasswordAttemptLimiter>();
         MockPostCommitSecurityEffects = MockRepository.Create<IPostCommitSecurityEffects>();
         MockAuditRecorder = MockRepository.Create<IManagementAuditRecorder>();
         MockCryptoService = MockRepository.Create<ICryptoService>();
@@ -119,7 +116,6 @@ public sealed class DefaultAdministratorRecoveryServiceTests : IDisposable
             MockAmbientTenantAccessor.Object,
             MockLocalAccountCreator.Object,
             new LocalAccountStoreCatalog([registration]),
-            MockPasswordAttemptLimiter.Object,
             MockPostCommitSecurityEffects.Object,
             MockAuditRecorder.Object,
             MockCryptoService.Object,
@@ -327,13 +323,12 @@ public sealed class DefaultAdministratorRecoveryServiceTests : IDisposable
             .Setup(x => x.SaveChangesAsync(It.IsAny<CancellationToken>()))
             .Returns(ValueTask.CompletedTask)
             .Verifiable(Times.Once());
-        MockPasswordAttemptLimiter
+        MockPostCommitSecurityEffects
             .Setup(x =>
-                x.ResetAsync(
+                x.ResetPasswordAttemptsAsync(
                     TenantId,
                     ConnectionId,
-                    LocalAccountAttemptKeys.ForAccount(LocalAccountId),
-                    It.IsAny<CancellationToken>()
+                    LocalAccountAttemptKeys.ForAccount(LocalAccountId)
                 )
             )
             .Returns(ValueTask.CompletedTask)
@@ -462,25 +457,6 @@ public sealed class DefaultAdministratorRecoveryServiceTests : IDisposable
             )
             .Returns(ValueTask.CompletedTask)
             .Verifiable(Times.Once());
-        MockPasswordAttemptLimiter
-            .Setup(x =>
-                x.ResetAsync(
-                    TenantId,
-                    ConnectionId,
-                    LocalAccountAttemptKeys.ForAccount(LocalAccountId),
-                    It.IsAny<CancellationToken>()
-                )
-            )
-            .ThrowsAsync(new InvalidOperationException("counter store down"));
-        MockPostCommitSecurityEffects
-            .Setup(x =>
-                x.ResetPasswordAttemptsAsync(
-                    TenantId,
-                    ConnectionId,
-                    LocalAccountAttemptKeys.ForAccount(LocalAccountId)
-                )
-            )
-            .Returns(ValueTask.CompletedTask);
         var service = CreateService();
 
         var result = await service.RecoverAsync(CreateOptions(), CancellationToken.None);

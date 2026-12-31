@@ -80,7 +80,7 @@ tracks the alignment. A family record relates to no other family record: a chang
 Cite a template record as `project-template ADR-NNNN`. Cite another repository's record as `<owner>/<repo> ADR-NNNN`,
 linked to it on the same line. The family numbers its records from 1000 and the template below 1000
 ([project-template ADR-0012](docs/decisions/project-template/0012-the-templates-records-are-numbered-below-1000-a-projects-from-1000.md)),
-so a bare ADR number names one record. Twelve family records override template records:
+so a bare ADR number names one record. Thirteen family records override template records:
 
 - [ADR-1261](docs/decisions/1261-the-main-branch-takes-only-reviewed-pull-requests-squash-merged-by-the-merge-queue-past-required-checks.md):
   supersedes project-template ADR-0013 and the merge method of project-template ADR-0904's queue, because `main` takes
@@ -93,6 +93,9 @@ so a bare ADR number names one record. Twelve family records override template r
 - [ADR-1314](docs/decisions/1314-protocol-endpoints-keep-the-http-methods-their-specifications-require.md) supersedes
   project-template ADR-0129's decision 2 for the authorization, continue and end-session endpoints, whose GET the OAuth
   2.0 and OpenID Connect specifications require.
+- [ADR-1562](docs/decisions/1562-a-redirect-connection-signs-a-user-in-through-a-single-use-transaction-bound-to-the-browser.md)
+  supersedes project-template ADR-0129's decision 2 for a connection's callback and for the login page that begins a
+  redirect sign-in, which a browser reaches by redirect with `GET`.
 - [ADR-1424](docs/decisions/1424-a-management-route-authorizes-at-the-node-it-names-before-it-reads-through-replaceable-validators.md):
   supersedes project-template ADR-0129's decision 6 for the management API, which answers a caller without authority
   `403` for any identifier, because it authorizes at a node before it reads, so the answer discloses nothing.

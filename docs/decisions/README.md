@@ -264,6 +264,7 @@ The records are grouped by area; within an area they are in number order.
 | [1395](./1395-grant-payloads-have-one-versioned-serializer-and-a-stored-record-missing-written-members-fails-closed.md) | Grant payloads have one versioned serializer, and a stored record missing written members fails closed | Accepted |
 | [1401](./1401-userinfo-authenticates-an-access-token-returns-enricher-built-claims-and-audits-disclosures-on-opt-in.md) | UserInfo authenticates an access token, returns enricher-built claims, and audits disclosures on opt-in | Accepted |
 | [1498](./1498-protocol-endpoints-answer-the-x-fapi-interaction-id-header.md) | Protocol endpoints answer the x-fapi-interaction-id header | Accepted |
+| [1565](./1565-an-upstream-token-selects-its-connection-by-issuer-and-counts-only-for-opted-in-uses.md) | An upstream token selects its connection by issuer and counts only for opted-in uses | Accepted |
 
 ### Client authentication and outbound calls
 
@@ -308,6 +309,7 @@ The records are grouped by area; within an area they are in number order.
 | [1479](./1479-a-protocol-clients-and-a-bffs-keys-can-be-held-in-a-key-management-service.md) | A protocol client's and a BFF's keys can be held in a key management service | Accepted |
 | [1539](./1539-secrets-management-is-ncode-identity-secrets-abstractions-over-the-ncode-secrets-key-model-and-neither-product-references-it.md) | Secrets management is NCode.Identity.Secrets.Abstractions over the NCode.Secrets key model, and neither product references it | Accepted |
 | [1542](./1542-every-call-to-a-key-management-service-is-ncode-secrets-and-ncode-identity-wraps-root-keys-through-one-vendor-neutral-adapter.md) | Every call to a key management service is NCode.Secrets', and NCode.Identity wraps root keys through one vendor-neutral adapter | Accepted |
+| [1563](./1563-a-connection-owns-its-upstream-credentials-as-secrets-and-fetches-provider-documents-on-use.md) | A connection owns its upstream credentials as secrets and fetches provider documents on use | Accepted |
 
 ### JOSE, JWT, COSE and the protocol client
 
@@ -354,6 +356,8 @@ The records are grouped by area; within an area they are in number order.
 | [1534](./1534-a-tenants-audit-records-stream-to-its-endpoints-read-forward-from-the-audit-store-and-signed-as-standard-webhooks.md) | A tenant's audit records stream to its endpoints, read forward from the audit store and signed as Standard Webhooks | Accepted |
 | [1535](./1535-a-tenant-signs-users-in-through-named-connections-and-a-local-account-belongs-to-one.md) | A tenant signs users in through named connections, and a local account belongs to one | Accepted |
 | [1536](./1536-a-platforms-global-plane-is-a-standalone-directory-and-a-dedicated-control-plane-cell-and-every-other-cell-runs-and-is-managed-on-its-own.md) | A platform's global plane is a standalone directory and a dedicated control-plane cell, and every other cell runs and is managed on its own | Accepted |
+| [1562](./1562-a-redirect-connection-signs-a-user-in-through-a-single-use-transaction-bound-to-the-browser.md) | A redirect connection signs a user in through a single-use transaction bound to the browser | Accepted |
+| [1564](./1564-a-connection-maps-only-listed-claims-and-vouches-for-emails-only-in-its-trusted-domains.md) | A connection maps only listed claims and vouches for emails only in its trusted domains | Accepted |
 
 ### Frontend, BFF and browser security
 

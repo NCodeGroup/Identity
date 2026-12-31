@@ -218,21 +218,22 @@ calls of any C# file, and a call it names in test code needs no fix.
   needs an earlier time starts there; `DefaultOpenIdClientResolverTests` and `CoordinationReplayCacheTests` show it.
   Never write a `TimeProvider` subclass, or mock `GetUtcNow` to answer a time of its own. A strict `TimeProvider` mock
   stays only where a test drives a timer loop through the captured `CreateTimer` callback, below, whose setup pins the
-  period, or lets armed delays elapse, as the next bullet says, whose mock forwards `GetUtcNow` to the
+  period, or lets armed delays elapse, as the next bullet says. The mock for armed delays forwards `GetUtcNow` to the
   `FakeTimeProvider` where the code under test reads the time. Any other test that moves the clock under a running
-  service moves it from a collaborator call that the service's loop makes, and from the test thread only in the loop of
-  `Advance` that the next bullet allows: the service may have read the clock and not yet armed the timer it computed
-  from it, which then wakes too late (`ExecuteAsync_WhenTriggersKeepComing_RetriesAnUnsettledTeamAtItsDeadline`).
-  Rolling out: the strict `GetUtcNow` mocks that answer a time of their own, still in other test classes, move to it
+  service moves it from a collaborator call that the service's loop makes: moved from the test thread, the clock can
+  move between the service's read of it and the arming of the timer the service computed from that read, which then
+  wakes too late (`ExecuteAsync_WhenTriggersKeepComing_RetriesAnUnsettledTeamAtItsDeadline`). Such a test moves it from
+  the test thread only in the loop of `Advance` that the next bullet allows. Rolling out: the strict `GetUtcNow` mocks
+  that answer a time of their own, still in other test classes, move to a `FakeTimeProvider`
   ([#509](https://github.com/NCodeGroup/Identity/issues/509)).
-- 👁 **Let a delay elapse only once its timer is armed, and by exactly that delay.** A test of code that polls with
+- 👁 **Let a delay elapse only once its timer is armed, and by exactly that delay.** A loop of `Advance` that runs until
+  the awaited work happens stays only where neither the code nor the test depends on how far the clock ran, as when
+  `CellRegistrationServiceTests` waits for a retry to succeed. Any other test of code that polls with
   `Task.Delay(delay, TimeProvider, …)` never calls `Advance` over and over until the call completes: the clock runs on
   while the code works, so on a busy machine a token or a lease that the test means to be valid has expired by the time
-  the code reads the clock. Give the code a strict `TimeProvider` mock that arms each timer on the `FakeTimeProvider`
+  the code reads the clock. Give that code a strict `TimeProvider` mock that arms each timer on the `FakeTimeProvider`
   and records its delay, and advance by the recorded delay, as `ArmedDelays` in `NCode.Identity.Bff.Tests` does for
-  `DefaultBffUserTokenServiceTests` and `DefaultBffConnectionRevalidatorTests`. A loop of `Advance` stays only where
-  neither the code nor the test depends on how far the clock ran, as when `CellRegistrationServiceTests` waits for a
-  retry to succeed.
+  `DefaultBffUserTokenServiceTests` and `DefaultBffConnectionRevalidatorTests`.
 - 👁 **Drive a `BackgroundService`'s timer loop through the captured timer callback.** A `PeriodicTimer` on a
   `TimeProvider` asks it for `CreateTimer(callback, state, period, period)`: set that up on the strict `TimeProvider`
   mock, capture the callback and state in a `TaskCompletionSource`, return a strict `ITimer` whose `Dispose()` is set

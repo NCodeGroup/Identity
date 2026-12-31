@@ -190,6 +190,15 @@ advertise the OPTIONAL `alg:none` value in `id_token_signing_alg_values_supporte
   `.gitlab-ci/local-provider-oidcc-conformance-config.json` override for the same two modules and is deterministic (no
   polling, no separate authenticated POST). Both modules reach `FINISHED`/`REVIEW` in about 3 s with 0 failing
   conditions, and the Basic OP plan runs in about 46 s.
+- **The FAPI 1.0 Advanced plan's scripted browser.** The plan's `client` and `client2` request `openid profile`, so
+  `ensure-other-scope-order-succeeds` has two scopes to reorder. Three modules end at an error page the OP renders
+  rather than at the client's callback, and each has an `override` block in
+  [`fapi1-advanced.template.json`](../../build/conformance/fapi1-advanced.template.json) that waits on the page's
+  `authorization-error` element and snapshots it as the review placeholder:
+  `ensure-authorization-request-without-request-object-fails` (`invalid_request`: the FAPI clients require pushed
+  authorization requests), and `par-attempt-reuse-request_uri` and `par-attempt-to-use-expired-request_uri`
+  (`invalid_request_uri`, RFC 9126 §4). The reuse module's first `browser` entry carries `match-limit: 1`, so its first
+  visit signs in and only its second visit waits on the error page.
 - **A hard wall-clock bound on each plan.** `run-conformance.ps1` runs each `run-test-plan.py` invocation under a
   watchdog (`Invoke-WithDeadline`, `-PlanTimeoutSeconds`, default `1800`) that kills the plan's whole process tree and
   fails fast on overrun, so a suite container that drops out mid-plan cannot hang the run behind the suite script's

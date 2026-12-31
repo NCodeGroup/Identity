@@ -623,7 +623,7 @@ Until the first stable release, the [Unreleased] section describes the product a
   `https://` only (issue [#402](https://github.com/NCodeGroup/Identity/issues/402)).
 
 - **The host ships a production container image.** `hosts/NCode.Identity.OpenId.Host/Dockerfile` builds the host on the
-  chiseled `aspnet:10.0-noble-chiseled-extra` runtime. The image has no shell, runs as the non-root `app` user (UID
+  chiseled `aspnet:10.0-resolute-chiseled-extra` runtime. The image has no shell, runs as the non-root `app` user (UID
   1654), and serves HTTPS only on port 8443 from the PEM certificate and key mounted at `/etc/ncode-identity/tls`. It
   builds the `apps/auth` interactive bundle and serves it from `/app/auth`, so the container renders login and consent,
   and it carries the migration worker in `/app/migrations`. The SDK and Node stages cross-build on the build platform,

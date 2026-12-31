@@ -200,6 +200,26 @@ public sealed class LocalAccountCredentialStoreTests : IAsyncLifetime
 
     #endregion
 
+    #region GetByAccountAsync Tests
+
+    [Fact]
+    public async Task GetByAccountAsync_CredentialWithASecret_ReportsHasSecretWithoutTheEnvelope()
+    {
+        SetupProtector();
+        await AddAccountAsync(TenantA, AccountA, "alice");
+        Accessor.TenantId = TenantA;
+        await AddCredentialAsync(CreateCredential(AccountA, Totp, "phone"), Secret);
+
+        var listed = await ListAsync(TenantA, AccountA);
+
+        var credential = Assert.Single(listed);
+        Assert.True(credential.HasSecret);
+        Assert.Equal(TenantA, credential.TenantId);
+        Assert.Equal(AccountA, credential.LocalAccountId);
+    }
+
+    #endregion
+
     #region AddAsync Tests
 
     [Fact]

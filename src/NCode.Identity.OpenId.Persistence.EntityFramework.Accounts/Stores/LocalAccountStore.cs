@@ -697,6 +697,28 @@ internal sealed class LocalAccountStore(
             ConcurrencyToken = entity.ConcurrencyToken,
         };
 
+    /// <summary>
+    /// Projects a credential's metadata from the database, leaving the protected secret's envelope unread.
+    /// </summary>
+    private static Expression<
+        Func<LocalAccountCredentialEntity, PersistedLocalAccountCredential>
+    > CredentialMetadata =>
+        entity => new PersistedLocalAccountCredential
+        {
+            TenantId = entity.Tenant.TenantId,
+            LocalAccountId = entity.Account.LocalAccountId,
+            CredentialId = entity.CredentialId,
+            Kind = entity.Kind,
+            Name = entity.Name,
+            ExternalId = entity.ExternalId,
+            CreatedWhen = entity.CreatedWhen,
+            LastUsedWhen = entity.LastUsedWhen,
+            FailureCount = entity.FailureCount,
+            Data = entity.DataJson,
+            HasSecret = entity.ProtectedSecret != null,
+            ConcurrencyToken = entity.ConcurrencyToken,
+        };
+
     private static LocalAccountCredentialTransferRecord MapToCredentialTransferRecord(
         LocalAccountCredentialEntity entity,
         string localAccountId
@@ -750,15 +772,12 @@ internal sealed class LocalAccountStore(
         }
 
         var accountKey = account.Id;
-        var entities = await Credentials
-            .Include(entity => entity.Tenant)
-            .Include(entity => entity.Account)
+        return await Credentials
             .Where(entity => entity.LocalAccountId == accountKey)
             .OrderBy(entity => entity.CreatedWhen)
             .ThenBy(entity => entity.CredentialId)
+            .Select(CredentialMetadata)
             .ToListAsync(cancellationToken);
-
-        return entities.Select(MapFromCredentialEntity).ToList();
     }
 
     /// <inheritdoc />
@@ -768,14 +787,10 @@ internal sealed class LocalAccountStore(
         CancellationToken cancellationToken
     )
     {
-        var entity = await Credentials
-            .Include(credential => credential.Tenant)
-            .Include(credential => credential.Account)
-            .FirstOrDefaultAsync(
-                credential => credential.Kind == kind && credential.ExternalId == externalId,
-                cancellationToken
-            );
-        return entity is null ? null : MapFromCredentialEntity(entity);
+        return await Credentials
+            .Where(credential => credential.Kind == kind && credential.ExternalId == externalId)
+            .Select(CredentialMetadata)
+            .FirstOrDefaultAsync(cancellationToken);
     }
 
     /// <inheritdoc />
@@ -790,11 +805,11 @@ internal sealed class LocalAccountStore(
 
         if (credential.ExternalId is { } externalId)
         {
-            var tenantKey = tenantEntity.Id;
+            var normalizedTenantId = tenantEntity.NormalizedTenantId;
             var kind = credential.Kind;
             var isTaken =
                 Credentials.Local.Any(entity =>
-                    entity.TenantId == tenantKey
+                    entity.NormalizedTenantId == normalizedTenantId
                     && entity.Kind == kind
                     && entity.ExternalId == externalId
                 )
@@ -803,7 +818,7 @@ internal sealed class LocalAccountStore(
                     .IgnoreQueryFilters()
                     .AnyAsync(
                         entity =>
-                            entity.TenantId == tenantKey
+                            entity.NormalizedTenantId == normalizedTenantId
                             && entity.Kind == kind
                             && entity.ExternalId == externalId,
                         cancellationToken

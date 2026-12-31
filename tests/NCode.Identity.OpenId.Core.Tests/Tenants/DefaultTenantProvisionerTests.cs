@@ -1289,6 +1289,113 @@ public sealed class DefaultTenantProvisionerTests : IDisposable
     }
 
     [Fact]
+    public async Task SeedAsync_WhenCommitLosesToAConcurrentSeed_RunsTheFailureStepsOfTheDiscardedSeedOnly()
+    {
+        SetupControlPlaneTenantId();
+        var first = CreateTenant(RootTenantId);
+        var second = CreateTenant(RootTenantId);
+        var ran = new List<PersistedTenant>();
+        SetupStoreManager();
+        SetupGetTenant(RootTenantId, first, second);
+        SetupScope();
+        MockMediator
+            .Setup(x => x.SendAsync(It.IsAny<SeedTenantCommand>(), It.IsAny<CancellationToken>()))
+            .Callback(
+                (SeedTenantCommand command, CancellationToken _) =>
+                    command.Context.RunAfterFailure(_ =>
+                    {
+                        ran.Add(command.Context.Tenant);
+                        return ValueTask.CompletedTask;
+                    })
+            )
+            .Returns(ValueTask.CompletedTask)
+            .Verifiable(Times.Exactly(2));
+        var commits = 0;
+        MockStoreManager
+            .Setup(x => x.SaveChangesAsync(It.IsAny<CancellationToken>()))
+            .Returns(() =>
+                ++commits == 1
+                    ? ValueTask.FromException(new InvalidOperationException("concurrency conflict"))
+                    : ValueTask.CompletedTask
+            )
+            .Verifiable(Times.Exactly(2));
+
+        await Provisioner.SeedAsync(RootTenantId, CancellationToken.None);
+
+        var tenant = Assert.Single(ran);
+        Assert.Same(first, tenant);
+    }
+
+    [Fact]
+    public async Task SeedAsync_WhenAContributorFails_RunsTheFailureStepsAndSurfacesTheFailure()
+    {
+        // The store manager is strict with no commit set up: a seed that commits after a contributor failed fails the
+        // test.
+        SetupControlPlaneTenantId();
+        var root = CreateTenant(RootTenantId);
+        var failure = new InvalidOperationException("contributor failed");
+        var ran = new List<string>();
+        SetupStoreManager();
+        SetupGetTenant(RootTenantId, root);
+        SetupScope();
+        MockMediator
+            .Setup(x => x.SendAsync(It.IsAny<SeedTenantCommand>(), It.IsAny<CancellationToken>()))
+            .Callback(
+                (SeedTenantCommand command, CancellationToken _) =>
+                {
+                    command.Context.RunAfterFailure(_ =>
+                        ValueTask.FromException(new InvalidOperationException("destroy failed"))
+                    );
+                    command.Context.RunAfterFailure(_ =>
+                    {
+                        ran.Add("second");
+                        return ValueTask.CompletedTask;
+                    });
+                }
+            )
+            .Returns(() => ValueTask.FromException(failure))
+            .Verifiable(Times.Once);
+
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(async () =>
+            await Provisioner.SeedAsync(RootTenantId, CancellationToken.None)
+        );
+
+        Assert.Same(failure, exception);
+        Assert.Equal(["second"], ran);
+    }
+
+    [Fact]
+    public async Task SeedAsync_WhenTheSeedCommits_RunsNoFailureStep()
+    {
+        SetupControlPlaneTenantId();
+        var root = CreateTenant(RootTenantId);
+        var ran = new List<string>();
+        SetupStoreManager();
+        SetupGetTenant(RootTenantId, root);
+        SetupScope();
+        MockMediator
+            .Setup(x => x.SendAsync(It.IsAny<SeedTenantCommand>(), It.IsAny<CancellationToken>()))
+            .Callback(
+                (SeedTenantCommand command, CancellationToken _) =>
+                    command.Context.RunAfterFailure(_ =>
+                    {
+                        ran.Add("failure");
+                        return ValueTask.CompletedTask;
+                    })
+            )
+            .Returns(ValueTask.CompletedTask)
+            .Verifiable(Times.Once);
+        MockStoreManager
+            .Setup(x => x.SaveChangesAsync(It.IsAny<CancellationToken>()))
+            .Returns(ValueTask.CompletedTask)
+            .Verifiable(Times.Once);
+
+        await Provisioner.SeedAsync(RootTenantId, CancellationToken.None);
+
+        Assert.Empty(ran);
+    }
+
+    [Fact]
     public async Task SeedAsync_WhenCommitKeepsFailing_SurfacesTheLastFailure()
     {
         SetupControlPlaneTenantId();

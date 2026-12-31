@@ -199,4 +199,9 @@ internal static class EventIds
     /// Identifies the warning that the rollover pass failed to read the resource servers of a tenant.
     /// </summary>
     public const int ResourceServerListingFailed = Base + 63;
+
+    /// <summary>
+    /// Identifies the warning that a step that follows a failed seed of a tenant failed.
+    /// </summary>
+    public const int TenantSeedFailureStepFailed = Base + 64;
 }

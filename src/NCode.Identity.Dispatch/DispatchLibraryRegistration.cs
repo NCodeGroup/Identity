@@ -69,7 +69,10 @@ public static class DispatchLibraryRegistration
         /// <see cref="IDispatchJobStore"/>, the <see cref="IDispatchPayloadProtector"/> and the
         /// <see cref="IDispatchJobOwnerContext"/> the outbox needs, and may register an
         /// <see cref="IDispatchCoordinator"/> that wakes the drainer, releases the claims of a departed node and bounds
-        /// concurrent deliveries; without one the drainer polls and claims expire on their own.
+        /// concurrent deliveries and gives the prune pass to one replica per interval; without one the drainer polls,
+        /// claims expire on their own and every replica prunes. The drainer reports the outbox's backlog and attempts
+        /// through the <see cref="DispatchMetrics.MeterName"/> meter, and a pass deletes delivered jobs older than
+        /// <see cref="DispatchDrainOptions.DeliveredRetention"/>.
         /// </summary>
         /// <param name="configureOptions">
         /// An optional callback to configure the drain's <see cref="DispatchDrainOptions"/> (whether it runs, its poll
@@ -103,6 +106,11 @@ public static class DispatchLibraryRegistration
             serviceCollection.TryAddSingleton<IDispatchCoordinator, NoDispatchCoordinator>();
             serviceCollection.AddHostedService<OutboxJobDrainer>();
             serviceCollection.AddHostedService<OutboxClaimReleaser>();
+            // The outbox's instruments are created through the IMeterFactory (ADR-1197).
+            serviceCollection.AddMetrics();
+            serviceCollection.TryAddSingleton<OutboxMetrics>();
+            serviceCollection.AddHostedService<OutboxBacklogReporter>();
+            serviceCollection.AddHostedService<OutboxDeliveredPruneService>();
 
             return builder;
         }

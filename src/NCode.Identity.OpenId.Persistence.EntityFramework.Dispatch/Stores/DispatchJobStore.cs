@@ -51,6 +51,22 @@ internal sealed class DispatchJobStore(
         """;
 
     /// <summary>
+    /// The statement that counts the pending and parked jobs and reads the age of the oldest pending job on the
+    /// database's clock, in the columns <see cref="GetBacklogAsync"/> reads. The oldest job is the first row of the
+    /// index on the state and the creation time.
+    /// </summary>
+    private const string BacklogSql = $"""
+        SELECT
+            (SELECT COUNT(*) FROM "DispatchJobs" WHERE "State" = '{DispatchJobStates.Pending}'),
+            (SELECT COUNT(*) FROM "DispatchJobs" WHERE "State" = '{DispatchJobStates.Parked}'),
+            (SELECT EXTRACT(EPOCH FROM (now() - oldest."CreatedWhen"))::double precision
+             FROM "DispatchJobs" AS oldest
+             WHERE oldest."State" = '{DispatchJobStates.Pending}'
+             ORDER BY oldest."CreatedWhen"
+             LIMIT 1)
+        """;
+
+    /// <summary>
     /// The name of the collection that the cursors of the parked job pages are bound to.
     /// </summary>
     private const string CursorCollection = nameof(DispatchJobEntity);
@@ -314,6 +330,68 @@ internal sealed class DispatchJobStore(
             cancellationToken
         );
         return rows == 1;
+    }
+
+    /// <inheritdoc />
+    public async ValueTask<DispatchBacklog> GetBacklogAsync(CancellationToken cancellationToken)
+    {
+        var database = DbContext.Database;
+        await database.OpenConnectionAsync(cancellationToken);
+        try
+        {
+            var connection = database.GetDbConnection();
+            await using var command = connection.CreateCommand();
+            command.CommandText = BacklogSql;
+            command.Transaction = database.CurrentTransaction?.GetDbTransaction();
+
+            await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+            await reader.ReadAsync(cancellationToken);
+
+            var pending = reader.GetInt64(0);
+            var parked = reader.GetInt64(1);
+            TimeSpan? oldestAge = null;
+            if (!reader.IsDBNull(2))
+            {
+                var seconds = reader.GetDouble(2);
+                oldestAge = TimeSpan.FromSeconds(seconds);
+            }
+
+            return new DispatchBacklog
+            {
+                Pending = pending,
+                OldestPendingAge = oldestAge,
+                Parked = parked,
+            };
+        }
+        finally
+        {
+            await database.CloseConnectionAsync();
+        }
+    }
+
+    /// <inheritdoc />
+    public async ValueTask<int> PruneDeliveredAsync(
+        TimeSpan retention,
+        int limit,
+        CancellationToken cancellationToken
+    )
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(limit, 1);
+
+        return await DbContext.Database.ExecuteSqlAsync(
+            $"""
+            DELETE FROM "DispatchJobs"
+            WHERE "Id" IN (
+                SELECT candidate."Id" FROM "DispatchJobs" AS candidate
+                WHERE candidate."State" = {DispatchJobStates.Delivered}
+                  AND candidate."CompletedWhen" < now() - {retention}
+                ORDER BY candidate."CompletedWhen"
+                LIMIT {limit}
+                FOR UPDATE SKIP LOCKED
+            )
+            """,
+            cancellationToken
+        );
     }
 
     /// <inheritdoc />

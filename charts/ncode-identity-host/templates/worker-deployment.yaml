@@ -1,0 +1,3 @@
+{{- if .Values.worker.enabled }}
+{{- include "identity-host.deployment" (dict "root" . "component" "worker") }}
+{{- end }}

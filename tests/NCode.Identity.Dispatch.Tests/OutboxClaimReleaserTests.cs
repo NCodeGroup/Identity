@@ -51,6 +51,13 @@ public class OutboxClaimReleaserTests : BaseTests
             DispatchPermitRequest request,
             CancellationToken cancellationToken
         ) => throw new NotSupportedException();
+
+        public ValueTask<bool> TryClaimPassAsync(
+            string pass,
+            TimeSpan interval,
+            DateTimeOffset now,
+            CancellationToken cancellationToken
+        ) => throw new NotSupportedException();
     }
 
     public OutboxClaimReleaserTests()

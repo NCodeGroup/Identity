@@ -8,8 +8,8 @@ namespace NCode.Identity.Dispatch.Outbox;
 
 /// <summary>
 /// Provides the <see cref="IDispatchCoordinator"/> of a deployment that coordinates nothing: a claim owner that is
-/// unique to this process, no wake and no departure, and a permit for every job. The drainer polls and a claim expires
-/// on its own.
+/// unique to this process, no wake and no departure, a permit for every job and every pass. The drainer polls and a
+/// claim expires on its own.
 /// </summary>
 // See ADR-1558.
 internal sealed class NoDispatchCoordinator : IDispatchCoordinator
@@ -67,4 +67,12 @@ internal sealed class NoDispatchCoordinator : IDispatchCoordinator
         var permit = new DispatchPermits(NullLogger.Instance);
         return ValueTask.FromResult<IAsyncDisposable?>(permit);
     }
+
+    /// <inheritdoc />
+    public ValueTask<bool> TryClaimPassAsync(
+        string pass,
+        TimeSpan interval,
+        DateTimeOffset now,
+        CancellationToken cancellationToken
+    ) => ValueTask.FromResult(true);
 }

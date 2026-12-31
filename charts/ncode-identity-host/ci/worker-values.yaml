@@ -1,0 +1,36 @@
+# A release with a worker Deployment that drains the dispatch outbox, so the serving pods leave the drain to it. The
+# worker needs a networked coordination provider.
+replicaCount: 2
+cell:
+  name: ci-worker
+  region: ci
+  isControlPlane: true
+allowedHosts:
+  - id.example.com
+tenantResolution:
+  staticSingle:
+    issuer: https://id.example.com
+database:
+  existingSecret: identity-database
+  runtimeRole: ncode_identity_app
+migrations:
+  database:
+    existingSecret: identity-database-owner
+coordination:
+  provider: resp
+  existingSecret: identity-coordination
+secretProtection:
+  rootKeyProvider: local
+  local:
+    keySecret: identity-root-key
+  recovery:
+    publicKeyConfigMap: identity-recovery-key
+worker:
+  enabled: true
+  replicaCount: 2
+  resources:
+    requests:
+      cpu: 200m
+      memory: 512Mi
+    limits:
+      memory: 1Gi

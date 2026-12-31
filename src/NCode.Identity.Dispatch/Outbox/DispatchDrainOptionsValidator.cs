@@ -55,6 +55,30 @@ internal sealed class DispatchDrainOptionsValidator(IDispatchJobKindRegistry kin
             );
         }
 
+        if (!TimerPeriod.IsValid(options.MetricsInterval))
+        {
+            failures.Add(
+                $"{nameof(DispatchDrainOptions)}.{nameof(DispatchDrainOptions.MetricsInterval)} ('{DispatchDrainOptions.SectionName}:{nameof(DispatchDrainOptions.MetricsInterval)}') must be between {TimerPeriod.MinValue} and {TimerPeriod.MaxValue}, the periods a timer accepts; it is {options.MetricsInterval}."
+            );
+        }
+
+        if (!TimerPeriod.IsValid(options.PruneInterval))
+        {
+            failures.Add(
+                $"{nameof(DispatchDrainOptions)}.{nameof(DispatchDrainOptions.PruneInterval)} ('{DispatchDrainOptions.SectionName}:{nameof(DispatchDrainOptions.PruneInterval)}') must be between {TimerPeriod.MinValue} and {TimerPeriod.MaxValue}, the periods a timer accepts; it is {options.PruneInterval}."
+            );
+        }
+
+        if (
+            options.DeliveredRetention <= TimeSpan.Zero
+            || options.DeliveredRetention > DispatchDrainOptions.MaxDeliveredRetention
+        )
+        {
+            failures.Add(
+                $"{nameof(DispatchDrainOptions)}.{nameof(DispatchDrainOptions.DeliveredRetention)} ('{DispatchDrainOptions.SectionName}:{nameof(DispatchDrainOptions.DeliveredRetention)}') must be greater than zero and at most {DispatchDrainOptions.MaxDeliveredRetention}; it is {options.DeliveredRetention}."
+            );
+        }
+
         if (options.ClaimDuration <= TimeSpan.Zero)
         {
             failures.Add(

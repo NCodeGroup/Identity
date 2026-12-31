@@ -71,4 +71,21 @@ public interface IDispatchCoordinator
         DispatchPermitRequest request,
         CancellationToken cancellationToken
     );
+
+    /// <summary>
+    /// Claims the window of a periodic pass, so one node of the cell runs the pass in each interval.
+    /// </summary>
+    /// <param name="pass">The name of the pass.</param>
+    /// <param name="interval">The pass's interval.</param>
+    /// <param name="now">The instant the pass runs at.</param>
+    /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous
+    /// operation.</param>
+    /// <returns><see langword="true"/> when this node runs the pass; otherwise, <see langword="false"/>. It throws when
+    /// the claim cannot be decided, such as when the provider is down.</returns>
+    ValueTask<bool> TryClaimPassAsync(
+        string pass,
+        TimeSpan interval,
+        DateTimeOffset now,
+        CancellationToken cancellationToken
+    );
 }

@@ -96,6 +96,44 @@ public class CoordinationDispatchCoordinatorTests : BaseTests
     }
 
     [Fact]
+    public async Task TryClaimPassAsync_WhenTheWindowIsClaimedTwice_GivesThePassToOnlyTheFirst()
+    {
+        using var cancellation = new CancellationTokenSource(Timeout);
+        using var host = BuildHost();
+        await host.StartAsync(cancellation.Token);
+        await host
+            .Services.GetRequiredService<IHostSessionService>()
+            .WaitForSessionAsync(cancellation.Token);
+        var coordinator = host.Services.GetRequiredService<IDispatchCoordinator>();
+        var now = DateTimeOffset.UtcNow;
+        var interval = TimeSpan.FromHours(1);
+
+        var first = await coordinator.TryClaimPassAsync(
+            "sample-pass",
+            interval,
+            now,
+            cancellation.Token
+        );
+        var second = await coordinator.TryClaimPassAsync(
+            "sample-pass",
+            interval,
+            now,
+            cancellation.Token
+        );
+        var other = await coordinator.TryClaimPassAsync(
+            "other-pass",
+            interval,
+            now,
+            cancellation.Token
+        );
+
+        Assert.True(first);
+        Assert.False(second);
+        Assert.True(other);
+        await host.StopAsync(cancellation.Token);
+    }
+
+    [Fact]
     public async Task TryAcquirePermitAsync_WhenTheLimitIsReached_ReturnsNullUntilAPermitIsReleased()
     {
         using var cancellation = new CancellationTokenSource(Timeout);
@@ -159,12 +197,14 @@ public class CoordinationDispatchCoordinatorTests : BaseTests
     {
         var mockNotifications = CreateStrictMock<INotificationService>();
         var mockSemaphores = CreateStrictMock<ISemaphoreService>();
+        var mockClaims = CreateStrictMock<IClaimService>();
         var options = new CoordinationHostOptions { Cluster = Cluster };
         return new CoordinationDispatchCoordinator(
             notifications ?? mockNotifications.Object,
             membership,
             semaphores ?? mockSemaphores.Object,
             mockSessions.Object,
+            mockClaims.Object,
             Options.Create(options),
             TimeProvider.System,
             new Random(1),

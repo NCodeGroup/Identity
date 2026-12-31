@@ -178,4 +178,32 @@ internal static partial class Log
         Message = "A permit of a dispatch job was not released; it lasts until this node leaves the cell."
     )]
     internal static partial void OutboxPermitNotReleased(this ILogger logger, Exception exception);
+
+    [LoggerMessage(
+        EventId = EventIds.OutboxBacklogSampleFailed,
+        Level = LogLevel.Warning,
+        Message = "The backlog of the dispatch outbox could not be read; its metrics keep their last values."
+    )]
+    internal static partial void OutboxBacklogSampleFailed(
+        this ILogger logger,
+        Exception exception
+    );
+
+    [LoggerMessage(
+        EventId = EventIds.OutboxDeliveredPruned,
+        Level = LogLevel.Information,
+        Message = "The prune pass deleted {Count} delivered dispatch jobs older than {Retention}."
+    )]
+    internal static partial void OutboxDeliveredPruned(
+        this ILogger logger,
+        int count,
+        TimeSpan retention
+    );
+
+    [LoggerMessage(
+        EventId = EventIds.OutboxPruneFailed,
+        Level = LogLevel.Warning,
+        Message = "The prune pass of delivered dispatch jobs failed; it runs again at the next interval."
+    )]
+    internal static partial void OutboxPruneFailed(this ILogger logger, Exception exception);
 }

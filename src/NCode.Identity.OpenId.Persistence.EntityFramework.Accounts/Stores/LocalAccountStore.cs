@@ -823,7 +823,11 @@ internal sealed class LocalAccountStore(
         {
             var owner = SecretOwner.ForTenant(tenantEntity.TenantId);
             var protector = await ProtectorProvider.GetProtectorAsync(owner, [], cancellationToken);
-            var context = SecretProtectionContext.ForAccountCredential(credentialId);
+            var context = SecretProtectionContext.ForAccountCredential(
+                account.LocalAccountId,
+                credential.Kind,
+                credentialId
+            );
             protectedSecret = protector.ProtectToString(secret.Span, context);
         }
 
@@ -964,7 +968,11 @@ internal sealed class LocalAccountStore(
             [envelope],
             cancellationToken
         );
-        var context = SecretProtectionContext.ForAccountCredential(entity.CredentialId);
+        var context = SecretProtectionContext.ForAccountCredential(
+            entity.Account.LocalAccountId,
+            entity.Kind,
+            entity.CredentialId
+        );
         var writer = destination;
         protector.Unprotect(envelope, context, ref writer);
         return true;

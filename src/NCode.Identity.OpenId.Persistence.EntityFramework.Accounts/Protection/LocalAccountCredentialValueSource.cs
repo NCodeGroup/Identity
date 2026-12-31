@@ -129,6 +129,7 @@ internal sealed class LocalAccountCredentialValueSource(
     {
         var query = dbContext
             .Set<LocalAccountCredentialEntity>()
+            .Include(entity => entity.Account)
             .Where(entity =>
                 entity.ProtectedSecret != null && entity.ProtectedSecret.StartsWith(prefix)
             );
@@ -188,6 +189,8 @@ internal sealed class LocalAccountCredentialValueSource(
                     {
                         var envelope = row.ProtectedSecret ?? string.Empty;
                         var context = SecretProtectionContext.ForAccountCredential(
+                            row.Account.LocalAccountId,
+                            row.Kind,
                             row.CredentialId
                         );
                         row.ProtectedSecret = protector.RewrapToString(envelope, context);

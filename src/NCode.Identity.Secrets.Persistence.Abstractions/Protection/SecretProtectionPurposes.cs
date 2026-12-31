@@ -41,7 +41,7 @@ public static class SecretProtectionPurposes
     public const string DispatchJobPayload = "dispatch-job-payload";
 
     /// <summary>
-    /// The purpose of the secret of a local account's credential, such as the hash of its password.
+    /// The purpose of the secret of a local account's second-factor credential, such as the key of an authenticator.
     /// </summary>
     // See ADR-1566.
     public const string AccountCredential = "account-credential";

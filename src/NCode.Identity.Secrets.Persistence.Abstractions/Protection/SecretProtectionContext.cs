@@ -83,12 +83,27 @@ public readonly record struct SecretProtectionContext
     }
 
     /// <summary>
-    /// Creates the context for the secret of a single local account credential. The item identifier is the identifier
-    /// of the credential.
+    /// Creates the context for the secret of a single local account credential. The item names the account that holds
+    /// the credential, the credential's kind and its identifier, so an envelope moved to another account, kind or
+    /// credential does not unprotect.
     /// </summary>
+    /// <param name="localAccountId">The identifier of the local account that holds the credential.</param>
+    /// <param name="kind">The kind of the account credential.</param>
     /// <param name="credentialId">The identifier of the account credential.</param>
     /// <returns>The <see cref="SecretProtectionContext"/> for the secret of the account credential.</returns>
     // See ADR-1566.
-    public static SecretProtectionContext ForAccountCredential(string credentialId) =>
-        new(SecretProtectionPurposes.AccountCredential, credentialId);
+    public static SecretProtectionContext ForAccountCredential(
+        string localAccountId,
+        string kind,
+        string credentialId
+    )
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(localAccountId);
+        ArgumentException.ThrowIfNullOrWhiteSpace(kind);
+        ArgumentException.ThrowIfNullOrWhiteSpace(credentialId);
+
+        var itemId =
+            $"{localAccountId.Length}:{localAccountId}|{kind.Length}:{kind}|{credentialId}";
+        return new SecretProtectionContext(SecretProtectionPurposes.AccountCredential, itemId);
+    }
 }

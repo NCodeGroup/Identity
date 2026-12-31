@@ -102,7 +102,8 @@ authentication context, the audit trail and the end of sessions follow what the 
      that the store holds in the tenant, and the store refuses to add one that is taken; a passkey's is its WebAuthn
      credential identifier (ADR-1568).
    - A secret inside the data is an envelope under the tenant's master key, with the purpose `account-credential` and
-     the credential's identifier as the item
+     an item that names the account, the kind and the credential, so an envelope moved to another account, kind or
+     credential does not unprotect
      ([ADR-1235](1235-stored-secrets-and-grant-payloads-are-protected-by-a-key-hierarchy-under-an-external-root-key.md)).
      The envelopes are an `IProtectedValueSource`, so a rewrap of the master key reaches them
      ([ADR-1407](1407-a-master-key-rotates-its-data-keys-are-rewrapped-and-it-is-destroyed-once-unnamed.md)).

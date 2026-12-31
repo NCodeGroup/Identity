@@ -27,7 +27,7 @@ The forces:
   verified signature the only way to a value.
 
 The decision is right if an assertion buys exactly what a JWT of the same provider buys, and if no assertion made for a
-browser sign-in works at the token endpoint.
+browser sign-in at this server works at the token endpoint.
 
 ## Decision
 
@@ -66,9 +66,9 @@ SAML 1.1 (`urn:ietf:params:oauth:token-type:saml1`) is not accepted.
   resolves to a second identity, which joins the first only through a trusted email
   ([ADR-1564](1564-a-connection-maps-only-listed-claims-and-vouches-for-emails-only-in-its-trusted-domains.md)).
 - Times are judged with the client's effective `clock_skew`.
-- `auth_time` is the `AuthnInstant` of the assertion's `AuthnStatement`, and otherwise its `IssueInstant`, never later
-  than the request. An `AuthnStatement` is not required, because RFC 7522 §3 asks for one only where the provider
-  authenticated the user itself.
+- `auth_time` is the earliest `AuthnInstant` of the assertion's `AuthnStatement` elements, and without one its
+  `IssueInstant`, never later than the request. An `AuthnStatement` is not required, because RFC 7522 §3 asks for one
+  only where the provider authenticated the user itself.
 - The claims, the subject, the scopes, the token types, the missing refresh token and the descent claim
   `urn:ncode:identity:presented` are those of
   [ADR-1565](1565-an-upstream-token-selects-its-connection-by-issuer-and-counts-only-for-opted-in-uses.md) sections 5
@@ -106,10 +106,11 @@ is not, and works for a client that has it and a connection that lists `assertio
   neither accepts nor advertises the grant.
 - **Client.** It authenticates and is confidential, though RFC 7522 leaves that optional.
 - **Audience.** Every `Audience` names this tenant: its issuer or its token endpoint's published URL.
-- **Confirmation.** When the bearer confirmation has data, its `Recipient` equals the token endpoint's published URL,
-  its `NotOnOrAfter` is present and not passed, and it has no `NotBefore`. Data without a `Recipient` is refused.
-- **Lifetime.** The assertion has an expiry in its conditions or in its bearer confirmation, and the earliest one it
-  states counts. Measured from the earlier of `IssueInstant` and `NotBefore`, it is at most
+- **Confirmation.** One bearer confirmation has to pass, and the others are ignored. One without data passes. One with
+  data passes when its `Recipient` equals the token endpoint's published URL, its `NotOnOrAfter` is present and not
+  passed, and it has no `NotBefore`, so data without a `Recipient` never passes.
+- **Lifetime.** The assertion has an expiry in its conditions or in the bearer confirmation that passed, and the
+  earliest one it states counts. Measured from the earlier of `IssueInstant` and `NotBefore`, it is at most
   `saml2_bearer_assertion_max_lifetime`, a client setting of 5 minutes by default that merges with `Min`. An operator
   whose provider can't be set that low raises the value at the server.
 - **Reuse.** The `ID` is recorded with the assertion's issuer in the replay cache under the tenant's partition, in the
@@ -125,9 +126,9 @@ server logs the connection and the reason, never the assertion.
 
 - **No SAML input: a client signs its user in again over OpenID Connect.** Rejected: a service that received an
   assertion has no browser to sign anyone in with, and these two grants are what the standards give it.
-- **Accepting the assertion of a browser sign-in at the token endpoint.** Rejected: it names this server only as a
-  service provider, a captured response would then mint tokens without the browser, and the client that wants tokens can
-  have them from the sign-in.
+- **Accepting the assertion of this server's own browser sign-in at the token endpoint.** Rejected: it names this server
+  only as a service provider, a captured response would then mint tokens without the browser, and the client that wants
+  tokens can have them from the sign-in.
 - **Judging the delivery bounds of a subject token.** Rejected: `Recipient` names the application's address, so the
   check would refuse every honest exchange, and the expiry of the delivery is usually 5 minutes where the assertion's
   own is an hour.

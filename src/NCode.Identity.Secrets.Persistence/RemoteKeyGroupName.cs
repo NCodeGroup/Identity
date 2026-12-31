@@ -8,8 +8,9 @@ using NCode.Secrets.RemoteKeys;
 namespace NCode.Identity.Secrets.Persistence;
 
 /// <summary>
-/// Provides the name of the stable key in a key management service whose versions are one owner's successive keys for
-/// one algorithm and key specification.
+/// Provides the name of the group that one owner's successive keys for one algorithm and key specification share in a
+/// key management service. Each provider names the keys of a group after it: as versions of one key, as versions of a
+/// key and of the keys that follow it once it is full or deleted, or as a key each.
 /// </summary>
 // See ADR-1474 and ADR-1478.
 internal static class RemoteKeyGroupName

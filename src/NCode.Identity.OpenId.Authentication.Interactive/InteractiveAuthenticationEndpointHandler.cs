@@ -2354,13 +2354,12 @@ internal sealed class InteractiveAuthenticationEndpointHandler(
             ErrorMessage = errorMessage,
             StatusMessage = statusMessage,
         };
-        InteractiveAuthenticationPageRenderer.RenderSignInCodePage(
-            html,
-            frame,
-            form,
-            isDelivered,
-            hasOtherKinds
-        );
+        var view = new InteractiveSignInCodeView
+        {
+            IsDelivered = isDelivered,
+            OffersOtherKinds = hasOtherKinds,
+        };
+        InteractiveAuthenticationPageRenderer.RenderSignInCodePage(html, frame, form, view);
         return new InteractiveHtmlResult(html, security.Policy);
     }
 
@@ -2383,8 +2382,16 @@ internal sealed class InteractiveAuthenticationEndpointHandler(
             );
         }
 
-        var offeredKinds = ReadOfferedKinds(pending.Properties);
-        if (offeredKinds.Count == 0)
+        var factors = new List<IInteractiveSecondFactor>();
+        foreach (var offeredKind in ReadOfferedKinds(pending.Properties))
+        {
+            if (SecondFactorCatalog.TryGet(offeredKind, out var offeredFactor))
+            {
+                factors.Add(offeredFactor);
+            }
+        }
+
+        if (factors.Count == 0)
         {
             return RedirectToSurfacePage(
                 httpContext,
@@ -2404,11 +2411,18 @@ internal sealed class InteractiveAuthenticationEndpointHandler(
         );
         var html = InteractiveHtmlResult.CreateBuffer();
         var form = new InteractivePageForm(tokens);
+        var options = factors
+            .Select(factor => new InteractiveSecondFactorOption
+            {
+                Kind = factor.Kind,
+                DisplayName = factor.GetDisplayName(frame.Locale),
+            })
+            .ToList();
         InteractiveAuthenticationPageRenderer.RenderSecondFactorChooserPage(
             html,
             frame,
             form,
-            offeredKinds
+            options
         );
         return new InteractiveHtmlResult(html, security.Policy);
     }

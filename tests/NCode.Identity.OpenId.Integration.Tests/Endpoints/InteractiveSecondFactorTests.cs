@@ -54,6 +54,8 @@ public class InteractiveSecondFactorTests
 
         public bool RaisesAuthenticationContext => true;
 
+        public string GetDisplayName(InteractiveLocale locale) => "Test factor";
+
         public ValueTask<InteractiveSecondFactorState> GetStateAsync(
             OpenIdContext openIdContext,
             ResolvedConnection connection,

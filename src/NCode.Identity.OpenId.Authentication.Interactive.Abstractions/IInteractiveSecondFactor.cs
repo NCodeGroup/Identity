@@ -43,6 +43,13 @@ public interface IInteractiveSecondFactor
     bool RaisesAuthenticationContext { get; }
 
     /// <summary>
+    /// Gets the label of the kind on the chooser page, in the language of a locale.
+    /// </summary>
+    /// <param name="locale">The <see cref="InteractiveLocale"/> whose messages word the label.</param>
+    /// <returns>The label of the kind.</returns>
+    string GetDisplayName(InteractiveLocale locale);
+
+    /// <summary>
     /// Gets what the kind holds for the account of the principal and whether the end user can complete it now.
     /// </summary>
     /// <param name="openIdContext">The resolved <see cref="OpenIdContext"/> whose tenant scopes the account

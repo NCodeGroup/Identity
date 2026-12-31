@@ -282,22 +282,19 @@ internal static class InteractiveAuthenticationPageRenderer
     /// <param name="writer">The buffer the page is written to.</param>
     /// <param name="frame">The document the page is written into.</param>
     /// <param name="form">The form the page posts.</param>
-    /// <param name="isDelivered">Whether the second factor delivered the code, which the page words as a mailed code
-    /// and lets the end user resend; otherwise the page asks for the code the end user holds.</param>
-    /// <param name="hasOtherKinds">Whether the end user can complete the sign-in with another kind, which the page
-    /// links the chooser for.</param>
+    /// <param name="view">The traits of the page the second-factor kind in use decides: whether it delivered the code,
+    /// which the page words as a mailed code and lets the end user resend, and whether the page links the chooser.</param>
     public static void RenderSignInCodePage(
         IBufferWriter<char> writer,
         InteractivePageFrame frame,
         InteractivePageForm form,
-        bool isDelivered = true,
-        bool hasOtherKinds = false
+        InteractiveSignInCodeView view
     )
     {
         var locale = frame.Locale;
         var messages = locale.Messages;
-        var title = isDelivered ? messages.SignInCodeTitle : messages.SecondFactorTitle;
-        var prompt = isDelivered ? messages.SignInCodePrompt : messages.SecondFactorCodePrompt;
+        var title = view.IsDelivered ? messages.SignInCodeTitle : messages.SecondFactorTitle;
+        var prompt = view.IsDelivered ? messages.SignInCodePrompt : messages.SecondFactorCodePrompt;
         WriteHead(writer, frame, title);
         Write(
             writer,
@@ -316,7 +313,7 @@ internal static class InteractiveAuthenticationPageRenderer
         WriteEncoded(writer, prompt);
         Write(writer, "</p><p><label for=\"code\">");
         WriteEncoded(writer, messages.CodeLabel);
-        var pattern = isDelivered ? " pattern=\"[0-9]{6}\" maxlength=\"6\"" : string.Empty;
+        var pattern = view.IsDelivered ? " pattern=\"[0-9]{6}\" maxlength=\"6\"" : string.Empty;
         Write(
             writer,
             "</label><br />"
@@ -330,7 +327,7 @@ internal static class InteractiveAuthenticationPageRenderer
                 + "\" value=\"verify\" type=\"submit\">"
         );
         WriteEncoded(writer, messages.VerifyCodeButton);
-        if (isDelivered)
+        if (view.IsDelivered)
         {
             Write(
                 writer,
@@ -344,7 +341,7 @@ internal static class InteractiveAuthenticationPageRenderer
         }
 
         Write(writer, "</button></form>");
-        if (hasOtherKinds)
+        if (view.OffersOtherKinds)
         {
             Write(writer, "<p><a id=\"other-kinds\" href=\"" + SecondFactorFormAction + "\">");
             WriteEncoded(writer, messages.SecondFactorChooserPrompt);
@@ -362,12 +359,12 @@ internal static class InteractiveAuthenticationPageRenderer
     /// <param name="writer">The buffer the page is written to.</param>
     /// <param name="frame">The document the page is written into.</param>
     /// <param name="form">The form the page posts.</param>
-    /// <param name="kinds">The kinds the end user can choose from.</param>
+    /// <param name="options">The kinds the end user can choose from, each with its label.</param>
     public static void RenderSecondFactorChooserPage(
         IBufferWriter<char> writer,
         InteractivePageFrame frame,
         InteractivePageForm form,
-        IReadOnlyList<string> kinds
+        IReadOnlyList<InteractiveSecondFactorOption> options
     )
     {
         var locale = frame.Locale;
@@ -388,30 +385,18 @@ internal static class InteractiveAuthenticationPageRenderer
         Write(writer, "\" /><p>");
         WriteEncoded(writer, messages.SecondFactorChooserPrompt);
         Write(writer, "</p>");
-        foreach (var kind in kinds)
+        foreach (var option in options)
         {
             Write(writer, "<p><button name=\"" + KindFieldName + "\" type=\"submit\" value=\"");
-            WriteEncoded(writer, kind);
+            WriteEncoded(writer, option.Kind);
             Write(writer, "\">");
-            var label = DescribeKind(kind, messages);
-            WriteEncoded(writer, label);
+            WriteEncoded(writer, option.DisplayName);
             Write(writer, "</button></p>");
         }
 
         Write(writer, "</form></main>");
         WriteTail(writer, frame);
     }
-
-    // The four known kinds are worded by the locale; any other kind is shown by its name.
-    private static string DescribeKind(string kind, InteractiveMessages messages) =>
-        kind switch
-        {
-            SecondFactorKinds.EmailCode => messages.EmailCodeOption,
-            SecondFactorKinds.Totp => messages.AuthenticatorAppOption,
-            SecondFactorKinds.RecoveryCode => messages.RecoveryCodeOption,
-            SecondFactorKinds.Passkey => messages.PasskeyOption,
-            _ => kind,
-        };
 
     /// <summary>
     /// Renders the consent page: a per-scope checkbox over the requested scopes and allow/deny submit buttons with the

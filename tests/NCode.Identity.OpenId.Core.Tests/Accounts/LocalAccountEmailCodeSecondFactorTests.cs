@@ -218,6 +218,16 @@ public class LocalAccountEmailCodeSecondFactorTests : BaseTests
 
     #endregion
 
+    #region GetDisplayName Tests
+
+    [Fact]
+    public void GetDisplayName_Always_ReturnsTheEmailCodeOption()
+    {
+        Assert.Equal("EmailCodeOption", Factor.GetDisplayName(Locale));
+    }
+
+    #endregion
+
     #region Properties Tests
 
     [Fact]

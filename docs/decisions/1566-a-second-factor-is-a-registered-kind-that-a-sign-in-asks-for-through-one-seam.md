@@ -63,6 +63,7 @@ authentication context, the audit trail and the end of sessions follow what the 
    | `RequiresScript`              | Whether only the bundle's page can offer it                                                                                                      |
    | `IsStandalone`                | Whether a credential of the kind protects an account by itself: `true` for `passkey` and `totp`                                                  |
    | `RaisesAuthenticationContext` | Whether NIST accepts it at AAL2 beside a password: `false` for `email_code`, `true` for the other three                                          |
+   | `GetDisplayName`              | The label of the kind on the chooser page, in the page's language                                                                                |
    | `GetStateAsync`               | Whether the account holds a credential of the kind, and whether it can complete the kind at this moment                                          |
    | `BeginAsync`                  | Starts a challenge: mails a code, creates a WebAuthn challenge or does nothing; returns the flow's handle, the script's options or an error code |
    | `CompleteAsync`               | Judges what the end user presented, and returns the `amr` values it proves or an error code                                                      |

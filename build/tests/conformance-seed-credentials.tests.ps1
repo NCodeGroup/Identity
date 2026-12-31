@@ -172,6 +172,12 @@ try {
     $null = $fapi | ConvertFrom-Json -AsHashtable
     Complete-Test $name
 
+    $name = 'the Basic OP template waits for the recorded code on the redirect URI error page'
+    $basicConfig = $basic | ConvertFrom-Json -AsHashtable
+    $redirectWait = @($basicConfig.override['oidcc-ensure-registered-redirect-uri'].browser[0].tasks[0].commands[0])
+    Assert-True $name ($redirectWait[1] -ceq 'id' -and $redirectWait[2] -ceq 'authorization-error' -and $redirectWait[4] -ceq '^\s*invalid_request\s*$') "got '$($redirectWait -join ' ')'."
+    Complete-Test $name
+
     Write-Host "$testCount conformance-seed-credentials checks passed."
 }
 finally {

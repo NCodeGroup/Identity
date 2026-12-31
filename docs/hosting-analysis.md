@@ -1357,7 +1357,7 @@ the stacks and components is [#87](https://github.com/NCodeGroup/Identity/issues
 
 **Security hardening:**
 
-- **Supply chain:** GitHub secret scanning with push protection, Dependabot, image scanning (Trivy), and signed images
+- **Supply chain:** GitHub secret scanning with push protection, Dependabot, image scanning (Grype), and signed images
   with SBOM / provenance via GitHub artifact attestations; deploy by signed digest only, and each cluster admits only
   signed images from the platform's registry
   ([ADR-1569](decisions/1569-each-cluster-admits-only-signed-images-from-the-platforms-registry.md)).

@@ -71,8 +71,9 @@ customer's tenant word such as `dev`, `test` or `staging`.
 
 7. **Workloads.** Every image, chart and module artifact is built in GitHub Actions with a build-provenance attestation
    and a keyless Sigstore signature, and is referenced by digest. Flux verifies the signature against the building
-   workflow's identity before it applies a release, and the cluster admits only signed images from the platform's
-   registry. The provenance travels with the artifact, so it never causes drift.
+   workflow's identity before it applies a release, and each cluster admits only signed images from the platform's
+   registry ([ADR-1569](1569-each-cluster-admits-only-signed-images-from-the-platforms-registry.md)). The provenance
+   travels with the artifact, so it never causes drift.
 8. **Infrastructure: what owns it.** Static tags only: `source` and `managed_by` name the code that defines a resource,
    and release refs (`?ref=vX.Y.Z`) name the component version. No commit, run or timestamp tags.
 9. **Infrastructure: who changed it, when, from which commit.** This comes from audit trails:

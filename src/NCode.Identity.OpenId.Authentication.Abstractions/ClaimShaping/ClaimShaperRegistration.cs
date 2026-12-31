@@ -34,6 +34,11 @@ public sealed class ClaimShaperRegistration
     public IReadOnlyList<string> After { get; init; } = [];
 
     /// <summary>
+    /// Gets a value that indicates whether the shaper applies even when the <c>claim_shapers</c> setting leaves it out.
+    /// </summary>
+    public bool IsRequired { get; init; }
+
+    /// <summary>
     /// Gets the type that implements <see cref="IClaimShaper"/> for the shaper.
     /// </summary>
     public required Type ShaperType { get; init; }

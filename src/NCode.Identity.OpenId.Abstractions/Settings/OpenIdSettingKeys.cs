@@ -1230,4 +1230,11 @@ public static class OpenIdSettingKeys
     /// </summary>
     public static SettingKey<bool> AuditUserInfoAccess =>
         new(OpenIdSettingNames.AuditUserInfoAccess);
+
+    /// <summary>
+    /// Gets the <see cref="SettingKey{TValue}"/> for the 'claim_shapers' setting, the names of the registered claim
+    /// shapers that apply, every registered one when unset.
+    /// </summary>
+    public static SettingKey<IReadOnlyCollection<string>> ClaimShapers =>
+        new(OpenIdSettingNames.ClaimShapers);
 }

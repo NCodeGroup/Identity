@@ -79,6 +79,22 @@ internal sealed class ClaimShaperCatalog : IClaimShaperCatalog
     public IReadOnlyList<ClaimShaperRegistration> GetOrder(string stage) =>
         Orders.TryGetValue(stage, out var order) ? order : [];
 
+    /// <inheritdoc />
+    public IReadOnlyList<ClaimShaperRegistration> GetApplying(
+        string stage,
+        IReadOnlyCollection<string>? selection
+    )
+    {
+        var order = GetOrder(stage);
+        if (selection is null)
+            return order;
+
+        var names = selection.ToHashSet(StringComparer.Ordinal);
+        return order
+            .Where(registration => registration.IsRequired || names.Contains(registration.Name))
+            .ToList();
+    }
+
     private static int Resolve(
         Dictionary<string, int> indexByName,
         string name,

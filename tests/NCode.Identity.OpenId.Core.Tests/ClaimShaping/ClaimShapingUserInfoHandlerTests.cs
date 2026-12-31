@@ -15,6 +15,7 @@ using NCode.Identity.OpenId.Authentication.Subject;
 using NCode.Identity.OpenId.Contexts;
 using NCode.Identity.OpenId.Principals;
 using NCode.Identity.OpenId.Tenants;
+using NCode.Identity.Settings;
 using Xunit;
 
 namespace NCode.Identity.OpenId.Core.Tests.ClaimShaping;
@@ -98,6 +99,15 @@ public class ClaimShapingUserInfoHandlerTests : BaseTests
         mockContext.SetupGet(x => x.Tenant).Returns(mockTenant.Object);
         mockTenant.SetupGet(x => x.TenantId).Returns(TenantId);
         mockClient.SetupGet(x => x.ClientId).Returns(ClientId);
+
+        var mockSettings = CreateStrictMock<IReadOnlySettingCollection>();
+        IReadOnlyCollection<string>? selection = null;
+        mockSettings
+            .Setup(x =>
+                x.TryGetValue(It.IsAny<SettingKey<IReadOnlyCollection<string>>>(), out selection)
+            )
+            .Returns(false);
+        mockClient.SetupGet(x => x.Settings).Returns(mockSettings.Object);
 
         var identity = new ClaimsIdentity("test");
         identity.AddClaim(new Claim("scope", "openid profile"));

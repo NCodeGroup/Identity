@@ -24,4 +24,16 @@ public interface IClaimShaperCatalog
     /// <param name="stage">The stage, from <see cref="ClaimShapingStages"/>.</param>
     /// <returns>The shapers that serve the stage, in order, or an empty list when none does.</returns>
     IReadOnlyList<ClaimShaperRegistration> GetOrder(string stage);
+
+    /// <summary>
+    /// Gets the claim shapers that run at a stage and apply to a selection, in the order they run.
+    /// </summary>
+    /// <param name="stage">The stage, from <see cref="ClaimShapingStages"/>.</param>
+    /// <param name="selection">The names of the shapers that apply, or <see langword="null"/> when every registered
+    /// shaper does.</param>
+    /// <returns>The shapers that serve the stage and are required or named by the selection, in order.</returns>
+    IReadOnlyList<ClaimShaperRegistration> GetApplying(
+        string stage,
+        IReadOnlyCollection<string>? selection
+    );
 }

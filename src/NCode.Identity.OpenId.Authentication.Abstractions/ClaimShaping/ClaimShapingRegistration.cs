@@ -81,6 +81,7 @@ public static class ClaimShapingRegistration
                 Stages = options.Stages.ToArray(),
                 Before = options.Before.ToArray(),
                 After = options.After.ToArray(),
+                IsRequired = options.IsRequired,
                 ShaperType = typeof(TShaper),
             };
             serviceCollection.AddSingleton(registration);

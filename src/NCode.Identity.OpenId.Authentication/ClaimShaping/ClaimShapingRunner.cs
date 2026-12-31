@@ -6,6 +6,7 @@ using Microsoft.Extensions.Logging;
 using NCode.Identity.OpenId.Authentication.Clients;
 using NCode.Identity.OpenId.Authentication.Logging;
 using NCode.Identity.OpenId.Contexts;
+using NCode.Identity.OpenId.Settings;
 
 namespace NCode.Identity.OpenId.Authentication.ClaimShaping;
 
@@ -49,7 +50,9 @@ internal sealed class ClaimShapingRunner(
     {
         var context = new ClaimShapingContext(@event, api);
 
-        foreach (var registration in Catalog.GetOrder(stage))
+        openIdClient.Settings.TryGetValue(OpenIdSettingKeys.ClaimShapers, out var selection);
+
+        foreach (var registration in Catalog.GetApplying(stage, selection))
         {
             var shaper = (IClaimShaper)
                 openIdContext.Http.RequestServices.GetRequiredService(registration.ShaperType);

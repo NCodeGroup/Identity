@@ -1087,10 +1087,12 @@ const NCode.Identity.OpenId.Settings.OpenIdSettingNames.AuditUserInfoAccess = "a
 const NCode.Identity.OpenId.Settings.OpenIdSettingNames.ClientAuthenticationFailedAttemptsAddressLimit = "client_authentication_failed_attempts_address_limit" -> string!
 const NCode.Identity.OpenId.Settings.OpenIdSettingNames.ClientAuthenticationFailedAttemptsLimit = "client_authentication_failed_attempts_limit" -> string!
 const NCode.Identity.OpenId.Settings.OpenIdSettingNames.ClientAuthenticationFailedAttemptsWindow = "client_authentication_failed_attempts_window" -> string!
+const NCode.Identity.OpenId.Settings.OpenIdSettingNames.ClaimShapers = "claim_shapers" -> string!
 static NCode.Identity.OpenId.Settings.OpenIdSettingKeys.AuditUserInfoAccess.get -> NCode.Identity.Settings.SettingKey<bool>
 static NCode.Identity.OpenId.Settings.OpenIdSettingKeys.ClientAuthenticationFailedAttemptsAddressLimit.get -> NCode.Identity.Settings.SettingKey<int>
 static NCode.Identity.OpenId.Settings.OpenIdSettingKeys.ClientAuthenticationFailedAttemptsLimit.get -> NCode.Identity.Settings.SettingKey<int>
 static NCode.Identity.OpenId.Settings.OpenIdSettingKeys.ClientAuthenticationFailedAttemptsWindow.get -> NCode.Identity.Settings.SettingKey<System.TimeSpan>
+static NCode.Identity.OpenId.Settings.OpenIdSettingKeys.ClaimShapers.get -> NCode.Identity.Settings.SettingKey<System.Collections.Generic.IReadOnlyCollection<string!>!>
 const NCode.Identity.OpenId.Settings.OpenIdSettingNames.TenantKeyActivationDelay = "tenant_key_activation_delay" -> string!
 const NCode.Identity.OpenId.Settings.OpenIdSettingNames.TenantKeyLifetime = "tenant_key_lifetime" -> string!
 const NCode.Identity.OpenId.Settings.OpenIdSettingNames.TenantKeyRetirementGrace = "tenant_key_retirement_grace" -> string!

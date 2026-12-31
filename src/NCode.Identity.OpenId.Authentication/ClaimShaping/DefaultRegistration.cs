@@ -6,6 +6,8 @@ using Microsoft.Extensions.Hosting;
 using NCode.Identity.OpenId.Authentication.Endpoints.UserInfo.Commands;
 using NCode.Identity.OpenId.Authentication.Tokens.Commands;
 using NCode.Identity.OpenId.Exceptions;
+using NCode.Identity.Settings;
+using NCode.LiveCollections;
 using NCode.Mediator;
 using NCode.Registration;
 
@@ -31,6 +33,10 @@ internal static class DefaultRegistration
             serviceCollection.TryAddSingleton<IClaimShaperCatalog, ClaimShaperCatalog>();
             serviceCollection.TryAddEnumerableSingleton<IHostedService, ClaimShaperCatalogWarmup>();
             serviceCollection.TryAddSingleton<ClaimShapingRunner>();
+            serviceCollection.TryAddEnumerableSingleton<
+                ICollectionDataSource<SettingDescriptor>,
+                ClaimShapingSettingDescriptorDataSource
+            >();
 
             serviceCollection.TryAddEnumerableSingleton<
                 ICommandHandler<GetAccessTokenPayloadClaimsCommand>,

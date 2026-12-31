@@ -1289,4 +1289,10 @@ public static class OpenIdSettingNames
     /// audited as a <c>userinfo.accessed</c> event that names the subject, the client and the claims disclosed.
     /// </summary>
     public const string AuditUserInfoAccess = "audit_userinfo_access";
+
+    /// <summary>
+    /// Contains the name of the <c>claim_shapers</c> setting: the names of the registered claim shapers that apply, every
+    /// registered one when the setting is unset.
+    /// </summary>
+    public const string ClaimShapers = "claim_shapers";
 }

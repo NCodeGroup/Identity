@@ -59,7 +59,7 @@ Work that wholly follows a committed change runs on its own bounded token, never
    default `DefaultPostCommitSecurityEffects` in `NCode.Identity.OpenId.Authentication`:
    - `TerminateSessionsAsync(openIdContext, subjectId, reason)`;
    - `TerminateOtherSessionsAsync(openIdContext, subjectId, currentSessionId, reason)`;
-   - `ResetPasswordAttemptsAsync(tenantId, userName)`.
+   - `ResetPasswordAttemptsAsync(tenantId, connectionId, accountKey)`.
 
    Each call is one bounded step. A host can register its own implementation, which owns its bound.
 6. **No token parameter.** Recorder and security-effect methods take no `CancellationToken`, so no caller can pass the
@@ -67,7 +67,7 @@ Work that wholly follows a committed change runs on its own bounded token, never
 7. **Failures are logged, never thrown.** A failed termination is logged as `PostCommitSessionTerminationFailed` at
    `Error` (the sessions stay active); a failed counter reset is logged as `PostCommitPasswordAttemptResetFailed` at
    `Warning` (the limit fails closed). Entries carry the tenant id, and the subject id for terminations, and never the
-   user name or the reason. The change answers success.
+   account key or the reason. The change answers success.
 8. **Order and call sites.** The order is commit, then security effects, then the audit record. The call sites are:
    - blocking a principal (`UserBlocked`);
    - disabling a local account (`AccountDisabled`);

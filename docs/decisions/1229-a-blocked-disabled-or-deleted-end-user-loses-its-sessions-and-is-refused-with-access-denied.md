@@ -93,7 +93,8 @@ includes, that the interactive sign-in sends before it creates a session, and wh
       connection identity. Enabling does nothing.
     - An administrator's password reset (`ResetPasswordAsync`) ends the sessions of the principal of the account's
       connection identity with `SessionTerminationReasons.PasswordReset`, `password_reset`. The security stamp is not
-      consulted.
+      consulted. The end user's own reset with a mailed code ends them with the same reason
+      ([ADR-1533](1533-an-end-user-verifies-an-email-address-resets-a-password-and-signs-in-with-a-second-factor-through-one-time-email-codes.md)).
     - Deleting an account (`DeleteLocalAccountAsync`) ends the sessions with `SessionTerminationReasons.AccountDeleted`,
       `account_deleted`, before it removes anything, then removes the account, the identity, and the principal when that
       identity was its last. `FederatedPrincipalStore.RemoveAsync` erases the consents, grants and role assignments of

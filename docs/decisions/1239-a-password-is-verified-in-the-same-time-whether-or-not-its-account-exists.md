@@ -9,22 +9,24 @@
 OWASP ASVS 5.0 requirement V6.3.8 says that valid users cannot be deduced from failed authentication challenges, whether
 by error messages, response codes or response times.
 
-Verifying a password costs a password hash, which takes hundreds of milliseconds at the default cost, while finding no
-account costs a lookup. A store that holds no hash to verify for the submitted user name would answer sooner than one
-that verifies: no account has the user name, the account has no password, the ASP.NET Core Identity user is locked out
-(the adapter refuses the password of a locked-out user without verifying it,
+An end user signs in with a user name, an email address or either, as the connection's `local_account_identifier` says
+([ADR-1535](1535-a-tenant-signs-users-in-through-named-connections-and-a-local-account-belongs-to-one.md)). Verifying a
+password costs a password hash, which takes hundreds of milliseconds at the default cost, while finding no account costs
+a lookup. A store that holds no hash to verify for the submitted identifier would answer sooner than one that verifies:
+no account matches the identifier, the account has no password, the ASP.NET Core Identity user is locked out (the
+adapter refuses the password of a locked-out user without verifying it,
 [ADR-1229](1229-a-blocked-disabled-or-deleted-end-user-loses-its-sessions-and-is-refused-with-access-denied.md)), or the
 stored hash cannot be read. The sign-in, the password grant and the self-service change of a password would tell by
 their response time whether an account exists.
 
 The limit on failed attempts
 ([ADR-1237](1237-failed-password-attempts-are-limited-per-account-and-a-refusal-costs-what-a-wrong-password-costs.md))
-counts a user name that no account has like one that an account has, so its answer reveals nothing about the account,
-but it does not change how long a verification takes.
+counts an identifier that no account matches like one that an account matches, so its answer reveals nothing about the
+account, but it does not change how long a verification takes.
 
 ## Decision
 
-**When a store holds no hash it may verify for the submitted user name, it verifies the submitted password against a
+**When a store holds no hash it may verify for the submitted identifier, it verifies the submitted password against a
 dummy hash of the current parameters, through the path that verifies a stored hash, and refuses the password whatever
 the result.**
 
@@ -34,14 +36,15 @@ the result.**
    verifying a stored hash of the current parameters costs.
 2. **The Entity Framework store verifies one hash with one call.** `LocalAccountStore` verifies
    `storedHash ?? DummyPasswordHash` with a single call to `VerifyHashedPassword`. It returns no account when no account
-   has the user name or the account has no password, whatever the result of verifying the dummy.
+   matches the identifier, the account has no password or the password is refused at the limit of failed attempts,
+   whatever the result of verifying the dummy.
 3. **`DefaultPasswordHasher` verifies an unreadable hash against the dummy.** A stored hash that the hasher cannot read
    takes the work of verifying the dummy hash and then fails, so a damaged or foreign hash is not told apart by its
    time.
 4. **The adapter makes its dummy hash before it looks the user up.** `AspNetIdentityDummyPasswordHash<TUser>` is an
    internal singleton that `AddAspNetIdentityLocalAccountStore<TUser>()` registers. It holds a hash that the user
    manager's hasher made of a random password of 32 characters, and the adapter gets it before the lookup, so the first
-   verification costs the same on every path. An unknown user name, a locked-out user, whose own hash stays unverified
+   verification costs the same on every path. An unknown identifier, a locked-out user, whose own hash stays unverified
    ([ADR-1229](1229-a-blocked-disabled-or-deleted-end-user-loses-its-sessions-and-is-refused-with-access-denied.md)),
    and a user without a password, whose stored hash is absent or empty, are verified against it through the routine that
    verifies a stored hash, and refused.
@@ -56,7 +59,7 @@ the result.**
    - The adapter verifies a stored hash with the host's ASP.NET Core Identity hasher, which refuses a non-empty hash
      that it cannot read at its own cost: the default hasher fails at once on an unknown format and throws on a hash
      that is not Base64.
-   - A request that is refused before its user name is read, such as one whose client fails to authenticate, never
+   - A request that is refused before its identifier is read, such as one whose client fails to authenticate, never
      reaches a store.
    - A verified password does a rehash and the claims read, which a refused one does not.
 
@@ -92,6 +95,8 @@ the result.**
   the limit on failed attempts.
 - [ADR-1238](1238-a-password-is-hashed-and-verified-in-its-nfc-form-on-every-path.md) — the form of a password that is
   hashed and verified.
+- [ADR-1535](1535-a-tenant-signs-users-in-through-named-connections-and-a-local-account-belongs-to-one.md) — the
+  identifiers an end user signs in with.
 - Code: `NCode.Identity.OpenId.Accounts.Credentials.IPasswordHasher`,
   `NCode.Identity.OpenId.Accounts.Credentials.DefaultPasswordHasher`,
   `NCode.Identity.OpenId.Persistence.EntityFramework.Accounts.Stores.LocalAccountStore`,

@@ -27,8 +27,8 @@ hash it may verify ([ADR-1239](1239-a-password-is-verified-in-the-same-time-whet
 wrong password costs the same whether or not an account has the user name. A refusal at the limit has to cost the same,
 in the answer, in the work and in the count. Otherwise three differences tell a caller something:
 
-- A lookup that names the counted user name, if it reads the account's claims only when an account has the name, runs
-  one more database query on that path, where no hash hides it.
+- A lookup that names the counted account, if it reads the account's claims only when an account has the name, runs one
+  more database query on that path, where no hash hides it.
 - A refusal that runs no hash tells by the time of the answer that the limit was reached.
 - A database collation that matches spellings the folding of the counter key keeps apart gives them one count when an
   account has the name and separate counts when none has, so reaching the limit under one spelling and trying another
@@ -37,21 +37,22 @@ in the answer, in the work and in the count. Otherwise three differences tell a 
 ## Decision
 
 **The interactive sign-in, the password grant and the self-service change count a failed password per account in the
-shared coordination counters, and refuse every password for an account that reached the tenant's limit, until the window
-of its first failure ends, with exactly the answer, and the work, that a wrong password gets. The store looks the
-account up once, asks its caller whether to refuse the password with the user name the account holds, and verifies a
-refused password against its dummy hash; every result that is not verified, a refusal included, is counted under that
-user name.**
+shared coordination counters, and refuse every password for an account that reached its connection's limit, until the
+window of its first failure ends, with exactly the answer, and the work, that a wrong password gets. The store looks the
+account up once, asks its caller whether to refuse the password with the key of the account it found, or of the
+submitted identifier when none matches, and verifies a refused password against its dummy hash; every result that is not
+verified, a refusal included, is counted under that key.**
 
 1. **The seam has three members.** `IPasswordAttemptLimiter` is in `NCode.Identity.OpenId.Authentication.Abstractions`,
    namespace `NCode.Identity.OpenId.Authentication.Passwords`, beside the password policy
-   ([ADR-1236](1236-a-password-is-judged-by-one-policy-wherever-it-is-set.md)). `IsLimitReachedAsync(OpenIdContext,
-   string userName, CancellationToken)` returns `ValueTask<bool>`, `RecordFailureAsync(OpenIdContext, string userName,
-   CancellationToken)` counts one failure, and `ResetAsync(string tenantId, string userName, CancellationToken)` clears
-   the count. The first two read the tenant's settings from the context. A reset needs no settings, so it takes the
-   tenant's identifier, and the management API clears the count of the addressed tenant without materializing it.
-   `DefaultPasswordAttemptLimiter` is registered by `AddPasswordServices()`. The limiter sits above
-   `ILocalAccountStore`, so it applies to every store.
+   ([ADR-1236](1236-a-password-is-judged-by-one-policy-wherever-it-is-set.md)).
+   `IsLimitReachedAsync(OpenIdContext, ResolvedConnection, string accountKey, CancellationToken)` returns
+   `ValueTask<bool>`, `RecordFailureAsync(OpenIdContext, ResolvedConnection, string accountKey, CancellationToken)`
+   counts one failure, and `ResetAsync(string tenantId, string connectionId, string accountKey, CancellationToken)`
+   clears the count. The first two read the limit and the window from the connection's settings. A reset needs no
+   settings, so it takes the identifiers of the tenant and the connection, and the management API clears the count of
+   the addressed account without materializing its tenant. `DefaultPasswordAttemptLimiter` is registered by
+   `AddPasswordServices()`. The limiter sits above `ILocalAccountStore`, so it applies to every store.
 2. **One counter holds the failures of one account.** The key is the purpose `password-attempts` and a digest of the
    connection's identifier and the account key, in the tenant's keyspace, so attempts are counted per
    `(tenant, connection, account)`. The digest is the SHA-256 of the length-prefixed UTF-8 components, so the
@@ -63,14 +64,18 @@ user name.**
    or an accent under an accent-insensitive one, so every spelling that matches an account shares that account's count.
    The folding gives the spellings of a name that no account has one count as well: the Entity Framework store
    lower-cases a name, and ASP.NET Core Identity composes and upper-cases it.
-3. **One store call verifies.** `ILocalAccountStore.VerifyCredentialAsync(userName, password, isRefusedAsync,
-   cancellationToken)` returns a `LocalAccountVerificationResult`. The store looks the account up once, calls
-   `isRefusedAsync` once with the user name that the account holds, or the submitted one when none has it, and then
-   verifies once. `LocalAccountVerificationResult` is a public sealed class in `NCode.Identity.OpenId.Accounts.Stores`
-   with a required `UserName`, the `Account` whose password verified, `IsRefused` and `IsVerified`. One lookup names the
-   counted user name and finds the hash, so no query depends on the account existing before the verification. The Entity
-   Framework store keeps its single query with the claims include. The ASP.NET Core Identity adapter calls
-   `FindByNameAsync`, reads the lockout and the hash of a found user, calls `isRefusedAsync`, and then verifies.
+3. **One store call verifies.**
+   `ILocalAccountStore.VerifyCredentialAsync(identifier, password, isRefusedAsync, cancellationToken)` takes a
+   `LocalAccountSignInIdentifier`, which carries the connection's identifier and the user name, the email address or
+   both to look up, and returns a `LocalAccountVerificationResult`. The store runs the lookup of each value the
+   identifier carries, whatever the other finds, and the match by user name wins. It calls `isRefusedAsync` once with
+   the account key of item 2, which `LocalAccountAttemptKeys` builds from the found account or the submitted identifier,
+   and then verifies once. `LocalAccountVerificationResult` is a public sealed class in
+   `NCode.Identity.OpenId.Accounts.Stores` with a required `AccountKey`, the `Account` whose password verified,
+   `IsRefused` and `IsVerified`. The same lookups name the account key and find the hash, so no query depends on the
+   account existing before the verification. The Entity Framework store runs one query with the claims include for each
+   lookup. The ASP.NET Core Identity adapter calls `FindByNameAsync`, `FindByEmailAsync` or both, reads the lockout and
+   the hash of a found user, calls `isRefusedAsync`, and then verifies.
 4. **A refused password is verified against the dummy hash, never the stored hash.** The result of a refusal carries no
    account and `IsRefused`. A refusal does the work of a wrong password: one verification against a hash of the current
    parameters, and two for a password that is not in NFC
@@ -84,7 +89,7 @@ user name.**
    the account up to name the count. A result that a store verifies after the gate refused is treated as a refusal, and
    a store that never calls `isRefusedAsync` fails the verification with an `InvalidOperationException`, so no store
    lifts the limit.
-6. **Every result that is not verified is counted.** The caller calls `RecordFailureAsync` with the `UserName` of the
+6. **Every result that is not verified is counted.** The caller calls `RecordFailureAsync` with the `AccountKey` of the
    result on `CancellationToken.None`, so a client that disconnects after it submits a guess does not skip the count,
    and a refusal does exactly the work of a failed verification: one increment of the counter.
    `ICounterService.IncrementAsync` adds one with a time to live of `password_failed_attempts_window`, which the store
@@ -95,7 +100,8 @@ user name.**
    password grant answers its failed authentication, and the change reports `invalid_current_password`. The grant audits
    the refusal as a failed subject authentication with the reason `attempt_limit_reached`, so an operator tells it from
    a wrong password and the client cannot. `DefaultPasswordAttemptLimiter` logs `PasswordAttemptLimitReached` at
-   `Information` with the tenant's identifier and the limit each time it refuses a password, and never the user name.
+   `Information` with the tenant's identifier and the limit each time it refuses a password, and never the account key,
+   which can hold a submitted user name or email address.
 8. **Two settings set the limit.** Both apply to tenants and connections, a sign-in reads them from the settings of its
    connection, and neither is discoverable
    ([ADR-1140](1140-setting-values-are-validated-against-their-domain-not-only-their-type.md)).
@@ -106,18 +112,21 @@ user name.**
 
    With the defaults, an account takes at most 960 guesses a day, against a password of at least 15 characters that is
    on no blocklist.
-9. **A verified password and an administrator's password clear the count.** After the store verifies a password, the
-   caller calls `ResetAsync`, so the failures that precede a success are disregarded. The management API's create and
-   reset clear the count through `IPostCommitSecurityEffects.ResetPasswordAttemptsAsync` after the commit and the
-   termination of the sessions, before the audit record, on its own bounded token
-   ([ADR-1351](1351-work-that-follows-a-committed-change-runs-on-its-own-bounded-token.md)). A reset by an administrator
-   restores the access of the end user whose password was being guessed.
-10. **A user name that no account has is counted too.** The caller counts it under the name as submitted, so the count,
-    the refusal and the answer of the limit are the same for a name that an account has and for one that none has, and
-    the limit reveals nothing about whether an account exists. The stores keep their database collation for matching:
-    with items 4 and 6, neither the answer nor the work of a refusal differs from that of a failed verification, so a
-    count that a collation shares among spellings tells nothing, and the deployment's collation keeps deciding which
-    spellings sign in.
+9. **A verified password, a reset and an administrator's password clear the count.** After the store verifies a
+   password, the caller calls `ResetAsync`, so the failures that precede a success are disregarded. The management API's
+   create and reset and the self-service reset
+   ([ADR-1533](1533-an-end-user-verifies-an-email-address-resets-a-password-and-signs-in-with-a-second-factor-through-one-time-email-codes.md))
+   clear the count through `IPostCommitSecurityEffects.ResetPasswordAttemptsAsync` after the commit and, for a reset,
+   the termination of the sessions, before the audit record, on its own bounded token
+   ([ADR-1351](1351-work-that-follows-a-committed-change-runs-on-its-own-bounded-token.md)). The recovery of an
+   administrator, `recover-admin`, clears the count of the account it creates or restores through `ResetAsync` after its
+   commit. A reset restores the access of the end user whose password was being guessed.
+10. **An identifier that no account matches is counted too.** The store returns the key of the identifier as submitted,
+    so the count, the refusal and the answer of the limit are the same for an identifier that an account matches and for
+    one that none does, and the limit reveals nothing about whether an account exists. The stores keep their database
+    collation for matching: with items 4 and 6, neither the answer nor the work of a refusal differs from that of a
+    failed verification, so a count that a collation shares among spellings tells nothing, and the deployment's
+    collation keeps deciding which spellings sign in.
 11. **`ICounterService.ResetAsync` deletes a counter.** The next increment starts the counter again at one with the time
     to live of that increment, and resetting a counter that is absent or expired does nothing.
 12. **A failure of the counter store fails closed.** `DefaultPasswordAttemptLimiter` lets the exception propagate, so
@@ -143,8 +152,8 @@ user name.**
   disabled account.
 - **Fail open like the request rate limiter.** Rejected: an outage of the coordination provider would lift the limit.
 - **Never reset the count.** Rejected: the typing errors of a legitimate end user accumulate toward the limit.
-- **A second, claim-free lookup to name the counted user name.** Rejected: it is two queries, and the account can change
-  between them, so the user name that is counted may not be the one that is verified.
+- **A second, claim-free lookup to name the counted account.** Rejected: it is two queries, and the account can change
+  between them, so the account that is counted may not be the one that is verified.
 - **A store-owned credential handle that the caller verifies later.** Rejected: the adapter's dependency-injection scope
   would outlive a call.
 - **Verifying the stored hash and refusing after.** Rejected: a right password would cost other work than a wrong one,
@@ -158,13 +167,14 @@ user name.**
 ## Consequences
 
 - Someone who knows a user name can keep the password of that account refused, one window at a time, by failing the
-  limit within each window. A reset by an administrator clears the count, and an end user waits at most one window.
+  limit within each window. A reset by an administrator, or by the end user where the connection allows it, clears the
+  count, and an end user who does not reset waits at most one window.
 - Concurrent attempts can exceed the limit by the number in flight, because the count is read before the verification
   and incremented after it.
-- A sign-in, a password grant or a change of a password runs the lookups its connection's identifier mode names,
-  whatever matches, one read of the counter, and one increment or, after a verified password, one removal of it, each a
-  round trip when a deployment uses a networked provider. The change finds the signed-in account by its identifier
-  before it, and the grant resolves the principal of a verified password in a second store manager.
+- A sign-in, a password grant or a change of a password runs each lookup its identifier carries, whatever the other
+  finds, one read of the counter, and one increment or, after a verified password, one removal of it, each a round trip
+  when a deployment uses a networked provider. The change finds the signed-in account by its identifier before it, and
+  the grant resolves the principal of a verified password in a second store manager.
 - A password refused at the limit costs one dummy verification and one counter increment, and answers as a wrong
   password does, so neither the answer nor the work tells whether an account has the user name under any spelling that a
   database collation matches.
@@ -191,9 +201,13 @@ user name.**
   as long whether or not the account exists.
 - [ADR-1351](1351-work-that-follows-a-committed-change-runs-on-its-own-bounded-token.md) — post-commit work on its own
   bounded token.
+- [ADR-1533](1533-an-end-user-verifies-an-email-address-resets-a-password-and-signs-in-with-a-second-factor-through-one-time-email-codes.md)
+  — the self-service reset.
 - Code: `NCode.Identity.OpenId.Authentication.Passwords.IPasswordAttemptLimiter`,
   `NCode.Identity.OpenId.Authentication.Passwords.DefaultPasswordAttemptLimiter`, `NCode.Coordination.ICounterService`,
   `NCode.Identity.OpenId.Accounts.Stores.ILocalAccountStore`,
+  `NCode.Identity.OpenId.Accounts.Stores.LocalAccountSignInIdentifier`,
+  `NCode.Identity.OpenId.Accounts.Stores.LocalAccountAttemptKeys`,
   `NCode.Identity.OpenId.Accounts.Stores.LocalAccountVerificationResult`,
   `NCode.Identity.OpenId.Persistence.EntityFramework.Accounts.Stores.LocalAccountStore`,
   `NCode.Identity.OpenId.Accounts.AspNetIdentity.AspNetIdentityLocalAccountStore`,

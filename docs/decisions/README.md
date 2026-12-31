@@ -359,6 +359,9 @@ The records are grouped by area; within an area they are in number order.
 | [1536](./1536-a-platforms-global-plane-is-a-standalone-directory-and-a-dedicated-control-plane-cell-and-every-other-cell-runs-and-is-managed-on-its-own.md) | A platform's global plane is a standalone directory and a dedicated control-plane cell, and every other cell runs and is managed on its own | Accepted |
 | [1562](./1562-a-redirect-connection-signs-a-user-in-through-a-single-use-transaction-bound-to-the-browser.md) | A redirect connection signs a user in through a single-use transaction bound to the browser | Accepted |
 | [1564](./1564-a-connection-maps-only-listed-claims-and-vouches-for-emails-only-in-its-trusted-domains.md) | A connection maps only listed claims and vouches for emails only in its trusted domains | Accepted |
+| [1566](./1566-a-second-factor-is-a-registered-kind-that-a-sign-in-asks-for-through-one-seam.md) | A second factor is a registered kind that a sign-in asks for through one seam | Accepted |
+| [1567](./1567-a-totp-code-and-a-recovery-code-are-each-accepted-once-and-limited-per-account.md) | A TOTP code and a recovery code are each accepted once and limited per account | Accepted |
+| [1568](./1568-a-passkey-is-a-second-factor-scoped-to-its-tenants-issuer-host.md) | A passkey is a second factor scoped to its tenant's issuer host | Accepted |
 
 ### Frontend, BFF and browser security
 

@@ -155,11 +155,14 @@ runs the steps the password sign-in runs, in one shared implementation: principa
 standing
 ([ADR-1229](1229-a-blocked-disabled-or-deleted-end-user-loses-its-sessions-and-is-refused-with-access-denied.md)), the
 second factor the connection's settings require
-([ADR-1533](1533-an-end-user-verifies-an-email-address-resets-a-password-and-signs-in-with-a-second-factor-through-one-time-email-codes.md)),
-the session, the session cookie and the redirect to the return address, which must still be local.
+([ADR-1566](1566-a-second-factor-is-a-registered-kind-that-a-sign-in-asks-for-through-one-seam.md)), the session, the
+session cookie and the redirect to the return address, which must still be local.
 
-- `email_mfa_required` binds a redirect connection as it binds a local one, because no scope beneath the one that sets
-  it can lift it. An identity the registered challenge cannot reach is refused with `access_denied`.
+- A requirement of a second factor, `mfa_required` or `email_mfa_required`, binds a redirect connection as it binds a
+  local one, because no scope beneath the one that sets it can lift it
+  ([ADR-1566](1566-a-second-factor-is-a-registered-kind-that-a-sign-in-asks-for-through-one-seam.md) decision 12). Such
+  a sign-in has no local account to hold an authenticator, so it is refused with `access_denied` under `mfa_required`,
+  and under `email_mfa_required` where the registered challenge cannot reach the identity.
 - A provider's redirect reaches the callback as a navigation from the provider's site, and a browser sends no
   `SameSite=Strict` cookie to an address that such a navigation is redirected to. Where the sign-in is held for a second
   factor, the callback of a `GET` response therefore answers with a page of its own that refreshes to the code page,
@@ -227,8 +230,8 @@ connection and a reason of its own vocabulary, and records the outcome as the au
 - A coordination store that cannot answer fails the sign-in; it never falls back to an unbound callback.
 - A user who takes longer than the lifetime at the provider starts again.
 - A provider that posts its response costs one more round trip inside the browser.
-- A tenant that requires the email second factor signs a user in through a redirect connection only where the registered
-  challenge can reach that user.
+- A tenant that sets `mfa_required` signs no user in through a redirect connection, and one that sets
+  `email_mfa_required` alone signs a user in only where the registered challenge can reach that user.
 - A smell that this is wrong: a strategy that asks for the `HttpContext`, or a protocol that needs a third step.
 
 ## References
@@ -254,6 +257,8 @@ connection and a reason of its own vocabulary, and records the outcome as the au
   connection maps only listed claims and vouches for emails only in its trusted domains
 - [ADR-1565](1565-an-upstream-token-selects-its-connection-by-issuer-and-counts-only-for-opted-in-uses.md): An upstream
   token selects its connection by issuer and counts only for opted-in uses
+- [ADR-1566](1566-a-second-factor-is-a-registered-kind-that-a-sign-in-asks-for-through-one-seam.md): A second factor is
+  a registered kind that a sign-in asks for through one seam
 - [project-template ADR-0129](project-template/0129-browser-facing-requests-are-safe-by-construction.md): Browser-facing
   requests are safe by construction
 - [RFC 6749](https://www.rfc-editor.org/rfc/rfc6749) §4.1.2 and §10.12,

@@ -80,7 +80,7 @@ sequenceDiagram
 <summary>Options we rejected</summary>
 
 - A link instead of a code, eight digits, a reset keyed by email address, a second factor sent only to a verified
-  address, and TOTP or passkeys, which a later decision may add:
+  address, and TOTP or passkeys in place of the mailed code:
   [ADR-1533, Options considered](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1533-an-end-user-verifies-an-email-address-resets-a-password-and-signs-in-with-a-second-factor-through-one-time-email-codes.md#options-considered).
 - A provider's HTTP API as the default, `System.Net.Mail.SmtpClient`, sending inside the request, and a mail outbox
   table:
@@ -169,14 +169,15 @@ See [metrics](/reference/metrics/#ncodeidentitymailmessages) for the delivery co
 
 ## Audit
 
-Each flow is audited in the `authentication` category, with the account as the `local_account` resource and no password,
-code or address: `password.change` records an end user's change of their password, `password.reset_request` the request
-for a reset code, `password.reset` the reset itself, `email.verification` the verification of an address, and
-`subject.second_factor` the second factor at sign-in, whose `details.factor` is `email_code`. Each is a success or a
-failure with an `error.code`, and an unknown username's reset request is a failure with `details.attempted_username` and
-no subject. The code sends for a verification are not audited, and a refused second-factor send is, because it blocks a
-sign-in. Nothing is recorded while a flow's setting is off. See the [audit records](/reference/audit-records/) for the
-fields.
+Each flow is audited in the `authentication` category, with the account, when the record names one, as the
+`local_account` resource and no password or code: `password.change` records an end user's change of their password,
+`password.reset_request` the request for a reset code, `password.reset` the reset itself, `email.verification` the
+verification of an address, and `subject.second_factor` the second factor at sign-in, whose `details.factor` is
+`email_code`. Each is a success or a failure with an `error.code`. A refused reset request names no account and no
+subject, and writes the identifier the end user submitted, which can be an email address, as
+`details.attempted_username`; no other record of these flows writes an email address. The code sends for a verification
+are not audited, and a refused second-factor send is, because it blocks a sign-in. Nothing is recorded while a flow's
+setting is off. See the [audit records](/reference/audit-records/) for the fields.
 
 > [!TIP]
 > [ADR-1533](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1533-an-end-user-verifies-an-email-address-resets-a-password-and-signs-in-with-a-second-factor-through-one-time-email-codes.md),
@@ -192,7 +193,10 @@ fields.
 - **A host without a transport section sends no mail.** Its tenants keep the three settings off.
 - **The flows serve local accounts.** The surface's seams support nothing until a backend implements them, and the
   local-account capability is the one that does.
-- **TOTP and passkeys are not built.** They are stronger factors that need enrollment.
+- **Authenticator apps and passkeys are decided and not built.** They are stronger factors that an end user enrolls:
+  [ADR-1566](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1566-a-second-factor-is-a-registered-kind-that-a-sign-in-asks-for-through-one-seam.md),
+  [ADR-1567](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1567-a-totp-code-and-a-recovery-code-are-each-accepted-once-and-limited-per-account.md),
+  [ADR-1568](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1568-a-passkey-is-a-second-factor-scoped-to-its-tenants-issuer-host.md).
 
 ## Further reading
 

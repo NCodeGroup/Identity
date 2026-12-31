@@ -124,7 +124,7 @@ internal class DefaultAuthenticatePasswordGrantHandler(
             return Failed();
         }
 
-        var result = await VerifyCredentialsAsync(
+        var (result, holdsSecondFactor) = await VerifyCredentialsAsync(
             openIdContext,
             connection,
             username,
@@ -181,11 +181,6 @@ internal class DefaultAuthenticatePasswordGrantHandler(
 
         // An account that holds a standalone second factor, such as an authenticator, cannot sign in with a password
         // alone, so the grant refuses it (ADR-1566).
-        var holdsSecondFactor = await HoldsStandaloneSecondFactorAsync(
-            connection,
-            account.LocalAccountId,
-            cancellationToken
-        );
         if (holdsSecondFactor)
         {
             await AuditEventRecorder.RecordSubjectAuthenticationFailedAsync(
@@ -233,12 +228,12 @@ internal class DefaultAuthenticatePasswordGrantHandler(
     }
 
     private async ValueTask<bool> HoldsStandaloneSecondFactorAsync(
+        IStoreManager storeManager,
         ResolvedConnection connection,
         string localAccountId,
         CancellationToken cancellationToken
     )
     {
-        await using var storeManager = await StoreManagerFactory.CreateAsync(cancellationToken);
         var credentialStore = LocalAccountStoreCatalog.GetCredentialStoreOrDefault(
             storeManager,
             connection.Connection
@@ -263,7 +258,10 @@ internal class DefaultAuthenticatePasswordGrantHandler(
         return false;
     }
 
-    private async ValueTask<LocalAccountVerificationResult> VerifyCredentialsAsync(
+    private async ValueTask<(
+        LocalAccountVerificationResult Result,
+        bool HoldsStandaloneSecondFactor
+    )> VerifyCredentialsAsync(
         OpenIdContext openIdContext,
         ResolvedConnection connection,
         string userName,
@@ -299,13 +297,23 @@ internal class DefaultAuthenticatePasswordGrantHandler(
         );
         var result = gate.Enforce(storedResult);
 
+        // An enabled account that holds a standalone second factor is read in this unit of work too.
+        var holdsSecondFactor =
+            result is { IsVerified: true, Account: { IsEnabled: true } account }
+            && await HoldsStandaloneSecondFactorAsync(
+                storeManager,
+                connection,
+                account.LocalAccountId,
+                cancellationToken
+            );
+
         // Persist a transparent rehash-on-verify, when one occurred, within this unit of work.
         if (result.IsVerified)
         {
             await storeManager.SaveChangesAsync(cancellationToken);
         }
 
-        return result;
+        return (result, holdsSecondFactor);
     }
 
     private async ValueTask<string> ResolvePrincipalIdAsync(

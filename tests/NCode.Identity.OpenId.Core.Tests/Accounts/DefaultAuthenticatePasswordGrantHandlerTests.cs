@@ -69,7 +69,7 @@ public class DefaultAuthenticatePasswordGrantHandlerTests : BaseTests
         Handler = new DefaultAuthenticatePasswordGrantHandler(
             MockStoreManagerFactory.Object,
             MockConnectionResolver.Object,
-            CreateCatalog(),
+            LocalAccountStoreSetup.CreateCatalog(MockLocalAccountStore, MockCredentialStore),
             MockPrincipalResolver.Object,
             MockAuditEventRecorder.Object,
             MockPasswordAttemptLimiter.Object,
@@ -78,17 +78,6 @@ public class DefaultAuthenticatePasswordGrantHandlerTests : BaseTests
     }
 
     #region Scaffolding
-
-    private LocalAccountStoreCatalog CreateCatalog() =>
-        new([
-            new LocalAccountStoreRegistration
-            {
-                Name = LocalAccountStoreNames.Default,
-                CreateStore = _ => MockLocalAccountStore.Object,
-                CreateTransferStore = _ => CreateLooseMock<ILocalAccountTransferStore>().Object,
-                CreateCredentialStore = _ => MockCredentialStore.Object,
-            },
-        ]);
 
     private AuthenticatePasswordGrantCommand CreateCommand(
         string userName = UserName,

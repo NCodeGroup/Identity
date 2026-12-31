@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 using System.Security.Claims;
+using System.Text.Json;
 using NCode.Identity.OpenId.Authentication.ClaimShaping;
 using Xunit;
 
@@ -71,5 +72,98 @@ public class ClaimShapingApiTests
         Assert.Empty(payload);
         Assert.Empty(subjectClaims);
         Assert.False(api.TryGetValues("group", out _));
+    }
+
+    private const string Namespace = "https://claims.example.com/";
+
+    public static TheoryData<bool> WithSubjectClaims => new() { true, false };
+
+    private static (ClaimShapingApi Api, Dictionary<string, object> Payload) CreateApi(bool withSubjectClaims)
+    {
+        var payload = new Dictionary<string, object>();
+        return (new ClaimShapingApi(payload, withSubjectClaims ? new List<Claim>() : null), payload);
+    }
+
+    private static JsonElement Parse(string json) => JsonElement.Parse(json);
+
+    [Theory]
+    [MemberData(nameof(WithSubjectClaims))]
+    public void FlattenNamespaced_EachJsonKind_WritesTypedClaims(bool withSubjectClaims)
+    {
+        var (api, payload) = CreateApi(withSubjectClaims);
+        var bag = Parse("""{"s":"text","i":42,"d":1.5,"t":true,"f":false,"n":null,"a":[1,2],"o":{"x":1}}""");
+
+        var result = api.FlattenNamespaced(Namespace, bag);
+
+        Assert.True(result);
+        Assert.Equal("text", payload[Namespace + "s"]);
+        Assert.Equal(42L, payload[Namespace + "i"]);
+        Assert.Equal(1.5d, payload[Namespace + "d"]);
+        Assert.Equal(true, payload[Namespace + "t"]);
+        Assert.Equal(false, payload[Namespace + "f"]);
+        Assert.False(payload.ContainsKey(Namespace + "n"));
+        Assert.Equal(JsonValueKind.Array, Assert.IsType<JsonElement>(payload[Namespace + "a"]).ValueKind);
+        Assert.Equal(JsonValueKind.Object, Assert.IsType<JsonElement>(payload[Namespace + "o"]).ValueKind);
+    }
+
+    [Theory]
+    [MemberData(nameof(WithSubjectClaims))]
+    public void FlattenNamespaced_HttpNamespace_Throws(bool withSubjectClaims)
+    {
+        var (api, _) = CreateApi(withSubjectClaims);
+
+        Assert.Throws<ArgumentException>(() => api.FlattenNamespaced("http://claims.example.com/", Parse("{}")));
+    }
+
+    [Theory]
+    [MemberData(nameof(WithSubjectClaims))]
+    public void FlattenNamespaced_NamespaceWithoutTrailingSlash_Throws(bool withSubjectClaims)
+    {
+        var (api, _) = CreateApi(withSubjectClaims);
+
+        Assert.Throws<ArgumentException>(() => api.FlattenNamespaced("https://claims.example.com", Parse("{}")));
+    }
+
+    [Theory]
+    [MemberData(nameof(WithSubjectClaims))]
+    public void FlattenNamespaced_BagOverTheBound_AddsNothing(bool withSubjectClaims)
+    {
+        var (api, payload) = CreateApi(withSubjectClaims);
+        var tooManyKeys = Parse("{" + string.Join(",", Enumerable.Range(0, 33).Select(i => $"\"k{i}\":1")) + "}");
+        var tooLong = Parse("{\"k\":\"" + new string('x', 4100) + "\"}");
+        var notAnObject = Parse("[1]");
+
+        Assert.False(api.FlattenNamespaced(Namespace, tooManyKeys));
+        Assert.False(api.FlattenNamespaced(Namespace, tooLong));
+        Assert.False(api.FlattenNamespaced(Namespace, notAnObject));
+        Assert.Empty(payload);
+    }
+
+    [Theory]
+    [MemberData(nameof(WithSubjectClaims))]
+    public void FlattenNamespaced_KeyOutsideTheRule_AddsNothing(bool withSubjectClaims)
+    {
+        var (api, payload) = CreateApi(withSubjectClaims);
+        var longKey = new string('k', 65);
+
+        Assert.False(api.FlattenNamespaced(Namespace, Parse("""{"good":1,"bad key":2}""")));
+        Assert.False(api.FlattenNamespaced(Namespace, Parse("""{"good":1,"":2}""")));
+        Assert.False(api.FlattenNamespaced(Namespace, Parse("{\"good\":1,\"" + longKey + "\":2}")));
+        Assert.Empty(payload);
+    }
+
+    [Theory]
+    [MemberData(nameof(WithSubjectClaims))]
+    public void FlattenNamespaced_ProfileBagWithRoleAndEmailVerified_AddsNoTopLevelClaim(bool withSubjectClaims)
+    {
+        var (api, payload) = CreateApi(withSubjectClaims);
+
+        var result = api.FlattenNamespaced(Namespace, Parse("""{"role":"admin","email_verified":true}"""));
+
+        Assert.True(result);
+        Assert.False(payload.ContainsKey("role"));
+        Assert.False(payload.ContainsKey("email_verified"));
+        Assert.Equal("admin", payload[Namespace + "role"]);
+        Assert.Equal(true, payload[Namespace + "email_verified"]);
     }
 }

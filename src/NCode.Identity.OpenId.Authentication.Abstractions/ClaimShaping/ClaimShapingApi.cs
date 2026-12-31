@@ -2,7 +2,10 @@
 // SPDX-License-Identifier: Apache-2.0
 
 using System.Security.Claims;
+using System.Text.Json;
+using System.Text.RegularExpressions;
 using JetBrains.Annotations;
+using NCode.Buffers;
 
 namespace NCode.Identity.OpenId.Authentication.ClaimShaping;
 
@@ -12,8 +15,15 @@ namespace NCode.Identity.OpenId.Authentication.ClaimShaping;
 /// </summary>
 // See ADR-1570.
 [PublicAPI]
-public sealed class ClaimShapingApi
+public sealed partial class ClaimShapingApi
 {
+    private const int MaxNamespaceLength = 128;
+    private const int MaxBagKeys = 32;
+    private const int MaxBagBytes = 4096;
+
+    [GeneratedRegex(@"^[A-Za-z0-9_.-]{1,64}\z", RegexOptions.CultureInvariant)]
+    private static partial Regex BagKeyRegex();
+
     private IDictionary<string, object> PayloadClaims { get; }
     private ICollection<Claim>? SubjectClaims { get; }
 
@@ -136,6 +146,71 @@ public sealed class ClaimShapingApi
         ThrowIfReserved(claimType, nameof(claimType));
 
         return RemoveCore(claimType);
+    }
+
+    /// <summary>
+    /// Writes each key of a JSON object as the claim <paramref name="namespace"/> followed by the key. A string becomes a
+    /// string, an integral number a <see cref="long"/>, another number a <see cref="double"/>, a boolean a
+    /// <see cref="bool"/>, and an array or an object the <see cref="JsonElement"/> itself; <c>null</c> writes nothing.
+    /// </summary>
+    /// <param name="namespace">An absolute <c>https</c> URI without a query or fragment that ends in <c>/</c>.</param>
+    /// <param name="bag">The JSON object to flatten.</param>
+    /// <returns>
+    /// <see langword="true"/> when the bag was written; <see langword="false"/> when it isn't an object, holds more than
+    /// 32 keys, holds a key outside the allowed characters, or is longer than 4,096 UTF-8 bytes, in which case nothing
+    /// is added.
+    /// </returns>
+    /// <exception cref="ArgumentException">The namespace is not valid.</exception>
+    public bool FlattenNamespaced(string @namespace, JsonElement bag)
+    {
+        ArgumentNullException.ThrowIfNull(@namespace);
+
+        if (
+            @namespace.Length > MaxNamespaceLength
+            || !@namespace.EndsWith('/')
+            || !Uri.TryCreate(@namespace, UriKind.Absolute, out var uri)
+            || uri.Scheme != Uri.UriSchemeHttps
+            || !string.IsNullOrEmpty(uri.Query)
+            || !string.IsNullOrEmpty(uri.Fragment)
+        )
+            throw new ArgumentException(
+                "The namespace must be an absolute https URI without a query or fragment that ends in '/', of at most 128 characters.",
+                nameof(@namespace)
+            );
+
+        if (bag.ValueKind != JsonValueKind.Object)
+            return false;
+
+        var rawText = bag.GetRawText();
+        var byteCount = SecureEncoding.UTF8.GetByteCount(rawText);
+        if (byteCount > MaxBagBytes)
+            return false;
+
+        var count = 0;
+        foreach (var property in bag.EnumerateObject())
+        {
+            if (++count > MaxBagKeys || !BagKeyRegex().IsMatch(property.Name))
+                return false;
+        }
+
+        foreach (var property in bag.EnumerateObject())
+        {
+            var value = property.Value;
+            object? claimValue = value.ValueKind switch
+            {
+                JsonValueKind.String => value.GetString(),
+                JsonValueKind.Number => value.TryGetInt64(out var integer) ? (object)integer : value.GetDouble(),
+                JsonValueKind.True => true,
+                JsonValueKind.False => false,
+                JsonValueKind.Array or JsonValueKind.Object => value,
+                _ => null,
+            };
+
+            if (claimValue is not null)
+                Set(@namespace + property.Name, claimValue);
+        }
+
+        return true;
     }
 
     private bool RemoveCore(string claimType)

@@ -32,6 +32,7 @@ NCode.Identity.OpenId.Authentication.ClaimShaping.ClaimShapingApi
 NCode.Identity.OpenId.Authentication.ClaimShaping.ClaimShapingApi.Add(string! claimType, object! value) -> void
 NCode.Identity.OpenId.Authentication.ClaimShaping.ClaimShapingApi.ClaimShapingApi(System.Collections.Generic.IDictionary<string!, object!>! payloadClaims, System.Collections.Generic.ICollection<System.Security.Claims.Claim!>? subjectClaims = null) -> void
 NCode.Identity.OpenId.Authentication.ClaimShaping.ClaimShapingApi.ClaimTypes.get -> System.Collections.Generic.IReadOnlyCollection<string!>!
+NCode.Identity.OpenId.Authentication.ClaimShaping.ClaimShapingApi.FlattenNamespaced(string! namespace, System.Text.Json.JsonElement bag) -> bool
 NCode.Identity.OpenId.Authentication.ClaimShaping.ClaimShapingApi.Remove(string! claimType) -> bool
 NCode.Identity.OpenId.Authentication.ClaimShaping.ClaimShapingApi.Set(string! claimType, object! value) -> void
 NCode.Identity.OpenId.Authentication.ClaimShaping.ClaimShapingApi.TryGetValues(string! claimType, out System.Collections.Generic.IReadOnlyList<object!>! values) -> bool

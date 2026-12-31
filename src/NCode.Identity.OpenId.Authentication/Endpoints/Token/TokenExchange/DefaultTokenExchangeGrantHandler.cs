@@ -30,7 +30,9 @@ namespace NCode.Identity.OpenId.Authentication.Endpoints.Token.TokenExchange;
 /// (<see href="https://datatracker.ietf.org/doc/html/rfc8693">RFC 8693</see>). It validates the presented
 /// <c>subject_token</c> (and optional <c>actor_token</c>), enforces that the requesting client is entitled to the
 /// presented tokens, authorizes delegation via the subject token's <c>may_act</c> claim, resolves the subject to a
-/// server-owned principal, and mints the requested token — emitting an <c>act</c> claim for a delegated exchange.
+/// server-owned principal, and mints the requested token — emitting an <c>act</c> claim for a delegated exchange. An
+/// input token that is invalid, or that a policy refuses, is answered with <c>invalid_request</c>, as RFC 8693 §2.2.2
+/// requires.
 /// </summary>
 internal class DefaultTokenExchangeGrantHandler(
     TimeProvider timeProvider,
@@ -106,7 +108,7 @@ internal class DefaultTokenExchangeGrantHandler(
         if (!IsRequesterEntitled(openIdClient, subjectResult.Payload))
         {
             return errorFactory
-                .InvalidGrant("The subject_token was not issued to the requesting client.")
+                .InvalidRequest("The subject_token was not issued to the requesting client.")
                 .WithStatusCode(StatusCodes.Status400BadRequest);
         }
 
@@ -120,7 +122,7 @@ internal class DefaultTokenExchangeGrantHandler(
         if (actingClient is not null)
         {
             return errorFactory
-                .InvalidGrant(
+                .InvalidRequest(
                     "The subject_token represents a client acting for itself, which token exchange does not accept."
                 )
                 .WithStatusCode(StatusCodes.Status400BadRequest);
@@ -169,7 +171,7 @@ internal class DefaultTokenExchangeGrantHandler(
             if (authTime is null)
             {
                 return errorFactory
-                    .InvalidGrant(
+                    .InvalidRequest(
                         "The subject_token carries no auth_time, so a refresh token issued for it could outlive the authentication."
                     )
                     .WithStatusCode(StatusCodes.Status400BadRequest);
@@ -185,7 +187,7 @@ internal class DefaultTokenExchangeGrantHandler(
             )
             {
                 return errorFactory
-                    .InvalidGrant(
+                    .InvalidRequest(
                         "The subject_token's authentication is older than the refresh token lifetime."
                     )
                     .WithStatusCode(StatusCodes.Status400BadRequest);
@@ -225,7 +227,7 @@ internal class DefaultTokenExchangeGrantHandler(
         if (string.IsNullOrEmpty(principalId))
         {
             return errorFactory
-                .InvalidGrant(
+                .InvalidRequest(
                     "The subject_token's subject could not be resolved to a known principal."
                 )
                 .WithStatusCode(StatusCodes.Status400BadRequest);
@@ -331,7 +333,7 @@ internal class DefaultTokenExchangeGrantHandler(
         if (!IsRequesterEntitled(openIdClient, actorResult.Payload))
         {
             var notIssuedToClientError = errorFactory
-                .InvalidGrant("The actor_token was not issued to the requesting client.")
+                .InvalidRequest("The actor_token was not issued to the requesting client.")
                 .WithStatusCode(StatusCodes.Status400BadRequest);
             return new DelegationResult(notIssuedToClientError, null, null);
         }
@@ -341,7 +343,7 @@ internal class DefaultTokenExchangeGrantHandler(
         if (string.IsNullOrEmpty(actorSub))
         {
             var noActorSubjectError = errorFactory
-                .InvalidGrant("The actor_token does not contain a subject.")
+                .InvalidRequest("The actor_token does not contain a subject.")
                 .WithStatusCode(StatusCodes.Status400BadRequest);
             return new DelegationResult(noActorSubjectError, null, null);
         }
@@ -351,7 +353,7 @@ internal class DefaultTokenExchangeGrantHandler(
         if (string.Equals(subjectSub, actorSub, StringComparison.Ordinal))
         {
             var sameSubjectError = errorFactory
-                .InvalidGrant("The actor_token and subject_token identify the same subject.")
+                .InvalidRequest("The actor_token and subject_token identify the same subject.")
                 .WithStatusCode(StatusCodes.Status400BadRequest);
             return new DelegationResult(sameSubjectError, null, null);
         }
@@ -391,7 +393,7 @@ internal class DefaultTokenExchangeGrantHandler(
         )
         {
             return errorFactory
-                .InvalidGrant("The subject_token does not authorize the presented actor.")
+                .InvalidRequest("The subject_token does not authorize the presented actor.")
                 .WithStatusCode(StatusCodes.Status400BadRequest);
         }
 
@@ -399,7 +401,7 @@ internal class DefaultTokenExchangeGrantHandler(
         if (!string.Equals(mayActSub, actorSub, StringComparison.Ordinal))
         {
             return errorFactory
-                .InvalidGrant("The subject_token does not authorize the presented actor.")
+                .InvalidRequest("The subject_token does not authorize the presented actor.")
                 .WithStatusCode(StatusCodes.Status400BadRequest);
         }
 
@@ -411,7 +413,7 @@ internal class DefaultTokenExchangeGrantHandler(
             if (!string.Equals(mayActClientId, actorClientId, StringComparison.Ordinal))
             {
                 return errorFactory
-                    .InvalidGrant("The subject_token does not authorize the presented actor.")
+                    .InvalidRequest("The subject_token does not authorize the presented actor.")
                     .WithStatusCode(StatusCodes.Status400BadRequest);
             }
         }
@@ -424,7 +426,7 @@ internal class DefaultTokenExchangeGrantHandler(
         )
         {
             return errorFactory
-                .InvalidGrant("The subject_token does not authorize the presented actor.")
+                .InvalidRequest("The subject_token does not authorize the presented actor.")
                 .WithStatusCode(StatusCodes.Status400BadRequest);
         }
 

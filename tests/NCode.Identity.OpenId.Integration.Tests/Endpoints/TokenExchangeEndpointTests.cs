@@ -26,9 +26,10 @@ public class TokenExchangeEndpointTests
                 .TokenExchange,
         };
 
+    // See RFC 8693 §2.2.2.
     // See ADR-1466.
     [Fact]
-    public async Task PostToken_WhenTheSubjectTokenIsAClientCredentialsAccessToken_ReturnsInvalidGrant()
+    public async Task PostToken_WhenTheSubjectTokenIsAClientCredentialsAccessToken_ReturnsInvalidRequest()
     {
         await using var factory = new ConfiguredHostApplicationFactory(Configuration);
         await factory.SeedConfidentialClientAsync(
@@ -84,7 +85,7 @@ public class TokenExchangeEndpointTests
         Assert.True(exchangeResponse.StatusCode == HttpStatusCode.BadRequest, exchangeBody);
 
         var root = JsonElement.Parse(exchangeBody);
-        Assert.Equal("invalid_grant", root.GetProperty("error").GetString());
+        Assert.Equal("invalid_request", root.GetProperty("error").GetString());
         Assert.Contains(
             "represents a client acting for itself",
             root.GetProperty("error_description").GetString()

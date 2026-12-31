@@ -2,12 +2,18 @@
 // SPDX-License-Identifier: Apache-2.0
 
 using System.Net;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using NCode.Buffers;
+using NCode.Identity.Events;
+using NCode.Identity.Events.Audit;
+using NCode.Identity.OpenId.Authentication.Auditing;
 using NCode.Identity.OpenId.Authentication.ClaimShaping;
 using NCode.Identity.OpenId.Host;
 using NCode.Identity.OpenId.Integration.Tests.Infrastructure;
@@ -21,6 +27,9 @@ public class ClaimShapingTests
     private const string UserName = "shaping-user";
     private const string Password = "shaping-password";
     private const string Email = "shaping-user@example.test";
+    private const string InfoUserName = "alice";
+    private const string InfoPassword = "correct-horse-battery-staple";
+    private const string InfoEmail = "alice@localhost";
     private const string RedirectUri = "https://client.example/callback";
     private const string TeamClaim = "https://example.com/team";
     private const string ClientId = "it-shaping-client";
@@ -54,7 +63,12 @@ public class ClaimShapingTests
                     new ClaimShaperRegistration
                     {
                         Name = name,
-                        Stages = [ClaimShapingStages.AccessToken, ClaimShapingStages.IdToken],
+                        Stages =
+                        [
+                            ClaimShapingStages.AccessToken,
+                            ClaimShapingStages.IdToken,
+                            ClaimShapingStages.UserInfo,
+                        ],
                         ShaperType = typeof(TShaper),
                     }
                 );
@@ -113,7 +127,125 @@ public class ClaimShapingTests
         return JsonElement.Parse(payloadBytes);
     }
 
+    // Registers a confidential password-grant client through dynamic client registration, issues it an access token for
+    // a seeded account and calls the UserInfo endpoint with it.
+    private static async ValueTask<(string ClientId, HttpResponseMessage Response)> GetUserInfoAsync(
+        HttpClient client,
+        IReadOnlyDictionary<string, object> metadata,
+        CancellationToken cancellationToken
+    )
+    {
+        var registration = new Dictionary<string, object>(metadata)
+        {
+            ["grant_types"] = new[] { OpenIdProtocol.GrantTypes.Password },
+            ["token_endpoint_auth_method"] = OpenIdProtocol.ClientAuthenticationMethods.ClientSecretPost,
+        };
+        using var registerResponse = await client.PostAsJsonAsync("/oauth2/register", registration, cancellationToken);
+        var registerBody = await registerResponse.Content.ReadAsStringAsync(cancellationToken);
+        Assert.True(registerResponse.StatusCode == HttpStatusCode.Created, registerBody);
+        var registered = JsonElement.Parse(registerBody);
+        var clientId = registered.GetProperty("client_id").GetString() ?? string.Empty;
+        var clientSecret = registered.GetProperty("client_secret").GetString() ?? string.Empty;
+
+        using var tokenContent = new FormUrlEncodedContent(
+            new Dictionary<string, string>
+            {
+                ["grant_type"] = OpenIdProtocol.GrantTypes.Password,
+                ["client_id"] = clientId,
+                ["client_secret"] = clientSecret,
+                ["username"] = InfoUserName,
+                ["password"] = InfoPassword,
+                ["scope"] = "openid email",
+            }
+        );
+        using var tokenResponse = await client.PostAsync("/oauth2/token", tokenContent, cancellationToken);
+        var tokenBody = await tokenResponse.Content.ReadAsStringAsync(cancellationToken);
+        Assert.True(tokenResponse.StatusCode == HttpStatusCode.OK, tokenBody);
+        var accessToken = JsonElement.Parse(tokenBody).GetProperty("access_token").GetString() ?? string.Empty;
+
+        using var request = new HttpRequestMessage(HttpMethod.Get, "/oauth2/userinfo");
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
+        var response = await client.SendAsync(request, cancellationToken);
+        return (clientId, response);
+    }
+
     #endregion
+
+    [Fact]
+    public async Task UserInfo_ShapedClaim_IsInTheJsonResponse()
+    {
+        await using var factory = new AnonymousRegistrationApplicationFactory();
+        await factory.SeedLocalAccountAsync(InfoUserName, InfoPassword, InfoEmail, true, CancellationToken.None);
+        await using var derived = factory.WithWebHostBuilder(UseShaper<TeamShaper>("team"));
+        var client = CreateClient(derived);
+        Dictionary<string, object> metadata = [];
+
+        var (_, response) = await GetUserInfoAsync(client, metadata, CancellationToken.None);
+        using var disposable = response;
+
+        var body = await response.Content.ReadAsStringAsync();
+        Assert.True(response.StatusCode == HttpStatusCode.OK, body);
+        Assert.Equal("application/json", response.Content.Headers.ContentType?.MediaType);
+        var claims = JsonElement.Parse(body);
+        Assert.Equal("blue", claims.GetProperty(TeamClaim).GetString());
+        Assert.False(claims.TryGetProperty("email", out _));
+    }
+
+    [Fact]
+    public async Task UserInfo_ShapedClaim_IsInTheSignedJwtResponse()
+    {
+        await using var factory = new AnonymousRegistrationApplicationFactory();
+        await factory.SeedLocalAccountAsync(InfoUserName, InfoPassword, InfoEmail, true, CancellationToken.None);
+        await using var derived = factory.WithWebHostBuilder(UseShaper<TeamShaper>("team"));
+        var client = CreateClient(derived);
+        var metadata = new Dictionary<string, object> { ["userinfo_signed_response_alg"] = "RS256" };
+
+        var (_, response) = await GetUserInfoAsync(client, metadata, CancellationToken.None);
+        using var disposable = response;
+
+        var body = await response.Content.ReadAsStringAsync();
+        Assert.True(response.StatusCode == HttpStatusCode.OK, body);
+        Assert.Equal("application/jwt", response.Content.Headers.ContentType?.MediaType);
+        var payload = DecodeJwtPayload(body);
+        Assert.Equal("blue", payload.GetProperty(TeamClaim).GetString());
+        Assert.False(payload.TryGetProperty("email", out _));
+    }
+
+    [Fact]
+    public async Task UserInfo_AuditedAccess_NamesTheShapedClaim()
+    {
+        await using var factory = new AnonymousRegistrationApplicationFactory();
+        await factory.SeedLocalAccountAsync(InfoUserName, InfoPassword, InfoEmail, true, CancellationToken.None);
+        var recorder = new RecordingAuditEventHandler();
+        var useShaper = UseShaper<TeamShaper>("team");
+        await using var derived = factory.WithWebHostBuilder(builder =>
+        {
+            useShaper(builder);
+            builder.ConfigureAppConfiguration(
+                (_, configuration) =>
+                    configuration.AddInMemoryCollection(
+                        new Dictionary<string, string?>
+                        {
+                            ["OpenId:Platform:Settings:audit_userinfo_access"] = "true",
+                        }
+                    )
+            );
+            builder.ConfigureServices(serviceCollection =>
+                serviceCollection.AddSingleton<IEventHandler<IAuditEvent>>(recorder)
+            );
+        });
+        var client = CreateClient(derived);
+        Dictionary<string, object> metadata = [];
+
+        var (_, response) = await GetUserInfoAsync(client, metadata, CancellationToken.None);
+        using var disposable = response;
+
+        var body = await response.Content.ReadAsStringAsync();
+        Assert.True(response.StatusCode == HttpStatusCode.OK, body);
+        var audited = Assert.Single(recorder.Events.OfType<UserInfoAccessedAuditEvent>());
+        Assert.Contains(TeamClaim, audited.ClaimNames);
+        Assert.DoesNotContain("email", audited.ClaimNames);
+    }
 
     [Fact]
     public async Task AuthorizationCode_ShapedClaim_IsInTheAccessTokenAndTheIdToken()

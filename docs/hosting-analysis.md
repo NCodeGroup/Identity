@@ -4,7 +4,7 @@
   [ADR-1521](decisions/1521-the-hosted-platform-runs-production-on-akamai-lke-in-washington-dc-and-its-lab-on-oci-oke-basic-in-phoenix.md)
   records the topology, and each section names the record that decides it; [§13](#13-open-decisions) lists the decisions
   still open.
-- **Updated:** 2026-12-30.
+- **Updated:** 2026-12-31.
 - **Prices captured:** 2026-10-18, list **monthly USD, excluding tax**, from each vendor's live pricing page or public
   read-only API (Akamai `api.linode.com/v4/*`); Akamai's US regions, their capabilities and regional prices re-checked
   2026-11-14; Akamai's node, load balancer, control plane and PostgreSQL prices, AWS's entry-size prices
@@ -686,8 +686,9 @@ datacenter** as the cluster.
 **Valkey runs in the cluster**
 ([ADR-1521](decisions/1521-the-hosted-platform-runs-production-on-akamai-lke-in-washington-dc-and-its-lab-on-oci-oke-basic-in-phoenix.md))
 as the coordination provider, for the reasons [below](#coordination-backend). Name it with `Coordination:Provider` set
-to `resp` and the `coordination` connection string (TLS and an access-control user in production). On AWS it is
-ElastiCache for Valkey ([§11](#serverless-and-container-services)), so the platform operates no Valkey there.
+to `resp` and the `coordination` connection string (TLS and an access-control user in production), which lists the
+Sentinels and names the service they monitor, so the client follows a failover by itself. On AWS it is ElastiCache for
+Valkey ([§11](#serverless-and-container-services)), so the platform operates no Valkey there.
 
 ### Coordination backend
 
@@ -740,7 +741,26 @@ their data in memory, so compare only orders of magnitude; real disks slow those
 
 **What Valkey costs.** It is a second server the product can't run without: when it can't answer, replay checks fail
 closed and every replica reports not ready. So production runs a primary, a replica and three Sentinels, never a single
-node.
+node. When the primary dies, the Sentinels promote the replica,
+[within seconds in NCode.Coordination's tests](#what-a-sentinel-failover-does). Without them, nothing promotes it, and a
+client learns of a promotion made by hand only at its next check of each server's role, every 60 seconds by default.
+
+#### What a Sentinel failover does
+
+NCode.Coordination tests its RESP provider through a Sentinel failover
+([the readme's Verification section](https://github.com/NCodeGroup/Coordination/blob/v1.0.4/src/NCode.Coordination.Resp/README.md#verification)).
+The tests, run on 2026-12-30 against Valkey 9.2.0, kill a primary that three Sentinels monitor, with a quorum of 2 and
+`down-after-milliseconds` at 1000:
+
+- **Writes fail for about 2 to 7 seconds,** only as `unavailable`, and then resume on the promoted replica. The outage
+  grows with `down-after-milliseconds`, which is
+  [30 seconds by default](https://github.com/valkey-io/valkey/blob/9.2.0/sentinel.conf), so production's Sentinels must
+  set it lower to come close to this result.
+- **A record the replica holds survives,** and a write that fails as not applied never applies.
+- **Every subscription and watch resyncs** and goes on delivering.
+- **A primary that hangs costs more than one that dies.** Measured by hand on the same setup, each call that reaches it
+  waits for the client's `asyncTimeout`, 5 seconds by default, and then fails as `unavailable`, and the first write
+  after the failover takes 12 to 22 seconds.
 
 #### Why not etcd as well
 

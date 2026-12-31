@@ -11,7 +11,8 @@ namespace NCode.Identity.Coordination;
 internal sealed class CoordinationConnectionParts
 {
     /// <summary>
-    /// Gets or sets the host name or address of the server.
+    /// Gets or sets the host name or address of the server. The <c>resp</c> provider refuses it beside
+    /// <see cref="Sentinel"/>, whose Sentinels name the server.
     /// </summary>
     public string? Host { get; set; }
 
@@ -38,8 +39,14 @@ internal sealed class CoordinationConnectionParts
 
     /// <summary>
     /// Gets or sets the path of a PEM file that holds one or more certificate authorities, such as the authority of an
-    /// operator's cluster. When it is set, the server's certificate must chain to one of them, and the authorities the
-    /// pod trusts otherwise are not consulted.
+    /// operator's cluster. When it is set, the server's certificate, and that of each Sentinel, must chain to one of
+    /// them, and the authorities the pod trusts otherwise are not consulted.
     /// </summary>
     public string? CaCertificatesPath { get; set; }
+
+    /// <summary>
+    /// Gets the Sentinels that name the server, which the <c>resp</c> provider takes in place of <see cref="Host"/> and
+    /// <see cref="Port"/> and the <c>postgresql</c> provider refuses.
+    /// </summary>
+    public CoordinationSentinelParts Sentinel { get; } = new();
 }

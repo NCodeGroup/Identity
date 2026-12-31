@@ -162,6 +162,21 @@ jobs:
           refuse --set coordination.provider=resp --set coordination.existingSecret=identity-coordination --set coordination.parts.caCertificates.existingSecret=valkey-ca
           refuse --set coordination.provider=resp --set coordination.parts.existingSecret=valkey --set coordination.parts.caCertificates.existingSecret=valkey-ca --set coordination.parts.caCertificates.key=
           refuse --set coordination.parts.caCertificates.unknownKey=x
+          # Sentinels name the server of a resp provider's parts, by their addresses and their service together, in place
+          # of its port, and each address is a host with an optional port (ADR-1510).
+          valkey=(--set coordination.provider=resp --set coordination.parts.existingSecret=valkey)
+          refuse --set 'coordination.parts.sentinel.addresses={sentinel}' --set coordination.parts.sentinel.serviceName=coordination
+          refuse --set coordination.provider=resp --set coordination.existingSecret=identity-coordination --set 'coordination.parts.sentinel.addresses={sentinel}' --set coordination.parts.sentinel.serviceName=coordination
+          refuse --set coordination.provider=postgresql --set coordination.parts.existingSecret=coordination-app --set coordination.parts.databaseKey=dbname --set coordination.parts.usernameKey=user --set 'coordination.parts.sentinel.addresses={sentinel}' --set coordination.parts.sentinel.serviceName=coordination
+          refuse "${valkey[@]}" --set 'coordination.parts.sentinel.addresses={sentinel}'
+          refuse "${valkey[@]}" --set coordination.parts.sentinel.serviceName=coordination
+          refuse "${valkey[@]}" --set coordination.parts.sentinel.passwordKey=sentinel-password
+          refuse "${valkey[@]}" --set coordination.parts.portKey=port --set 'coordination.parts.sentinel.addresses={sentinel}' --set coordination.parts.sentinel.serviceName=coordination
+          for address in '' 'sentinel:0' 'sentinel:65536' 'sentinel:port' 'rediss://sentinel' 'sentinel-0\,sentinel-1' \
+            '10.0.0' '010.0.0.1' 'sentinel..local' '[10.0.0.4]'; do
+            refuse "${valkey[@]}" --set "coordination.parts.sentinel.addresses={$address}" --set coordination.parts.sentinel.serviceName=coordination
+          done
+          refuse "${valkey[@]}" --set coordination.parts.sentinel.unknownKey=x
           refuse --set secretProtection.rootKeyProvider=
           refuse --set secretProtection.rootKeyProvider=ephemeral
           refuse --set environment=Staging --set secretProtection.rootKeyProvider=
@@ -627,6 +642,23 @@ jobs:
             --set managementConsole.coordination.parts.caCertificates.existingConfigMap=console-valkey-ca \
             --show-only templates/management-console-deployment.yaml)
           expect "$console_ca" 'name: CoordinationConnection__CaCertificatesPath' 'name: console-valkey-ca'
+          # Sentinels reach the pods as addresses and a service, with credentials of their own from the parts' Secret,
+          # and the pods read no host and no port, which the Sentinels name (ADR-1510).
+          sentinel=$(helm template release "$CHART" --values "$CHART/ci/coordination-sentinel-values.yaml" \
+            --show-only templates/deployment.yaml)
+          expect "$sentinel" 'name: CoordinationConnection__Sentinel__Addresses__2' \
+            'value: "valkey-sentinel-2.valkey-sentinel.valkey.svc.cluster.local:26379"' \
+            'name: CoordinationConnection__Sentinel__ServiceName' 'value: "coordination"' \
+            'name: CoordinationConnection__Sentinel__Username' 'key: "sentinel-username"' \
+            'name: CoordinationConnection__Sentinel__Password' 'key: "sentinel-password"' \
+            'name: CoordinationConnection__Password' 'name: CoordinationConnection__CaCertificatesPath'
+          reject "$sentinel" 'CoordinationConnection__Host' 'CoordinationConnection__Port'
+          reject "$parts" 'CoordinationConnection__Sentinel'
+          console_sentinel=$(helm template release "$CHART" --values "$CHART/ci/coordination-sentinel-values.yaml" \
+            --show-only templates/management-console-deployment.yaml)
+          expect "$console_sentinel" 'value: "console-valkey-sentinel"' 'value: "console"' 'name: console-valkey'
+          reject "$console_sentinel" 'CoordinationConnection__Host' 'CoordinationConnection__Sentinel__Password' \
+            'name: identity-valkey'
 
       - name: Register a remote key provider and carry its credentials only when it is enabled
         run: |
@@ -1081,6 +1113,7 @@ jobs:
           refuse --set managementConsole.coordination.existingSecret=console-coordination
           refuse --set managementConsole.coordination.parts.existingSecret=console-valkey
           refuse --set managementConsole.coordination.parts.caCertificates.existingSecret=console-valkey-ca
+          refuse --set managementConsole.coordination.parts.sentinel.serviceName=console
           # The console's rate limits name its own limits, each at least 1 (ADR-1246).
           refuse --set managementConsole.rateLimiting.limits.bff_adress=2400
           refuse --set managementConsole.rateLimiting.limits.bff_user=0

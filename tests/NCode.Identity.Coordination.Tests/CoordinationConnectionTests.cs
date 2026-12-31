@@ -65,6 +65,218 @@ public class CoordinationConnectionTests
     }
 
     [Fact]
+    public void Resolve_RespPartsWithSentinels_AssemblesTlsOptionsThatNameTheServiceAndEachSentinel()
+    {
+        var configuration = CreateConfiguration(
+            ("CoordinationConnection:Username", "identity"),
+            ("CoordinationConnection:Password", Password),
+            ("CoordinationConnection:Sentinel:Addresses:0", "sentinel-0.example.com:26380"),
+            ("CoordinationConnection:Sentinel:Addresses:1", "sentinel-1.example.com"),
+            ("CoordinationConnection:Sentinel:ServiceName", "coordination"),
+            ("CoordinationConnection:Sentinel:Username", "sentinel"),
+            ("CoordinationConnection:Sentinel:Password", "s,e=n")
+        );
+
+        var connection = CoordinationConnection.Resolve(configuration, "resp");
+
+        Assert.Null(connection.ConnectionString);
+        var options = Assert.IsType<ConfigurationOptions>(connection.RespOptions);
+        EndPoint[] expected =
+        [
+            new DnsEndPoint("sentinel-0.example.com", 26380),
+            new DnsEndPoint("sentinel-1.example.com", 26379),
+        ];
+        Assert.Equal(expected, options.EndPoints);
+        Assert.Equal("coordination", options.ServiceName);
+        Assert.True(options.Ssl);
+        Assert.True(options.AbortOnConnectFail);
+        Assert.Equal("identity", options.User);
+        Assert.Equal(Password, options.Password);
+        Assert.Equal("sentinel", options.SentinelUser);
+        Assert.Equal("s,e=n", options.SentinelPassword);
+    }
+
+    [Fact]
+    public void Resolve_RespPartsWithSentinelsWithoutCredentials_KeepsTheServersCredentialsFromThem()
+    {
+        var configuration = CreateConfiguration(
+            ("CoordinationConnection:Username", "identity"),
+            ("CoordinationConnection:Password", Password),
+            ("CoordinationConnection:Sentinel:Addresses:0", "sentinel"),
+            ("CoordinationConnection:Sentinel:ServiceName", "coordination")
+        );
+
+        var connection = CoordinationConnection.Resolve(configuration, "resp");
+
+        var options = Assert.IsType<ConfigurationOptions>(connection.RespOptions);
+        Assert.Equal("identity", options.User);
+        Assert.Equal(Password, options.Password);
+        Assert.Equal("", options.SentinelUser);
+        Assert.Equal("", options.SentinelPassword);
+    }
+
+    [Theory]
+    [InlineData("10.0.0.4", "10.0.0.4", 26379)]
+    [InlineData("10.0.0.4:1", "10.0.0.4", 1)]
+    [InlineData("2001:db8::4", "2001:db8::4", 26379)]
+    [InlineData("[2001:db8::4]", "2001:db8::4", 26379)]
+    [InlineData("[2001:db8::4]:65535", "2001:db8::4", 65535)]
+    public void Resolve_SentinelAtAnIpAddress_ConnectsToIt(string address, string ip, int port)
+    {
+        var configuration = CreateConfiguration(
+            ("CoordinationConnection:Sentinel:Addresses:0", address),
+            ("CoordinationConnection:Sentinel:ServiceName", "coordination")
+        );
+
+        var connection = CoordinationConnection.Resolve(configuration, "resp");
+
+        var options = Assert.IsType<ConfigurationOptions>(connection.RespOptions);
+        var endPoint = Assert.Single(options.EndPoints);
+        var ipAddress = IPAddress.Parse(ip);
+        var expected = new IPEndPoint(ipAddress, port);
+        Assert.Equal(expected, endPoint);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData(" ")]
+    [InlineData(":26379")]
+    [InlineData("sentinel:")]
+    [InlineData("sentinel:0")]
+    [InlineData("sentinel:65536")]
+    [InlineData("sentinel:port")]
+    [InlineData("rediss://sentinel:26379")]
+    [InlineData("sentinel-0,sentinel-1")]
+    [InlineData("10.0.0")]
+    [InlineData("1")]
+    [InlineData("10.0.0:26379")]
+    [InlineData("010.0.0.1:26379")]
+    public void Resolve_SentinelAddressNotValid_ThrowsNamingItsPath(string address)
+    {
+        var configuration = CreateConfiguration(
+            ("CoordinationConnection:Sentinel:Addresses:0", "sentinel"),
+            ("CoordinationConnection:Sentinel:Addresses:1", address),
+            ("CoordinationConnection:Sentinel:ServiceName", "coordination")
+        );
+
+        var exception = Assert.Throws<InvalidOperationException>(() =>
+            CoordinationConnection.Resolve(configuration, "resp")
+        );
+
+        Assert.Contains("'CoordinationConnection:Sentinel:Addresses:1'", exception.Message);
+    }
+
+    [Fact]
+    public void Resolve_SentinelAddressSetTwice_ConnectsToItOnce()
+    {
+        var configuration = CreateConfiguration(
+            ("CoordinationConnection:Sentinel:Addresses:0", "sentinel"),
+            ("CoordinationConnection:Sentinel:Addresses:1", "sentinel:26379"),
+            ("CoordinationConnection:Sentinel:ServiceName", "coordination")
+        );
+
+        var connection = CoordinationConnection.Resolve(configuration, "resp");
+
+        var options = Assert.IsType<ConfigurationOptions>(connection.RespOptions);
+        var endPoint = Assert.Single(options.EndPoints);
+        var expected = new DnsEndPoint("sentinel", 26379);
+        Assert.Equal(expected, endPoint);
+    }
+
+    [Theory]
+    [InlineData("Addresses:0", "sentinel", "ServiceName")]
+    [InlineData("ServiceName", "coordination", "Addresses")]
+    [InlineData("Username", "sentinel", "Addresses")]
+    [InlineData("Password", Password, "ServiceName")]
+    public void Resolve_SentinelsIncomplete_ThrowsNamingTheMissingPart(
+        string part,
+        string value,
+        string missing
+    )
+    {
+        var configuration = CreateConfiguration(("CoordinationConnection:Sentinel:" + part, value));
+
+        var exception = Assert.Throws<InvalidOperationException>(() =>
+            CoordinationConnection.Resolve(configuration, "resp")
+        );
+
+        Assert.Contains("CoordinationConnection:Sentinel:" + missing, exception.Message);
+        Assert.DoesNotContain(Password, exception.Message);
+    }
+
+    [Theory]
+    [InlineData("Host", "valkey")]
+    [InlineData("Port", "6379")]
+    public void Resolve_SentinelsBesideTheServersAddress_ThrowsNamingBoth(string part, string value)
+    {
+        var configuration = CreateConfiguration(
+            ("CoordinationConnection:" + part, value),
+            ("CoordinationConnection:Sentinel:Addresses:0", "sentinel"),
+            ("CoordinationConnection:Sentinel:ServiceName", "coordination")
+        );
+
+        var exception = Assert.Throws<InvalidOperationException>(() =>
+            CoordinationConnection.Resolve(configuration, "resp")
+        );
+
+        Assert.Contains("'CoordinationConnection:Sentinel'", exception.Message);
+        Assert.Contains("CoordinationConnection:" + part, exception.Message);
+    }
+
+    [Fact]
+    public void Resolve_SentinelsWithDatabase_Throws()
+    {
+        var configuration = CreateConfiguration(
+            ("CoordinationConnection:Name", "coordination"),
+            ("CoordinationConnection:Sentinel:Addresses:0", "sentinel"),
+            ("CoordinationConnection:Sentinel:ServiceName", "coordination")
+        );
+
+        var exception = Assert.Throws<InvalidOperationException>(() =>
+            CoordinationConnection.Resolve(configuration, "resp")
+        );
+
+        Assert.Contains("'CoordinationConnection:Name'", exception.Message);
+    }
+
+    [Fact]
+    public void Resolve_PostgreSqlPartsWithSentinels_Throws()
+    {
+        var configuration = CreateConfiguration(
+            ("CoordinationConnection:Host", "coordination-rw"),
+            ("CoordinationConnection:Name", "coordination"),
+            ("CoordinationConnection:Username", "identity"),
+            ("CoordinationConnection:Password", Password),
+            ("CoordinationConnection:Sentinel:ServiceName", "coordination")
+        );
+
+        var exception = Assert.Throws<InvalidOperationException>(() =>
+            CoordinationConnection.Resolve(configuration, "postgresql")
+        );
+
+        Assert.Contains("'CoordinationConnection:Sentinel'", exception.Message);
+        Assert.Contains("'postgresql'", exception.Message);
+    }
+
+    [Theory]
+    [InlineData("CoordinationConnection:Sentinel:Address", "sentinel")]
+    [InlineData("CoordinationConnection:Sentinel:Addresses", "sentinel")]
+    public void Resolve_SentinelKeyThatIsNoPart_ThrowsNamingTheKey(string key, string value)
+    {
+        var configuration = CreateConfiguration(
+            ("CoordinationConnection:Sentinel:Addresses:0", "sentinel"),
+            ("CoordinationConnection:Sentinel:ServiceName", "coordination"),
+            (key, value)
+        );
+
+        var exception = Assert.ThrowsAny<InvalidOperationException>(() =>
+            CoordinationConnection.Resolve(configuration, "resp")
+        );
+
+        Assert.Contains($"'{key}':", exception.Message);
+    }
+
+    [Fact]
     public void Resolve_PostgreSqlParts_AssemblesAVerifiedConnectionStringThatKeepsThePassword()
     {
         var configuration = CreateConfiguration(
@@ -148,6 +360,7 @@ public class CoordinationConnectionTests
         );
 
         Assert.Contains("CoordinationConnection:Host", exception.Message);
+        Assert.Contains("CoordinationConnection:Sentinel", exception.Message);
         Assert.DoesNotContain(Password, exception.Message);
     }
 
@@ -277,6 +490,7 @@ public class CoordinationConnectionTests
     [Theory]
     [InlineData("ConnectionStrings:coordination")]
     [InlineData("CoordinationConnection:Host")]
+    [InlineData("CoordinationConnection:Sentinel:Addresses:0")]
     public void Resolve_InProcessWithAConnection_ThrowsNamingBothForms(string key)
     {
         var configuration = CreateConfiguration((key, "server.example.com"));

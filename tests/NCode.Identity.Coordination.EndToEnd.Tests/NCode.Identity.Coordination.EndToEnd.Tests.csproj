@@ -26,5 +26,6 @@
 
     <ItemGroup>
         <ProjectReference Include="..\..\src\NCode.Identity.Coordination\NCode.Identity.Coordination.csproj" />
+        <ProjectReference Include="..\NCode.Identity.EndToEnd.TestSupport\NCode.Identity.EndToEnd.TestSupport.csproj" />
     </ItemGroup>
 </Project>

@@ -1,0 +1,91 @@
+# A release whose server and management console each keep their coordination in a Valkey service of their own that
+# Sentinels monitor, from the parts of an operator's Secret. The pods verify the servers and the Sentinels against the
+# authority of a ConfigMap for the server, and against that of a Secret for the console, whose Sentinel takes no
+# credentials.
+replicaCount: 3
+image:
+  digest: sha256:0000000000000000000000000000000000000000000000000000000000000000
+cell:
+  name: ci-coordination-sentinel
+  region: ci
+  isControlPlane: true
+allowedHosts:
+  - id.example.com
+  - id.example.org
+tenantResolution:
+  staticSingle:
+    issuer: https://id.example.com
+forwardedHeaders:
+  knownNetworks:
+    - 10.42.0.0/16
+database:
+  parts:
+    existingSecret: identity-db-app
+  runtimeRole: ncode_identity_app
+migrations:
+  database:
+    parts:
+      existingSecret: identity-db-schema
+# The server finds its Valkey primary through three Sentinels, whose credentials are keys of the parts' Secret.
+coordination:
+  provider: resp
+  parts:
+    existingSecret: identity-valkey
+    usernameKey: username
+    sentinel:
+      addresses:
+        - valkey-sentinel-0.valkey-sentinel.valkey.svc.cluster.local:26379
+        - valkey-sentinel-1.valkey-sentinel.valkey.svc.cluster.local:26379
+        - valkey-sentinel-2.valkey-sentinel.valkey.svc.cluster.local:26379
+      serviceName: coordination
+      usernameKey: sentinel-username
+      passwordKey: sentinel-password
+    caCertificates:
+      existingConfigMap: identity-valkey-ca
+secretProtection:
+  rootKeyProvider: local
+  local:
+    keySecret: identity-root-key
+    previousKeySecrets:
+      - identity-root-key-2026
+  recovery:
+    disabled: true
+ingress:
+  enabled: true
+  controller: traefik
+  className: traefik
+  hosts:
+    - host: id.example.com
+      paths:
+        - path: /
+          pathType: Prefix
+  tls:
+    - secretName: id-example-com-tls
+      hosts:
+        - id.example.com
+managementConsole:
+  enabled: true
+  replicaCount: 2
+  host: manage.example.com
+  keyRings:
+    client:
+      pemSecret: identity-mgmt-client-key
+    dpop:
+      pemSecret: identity-mgmt-dpop-key
+  coordination:
+    provider: resp
+    parts:
+      existingSecret: console-valkey
+      sentinel:
+        addresses:
+          - console-valkey-sentinel
+        serviceName: console
+      caCertificates:
+        existingSecret: console-valkey-ca
+  ingress:
+    enabled: true
+    className: traefik
+    tls:
+      - secretName: manage-example-com-tls
+        hosts:
+          - manage.example.com

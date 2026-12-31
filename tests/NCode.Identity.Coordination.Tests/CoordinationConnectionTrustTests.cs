@@ -81,6 +81,19 @@ public sealed class CoordinationConnectionTrustTests : IDisposable
         );
     }
 
+    private static RemoteCertificateValidationCallback ResolveSentinelValidation(string path)
+    {
+        var configuration = CreateConfiguration(
+            ("CoordinationConnection:CaCertificatesPath", path),
+            ("CoordinationConnection:Sentinel:Addresses:0", "sentinel"),
+            ("CoordinationConnection:Sentinel:ServiceName", "coordination")
+        );
+        var connection = CoordinationConnection.Resolve(configuration, "resp");
+        return Assert.IsType<RemoteCertificateValidationCallback>(
+            connection.RespCertificateValidation
+        );
+    }
+
     #region Resolve Tests
 
     [Fact]
@@ -157,6 +170,33 @@ public sealed class CoordinationConnectionTrustTests : IDisposable
         var connection = CoordinationConnection.Resolve(configuration, "resp");
 
         Assert.Null(connection.RespCertificateValidation);
+    }
+
+    [Fact]
+    public void Resolve_SentinelsWithCaCertificatesPath_TrustsACertificateFromThoseAuthorities()
+    {
+        using var authority = CreateAuthority("CN=coordination-ca");
+        using var server = CreateServerCertificate(authority);
+        var path = WriteAuthorities(authority);
+        var validation = ResolveSentinelValidation(path);
+
+        var trusted = validation(this, server, null, SslPolicyErrors.RemoteCertificateChainErrors);
+
+        Assert.True(trusted);
+    }
+
+    [Fact]
+    public void Resolve_SentinelsWithCaCertificatesPath_RefusesACertificateFromAnotherAuthority()
+    {
+        using var authority = CreateAuthority("CN=coordination-ca");
+        using var other = CreateAuthority("CN=other-ca");
+        using var server = CreateServerCertificate(authority);
+        var path = WriteAuthorities(other);
+        var validation = ResolveSentinelValidation(path);
+
+        var trusted = validation(this, server, null, SslPolicyErrors.RemoteCertificateChainErrors);
+
+        Assert.False(trusted);
     }
 
     [Fact]

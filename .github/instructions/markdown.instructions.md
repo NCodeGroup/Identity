@@ -1,5 +1,5 @@
 ---
-description: "NCode.Identity Markdown conventions — how the prose of the repository's Markdown files and the documentation site's pages fills its lines."
+description: "NCode.Identity Markdown conventions — how the prose of the repository's Markdown files and the documentation site's pages fills its lines, and how a page's code block includes part of a file."
 applyTo: "**/*.md,docs/site/**/*.mdx"
 ---
 
@@ -27,3 +27,7 @@ applyTo: "**/*.md,docs/site/**/*.mdx"
   with the text the step gives for it, the rename applied and each paragraph it edits refilled, so a review finds no
   paragraph left to refill. The files the project template owns, which `AGENTS.md` lists, keep the template's layout,
   and the check skips them, as it skips `frontend/AGENTS.md`, which `turbo` writes, and every file in a `vendor` folder.
+- 👁 **A block that includes part of a file starts at text that is on one line of that file.** The documentation site's
+  build, which `./build/dod.ps1` doesn't run, fails when a code block's `from="…"` text is on more than one line of the
+  file its `file=` names, so where the block's first line repeats there, start the block at a comment of its own above
+  that line.

@@ -240,12 +240,12 @@ public class HostHttpsDefaultsTests
             await serverHandshake;
             return null;
         }
-        catch (AuthenticationException exception)
+        catch (Exception exception) when (exception is AuthenticationException or IOException)
         {
-            return exception;
-        }
-        catch (IOException exception)
-        {
+            // The server's handshake ends with the client's, or once the client's stream closes: it is awaited so its
+            // failure is observed, and the client's failure is the one returned.
+            await clientStream.DisposeAsync();
+            await serverHandshake.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
             return exception;
         }
     }

@@ -294,6 +294,37 @@ The bootstrap stack lives in the infrastructure repository (`live/bootstrap`); i
 root run by hand, from your machine, with the short-lived credentials above: it creates the identity CI uses, so CI
 can't create it. Everything after it runs from GitHub Actions.
 
+### Grafana Cloud
+
+Manual because the token that lets the bootstrap stack create the platform's Grafana Cloud stack can't come from that
+stack. NCode Group's Grafana Cloud account, its owners and administrators, their sign-in and its budget alert are the
+landing zone's
+([NCodeGroup/landing-zone ADR-1000](https://github.com/NCodeGroup/landing-zone/blob/main/docs/decisions/1000-the-landing-zone-covers-every-vendor.md));
+the bootstrap stack creates the platform's stack and each cluster's write-only token in it
+([ADR-1525](decisions/1525-each-clusters-collector-sends-telemetry-to-grafana-cloud-within-series-budgets.md)).
+
+1. **The account and its MFA:** sign in to the Grafana Cloud portal as an administrator of NCode Group's account, with
+   the passkey or security key the landing zone requires, and note the organization's slug from the portal's address,
+   `https://grafana.com/orgs/<org-slug>`. It is an identifier, not a secret.
+2. **The bootstrap access policy, once:** at `https://grafana.com/orgs/<org-slug>/access-policies`, *Create access
+   policy* named `<infra-repo>-bootstrap`:
+   - Realm: the organization, all its stacks.
+   - Scopes: *stacks* → Read, Write and Delete; *accesspolicies* → Read, Write and Delete; nothing else. _(Grafana
+     renames its menus occasionally — match by meaning.)_
+   - IP allow list: your current public IPv4 **and** IPv6 address (`Invoke-RestMethod https://api64.ipify.org`). Update
+     it before a run whenever your address has changed.
+3. **The first token, on the day of each run:** on the policy, *Add token*, named `<infra-repo>-bootstrap-<yyyy-mm-dd>`,
+   expiring tomorrow. It is shown once: keep it only in `$env:GRAFANA_CLOUD_ACCESS_POLICY_TOKEN` (item 3 of the run),
+   entered with `Read-Host -MaskInput`, and never in a file or the password manager.
+4. **Retire it:** once the run has ended (item 6 of the run), delete the token on the policy. The policy stays, holding
+   no token until the next run.
+
+**Verify:**
+`Invoke-RestMethod https://grafana.com/api/orgs/<org-slug>/instances -Headers @{ Authorization = "Bearer $env:GRAFANA_CLOUD_ACCESS_POLICY_TOKEN" }`
+answers without an error, with no stack before the first run and the platform's stack after it.
+
+### The run
+
 1. **Prepare.** Commit the member account ID as `aws_account_id` in `live/bootstrap/terraform.tfvars` (not a secret; the
    AWS provider refuses any other account). Generate a **state passphrase** of at least 32 random characters and keep it
    in your password manager — it encrypts this root's state and plans, and the same passphrase is needed on every later
@@ -309,9 +340,9 @@ can't create it. Everything after it runs from GitHub Actions.
      tokens (section 2), so approve your own request: `<github-org>` → *Settings* → *Personal access tokens* → *Pending
      requests*. Until then the token gets `403` responses.
 3. **Credentials for this shell only:** `$env:AWS_PROFILE = 'nidentity-platform-admin'` (then `aws sso login`), the
-   Cloudflare bootstrap token in `$env:CLOUDFLARE_API_TOKEN`, the GitHub token in `$env:GITHUB_TOKEN`, and the
-   passphrase in `$env:TF_VAR_state_passphrase` — enter secrets with `Read-Host -MaskInput` so they never reach shell
-   history.
+   Cloudflare bootstrap token in `$env:CLOUDFLARE_API_TOKEN`, the GitHub token in `$env:GITHUB_TOKEN`, the Grafana Cloud
+   token in `$env:GRAFANA_CLOUD_ACCESS_POLICY_TOKEN`, and the passphrase in `$env:TF_VAR_state_passphrase` — enter
+   secrets with `Read-Host -MaskInput` so they never reach shell history.
 4. **First apply on local state.** The state bucket can't hold this root's state before this root creates it, so the
    first run uses a local backend: create the git-ignored `backend_override.tf` (`terraform { backend "local" {} }`),
    then `tofu init`, `tofu plan -out bootstrap.tfplan`, review the plan (everything is an add, plus one import, and
@@ -319,23 +350,25 @@ can't create it. Everything after it runs from GitHub Actions.
    encrypted with the passphrase. The apply creates the S3 state and backup buckets, the KMS keys, the GitHub OIDC
    provider and roles, one Cloudflare zone per platform domain with DNSSEC, the redirect rules of `<redirect-domains>`
    (Cloudflare Single Redirect rules on proxied apex and `www` records, with Universal SSL on in those two zones), and a
-   scoped token per zone (stored as SSM SecureStrings), the budget alert, and the repository's rulesets and `lab` /
-   `production` environments — importing the repository from section 2 rather than creating it. The apex and `www.` of
-   `<platform-domain>` are DNS-only records to the platform's ingress, which serves their redirect. If DNSSEC fails
-   because a zone is still pending, continue and re-run `tofu apply` after section 7.
+   scoped token per zone (stored as SSM SecureStrings), the Grafana Cloud stack with an access policy per cluster that
+   can only write telemetry and its token (stored as SSM SecureStrings), the budget alert, and the repository's rulesets
+   and `lab` / `production` environments — importing the repository from section 2 rather than creating it. The apex and
+   `www.` of `<platform-domain>` are DNS-only records to the platform's ingress, which serves their redirect. If DNSSEC
+   fails because a zone is still pending, continue and re-run `tofu apply` after section 7.
 5. **Move the state into the bucket it created:** delete `backend_override.tf`, run `tofu init -migrate-state` (answer
    `yes`), then delete the local `terraform.tfstate`, `terraform.tfstate.backup`, and `bootstrap.tfplan`.
-6. **Revoke** the Cloudflare bootstrap token and the GitHub token; let the AWS session expire.
+6. **Revoke** the Cloudflare bootstrap token and the GitHub token, delete the Grafana Cloud token as *Grafana Cloud*
+   above says, and let the AWS session expire.
 
 **Verify:** `tofu plan` (with fresh credentials) shows no changes — except, until section 7 is done, an in-place update
 of `cloudflare_zone_dnssec` from `pending` to `active`; **don't apply it**, it clears on its own once the DS record is
 published — and the state object exists in the bucket with versioning enabled.
 
-**Re-run it at least every 90 days** with fresh credentials (no override file) to rotate the CI Cloudflare tokens; they
-expire 30 days after their scheduled rotation. Re-run it too whenever `live/bootstrap` changes. Until section 7 is done,
-limit such a re-run to what changed so the DNSSEC update stays out of it — for example
-`tofu plan '-target=module.github_oidc' '-out=bootstrap.tfplan'`; quote the argument, or PowerShell splits it at the
-dot.
+**Re-run it at least every 90 days** with fresh credentials (no override file) to rotate the CI Cloudflare tokens and
+the clusters' Grafana Cloud tokens; they expire 30 days after their scheduled rotation. Re-run it too whenever
+`live/bootstrap` changes. Until section 7 is done, limit such a re-run to what changed so the DNSSEC update stays out of
+it — for example `tofu plan '-target=module.github_oidc' '-out=bootstrap.tfplan'`; quote the argument, or PowerShell
+splits it at the dot.
 
 ## 7. Delegate the domains
 
@@ -520,7 +553,7 @@ The host chart's `recovery.*` values render each command as a Job.
 
 - [ ] `<platform-domain>` and `<brand-domain>` renewed to the registry's 10-year maximum; auto-renew on for every
       domain.
-- [ ] Bootstrap tokens revoked; no credentials in shell history or files.
+- [ ] Bootstrap tokens revoked, the Grafana Cloud token deleted; no credentials in shell history or files.
 - [ ] 2FA confirmed on Porkbun, GitHub, Cloudflare, and AWS (Identity Center) — and on OCI once section 5 is done.
 - [ ] Budget alert present on AWS (created by the bootstrap stack) — and on OCI once section 5 is done.
 - [ ] Record what changed in this runbook if any step differed from it.

@@ -1180,7 +1180,9 @@ NCode.Identity.OpenId.Authentication.Endpoints.UserInfo.Commands.GetUserInfoClai
 NCode.Identity.OpenId.Authentication.Endpoints.UserInfo.Commands.GetUserInfoClaimsCommand.Claims.get -> System.Collections.Generic.IDictionary<string!, object!>!
 NCode.Identity.OpenId.Authentication.Endpoints.UserInfo.Commands.GetUserInfoClaimsCommand.Claims.init -> void
 NCode.Identity.OpenId.Authentication.Endpoints.UserInfo.Commands.GetUserInfoClaimsCommand.GetUserInfoClaimsCommand() -> void
-NCode.Identity.OpenId.Authentication.Endpoints.UserInfo.Commands.GetUserInfoClaimsCommand.GetUserInfoClaimsCommand(NCode.Identity.OpenId.Contexts.OpenIdContext! OpenIdContext, NCode.Identity.OpenId.Authentication.Subject.SubjectAuthentication SubjectAuthentication, System.Collections.Generic.IDictionary<string!, object!>! Claims) -> void
+NCode.Identity.OpenId.Authentication.Endpoints.UserInfo.Commands.GetUserInfoClaimsCommand.GetUserInfoClaimsCommand(NCode.Identity.OpenId.Contexts.OpenIdContext! OpenIdContext, NCode.Identity.OpenId.Authentication.Clients.OpenIdClient! OpenIdClient, NCode.Identity.OpenId.Authentication.Subject.SubjectAuthentication SubjectAuthentication, System.Collections.Generic.IDictionary<string!, object!>! Claims) -> void
+NCode.Identity.OpenId.Authentication.Endpoints.UserInfo.Commands.GetUserInfoClaimsCommand.OpenIdClient.get -> NCode.Identity.OpenId.Authentication.Clients.OpenIdClient!
+NCode.Identity.OpenId.Authentication.Endpoints.UserInfo.Commands.GetUserInfoClaimsCommand.OpenIdClient.init -> void
 NCode.Identity.OpenId.Authentication.Endpoints.UserInfo.Commands.GetUserInfoClaimsCommand.OpenIdContext.get -> NCode.Identity.OpenId.Contexts.OpenIdContext!
 NCode.Identity.OpenId.Authentication.Endpoints.UserInfo.Commands.GetUserInfoClaimsCommand.OpenIdContext.init -> void
 NCode.Identity.OpenId.Authentication.Endpoints.UserInfo.Commands.GetUserInfoClaimsCommand.SubjectAuthentication.get -> NCode.Identity.OpenId.Authentication.Subject.SubjectAuthentication

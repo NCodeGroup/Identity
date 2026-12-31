@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using NCode.Identity.OpenId.Authentication.Endpoints.UserInfo.Commands;
 using NCode.Identity.OpenId.Authentication.Tokens.Commands;
 using NCode.Identity.OpenId.Exceptions;
 using NCode.Mediator;
@@ -36,6 +37,11 @@ internal static class DefaultRegistration
             serviceCollection.TryAddEnumerableSingleton<
                 ICommandHandler<GetIdTokenPayloadClaimsCommand>,
                 ShapeIdTokenClaimsHandler
+            >();
+
+            serviceCollection.TryAddEnumerableSingleton<
+                ICommandHandler<GetUserInfoClaimsCommand>,
+                ClaimShapingUserInfoHandler
             >();
 
             serviceCollection.TryAddEnumerableSingleton<

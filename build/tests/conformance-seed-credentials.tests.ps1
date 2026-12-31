@@ -195,6 +195,13 @@ try {
     Assert-True $name ($reuse.Count -eq 2 -and $reuse[0]['match-limit'] -eq 1) 'the reuse override does not sign in once before its error page.'
     Complete-Test $name
 
+    $name = 'the FAPI template cancels the sign-in in the user-rejects module'
+    $rejectTasks = @($fapiConfig.override['fapi1-advanced-final-user-rejects-authentication'].browser[0].tasks)
+    $cancel = @($rejectTasks | Where-Object { $_.task -ceq 'Cancel the sign-in' })
+    Assert-True $name ($cancel.Count -eq 1 -and $cancel[0].match -ceq 'https://op.test/account/login*' -and (@($cancel[0].commands[0]) -join ' ') -ceq 'click id login-cancel') 'the module does not click login-cancel on the sign-in page.'
+    Assert-True $name (-not $fapi.Contains('consent-deny')) 'the template still clicks consent-deny.'
+    Complete-Test $name
+
     Write-Host "$testCount conformance-seed-credentials checks passed."
 }
 finally {

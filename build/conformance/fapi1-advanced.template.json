@@ -147,19 +147,9 @@
           "match": "{{issuer}}/oauth2/authorize*",
           "tasks": [
             {
-              "task": "Login",
+              "task": "Cancel the sign-in",
               "match": "{{issuer}}/account/login*",
-              "optional": true,
-              "commands": [
-                ["text", "id", "username", "{{test_user_name}}"],
-                ["text", "id", "password", "{{test_user_password}}"],
-                ["click", "id", "login"]
-              ]
-            },
-            {
-              "task": "Deny consent",
-              "match": "{{issuer}}/account/consent*",
-              "commands": [["click", "id", "consent-deny"]]
+              "commands": [["click", "id", "login-cancel"]]
             },
             {
               "task": "Verify Complete",

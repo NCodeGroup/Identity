@@ -759,9 +759,10 @@ The tests, run on 2026-12-30 against Valkey 9.2.0, kill a primary that three Sen
   set it lower to come close to this result.
 - **A record the replica holds survives,** and a write that fails as not applied never applies.
 - **Every subscription and watch resyncs** and goes on delivering.
-- **A primary that hangs costs more than one that dies.** Measured by hand on the same setup, each call that reaches it
-  waits for the client's `asyncTimeout`, 5 seconds by default, and then fails as `unavailable`, and writes resume only
-  12 to 22 seconds after it hangs.
+- **A primary that hangs costs more than one that dies.** Measured by hand on the same setup on 2026-12-30
+  ([NCode.Coordination's provenance record](https://github.com/NCodeGroup/Coordination/blob/v1.0.4/docs/provenance.md)),
+  each call that reaches it waits for the client's `asyncTimeout`, 5 seconds by default, and then fails as
+  `unavailable`, and writes resume only 12 to 22 seconds after it hangs.
 
 #### Why not etcd as well
 

@@ -345,11 +345,11 @@ answers without an error, with no stack before the first run and the platform's 
 of `cloudflare_zone_dnssec` from `pending` to `active`; **don't apply it**, it clears on its own once the DS record is
 published — and the state object exists in the bucket with versioning enabled.
 
-**Re-run it at least every 90 days** with fresh credentials (no override file) to rotate the CI Cloudflare tokens and
-the clusters' Grafana Cloud tokens; they expire 30 days after their scheduled rotation. Re-run it too whenever
-`live/bootstrap` changes. Until section 7 is done, limit such a re-run to what changed so the DNSSEC update stays out of
-it — for example `tofu plan '-target=module.github_oidc' '-out=bootstrap.tfplan'`; quote the argument, or PowerShell
-splits it at the dot.
+**Re-run it at least every 90 days** with fresh credentials (no override file) to rotate the CI Cloudflare tokens, which
+expire 30 days after their scheduled rotation, and the clusters' Grafana Cloud tokens, which expire 120 days after they
+are created. Re-run it too whenever `live/bootstrap` changes. Until section 7 is done, limit such a re-run to what
+changed so the DNSSEC update stays out of it — for example `tofu plan '-target=module.github_oidc'
+'-out=bootstrap.tfplan'`; quote the argument, or PowerShell splits it at the dot.
 
 ## 7. Delegate the domains
 

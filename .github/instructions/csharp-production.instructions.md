@@ -472,7 +472,9 @@ says for a pre-release project.
   member, and a `<response>` element, whose text is the response description in the served OpenAPI document. The
   `doc comment fill` stage of [`build/dod.ps1`](../../build/dod.ps1) runs
   [`build/doc-comment-fill.ps1`](../../build/doc-comment-fill.ps1) over the whole tree, which fails a paragraph when a
-  line runs past 120 columns or leaves room for the next line's first word; `-Fix` reflows them. See
+  line runs past 120 columns or leaves room for the next line's first word; `-Fix` reflows them. The script exits 1 when
+  it lists a paragraph and throws on a `-Path` that names no file, so a Done-when reads its exit code or counts the
+  lines it prints, as [`powershell.instructions.md`](powershell.instructions.md) says. See
   [ADR-1515](../../docs/decisions/1515-comments-and-markdown-prose-fill-their-lines-to-120-columns-and-the-definition-of-done-checks-every-paragraph.md).
 - ✅ **A `//` comment fills its lines to 120 columns too.** A paragraph of `//` lines at one indent fills each line with
   as many whole words as fit within 120 columns, and the `doc comment fill` stage checks every `//` paragraph under

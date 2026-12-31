@@ -322,12 +322,12 @@ internal sealed class CoordinationConnection
         }
 
         var sentinel = parts.Sentinel;
-        List<string> missing = [];
+        List<string>? missing = null;
         if (sentinel.Addresses.Count == 0)
-            missing.Add(nameof(CoordinationSentinelParts.Addresses));
+            (missing ??= []).Add(nameof(CoordinationSentinelParts.Addresses));
         if (string.IsNullOrEmpty(sentinel.ServiceName))
-            missing.Add(nameof(CoordinationSentinelParts.ServiceName));
-        if (missing.Count > 0)
+            (missing ??= []).Add(nameof(CoordinationSentinelParts.ServiceName));
+        if (missing is not null)
         {
             var missingPaths = missing.Select(part => $"{SentinelSectionName}:{part}");
             var missingParts = string.Join(", ", missingPaths);
@@ -376,7 +376,8 @@ internal sealed class CoordinationConnection
             separator > 0 && (address.IndexOf(':') == separator || address[separator - 1] == ']');
         var host = hasPort ? address[..separator] : address;
         var port = DefaultSentinelPort;
-        if (hasPort && !TryParsePort(address[(separator + 1)..], out port))
+        var portText = hasPort ? address.AsSpan(separator + 1) : default;
+        if (hasPort && !TryParsePort(portText, out port))
             return null;
 
         if (IPAddress.TryParse(host, out var ipAddress))
@@ -410,16 +411,16 @@ internal sealed class CoordinationConnection
             );
         }
 
-        List<string> missing = [];
+        List<string>? missing = null;
         if (string.IsNullOrEmpty(parts.Host))
-            missing.Add(nameof(CoordinationConnectionParts.Host));
+            (missing ??= []).Add(nameof(CoordinationConnectionParts.Host));
         if (string.IsNullOrEmpty(parts.Name))
-            missing.Add(nameof(CoordinationConnectionParts.Name));
+            (missing ??= []).Add(nameof(CoordinationConnectionParts.Name));
         if (string.IsNullOrEmpty(parts.Username))
-            missing.Add(nameof(CoordinationConnectionParts.Username));
+            (missing ??= []).Add(nameof(CoordinationConnectionParts.Username));
         if (string.IsNullOrEmpty(parts.Password))
-            missing.Add(nameof(CoordinationConnectionParts.Password));
-        if (missing.Count > 0)
+            (missing ??= []).Add(nameof(CoordinationConnectionParts.Password));
+        if (missing is not null)
         {
             var missingPaths = missing.Select(part =>
                 $"{DefaultRegistration.ConnectionSectionName}:{part}"
@@ -477,7 +478,7 @@ internal sealed class CoordinationConnection
     /// <param name="text">The text of the port.</param>
     /// <param name="port">The port, when the text is one.</param>
     /// <returns><see langword="true"/> when the text is a number from 1 to 65535.</returns>
-    private static bool TryParsePort(string text, out int port) =>
+    private static bool TryParsePort(ReadOnlySpan<char> text, out int port) =>
         int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out port)
         && port is >= 1 and <= 65535;
 

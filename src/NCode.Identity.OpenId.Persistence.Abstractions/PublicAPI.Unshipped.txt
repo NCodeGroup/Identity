@@ -12,6 +12,7 @@ const NCode.Identity.OpenId.Persistence.OpenIdMaxLengths.GrantType = 100 -> int
 const NCode.Identity.OpenId.Persistence.OpenIdMaxLengths.HashedKey = 1000 -> int
 const NCode.Identity.OpenId.Persistence.OpenIdMaxLengths.Issuer = 1000 -> int
 const NCode.Identity.OpenId.Persistence.OpenIdMaxLengths.JoinKey = 300 -> int
+const NCode.Identity.OpenId.Persistence.OpenIdMaxLengths.JoinKeyKind = 300 -> int
 const NCode.Identity.OpenId.Persistence.OpenIdMaxLengths.PrincipalId = 300 -> int
 const NCode.Identity.OpenId.Persistence.OpenIdMaxLengths.RoleName = 100 -> int
 const NCode.Identity.OpenId.Persistence.OpenIdMaxLengths.SessionId = 300 -> int
@@ -62,6 +63,13 @@ NCode.Identity.OpenId.Persistence.DataContracts.ClientNameProjection.ClientId.in
 NCode.Identity.OpenId.Persistence.DataContracts.ClientNameProjection.ClientNameProjection() -> void
 NCode.Identity.OpenId.Persistence.DataContracts.ClientNameProjection.PrincipalId.get -> string!
 NCode.Identity.OpenId.Persistence.DataContracts.ClientNameProjection.PrincipalId.init -> void
+NCode.Identity.OpenId.Persistence.DataContracts.FederatedIdentityJoinKey
+NCode.Identity.OpenId.Persistence.DataContracts.FederatedIdentityJoinKey.FederatedIdentityJoinKey() -> void
+NCode.Identity.OpenId.Persistence.DataContracts.FederatedIdentityJoinKey.FederatedIdentityJoinKey(string! Kind, string! Value) -> void
+NCode.Identity.OpenId.Persistence.DataContracts.FederatedIdentityJoinKey.Kind.get -> string!
+NCode.Identity.OpenId.Persistence.DataContracts.FederatedIdentityJoinKey.Kind.init -> void
+NCode.Identity.OpenId.Persistence.DataContracts.FederatedIdentityJoinKey.Value.get -> string!
+NCode.Identity.OpenId.Persistence.DataContracts.FederatedIdentityJoinKey.Value.init -> void
 NCode.Identity.OpenId.Persistence.DataContracts.FederatedIdentityNameProjection
 NCode.Identity.OpenId.Persistence.DataContracts.FederatedIdentityNameProjection.ConnectionId.get -> string!
 NCode.Identity.OpenId.Persistence.DataContracts.FederatedIdentityNameProjection.ConnectionId.init -> void

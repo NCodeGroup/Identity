@@ -13645,6 +13645,18 @@
       "package": "NCode.Identity.OpenId.Persistence.Abstractions"
     },
     {
+      "id": "ncode-identity-openid-persistence-datacontracts-federatedidentityjoinkey",
+      "group": "ncode-identity-openid-persistence-abstractions",
+      "type": "FederatedIdentityJoinKey",
+      "member": null,
+      "signatures": [
+        "public readonly record struct FederatedIdentityJoinKey"
+      ],
+      "summary": "Contains the join key of a federated identity, which the linking policy matches to attach a new identity to an existing principal: a value, qualified by the kind of thing it identifies. Two keys match only when both their kinds and their values do, so a value read as an email address never matches the same text read as an employee number.",
+      "page": "/packages/openid/",
+      "package": "NCode.Identity.OpenId.Persistence.Abstractions"
+    },
+    {
       "id": "ncode-identity-openid-persistence-datacontracts-federatedidentitynameprojection",
       "group": "ncode-identity-openid-persistence-abstractions",
       "type": "FederatedIdentityNameProjection",

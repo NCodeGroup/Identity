@@ -13,9 +13,9 @@ namespace NCode.Identity.OpenId.Integration.Tests.Infrastructure;
 
 /// <summary>
 /// Stands in for the REST API of one Azure Key Vault with soft delete, as the Azure SDK calls it: it holds
-/// elliptic-curve keys in memory, each with its versions, and creates, reads, updates and lists versions and deletes
-/// whole keys. A deleted key is no longer listed or read, and it holds its name, so creating a key under that name is
-/// refused with a conflict.
+/// elliptic-curve keys in memory, each with its versions, lists the keys and their versions, creates, reads and updates
+/// versions, and deletes whole keys. A deleted key is no longer listed or read, and it holds its name, so creating a
+/// key under that name is refused with a conflict.
 /// </summary>
 /// <param name="createdWhen">When every key version the vault creates says it was created.</param>
 public sealed class KeyVaultHttpMessageHandler(DateTimeOffset createdWhen) : HttpMessageHandler
@@ -27,14 +27,21 @@ public sealed class KeyVaultHttpMessageHandler(DateTimeOffset createdWhen) : Htt
 
     private Lock SyncLock { get; } = new();
 
-    private Dictionary<string, List<KeyVersion>> Keys { get; } = new(StringComparer.Ordinal);
+    private OrderedDictionary<string, List<KeyVersion>> Keys { get; } = new(StringComparer.Ordinal);
 
-    private Dictionary<string, List<KeyVersion>> DeletedKeys { get; } = new(StringComparer.Ordinal);
+    private OrderedDictionary<string, List<KeyVersion>> DeletedKeys { get; } =
+        new(StringComparer.Ordinal);
 
     private DateTimeOffset CreatedWhen { get; } = createdWhen;
 
     /// <summary>
-    /// Gets the name of every key that the vault holds, without the deleted ones.
+    /// Gets or sets a value indicating whether the vault refuses to delete a key, as it does for an identity that lacks
+    /// the <c>delete</c> key permission.
+    /// </summary>
+    public bool RefusesDeletion { get; set; }
+
+    /// <summary>
+    /// Gets the name of every key that the vault holds, without the deleted ones, in the order they were created.
     /// </summary>
     public IReadOnlyList<string> KeyNames
     {
@@ -180,6 +187,11 @@ public sealed class KeyVaultHttpMessageHandler(DateTimeOffset createdWhen) : Htt
 
     private HttpResponseMessage DeleteKey(string name)
     {
+        if (RefusesDeletion)
+        {
+            return CreateError(HttpStatusCode.Forbidden, "Forbidden");
+        }
+
         if (!Keys.Remove(name, out var versions))
         {
             return CreateError(HttpStatusCode.NotFound, "KeyNotFound");

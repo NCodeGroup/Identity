@@ -219,8 +219,8 @@ that render these keys.
 - `RemoteKeyProviders:AzureKeyVault:HardwareProtected` (boolean): whether the keys the host creates are hardware
   protected.
 - `RemoteKeyProviders:AzureKeyVault:MaxKeyVersions` (integer, `25`; from 1 to 1000): how many versions one Key Vault key
-  holds before the next key of the same owner and algorithm is created under a fresh name, which bounds the disabled
-  versions that the vault keeps.
+  holds before a key that would be its next version is created under a fresh name, which bounds the disabled versions
+  that the vault keeps.
 - `RemoteKeyProviders:GoogleCloudKms:KeyRing` (string, unset): the Cloud KMS key ring in which keys are created.
 - `RemoteKeyProviders:GoogleCloudKms:LabelPrefix` (string, unset): the prefix of the labels the keys carry.
 - `RemoteKeyProviders:GoogleCloudKms:HardwareProtected` (boolean): whether the keys the host creates are hardware

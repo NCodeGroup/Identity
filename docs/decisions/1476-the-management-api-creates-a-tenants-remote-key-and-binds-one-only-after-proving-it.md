@@ -8,7 +8,7 @@
 
 A tenant's signing and encryption keys can be held in a key management service (KMS)
 ([ADR-1471](1471-a-tenants-signing-and-encryption-keys-can-be-held-in-a-key-management-service.md)), and every remote
-key provider is described by data and reads a key's public half with `IRemoteKeyProvider.GetPublicKeyAsync`
+key provider is described by data and reads a key's public half with `IRemotePublicKeyReader.GetPublicKeyAsync`
 ([NCodeGroup/Secrets ADR-1568](https://github.com/NCodeGroup/Secrets/blob/v0.1.0/docs/decisions/1568-a-remote-key-provider-is-described-by-data-and-reads-signs-and-decrypts-by-key-identifier.md)).
 An operator who manages a tenant through the management API needs more than provisioning gives. The forces:
 

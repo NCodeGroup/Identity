@@ -30,7 +30,7 @@ public class KeyVaultDestructionTests : IAsyncLifetime
 
     private const int MaxKeyVersions = 2;
 
-    // Every key is older than the sweep's grace period, so only the vault's state keeps a sweep from destroying it.
+    // Every key is older than the sweep's grace period, so the grace period keeps none of them from a sweep.
     private KeyVaultHttpMessageHandler Vault { get; } = new(DateTimeOffset.UtcNow.AddDays(-2));
 
     private RecordingAuditEventHandler Recorder { get; } = new();
@@ -66,6 +66,29 @@ public class KeyVaultDestructionTests : IAsyncLifetime
 
         await SweepAsync(CancellationToken.None);
 
+        Assert.Empty(Vault.KeyNames);
+        Assert.Equal([name], Vault.DeletedKeyNames);
+        Assert.Empty(Recorder.Events.OfType<RemoteKeyAuditEvent>());
+    }
+
+    [Fact]
+    public async Task DeleteSecret_WhenTheVaultRefusesTheDeletion_KeepsTheKeyDisabledAndNoSweepListsIt()
+    {
+        Vault.RefusesDeletion = true;
+        using var client = await Factory.CreateAdministratorClientAsync(CancellationToken.None);
+        var secretId = await CreateSecretAsync(client, CancellationToken.None);
+        var name = Assert.Single(Vault.KeyNames);
+
+        await DeleteSecretAsync(client, secretId, CancellationToken.None);
+
+        Assert.Equal([false], Vault.GetVersionStates(name));
+
+        // The vault would allow a deletion from here on, so only the listing keeps the sweep from the key.
+        Vault.RefusesDeletion = false;
+        await SweepAsync(CancellationToken.None);
+
+        Assert.Equal([name], Vault.KeyNames);
+        Assert.Empty(Vault.DeletedKeyNames);
         Assert.Empty(Recorder.Events.OfType<RemoteKeyAuditEvent>());
     }
 
@@ -182,7 +205,8 @@ public class KeyVaultDestructionTests : IAsyncLifetime
     #endregion
 
     // Creates a signing key of the tenant in the vault through the management API and returns its secret's identifier.
-    // The tenant's successive keys for one algorithm share one group, so they are versions of one key of the vault.
+    // The tenant's successive keys for one algorithm share one group, so they are versions of one key of the vault
+    // until that key holds the most versions it may or is deleted.
     private async ValueTask<string> CreateSecretAsync(
         HttpClient client,
         CancellationToken cancellationToken

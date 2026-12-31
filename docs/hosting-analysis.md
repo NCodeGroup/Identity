@@ -329,9 +329,10 @@ DNS is hosted on **Cloudflare DNS (free)**, one zone per domain — Porkbun's ma
 
 **Manual steps** — the only ones outside IaC, each done once — are written step by step, with verification, in the
 [platform bootstrap runbook](platform-bootstrap.md): registrar hardening at Porkbun, the GitHub organization and the
-public infrastructure repository, the Cloudflare account and a short-lived bootstrap token, the AWS member account with
-IAM Identity Center (home region `us-west-2`), the OCI tenancy for the lab (home region Phoenix), running the bootstrap
-stack with the Grafana Cloud bootstrap token, the registrar delegation, and the email-routing verification.
+public infrastructure repository, the Cloudflare account and a short-lived bootstrap token, the sign-in profile for
+`ncode-identity`, the platform's account in NCode Group's AWS organization (home region `us-west-2`), the OCI tenancy
+for the lab (home region Phoenix), running the bootstrap stack with the Grafana Cloud bootstrap token, the registrar
+delegation, and the email-routing verification.
 
 **Bootstrap stack**
 ([ADR-1132](decisions/1132-platform-infrastructure-code-is-public-on-github-and-its-state-and-backups-live-in-aws.md)) —
@@ -1273,10 +1274,13 @@ the stacks and components is [#87](https://github.com/NCodeGroup/Identity/issues
 
 - **OpenTofu providers** exist for each of the platform's vendors: `linode/linode` (Akamai), `oracle/oci`,
   `hashicorp/aws`, `hashicorp/azurerm`, `cloudflare/cloudflare` (DNS, Email Routing), `grafana/grafana` (the Grafana
-  Cloud stack and its tokens) and `integrations/github`. Manual steps are limited to account creation and 2FA,
-  short-lived bootstrap credentials, and the registrar delegation; a bootstrap stack creates the buckets, OIDC roles,
-  zones, and vendor tokens ([Domains and DNS](#domains-and-dns)). OpenTofu, pinned by the infrastructure repository's
-  `.opentofu-version`, encrypts state and plans client-side, because they contain connection strings and keys.
+  Cloud stack and its tokens) and `integrations/github`. NCode Group's landing zone creates the AWS organization, its
+  accounts, their service control policies, IAM Identity Center and the budgets
+  ([NCodeGroup/landing-zone ADR-1008](https://github.com/NCodeGroup/landing-zone/blob/main/docs/decisions/1008-split-with-identity-platform.md)).
+  The platform's manual steps are limited to account creation and 2FA, short-lived bootstrap credentials, and the
+  registrar delegation; a bootstrap stack creates the buckets, OIDC roles, zones, and vendor tokens
+  ([Domains and DNS](#domains-and-dns)). OpenTofu, pinned by the infrastructure repository's `.opentofu-version`,
+  encrypts state and plans client-side, because they contain connection strings and keys.
 - **Repository:** the public `NCodeGroup/identity-platform`, with the guardrails in
   [ADR-1132](decisions/1132-platform-infrastructure-code-is-public-on-github-and-its-state-and-backups-live-in-aws.md) —
   no secrets in Git (push protection, `gitleaks`), no credentials for untrusted pull requests, no plans in public logs

@@ -95,7 +95,7 @@ keys sealed to the same key. The audit record `tenant.exported` records the expo
 | ------ | -------------------------------------------------------------------------------------------------------------------- |
 | `200`  | The package.                                                                                                         |
 | `404`  | The tenant does not exist in `<source>`.                                                                             |
-| `409`  | The tenant is `<source>`'s root tenant, which its deployment requires, or it is not disabled, or the directory refuses the move offer (the tenant is not placed in `<source>`, a cell is not registered, the cells are in different regions, or the tenant is the control-plane cell's root tenant). When the directory places the tenant in another cell, the problem's `placedCell` names that cell: a move there completed, and only the release (stage 5) remains. |
+| `409`  | The tenant is `<source>`'s root tenant, which its deployment requires, or it is not disabled, or it owns dispatched jobs that are still pending in `<source>` (export again once each is delivered or parked), or the directory refuses the move offer (the tenant is not placed in `<source>`, a cell is not registered, the cells are in different regions, or the tenant is the control-plane cell's root tenant). When the directory places the tenant in another cell, the problem's `placedCell` names that cell: a move there completed, and only the release (stage 5) remains. |
 | `422`  | The key is not a `JWK` of an elliptic curve key on `P-256` for encryption, or it is refused; `targetCell` is not a valid cell name; or the tenant's package is over a move's 64 MiB, and the move offer that the export recorded expires unused. |
 | `503`  | The directory is unavailable, with a `Retry-After` header. No package is made.                                       |
 
@@ -138,7 +138,7 @@ names the target cell.
 | ------ | ---------------------------------------------------------------------------------------------------------------------------------- |
 | `204`  | The tenant is released from `<source>`.                                                                                            |
 | `404`  | The tenant does not exist in `<source>`.                                                                                           |
-| `409`  | The tenant is `<source>`'s root tenant, which its deployment requires, or the directory does not place the tenant in another cell. |
+| `409`  | The tenant is `<source>`'s root tenant, which its deployment requires, or the directory does not place the tenant in another cell, or the tenant owns dispatched jobs that are still pending in `<source>` (release again once each is delivered or parked). |
 | `503`  | The directory is unavailable, with a `Retry-After` header. Nothing is released.                                                    |
 
 The route never releases on a guess: it reads the placement from the directory each time. While the directory places the

@@ -145,6 +145,10 @@ public class CoordinationConnectionTests
     [InlineData("sentinel:port")]
     [InlineData("rediss://sentinel:26379")]
     [InlineData("sentinel-0,sentinel-1")]
+    [InlineData("10.0.0")]
+    [InlineData("1")]
+    [InlineData("10.0.0:26379")]
+    [InlineData("010.0.0.1:26379")]
     public void Resolve_SentinelAddressNotValid_ThrowsNamingItsPath(string address)
     {
         var configuration = CreateConfiguration(

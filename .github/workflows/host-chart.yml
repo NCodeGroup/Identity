@@ -172,7 +172,8 @@ jobs:
           refuse "${valkey[@]}" --set coordination.parts.sentinel.serviceName=coordination
           refuse "${valkey[@]}" --set coordination.parts.sentinel.passwordKey=sentinel-password
           refuse "${valkey[@]}" --set coordination.parts.portKey=port --set 'coordination.parts.sentinel.addresses={sentinel}' --set coordination.parts.sentinel.serviceName=coordination
-          for address in '' 'sentinel:0' 'sentinel:65536' 'sentinel:port' 'rediss://sentinel' 'sentinel-0\,sentinel-1'; do
+          for address in '' 'sentinel:0' 'sentinel:65536' 'sentinel:port' 'rediss://sentinel' 'sentinel-0\,sentinel-1' \
+            '10.0.0' '010.0.0.1' 'sentinel..local' '[10.0.0.4]'; do
             refuse "${valkey[@]}" --set "coordination.parts.sentinel.addresses={$address}" --set coordination.parts.sentinel.serviceName=coordination
           done
           refuse "${valkey[@]}" --set coordination.parts.sentinel.unknownKey=x

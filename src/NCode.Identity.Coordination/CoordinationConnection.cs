@@ -5,6 +5,7 @@ using System.Data.Common;
 using System.Globalization;
 using System.Net;
 using System.Net.Security;
+using System.Net.Sockets;
 using System.Security.Cryptography.X509Certificates;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -379,7 +380,14 @@ internal sealed class CoordinationConnection
             return null;
 
         if (IPAddress.TryParse(host, out var ipAddress))
-            return new IPEndPoint(ipAddress, port);
+        {
+            // The parser reads forms such as "10.0.0" and "010.0.0.1" as other IPv4 addresses, so an IPv4 address is
+            // written as it reads. An IPv6 address has many written forms of its own.
+            var isAsWritten =
+                ipAddress.AddressFamily == AddressFamily.InterNetworkV6
+                || ipAddress.ToString() == host;
+            return isAsWritten ? new IPEndPoint(ipAddress, port) : null;
+        }
 
         return Uri.CheckHostName(host) == UriHostNameType.Dns ? new DnsEndPoint(host, port) : null;
     }

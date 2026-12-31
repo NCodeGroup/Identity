@@ -322,6 +322,12 @@ public static class DefaultRegistration
                 DefaultInteractiveSignInCodeChallenge
             >();
 
+            // Each second-factor kind registers its own IInteractiveSecondFactor; the catalog orders them.
+            serviceCollection.TryAddSingleton<
+                IInteractiveSecondFactorCatalog,
+                DefaultInteractiveSecondFactorCatalog
+            >();
+
             // The branding settings join the descriptor catalog only where the surface that shows them is registered.
             serviceCollection.TryAddEnumerableSingleton<
                 ICollectionDataSource<SettingDescriptor>,

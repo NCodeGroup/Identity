@@ -350,7 +350,8 @@ public sealed class DefaultAdministratorRecoveryServiceTests : IDisposable
                 )
             )
             .Callback<HttpContext, ResourceChangeAuditEvent>((_, item) => AuditEvents.Add(item))
-            .Returns(ValueTask.CompletedTask);
+            .Returns(ValueTask.CompletedTask)
+            .Verifiable();
     }
 
     private void SetupSessionsEnd(PersistedLocalAccount account)
@@ -365,9 +366,14 @@ public sealed class DefaultAdministratorRecoveryServiceTests : IDisposable
                     It.IsAny<CancellationToken>()
                 )
             )
-            .ReturnsAsync((ManagementError?)null);
+            .ReturnsAsync((ManagementError?)null)
+            .Verifiable(Times.Once());
         var context = MockRepository.Create<OpenIdContext>();
-        context.Protected().Setup<ValueTask>("DisposeAsyncCore").Returns(ValueTask.CompletedTask);
+        context
+            .Protected()
+            .Setup<ValueTask>("DisposeAsyncCore")
+            .Returns(ValueTask.CompletedTask)
+            .Verifiable(Times.Once());
         MockOpenIdContextFactory
             .Setup(x =>
                 x.CreateForTenantAsync(
@@ -377,7 +383,8 @@ public sealed class DefaultAdministratorRecoveryServiceTests : IDisposable
                     It.IsAny<CancellationToken>()
                 )
             )
-            .ReturnsAsync(context.Object);
+            .ReturnsAsync(context.Object)
+            .Verifiable(Times.Once());
         MockPostCommitSecurityEffects
             .Setup(x =>
                 x.TerminateSessionsAsync(
@@ -386,7 +393,8 @@ public sealed class DefaultAdministratorRecoveryServiceTests : IDisposable
                     SessionTerminationReasons.PasswordReset
                 )
             )
-            .Returns(ValueTask.CompletedTask);
+            .Returns(ValueTask.CompletedTask)
+            .Verifiable(Times.Once());
     }
 
     #endregion
@@ -505,12 +513,14 @@ public sealed class DefaultAdministratorRecoveryServiceTests : IDisposable
                     StatusCode = StatusCodes.Status400BadRequest,
                     Detail = "The password must have at least 20 characters.",
                 }
-            );
+            )
+            .Verifiable(Times.Once());
         MockLocalAccountStore
             .Setup(x =>
                 x.UpdateAsync(It.IsAny<PersistedLocalAccount>(), It.IsAny<CancellationToken>())
             )
-            .Returns(ValueTask.CompletedTask);
+            .Returns(ValueTask.CompletedTask)
+            .Verifiable(Times.Never());
         MockLocalAccountStore
             .Setup(x =>
                 x.SetPasswordAsync(
@@ -519,7 +529,8 @@ public sealed class DefaultAdministratorRecoveryServiceTests : IDisposable
                     It.IsAny<CancellationToken>()
                 )
             )
-            .Returns(ValueTask.CompletedTask);
+            .Returns(ValueTask.CompletedTask)
+            .Verifiable(Times.Never());
         var service = CreateService();
 
         var result = await service.RecoverAsync(CreateOptions(), CancellationToken.None);
@@ -551,12 +562,14 @@ public sealed class DefaultAdministratorRecoveryServiceTests : IDisposable
                     It.IsAny<CancellationToken>()
                 )
             )
-            .ReturnsAsync((ManagementError?)null);
+            .ReturnsAsync((ManagementError?)null)
+            .Verifiable(Times.Once());
         MockLocalAccountStore
             .Setup(x =>
                 x.UpdateAsync(It.IsAny<PersistedLocalAccount>(), It.IsAny<CancellationToken>())
             )
-            .Returns(ValueTask.CompletedTask);
+            .Returns(ValueTask.CompletedTask)
+            .Verifiable(Times.Once());
         MockLocalAccountStore
             .Setup(x =>
                 x.SetPasswordAsync(
@@ -565,9 +578,14 @@ public sealed class DefaultAdministratorRecoveryServiceTests : IDisposable
                     It.IsAny<CancellationToken>()
                 )
             )
-            .Returns(ValueTask.CompletedTask);
+            .Returns(ValueTask.CompletedTask)
+            .Verifiable(Times.Once());
         var context = MockRepository.Create<OpenIdContext>();
-        context.Protected().Setup<ValueTask>("DisposeAsyncCore").Returns(ValueTask.CompletedTask);
+        context
+            .Protected()
+            .Setup<ValueTask>("DisposeAsyncCore")
+            .Returns(ValueTask.CompletedTask)
+            .Verifiable(Times.Once());
         MockOpenIdContextFactory
             .Setup(x =>
                 x.CreateForTenantAsync(
@@ -577,8 +595,8 @@ public sealed class DefaultAdministratorRecoveryServiceTests : IDisposable
                     It.IsAny<CancellationToken>()
                 )
             )
-            .ReturnsAsync(context.Object);
-        var terminated = false;
+            .ReturnsAsync(context.Object)
+            .Verifiable(Times.Once());
         MockPostCommitSecurityEffects
             .Setup(x =>
                 x.TerminateSessionsAsync(
@@ -587,18 +605,17 @@ public sealed class DefaultAdministratorRecoveryServiceTests : IDisposable
                     SessionTerminationReasons.PasswordReset
                 )
             )
-            .Callback(() => terminated = true)
-            .Returns(ValueTask.CompletedTask);
+            .Returns(ValueTask.CompletedTask)
+            .Verifiable(Times.Once());
         var service = CreateService();
 
         var result = await service.RecoverAsync(CreateOptions(), CancellationToken.None);
 
         Assert.True(result.Succeeded);
-        Assert.True(terminated, "recovery leaves the principal's sessions active");
     }
 
     [Fact]
-    public async Task RecoverAsync_AttemptResetThatFails_StillAnnouncesAndAudits()
+    public async Task RecoverAsync_EnabledAccount_ClearsTheAttemptsAndAnnouncesAndAudits()
     {
         var account = CreateAccount(isEnabled: true);
         var added = new List<PersistedRoleAssignment>();
@@ -667,7 +684,7 @@ public sealed class DefaultAdministratorRecoveryServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task RecoverAsync_AccountWithAnAuthenticatorUnderARequiredPolicy_RemovesEveryCredential()
+    public async Task RecoverAsync_AccountWithAnAuthenticator_RemovesEveryCredentialAndNamesTheirKinds()
     {
         const string CredentialName = "Phone authenticator";
         var account = CreateAccount(isEnabled: true);

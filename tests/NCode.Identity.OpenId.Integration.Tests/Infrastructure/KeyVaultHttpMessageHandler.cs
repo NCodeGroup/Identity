@@ -13,9 +13,9 @@ namespace NCode.Identity.OpenId.Integration.Tests.Infrastructure;
 
 /// <summary>
 /// Stands in for the REST API of one Azure Key Vault with soft delete, as the Azure SDK calls it: it holds
-/// elliptic-curve keys in memory, each with its versions, and creates, reads, updates and lists versions and deletes
-/// whole keys. A deleted key is no longer listed or read, and it holds its name, so creating a key under that name is
-/// refused with a conflict.
+/// elliptic-curve keys in memory, each with its versions, lists the keys and their versions, creates, reads and updates
+/// versions, and deletes whole keys. A deleted key is no longer listed or read, and it holds its name, so creating a
+/// key under that name is refused with a conflict.
 /// </summary>
 /// <param name="createdWhen">When every key version the vault creates says it was created.</param>
 public sealed class KeyVaultHttpMessageHandler(DateTimeOffset createdWhen) : HttpMessageHandler

@@ -5317,6 +5317,18 @@
       "package": "NCode.Identity.OpenId.Accounts.Abstractions"
     },
     {
+      "id": "ncode-identity-openid-accounts-datacontracts-persistedlocalaccountcredential",
+      "group": "ncode-identity-openid-accounts-abstractions",
+      "type": "PersistedLocalAccountCredential",
+      "member": null,
+      "signatures": [
+        "public sealed class PersistedLocalAccountCredential"
+      ],
+      "summary": "Contains the data for a persisted local-account credential: one second factor, such as a mailed code, that an account holds. A protected secret of the credential is never carried on this data contract; it is a store-internal detail that the `ILocalAccountCredentialStore` reveals on request.",
+      "page": "/packages/accounts/",
+      "package": "NCode.Identity.OpenId.Accounts.Abstractions"
+    },
+    {
       "id": "ncode-identity-openid-accounts-localaccountlibrary",
       "group": "ncode-identity-openid-accounts-abstractions",
       "type": "LocalAccountLibrary",
@@ -5337,6 +5349,18 @@
         "public static class DefaultRegistration"
       ],
       "summary": "Provides extension methods for `IServiceBuilder` to register named local-account stores.",
+      "page": "/packages/accounts/",
+      "package": "NCode.Identity.OpenId.Accounts.Abstractions"
+    },
+    {
+      "id": "ncode-identity-openid-accounts-stores-ilocalaccountcredentialstore",
+      "group": "ncode-identity-openid-accounts-abstractions",
+      "type": "ILocalAccountCredentialStore",
+      "member": null,
+      "signatures": [
+        "public interface ILocalAccountCredentialStore"
+      ],
+      "summary": "Reads and writes the credentials, such as second factors, of the local accounts of the ambient tenant.",
       "page": "/packages/accounts/",
       "package": "NCode.Identity.OpenId.Accounts.Abstractions"
     },
@@ -5385,6 +5409,18 @@
         "public static class LocalAccountAttemptKeys"
       ],
       "summary": "Builds the keys under which failed password attempts are counted. An account the store found and an identifier an end user submitted have separate key spaces, so a submitted identifier never shares the count of an account whose identifier it equals.",
+      "page": "/packages/accounts/",
+      "package": "NCode.Identity.OpenId.Accounts.Abstractions"
+    },
+    {
+      "id": "ncode-identity-openid-accounts-stores-localaccountcredentialtransferrecord",
+      "group": "ncode-identity-openid-accounts-abstractions",
+      "type": "LocalAccountCredentialTransferRecord",
+      "member": null,
+      "signatures": [
+        "public sealed class LocalAccountCredentialTransferRecord"
+      ],
+      "summary": "Contains one local-account credential as an `ILocalAccountTransferStore` reads and writes it as a whole: the credential and its secret exactly as the store holds it. It carries the protected secret, so it is sensitive and is handled only inside an encrypted transfer.",
       "page": "/packages/accounts/",
       "package": "NCode.Identity.OpenId.Accounts.Abstractions"
     },
@@ -5637,6 +5673,18 @@
         "public sealed class LocalAccountResource"
       ],
       "summary": "Represents the REST resource for a local account: the server-owned credential, profile, and status payload of an account in a local connection. The credential (password hash) and security stamp are never exposed.",
+      "page": "/packages/accounts/",
+      "package": "NCode.Identity.OpenId.Accounts.Management.Abstractions"
+    },
+    {
+      "id": "ncode-identity-openid-accounts-management-contracts-localaccountsecondfactorresource",
+      "group": "ncode-identity-openid-accounts-management-abstractions",
+      "type": "LocalAccountSecondFactorResource",
+      "member": null,
+      "signatures": [
+        "public sealed class LocalAccountSecondFactorResource"
+      ],
+      "summary": "Represents the REST resource for one second factor of a local account. It carries metadata only, never a secret or a credential's data.",
       "page": "/packages/accounts/",
       "package": "NCode.Identity.OpenId.Accounts.Management.Abstractions"
     },
@@ -6284,7 +6332,7 @@
       "signatures": [
         "public sealed record PasswordResetRequestAuditEvent"
       ],
-      "summary": "An audit event raised when an end user asks for a password reset code. The `Outcome` distinguishes a code that was sent from a request that was refused; neither the code nor the account's address is ever recorded.",
+      "summary": "An audit event raised when an end user asks for a password reset code. The `Outcome` distinguishes a code that was sent from a request that was refused. The code is never recorded. A refused request records the identifier the end user submitted, which can be the account's email address, and names no account.",
       "page": "/packages/openid/",
       "package": "NCode.Identity.OpenId.Authentication.Abstractions"
     },
@@ -6393,6 +6441,126 @@
         "public sealed record UserInfoAccessedAuditEvent"
       ],
       "summary": "An audit event raised when the UserInfo endpoint answers a request whose access token authenticated: the claims it disclosed about the subject to the client, or its refusal to disclose them. It carries the names of the claims, never their values, and never the access token.",
+      "page": "/packages/openid/",
+      "package": "NCode.Identity.OpenId.Authentication.Abstractions"
+    },
+    {
+      "id": "ncode-identity-openid-authentication-claimshaping-claimshaperoptions",
+      "group": "ncode-identity-openid-authentication-abstractions",
+      "type": "ClaimShaperOptions",
+      "member": null,
+      "signatures": [
+        "public sealed class ClaimShaperOptions"
+      ],
+      "summary": "Collects what a host states about a claim shaper as it registers it: the stages the shaper runs at and the shapers it runs before and after.",
+      "page": "/packages/openid/",
+      "package": "NCode.Identity.OpenId.Authentication.Abstractions"
+    },
+    {
+      "id": "ncode-identity-openid-authentication-claimshaping-claimshaperregistration",
+      "group": "ncode-identity-openid-authentication-abstractions",
+      "type": "ClaimShaperRegistration",
+      "member": null,
+      "signatures": [
+        "public sealed class ClaimShaperRegistration"
+      ],
+      "summary": "Describes one registered claim shaper: its name, the stages it runs at, the shapers it runs before and after, and the type that implements it.",
+      "page": "/packages/openid/",
+      "package": "NCode.Identity.OpenId.Authentication.Abstractions"
+    },
+    {
+      "id": "ncode-identity-openid-authentication-claimshaping-claimshapingapi",
+      "group": "ncode-identity-openid-authentication-abstractions",
+      "type": "ClaimShapingApi",
+      "member": null,
+      "signatures": [
+        "public sealed class ClaimShapingApi"
+      ],
+      "summary": "Reads and changes the claims of one token or response for an `IClaimShaper`. It works over the payload claims and the subject claims, and refuses to change a type in `All`.",
+      "page": "/packages/openid/",
+      "package": "NCode.Identity.OpenId.Authentication.Abstractions"
+    },
+    {
+      "id": "ncode-identity-openid-authentication-claimshaping-claimshapingcontext",
+      "group": "ncode-identity-openid-authentication-abstractions",
+      "type": "ClaimShapingContext",
+      "member": null,
+      "signatures": [
+        "public sealed class ClaimShapingContext"
+      ],
+      "summary": "The context in which an `IClaimShaper` shapes the claims of one token or response.",
+      "page": "/packages/openid/",
+      "package": "NCode.Identity.OpenId.Authentication.Abstractions"
+    },
+    {
+      "id": "ncode-identity-openid-authentication-claimshaping-claimshapingevent",
+      "group": "ncode-identity-openid-authentication-abstractions",
+      "type": "ClaimShapingEvent",
+      "member": null,
+      "signatures": [
+        "public sealed class ClaimShapingEvent"
+      ],
+      "summary": "Describes the token or response whose claims an `IClaimShaper` shapes.",
+      "page": "/packages/openid/",
+      "package": "NCode.Identity.OpenId.Authentication.Abstractions"
+    },
+    {
+      "id": "ncode-identity-openid-authentication-claimshaping-claimshapingregistration",
+      "group": "ncode-identity-openid-authentication-abstractions",
+      "type": "ClaimShapingRegistration",
+      "member": null,
+      "signatures": [
+        "public static class ClaimShapingRegistration"
+      ],
+      "summary": "Provides the extension methods that register a claim shaper.",
+      "page": "/packages/openid/",
+      "package": "NCode.Identity.OpenId.Authentication.Abstractions"
+    },
+    {
+      "id": "ncode-identity-openid-authentication-claimshaping-claimshapingreservedclaimtypes",
+      "group": "ncode-identity-openid-authentication-abstractions",
+      "type": "ClaimShapingReservedClaimTypes",
+      "member": null,
+      "signatures": [
+        "public static class ClaimShapingReservedClaimTypes"
+      ],
+      "summary": "Provides the claim types that bind a token to its issuer, subject, audience, client, session and authentication, and that no claim shaper can change.",
+      "page": "/packages/openid/",
+      "package": "NCode.Identity.OpenId.Authentication.Abstractions"
+    },
+    {
+      "id": "ncode-identity-openid-authentication-claimshaping-claimshapingstages",
+      "group": "ncode-identity-openid-authentication-abstractions",
+      "type": "ClaimShapingStages",
+      "member": null,
+      "signatures": [
+        "public static class ClaimShapingStages"
+      ],
+      "summary": "Provides the names of the stages at which claim shapers run.",
+      "page": "/packages/openid/",
+      "package": "NCode.Identity.OpenId.Authentication.Abstractions"
+    },
+    {
+      "id": "ncode-identity-openid-authentication-claimshaping-iclaimshaper",
+      "group": "ncode-identity-openid-authentication-abstractions",
+      "type": "IClaimShaper",
+      "member": null,
+      "signatures": [
+        "public interface IClaimShaper"
+      ],
+      "summary": "Shapes the claims of an access token, an ID token or the UserInfo response after the server has built them. A shaper reads the event and changes the claims through the `Api`, which refuses the claim types that bind the token.",
+      "page": "/packages/openid/",
+      "package": "NCode.Identity.OpenId.Authentication.Abstractions"
+    },
+    {
+      "id": "ncode-identity-openid-authentication-claimshaping-iclaimshapercatalog",
+      "group": "ncode-identity-openid-authentication-abstractions",
+      "type": "IClaimShaperCatalog",
+      "member": null,
+      "signatures": [
+        "public interface IClaimShaperCatalog"
+      ],
+      "summary": "Holds the registered claim shapers, validated as a set, and the order they run in at each stage.",
       "page": "/packages/openid/",
       "package": "NCode.Identity.OpenId.Authentication.Abstractions"
     },
@@ -8953,14 +9121,26 @@
       "package": "NCode.Identity.OpenId.Authentication.Interactive.Abstractions"
     },
     {
-      "id": "ncode-identity-openid-authentication-interactive-iinteractivesignincodechallenge",
+      "id": "ncode-identity-openid-authentication-interactive-iinteractivesecondfactor",
       "group": "ncode-identity-openid-authentication-interactive-abstractions",
-      "type": "IInteractiveSignInCodeChallenge",
+      "type": "IInteractiveSecondFactor",
       "member": null,
       "signatures": [
-        "public interface IInteractiveSignInCodeChallenge"
+        "public interface IInteractiveSecondFactor"
       ],
-      "summary": "Challenges an end user, whose password is verified, with a code mailed to the account's address as the second factor of the sign-in. This is the pluggable backend seam of the sign-in code page: the surface itself (the pending sign-in cookie, antiforgery, endpoints) is backend-agnostic and defers the challenge to the registered implementation. The reference local-account implementation is provided by the local-account authentication capability; a host whose end users have no address to mail keeps the default, which reports that no challenge is supported.",
+      "summary": "A second-factor kind that the interactive sign-in asks the end user for after the first factor. Each kind registers one implementation, and the `IInteractiveSecondFactorCatalog` orders them.",
+      "page": "/packages/interactive-sign-in/",
+      "package": "NCode.Identity.OpenId.Authentication.Interactive.Abstractions"
+    },
+    {
+      "id": "ncode-identity-openid-authentication-interactive-iinteractivesecondfactorcatalog",
+      "group": "ncode-identity-openid-authentication-interactive-abstractions",
+      "type": "IInteractiveSecondFactorCatalog",
+      "member": null,
+      "signatures": [
+        "public interface IInteractiveSecondFactorCatalog"
+      ],
+      "summary": "Holds the registered second-factor kinds.",
       "page": "/packages/interactive-sign-in/",
       "package": "NCode.Identity.OpenId.Authentication.Interactive.Abstractions"
     },
@@ -8996,7 +9176,7 @@
       "signatures": [
         "public static class InteractiveEmailCodeErrors"
       ],
-      "summary": "Contains the known error codes the email-code pages receive in their `error` query parameter. The vocabulary is open: a backend (`IInteractiveEmailVerifier`, `IInteractiveSignInCodeChallenge`) may report a code of its own, and the page shows a general message for a code it does not know.",
+      "summary": "Contains the known error codes the email-code pages receive in their `error` query parameter. The vocabulary is open: a backend (`IInteractiveEmailVerifier`, `IInteractiveSecondFactor`) may report a code of its own, and the page shows a general message for a code it does not know.",
       "page": "/packages/interactive-sign-in/",
       "package": "NCode.Identity.OpenId.Authentication.Interactive.Abstractions"
     },
@@ -9073,6 +9253,54 @@
       "package": "NCode.Identity.OpenId.Authentication.Interactive.Abstractions"
     },
     {
+      "id": "ncode-identity-openid-authentication-interactive-interactivesecondfactorbeginresult",
+      "group": "ncode-identity-openid-authentication-interactive-abstractions",
+      "type": "InteractiveSecondFactorBeginResult",
+      "member": null,
+      "signatures": [
+        "public sealed class InteractiveSecondFactorBeginResult"
+      ],
+      "summary": "Describes the outcome of the start of a second-factor challenge: the challenge is accepted with the handle of its flow, or it is refused with the error code the page shows.",
+      "page": "/packages/interactive-sign-in/",
+      "package": "NCode.Identity.OpenId.Authentication.Interactive.Abstractions"
+    },
+    {
+      "id": "ncode-identity-openid-authentication-interactive-interactivesecondfactorcompleteresult",
+      "group": "ncode-identity-openid-authentication-interactive-abstractions",
+      "type": "InteractiveSecondFactorCompleteResult",
+      "member": null,
+      "signatures": [
+        "public sealed class InteractiveSecondFactorCompleteResult"
+      ],
+      "summary": "Describes the outcome of the completion of a second factor: the response is accepted with the authentication methods it proves, or it is refused with the error code the page shows.",
+      "page": "/packages/interactive-sign-in/",
+      "package": "NCode.Identity.OpenId.Authentication.Interactive.Abstractions"
+    },
+    {
+      "id": "ncode-identity-openid-authentication-interactive-interactivesecondfactorerrors",
+      "group": "ncode-identity-openid-authentication-interactive-abstractions",
+      "type": "InteractiveSecondFactorErrors",
+      "member": null,
+      "signatures": [
+        "public static class InteractiveSecondFactorErrors"
+      ],
+      "summary": "Contains the error codes the second-factor seam reports. The vocabulary is open: a kind reports a code of its own.",
+      "page": "/packages/interactive-sign-in/",
+      "package": "NCode.Identity.OpenId.Authentication.Interactive.Abstractions"
+    },
+    {
+      "id": "ncode-identity-openid-authentication-interactive-interactivesecondfactorstate",
+      "group": "ncode-identity-openid-authentication-interactive-abstractions",
+      "type": "InteractiveSecondFactorState",
+      "member": null,
+      "signatures": [
+        "public sealed class InteractiveSecondFactorState"
+      ],
+      "summary": "Describes what a second-factor kind holds for an account and whether the end user can complete it now.",
+      "page": "/packages/interactive-sign-in/",
+      "package": "NCode.Identity.OpenId.Authentication.Interactive.Abstractions"
+    },
+    {
       "id": "ncode-identity-openid-authentication-interactive-interactivesettingkeys",
       "group": "ncode-identity-openid-authentication-interactive-abstractions",
       "type": "InteractiveSettingKeys",
@@ -9093,6 +9321,18 @@
         "public static class InteractiveSettingNames"
       ],
       "summary": "Contains the names of the settings the interactive surface registers: the branding a tenant shows its end-users on the login, consent, and account pages. Each is a tenant setting, and an empty value leaves the surface's own default.",
+      "page": "/packages/interactive-sign-in/",
+      "package": "NCode.Identity.OpenId.Authentication.Interactive.Abstractions"
+    },
+    {
+      "id": "ncode-identity-openid-authentication-interactive-secondfactorkinds",
+      "group": "ncode-identity-openid-authentication-interactive-abstractions",
+      "type": "SecondFactorKinds",
+      "member": null,
+      "signatures": [
+        "public static class SecondFactorKinds"
+      ],
+      "summary": "Contains the names of the second-factor kinds the family ships. The vocabulary is open: a host or a package adds a kind by registering an `IInteractiveSecondFactor` that names it.",
       "page": "/packages/interactive-sign-in/",
       "package": "NCode.Identity.OpenId.Authentication.Interactive.Abstractions"
     },
@@ -11401,6 +11641,18 @@
       "package": "NCode.Identity.OpenId.Management.Abstractions"
     },
     {
+      "id": "ncode-identity-openid-management-contracts-capabilities-claimshapercapabilityresource",
+      "group": "ncode-identity-openid-management-abstractions",
+      "type": "ClaimShaperCapabilityResource",
+      "member": null,
+      "signatures": [
+        "public sealed class ClaimShaperCapabilityResource"
+      ],
+      "summary": "Describes a single registered claim shaper: the stages it runs at, the place it takes at each stage and whether it applies when a selection leaves it out, so that management clients can offer the shapers a client may select from server discovery.",
+      "page": "/packages/openid/",
+      "package": "NCode.Identity.OpenId.Management.Abstractions"
+    },
+    {
       "id": "ncode-identity-openid-management-contracts-capabilities-ecccurvecapabilityresource",
       "group": "ncode-identity-openid-management-abstractions",
       "type": "EccCurveCapabilityResource",
@@ -11529,6 +11781,18 @@
         "public sealed class RegisterCellRequest"
       ],
       "summary": "Represents the request that registers a cell with the global directory: the cell's region and kind, and the JSON Web Key Set whose private keys the cell authenticates to the directory's token endpoint with. The cell's name is the route's.",
+      "page": "/packages/openid/",
+      "package": "NCode.Identity.OpenId.Management.Abstractions"
+    },
+    {
+      "id": "ncode-identity-openid-management-contracts-clients-clientclaimshapersresource",
+      "group": "ncode-identity-openid-management-abstractions",
+      "type": "ClientClaimShapersResource",
+      "member": null,
+      "signatures": [
+        "public sealed class ClientClaimShapersResource"
+      ],
+      "summary": "Represents the REST resource for the claim shapers that apply to an OpenID Client: the registered shapers its effective `claim_shapers` selection names, and those that are required, at each stage they run at.",
       "page": "/packages/openid/",
       "package": "NCode.Identity.OpenId.Management.Abstractions"
     },

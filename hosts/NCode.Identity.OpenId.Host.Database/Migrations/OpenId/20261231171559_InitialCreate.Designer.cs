@@ -12,7 +12,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace NCode.Identity.OpenId.Host.Database.Migrations.OpenId
 {
     [DbContext(typeof(OpenIdDbContext))]
-    [Migration("20261230200638_InitialCreate")]
+    [Migration("20261231171559_InitialCreate")]
     partial class InitialCreate
     {
         /// <inheritdoc />
@@ -878,6 +878,11 @@ namespace NCode.Identity.OpenId.Host.Database.Migrations.OpenId
                         .IsUnicode(false)
                         .HasColumnType("character varying(300)");
 
+                    b.Property<string>("JoinKeyKind")
+                        .HasMaxLength(300)
+                        .IsUnicode(false)
+                        .HasColumnType("character varying(300)");
+
                     b.Property<string>("NormalizedFederatedIdentityId")
                         .IsRequired()
                         .HasMaxLength(300)
@@ -885,12 +890,6 @@ namespace NCode.Identity.OpenId.Host.Database.Migrations.OpenId
                         .HasColumnType("character varying(300)");
 
                     b.Property<string>("NormalizedJoinKey")
-                        .HasMaxLength(300)
-                        .IsUnicode(false)
-                        .HasColumnType("character varying(300)");
-
-                    b.Property<string>("NormalizedSubject")
-                        .IsRequired()
                         .HasMaxLength(300)
                         .IsUnicode(false)
                         .HasColumnType("character varying(300)");
@@ -919,10 +918,10 @@ namespace NCode.Identity.OpenId.Host.Database.Migrations.OpenId
                     b.HasIndex("TenantId", "NormalizedFederatedIdentityId")
                         .IsUnique();
 
-                    b.HasIndex("TenantId", "NormalizedJoinKey");
-
-                    b.HasIndex("TenantId", "ConnectionId", "NormalizedSubject")
+                    b.HasIndex("TenantId", "ConnectionId", "Subject")
                         .IsUnique();
+
+                    b.HasIndex("TenantId", "JoinKeyKind", "NormalizedJoinKey");
 
                     b.ToTable("FederatedIdentities", (string)null);
                 });

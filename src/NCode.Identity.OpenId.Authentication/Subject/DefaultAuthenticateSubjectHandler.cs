@@ -224,10 +224,10 @@ internal class DefaultAuthenticateSubjectHandler(
             return Failed(subjectIdMissingError);
         }
 
-        // Resolve the authenticated subject to a stable, server-owned principal id, provisioning a federated principal
-        // (and its connection identity) on first sight. This is the value carried into grants and emitted as the `sub`
-        // claim, so authority and tokens reference the durable principal rather than the raw external subject
-        // (ADR-1035). A subject with no resolvable upstream identity falls back to its raw subject id.
+        // Resolve the subject of the session or the access token, which the server issued, to its stable, server-owned
+        // principal id. This is the value carried into grants and emitted as the `sub` claim, so authority and tokens
+        // reference the durable principal (ADR-1035). A subject that names no principal is its own reference, and
+        // nothing is provisioned for it: the sign-in that authenticated an identity provisioned its principal.
         var principalId = await ResolvePrincipalIdAsync(
             openIdContext,
             subject,
@@ -304,13 +304,12 @@ internal class DefaultAuthenticateSubjectHandler(
     )
     {
         await using var storeManager = await StoreManagerFactory.CreateAsync(cancellationToken);
-        var principalId = await PrincipalResolver.ResolvePrincipalIdAsync(
+        var principalId = await PrincipalResolver.ResolvePrincipalIdOrDefaultAsync(
             openIdContext,
             subject,
             storeManager,
             cancellationToken
         );
-        await storeManager.SaveChangesAsync(cancellationToken);
         return string.IsNullOrEmpty(principalId) ? subjectId : principalId;
     }
 }

@@ -160,6 +160,11 @@ the session, the session cookie and the redirect to the return address, which mu
 
 - `email_mfa_required` binds a redirect connection as it binds a local one, because no scope beneath the one that sets
   it can lift it. An identity the registered challenge cannot reach is refused with `access_denied`.
+- A provider's redirect reaches the callback as a navigation from the provider's site, and a browser sends no
+  `SameSite=Strict` cookie to an address that such a navigation is redirected to. Where the sign-in is held for a second
+  factor, the callback of a `GET` response therefore answers with a page of its own that refreshes to the code page,
+  with a link for a browser that does not refresh, so the surface itself starts that navigation and the pending
+  sign-in's cookie travels with it.
 - `auth_time` is the time the provider asserts, never later than the callback, and otherwise the callback's time. The
   provider is asked to authenticate afresh when the parked request asks for it, and a response older than `max_age`
   fails.
@@ -204,6 +209,8 @@ connection and a reason of its own vocabulary, and records the outcome as the au
 - **A `SameSite=None` cookie for posted responses.** Rejected:
   [project-template ADR-0129](project-template/0129-browser-facing-requests-are-safe-by-construction.md) allows a cookie
   of a sign-in only `Lax` or `Strict`, and one self-posting page keeps the rule.
+- **A `SameSite=Lax` cookie for a sign-in held for its second factor.** Rejected: it would loosen the cookie of every
+  second factor, the password's too, where one page of the surface's own keeps it `Strict`.
 - **Beginning a sign-in for a default or only connection.** Rejected: a user who has just signed out would be signed
   straight back in by the provider's session, with no page that says where they are going.
 - **A package pair of its own for the redirect pipeline.** Rejected: it would need the surface's cookies, pages and

@@ -103,7 +103,8 @@ public sealed class DefaultAdministratorRecoveryServiceTests : IDisposable
 
     private DefaultAdministratorRecoveryService CreateService(
         bool isControlPlane = true,
-        bool hasManagementTenant = false
+        bool hasManagementTenant = false,
+        bool supportsCredentials = true
     )
     {
         var topology = new Mock<IPlatformTopology>();
@@ -114,7 +115,7 @@ public sealed class DefaultAdministratorRecoveryServiceTests : IDisposable
             Name = LocalAccountStoreNames.Default,
             CreateStore = _ => MockLocalAccountStore.Object,
             CreateTransferStore = _ => MockTransferStore.Object,
-            CreateCredentialStore = _ => MockCredentialStore.Object,
+            CreateCredentialStore = supportsCredentials ? _ => MockCredentialStore.Object : null,
         };
         return new DefaultAdministratorRecoveryService(
             MockStoreManagerFactory.Object,
@@ -539,6 +540,7 @@ public sealed class DefaultAdministratorRecoveryServiceTests : IDisposable
             result.Error is { StatusCode: 400 },
             "recovery stores a password the policy refuses"
         );
+        Assert.Equal("The password must have at least 20 characters.", result.Error?.Detail);
     }
 
     [Fact]
@@ -552,18 +554,7 @@ public sealed class DefaultAdministratorRecoveryServiceTests : IDisposable
         SetupCredentialRemoval([]);
         SetupRoleStore([], added);
         SetupSaveAndReset();
-        MockLocalAccountValidator
-            .Setup(x =>
-                x.ValidatePasswordAsync(
-                    MockStoreManager.Object,
-                    It.IsAny<PersistedConnection>(),
-                    account,
-                    Password,
-                    It.IsAny<CancellationToken>()
-                )
-            )
-            .ReturnsAsync((ManagementError?)null)
-            .Verifiable(Times.Once());
+        SetupSessionsEnd(account);
         MockLocalAccountStore
             .Setup(x =>
                 x.UpdateAsync(It.IsAny<PersistedLocalAccount>(), It.IsAny<CancellationToken>())
@@ -576,33 +567,6 @@ public sealed class DefaultAdministratorRecoveryServiceTests : IDisposable
                     LocalAccountId,
                     It.IsAny<ReadOnlyMemory<byte>>(),
                     It.IsAny<CancellationToken>()
-                )
-            )
-            .Returns(ValueTask.CompletedTask)
-            .Verifiable(Times.Once());
-        var context = MockRepository.Create<OpenIdContext>();
-        context
-            .Protected()
-            .Setup<ValueTask>("DisposeAsyncCore")
-            .Returns(ValueTask.CompletedTask)
-            .Verifiable(Times.Once());
-        MockOpenIdContextFactory
-            .Setup(x =>
-                x.CreateForTenantAsync(
-                    It.IsAny<HttpContext>(),
-                    TenantId,
-                    It.IsAny<IMediator>(),
-                    It.IsAny<CancellationToken>()
-                )
-            )
-            .ReturnsAsync(context.Object)
-            .Verifiable(Times.Once());
-        MockPostCommitSecurityEffects
-            .Setup(x =>
-                x.TerminateSessionsAsync(
-                    context.Object,
-                    PrincipalId,
-                    SessionTerminationReasons.PasswordReset
                 )
             )
             .Returns(ValueTask.CompletedTask)
@@ -681,6 +645,36 @@ public sealed class DefaultAdministratorRecoveryServiceTests : IDisposable
         Assert.True(result.Succeeded);
         Assert.Empty(added);
         Assert.Single(AuditEvents);
+    }
+
+    [Fact]
+    public async Task RecoverAsync_StoreWithoutCredentials_SetsThePasswordAndAuditsNoRemoval()
+    {
+        var account = CreateAccount(isEnabled: true);
+        var added = new List<PersistedRoleAssignment>();
+        SetupTenantAndStores();
+        SetupAccount(account);
+        SetupIdentity(PrincipalId);
+        SetupRoleStore([CreateAssignment(PrincipalId, BuiltInRoles.GlobalAdmin)], added);
+        SetupSaveAndReset();
+        SetupSessionsEnd(account);
+        MockLocalAccountStore
+            .Setup(x =>
+                x.SetPasswordAsync(
+                    LocalAccountId,
+                    It.IsAny<ReadOnlyMemory<byte>>(),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .Returns(ValueTask.CompletedTask)
+            .Verifiable(Times.Once());
+        var service = CreateService(supportsCredentials: false);
+
+        var result = await service.RecoverAsync(CreateOptions(), CancellationToken.None);
+
+        Assert.True(result.Succeeded);
+        var accountEvent = Assert.IsType<LocalAccountChangedAuditEvent>(Assert.Single(AuditEvents));
+        Assert.Null(accountEvent.ResourceValues);
     }
 
     [Fact]

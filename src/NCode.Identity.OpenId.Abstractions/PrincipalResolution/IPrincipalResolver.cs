@@ -9,67 +9,33 @@ using NCode.Identity.Persistence.Stores;
 namespace NCode.Identity.OpenId.PrincipalResolution;
 
 /// <summary>
-/// Provides an abstraction that resolves an authenticated caller to a stable, server-owned principal identifier (the
-/// value authority references and that is emitted as the <c>sub</c> claim).
+/// Provides an abstraction that resolves who a request acts for to a stable, server-owned principal identifier (the
+/// value authority references and that is emitted as the <c>sub</c> claim). It takes two inputs that never mix: a
+/// caller whose subject the server issued, which it only looks up, and an identity a connection has just authenticated,
+/// which it finds by the connection and the subject alone and provisions on first sight.
 /// </summary>
+// See ADR-1035.
 [PublicAPI]
 public interface IPrincipalResolver
 {
     /// <summary>
-    /// Resolves the stable principal identifier for an already-provisioned caller, without provisioning. Used by
-    /// read-only paths (such as authorization) where a caller that has never been seen simply has no authority.
+    /// Resolves the stable principal identifier for a caller whose subject the server issued, such as the subject of a
+    /// session or of a token of the tenant, without provisioning. The subject is the identifier of a principal or the
+    /// principal of a client acting for itself. The subject of an identity that a connection authenticated never goes
+    /// here: a connection can choose any subject, the identifier of another principal included.
     /// </summary>
     /// <param name="openIdContext">The <see cref="OpenIdContext"/> for the current request, whose tenant settings
     /// configure how the caller is resolved.</param>
-    /// <param name="user">The authenticated caller.</param>
+    /// <param name="user">The caller, authenticated by a session or a token the server issued.</param>
     /// <param name="storeManager">The <see cref="IStoreManager"/> whose unit of work the lookup participates
     /// in.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
     /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing the resolved
-    /// principal identifier, or <c>null</c> when the caller cannot be resolved to a provisioned principal.</returns>
+    /// principal identifier, or <c>null</c> when the subject names no principal or names a disabled client.</returns>
     ValueTask<string?> ResolvePrincipalIdOrDefaultAsync(
         OpenIdContext openIdContext,
         ClaimsPrincipal user,
         IStoreManager storeManager,
-        CancellationToken cancellationToken
-    );
-
-    /// <summary>
-    /// Resolves the stable principal identifier for a caller, provisioning a principal (and its connection identity) on
-    /// first sight. Used by write paths (such as recording resource ownership) that must attribute an action to a
-    /// durable principal.
-    /// </summary>
-    /// <param name="openIdContext">The <see cref="OpenIdContext"/> for the current request, whose tenant settings
-    /// configure how the caller is resolved.</param>
-    /// <param name="user">The authenticated caller.</param>
-    /// <param name="storeManager">The <see cref="IStoreManager"/> whose unit of work the provisioning participates
-    /// in.</param>
-    /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
-    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing the resolved
-    /// principal identifier.</returns>
-    ValueTask<string> ResolvePrincipalIdAsync(
-        OpenIdContext openIdContext,
-        ClaimsPrincipal user,
-        IStoreManager storeManager,
-        CancellationToken cancellationToken
-    );
-
-    /// <summary>
-    /// Resolves the stable principal identifier for a caller, provisioning a principal (and its connection identity) on
-    /// first sight, managing its own store unit of work. This is the entry-point convenience used where an
-    /// authentication is first established (interactive login, the resource-owner password grant, bearer re-auth) to
-    /// obtain the single server-owned subject every downstream grant, session, and token references. Falls back to the
-    /// raw extracted subject when the caller has no resolvable upstream identity.
-    /// </summary>
-    /// <param name="openIdContext">The <see cref="OpenIdContext"/> for the current request, whose tenant settings
-    /// configure how the caller is resolved.</param>
-    /// <param name="user">The authenticated caller.</param>
-    /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
-    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing the resolved
-    /// principal identifier.</returns>
-    ValueTask<string> ResolvePrincipalIdAsync(
-        OpenIdContext openIdContext,
-        ClaimsPrincipal user,
         CancellationToken cancellationToken
     );
 

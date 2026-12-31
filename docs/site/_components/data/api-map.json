@@ -4520,7 +4520,7 @@
       "signatures": [
         "public interface IPrincipalResolver"
       ],
-      "summary": "Provides an abstraction that resolves an authenticated caller to a stable, server-owned principal identifier (the value authority references and that is emitted as the `sub` claim).",
+      "summary": "Provides an abstraction that resolves who a request acts for to a stable, server-owned principal identifier (the value authority references and that is emitted as the `sub` claim). It takes two inputs that never mix: a caller whose subject the server issued, which it only looks up, and an identity a connection has just authenticated, which it finds by the connection and the subject alone and provisions on first sight.",
       "page": "/packages/openid/",
       "package": "NCode.Identity.OpenId.Abstractions"
     },

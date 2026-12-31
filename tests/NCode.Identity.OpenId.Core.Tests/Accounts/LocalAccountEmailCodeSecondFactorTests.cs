@@ -49,7 +49,6 @@ public class LocalAccountEmailCodeSecondFactorTests : BaseTests
         MockLocalAccountStore = CreateStrictMock<ILocalAccountStore>();
         MockEmailCodes = CreateStrictMock<ILocalAccountEmailCodes>();
         MockContext = CreateStrictMock<OpenIdContext>();
-        MockContext.Setup(x => x.GetSubjectId(Principal)).Returns(PrincipalId);
         MockAuditEventRecorder = CreateStrictMock<IAuditEventRecorder>();
         MockConnectionResolver = CreateStrictMock<IConnectionResolver>();
         Connection = LocalAccountStoreSetup.CreateConnection(
@@ -76,8 +75,12 @@ public class LocalAccountEmailCodeSecondFactorTests : BaseTests
 
     private static InteractiveLocale Locale { get; } = LocalAccountMailComposerTests.CreateLocale();
 
+    private void SetupSubjectId() =>
+        MockContext.Setup(x => x.GetSubjectId(Principal)).Returns(PrincipalId).Verifiable();
+
     private void SetupAccount(PersistedLocalAccount account)
     {
+        SetupSubjectId();
         MockStoreManagerFactory
             .Setup(x => x.CreateAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync(MockStoreManager.Object)

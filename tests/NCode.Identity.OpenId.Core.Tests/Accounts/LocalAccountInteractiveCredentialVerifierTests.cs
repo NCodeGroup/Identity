@@ -38,7 +38,7 @@ public class LocalAccountInteractiveCredentialVerifierTests : BaseTests
     private Mock<IAuthenticationContextReferenceResolver> MockResolver { get; }
     private FakeTimeProvider TimeProvider { get; } = new(Now);
     private Mock<IPasswordAttemptLimiter> MockPasswordAttemptLimiter { get; }
-    private Mock<IAuditEventRecorder> MockAuditEventRecorder { get; } = new();
+    private Mock<IAuditEventRecorder> MockAuditEventRecorder { get; }
     private Mock<OpenIdContext> MockContext { get; }
     private Mock<IReadOnlySettingCollection> MockSettings { get; }
     private ResolvedConnection Connection { get; }
@@ -51,6 +51,7 @@ public class LocalAccountInteractiveCredentialVerifierTests : BaseTests
         MockLocalAccountStore = CreateStrictMock<ILocalAccountStore>();
         MockResolver = CreateStrictMock<IAuthenticationContextReferenceResolver>();
         MockPasswordAttemptLimiter = CreateStrictMock<IPasswordAttemptLimiter>();
+        MockAuditEventRecorder = CreateStrictMock<IAuditEventRecorder>();
         MockContext = CreateStrictMock<OpenIdContext>();
         MockSettings = CreateStrictMock<IReadOnlySettingCollection>();
         MockSettings
@@ -80,6 +81,20 @@ public class LocalAccountInteractiveCredentialVerifierTests : BaseTests
                 )
             )
             .ReturnsAsync(isReached)
+            .Verifiable();
+
+    private void SetupAudit(string code) =>
+        MockAuditEventRecorder
+            .Setup(x =>
+                x.RecordSubjectAuthenticationFailedAsync(
+                    MockContext.Object,
+                    code,
+                    It.IsAny<string?>(),
+                    It.IsAny<string?>(),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .Returns(ValueTask.CompletedTask)
             .Verifiable();
 
     private void SetupStoreManager()
@@ -164,6 +179,7 @@ public class LocalAccountInteractiveCredentialVerifierTests : BaseTests
     {
         using var password = Secret.Create(Password.AsSpan());
         SetupStoreManager();
+        SetupAudit("attempt_limit_reached");
         SetupLimit(isReached: true);
         LocalAccountStoreSetup.SetupVerification(
             MockLocalAccountStore,
@@ -199,6 +215,7 @@ public class LocalAccountInteractiveCredentialVerifierTests : BaseTests
     {
         using var password = Secret.Create(Password.AsSpan());
         SetupStoreManager();
+        SetupAudit("attempt_limit_reached");
         SetupLimit(isReached: true);
         LocalAccountStoreSetup.SetupVerificationIgnoringARefusal(
             MockLocalAccountStore,
@@ -257,6 +274,7 @@ public class LocalAccountInteractiveCredentialVerifierTests : BaseTests
     {
         using var password = Secret.Create(Password.AsSpan());
         SetupStoreManager();
+        SetupAudit("attempt_limit_reached");
         SetupLimit(isReached: true);
         LocalAccountStoreSetup.SetupVerification(
             MockLocalAccountStore,
@@ -293,6 +311,7 @@ public class LocalAccountInteractiveCredentialVerifierTests : BaseTests
         using var password = Secret.Create(Password.AsSpan());
         using var cancellationSource = new CancellationTokenSource();
         SetupStoreManager();
+        SetupAudit("invalid_credentials");
         SetupLimit(isReached: false);
         LocalAccountStoreSetup.SetupVerification(
             MockLocalAccountStore,
@@ -346,7 +365,6 @@ public class LocalAccountInteractiveCredentialVerifierTests : BaseTests
             )
             .Returns(ValueTask.CompletedTask)
             .Verifiable();
-        var audited = false;
         MockAuditEventRecorder
             .Setup(x =>
                 x.RecordSubjectAuthenticationFailedAsync(
@@ -357,8 +375,8 @@ public class LocalAccountInteractiveCredentialVerifierTests : BaseTests
                     It.IsAny<CancellationToken>()
                 )
             )
-            .Callback(() => audited = true)
-            .Returns(ValueTask.CompletedTask);
+            .Returns(ValueTask.CompletedTask)
+            .Verifiable(Times.Once());
 
         var principal = await Verifier.VerifyCredentialAsync(
             MockContext.Object,
@@ -369,7 +387,6 @@ public class LocalAccountInteractiveCredentialVerifierTests : BaseTests
         );
 
         Assert.Null(principal);
-        Assert.True(audited, "a wrong sign-in password leaves no audit record");
     }
 
     [Fact]
@@ -395,7 +412,6 @@ public class LocalAccountInteractiveCredentialVerifierTests : BaseTests
             )
             .Returns(ValueTask.CompletedTask)
             .Verifiable();
-        var audited = false;
         MockAuditEventRecorder
             .Setup(x =>
                 x.RecordSubjectAuthenticationFailedAsync(
@@ -406,8 +422,8 @@ public class LocalAccountInteractiveCredentialVerifierTests : BaseTests
                     It.IsAny<CancellationToken>()
                 )
             )
-            .Callback(() => audited = true)
-            .Returns(ValueTask.CompletedTask);
+            .Returns(ValueTask.CompletedTask)
+            .Verifiable(Times.Once());
 
         var principal = await Verifier.VerifyCredentialAsync(
             MockContext.Object,
@@ -418,7 +434,6 @@ public class LocalAccountInteractiveCredentialVerifierTests : BaseTests
         );
 
         Assert.Null(principal);
-        Assert.True(audited, "a sign-in password refused at the limit leaves no audit record");
     }
 
     [Fact]
@@ -484,6 +499,7 @@ public class LocalAccountInteractiveCredentialVerifierTests : BaseTests
             Email = "user@example.com",
         };
         SetupStoreManager();
+        SetupAudit("invalid_credentials");
         MockPasswordAttemptLimiter
             .Setup(x =>
                 x.IsLimitReachedAsync(

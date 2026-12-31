@@ -7,7 +7,7 @@ namespace NCode.Identity.OpenId.Authentication.Interactive;
 
 /// <summary>
 /// Contains the known error codes the email-code pages receive in their <c>error</c> query parameter. The vocabulary is
-/// open: a backend (<see cref="IInteractiveEmailVerifier"/>, <see cref="IInteractiveSignInCodeChallenge"/>) may report
+/// open: a backend (<see cref="IInteractiveEmailVerifier"/>, <see cref="IInteractiveSecondFactor"/>) may report
 /// a code of its own, and the page shows a general message for a code it does not know.
 /// </summary>
 // See ADR-1533.

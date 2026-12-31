@@ -106,7 +106,7 @@ public static class DefaultRegistration
         /// disabled or no longer exists, the <see cref="IInteractivePasswordChanger"/> that lets an end user change the
         /// password of their local account on the self-service surface, and the
         /// <see cref="IInteractivePasswordResetter"/>, <see cref="IInteractiveEmailVerifier"/> and
-        /// <see cref="IInteractiveSignInCodeChallenge"/> that let an end user reset a forgotten password, verify an
+        /// <see cref="IInteractiveSecondFactor"/> that let an end user reset a forgotten password, verify an
         /// email address and complete a sign-in with a code mailed to the account's address.
         /// </summary>
         /// <param name="localAccountStore">The local-account store builder — the compile-time proof that a
@@ -159,11 +159,10 @@ public static class DefaultRegistration
             >();
             serviceCollection.Replace(emailVerifierDescriptor);
 
-            var signInCodeChallengeDescriptor = ServiceDescriptor.Singleton<
-                IInteractiveSignInCodeChallenge,
-                LocalAccountInteractiveSignInCodeChallenge
+            serviceCollection.TryAddEnumerableSingleton<
+                IInteractiveSecondFactor,
+                LocalAccountEmailCodeSecondFactor
             >();
-            serviceCollection.Replace(signInCodeChallengeDescriptor);
 
             serviceCollection.TryAddSingleton<LocalAccountSignedInAccountFinder>();
 

@@ -316,12 +316,6 @@ public static class DefaultRegistration
                 DefaultInteractiveEmailVerifier
             >();
 
-            // A credential backend that holds email addresses replaces this default, which supports nothing.
-            serviceCollection.TryAddSingleton<
-                IInteractiveSignInCodeChallenge,
-                DefaultInteractiveSignInCodeChallenge
-            >();
-
             // Each second-factor kind registers its own IInteractiveSecondFactor; the catalog orders them.
             serviceCollection.TryAddSingleton<
                 IInteractiveSecondFactorCatalog,

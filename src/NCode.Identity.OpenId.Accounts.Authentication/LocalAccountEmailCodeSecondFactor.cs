@@ -8,27 +8,28 @@ using NCode.Identity.OpenId.Accounts.DataContracts;
 using NCode.Identity.OpenId.Accounts.Stores;
 using NCode.Identity.OpenId.Authentication.Auditing;
 using NCode.Identity.OpenId.Authentication.Interactive;
+using NCode.Identity.OpenId.Connections;
 using NCode.Identity.OpenId.Contexts;
 using NCode.Identity.Persistence.Stores;
 
 namespace NCode.Identity.OpenId.Accounts.Authentication;
 
 /// <summary>
-/// Provides the local-account implementation of the <see cref="IInteractiveSignInCodeChallenge"/> seam, backed by the
-/// configured <see cref="ILocalAccountStore"/>. It resolves the end user's single enabled local account from the
-/// pending sign-in's principal, mails a one-time code to the account's address, verified or not, and completes the
-/// second factor when the end user presents the code. A right code marks an unverified address verified, and a code
-/// that belongs to another account completes nothing. It audits each attempt to complete the second factor and each
-/// refused send.
+/// Provides the local-account implementation of the <see cref="IInteractiveSecondFactor"/> seam for the
+/// <see cref="SecondFactorKinds.EmailCode"/> kind, backed by the configured <see cref="ILocalAccountStore"/>. It
+/// resolves the end user's single enabled local account from the pending sign-in's principal, mails a one-time code to
+/// the account's address, verified or not, and completes the second factor when the end user presents the code. A
+/// right code marks an unverified address verified, and a code that belongs to another account completes nothing. It
+/// audits each attempt to complete the second factor and each refused send.
 /// </summary>
 // See ADR-1533.
-internal sealed class LocalAccountInteractiveSignInCodeChallenge(
+internal sealed class LocalAccountEmailCodeSecondFactor(
     IStoreManagerFactory storeManagerFactory,
     LocalAccountSignedInAccountFinder signedInAccountFinder,
     LocalAccountStoreCatalog localAccountStoreCatalog,
     ILocalAccountEmailCodes emailCodes,
     IAuditEventRecorder auditEventRecorder
-) : IInteractiveSignInCodeChallenge
+) : IInteractiveSecondFactor
 {
     private IStoreManagerFactory StoreManagerFactory { get; } = storeManagerFactory;
     private LocalAccountSignedInAccountFinder SignedInAccountFinder { get; } =
@@ -38,8 +39,43 @@ internal sealed class LocalAccountInteractiveSignInCodeChallenge(
     private IAuditEventRecorder AuditEventRecorder { get; } = auditEventRecorder;
 
     /// <inheritdoc />
-    public async ValueTask<InteractiveEmailCodeResult> SendSignInCodeAsync(
+    public string Kind => SecondFactorKinds.EmailCode;
+
+    /// <inheritdoc />
+    public int Order => 3;
+
+    /// <inheritdoc />
+    public bool RequiresScript => false;
+
+    /// <inheritdoc />
+    public bool IsStandalone => false;
+
+    /// <inheritdoc />
+    public bool RaisesAuthenticationContext => false;
+
+    /// <inheritdoc />
+    public async ValueTask<InteractiveSecondFactorState> GetStateAsync(
         OpenIdContext openIdContext,
+        ResolvedConnection connection,
+        ClaimsPrincipal principal,
+        CancellationToken cancellationToken
+    )
+    {
+        var found = await SignedInAccountFinder.FindAsync(
+            openIdContext,
+            principal,
+            cancellationToken
+        );
+
+        var canComplete =
+            found is { Account: { IsEnabled: true } account } && !string.IsNullOrEmpty(account.Email);
+        return InteractiveSecondFactorState.Create(holdsCredential: false, canComplete);
+    }
+
+    /// <inheritdoc />
+    public async ValueTask<InteractiveSecondFactorBeginResult> BeginAsync(
+        OpenIdContext openIdContext,
+        ResolvedConnection connection,
         ClaimsPrincipal principal,
         InteractiveLocale locale,
         CancellationToken cancellationToken
@@ -53,7 +89,9 @@ internal sealed class LocalAccountInteractiveSignInCodeChallenge(
 
         if (found is not { Account: { IsEnabled: true } account })
         {
-            return InteractiveEmailCodeResult.NotSupported;
+            return InteractiveSecondFactorBeginResult.Refused(
+                InteractiveSecondFactorErrors.Unavailable
+            );
         }
 
         if (string.IsNullOrEmpty(account.Email))
@@ -65,7 +103,7 @@ internal sealed class LocalAccountInteractiveSignInCodeChallenge(
                 InteractiveEmailCodeErrors.NoEmail,
                 cancellationToken
             );
-            return InteractiveEmailCodeResult.Refused(InteractiveEmailCodeErrors.NoEmail);
+            return InteractiveSecondFactorBeginResult.Refused(InteractiveEmailCodeErrors.NoEmail);
         }
 
         var flowId = await EmailCodes.SendAsync(
@@ -84,10 +122,12 @@ internal sealed class LocalAccountInteractiveSignInCodeChallenge(
                 InteractiveEmailCodeErrors.TooManyCodes,
                 cancellationToken
             );
-            return InteractiveEmailCodeResult.Refused(InteractiveEmailCodeErrors.TooManyCodes);
+            return InteractiveSecondFactorBeginResult.Refused(
+                InteractiveEmailCodeErrors.TooManyCodes
+            );
         }
 
-        return InteractiveEmailCodeResult.Sent(flowId);
+        return InteractiveSecondFactorBeginResult.Accepted(flowId, isDelivered: true);
     }
 
     /// <summary>
@@ -122,11 +162,12 @@ internal sealed class LocalAccountInteractiveSignInCodeChallenge(
     }
 
     /// <inheritdoc />
-    public async ValueTask<InteractiveEmailCodeResult> VerifySignInCodeAsync(
+    public async ValueTask<InteractiveSecondFactorCompleteResult> CompleteAsync(
         OpenIdContext openIdContext,
+        ResolvedConnection connection,
         ClaimsPrincipal principal,
         string flowId,
-        Secret<char> code,
+        Secret<char> response,
         CancellationToken cancellationToken
     )
     {
@@ -138,9 +179,11 @@ internal sealed class LocalAccountInteractiveSignInCodeChallenge(
             principal,
             cancellationToken
         );
-        if (found is not { Account: { IsEnabled: true } account, Connection: var connection })
+        if (found is not { Account: { IsEnabled: true } account, Connection: var accountConnection })
         {
-            return InteractiveEmailCodeResult.NotSupported;
+            return InteractiveSecondFactorCompleteResult.Refused(
+                InteractiveSecondFactorErrors.Unavailable
+            );
         }
 
         // The second factor is audited as the password grant's authentication is (ADR-1533).
@@ -150,7 +193,15 @@ internal sealed class LocalAccountInteractiveSignInCodeChallenge(
         // The code is spent after every check has passed, once it is bound to the account, and before its effect, with
         // one atomic take. See ADR-1533.
         var flow = new EmailCodeFlow(EmailCodePurposes.SignIn, flowId);
-        if (!await EmailCodes.TryRedeemAsync(openIdContext, flow, code, account, cancellationToken))
+        if (
+            !await EmailCodes.TryRedeemAsync(
+                openIdContext,
+                flow,
+                response,
+                account,
+                cancellationToken
+            )
+        )
         {
             await AuditEventRecorder.RecordSecondFactorFailedAsync(
                 openIdContext,
@@ -160,14 +211,16 @@ internal sealed class LocalAccountInteractiveSignInCodeChallenge(
                 InteractiveEmailCodeErrors.InvalidCode,
                 cancellationToken
             );
-            return InteractiveEmailCodeResult.Refused(InteractiveEmailCodeErrors.InvalidCode);
+            return InteractiveSecondFactorCompleteResult.Refused(
+                InteractiveEmailCodeErrors.InvalidCode
+            );
         }
 
         if (!account.EmailVerified)
         {
             var accountStore = LocalAccountStoreCatalog.GetStore(
                 storeManager,
-                connection.Connection
+                accountConnection.Connection
             );
             account.EmailVerified = true;
             await accountStore.UpdateAsync(account, cancellationToken);
@@ -181,6 +234,9 @@ internal sealed class LocalAccountInteractiveSignInCodeChallenge(
             AuditCredentialFactors.EmailCode
         );
 
-        return InteractiveEmailCodeResult.Verified;
+        return InteractiveSecondFactorCompleteResult.Accepted([
+            OpenIdProtocol.AuthenticationMethods.OneTimePassword,
+            OpenIdProtocol.AuthenticationMethods.MultiFactorAuthentication,
+        ]);
     }
 }

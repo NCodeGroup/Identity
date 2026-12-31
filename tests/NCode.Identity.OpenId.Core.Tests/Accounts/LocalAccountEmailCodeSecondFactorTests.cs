@@ -20,7 +20,7 @@ using Xunit;
 
 namespace NCode.Identity.OpenId.Core.Tests.Accounts;
 
-public class LocalAccountInteractiveSignInCodeChallengeTests : BaseTests
+public class LocalAccountEmailCodeSecondFactorTests : BaseTests
 {
     private const string TenantId = "tenant-1";
     private const string PrincipalId = "principal-1";
@@ -38,9 +38,10 @@ public class LocalAccountInteractiveSignInCodeChallengeTests : BaseTests
     private Mock<OpenIdContext> MockContext { get; }
     private Mock<IAuditEventRecorder> MockAuditEventRecorder { get; }
     private Mock<IConnectionResolver> MockConnectionResolver { get; }
-    private LocalAccountInteractiveSignInCodeChallenge Challenge { get; }
+    private ResolvedConnection Connection { get; }
+    private LocalAccountEmailCodeSecondFactor Factor { get; }
 
-    public LocalAccountInteractiveSignInCodeChallengeTests()
+    public LocalAccountEmailCodeSecondFactorTests()
     {
         MockStoreManagerFactory = CreateStrictMock<IStoreManagerFactory>();
         MockStoreManager = CreateStrictMock<IStoreManager>();
@@ -48,11 +49,15 @@ public class LocalAccountInteractiveSignInCodeChallengeTests : BaseTests
         MockLocalAccountStore = CreateStrictMock<ILocalAccountStore>();
         MockEmailCodes = CreateStrictMock<ILocalAccountEmailCodes>();
         MockContext = CreateStrictMock<OpenIdContext>();
-        MockContext.Setup(x => x.GetSubjectId(Principal)).Returns(PrincipalId).Verifiable();
+        MockContext.Setup(x => x.GetSubjectId(Principal)).Returns(PrincipalId);
         MockAuditEventRecorder = CreateStrictMock<IAuditEventRecorder>();
         MockConnectionResolver = CreateStrictMock<IConnectionResolver>();
+        Connection = LocalAccountStoreSetup.CreateConnection(
+            TenantId,
+            CreateStrictMock<IReadOnlySettingCollection>().Object
+        );
         var catalog = LocalAccountStoreSetup.CreateCatalog(MockLocalAccountStore);
-        Challenge = new LocalAccountInteractiveSignInCodeChallenge(
+        Factor = new LocalAccountEmailCodeSecondFactor(
             MockStoreManagerFactory.Object,
             new LocalAccountSignedInAccountFinder(
                 MockStoreManagerFactory.Object,
@@ -94,12 +99,7 @@ public class LocalAccountInteractiveSignInCodeChallengeTests : BaseTests
                     It.IsAny<CancellationToken>()
                 )
             )
-            .ReturnsAsync(
-                LocalAccountStoreSetup.CreateConnection(
-                    TenantId,
-                    CreateStrictMock<IReadOnlySettingCollection>().Object
-                )
-            )
+            .ReturnsAsync(Connection)
             .Verifiable();
         MockLocalAccountStore
             .Setup(x => x.GetByIdOrDefaultAsync(LocalAccountId, It.IsAny<CancellationToken>()))
@@ -218,16 +218,67 @@ public class LocalAccountInteractiveSignInCodeChallengeTests : BaseTests
 
     #endregion
 
-    #region SendSignInCodeAsync Tests
+    #region Properties Tests
 
     [Fact]
-    public async Task SendSignInCodeAsync_WithoutAnAddress_RefusesNoEmail()
+    public void Properties_DescribeTheEmailCodeKind()
+    {
+        Assert.Equal(SecondFactorKinds.EmailCode, Factor.Kind);
+        Assert.Equal(3, Factor.Order);
+        Assert.False(Factor.RequiresScript);
+        Assert.False(Factor.IsStandalone);
+        Assert.False(Factor.RaisesAuthenticationContext);
+    }
+
+    #endregion
+
+    #region GetStateAsync Tests
+
+    [Fact]
+    public async Task GetStateAsync_ForAnAccountWithAnAddress_CanComplete()
+    {
+        SetupAccount(Account());
+
+        var state = await Factor.GetStateAsync(
+            MockContext.Object,
+            Connection,
+            Principal,
+            CancellationToken.None
+        );
+
+        Assert.False(state.HoldsCredential);
+        Assert.True(state.CanComplete);
+    }
+
+    [Fact]
+    public async Task GetStateAsync_ForAnAccountWithoutAnAddress_CannotComplete()
+    {
+        SetupAccount(Account(email: null));
+
+        var state = await Factor.GetStateAsync(
+            MockContext.Object,
+            Connection,
+            Principal,
+            CancellationToken.None
+        );
+
+        Assert.False(state.HoldsCredential);
+        Assert.False(state.CanComplete);
+    }
+
+    #endregion
+
+    #region BeginAsync Tests
+
+    [Fact]
+    public async Task BeginAsync_WithoutAnAddress_RefusesNoEmail()
     {
         SetupAccount(Account(email: null));
         SetupRecordedFailure(InteractiveEmailCodeErrors.NoEmail);
 
-        var result = await Challenge.SendSignInCodeAsync(
+        var result = await Factor.BeginAsync(
             MockContext.Object,
+            Connection,
             Principal,
             Locale,
             CancellationToken.None
@@ -238,13 +289,14 @@ public class LocalAccountInteractiveSignInCodeChallengeTests : BaseTests
     }
 
     [Fact]
-    public async Task SendSignInCodeAsync_WithoutAnAddress_RecordsTheFailure()
+    public async Task BeginAsync_WithoutAnAddress_RecordsTheFailure()
     {
         SetupAccount(Account(email: null));
         SetupRecordedFailure(InteractiveEmailCodeErrors.NoEmail);
 
-        await Challenge.SendSignInCodeAsync(
+        await Factor.BeginAsync(
             MockContext.Object,
+            Connection,
             Principal,
             Locale,
             CancellationToken.None
@@ -266,7 +318,7 @@ public class LocalAccountInteractiveSignInCodeChallengeTests : BaseTests
     }
 
     [Fact]
-    public async Task SendSignInCodeAsync_PastTheHourlyLimit_RecordsTooManyCodes()
+    public async Task BeginAsync_PastTheHourlyLimit_RecordsTooManyCodes()
     {
         var account = Account();
         SetupAccount(account);
@@ -284,8 +336,9 @@ public class LocalAccountInteractiveSignInCodeChallengeTests : BaseTests
             .Verifiable();
         SetupRecordedFailure(InteractiveEmailCodeErrors.TooManyCodes);
 
-        var result = await Challenge.SendSignInCodeAsync(
+        var result = await Factor.BeginAsync(
             MockContext.Object,
+            Connection,
             Principal,
             Locale,
             CancellationToken.None
@@ -309,7 +362,7 @@ public class LocalAccountInteractiveSignInCodeChallengeTests : BaseTests
     }
 
     [Fact]
-    public async Task SendSignInCodeAsync_ForAnUnverifiedAddress_SendsACode()
+    public async Task BeginAsync_ForAnUnverifiedAddress_SendsACode()
     {
         var account = Account();
         SetupAccount(account);
@@ -326,8 +379,9 @@ public class LocalAccountInteractiveSignInCodeChallengeTests : BaseTests
             .ReturnsAsync(FlowId)
             .Verifiable();
 
-        var result = await Challenge.SendSignInCodeAsync(
+        var result = await Factor.BeginAsync(
             MockContext.Object,
+            Connection,
             Principal,
             Locale,
             CancellationToken.None
@@ -335,22 +389,24 @@ public class LocalAccountInteractiveSignInCodeChallengeTests : BaseTests
 
         Assert.True(result.IsAccepted);
         Assert.Equal(FlowId, result.FlowId);
+        Assert.True(result.IsDelivered);
     }
 
     #endregion
 
-    #region VerifySignInCodeAsync Tests
+    #region CompleteAsync Tests
 
     [Fact]
-    public async Task VerifySignInCodeAsync_WithAWrongCode_RefusesInvalidCode()
+    public async Task CompleteAsync_WithAWrongCode_RefusesInvalidCode()
     {
         SetupAccount(Account());
         SetupVerify(null);
         SetupRecordedFailure(InteractiveEmailCodeErrors.InvalidCode);
 
         using var code = Secret.Create(Code.AsSpan());
-        var result = await Challenge.VerifySignInCodeAsync(
+        var result = await Factor.CompleteAsync(
             MockContext.Object,
+            Connection,
             Principal,
             FlowId,
             code,
@@ -362,15 +418,16 @@ public class LocalAccountInteractiveSignInCodeChallengeTests : BaseTests
     }
 
     [Fact]
-    public async Task VerifySignInCodeAsync_WithAWrongCode_RecordsInvalidCode()
+    public async Task CompleteAsync_WithAWrongCode_RecordsInvalidCode()
     {
         SetupAccount(Account());
         SetupVerify(null);
         SetupRecordedFailure(InteractiveEmailCodeErrors.InvalidCode);
 
         using var code = Secret.Create(Code.AsSpan());
-        await Challenge.VerifySignInCodeAsync(
+        await Factor.CompleteAsync(
             MockContext.Object,
+            Connection,
             Principal,
             FlowId,
             code,
@@ -393,7 +450,7 @@ public class LocalAccountInteractiveSignInCodeChallengeTests : BaseTests
     }
 
     [Fact]
-    public async Task VerifySignInCodeAsync_WhenAnotherRequestTookTheCode_RefusesAndCreatesNoSession()
+    public async Task CompleteAsync_WhenAnotherRequestTookTheCode_RefusesAndCreatesNoSession()
     {
         var account = Account();
         SetupAccount(account);
@@ -402,8 +459,9 @@ public class LocalAccountInteractiveSignInCodeChallengeTests : BaseTests
         SetupRecordedFailure(InteractiveEmailCodeErrors.InvalidCode);
 
         using var code = Secret.Create(Code.AsSpan());
-        var result = await Challenge.VerifySignInCodeAsync(
+        var result = await Factor.CompleteAsync(
             MockContext.Object,
+            Connection,
             Principal,
             FlowId,
             code,
@@ -424,7 +482,7 @@ public class LocalAccountInteractiveSignInCodeChallengeTests : BaseTests
     }
 
     [Fact]
-    public async Task VerifySignInCodeAsync_WhenTheAddressChangedSinceTheCodeWasSent_RefusesAndCreatesNoSession()
+    public async Task CompleteAsync_WhenTheAddressChangedSinceTheCodeWasSent_RefusesAndCreatesNoSession()
     {
         var account = Account();
         SetupAccount(account);
@@ -432,8 +490,9 @@ public class LocalAccountInteractiveSignInCodeChallengeTests : BaseTests
         SetupRecordedFailure(InteractiveEmailCodeErrors.InvalidCode);
 
         using var code = Secret.Create(Code.AsSpan());
-        var result = await Challenge.VerifySignInCodeAsync(
+        var result = await Factor.CompleteAsync(
             MockContext.Object,
+            Connection,
             Principal,
             FlowId,
             code,
@@ -463,30 +522,39 @@ public class LocalAccountInteractiveSignInCodeChallengeTests : BaseTests
     }
 
     [Fact]
-    public async Task VerifySignInCodeAsync_WithTheCode_MarksTheAddressVerified()
+    public async Task CompleteAsync_WithTheCode_AcceptsTheOneTimePasswordMethods()
     {
         SetupSuccessfulVerification();
 
         using var code = Secret.Create(Code.AsSpan());
-        var result = await Challenge.VerifySignInCodeAsync(
+        var result = await Factor.CompleteAsync(
             MockContext.Object,
+            Connection,
             Principal,
             FlowId,
             code,
             CancellationToken.None
         );
 
-        Assert.Equal(InteractiveEmailCodeResult.Verified, result);
+        Assert.True(result.IsAccepted);
+        Assert.Equal(
+            [
+                OpenIdProtocol.AuthenticationMethods.OneTimePassword,
+                OpenIdProtocol.AuthenticationMethods.MultiFactorAuthentication,
+            ],
+            result.AuthenticationMethods
+        );
     }
 
     [Fact]
-    public async Task VerifySignInCodeAsync_WithTheCode_RecordsTheSecondFactor()
+    public async Task CompleteAsync_WithTheCode_RecordsTheSecondFactor()
     {
         SetupSuccessfulVerification();
 
         using var code = Secret.Create(Code.AsSpan());
-        await Challenge.VerifySignInCodeAsync(
+        await Factor.CompleteAsync(
             MockContext.Object,
+            Connection,
             Principal,
             FlowId,
             code,

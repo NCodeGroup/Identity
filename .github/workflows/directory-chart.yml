@@ -391,6 +391,7 @@ jobs:
               exit 1
             fi
           done
+          # A release without parts.sentinel, such as the one in "$ca", passes no Sentinel entry.
           if grep -q -E 'CoordinationConnection__(Host|Port|Sentinel__Username)$' <<< "$sentinel" \
             || grep -q 'CoordinationConnection__Sentinel' <<< "$ca"; then
             echo "::error::A release must pass a server's address or its Sentinels, never both, and each part from its key."

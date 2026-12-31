@@ -64,6 +64,9 @@ whose replicas would not share their coordination state.**
    is not a host with an optional port. StackExchange.Redis then asks the Sentinels for the primary and follows a
    failover, and the host verifies each Sentinel's certificate as it does the server's. The Sentinels receive only
    credentials of their own: without them the host sends none, where StackExchange.Redis alone would send the server's.
+   StackExchange.Redis connects a connection that may fail to connect to the Sentinels' own addresses, with the server's
+   credentials, when they name no primary, so a connection to Sentinels aborts instead. The provider probes its server
+   when the host starts, so the host does not start while the Sentinels name no primary.
 3. **The provider is one the image registers.** The schema accepts only `in-process`, `resp` and `postgresql`, the
    providers `AddIdentityCoordination` registers, because the charts deploy the published images, which register no
    other.
@@ -97,6 +100,8 @@ whose replicas would not share their coordination state.**
   Secret, and their addresses are Service names that a deployer knows, not secrets.
 - **The server's credentials for Sentinels without their own.** Rejected: the server's password would reach processes
   that never need it, and a release whose Sentinels take that password names its key for them.
+- **A connection to Sentinels that retries in the background, as one to a server does.** Rejected: StackExchange.Redis
+  then sends the server's credentials to the Sentinels' addresses whenever they name no primary at connect.
 - **A networked provider as the default.** Rejected: a single-replica release on `in-process` is a legitimate
   deployment, and it needs no server.
 - **Any provider name, passed through.** Rejected: a name the image registers no provider for fails the host's start,

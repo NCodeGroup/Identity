@@ -230,6 +230,11 @@ calls of any C# file, and a call it names in test code needs no fix.
   `StopAsync` and assert `ExecuteTask.IsCompletedSuccessfully`, so a loop that ends after one tick or on a failed tick
   fails the test (`ExecuteAsync_WhenAPruneFails_PrunesAgainAtTheNextTick` in `AuditRecordPruneServiceTests`,
   `GrantPruneServiceTests` and `TenantUsagePruneServiceTests`).
+- 👁 **A test of a time-windowed limit reads a `FakeTimeProvider`, never the real clock.** A real clock can cross a
+  window's edge between two requests of the test, which resets the window's count and fails the test under load, as
+  fixed-window tests failed the pre-push gate ([#1301](https://github.com/NCodeGroup/Identity/issues/1301),
+  [#1308](https://github.com/NCodeGroup/Identity/issues/1308)). Start the clock inside a window, and move it across the
+  window's edge only where the test means to.
 - 👁 **Capture an event handler a strict mock receives and invoke it directly** — template
   [Setup Techniques](csharp-tests.instructions.md#setup-techniques).
 - 👁 **A change-token producer in a test returns a fresh token after each change** — template
@@ -304,6 +309,11 @@ calls of any C# file, and a call it names in test code needs no fix.
 - 👁 **Assert a background job's effect by polling with a deadline** — template
   [Time and Concurrency](csharp-tests.instructions.md#time-and-concurrency)
   (`TenantKeyProvisioningTests.WaitForSecretIdsAsync`).
+- 👁 **A test waits for a background loop's first pass before it stops the loop or changes what the loop reads.** A
+  watch, a drainer or any other loop a service starts runs beside the test, so the test awaits a signal that the loop
+  handled its first pass, such as a `TaskCompletionSource` that a collaborator the pass calls completes, never a fixed
+  delay: under load the loop can start later than any delay (`ExecuteAsync_WhenTheWakeWatchFails_LogsItAndKeepsPolling`
+  in `OutboxJobDrainerTests`).
 - 👁 **Prove a worker's concurrency with a job that waits for a release** — template
   [Time and Concurrency](csharp-tests.instructions.md#time-and-concurrency) (`InProcessJobDispatchTests`); the worker
   invokes handlers through reflection, so a dispatched test job fails with `ValueTask.FromException`.

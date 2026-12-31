@@ -46,6 +46,11 @@ This cover page incorporates the Common Paper
 
 ## Annex 2: Subprocessors
 
+The platform runs one region, the United States, whose cells run in Akamai's Washington, DC data center. Each
+subprocessor of a region is listed under it, with the place where it processes the region's data.
+
+### United States
+
 | Subprocessor | Purpose | Location |
 | --- | --- | --- |
 | Akamai Technologies | Compute and load balancing | Washington, DC |
@@ -55,3 +60,20 @@ This cover page incorporates the Common Paper
 | Grafana Labs | Telemetry | United States |
 
 The Provider gives 30 days' notice of a new subprocessor, and the Customer may object.
+
+## Annex 3: Data residency
+
+- **A tenant's data stays in its region.** A tenant lives in one cell, and a cell runs in one region, so the tenant's
+  data, keys and sessions stay in that region. Its hostname, `{tenant}.auth.{region}.ncodeid.net`, names the region, and
+  a tenant never crosses regions: a tenant created in another region is a new tenant with a new issuer.
+- **A cell's operational data stays in its region.** Its audit records, logs, metrics and traces are written in the
+  region, its telemetry to a Grafana Cloud stack of the region, and its backups to AWS `us-west-2`. A backup ages out
+  within 14 days, so a deleted tenant stays recoverable from backups for at most 14 days.
+- **Support reaches a tenant's data only through its cell.** The cell console at `{cell}.manage.ncodeid.net` and the
+  cell's management API at `{cell}-manage.auth.{region}.ncodeid.net/api` run in the cell's region, and support staff
+  reach a tenant's data through them alone. Interactive access to a cell is break-glass only and is audited, and that
+  audit record stays in the region.
+- **The platform console holds no customer data.** The platform console at `manage.ncodeid.net` manages the
+  control-plane cell, which holds the platform's administrators, teams and cell registry and never a customer's tenant.
+- **Name resolution is global and carries no tenant data.** Cloudflare answers DNS queries for the platform's hostnames
+  from its global network, and no request reaches a tenant through it, since the identity hosts are not proxied.

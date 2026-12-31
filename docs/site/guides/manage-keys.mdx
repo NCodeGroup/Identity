@@ -82,9 +82,10 @@ service already holds.
   - *What happens:* the identity can destroy keys that are not the cell's own.
   - *Write instead:* scope the identity to the cell's keys: a vault or key ring of its own on Azure and Google, and the
     deployment tag condition on AWS, as the permissions section of [Remote keys](/concepts/remote-keys/) gives.
-- **Expecting a COSE message to decrypt with a remote key.**
-  - *You write* a COSE or CWT message encrypted to a key a service holds.
-  - *What happens:* COSE decryption is synchronous and never uses a remote key, so the message does not decrypt.
-  - *Write instead:* use a JWE for a tenant whose keys a service holds, or keep that tenant's keys local.
+- **Decrypting a COSE message to a remote key synchronously.**
+  - *You write* `ICoseSerializer.Decrypt` for a COSE or CWT message encrypted to a key a service holds.
+  - *What happens:* the synchronous member unwraps with local keys only, so the message does not decrypt.
+  - *Write instead:* call `ICoseSerializer.DecryptAsync`, or `ICwtValidator.ValidateAsync` for a CWT, which unwraps the
+    content key through the service.
 
 </Pitfalls>

@@ -16,7 +16,9 @@ applyTo: "**/*.md,docs/site/**/*.mdx"
   outside them, only a line that holds such a link alone runs past 120 columns. The `doc comment fill` stage of
   [`build/dod.ps1`](../../build/dod.ps1) runs [`build/doc-comment-fill.ps1`](../../build/doc-comment-fill.ps1) over the
   whole tree, which fails a paragraph when a line runs past 120 columns or leaves room for the next line's first word;
-  `-Fix` reflows the paragraphs it reports. See
+  `-Fix` reflows the paragraphs it reports. The script exits 1 when it lists a paragraph and throws on a `-Path` that
+  names no file, so a Done-when reads its exit code or counts the lines it prints, as
+  [`powershell.instructions.md`](powershell.instructions.md) says. See
   [ADR-1515](../../docs/decisions/1515-comments-and-markdown-prose-fill-their-lines-to-120-columns-and-the-definition-of-done-checks-every-paragraph.md).
 - 👁 **A change refills each paragraph it edits, and only those.** A name or a sentence that lengthens or shortens a
   line refills its whole paragraph, so no line keeps room for the next line's first word; a paragraph the change does

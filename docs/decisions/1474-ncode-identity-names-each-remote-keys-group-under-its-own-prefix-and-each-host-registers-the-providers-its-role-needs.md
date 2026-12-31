@@ -13,7 +13,7 @@ to the host
 These forces shape them:
 
 - **The caller names a key's group.** A provider creates each key under the `RemoteKeyCreationRequest.GroupName` its
-  caller computes, the stable key whose versions are one owner's successive keys for one algorithm and key specification
+  caller computes, the stable name that one owner's successive keys for one algorithm and key specification share
   ([NCodeGroup/Secrets ADR-1574](https://github.com/NCodeGroup/Secrets/blob/v0.1.0/docs/decisions/1574-a-remote-key-provider-names-the-keys-it-creates-under-a-prefix-the-host-configures.md)).
   Two deployments, or two owners, that share a service must never share a group.
 - **A hash does not belong in an abstractions type.** `NCode.Secrets.Abstractions` holds contracts and data.
@@ -54,7 +54,9 @@ its hosts decide which providers they register.**
 ## Consequences
 
 - Every key NCode.Identity creates in a key management service is named under `ncid-`, and one owner's successive keys
-  for one algorithm and key specification are versions of one key there.
+  for one algorithm and key specification share one group there: they are versions of one key on Google Cloud KMS, a key
+  each on AWS KMS, and on Azure Key Vault versions of one key and of the fresh keys, named after it, that follow once it
+  holds its most versions or is deleted.
 - Two deployments, or two owners, never share a group, because the name hashes both.
 - A host reaches only the services its configuration names, and a console whose key ring names a provider needs that
   provider's section, which the host chart renders from the console's remote keys.

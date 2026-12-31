@@ -80,7 +80,7 @@ tracks the alignment. A family record relates to no other family record: a chang
 Cite a template record as `project-template ADR-NNNN`. Cite another repository's record as `<owner>/<repo> ADR-NNNN`,
 linked to it on the same line. The family numbers its records from 1000 and the template below 1000
 ([project-template ADR-0012](docs/decisions/project-template/0012-the-templates-records-are-numbered-below-1000-a-projects-from-1000.md)),
-so a bare ADR number names one record. Twelve family records override template records:
+so a bare ADR number names one record. Thirteen family records override template records:
 
 - [ADR-1261](docs/decisions/1261-the-main-branch-takes-only-reviewed-pull-requests-squash-merged-by-the-merge-queue-past-required-checks.md):
   supersedes project-template ADR-0013 and the merge method of project-template ADR-0904's queue, because `main` takes
@@ -93,6 +93,9 @@ so a bare ADR number names one record. Twelve family records override template r
 - [ADR-1314](docs/decisions/1314-protocol-endpoints-keep-the-http-methods-their-specifications-require.md) supersedes
   project-template ADR-0129's decision 2 for the authorization, continue and end-session endpoints, whose GET the OAuth
   2.0 and OpenID Connect specifications require.
+- [ADR-1562](docs/decisions/1562-a-redirect-connection-signs-a-user-in-through-a-single-use-transaction-bound-to-the-browser.md)
+  supersedes project-template ADR-0129's decision 2 for a connection's callback and for the login page that begins a
+  redirect sign-in, which a browser reaches by redirect with `GET`.
 - [ADR-1424](docs/decisions/1424-a-management-route-authorizes-at-the-node-it-names-before-it-reads-through-replaceable-validators.md):
   supersedes project-template ADR-0129's decision 6 for the management API, which answers a caller without authority
   `403` for any identifier, because it authorizes at a node before it reads, so the answer discloses nothing.
@@ -301,15 +304,16 @@ Run [`./build/dod.ps1`](build/dod.ps1) — the single Definition of Done (tool-r
 pack, test + coverage) that CI and developers both run. It fails fast on the first broken gate and prints
 `Definition of Done: PASSED` as its final line on success — that line (not any generated file) is the pass signal. A
 script or Done-when command that captures its output should test the exit code (`0` on success) instead: in a merged
-stream (`2>&1`) build output can arrive after that line. For local development — including any protocol or validation
-step that runs the Definition of Done — use `./build/dod.ps1 -Fast`: it parallelizes project builds and skips the
-non-correctness stages (coverage + packing) while keeping compile warnings-as-errors and analyzers; test assemblies run
-in parallel in every mode. In the inner loop, narrow the tests with `-Filter <expr>` (a `dotnet test --filter`
-expression, for example `./build/dod.ps1 -Fast -Filter 'FullyQualifiedName~TokenEndpoint'`).
-`./build/dod.ps1 -Fast -Affected` is the **local pre-push gate** (the push protocol's final check): it runs only the
-test projects the change reaches since its merge base with `origin/main`, while still building the whole solution. The
-plain `./build/dod.ps1` is the full gate, which runs in the merge queue, on `main` and on the release lines; a pull
-request into `main` runs it with `-Affected`
+stream (`2>&1`) build output can arrive after that line. A run under load can fail once on a flaky integration test: run
+that test project again alone, such as with `-Filter`, before treating the failure as real. For local development —
+including any protocol or validation step that runs the Definition of Done — use `./build/dod.ps1 -Fast`: it
+parallelizes project builds and skips the non-correctness stages (coverage + packing) while keeping compile
+warnings-as-errors and analyzers; test assemblies run in parallel in every mode. In the inner loop, narrow the tests
+with `-Filter <expr>` (a `dotnet test --filter` expression, for example
+`./build/dod.ps1 -Fast -Filter 'FullyQualifiedName~TokenEndpoint'`). `./build/dod.ps1 -Fast -Affected` is the **local
+pre-push gate** (the push protocol's final check): it runs only the test projects the change reaches since its merge
+base with `origin/main`, while still building the whole solution. The plain `./build/dod.ps1` is the full gate, which
+runs in the merge queue, on `main` and on the release lines; a pull request into `main` runs it with `-Affected`
 ([ADR-1263](docs/decisions/1263-branches-and-pull-requests-run-an-affected-gate-and-the-merge-queue-runs-the-full-gate.md)).
 It is also available locally for a thorough clean Release check. The end-to-end suites are not part of it:
 `./build/e2e.ps1` runs them and needs a running Docker engine for a suite that starts containers. Package versions are

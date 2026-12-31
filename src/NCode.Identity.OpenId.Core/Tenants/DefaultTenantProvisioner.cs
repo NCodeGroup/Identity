@@ -305,20 +305,55 @@ internal sealed class DefaultTenantProvisioner(
 
             // Every seed handler runs and enlists in the shared unit of work; the seeded data commits together below.
             var seedCommand = new SeedTenantCommand(context);
-            await Mediator.SendAsync(seedCommand, cancellationToken);
-
+            var seeded = false;
             try
             {
+                await Mediator.SendAsync(seedCommand, cancellationToken);
+                seeded = true;
                 await storeManager.SaveChangesAsync(cancellationToken);
             }
             catch (Exception exception)
-                when (exception is not OperationCanceledException && attempt < MaxSeedAttempts)
             {
+                // A contributor's failure leaves the seed uncommitted, and so does a commit that loses to another unit
+                // of work's write, which the store reports before anything commits (ADR-1012). No stored record then
+                // names what a contributor did outside the unit of work, such as a remote key it generated: each step
+                // queued for after a failure undoes it, on its own bounded token, and a step that fails is logged so
+                // the remaining steps run (ADR-1471). Any other commit failure, a cancellation included, may follow a
+                // commit that took effect, so no step runs, and the sweep destroys each key that no stored secret names
+                // (ADR-1478).
+                if (!seeded || exception is StoreConcurrencyException)
+                {
+                    foreach (var step in context.FailureSteps)
+                    {
+                        try
+                        {
+                            await PostCommitWork.RunAsync(
+                                TimeProvider,
+                                static (step, token) => step(token),
+                                step
+                            );
+                        }
+                        catch (Exception stepException)
+                        {
+                            Logger.TenantSeedFailureStepFailed(tenantId, stepException);
+                        }
+                    }
+                }
+
                 // Another seed of the same tenant — a second replica, or a second request that missed the tenant cache
                 // — may have committed between this seed's reads and its write. Seed contributors are idempotent, so
                 // seeding again in a fresh unit of work observes what that seed wrote and adds only what is still
-                // missing, and the steps queued for after this attempt's commit never run. A failure that persists is
-                // genuine and surfaces from the last attempt.
+                // missing, and the steps queued for after this attempt's commit never run. A contributor's failure, a
+                // cancellation and a commit failure that persists are genuine and surface.
+                if (
+                    !seeded
+                    || exception is OperationCanceledException
+                    || attempt >= MaxSeedAttempts
+                )
+                {
+                    throw;
+                }
+
                 continue;
             }
 

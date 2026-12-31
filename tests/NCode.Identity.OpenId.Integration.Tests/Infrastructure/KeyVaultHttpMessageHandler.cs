@@ -27,14 +27,15 @@ public sealed class KeyVaultHttpMessageHandler(DateTimeOffset createdWhen) : Htt
 
     private Lock SyncLock { get; } = new();
 
-    private Dictionary<string, List<KeyVersion>> Keys { get; } = new(StringComparer.Ordinal);
+    private OrderedDictionary<string, List<KeyVersion>> Keys { get; } = new(StringComparer.Ordinal);
 
-    private Dictionary<string, List<KeyVersion>> DeletedKeys { get; } = new(StringComparer.Ordinal);
+    private OrderedDictionary<string, List<KeyVersion>> DeletedKeys { get; } =
+        new(StringComparer.Ordinal);
 
     private DateTimeOffset CreatedWhen { get; } = createdWhen;
 
     /// <summary>
-    /// Gets the name of every key that the vault holds, without the deleted ones.
+    /// Gets the name of every key that the vault holds, without the deleted ones, in the order they were created.
     /// </summary>
     public IReadOnlyList<string> KeyNames
     {

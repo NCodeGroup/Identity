@@ -22,7 +22,10 @@ public interface IInteractiveCredentialVerifier
 {
     /// <summary>
     /// Verifies the submitted username/password within the resolved OpenID request environment and, on success, builds
-    /// the <see cref="ClaimsPrincipal"/> carrying the subject and issuer claims the authorize flow reads.
+    /// the <see cref="ClaimsPrincipal"/> carrying the subject and issuer claims the authorize flow reads. The subject
+    /// is the backend's own identifier of the end user, which names the end user within <paramref name="connection"/>
+    /// alone: the interactive surface resolves the pair to a principal, provisioning it on first sight, and never reads
+    /// the subject as the identifier of a principal.
     /// </summary>
     /// <param name="openIdContext">The resolved <see cref="OpenIdContext"/> whose tenant scopes the credential lookup
     /// and supplies the subject/issuer claim configuration.</param>

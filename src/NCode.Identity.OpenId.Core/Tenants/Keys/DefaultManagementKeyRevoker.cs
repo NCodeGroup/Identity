@@ -214,18 +214,23 @@ internal sealed class DefaultManagementKeyRevoker(
             RevokedWhen = now,
             Source = PersistedRevokedManagementKey.ControlPlaneSource,
         };
+        var staged = false;
         try
         {
             await replicatedDocumentStore.AddRevokedKeyAsync(revokedKey, cancellationToken);
+            staged = true;
             await storeManager.SaveChangesAsync(cancellationToken);
         }
-        catch
+        catch (Exception exception)
         {
-            // The replacement's key exists in its key management service before the save, and a change that does not
-            // commit leaves no secret that names it, so it is destroyed here (ADR-1471, ADR-1556). Every exception is
-            // rethrown, a lost race included, so the route group's StoreConcurrencyEndpointFilter answers it with its
-            // 412.
-            if (result.GeneratedSecrets.Count > 0)
+            // The replacement's key exists in its key management service before the save. A change that fails before
+            // the save, or whose save loses to another change of the tenant's keys, which the store reports before
+            // anything commits (ADR-1012), leaves no secret that names it, so it is destroyed here (ADR-1471,
+            // ADR-1556). Any other save failure, a cancellation included, may follow a commit that took effect, so the
+            // sweep destroys the key if no stored secret names it (ADR-1478). Every exception is rethrown, a lost race
+            // included, so the route group's StoreConcurrencyEndpointFilter answers it with its 412.
+            var uncommitted = !staged || exception is StoreConcurrencyException;
+            if (uncommitted && result.GeneratedSecrets.Count > 0)
                 await RemoteSecretDestroyer.DestroyAsync(result.GeneratedSecrets);
 
             throw;

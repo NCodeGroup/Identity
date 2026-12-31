@@ -658,7 +658,68 @@ public sealed class TenantRemoteSecretApiEndpointHandlerTests : IDisposable
     }
 
     [Fact]
-    public async Task CreateRemoteSecretAsync_WhenTheCommitFails_DestroysTheKeyAndRethrows()
+    public async Task CreateRemoteSecretAsync_WhenTheCommitLosesTheRace_DestroysTheKeyAndRethrows()
+    {
+        var secret = SetupCreateWhoseCommitFails(new StoreConcurrencyException("lost the race"));
+        MockRemoteSecretDestroyer
+            .Setup(x =>
+                x.DestroyAsync(
+                    It.Is<IReadOnlyCollection<PersistedSecret>>(removed =>
+                        removed.Count == 1 && ReferenceEquals(removed.Single(), secret)
+                    )
+                )
+            )
+            .Returns(ValueTask.CompletedTask)
+            .Verifiable();
+
+        await Assert.ThrowsAsync<StoreConcurrencyException>(async () =>
+            await CreateHandler()
+                .CreateRemoteSecretAsync(
+                    CreateHttpContext(),
+                    TenantId,
+                    CreateRemoteSecretRequest(),
+                    CancellationToken.None
+                )
+        );
+    }
+
+    [Fact]
+    public async Task CreateRemoteSecretAsync_WhenTheCommitFailsWithoutAConflict_LeavesTheKeyAndRethrows()
+    {
+        // A commit whose acknowledgement is lost fails after the database committed, so the key may be named by a
+        // stored secret: the destroyer is strict, and a destroyed key fails the test.
+        SetupCreateWhoseCommitFails(new IOException("commit failed"));
+
+        await Assert.ThrowsAsync<IOException>(async () =>
+            await CreateHandler()
+                .CreateRemoteSecretAsync(
+                    CreateHttpContext(),
+                    TenantId,
+                    CreateRemoteSecretRequest(),
+                    CancellationToken.None
+                )
+        );
+    }
+
+    [Fact]
+    public async Task CreateRemoteSecretAsync_WhenTheCommitIsCanceled_LeavesTheKeyAndRethrows()
+    {
+        // A cancellation can arrive after the database committed, so the key may be named by a stored secret: the
+        // destroyer is strict, and a destroyed key fails the test.
+        SetupCreateWhoseCommitFails(new OperationCanceledException());
+
+        await Assert.ThrowsAsync<OperationCanceledException>(async () =>
+            await CreateHandler()
+                .CreateRemoteSecretAsync(
+                    CreateHttpContext(),
+                    TenantId,
+                    CreateRemoteSecretRequest(),
+                    CancellationToken.None
+                )
+        );
+    }
+
+    private PersistedSecret SetupCreateWhoseCommitFails(Exception failure)
     {
         SetupAuthorization(Operations.Create, AuthorizationResult.Success());
         SetupStore();
@@ -682,28 +743,9 @@ public sealed class TenantRemoteSecretApiEndpointHandlerTests : IDisposable
             .Verifiable();
         MockStoreManager
             .Setup(x => x.SaveChangesAsync(It.IsAny<CancellationToken>()))
-            .Throws(new IOException("commit failed"))
+            .Throws(failure)
             .Verifiable();
-        MockRemoteSecretDestroyer
-            .Setup(x =>
-                x.DestroyAsync(
-                    It.Is<IReadOnlyCollection<PersistedSecret>>(removed =>
-                        removed.Count == 1 && ReferenceEquals(removed.Single(), secret)
-                    )
-                )
-            )
-            .Returns(ValueTask.CompletedTask)
-            .Verifiable();
-
-        await Assert.ThrowsAsync<IOException>(async () =>
-            await CreateHandler()
-                .CreateRemoteSecretAsync(
-                    CreateHttpContext(),
-                    TenantId,
-                    CreateRemoteSecretRequest(),
-                    CancellationToken.None
-                )
-        );
+        return secret;
     }
 
     #endregion

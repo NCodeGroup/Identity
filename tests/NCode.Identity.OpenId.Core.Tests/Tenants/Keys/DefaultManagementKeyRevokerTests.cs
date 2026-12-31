@@ -284,6 +284,51 @@ public sealed class DefaultManagementKeyRevokerTests : BaseTests
         Assert.Equal("fresh", result.ReplacementKeyId);
     }
 
+    private async ValueTask AssertLeavesTheReplacementAsync(
+        Exception failure,
+        CancellationToken cancellationToken
+    )
+    {
+        var revoked = CreateSecret("old", Now.AddDays(-30));
+        var generated = CreateSecret("fresh", Now);
+        SetupTenant(revoked);
+        SetupGeneration();
+        MockRollover
+            .Setup(x =>
+                x.ApplyAsync(
+                    MockTenantStore.Object,
+                    TenantId,
+                    It.IsAny<IReadOnlyCollection<PersistedSecret>>(),
+                    It.IsAny<TenantKeyRolloverPlan>(),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .ReturnsAsync(
+                new TenantKeyRolloverResult
+                {
+                    Secrets = [generated],
+                    AuditEvents = [],
+                    RemovedSecrets = [],
+                    GeneratedSecrets = [generated],
+                }
+            )
+            .Verifiable();
+        MockStoreManager
+            .Setup(x => x.SaveChangesAsync(It.IsAny<CancellationToken>()))
+            .ThrowsAsync(failure)
+            .Verifiable();
+
+        var exception = await Assert.ThrowsAnyAsync<Exception>(async () =>
+            await Revoker.RevokeAsync("old", cancellationToken)
+        );
+
+        Assert.Same(failure, exception);
+        MockRemoteSecretDestroyer.Verify(
+            x => x.DestroyAsync(It.IsAny<IReadOnlyCollection<PersistedSecret>>()),
+            Times.Never
+        );
+    }
+
     private async ValueTask AssertKeepsTheActiveKeyAsync(
         PersistedSecret revoked,
         IReadOnlyList<PersistedSecret> others,
@@ -343,7 +388,7 @@ public sealed class DefaultManagementKeyRevokerTests : BaseTests
     }
 
     [Fact]
-    public async Task RevokeAsync_WhenTheSaveFails_DestroysTheReplacementAndRethrows()
+    public async Task RevokeAsync_WhenTheSaveLosesTheRace_DestroysTheReplacementAndRethrows()
     {
         var revoked = CreateSecret("old", Now.AddDays(-30));
         var generated = CreateSecret("fresh", Now);
@@ -391,6 +436,27 @@ public sealed class DefaultManagementKeyRevokerTests : BaseTests
         MockRemoteSecretDestroyer.Verify(
             x => x.DestroyAsync(It.IsAny<IReadOnlyCollection<PersistedSecret>>()),
             Times.Once
+        );
+    }
+
+    [Fact]
+    public async Task RevokeAsync_WhenTheSaveFailsWithoutAConflict_LeavesTheReplacementAndRethrows()
+    {
+        // A save whose acknowledgement is lost fails after the database committed, so the replacement may be named by a
+        // stored secret.
+        await AssertLeavesTheReplacementAsync(
+            new InvalidOperationException("connection lost"),
+            CancellationToken.None
+        );
+    }
+
+    [Fact]
+    public async Task RevokeAsync_WhenTheSaveIsCanceled_LeavesTheReplacementAndRethrows()
+    {
+        // A cancellation can arrive after the database committed, so the replacement may be named by a stored secret.
+        await AssertLeavesTheReplacementAsync(
+            new OperationCanceledException(),
+            CancellationToken.None
         );
     }
 

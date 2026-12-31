@@ -310,7 +310,10 @@ public sealed class LocalAccountApiEndpointHandlerTests : IDisposable
     }
 
     // Mocks the store manager and reads the account; the store manager is only created once authorization succeeded.
-    private void SetupAccount(PersistedLocalAccount? account)
+    private void SetupAccount(
+        PersistedLocalAccount? account,
+        string requestedAccountId = LocalAccountId
+    )
     {
         MockStoreManagerFactory
             .Setup(x => x.CreateAsync(It.IsAny<CancellationToken>()))
@@ -319,7 +322,7 @@ public sealed class LocalAccountApiEndpointHandlerTests : IDisposable
         MockStoreManager.Setup(x => x.DisposeAsync()).Returns(ValueTask.CompletedTask).Verifiable();
         SetupConnection();
         MockLocalAccountStore
-            .Setup(x => x.GetByIdOrDefaultAsync(LocalAccountId, It.IsAny<CancellationToken>()))
+            .Setup(x => x.GetByIdOrDefaultAsync(requestedAccountId, It.IsAny<CancellationToken>()))
             .ReturnsAsync(account)
             .Verifiable();
     }
@@ -994,6 +997,31 @@ public sealed class LocalAccountApiEndpointHandlerTests : IDisposable
                 TenantId,
                 ConnectionId,
                 LocalAccountId,
+                new ResetLocalAccountPasswordRequest { Password = Password },
+                CancellationToken.None
+            )
+        );
+    }
+
+    [Fact]
+    public async Task ResetPasswordAsync_WhenTheRouteDiffersInCase_ReadsTheIdentityByTheStoredAccountId()
+    {
+        var requestedAccountId = LocalAccountId.ToUpperInvariant();
+        SetupAuthorizeUpdate(error: null);
+        SetupAccount(CreateAccount(), requestedAccountId);
+        SetupPasswordAccepted();
+        SetupIdentity();
+        SetupTenantIsNotServed();
+        var httpContext = CreateHttpContext();
+
+        // The strict identity store answers only the stored identifier, and the tenant that is not served ends the
+        // request right after the read.
+        await Assert.ThrowsAsync<HttpResultException>(async () =>
+            await Handler.ResetPasswordAsync(
+                httpContext,
+                TenantId,
+                ConnectionId,
+                requestedAccountId,
                 new ResetLocalAccountPasswordRequest { Password = Password },
                 CancellationToken.None
             )

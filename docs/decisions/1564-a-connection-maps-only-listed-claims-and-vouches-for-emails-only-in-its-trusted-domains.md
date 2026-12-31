@@ -98,6 +98,7 @@ any source, so neither a stored document nor a strategy can produce it:
 | `idp`, `urn:ncode:identity:connection`, `tid`, `sid` | The connection, the tenant and the session |
 | `auth_time`, `amr`, `acr` | The authentication, under section 4 |
 | `act`, `may_act` | Delegation ([ADR-1101](1101-token-exchange-issues-delegation-and-impersonation-tokens-from-tokens-the-tenant-issued.md)) |
+| `urn:ncode:identity:presented` | A token's descent from a presented token ([ADR-1565](1565-an-upstream-token-selects-its-connection-by-issuer-and-counts-only-for-opted-in-uses.md)) |
 | `email_verified`, `phone_number_verified` | The server's own verification, or the trust rule of section 6 |
 | `profile_metadata`, `system_metadata` | The principal's metadata ([ADR-1055](1055-subject-metadata-lives-on-the-principal-and-projects-into-tokens-as-nested-claims-at-issuance.md)) |
 

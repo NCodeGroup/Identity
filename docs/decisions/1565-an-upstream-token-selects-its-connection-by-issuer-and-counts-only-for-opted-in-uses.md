@@ -138,6 +138,10 @@ The token's `client_id` and `azp` are the provider's names for its own clients a
 - **Token types.** An access token or an ID token is issued. A request for a refresh token is `invalid_request`,
   whatever `token_exchange_allow_refresh_token` says: the server learns nothing when the provider ends the user's
   session, so the client comes back with a token that is still valid.
+- **Descent.** A token issued from a presented token, by either grant, carries `urn:ncode:identity:presented` as `true`,
+  a claim the server owns. An exchange whose `subject_token` carries it issues a token that carries it too and expires
+  no later than that `subject_token`, and its request for a refresh token is `invalid_request`. No chain of exchanges
+  therefore outlasts the first token issued from the provider's.
 
 ### 6. The JWT bearer grant
 
@@ -209,6 +213,10 @@ For the selection:
 For the tokens:
 
 - **Accepting an actor from a provider.** Rejected: `act` would name a party no resource server of the tenant can check.
+- **Treating an issued token as any other of the tenant's.** Rejected: a client would exchange the access token it got
+  for another, or for a refresh token, and never come back to the provider.
+- **Refusing to exchange an issued token again.** Rejected: a resource server that receives it exchanges it to call the
+  next one, which is what the grant is for.
 - **Validating the token at the provider's introspection endpoint.** Rejected: it needs a credential and a call per
   request, and it leaks each exchange to the provider. It stays possible as a strategy of its own.
 - **An unauthenticated client in the JWT bearer grant.** Rejected, as section 6 says.
@@ -230,6 +238,7 @@ Chosen: the issuer selects, the connection opts in by use, and an audience names
   principal, since no standard claim marks it.
 - An access token that a provider revoked is accepted until it expires, because its signature is the only evidence.
 - A user who has never signed in interactively is provisioned by the first exchange.
+- A service that exchanges a token issued from a presented one gets no longer than that token has left.
 - A smell that this is wrong: an audience whose client list repeats every client of the tenant, or a grant handler that
   reads a connection's options.
 

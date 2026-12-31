@@ -23,8 +23,8 @@ namespace NCode.Identity.OpenId.Accounts.Authentication;
 /// <summary>
 /// Provides the local-account implementation of the <see cref="IInteractivePasswordResetter"/> seam, backed by the
 /// configured <see cref="ILocalAccountStore"/>. It mails a one-time code only to the verified address of an enabled
-/// account whose tenant allows resets, and it hands back a flow handle in every other case, so the answer never tells
-/// whether an account exists. A reset judges the new password with the password policy before it spends the code,
+/// account whose connection allows resets, and it hands back a flow handle in every other case, so the answer never
+/// tells whether an account exists. A reset judges the new password with the password policy before it spends the code,
 /// replaces the password in one unit of work, ends the sessions of the account's principal and clears its failed
 /// password attempts. It audits each request for a code and each attempt to reset.
 /// </summary>

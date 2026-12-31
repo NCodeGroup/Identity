@@ -460,7 +460,7 @@ internal class DefaultLocalAccountValidator(
         string password,
         CancellationToken cancellationToken
     ) =>
-        localAccountPasswords.ValidateAsync(
+        LocalAccountPasswords.ValidateAsync(
             storeManager,
             connection,
             account,

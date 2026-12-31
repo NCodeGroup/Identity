@@ -68,9 +68,9 @@ The platform routes operate on the local connection that the control-plane tenan
 /// missing or is not a local connection, and operates on the <see cref="ILocalAccountStore"/> that the connection's
 /// options select from the <see cref="LocalAccountStoreCatalog"/>; an account that another connection holds is answered
 /// 404. Deleting or disabling an account, or resetting its password, ends every session of its principal. Every
-/// password it sets meets the tenant's password policy; a refused password is answered 400 with the requirement it
-/// fails. The security effects that follow a commit (ending the sessions of a disabled account or of a reset password,
-/// and clearing failed password attempts) run through <see cref="IPostCommitSecurityEffects"/>.
+/// password it sets meets the password policy of the account's connection; a refused password is answered 400 with the
+/// requirement it fails. The security effects that follow a commit (ending the sessions of a disabled account or of a
+/// reset password, and clearing failed password attempts) run through <see cref="IPostCommitSecurityEffects"/>.
 /// </summary>
 internal class LocalAccountApiEndpointHandler(
     IStoreManagerFactory storeManagerFactory,

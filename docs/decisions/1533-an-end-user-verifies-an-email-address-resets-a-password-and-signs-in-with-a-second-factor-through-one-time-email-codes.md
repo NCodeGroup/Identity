@@ -98,7 +98,7 @@ off until the tenant or the end user's connection turns it on.**
   finish its first sign-in, while the code itself proves the mailbox.
 - **TOTP or passkeys in place of the mailed code.** Rejected: each needs an enrollment first, while an account with an
   address can receive a code at its first sign-in. They are kinds of their own beside it
-  ([ADR-1563](1563-a-totp-code-and-a-recovery-code-are-each-accepted-once-and-limited-per-account.md),
+  ([ADR-1567](1567-a-totp-code-and-a-recovery-code-are-each-accepted-once-and-limited-per-account.md),
   [ADR-1564](1564-a-passkey-is-a-second-factor-scoped-to-its-tenants-issuer-host.md)), no mailed code meets
   `mfa_required`, and an account that holds an authenticator is never asked for one (ADR-1566).
 - **One six-digit email code per flow.** Chosen.
@@ -146,7 +146,7 @@ off until the tenant or the end user's connection turns it on.**
 - [ADR-1566](1566-a-second-factor-is-a-registered-kind-that-a-sign-in-asks-for-through-one-seam.md): A second factor is
   a registered kind that a sign-in asks for through one seam — the seam and the policy that the sign-in's code is one
   kind of.
-- [ADR-1563](1563-a-totp-code-and-a-recovery-code-are-each-accepted-once-and-limited-per-account.md): A TOTP code and a
+- [ADR-1567](1567-a-totp-code-and-a-recovery-code-are-each-accepted-once-and-limited-per-account.md): A TOTP code and a
   recovery code are each accepted once and limited per account — the authenticator app's code and the recovery codes.
 - [ADR-1564](1564-a-passkey-is-a-second-factor-scoped-to-its-tenants-issuer-host.md): A passkey is a second factor
   scoped to its tenant's issuer host — the passkey.

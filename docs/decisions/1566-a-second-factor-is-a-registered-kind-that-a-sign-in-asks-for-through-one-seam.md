@@ -40,9 +40,9 @@ authentication context, the audit trail and the end of sessions follow what the 
    | Kind            | What the end user presents            | Enrolled | Accepted by NIST at AAL2 beside a password | Decided in |
    | --------------- | ------------------------------------- | -------- | ------------------------------------------ | ---------- |
    | `passkey`       | A signature over a WebAuthn challenge | Yes      | Yes, single-factor cryptographic           | ADR-1564   |
-   | `totp`          | A code from an authenticator app      | Yes      | Yes, single-factor one-time password       | ADR-1563   |
+   | `totp`          | A code from an authenticator app      | Yes      | Yes, single-factor one-time password       | ADR-1567   |
    | `email_code`    | A code mailed to the account          | No       | No                                         | ADR-1533   |
-   | `recovery_code` | A saved code, used once               | Yes      | Yes, look-up secret                        | ADR-1563   |
+   | `recovery_code` | A saved code, used once               | Yes      | Yes, look-up secret                        | ADR-1567   |
 
    An **authenticator**, in this record, is a credential of a standalone kind, one whose `IsStandalone` is `true`
    because the credential protects an account by itself: a TOTP authenticator, a passkey, or a credential of a
@@ -95,7 +95,7 @@ authentication context, the audit trail and the end of sessions follow what the 
    transfer store is, and a registration without one, such as the ASP.NET Core Identity adapter's, supports no
    credential.
    - A credential has an opaque `CredentialId` that the server mints, its kind, a name of at most 64 characters that the
-     end user chooses, the instants it was created and last used, a count of consecutive failures (ADR-1563), the kind's
+     end user chooses, the instants it was created and last used, a count of consecutive failures (ADR-1567), the kind's
      data as a payload of the one persisted-payload serializer
      ([ADR-1543](1543-ncode-identity-json-keeps-the-persisted-payload-serializer-and-ncode-identity-time-the-periods-over-ncode-jose-json-and-ncode-jose-time.md)),
      and a concurrency token. A credential can also carry an external identifier, unique for its kind among the accounts
@@ -297,7 +297,7 @@ authentication context, the audit trail and the end of sessions follow what the 
 
 ## References
 
-- [ADR-1563](1563-a-totp-code-and-a-recovery-code-are-each-accepted-once-and-limited-per-account.md): A TOTP code and a
+- [ADR-1567](1567-a-totp-code-and-a-recovery-code-are-each-accepted-once-and-limited-per-account.md): A TOTP code and a
   recovery code are each accepted once and limited per account
 - [ADR-1564](1564-a-passkey-is-a-second-factor-scoped-to-its-tenants-issuer-host.md): A passkey is a second factor
   scoped to its tenant's issuer host

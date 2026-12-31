@@ -1,4 +1,4 @@
-# 1563. A TOTP code and a recovery code are each accepted once and limited per account
+# 1567. A TOTP code and a recovery code are each accepted once and limited per account
 
 - **Status:** Accepted
 - **Date:** 2026-12-31

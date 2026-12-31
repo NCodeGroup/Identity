@@ -266,6 +266,7 @@ The records are grouped by area; within an area they are in number order.
 | [1401](./1401-userinfo-authenticates-an-access-token-returns-enricher-built-claims-and-audits-disclosures-on-opt-in.md) | UserInfo authenticates an access token, returns enricher-built claims, and audits disclosures on opt-in | Accepted |
 | [1498](./1498-protocol-endpoints-answer-the-x-fapi-interaction-id-header.md) | Protocol endpoints answer the x-fapi-interaction-id header | Accepted |
 | [1565](./1565-an-upstream-token-selects-its-connection-by-issuer-and-counts-only-for-opted-in-uses.md) | An upstream token selects its connection by issuer and counts only for opted-in uses | Accepted |
+| [1570](./1570-claim-shapers-shape-a-stages-claims-through-a-guarded-context.md) | Claim shapers shape a stage's claims through a guarded context | Accepted |
 
 ### Client authentication and outbound calls
 

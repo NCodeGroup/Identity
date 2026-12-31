@@ -74,7 +74,7 @@ internal sealed class ClaimShapingUserInfoHandler(
             async ct => await MetadataProvider.GetMetadataAsync(openIdContext, subjectId, ct)
         );
 
-        var api = new DefaultClaimShapingApi(claims);
+        var api = ClaimShapingApiFactory.Create(claims);
 
         await Runner.RunAsync(
             ClaimShapingStages.UserInfo,

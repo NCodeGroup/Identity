@@ -44,8 +44,10 @@ request.**
    `NCode.Identity.OpenId.Authentication.ClaimShaping`. `AddClaimShaper<TShaper>(name, configure)` on
    `IServiceBuilder<OpenIdAuthenticationLibrary>` registers the shaper with a `ClaimShaperRegistration` that names it,
    its stages, its relations and whether it is required
-   ([ADR-1069](1069-di-registration-proves-every-prerequisite-at-compile-time-through-marker-builders.md)). The drivers
-   and the catalog are in `NCode.Identity.OpenId.Authentication`
+   ([ADR-1069](1069-di-registration-proves-every-prerequisite-at-compile-time-through-marker-builders.md)). The drivers,
+   the catalog and the implementation of the context's `IClaimShapingApi` are in `NCode.Identity.OpenId.Authentication`,
+   whose `ClaimShapingApiFactory` creates that api over a payload, so a host runs a shaper in a unit test under the
+   rules the server applies
    ([ADR-1500](1500-every-package-names-one-capability-under-the-ncode-identity-prefix-as-an-abstractions-and-implementation-pair.md)).
    The five commands and a host's own handlers stay for what a shaper doesn't express.
 2. **The stages.** `ClaimShapingStages` names `access_token`, `id_token` and `user_info`, an open vocabulary. A client
@@ -84,9 +86,9 @@ request.**
    - Whole-bag nesting under `profile_metadata` and `system_metadata` stays the default projection.
 9. **Ordering.** A registration names the shapers it runs `Before` and `After`. `DefaultClaimShaperCatalog` validates
    the set when the host starts: a duplicate name, a relation to a shaper that isn't registered, and a cycle each fail
-   with `InvalidOperationException` naming the shapers. It derives one order per stage from the relations, breaking
-   ties by registration order, so the same registrations give the same order on every run. A tenant chooses which
-   shapers apply, never their order.
+   with `InvalidOperationException` naming the shapers. It derives one order per stage from the relations, breaking ties
+   by registration order, so the same registrations give the same order on every run. A tenant chooses which shapers
+   apply, never their order.
 10. **Failure and cost.** A shaper that throws, or that hasn't finished within 5 seconds, fails the request closed:
     `ClaimShaperFailed` is logged with the shaper, the stage and the client, never a claim value, and the request is
     answered `server_error` with `500`, so no token is issued and no UserInfo claim is disclosed or audited. The bound

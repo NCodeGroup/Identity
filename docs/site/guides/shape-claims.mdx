@@ -89,6 +89,15 @@ A shaper that throws, or that hasn't finished within 5 seconds, fails the reques
 measures each run
 ([ADR-1570](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1570-claim-shapers-shape-a-stages-claims-through-a-guarded-context.md)).
 
+## Test a shaper
+
+`ClaimShapingApiFactory.Create` makes the api that the server hands each shaper, over a payload dictionary that the
+caller owns, and refuses the reserved claim types as the server does. A unit test runs a shaper through a
+`ClaimShapingContext` with an event of its own, and reads the claims it wrote from the dictionary:
+
+```cs snippet=ShapeClaimsTest
+```
+
 ## Pitfalls
 
 <Pitfalls>

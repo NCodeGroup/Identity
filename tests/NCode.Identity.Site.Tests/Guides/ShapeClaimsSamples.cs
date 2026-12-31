@@ -71,13 +71,10 @@ public class ShapeClaimsSamples
         }
     }
 
-    private static ClaimShapingContext CreateContext(
-        Dictionary<string, object> payload,
-        string json
-    )
+    private static ClaimShapingEvent CreateEvent(string json)
     {
         var bag = JsonElement.Parse(json);
-        var shapingEvent = new ClaimShapingEvent(
+        return new ClaimShapingEvent(
             ClaimShapingStages.AccessToken,
             "tenant",
             "client",
@@ -95,11 +92,10 @@ public class ShapeClaimsSamples
                     new PrincipalMetadata(JsonElement.Parse("{}"), bag)
                 )
         );
-        return new ClaimShapingContext(shapingEvent, new DefaultClaimShapingApi(payload));
     }
 
     [Fact]
-    public async Task ShapeClaimsRegisterSample_Runs()
+    public void ShapeClaimsRegisterSample_Runs()
     {
         var builder = WebApplication.CreateBuilder();
         var identityServer = builder.Services.AddIdentityServer();
@@ -124,13 +120,22 @@ public class ShapeClaimsSamples
             team.Stages
         );
         Assert.Equal(typeof(TeamShaper), team.ShaperType);
+    }
 
+    [Fact]
+    public async Task ShapeClaimsTestSample_Runs()
+    {
+        // begin-snippet: ShapeClaimsTest
         var payload = new Dictionary<string, object>();
-        await new TeamShaper().ShapeAsync(
-            CreateContext(payload, """{"team":"red"}"""),
-            CancellationToken.None
+        var context = new ClaimShapingContext(
+            CreateEvent("""{"team":"red"}"""),
+            ClaimShapingApiFactory.Create(payload)
         );
+
+        await new TeamShaper().ShapeAsync(context, CancellationToken.None);
+
         Assert.Equal("red", payload["team"]);
+        // end-snippet
     }
 
     [Fact]
@@ -138,10 +143,12 @@ public class ShapeClaimsSamples
     {
         var payload = new Dictionary<string, object>();
 
-        await new ProfileShaper().ShapeAsync(
-            CreateContext(payload, """{"plan":"pro"}"""),
-            CancellationToken.None
+        var context = new ClaimShapingContext(
+            CreateEvent("""{"plan":"pro"}"""),
+            ClaimShapingApiFactory.Create(payload)
         );
+
+        await new ProfileShaper().ShapeAsync(context, CancellationToken.None);
 
         Assert.Equal("pro", payload["https://claims.example.com/plan"]);
     }

@@ -9,6 +9,11 @@
   GitOps
   ([ADR-1132](decisions/1132-platform-infrastructure-code-is-public-on-github-and-its-state-and-backups-live-in-aws.md),
   [ADR-1134](decisions/1134-the-platform-and-the-host-follow-written-cloud-native-operating-principles.md)).
+- **The landing zone:** NCode Group's AWS organization, its accounts, their service control policies, IAM Identity
+  Center and the organization's budget are [`NCodeGroup/landing-zone`](https://github.com/NCodeGroup/landing-zone)'s,
+  and so are NCode Group's Grafana Cloud account and its sign-in
+  ([NCodeGroup/landing-zone ADR-1008](https://github.com/NCodeGroup/landing-zone/blob/main/docs/decisions/1008-split-with-identity-platform.md)).
+  This runbook starts inside the accounts it provides.
 
 Each step says **what** to do, **why** it is manual, and how to **verify** it. Placeholders are in angle brackets; the
 values used by the NCode hosted platform are listed once here.
@@ -141,52 +146,28 @@ the token is usable yet.
 
 ## 4. AWS (state, backups, vendor tokens)
 
-Manual because AWS accounts and the identity used to administer them must exist before any automation can authenticate.
+Manual because a person's sign-in must exist before any automation can authenticate.
 
-1. **Organization:** in your existing AWS account (it becomes the *management* account), open AWS Organizations →
-   *Create an organization*. Make sure its root user has MFA. Signing in as root is acceptable for this one-time setup
-   if no IAM administrator exists yet; once IAM Identity Center is set up (item 4), stop using the root user.
-2. **Member account:** Organizations → *Add an AWS account* → *Create an AWS account*: name `nidentity-platform`, email
-   a unique alias of `<recovery-email>` (for example a `+aws-platform` sub-address), IAM role name left as
-   `OrganizationAccountAccessRole`, tags `application` = `ncode-identity` and `owner_email` = `platform@<brand-domain>`
-   ([ADR-1135](decisions/1135-platform-resources-carry-one-stable-tag-set-and-provenance-comes-from-attestations-and-audit-logs.md)).
-   Leave it directly under *Root* — one workload account needs no organizational units. It is billed to the management
-   account — no new payment method. Record its account ID: it goes into `live/bootstrap/terraform.tfvars` as
-   `aws_account_id`.
-3. **Root access management:** in IAM (management account) → *Root access management* → **Enable** both capabilities,
-   with **no** delegated administrator (that would hand organization-wide root actions to the workload account). The
-   root user can enable it but can't use it — privileged actions run through `sts:AssumeRoot`, which refuses root — so
-   the new account's root credentials are checked at the end of item 4.
-4. **IAM Identity Center** — switch the console to `<aws-region>` **first**; the instance stays in the region it is
-   enabled in.
-   - *Enable* → organization instance, **Single-Region** (AWS-owned key). A multi-Region instance adds a
-     customer-managed KMS key whose loss locks everyone out, to keep human sign-in alive through a regional outage — not
-     worth it when CI uses GitHub OIDC and the management root user remains the break-glass.
-   - *Settings → Authentication → Multi-factor authentication*: **every time they sign in**; security keys and built-in
-     authenticators plus authenticator apps; users without a device must **register one at sign-in**.
-   - *Groups* → `platform-admins`; *Users* → your user (password by email), member of `platform-admins`.
-   - *Permission sets* → predefined `AdministratorAccess` with a **1-hour** session.
-   - *AWS accounts* → select `nidentity-platform` **and** the management account → assign the **group**
-     `platform-admins` with `AdministratorAccess`. Permissions go to the group, never the user, so adding or removing an
-     administrator is one membership change. The management-account assignment covers organization and billing work, so
-     the management account's root user (which centralized root access can't remove) goes back in the drawer with its
-     MFA device.
-   - Accept the invitation, set the password and MFA device, and note the **AWS access portal URL** from the dashboard.
+NCode Group's landing zone provides the account and the sign-in. It runs NCode Group's own AWS organization, whose
+management account runs no workload
+([NCodeGroup/landing-zone ADR-1002](https://github.com/NCodeGroup/landing-zone/blob/main/docs/decisions/1002-an-aws-organization-of-its-own.md)),
+and in it `ncode-identity`, the platform's account, with service control policies that deny the root user every action
+and refuse every IAM user and access key, and IAM Identity Center, through which an administrator signs in
+([NCodeGroup/landing-zone ADR-1006](https://github.com/NCodeGroup/landing-zone/blob/main/docs/decisions/1006-aws-accounts-and-service-control-policies.md)).
+CI uses GitHub OIDC
+([ADR-1132](decisions/1132-platform-infrastructure-code-is-public-on-github-and-its-state-and-backups-live-in-aws.md)).
 
-   Create **no IAM users or access keys** — CI uses GitHub OIDC
-   ([ADR-1132](decisions/1132-platform-infrastructure-code-is-public-on-github-and-its-state-and-backups-live-in-aws.md)).
-   Then sign out of root, sign in through the access portal to the management account, and in IAM → *Root access
-   management* confirm that `nidentity-platform` shows root user credentials **Not present** — an account created
-   through Organizations never had any, so *Delete root user credentials* is greyed out — and that password recovery is
-   **not** allowed for it. (Delete them with *Take privileged action* only if any are present.)
-5. **Local profile:** `aws configure sso` — session name `nidentity`, start URL = the access portal URL, SSO region
-   `<aws-region>`, default scopes; approve in the browser; account `nidentity-platform`, role `AdministratorAccess`,
-   client region `<aws-region>`, output `json`, profile name `nidentity-platform-admin`. Later sessions start with
-   `aws sso login --profile nidentity-platform-admin`. Ignore the portal's *Access keys* links — the profile fetches
+1. **Account ID:** in the AWS access portal, note `ncode-identity`'s account ID. It goes into
+   `live/bootstrap/terraform.tfvars` as `aws_account_id`.
+2. **Local profile:** `aws configure sso` — session name `ncode`, start URL = the access portal URL, SSO region = the
+   region of the landing zone's IAM Identity Center instance, default scopes; approve in the browser; account
+   `ncode-identity`, the administrators' role the landing zone assigns there, client region `<aws-region>`, output
+   `json`, profile name `ncode-identity-admin`. Later sessions start with
+   `aws sso login --profile ncode-identity-admin`. Ignore the portal's *Access keys* links — the profile fetches
    short-lived credentials itself.
 
-**Verify:** `aws sts get-caller-identity --profile nidentity-platform-admin` returns the member account ID and an
-`AWSReservedSSO_AdministratorAccess_…` role.
+**Verify:** `aws sts get-caller-identity --profile ncode-identity-admin` returns `ncode-identity`'s account ID and an
+`AWSReservedSSO_…` role.
 
 ## 5. OCI (the lab)
 
@@ -325,10 +306,10 @@ answers without an error, with no stack before the first run and the platform's 
 
 ### The run
 
-1. **Prepare.** Commit the member account ID as `aws_account_id` in `live/bootstrap/terraform.tfvars` (not a secret; the
-   AWS provider refuses any other account). Generate a **state passphrase** of at least 32 random characters and keep it
-   in your password manager — it encrypts this root's state and plans, and the same passphrase is needed on every later
-   run.
+1. **Prepare.** Commit `ncode-identity`'s account ID (section 4) as `aws_account_id` in
+   `live/bootstrap/terraform.tfvars` (not a secret; the AWS provider refuses any other account). Generate a **state
+   passphrase** of at least 32 random characters and keep it in your password manager — it encrypts this root's state
+   and plans, and the same passphrase is needed on every later run.
 2. **GitHub bootstrap token** (manual because the token that lets automation manage the repository can't come from that
    automation): avatar → *Settings* → *Developer settings* → *Personal access tokens* → *Fine-grained tokens* →
    *Generate new token*:
@@ -339,7 +320,7 @@ answers without an error, with no stack before the first run and the platform's 
    - Copy the token into your password manager — it is shown once. The organization requires approval for fine-grained
      tokens (section 2), so approve your own request: `<github-org>` → *Settings* → *Personal access tokens* → *Pending
      requests*. Until then the token gets `403` responses.
-3. **Credentials for this shell only:** `$env:AWS_PROFILE = 'nidentity-platform-admin'` (then `aws sso login`), the
+3. **Credentials for this shell only:** `$env:AWS_PROFILE = 'ncode-identity-admin'` (then `aws sso login`), the
    Cloudflare bootstrap token in `$env:CLOUDFLARE_API_TOKEN`, the GitHub token in `$env:GITHUB_TOKEN`, the Grafana Cloud
    token in `$env:GRAFANA_CLOUD_ACCESS_POLICY_TOKEN`, and the passphrase in `$env:TF_VAR_state_passphrase` — enter
    secrets with `Read-Host -MaskInput` so they never reach shell history.
@@ -351,10 +332,10 @@ answers without an error, with no stack before the first run and the platform's 
    provider and roles, one Cloudflare zone per platform domain with DNSSEC, the redirect rules of `<redirect-domains>`
    (Cloudflare Single Redirect rules on proxied apex and `www` records, with Universal SSL on in those two zones), and a
    scoped token per zone (stored as SSM SecureStrings), the Grafana Cloud stack with an access policy per cluster that
-   can only write telemetry and its token (stored as SSM SecureStrings), the budget alert, and the repository's rulesets
-   and `lab` / `production` environments — importing the repository from section 2 rather than creating it. The apex and
-   `www.` of `<platform-domain>` are DNS-only records to the platform's ingress, which serves their redirect. If DNSSEC
-   fails because a zone is still pending, continue and re-run `tofu apply` after section 7.
+   can only write telemetry and its token (stored as SSM SecureStrings), and the repository's rulesets and `lab` /
+   `production` environments — importing the repository from section 2 rather than creating it. The apex and `www.` of
+   `<platform-domain>` are DNS-only records to the platform's ingress, which serves their redirect. If DNSSEC fails
+   because a zone is still pending, continue and re-run `tofu apply` after section 7.
 5. **Move the state into the bucket it created:** delete `backend_override.tf`, run `tofu init -migrate-state` (answer
    `yes`), then delete the local `terraform.tfstate`, `terraform.tfstate.backup`, and `bootstrap.tfplan`.
 6. **Revoke** the Cloudflare bootstrap token and the GitHub token, delete the Grafana Cloud token as *Grafana Cloud*
@@ -399,8 +380,8 @@ domains in place of `<platform-domain>`, for example `foreach ($d in 'ncodeid.ne
 
 Inbound email routing (`security@`, `platform@`, `postmaster@`, `abuse@`, vendor aliases) is created by the CI-managed
 `live/global` root, on `<brand-domain>`; the other zones accept no mail. Until its first apply, mail to
-`@<brand-domain>` — including the AWS budget alerts sent to `platform@<brand-domain>` — bounces. Manual because the
-forwarding mailbox is personal data that never enters the repository, and because only its owner can confirm it.
+`@<brand-domain>` bounces. Manual because the forwarding mailbox is personal data that never enters the repository, and
+because only its owner can confirm it.
 
 1. **Store the forwarding mailbox** for the two scopes that read it (the plan role reads `plan`, the production apply
    role reads `global`), encrypted with the bootstrap's secrets key:
@@ -408,7 +389,7 @@ forwarding mailbox is personal data that never enters the repository, and becaus
    ```powershell
    $email = Read-Host -MaskInput 'Forwarding mailbox'
    foreach ($scope in 'plan', 'global') {
-     aws ssm put-parameter --profile nidentity-platform-admin --region <aws-region> `
+     aws ssm put-parameter --profile ncode-identity-admin --region <aws-region> `
        --name "/<infra-repo>/$scope/email-destination" --type SecureString `
        --key-id alias/nidentity-platform-secrets --value $email
    }
@@ -554,6 +535,6 @@ The host chart's `recovery.*` values render each command as a Job.
 - [ ] `<platform-domain>` and `<brand-domain>` renewed to the registry's 10-year maximum; auto-renew on for every
       domain.
 - [ ] Bootstrap tokens revoked, the Grafana Cloud token deleted; no credentials in shell history or files.
-- [ ] 2FA confirmed on Porkbun, GitHub, Cloudflare, and AWS (Identity Center) — and on OCI once section 5 is done.
-- [ ] Budget alert present on AWS (created by the bootstrap stack) — and on OCI once section 5 is done.
+- [ ] 2FA confirmed on Porkbun, GitHub and Cloudflare — and on OCI once section 5 is done.
+- [ ] Budget alert present on OCI once section 5 is done.
 - [ ] Record what changed in this runbook if any step differed from it.

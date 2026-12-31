@@ -790,8 +790,13 @@ when end users' own BFF sessions must outlive a Valkey failover.
 1. **A Sentinel failover.** NCode.Coordination's tests promote a Valkey replica
    [without Sentinel](https://github.com/NCodeGroup/Coordination/blob/v0.36.0/src/NCode.Coordination.Resp/README.md),
    where a client can take up to 60 seconds to notice. The lab should fail over the Sentinel setup under load.
-2. **ElastiCache Serverless.** The provider needs Lua scripts, sharded pub/sub and `INFO` from inside a script. AWS
-   documents the commands as supported, but no test has run the provider there.
+2. **A failover of ElastiCache Serverless.** The provider needs Lua scripts, sharded pub/sub and `INFO` from inside a
+   script, or its own substitute where a service refuses it. NCode.Coordination's RESP suites, run on 2026-12-30 against
+   a serverless cache on Valkey 9.0 over TLS, pass: 237 tests passed and 5 skipped, the three runs that drop
+   connections, which a serverless cache can't do since it refuses `CLIENT LIST` and `CLIENT KILL`, and two that the kit
+   skips for a provider that declares atomicity across partitions
+   ([the readme's Verification section](https://github.com/NCodeGroup/Coordination/blob/main/src/NCode.Coordination.Resp/README.md#verification)).
+   What a failover of the service does to the provider's subscriptions and watches is not tested.
 ### Better Stack, evaluated and not chosen
 
 Better Stack, known for its observability products, also sells servers, managed Kubernetes, managed databases and load

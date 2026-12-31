@@ -56,7 +56,7 @@ address of its own, which is also its entity identifier, with a self-signed cert
 | `single_sign_on_url`, `signing_certificates` | Instead of `metadata_url`: the provider's HTTP-Redirect sign-on address, `https`, and 1 to 10 certificates in PEM or base64 DER |
 | `name_id_format` | [ADR-1574](1574-a-saml-sign-in-takes-one-solicited-signed-assertion-and-one-name-identifier-format.md) section 5 |
 | `claim_mapping` | [ADR-1564](1564-a-connection-maps-only-listed-claims-and-vouches-for-emails-only-in-its-trusted-domains.md) section 2 |
-| `presented_tokens` | [ADR-1576](1576-a-saml-assertion-is-a-presented-token-that-the-saml-bearer-grant-spends-once.md) |
+| `presented_tokens` | [ADR-1565](1565-an-upstream-token-selects-its-connection-by-issuer-and-counts-only-for-opted-in-uses.md) section 1, read as [ADR-1576](1576-a-saml-assertion-is-a-presented-token-that-the-saml-bearer-grant-spends-once.md) says |
 
 - The object is closed, and holds either `metadata_url` or the two members that stand for it. A write checks the shape,
   imports each certificate's key under the rules of
@@ -87,8 +87,10 @@ by its address. It is parsed by the strict reader of
   which lists the members of a federation, is refused.
 - It has one `IDPSSODescriptor` for the SAML 2.0 protocol, with a `SingleSignOnService` for HTTP-Redirect at an `https`
   address. Other roles, such as the WS-Federation one AD FS and Entra ID publish in the same document, are ignored.
-- The signing keys are those of every `KeyDescriptor` whose `use` is `signing` or absent: each `X509Certificate` and
-  `KeyValue`, at most 16.
+- The signing keys are those of every `KeyDescriptor` whose `use` is `signing` or absent, at most 16: the key of its
+  `X509Certificate` or its `KeyValue`. A descriptor with more than one certificate, or with a `KeyValue` that differs
+  from its certificate's key, refuses the document: the interoperability profile permits neither, and a certificate's
+  issuing chain would otherwise add keys that can sign assertions.
 - A `validUntil` that has passed refuses the document. A `cacheDuration` never lengthens the bounds above.
 - A signature on the document is not evaluated. The trust is the operator's `https` address, and nothing in the document
   can add to it.
@@ -118,7 +120,9 @@ as `application/samlmetadata+xml`. The package of the strategy maps it.
   for an hour.
 - It holds one `SPSSODescriptor` with the callback address over HTTP-POST, the connection's `NameIDFormat`,
   `WantAssertionsSigned` as `true`, `AuthnRequestsSigned` when the connection has an active signing key, a
-  `cacheDuration` of an hour, and no signature.
+  `cacheDuration` of an hour, and no signature. `WantAssertionsSigned` asks a provider to sign the assertion itself; a
+  signed response is accepted too
+  ([ADR-1574](1574-a-saml-sign-in-takes-one-solicited-signed-assertion-and-one-name-identifier-format.md) section 3).
 - It names every signing certificate in its validity window, so a provider learns the next one before it signs, and the
   encryption certificate of the active key alone, so a provider encrypts to the current one while the earlier ones still
   decrypt ([ADR-1403](1403-a-stored-secret-has-an-active-window-inside-its-validity-window-honored-on-every-use.md)).

@@ -841,7 +841,9 @@ internal sealed class InteractiveAuthenticationEndpointHandler(
     /// when the account has been sent the most codes the tenant allows, it redirects back to the login page with
     /// <c>?error=too_many_codes</c>, and an account that cannot receive a code is refused as one whose standing is
     /// refused. A post that names no connection redirects back with <c>?error=connection_required</c>, and one whose
-    /// connection is not available with <c>?error=connection_unavailable</c>.
+    /// connection is not available with <c>?error=connection_unavailable</c>. A post of the cancel control answers the
+    /// parked authorization request the return URL names with <c>access_denied</c> before any credential is read, or
+    /// returns to the home page when the return URL names none.
     /// </summary>
     public async ValueTask<IResult> PostLoginAsync(
         HttpContext httpContext,
@@ -873,15 +875,12 @@ internal sealed class InteractiveAuthenticationEndpointHandler(
             var cancelled = cancelContext.ErrorFactory.AccessDenied(
                 "The end user cancelled the sign-in."
             );
-            var cancelRefusal = await ContinueRefusalService.RefuseAsync(
+            return await RefuseOrRedirectHomeAsync(
                 cancelContext,
                 safeReturnUrl,
                 cancelled,
                 httpContext.RequestAborted
             );
-            return cancelRefusal.HasHttpResult
-                ? cancelRefusal.HttpResult
-                : TypedResults.Redirect("/");
         }
 
         if (string.IsNullOrEmpty(username) || string.IsNullOrEmpty(password))
@@ -1046,6 +1045,31 @@ internal sealed class InteractiveAuthenticationEndpointHandler(
             languageTag
         );
         return TypedResults.Redirect(loginRedirect);
+    }
+
+    /// <summary>
+    /// Answers the authorization request parked at the return URL with an error at the client's redirect URI, or
+    /// redirects to the home page when the return URL names no parked request.
+    /// </summary>
+    /// <param name="openIdContext">The <see cref="OpenIdContext"/> associated with the current request.</param>
+    /// <param name="safeReturnUrl">The return URL, which is local to the server.</param>
+    /// <param name="error">The error the parked authorization request is answered with.</param>
+    /// <param name="cancellationToken">The token to monitor for cancellation requests.</param>
+    /// <returns>The response that delivers the error to the client, or the redirect to the home page.</returns>
+    private async ValueTask<IResult> RefuseOrRedirectHomeAsync(
+        OpenIdContext openIdContext,
+        string safeReturnUrl,
+        IOpenIdError error,
+        CancellationToken cancellationToken
+    )
+    {
+        var refusal = await ContinueRefusalService.RefuseAsync(
+            openIdContext,
+            safeReturnUrl,
+            error,
+            cancellationToken
+        );
+        return refusal.HasHttpResult ? refusal.HttpResult : TypedResults.Redirect("/");
     }
 
     private async ValueTask EstablishSessionAsync(
@@ -1238,13 +1262,12 @@ internal sealed class InteractiveAuthenticationEndpointHandler(
             var accessDenied = openIdContext.ErrorFactory.AccessDenied(
                 "The end user denied the authorization request."
             );
-            var refusal = await ContinueRefusalService.RefuseAsync(
+            return await RefuseOrRedirectHomeAsync(
                 openIdContext,
                 safeReturnUrl,
                 accessDenied,
                 httpContext.RequestAborted
             );
-            return refusal.HasHttpResult ? refusal.HttpResult : TypedResults.Redirect("/");
         }
 
         var authenticateResult = await AuthenticateSessionAsync(

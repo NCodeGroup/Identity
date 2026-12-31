@@ -13,6 +13,8 @@ namespace NCode.Identity.OpenId.Integration.Tests.Endpoints;
 public class InteractiveLoginCancelTests
 {
     private const string RedirectUri = "https://client.example/callback";
+    private const string State = "abc123";
+    private const string LoginPath = "/account/login";
 
     [Fact]
     public async Task PostLogin_WhenTheEndUserCancels_AnswersTheClientWithAccessDenied()
@@ -20,20 +22,14 @@ public class InteractiveLoginCancelTests
         const string clientId = "it-login-cancel";
         await using var factory = new HostApplicationFactory();
         await factory.SeedPublicClientAsync(clientId, [RedirectUri], CancellationToken.None);
-        var client = factory.CreateClient(
-            new WebApplicationFactoryClientOptions
-            {
-                AllowAutoRedirect = false,
-                HandleCookies = false,
-            }
-        );
+        var client = CreateClient(factory);
 
         var query =
-            $"?client_id={Uri.EscapeDataString(clientId)}"
-            + $"&redirect_uri={Uri.EscapeDataString(RedirectUri)}"
-            + "&response_type=code"
-            + "&scope=openid"
-            + "&state=abc123"
+            $"?{OpenIdProtocol.Parameters.ClientId}={Uri.EscapeDataString(clientId)}"
+            + $"&{OpenIdProtocol.Parameters.RedirectUri}={Uri.EscapeDataString(RedirectUri)}"
+            + $"&{OpenIdProtocol.Parameters.ResponseType}={OpenIdProtocol.ResponseTypes.Code}"
+            + $"&{OpenIdProtocol.Parameters.Scope}={OpenIdProtocol.ScopeTypes.OpenId}"
+            + $"&{OpenIdProtocol.Parameters.State}={State}"
             + TestPkce.QueryParameters;
         using var authorizeResponse = await client.GetAsync("/oauth2/authorize" + query);
 
@@ -47,7 +43,7 @@ public class InteractiveLoginCancelTests
         using var response = await InteractiveLogin.PostFormAsync(
             client,
             loginUrl.PathAndQuery,
-            "/account/login",
+            LoginPath,
             sessionCookie: null,
             new Dictionary<string, string> { ["action"] = "cancel", ["ReturnUrl"] = returnUrl },
             CancellationToken.None
@@ -58,8 +54,42 @@ public class InteractiveLoginCancelTests
         Assert.NotNull(location);
         Assert.StartsWith(RedirectUri, location.OriginalString, StringComparison.Ordinal);
         var parameters = HttpUtility.ParseQueryString(location.Query);
-        Assert.Equal("access_denied", parameters["error"]);
-        Assert.Equal("abc123", parameters["state"]);
+        Assert.Equal(
+            OpenIdProtocol.ErrorCodes.AccessDenied,
+            parameters[OpenIdProtocol.Parameters.ErrorCode]
+        );
+        Assert.Equal(State, parameters[OpenIdProtocol.Parameters.State]);
         Assert.Null(InteractiveLogin.ReadSessionCookie(response));
     }
+
+    [Fact]
+    public async Task PostLogin_WhenTheEndUserCancelsWithNoParkedRequest_RedirectsHome()
+    {
+        // A return URL that holds no continuation state parks no authorization request.
+        const string returnUrl = "/account";
+        await using var factory = new HostApplicationFactory();
+        var client = CreateClient(factory);
+
+        using var response = await InteractiveLogin.PostFormAsync(
+            client,
+            $"{LoginPath}?ReturnUrl={Uri.EscapeDataString(returnUrl)}",
+            LoginPath,
+            sessionCookie: null,
+            new Dictionary<string, string> { ["action"] = "cancel", ["ReturnUrl"] = returnUrl },
+            CancellationToken.None
+        );
+
+        Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
+        Assert.Equal("/", response.Headers.Location?.OriginalString);
+        Assert.Null(InteractiveLogin.ReadSessionCookie(response));
+    }
+
+    private static HttpClient CreateClient(HostApplicationFactory factory) =>
+        factory.CreateClient(
+            new WebApplicationFactoryClientOptions
+            {
+                AllowAutoRedirect = false,
+                HandleCookies = false,
+            }
+        );
 }

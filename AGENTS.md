@@ -51,155 +51,10 @@ A project under `tests/` whose name does not end in `.Tests` is a support projec
 compiles it, no gate runs it as tests, and a `.Tests` project of its own unit-tests its logic
 ([ADR-1430](docs/decisions/1430-end-to-end-suites-run-the-bff-and-the-hosts-built-pages-in-real-browsers-in-their-own-gate.md)).
 
-- **Foundation** — `NCode.Identity.Json` (the schema-versioned serializer of the payloads stored at rest as JSON),
-  `NCode.Identity.Time` (timer and time periods) and `NCode.Identity.AspNetCore(.Abstractions)` (page and response
-  security, front-channel metadata, host hardening and the HTTP result contracts), which any package may reference
-  ([ADR-1500](docs/decisions/1500-every-package-names-one-capability-under-the-ncode-identity-prefix-as-an-abstractions-and-implementation-pair.md)),
-  over the NCode.Jose product's foundations `NCode.Jose.Json` (the JSON value model of JOSE, OAuth and OpenID Connect
-  and its strict readers) and `NCode.Jose.Time` (`NumericDate` whole-second precision), which any package of either
-  product may reference
-  ([ADR-1543](docs/decisions/1543-ncode-identity-json-keeps-the-persisted-payload-serializer-and-ncode-identity-time-the-periods-over-ncode-jose-json-and-ncode-jose-time.md))
-- **NCode.Jose and NCode.Secrets** — the JOSE, JWT, JWK, COSE and CWT packages and the foundations `NCode.Jose.Json` and
-  `NCode.Jose.Time` are the NCode.Jose product, a dependency that [NCodeGroup/Jose](https://github.com/NCodeGroup/Jose)
-  publishes to nuget.org, and the key model `NCode.Secrets(.Abstractions)` and its remote-key providers are the
-  NCode.Secrets product, which [NCodeGroup/Secrets](https://github.com/NCodeGroup/Secrets) publishes and NCode.Jose
-  builds on; a key's JSON Web Key form is NCode.Jose's, behind `IJsonWebKeyProjectionCatalog` in
-  `NCode.Jose.JsonWebKeys`; `Directory.Packages.props` pins each product's packages at one release and no project here
-  holds their code
-  ([ADR-1544](docs/decisions/1544-ncode-identity-references-the-ncode-jose-product-only-as-packages-from-nuget-org.md),
-  [ADR-1545](docs/decisions/1545-ncode-identity-takes-the-ncode-jose-and-ncode-secrets-products-releases-through-directory-packages-props.md));
-  tenants', clients' and BFFs' keys can stay in a key management service through NCode.Secrets' providers
-  ([ADR-1471](docs/decisions/1471-a-tenants-signing-and-encryption-keys-can-be-held-in-a-key-management-service.md),
-  [ADR-1478](docs/decisions/1478-a-background-job-destroys-the-key-management-service-keys-that-no-stored-secret-names.md),
-  [ADR-1479](docs/decisions/1479-a-protocol-clients-and-a-bffs-keys-can-be-held-in-a-key-management-service.md))
-- **Secrets** — `NCode.Identity.Secrets.Abstractions` (key wrapping, the client-secret verifiers and key residency, over
-  the key model), `NCode.Identity.Secrets.Persistence(.Abstractions)`, whose one adapter wraps root keys under any
-  NCode.Secrets key wrapper, and `NCode.Identity.Secrets.RemoteKeys` (`AddRemoteKeyProvidersIfConfigured()`, which
-  registers the AWS KMS, Azure Key Vault, Google Cloud KMS and key ring providers whose sections exist, for every host,
-  and `AddRemoteKeyWrappers()`, which registers the three services' key wrappers)
-  ([ADR-1235](docs/decisions/1235-stored-secrets-and-grant-payloads-are-protected-by-a-key-hierarchy-under-an-external-root-key.md),
-  [ADR-1260](docs/decisions/1260-a-key-wrapper-is-one-open-contract-and-one-adapter-wraps-under-the-keys-of-every-key-management-service.md))
-- **OpenID** — `NCode.Identity.OpenId.Abstractions` + `.Core` (environments, errors, messages, serialization),
-  `.Authentication(.Abstractions)` (endpoints, grant handlers, token/claims services), `.Management(.Abstractions)` (the
-  `.Abstractions` package holds the wire contracts under the `NCode.Identity.OpenId.Management.Contracts` namespace),
-  `.Messages.Abstractions`, `.Persistence.Abstractions` (the persisted models and store contracts),
-  `.Persistence.EntityFramework` (their stores) with its slices
-  `NCode.Identity.OpenId.Persistence.EntityFramework.Core`, `NCode.Identity.OpenId.Persistence.EntityFramework.Accounts`
-  and `NCode.Identity.OpenId.Persistence.EntityFramework.Dispatch`
-  ([ADR-1052](docs/decisions/1052-entity-framework-persistence-is-a-reusable-framework-that-domain-slices-plug-into.md)),
-  and `NCode.Identity.OpenId.Protocol.Abstractions` (the dependency-free OAuth/OIDC wire vocabulary `OpenIdProtocol`,
-  shared by the OP and the protocol client —
-  [ADR-1276](docs/decisions/1276-the-oauth-and-openid-connect-wire-vocabulary-lives-in-a-dependency-free-package.md))
-- **Accounts** — `NCode.Identity.OpenId.Accounts(.Abstractions)` (local accounts behind one store seam),
-  `NCode.Identity.OpenId.Accounts.AspNetIdentity` (the local-account store over ASP.NET Core Identity),
-  `NCode.Identity.OpenId.Accounts.AspNetIdentity.EntityFrameworkCore` (the Entity Framework Core model configuration of
-  that store's columns), `NCode.Identity.OpenId.Accounts.Authentication` (the password grant and interactive credential
-  verification against local accounts) and `NCode.Identity.OpenId.Accounts.Management(.Abstractions)` (the management
-  API's local-account endpoints)
-  ([ADR-1051](docs/decisions/1051-a-local-account-belongs-to-one-local-connection-behind-a-named-pluggable-store-seam.md))
-- **Directory** — `NCode.Identity.OpenId.GlobalDirectory(.Abstractions)` (the directory ports, the cell identity, and
-  the remote adapters of the directory and the control plane) and `NCode.Identity.OpenId.GlobalDirectory.Server` (the
-  directory API): the global directory reserves tenant and team identifiers platform-wide, places each tenant in a cell
-  and publishes team documents
-  ([ADR-1411](docs/decisions/1411-a-platform-is-a-global-directory-over-independent-cells-and-a-cells-tenants-share-one-database.md))
-- **Interactive login and consent** — `NCode.Identity.OpenId.Authentication.Interactive(.Abstractions)`: the opt-in
-  sign-in, consent and account surface that the OP serves from the `apps/auth` bundle, with a pluggable credential
-  verifier
-  ([ADR-1062](docs/decisions/1062-the-op-serves-an-opt-in-interactive-sign-in-and-consent-surface-with-a-pluggable-credential-verifier.md));
-  the surface verifies email addresses, resets passwords and requires an email second factor through seams the
-  local-account capability implements
-  ([ADR-1533](docs/decisions/1533-an-end-user-verifies-an-email-address-resets-a-password-and-signs-in-with-a-second-factor-through-one-time-email-codes.md))
-- **Instance setup** — `NCode.Identity.OpenId.Setup(.Abstractions)`: the one-time `/setup` wizard and `setup` command
-  that create the root administrator
-  ([ADR-1512](docs/decisions/1512-an-instance-is-set-up-once-through-a-one-time-setup-token-that-creates-a-root-global-administrator.md))
-- **OpenID protocol client** — `NCode.Identity.OpenId.Client(.Abstractions)`: an OAuth 2.0 / OIDC client for server-side
-  callers (discovery, JWKS, client authentication, token and revocation requests) built on the family's JOSE stack
-  ([ADR-1285](docs/decisions/1285-the-protocol-client-is-a-framework-free-library-over-the-familys-jose-stack-and-named-key-rings.md))
-- **Backend for frontend** — `NCode.Identity.Bff(.Abstractions)`: makes an ASP.NET Core app the confidential client of
-  its browser frontend, or several, each a `Bff:Frontends:<name>` entry that a registered rule selects per request
-  ([ADR-1442](docs/decisions/1442-a-bff-serves-the-frontends-its-configuration-lists-each-selected-per-request-by-an-open-rule.md)),
-  with an opaque `__Host-` cookie over an encrypted server-side session every replica sees
-  ([ADR-1290](docs/decisions/1290-the-bff-keeps-each-session-as-an-encrypted-server-side-record-under-a-cookie-handle.md)),
-  forwards remote APIs with the right token through YARP, its own `MapBffRemoteApi` or configured routes
-  (`AddBffTransforms()`, `AsBffRemoteApis()`)
-  ([ADR-1381](docs/decisions/1381-the-bff-serves-client-and-exchanged-tokens-without-a-lease-and-forwards-remote-apis-through-yarp.md)),
-  refuses to start when an endpoint's BFF metadata is incomplete
-  ([ADR-1433](docs/decisions/1433-a-bff-host-checks-every-endpoints-bff-metadata-at-start-and-again-whenever-the-endpoints-change.md)),
-  and on opt-in sends browser security headers (`UseBffSecurityHeaders()`) and publishes its client keys at `/bff/jwks`
-  ([ADR-1382](docs/decisions/1382-the-bffs-browser-security-headers-and-its-client-key-endpoint-are-each-opt-in-for-the-host.md));
-  `NCode.Identity.Bff.Server` is its turnkey composition root (`AddIdentityBff(configuration)`), which also loads the
-  key rings that `KeyRings` names, through the protocol client
-  ([ADR-1439](docs/decisions/1439-a-bff-loads-its-configured-key-rings-at-start-and-refuses-frontends-naming-an-unknown-ring.md));
-  the opt-in `NCode.Identity.Bff.Blazor` (`AddBffBlazorLibrary()`, `AsBffComponents()`) and
-  `NCode.Identity.Bff.Blazor.Client` (`AddBffBlazorClient()`) serve Blazor's interactive server and WebAssembly render
-  modes over the same session, and server-rendered pages and SignalR hubs use the core
-  ([ADR-1435](docs/decisions/1435-server-rendered-and-blazor-hosts-use-the-bff-session-through-pages-hubs-and-opt-in-packages.md));
-  the dependency-free `NCode.Identity.Bff.Protocol.Abstractions` holds the names the server and the WebAssembly client
-  share; `NCode.Identity.ManagementConsole` composes the management console's BFF host, and
-  `NCode.Identity.ManagementConsole.Host` is its reference host
-  ([ADR-1437](docs/decisions/1437-the-management-console-is-a-confidential-client-whose-own-bff-host-serves-only-the-console.md))
-- **Settings, claims and cryptography** — `NCode.Identity.Settings(.Abstractions)`,
-  `NCode.Identity.Claims(.Abstractions)` and `NCode.Identity.Cryptography(.Abstractions)`, each registered by its own
-  `Add…Library()` and composed under `AddOpenIdCoreLibrary`
-- **Persistence** — `NCode.Identity.Persistence.Abstractions` (every persistence contract, and the UUIDv7 default of the
-  surrogate key generator)
-- **Infrastructure ports** — `NCode.Identity.Dispatch(.Abstractions)` (background jobs),
-  `NCode.Identity.Events(.Abstractions)`, `NCode.Identity.Mail(.Abstractions)` (outbound mail), its MIME form
-  `NCode.Identity.Mail.Mime` and its opt-in `NCode.Identity.Mail.Smtp` and `NCode.Identity.Mail.AmazonSes` adapters
-  ([ADR-1532](docs/decisions/1532-outbound-mail-is-a-port-that-composes-each-queued-message-at-delivery-for-a-replaceable-transport-with-smtp-and-amazon-ses-adapters.md)),
-  `NCode.Identity.Coordination.Abstractions` (the coordination keys, their digest and the periodic pass's window claim
-  that the packages share) and `NCode.Identity.Coordination` (`AddIdentityCoordination()`, the hosts' composition of the
-  NCode.Coordination product, its provider binding and each need's guarantees —
-  [ADR-1554](docs/decisions/1554-the-hosts-compose-ncode-coordination-through-one-package-that-binds-the-configured-provider-and-requires-each-needs-guarantees.md))
-- **Rate limiting** — `NCode.Identity.RateLimiting(.Abstractions)`: the surface-neutral rate-limit descriptors, scope,
-  stages and decision, and the limiter that counts them in the shared NCode.Coordination counters, which the OpenID
-  provider and every other endpoint group register their limits into
-  ([ADR-1246](docs/decisions/1246-rate-limits-are-registered-descriptors-counted-in-shared-coordination-counters.md))
-- **Composition** — the registration builder `IServiceBuilder<TMarker>`, from the `NCode.Registration` package that
-  `NCodeGroup/Registration` publishes
-  ([ADR-1541](docs/decisions/1541-the-registration-builder-is-ncode-registration-a-standalone-package-in-a-repository-of-its-own.md)),
-  `NCode.Identity.Registration` (`IStartupPrerequisite` and `HealthCheckTags`, the host composition contracts) and
-  `NCode.Identity.Registration.AspNetCore` (endpoint registration), `NCode.Identity.Server` (`AddIdentityServer()`), and
-  the opt-in `NCode.Identity.AspNetCore.OpenTelemetry` (`AddOpenTelemetryMetrics()`, the OpenTelemetry metrics
-  registration that only a host references —
-  [ADR-1197](docs/decisions/1197-telemetry-has-one-owner-per-signal-bounded-attributes-and-spans-that-mirror-their-histograms.md))
-- **Hosts (`hosts/`)** — the deployables, which no package ships: `NCode.Identity.OpenId.Host` (the ASP.NET Core
-  reference OP), `NCode.Identity.OpenId.Host.Database` (the host's EF Core migrations and Npgsql wiring),
-  `NCode.Identity.OpenId.Host.MigrationService` (the migration worker the host image carries),
-  `NCode.Identity.ManagementConsole.Host` (the management console's BFF host),
-  `NCode.Identity.OpenId.GlobalDirectory.Host` (the directory host, with a `migrate` command) and
-  `NCode.Identity.OpenId.LocalDev` (the .NET Aspire local-dev orchestrator); project-template's `Container image` check
-  builds, checks and scans the three hosts' images, and each release publishes them
-  ([ADR-1411](docs/decisions/1411-a-platform-is-a-global-directory-over-independent-cells-and-a-cells-tenants-share-one-database.md),
-  [ADR-1073](docs/decisions/1073-one-postgresql-database-holds-the-hosts-schema-and-key-ring-migrated-by-a-worker-and-drift-checked.md),
-  [ADR-1180](docs/decisions/1180-each-host-contexts-migrations-run-before-the-rollout-and-only-expand-the-schema.md),
-  [ADR-1437](docs/decisions/1437-the-management-console-is-a-confidential-client-whose-own-bff-host-serves-only-the-console.md),
-  [ADR-1071](docs/decisions/1071-the-aspire-apphost-runs-the-local-stack-in-health-gated-order-after-checking-the-frontend-toolchain.md))
-- **Build analyzers** — `NCode.Identity.Analyzers`, under `analyzers/`, the repository's own Roslyn analyzers, which
-  every project's build loads and no package ships: `NCID0001` reports a field that could be an auto-property
-  ([ADR-1486](docs/decisions/1486-the-repositorys-own-analyzer-project-fails-the-build-on-a-field-an-auto-property-could-replace.md)),
-  `NCID0004` reports an `IgnoreQueryFilters()` call that no `// Cross-tenant: <why>` comment explains
-  ([ADR-1018](docs/decisions/1018-tenant-selection-is-shared-and-tenant-bound-rows-are-scoped-at-the-persistence-layer.md)),
-  `NCID0005` reports a `Guid` member of a public type in a `Contracts` or `DataContracts` namespace, where a surrogate
-  key would reach a caller
-  ([ADR-1517](docs/decisions/1517-internal-surrogate-keys-are-uuidv7-minted-in-process-behind-one-seam-and-never-reach-a-caller.md)),
-  `NCID0006` reports a call, `await` or object creation nested in another call's arguments in production code
-  ([ADR-1522](docs/decisions/1522-an-analyzer-fails-the-build-on-a-call-await-or-object-creation-nested-in-another-calls-arguments.md)),
-  and `NCID0007` reports a synchronous disposal of an asynchronously disposable value in a test
-  ([ADR-1555](docs/decisions/1555-a-test-disposes-an-asynchronously-disposable-value-with-await-using-which-ncid0007-enforces.md))
-- **Frontend (`frontend/`)** — the pnpm workspace of the web apps (`apps/auth`, `apps/conformance`,
-  `apps/conformance-runner`, `apps/mgmt`, `apps/playground`, `apps/setup`) and their shared `@ncodegroup/identity-*`
-  packages, themed with NCode Brand's Instrument, whose files `frontend/packages/brand` vendors from the release
-  `brand/` takes
-  ([ADR-1516](docs/decisions/1516-the-frontends-are-themed-with-ncode-brands-instrument-design-system-taken-from-a-vendored-release.md)),
-  with a gate of its own
-  ([ADR-1064](docs/decisions/1064-one-frontend-platform-of-shared-packages-and-thin-app-shells-serves-every-web-surface.md))
-- **Logo** — `brand/`, the family's logo kit: the `{id}` mark as SVG masters and as the PNG and ICO files each platform
-  takes, which every package, the host chart and the README show. Every file there is vendored from a release of
-  NCodeGroup/brand, which draws it: `brand/brand.lock.json` pins each file's SHA-256, the `brand kit` stage of
-  `./build/dod.ps1` checks them and the theme's files under `frontend/packages/brand`, which name the same release, and
-  `node brand/vendor-brand.mjs --update <version> --lock brand/brand.lock.json` takes another release, never a hand edit
-  ([ADR-1492](docs/decisions/1492-the-familys-id-logo-is-vendored-from-an-ncodegroup-brand-release-and-every-web-app-shows-its-icon.md))
+What each package, host, analyzer and web app is for, with the decisions behind it, is in the package catalog,
+[`package-catalog.instructions.md`](.github/instructions/package-catalog.instructions.md). Read it to find the package
+that holds a capability, before you add, rename or remove a project, an analyzer or a web app, and before you change a
+file under `brand/`. [`.claude/rules/package-catalog.md`](.claude/rules/package-catalog.md) points Claude Code at it.
 
 The central extensibility model — **service** vs **strategy collection** vs **mediator** — is captured in
 [ADR-1001](docs/decisions/1001-behavior-is-a-service-a-strategy-collection-or-a-mediator-seam-chosen-by-one-ladder.md).
@@ -279,6 +134,10 @@ its own, by its `applyTo`, and an `@` in this file or in `CLAUDE.md` loads it ag
 window before a session starts. Give each one an `applyTo`, since Copilot CLI loads a file without one in every session.
 Claude Code's imports go in `.claude/rules/`, where Copilot CLI follows none.
 
+Keep in this file only what every task needs. A part that only some work needs goes in a file of its own in
+`.github/instructions/`, with a line here that links it and says when to read it, and with a `.claude/rules/` file of
+the same name and paths, which `./build/instruction-topics.ps1` checks.
+
 The project template's generic [`csharp.instructions.md`](.github/instructions/csharp.instructions.md) also applies to
 every `.cs` file, and its [`csharp-tests.instructions.md`](.github/instructions/csharp-tests.instructions.md) to every
 `*.Tests` project; where they and `csharp-production.instructions.md`, `csharp-testing.instructions.md` or a topic file
@@ -326,35 +185,13 @@ orchestrating and reviewing to landing, finishing and answering feedback, runs o
 command, such as `/orchestrate-plan` or `/run-issues`, starts on Sonnet and hands each re-plan to a subagent on Opus
 ([project-template ADR-0097](docs/decisions/project-template/0097-planning-runs-on-opus-and-every-other-stage-on-sonnet.md)).
 
-- **VS Code** (session target Local): pick the **Copilot Planner** agent **and Claude Opus 5.5 in the model picker** —
-  in a Local session, choosing an agent from the picker keeps the selected model (an agent file's `model` applies to it
-  only as a subagent, and each handoff button selects its own). Review `PLAN.md`, then either **Run all steps with
-  subagents** (the Copilot Orchestrator on Claude Sonnet 5.5 delegates each step to a Copilot Implementer subagent on
-  Claude Sonnet 5.5, runs the step's check, and hands each escalation to a Copilot Planner subagent on Opus to re-plan;
-  its agent file grants the subagent tool, so nothing needs enabling) or step through with **Execute next step** and
-  **Re-plan with the planner**. Finish with **Review the work** (Sonnet) and execute the fix steps it queues. The
-  planning prompts — `/plan-feature`, `/plan-bugfix`, `/plan-refactor`, `/plan-tests`, `/plan-migration`,
-  `/plan-performance`, `/plan-security`, `/plan-docs`, and `/handoff-plan` after planning in conversation — select Opus
-  themselves but run in the built-in Agent, which has no handoff buttons: continue by picking **Copilot Orchestrator**
-  with Claude Sonnet 5.5 and asking it to execute `PLAN.md`.
-- **Copilot CLI:** start on Opus — `copilot --model claude-opus-5.5 --reasoning-effort high` — and run
-  `/plan-feature …`; then select Sonnet with `/model claude-sonnet-5.5` and run `/orchestrate-plan`, which delegates
-  each step to the `plan-executor` agent on `claude-sonnet-5.5` and each re-plan to the `planning-stage` agent on
-  `claude-opus-5.5`, then `/review-plan-diff`.
-- **VS Code (session target Copilot):** use the same skills as Copilot CLI. Select **Claude Opus 5.5** in the model
-  picker before `/plan-feature …`, and **Claude Sonnet 5.5** before `/orchestrate-plan` or `/review-plan-diff`; a skill
-  runs on the session's model and cannot switch it. The orchestrator delegates execution and re-planning as above.
-  Select the intended execution model before running `/execute-step` yourself. Selecting Auto for the planning session
-  does not become Opus merely because the corresponding Local prompt selects it. If this session cannot delegate to the
-  Claude Sonnet 5.5 executor, select Claude Sonnet 5.5 yourself, run `/execute-step` one step at a time, and switch to
-  Claude Opus 5.5 only to re-plan a step. Do not hand-edit generated agents to work around a session-specific
-  model-availability error.
-- **Claude Code** (CLI, VS Code extension or desktop app): run `/plan-feature …` and the other planning commands on
-  Claude Opus 5.5, and `/orchestrate-plan` (from another session, `/orchestrate-plan <name>`) on Claude Sonnet 5.5: it
-  delegates each step to the `plan-executor` subagent on Claude Sonnet 5.5 and each re-plan to a subagent on Opus, and
-  `/review-plan-diff` reviews the result. [`.claude/rules/agents.md`](.claude/rules/agents.md) imports this file. The
-  subagent runs every command, its Done-when check included, with the PowerShell tool, which Claude Code allows in a
-  worktree, so a plan whose steps run commands rather than edit files runs in its worktree like any other.
+How VS Code, Copilot CLI and Claude Code each run the workflow, with the agent and the model to pick for a stage, and
+how the Local prompts and the Copilot skills stay two copies of one workflow, are in
+[`plan-tools.instructions.md`](.github/instructions/plan-tools.instructions.md). Read it before you start a plan or take
+one on in another tool, when a session can't delegate a stage or shows the **Review Migrations** banner, and before you
+change a file under `.github/agents/`, `.github/prompts/` or `.github/skills/`.
+[`.claude/rules/plan-tools.md`](.claude/rules/plan-tools.md) points Claude Code at it.
+
 - **Worktrees:** each plan lives in its own git worktree, `.claude/worktrees/<name>/` on the branch `worktree-<name>`,
   in every tool, so several sessions can work on different plans in one clone; `/orchestrate-plan <name>` names the plan
   when several are open. A Copilot session starts every command in the plan's folder with `Set-Location`, because its
@@ -418,97 +255,14 @@ command, such as `/orchestrate-plan` or `/run-issues`, starts on Sonnet and hand
   the host chart renders cert-manager resources, so it dry-runs each chart with its CI values on a cluster that runs
   cert-manager ([NCodeGroup/project-template#750](https://github.com/NCodeGroup/project-template/issues/750)).
 
-### Local and Copilot customizations
-
-**Both session targets are intentionally supported.** Each workflow has a Local adapter under
-[`.github/prompts/`](.github/prompts/) and a Copilot adapter under [`.github/skills/`](.github/skills/). Local supports
-prompt-specific agent/model/tool selection; Copilot uses skills and the session's selected model. Both copies appearing
-in Local's slash menu is expected, not unfinished migration work. Claude Code reads its own copies of the same workflows
-from `.claude/commands/` and `.claude/command-parts/`, which the template generates from the same sources, so the
-customization check does not compare them.
-
-The [customization check](build/agent-customizations.ps1) enforces matching command names, descriptions and ordered
-workflow bodies, allowing only the argument syntax and relative-link depth differences between formats. A skill the
-template splits into parts
-([project-template ADR-0906](docs/decisions/project-template/0906-a-shipped-skill-longer-than-one-read-is-split-into-parts-in-its-own-folder.md))
-is compared with each part back where the line that names it stands and its note and list of parts dropped. It also
-rejects prompt-only settings and invocation-control flags in skills. Its
-[fixture tests](build/tests/agent-customizations.tests.ps1) run as the first Definition-of-Done stage, including checks
-against the real repository. Run them directly with
-`pwsh -NoProfile -File .\build\tests\agent-customizations.tests.ps1`. After `./.template/Update-Project.ps1` brings in a
-new template version, run this check. Skills may be selected automatically by the model; their descriptions and workflow
-instructions guide their use. Manual-only selection is not a requirement of this design.
-
-**Do not bulk-migrate these repository prompts.** Copilot's **Review Migrations** banner detects prompt files it cannot
-read, but this repository already provides their skill equivalents. Use **Ignore** for the workspace **Convert Prompt to
-Skills** group; **Show Ignored Migrations** restores it. This changes only the migration UI, not which files the runtime
-can read. Generic conversion loses prompt-specific agent/model/tool selection and adds `disable-model-invocation: true`,
-which is not part of our supported skill configuration. User-profile customizations are separate: review any such
-entries individually rather than assuming the repository skills cover them. See
-[ADR-1170](docs/decisions/1170-agent-work-is-planned-on-claude-opus-and-executed-step-by-step-on-claude-sonnet.md#dual-runtime-customization-contract).
-
 ## Landing
 
 How `/ship-plan` lands a reviewed plan; `/continue-plan`, `/run-issues`, `/address-feedback`, `/run-feedback` and
-`.githooks/pre-push` read it too. `integrate`: `pull-request` pushes the plan's branch and opens a pull request;
-`direct` pushes to the default branch. `release`: `none`; `tag` tags the plan's `Release:` version, or the next free one
-when another plan landed it first; `tag+release` also publishes a release from that version's section of `changelog`. On
-GitHub, `.github/workflows/tag-release.yml` tags and publishes it as the pull request merges, from the `Release:` line
-`/ship-plan` writes in its description or the changelog's newest section; `/ship-plan` run after the merge does only
-what that workflow didn't. `pre-release`: `tracked`, the default, tracks every change from the first release;
-`untracked` keeps the project pre-release until a version tag of 1.0.0 or later, so every text describes the product as
-it is, the changelog's `## [Unreleased]` is a catalog that each plan edits in place, and a breaking change needs no
-deprecation or migration path, as project-template ADR-0015 says. `draft`: `no`; `yes` opens every pull request as a
-draft, as `/ship-plan draft` does. `merge`: `person`, the default, leaves every merge to a person (project-template
-ADR-0006); `auto` has `/run-issues`, `/run-issues-all-in` and `/run-feedback` mark a clean pull request ready and turn
-on auto-merge once `.template/Test-MergeGate.ps1 -Landing` finds the merge gate complete (project-template ADR-0065);
-under either, they recommend no merge while an Actions run on the default branch's newest commit has failed, or a
-workflow whose `push` trigger takes that commit has no run on it two hours after it landed (project-template ADR-0067
-and ADR-0080). A pull request whose plan names in its Goal, by its URL, each failed run as a run it fixes is the one
-exception: they recommend it, and land it under `auto`, without re-running those runs. `follow-ups`: `issues` files a
-plan's follow-ups as issues in this repository, `<owner/repo>` in that repository, and `none` files none.
-`follow-up-label`: the label those issues get. `gate`: `none`; a command that `/ship-plan`, `/run-issues`,
-`/address-feedback` and `/run-feedback` run from the repository root before each push, stopping when it exits non-zero
-or changes a file. `protect`: `none`; `hook` makes `.githooks/pre-push` refuse any push to the default branch, for a
-host that can't require pull requests. `pr-format`: `none`; `<file>#<heading>` names the section that sets the title and
-description of the pull requests `/ship-plan` opens. `review-bots`: the review bots whose findings `/run-issues`,
-`/address-feedback` and `/run-feedback` may fix, or `none`; `/run-issues` and `/run-feedback` judge every NCode Review
-finding, whatever its severity, and fix each that holds. `max-review-rounds`: after that many rounds of review feedback,
-`/run-issues` and `/run-feedback` ask NCode Review for no further review and still fix and answer every finding; a push
-that only merges the default branch in counts as no round, and they and `/ship-plan` follow it with `/review`.
-`planning`: `none`; `<owner/repo>` names the organization's private planning repository, which holds the epics that span
-repositories and the planning that isn't public, while this repository's stories are filed here as sub-issues of those
-epics, and `/decompose-issue <owner/repo>#<number>` splits an epic there (project-template ADR-0057). `prelude`: `none`;
-one PowerShell command that sets up the shell the workflow's commands run in, which `/ship-plan`, `/run-issues`,
-`/address-feedback` and `/run-feedback` dot-source before the gate. `template-feedback`: `NCodeGroup/project-template`,
-the default; the repository where every command and prompt the template ships, except `execute-step`, files each problem
-its run met with a shipped command, script or file, as an issue labelled `feedback`, or comments on an open one that
-covers it; `none` files none, and the lessons a run learns about this project go where `follow-ups` says
-(project-template ADR-0092). Here the `main` ruleset already requires pull requests through the merge queue
-([ADR-1261](docs/decisions/1261-the-main-branch-takes-only-reviewed-pull-requests-squash-merged-by-the-merge-queue-past-required-checks.md)),
-so `protect` is `none`; every plan that ships is a release tagged on `main`, whose merge publishes the GitHub release
-and the release's images, charts and OpenAPI document at its version
-([GOVERNANCE.md](GOVERNANCE.md#releases-branches--tags)), so `release` is `tag+release`; the family has no stable
-release and stores nothing a reader must keep
-([ADR-1025](docs/decisions/1025-the-family-is-greenfield-and-pre-release-tracks-its-public-api-and-models-auth0-parity-plus.md)),
-so `pre-release` is `untracked`; a pull request stays a draft until it is clean
-([ADR-1261](docs/decisions/1261-the-main-branch-takes-only-reviewed-pull-requests-squash-merged-by-the-merge-queue-past-required-checks.md)),
-so `draft` is `yes`; the merge gate (the `main` ruleset, its required checks, NCode Review's approver and the merge
-queue, which runs the checks on the merged result one pull request at a time, project-template ADR-0064 and ADR-0904) is
-complete, so a clean pull request lands through auto-merge and `merge` is `auto` (project-template ADR-0065); the epics
-that span the family's repositories live in the organization's private planning repository, so `planning` is
-`NCodeGroup/planning` (project-template ADR-0057); `gate` is the push protocol's local pre-push gate
-([ADR-1263](docs/decisions/1263-branches-and-pull-requests-run-an-affected-gate-and-the-merge-queue-runs-the-full-gate.md));
-NCode Review reviews every pull request (`.github/workflows/code-review.yml`), so `review-bots` is `ncode-review`; the
-gate's `brand kit` stage runs Node.js, so `prelude` is `./.template/Use-Node.ps1`, the project template's selector,
-which puts the release `.node-version` names on `PATH` through nvs (project-template ADR-0200); a plan's title is
-already the conventional commit subject the squash merge takes, so `pr-format` is `none`; and problems with the
-template's shipped text are fixed in the template's public repository, so `template-feedback` is
-`NCodeGroup/project-template`.
-
-No run lands a pull request whose description has a `Hold:` line. `/ship-plan` writes one for each check a plan leaves
-to a person before the merge, and that person makes the check, marks the pull request ready and merges it
-(project-template ADR-0943).
+`.githooks/pre-push` read it too. What each key does, and why this project sets it as it does, is in
+[`landing.instructions.md`](.github/instructions/landing.instructions.md). Read it before you run a command that lands
+or watches a pull request, such as `/ship-plan`, `/run-issues` or `/run-feedback`, before you push a plan's branch
+without one, and before you change a key. [`.claude/rules/landing.md`](.claude/rules/landing.md) points Claude Code at
+it.
 
 - integrate: pull-request
 - release: tag+release
@@ -596,31 +350,8 @@ which the Landing section's `pre-release: untracked` selects). Full statement: t
 
 ## Copilot cloud agent sessions
 
-A cloud-agent session stops at **59 minutes**, a hard limit that cannot be raised, and its runner is discarded with
-everything on it. Only commits pushed from the repository clone survive — work on any other branch or `git worktree`
-(for example under `/tmp`) is lost even when it is committed. So:
-
-- **Size a session to fit.** Give one session one dependency chain of issues (one to three issues), not a whole group.
-  Run independent chains as separate sessions; each gets its own runner and its own 59 minutes.
-- **Read the deadline from the runner, not the agent.** The limit is the job's `timeout-minutes: 59` in
-  `copilot-setup-steps.yml`, so it counts from when the job starts and includes the setup steps; the agent can begin ten
-  or more minutes in. `ps -o lstart= -p 1` prints when the runner booted, just before the job started, so it gives a
-  safe estimate. Plan the session to end 59 minutes after that time, and start the final
-  `./build/dod.ps1 -Fast -Affected` at least fifteen minutes before then.
-- **Push each finished item at once**, from the clone, before starting the next. Do not leave finished work on a side
-  branch or worktree to integrate later.
-- **Do not run parallel sub-agents that build.** The standard runner has four cores; concurrent .NET, pnpm, and Docker
-  builds slow every agent down rather than finishing more items.
-- **Budget the gates.** On the standard runner a cold `dotnet build` takes about two minutes and
-  `./build/dod.ps1 -Fast -Affected` at most about five; iterate with targeted tests and run the pre-push gate once per
-  item.
-- **Validate the chart against a real API server.** `helm` and `kind` are on the runner, and a `kind` cluster starts in
-  about a minute. Its API server checks the chart's manifests (`helm install --dry-run=server`), and Pod Security
-  admission enforces a namespace labeled `restricted`. Pod-to-pod networking and cluster DNS do not work on the runner,
-  so reach a pod with `kubectl port-forward` instead.
-
-[`.github/workflows/copilot-setup-steps.yml`](.github/workflows/copilot-setup-steps.yml) installs the .NET SDK
-`global.json` selects, Node, and pnpm and restores the NuGet and pnpm packages before a session starts. The platform
-runs it only from the default branch, so until it is on `main` a session starts without pnpm or the frontend packages.
-Run `npx -y pnpm@<version> install --frozen-lockfile` in `frontend`, using the version from `packageManager` in its
-`package.json`; it takes seconds. Then run each tool through `npx -y pnpm@<version> exec`.
+A session of GitHub Copilot's cloud agent stops at **59 minutes**, and only the commits it pushed survive. In one, read
+[`copilot-cloud-agent.instructions.md`](.github/instructions/copilot-cloud-agent.instructions.md) before any other work:
+it says how to size the session, when to start the gate and which tools the runner has.
+[`.claude/rules/copilot-cloud-agent.md`](.claude/rules/copilot-cloud-agent.md) points Claude Code at it, for a change to
+`.github/workflows/copilot-setup-steps.yml`.

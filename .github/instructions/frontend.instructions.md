@@ -1,6 +1,6 @@
 ---
 description: "NCode.Identity frontend conventions — the TypeScript and TSX files under frontend/."
-applyTo: "frontend/**/*.{ts,tsx}"
+applyTo: "frontend/**/*.ts,frontend/**/*.tsx"
 ---
 
 # Frontend conventions

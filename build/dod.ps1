@@ -24,8 +24,9 @@
     in the merge queue, before it reaches main (ADR-1263).
 
     The instruction topics stage runs the fixture tests of ./build/instruction-topics.ps1, which end with the
-    repository's own files: each C# topic instruction file is in its core file's index, has a .claude/rules/ file with
-    the same paths, and names only globs that match a file (ADR-1170).
+    repository's own files: AGENTS.md links each instruction file, or its core file's index names it for a C# topic; each
+    has a .claude/rules/ file with the same paths, unless its applyTo names only itself; and each names only globs that
+    match a file (ADR-1170).
 
     The openapi version stage runs the fixture tests of ./build/openapi-version.ps1, which stamps a release's version
     into the OpenAPI document, and a full run's openapi document stage generates the host's OpenAPI document at
@@ -226,8 +227,9 @@ try {
         & (Join-Path $PSScriptRoot 'tests\agent-customizations.tests.ps1')
         $global:LASTEXITCODE = 0
     }
-    # Topic files gate: a topic file no index names, or whose .claude/rules/ file is missing or has other paths, silently
-    # stops loading for the code it governs (ADR-1170). Its fixture tests end with the repository's own files.
+    # Instruction files gate: one that neither AGENTS.md nor a core file's index names, or whose .claude/rules/ file is
+    # missing or has other paths, silently stops loading for the work it governs (ADR-1170). Its fixture tests end with
+    # the repository's own files.
     Invoke-Step 'instruction topics' {
         & (Join-Path $PSScriptRoot 'tests\instruction-topics.tests.ps1')
         $global:LASTEXITCODE = 0

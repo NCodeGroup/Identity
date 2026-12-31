@@ -69,11 +69,17 @@ contributor has the whole loop:
   [`project-template.instructions.md`](../../.github/instructions/project-template.instructions.md), and the family's
   `csharp-production.instructions.md` and `csharp-testing.instructions.md`, with the topic files they index, win over
   the template's generic C# files.
+- **`AGENTS.md` holds what every task needs.** Every session loads it whole, so a part that only some work needs is in
+  an instruction file of its own, such as the package catalog or the reference of the landing keys, and `AGENTS.md`
+  links that file and says when to read it. The Landing section's key list stays in `AGENTS.md`, where the template's
+  scripts read it.
 - **A rule loads with the code it governs.** A rule for one kind of C# code is in a topic file,
   `csharp-<topic>.instructions.md`, whose `applyTo` names that code, so an agent's context holds the rules its files
-  need. The core file's index names the change that needs each topic, for the code no path shows. The Definition of
-  Done's `instruction topics` stage checks that each topic file is indexed, has a `.claude/rules/` file with the same
-  paths and names only globs that match a file.
+  need. The core file's index names the change that needs each topic, for the code no path shows.
+- **A check keeps every instruction file reachable.** The Definition of Done's `instruction topics` stage checks that
+  `AGENTS.md` links each instruction file of this repository, or its core file's index a topic file, that each has a
+  `.claude/rules/` file with the same paths, and that each glob matches a file. A file whose `applyTo` names only
+  itself, such as the convention audit's, needs no `.claude/rules/` file, because its reader follows the link.
 - **A workflow change is made in project-template** and pulled in with `/plan-template-update`. A repository-specific
   rule belongs in the instruction files, which every agent in the loop already loads.
 - **`PLAN.md` never outlives its change.** [GitHub issues](https://github.com/NCodeGroup/Identity/issues) track pending
@@ -142,6 +148,8 @@ exist. User-profile migration entries are outside this contract and take individ
   [`copilot-reviewer.agent.md`](../../.github/agents/copilot-reviewer.agent.md),
   [`plan-executor.agent.md`](../../.github/agents/plan-executor.agent.md)
 - [`AGENTS.md` — Plan-and-execute workflow](../../AGENTS.md#plan-and-execute-workflow)
+- [`plan-tools.instructions.md`](../../.github/instructions/plan-tools.instructions.md) — how each tool runs the
+  workflow
 - [project-template ADR-0001](project-template/0001-conventions-and-lessons-live-in-the-repository.md) — conventions and
   lessons live in the repository
 - [project-template ADR-0018](project-template/0018-agent-attribution-is-avoided-not-enforced.md) — agent attribution is

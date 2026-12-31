@@ -21,8 +21,8 @@ A section with no page stops the build
 
 The product has readers with different goals: a developer who signs users in or calls the management API, an operator
 who deploys the hosts, and a developer who composes the packages into a host of their own. It ships 68 packages under
-`src/`, which [`AGENTS.md`](../../AGENTS.md)'s Layout groups into capability families, the host, console and directory
-images, and the host and directory charts
+`src/`, which the [package catalog](../../.github/instructions/package-catalog.instructions.md) groups into capability
+families, the host, console and directory images, and the host and directory charts
 ([ADR-1505](1505-every-release-publishes-the-host-console-and-directory-images-the-charts-and-the-openapi-document-at-its-version.md)).
 
 ## Decision
@@ -40,7 +40,7 @@ section joins `sidebar` in the change that writes its first page.**
 3. **Concepts** holds the model the guides rely on: tenants and cells, settings, secrets and the key hierarchy, and
    extensibility.
 4. **Deploy** holds what an operator runs: the host images, the charts, migrations, configuration and hardening.
-5. **Packages** holds one page per capability family that `AGENTS.md`'s Layout names under `src/`, each with its
+5. **Packages** holds one page per capability family that the package catalog names under `src/`, each with its
    packages.
 6. **Reference** holds the facts a reader looks up: `reference/configuration`, `reference/management-api`,
    `reference/metrics` and `reference/audit-records`, in that order, then the API map in `reference/api-map/`.
@@ -80,5 +80,6 @@ section joins `sidebar` in the change that writes its first page.**
   — the starter
 - [project-template ADR-0095](project-template/0095-a-web-frontend-uses-typescript-react-and-mui-and-a-documentation-site-uses-starlight.md)
   — a documentation site uses Starlight
-- [`AGENTS.md`](../../AGENTS.md) — the Layout's capability families
+- [The package catalog](../../.github/instructions/package-catalog.instructions.md) — the capability families and their
+  packages
 - [#1088](https://github.com/NCodeGroup/Identity/issues/1088) (this decision)

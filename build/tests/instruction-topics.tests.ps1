@@ -14,6 +14,7 @@ $ErrorActionPreference = 'Stop'
 $checker = Join-Path $PSScriptRoot '..' 'instruction-topics.ps1'
 $fixtureRoot = Join-Path ([System.IO.Path]::GetTempPath()) "identity-instruction-topics-$([guid]::NewGuid().ToString('N'))"
 $testCount = 0
+$linkedNames = 'audit', 'charts', 'csharp-production', 'csharp-testing', 'repository'
 
 function Get-Instruction([string]$Globs, [string]$Body = '') {
     return "---`ndescription: `"d`"`napplyTo: `"$Globs`"`n---`n`n# Title`n$Body"
@@ -29,18 +30,33 @@ function Get-Index([string[]]$Names) {
     return "`n## Topic files`n`n$lines`n## 1. Rules`n"
 }
 
-# The files of a repository with one topic of each core file and no problem, by path.
+function Get-Guide([string[]]$Names) {
+    $lines = ($Names | ForEach-Object { "[``$_.instructions.md``](.github/instructions/$_.instructions.md)`n" }) -join ''
+    return "# Guide`n`n$lines"
+}
+
+# The files of a repository with one topic of each core file, a file for one kind of work, one for every task and one
+# only a link leads to, and no problem, by path.
 function Get-GoodFile {
     return [ordered]@{
+        'AGENTS.md'                                                = Get-Guide $linkedNames
+        '.template/template-owned.txt'                             = ".github/instructions/csharp.instructions.md`n.claude/rules/csharp.md`n"
+        '.github/instructions/audit.instructions.md'               = Get-Instruction '.github/instructions/audit.instructions.md'
+        '.github/instructions/charts.instructions.md'              = Get-Instruction 'charts/**'
+        '.github/instructions/repository.instructions.md'          = Get-Instruction '**'
         '.github/instructions/csharp-production.instructions.md'   = Get-Instruction 'src/**/*.cs' (Get-Index 'csharp-store')
         '.github/instructions/csharp-testing.instructions.md'      = Get-Instruction 'tests/**/*.cs' (Get-Index 'csharp-testing-host')
         '.github/instructions/csharp-store.instructions.md'        = Get-Instruction 'src/**/*Store.cs,src/Data?/*.cs'
         '.github/instructions/csharp-testing-host.instructions.md' = Get-Instruction 'tests/*Host*/**/*.cs'
         '.github/instructions/csharp.instructions.md'              = '# No scope: the template owns it'
+        '.claude/rules/charts.md'                                  = Get-Rule 'charts' 'charts/**'
+        '.claude/rules/csharp.md'                                  = '# The template owns it'
+        '.claude/rules/repository.md'                              = '@../../.github/instructions/repository.instructions.md'
         '.claude/rules/csharp-production.md'                       = Get-Rule 'csharp-production' 'src/**/*.cs'
         '.claude/rules/csharp-testing.md'                          = Get-Rule 'csharp-testing' 'tests/**/*.cs'
         '.claude/rules/csharp-store.md'                            = Get-Rule 'csharp-store' 'src/**/*Store.cs', 'src/Data?/*.cs'
         '.claude/rules/csharp-testing-host.md'                     = Get-Rule 'csharp-testing-host' 'tests/*Host*/**/*.cs'
+        'charts/app/Chart.yaml'                                    = ''
         'src/UserStore.cs'                                         = ''
         'src/Data1/Row.cs'                                         = ''
         'tests/My.Host.Tests/A/HostTests.cs'                       = ''
@@ -69,11 +85,29 @@ function Assert-Problems([string]$Name, [hashtable]$Changes, [string[]]$Expected
     Write-Host "PASS: $Name"
 }
 
+$charts = '.github/instructions/charts.instructions.md'
+$chartsRule = '.claude/rules/charts.md'
 $store = '.github/instructions/csharp-store.instructions.md'
 $storeRule = '.claude/rules/csharp-store.md'
 
 try {
     Assert-Problems 'files that agree have no problem' @{} @()
+
+    Assert-Problems 'an instruction file AGENTS.md does not link is reported, whatever else names it' @{
+        'AGENTS.md' = (Get-Guide ($linkedNames -cne 'charts')) + "Read ``$charts``.`n"
+    } @("${charts}: AGENTS.md doesn't link it")
+
+    Assert-Problems 'a core file AGENTS.md does not link is reported' @{
+        'AGENTS.md' = Get-Guide ($linkedNames -cne 'csharp-testing')
+    } @(".github/instructions/csharp-testing.instructions.md: AGENTS.md doesn't link it")
+
+    Assert-Problems 'an instruction file for one kind of work without a rules file is reported' @{ $chartsRule = $null } @(
+        "${charts}: there is no $chartsRule, so Claude Code never loads it"
+    )
+
+    Assert-Problems 'a rules file with paths for a file of every task is reported' @{
+        '.claude/rules/repository.md' = Get-Rule 'repository' 'src/**/*.cs'
+    } @('.claude/rules/repository.md: its paths name src/**/*.cs, which the applyTo of .github/instructions/repository.instructions.md lacks')
 
     Assert-Problems 'a topic file without a rules file is reported' @{ $storeRule = $null } @(
         "${store}: there is no $storeRule, so Claude Code never loads it"

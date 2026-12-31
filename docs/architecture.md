@@ -5,8 +5,9 @@ requirements.
 
 ## Components
 
-The packages, hosts, analyzers and web apps, and the folder each lives in, are listed in
-[AGENTS.md](../AGENTS.md#layout). [Capabilities](https://identity.ncode.io/concepts/capabilities/) describes each
+The packages, hosts, analyzers and web apps are listed in the
+[package catalog](../.github/instructions/package-catalog.instructions.md), and [AGENTS.md](../AGENTS.md#layout) says
+which folder each kind lives in. [Capabilities](https://identity.ncode.io/concepts/capabilities/) describes each
 capability's architecture, with the decisions and code behind it.
 
 ```mermaid
@@ -82,5 +83,6 @@ flowchart LR
 
 CI runs the Definition of Done, `./build/dod.ps1`, on every pull request, in the merge queue and on each push to `main`
 or a release line (`.github/workflows/ci.yml`), and `.github/workflows/frontend.yml` gates the web apps' workspace.
-Releases are cut from `release/vX.Y` lines and published as [GOVERNANCE.md](../GOVERNANCE.md#releases-branches--tags)
-describes; `AGENTS.md`'s Landing section says `release: none`, so no plan tags a release.
+Every plan that ships is a release: its merge tags `main` and publishes the release, as
+[GOVERNANCE.md](../GOVERNANCE.md#releases-branches--tags) describes, because `AGENTS.md`'s Landing section says
+`release: tag+release`.

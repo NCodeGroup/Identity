@@ -3,22 +3,31 @@
 
 <#
 .SYNOPSIS
-    Checks that each C# topic instruction file loads for the code it governs, in every agent.
+    Checks that each instruction file loads for the work it governs, in every agent.
 
 .DESCRIPTION
+    AGENTS.md holds what every task needs and links each file of .github/instructions/ with the work that needs it.
+    Copilot loads such a file by its applyTo, and Claude Code by the .claude/rules/ file of the same name and its paths
+    (ADR-1170). An applyTo of ** alone loads the file in every session, so its rules file has no paths, and an applyTo
+    that names only the file itself leaves it to a reader AGENTS.md sends there, so it needs no rules file.
+
     The C# conventions are in two core files, csharp-production and csharp-testing, and in topic files,
-    csharp-<topic>.instructions.md, whose applyTo names the code each governs (ADR-1170). Copilot loads a topic file by
-    its applyTo, Claude Code by the paths of the .claude/rules/ file of the same name, and either reads it for a change no
-    path shows by the line that names it under the core file's Topic files heading. A topic file whose name starts with
-    csharp-testing- belongs to csharp-testing, and every other one to csharp-production.
+    csharp-<topic>.instructions.md, whose applyTo names the code each governs. An agent reads a topic file for a change
+    no path shows by the line that names it under the core file's Topic files heading, in the place of a link in
+    AGENTS.md. A topic file whose name starts with csharp-testing- belongs to csharp-testing, and every other one to
+    csharp-production.
+
+    The files .template/template-owned.txt lists are the project template's, whose own tests check them, so the check
+    skips them.
 
     Outputs one string per problem, and nothing when clean:
     - a core file that is missing;
     - an instruction file with no applyTo;
-    - an instruction file with no .claude/rules/ file of its name, or one whose paths are other globs or that doesn't name
-      the instruction file;
+    - an instruction file that AGENTS.md doesn't link, or, for a topic file, that its core file's Topic files list
+      doesn't name;
+    - an instruction file with no .claude/rules/ file of its name, or one whose paths are other globs or that doesn't
+      name the instruction file;
     - a .claude/rules/csharp-*.md file with no instruction file of its name;
-    - a topic file its core file's Topic files list doesn't name;
     - a glob that matches no file Git tracks or would add.
 
 .PARAMETER Root
@@ -39,7 +48,8 @@ $instructions = Join-Path $Root '.github' 'instructions'
 $rules = Join-Path $Root '.claude' 'rules'
 
 # The files of the project template, which a template update replaces and the template's own tests check.
-$templateNames = 'csharp', 'csharp-tests'
+$templateOwned = @(Get-Content -LiteralPath (Join-Path $Root '.template' 'template-owned.txt'))
+$guide = Get-Content -Raw -LiteralPath (Join-Path $Root 'AGENTS.md')
 $coreNames = 'csharp-production', 'csharp-testing'
 
 # The pattern of a glob for a line of the file list: ** is any number of folders, and * and ? stay inside one.
@@ -76,9 +86,9 @@ foreach ($core in $coreNames) {
     $indexed[$core] = @($links | ForEach-Object { $_.Groups['name'].Value })
 }
 
-$names = @(Get-ChildItem -LiteralPath $instructions -File -Filter 'csharp*.instructions.md' |
+$names = @(Get-ChildItem -LiteralPath $instructions -File -Filter '*.instructions.md' |
+        Where-Object { ".github/instructions/$($_.Name)" -cnotin $templateOwned } |
         ForEach-Object { $_.Name -creplace '\.instructions\.md\z', '' } |
-        Where-Object { $_ -cnotin $templateNames } |
         Sort-Object)
 
 foreach ($name in $names) {
@@ -96,10 +106,15 @@ foreach ($name in $names) {
         if (-not [regex]::IsMatch($fileList, $pattern)) { "${file}: its glob $glob matches no file" }
     }
 
-    if ($name -cnotin $coreNames) {
+    if (-not $name.StartsWith('csharp-', [StringComparison]::Ordinal) -or $name -cin $coreNames) {
+        if (-not $guide.Contains("]($file)", [StringComparison]::Ordinal)) { "${file}: AGENTS.md doesn't link it" }
+    }
+    else {
         $core = if ($name.StartsWith('csharp-testing-', [StringComparison]::Ordinal)) { 'csharp-testing' } else { 'csharp-production' }
         if ($name -cnotin $indexed[$core]) { "${file}: the Topic files list of $core.instructions.md doesn't name it" }
     }
+
+    if ($globs.Count -eq 1 -and $globs[0] -ceq $file) { continue }
 
     $rulePath = Join-Path $rules "$name.md"
     if (-not (Test-Path -LiteralPath $rulePath)) {
@@ -109,18 +124,20 @@ foreach ($name in $names) {
     $rule = (Get-Content -Raw -LiteralPath $rulePath) -replace "`r`n", "`n"
     $front = [regex]::Match($rule, '\A---\n(?<body>.*?)\n---\n', 'Singleline').Groups['body'].Value
     $paths = @([regex]::Matches($front, '(?m)^\s*- "(?<glob>[^"\n]+)"$') | ForEach-Object { $_.Groups['glob'].Value })
-    foreach ($glob in $globs) {
+    # A rules file without paths loads in every session, which is what an applyTo of ** alone means.
+    $scoped = @(if ($globs.Count -ne 1 -or $globs[0] -cne '**') { $globs })
+    foreach ($glob in $scoped) {
         if ($glob -cnotin $paths) { ".claude/rules/$name.md: its paths lack $glob, which the applyTo of $file names" }
     }
     foreach ($glob in $paths) {
-        if ($glob -cnotin $globs) { ".claude/rules/$name.md: its paths name $glob, which the applyTo of $file lacks" }
+        if ($glob -cnotin $scoped) { ".claude/rules/$name.md: its paths name $glob, which the applyTo of $file lacks" }
     }
     if (-not $rule.Contains($file, [StringComparison]::Ordinal)) { ".claude/rules/$name.md: it doesn't name $file" }
 }
 
 $ruleNames = @(Get-ChildItem -LiteralPath $rules -File -Filter 'csharp*.md' -ErrorAction Ignore |
+        Where-Object { ".claude/rules/$($_.Name)" -cnotin $templateOwned } |
         ForEach-Object { $_.BaseName } |
-        Where-Object { $_ -cnotin $templateNames } |
         Sort-Object)
 foreach ($name in $ruleNames) {
     if ($name -cnotin $names) { ".claude/rules/$name.md: there is no .github/instructions/$name.instructions.md" }

@@ -178,6 +178,23 @@ try {
     Assert-True $name ($redirectWait[1] -ceq 'id' -and $redirectWait[2] -ceq 'authorization-error' -and $redirectWait[4] -ceq '^\s*invalid_request\s*$') "got '$($redirectWait -join ' ')'."
     Complete-Test $name
 
+    $name = 'the FAPI template requests two scopes and waits on the OP''s error pages'
+    $fapiConfig = $fapi | ConvertFrom-Json -AsHashtable
+    Assert-True $name ($fapiConfig.client.scope -ceq 'openid profile' -and $fapiConfig.client2.scope -ceq 'openid profile') "the scopes are '$($fapiConfig.client.scope)' and '$($fapiConfig.client2.scope)'."
+    $errorPages = @(
+        @('fapi1-advanced-final-ensure-authorization-request-without-request-object-fails', '^\s*invalid_request\s*$'),
+        @('fapi1-advanced-final-par-attempt-reuse-request_uri', '^\s*invalid_request_uri\s*$'),
+        @('fapi1-advanced-final-par-attempt-to-use-expired-request_uri', '^\s*invalid_request_uri\s*$')
+    )
+    foreach ($errorPage in $errorPages) {
+        $entries = @($fapiConfig.override[$errorPage[0]].browser)
+        $wait = @($entries[-1].tasks[-1].commands[0])
+        Assert-True $name ($wait[0] -ceq 'wait' -and $wait[2] -ceq 'authorization-error' -and $wait[4] -ceq $errorPage[1] -and $wait[5] -ceq 'update-image-placeholder-optional') "the override of $($errorPage[0]) does not wait for its error page."
+    }
+    $reuse = @($fapiConfig.override['fapi1-advanced-final-par-attempt-reuse-request_uri'].browser)
+    Assert-True $name ($reuse.Count -eq 2 -and $reuse[0]['match-limit'] -eq 1) 'the reuse override does not sign in once before its error page.'
+    Complete-Test $name
+
     Write-Host "$testCount conformance-seed-credentials checks passed."
 }
 finally {

@@ -20,8 +20,10 @@ namespace NCode.Identity.OpenId.Integration.Tests.Endpoints;
 // The interactive sign-in resolves the subject its verifier answers within the connection alone (ADR-1035).
 public class InteractiveSignInPrincipalTests
 {
+    #region PostLoginAsync Tests
+
     [Fact]
-    public async Task PostLogin_WhenTheAccountsIdEqualsAnotherPrincipalsId_SignsInAsTheAccountsOwnPrincipal()
+    public async Task PostLoginAsync_WhenTheAccountsIdEqualsAnotherPrincipalsId_SignsInAsTheAccountsOwnPrincipal()
     {
         await using var factory = new HostApplicationFactory();
         var victimPrincipalId = await factory.SeedPasswordlessLocalAccountAsync(
@@ -75,6 +77,10 @@ public class InteractiveSignInPrincipalTests
         Assert.Single(accountSessions);
     }
 
+    #endregion
+
+    #region Helpers
+
     // A backend whose identifiers are its own to choose, such as a host's user table.
     private sealed class StubCredentialVerifier(string subject) : IInteractiveCredentialVerifier
     {
@@ -100,4 +106,6 @@ public class InteractiveSignInPrincipalTests
             return ValueTask.FromResult<ClaimsPrincipal?>(new ClaimsPrincipal(identity));
         }
     }
+
+    #endregion
 }

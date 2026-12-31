@@ -124,8 +124,9 @@ as `application/samlmetadata+xml`. The package of the strategy maps it.
   signed response is accepted too
   ([ADR-1574](1574-a-saml-sign-in-takes-one-solicited-signed-assertion-and-one-name-identifier-format.md) section 3).
 - It names every signing certificate in its validity window, so a provider learns the next one before it signs, and the
-  encryption certificate of the active key alone, so a provider encrypts to the current one while the earlier ones still
-  decrypt ([ADR-1403](1403-a-stored-secret-has-an-active-window-inside-its-validity-window-honored-on-every-use.md)).
+  encryption certificate of one key alone, the one in its active window that activated last, so a provider encrypts to
+  the current one while the earlier ones still decrypt
+  ([ADR-1403](1403-a-stored-secret-has-an-active-window-inside-its-validity-window-honored-on-every-use.md)).
 - It has no `SingleLogoutService`: single logout is not part of the strategy
   ([ADR-1572](1572-a-tenant-federates-over-openid-connect-or-saml-and-not-over-ws-federation.md)).
 
@@ -138,7 +139,8 @@ refused with `409`, because the strategy presents none. A connection needs no ke
 signed request and encrypts nothing.
 
 - The server issues a self-signed X.509 certificate when it generates the key pair, while it holds the private key:
-  SHA-256, the subject `CN=` and the connection's name, a random serial number, and the secret's own validity.
+  SHA-256, the subject `CN=` and the first 64 characters of the connection's name, the most RFC 5280 allows a common
+  name, a random serial number, and the secret's own validity.
 - The certificate is public and is stored beside the public key
   ([ADR-1268](1268-an-asymmetric-secrets-public-key-is-stored-beside-it-and-read-without-its-private-key.md)), so the
   metadata is written without a read of private material, and the same certificate is answered every time. The
@@ -147,8 +149,10 @@ signed request and encrypts nothing.
   rotated, because a provider holds the certificate and not the date.
 - A rotation is
   [ADR-1563](1563-a-connection-owns-its-upstream-credentials-as-secrets-and-fetches-provider-documents-on-use.md)
-  section 3's: the replacement is published at once and signs from its `activatesWhen`, which the operator sets to a
-  time by which the provider has read the metadata, or has been given the new certificate.
+  section 3's. A signing replacement is published at once and signs from its `activatesWhen`, which the operator sets to
+  a time by which the provider has read the metadata, or has been given the new certificate. An encryption replacement
+  is published in the metadata from its `activatesWhen`, and the key it replaces decrypts for as long as its validity
+  window lasts.
 
 ## Options considered
 

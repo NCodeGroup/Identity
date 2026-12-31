@@ -803,20 +803,22 @@ Garnet works through `resp` but has no failover of its own.
 
 **One provider serves every need.** NCode.Coordination can split them, such as BFF sessions on PostgreSQL and counters
 on Valkey, but the hosts bind one, and only the management console keeps BFF sessions on the platform. Consider a split
-when end users' own BFF sessions must outlive a Valkey failover.
+when no end user's own BFF session may be lost: a Valkey failover keeps each session the replica holds and can lose the
+last ones written.
 
 **Still to prove, before production depends on it:**
 
-1. **A Sentinel failover.** NCode.Coordination's tests promote a Valkey replica
-   [without Sentinel](https://github.com/NCodeGroup/Coordination/blob/v0.36.0/src/NCode.Coordination.Resp/README.md),
-   where a client can take up to 60 seconds to notice. The lab should fail over the Sentinel setup under load.
+1. **A Sentinel failover under load.** The [tests](#what-a-sentinel-failover-does) write from one caller to servers in
+   one container, without TLS or a password. The lab should fail over its own Sentinel setup under load, by killing the
+   primary and by cutting its node off, which closes no connection, so clients can see a primary that hangs.
 2. **A failover of ElastiCache Serverless.** The provider needs Lua scripts, sharded pub/sub and `INFO` from inside a
    script, or its own substitute where a service refuses it. NCode.Coordination's RESP suites, run on 2026-12-30 against
    a serverless cache on Valkey 9.0 over TLS, pass: 237 tests passed and 5 skipped, the three runs that drop
    connections, which a serverless cache can't do since it refuses `CLIENT LIST` and `CLIENT KILL`, and two that the kit
    skips for a provider that declares atomicity across partitions
-   ([the readme's Verification section](https://github.com/NCodeGroup/Coordination/blob/main/src/NCode.Coordination.Resp/README.md#verification)).
+   ([the readme's Verification section](https://github.com/NCodeGroup/Coordination/blob/v1.0.4/src/NCode.Coordination.Resp/README.md#verification)).
    What a failover of the service does to the provider's subscriptions and watches is not tested.
+
 ### Better Stack, evaluated and not chosen
 
 Better Stack, known for its observability products, also sells servers, managed Kubernetes, managed databases and load

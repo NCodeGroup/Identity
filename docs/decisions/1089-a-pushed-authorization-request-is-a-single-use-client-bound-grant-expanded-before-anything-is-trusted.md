@@ -53,11 +53,15 @@ any of them.**
   `request_uri` the user agent loads again before the end user has signed in, such as on a reload, is expanded again
   (RFC 9126 §4; FAPI 2.0 Security Profile §5.3.2.2, note 3). The authorization request carries the `request_uri` it was
   expanded from as `IAuthorizationRequest.PushedRequestUri`, through any parked continuation, and the server revokes the
-  grant with `SetRevokedOnceAsync` right before it creates the authorization ticket. A request whose grant is already
-  revoked is answered `invalid_request_uri` at the client's redirect URI, so one pushed request yields one
-  authorization, and a later visit with its `request_uri` is refused like an unknown one. Revocation applies whether or
-  not the lifetime has passed, so an end user who signs in after the `request_uri` expires still completes the
-  authorization the endpoint accepted.
+  grant with `SetRevokedOnceAsync` right before it creates the authorization ticket, so one pushed request yields one
+  authorization. A visit that presents the `request_uri` once its grant is revoked fails the lookup and is answered
+  `invalid_request_uri` directly as `400`, never redirected, as every failed lookup is (see the client binding below).
+  Two visits that both expanded the grant before either was authorized race at the revocation, and the one that loses is
+  answered `invalid_request_uri` at the client's redirect URI: its request was expanded from the grant and its
+  `redirect_uri` was checked against the client's registration before the authorization began, so the error goes only to
+  a redirect URI the client registered, as any other authorization error does. Revocation applies whether or not the
+  lifetime has passed, so an end user who signs in after the `request_uri` expires still completes the authorization the
+  endpoint accepted.
 - **Secrets are never stored.** `client_secret`, `client_assertion` and `client_assertion_type` are stripped from the
   parameters before storage. They authenticated the push and have no role at the authorization endpoint.
 - **Expansion before delivery is derived.** The authorization endpoint handler expands a PAR `request_uri` right after

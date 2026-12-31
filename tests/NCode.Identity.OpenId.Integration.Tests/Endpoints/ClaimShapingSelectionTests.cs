@@ -27,6 +27,8 @@ public class ClaimShapingSelectionTests
     private const string BlueScope = "blue.read";
     private const string GreenScope = "green.read";
 
+    #region Scaffolding
+
     private sealed class SelectionFactory : BootstrapAdminApplicationFactory
     {
         protected override void ConfigureWebHost(IWebHostBuilder builder)
@@ -117,6 +119,10 @@ public class ClaimShapingSelectionTests
         return color;
     }
 
+    #endregion
+
+    #region ClientCredentials Tests
+
     [Fact]
     public async Task ClientCredentials_TwoClientsOfOneTenant_GetTheirSelectedShapersClaims()
     {
@@ -168,6 +174,10 @@ public class ClaimShapingSelectionTests
         Assert.Equal("blue", blue);
         Assert.Equal("green", green);
     }
+
+    #endregion
+
+    #region ManagementApi Tests
 
     [Fact]
     public async Task ManagementApi_ClientWithAnUnknownShaper_IsAProblemResponse()
@@ -224,4 +234,6 @@ public class ClaimShapingSelectionTests
         var detail = JsonElement.Parse(body).GetProperty("detail").GetString();
         Assert.Contains("purple", detail, StringComparison.Ordinal);
     }
+
+    #endregion
 }

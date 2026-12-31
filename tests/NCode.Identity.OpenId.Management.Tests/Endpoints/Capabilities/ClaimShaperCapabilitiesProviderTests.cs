@@ -13,6 +13,8 @@ public sealed class ClaimShaperCapabilitiesProviderTests : IDisposable
 
     public void Dispose() => MockRepository.Verify();
 
+    #region Scaffolding
+
     private static ClaimShaperRegistration CreateRegistration(
         string name,
         string[] stages,
@@ -26,8 +28,12 @@ public sealed class ClaimShaperCapabilitiesProviderTests : IDisposable
             ShaperType = typeof(object),
         };
 
+    #endregion
+
+    #region HandleAsync Tests
+
     [Fact]
-    public async Task HandleAsync_ListsEachRegistrationWithItsOrderAndRequiredFlag()
+    public async Task HandleAsync_RegisteredShapers_ListsEachWithItsOrderAndRequiredFlag()
     {
         var first = CreateRegistration("first", ["a", "b"]);
         var second = CreateRegistration("second", ["a"], isRequired: true);
@@ -62,4 +68,6 @@ public sealed class ClaimShaperCapabilitiesProviderTests : IDisposable
         Assert.True(section[1].IsRequired);
         Assert.Equal(0, section[1].Order["a"]);
     }
+
+    #endregion
 }

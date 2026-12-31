@@ -21,6 +21,8 @@ public class ClaimShapingOrderTests
     private const string TierClaim = "https://example.com/tier";
     private const string BadgeClaim = "https://example.com/badge";
 
+    #region Scaffolding
+
     private sealed class FirstShaper : IClaimShaper
     {
         public ValueTask ShapeAsync(
@@ -78,6 +80,10 @@ public class ClaimShapingOrderTests
         return JsonElement.Parse(payloadBytes);
     }
 
+    #endregion
+
+    #region ClientCredentials Tests
+
     [Fact]
     public async Task ClientCredentials_TwoShapers_RunInTheirDeclaredOrder()
     {
@@ -128,4 +134,6 @@ public class ClaimShapingOrderTests
         var accessToken = DecodeJwtPayload(accessTokenValue);
         Assert.Equal("badge-gold", accessToken.GetProperty(BadgeClaim).GetString());
     }
+
+    #endregion
 }

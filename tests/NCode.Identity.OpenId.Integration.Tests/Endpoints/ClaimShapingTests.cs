@@ -225,6 +225,8 @@ public class ClaimShapingTests
 
     #endregion
 
+    #region UserInfo Tests
+
     [Fact]
     public async Task UserInfo_ShapedClaim_IsInTheJsonResponse()
     {
@@ -321,6 +323,10 @@ public class ClaimShapingTests
         Assert.Contains(TeamClaim, audited.ClaimNames);
         Assert.DoesNotContain("email", audited.ClaimNames);
     }
+
+    #endregion
+
+    #region AuthorizationCode Tests
 
     [Fact]
     public async Task AuthorizationCode_ShapedClaim_IsInTheAccessTokenAndTheIdToken()
@@ -419,6 +425,32 @@ public class ClaimShapingTests
     }
 
     [Fact]
+    public async Task AuthorizationCode_ShaperThatThrows_IsServerError()
+    {
+        await using var factory = new HostApplicationFactory();
+        await factory.SeedLocalAccountAsync(
+            UserName,
+            Password,
+            Email,
+            true,
+            CancellationToken.None
+        );
+        await factory.SeedPublicClientAsync(ClientId, [RedirectUri], CancellationToken.None);
+        await using var derived = factory.WithWebHostBuilder(UseShaper<ThrowingShaper>("throwing"));
+        var client = CreateClient(derived);
+
+        using var response = await RedeemCodeAsync(client, null, CancellationToken.None);
+
+        Assert.Equal(HttpStatusCode.InternalServerError, response.StatusCode);
+        var body = JsonElement.Parse(await response.Content.ReadAsStringAsync());
+        Assert.Equal("server_error", body.GetProperty("error").GetString());
+    }
+
+    #endregion
+
+    #region ClientCredentials Tests
+
+    [Fact]
     public async Task ClientCredentials_ShapedClaim_IsInTheAccessToken()
     {
         await using var factory = new HostApplicationFactory();
@@ -457,25 +489,5 @@ public class ClaimShapingTests
         Assert.Equal("blue", accessToken.GetProperty(TeamClaim).GetString());
     }
 
-    [Fact]
-    public async Task AuthorizationCode_ShaperThatThrows_IsServerError()
-    {
-        await using var factory = new HostApplicationFactory();
-        await factory.SeedLocalAccountAsync(
-            UserName,
-            Password,
-            Email,
-            true,
-            CancellationToken.None
-        );
-        await factory.SeedPublicClientAsync(ClientId, [RedirectUri], CancellationToken.None);
-        await using var derived = factory.WithWebHostBuilder(UseShaper<ThrowingShaper>("throwing"));
-        var client = CreateClient(derived);
-
-        using var response = await RedeemCodeAsync(client, null, CancellationToken.None);
-
-        Assert.Equal(HttpStatusCode.InternalServerError, response.StatusCode);
-        var body = JsonElement.Parse(await response.Content.ReadAsStringAsync());
-        Assert.Equal("server_error", body.GetProperty("error").GetString());
-    }
+    #endregion
 }

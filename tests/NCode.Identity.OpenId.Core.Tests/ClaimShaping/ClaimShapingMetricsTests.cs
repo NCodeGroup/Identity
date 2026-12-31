@@ -180,6 +180,8 @@ public class ClaimShapingMetricsTests : BaseTests, IAsyncLifetime
 
     #endregion
 
+    #region RunAsync Tests
+
     [Fact]
     public async Task RunAsync_AppliedShaper_RecordsOneMeasurement()
     {
@@ -197,4 +199,6 @@ public class ClaimShapingMetricsTests : BaseTests, IAsyncLifetime
 
         AssertTags("throwing", ClaimShapingStages.IdToken, AuthenticationMetrics.FailedOutcome);
     }
+
+    #endregion
 }

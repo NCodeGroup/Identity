@@ -25,6 +25,8 @@ public class ClaimShaperManagementTests
     private const string CallerPassword = "shaper-management-caller-password";
     private const string RedirectUri = "https://client.example/callback";
 
+    #region Scaffolding
+
     private static string ClientRoute(string clientId) =>
         $"/api/tenants/{HostApplicationFactory.TenantId}/clients/{clientId}/claim-shapers";
 
@@ -71,6 +73,10 @@ public class ClaimShaperManagementTests
         ) => ValueTask.CompletedTask;
     }
 
+    #endregion
+
+    #region Capabilities Tests
+
     [Fact]
     public async Task Capabilities_RegisteredShapers_AreListedInOrder()
     {
@@ -97,6 +103,10 @@ public class ClaimShaperManagementTests
         Assert.False(shapers[0].GetProperty("isRequired").GetBoolean());
         Assert.True(shapers[2].GetProperty("isRequired").GetBoolean());
     }
+
+    #endregion
+
+    #region ClientClaimShapers Tests
 
     [Fact]
     public async Task ClientClaimShapers_Selection_ListsSelectedAndRequired()
@@ -130,6 +140,10 @@ public class ClaimShaperManagementTests
             .ToList();
         Assert.Equal(["blue", "audit"], applying);
     }
+
+    #endregion
+
+    #region ClaimShaperReads Tests
 
     [Fact]
     public async Task ClaimShaperReads_CallerWithoutAuthority_AreRefused()
@@ -170,4 +184,6 @@ public class ClaimShaperManagementTests
             Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
         }
     }
+
+    #endregion
 }

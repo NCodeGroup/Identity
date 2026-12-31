@@ -791,7 +791,12 @@ when end users' own BFF sessions must outlive a Valkey failover.
    [without Sentinel](https://github.com/NCodeGroup/Coordination/blob/v0.36.0/src/NCode.Coordination.Resp/README.md),
    where a client can take up to 60 seconds to notice. The lab should fail over the Sentinel setup under load.
 2. **ElastiCache Serverless.** The provider needs Lua scripts, sharded pub/sub and `INFO` from inside a script. AWS
-   documents the commands as supported, but no test has run the provider there.
+   documents the commands as supported, but the provider doesn't work there: NCode.Coordination's RESP suites, run
+   against a serverless cache on Valkey 9.0 over TLS on 2026-12-30, fail every test in their initializer, where the
+   startup probe's `INFO server` inside a script is refused with `ERR This Valkey command is not allowed from script`,
+   so nothing past the probe has run. No managed service is verified until a run passes the probe and every suite
+   ([NCodeGroup/Coordination#249](https://github.com/NCodeGroup/Coordination/issues/249)); until then a cell on AWS runs
+   node-based ElastiCache for Valkey, which is not yet verified either.
 ### Better Stack, evaluated and not chosen
 
 Better Stack, known for its observability products, also sells servers, managed Kubernetes, managed databases and load
@@ -1553,7 +1558,7 @@ commitments are worth more with every cell added.
 |---|---|---|
 | **RDS for PostgreSQL, Multi-AZ** | ✓ The default | A managed primary with a synchronous standby in another zone and automatic failover in about 1–2 minutes; db.t4g.small is the cheapest HA database on AWS. Its Multi-AZ DB cluster variant adds two readable standbys and failover in about 35 seconds on larger instance classes _(verify)_. |
 | **Aurora Serverless v2** | Later | Scales capacity in half-ACU steps at about $0.12 per ACU-hour _(verify)_, with fast failover to a reader in another zone. HA needs a writer and a reader, so at least 2 × 0.5 ACU (~$90/month) before storage and I/O, more than RDS Multi-AZ. It can scale to zero, but an identity provider can't take the cold-resume delay on the first sign-in. Worth it at scale, for spiky load or global databases. |
-| **ElastiCache Serverless for Valkey** | ✓ | No nodes, spread over zones, from a minimum of about $6/month _(verify)_; it takes Valkey off the cluster, and with it the only stateful pod. |
+| **ElastiCache Serverless for Valkey** | Not yet | No nodes, spread over zones, from a minimum of about $6/month _(verify)_; it would take Valkey off the cluster, and with it the only stateful pod. The RESP provider's startup probe is refused there, so no run has passed ([Still to prove](#which-to-run-where)). |
 | **ECS on Fargate** | ✓ Cheapest multi-AZ start | No control-plane fee and no nodes to patch; see below. |
 | **Lambda** | ✗ | The host is a long-lived ASP.NET Core process: hosted services flush usage and audit records, prune grants and roll keys over; replicas subscribe to change notifications; tenants are cached in memory; PBKDF2 needs steady CPU. Per-request functions would break those, add .NET cold starts to sign-ins, and need RDS Proxy for connection pooling. |
 

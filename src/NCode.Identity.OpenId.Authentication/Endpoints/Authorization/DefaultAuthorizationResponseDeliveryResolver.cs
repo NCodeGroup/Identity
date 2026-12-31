@@ -318,10 +318,12 @@ internal class DefaultAuthorizationResponseDeliveryResolver(
                 && RedirectUriMatcher.MatchesLoopbackWithAnyPort(redirectUriValue, registered)
             )
         );
+        // RFC 6749 §4.1.2.1 names no code for an invalid redirect URI, and RFC 9126 §2.3 answers a pushed request with
+        // the codes of RFC 6749 §5.2, so an unregistered one is an invalid parameter at both endpoints (ADR-1203).
         if (!isRegistered)
         {
             throw errorFactory
-                .UnauthorizedClient(
+                .InvalidRequest(
                     "The specified 'redirect_uri' is not valid for the associated 'client_id'."
                 )
                 .WithStatusCode(StatusCodes.Status400BadRequest)

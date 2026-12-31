@@ -1348,10 +1348,14 @@ the stacks and components is [#87](https://github.com/NCodeGroup/Identity/issues
 - **Alerting:** Grafana Cloud alerts on token-endpoint error rate and p95 latency, shed requests
   (`ncode.identity.admission.shed`), certificate expiry, database connections and replication lag, and node/disk
   pressure; on-call via Grafana IRM's free tier, paging as the [incident-response runbook](incident-response.md) says; a
-  public status page (`status.ncodeid.com`, UptimeRobot free). Each cluster keeps its metrics within 1,500 active series
-  and each cell within 2,000, on Grafana Cloud Free while only the developer plan runs and on Pro from the first paid
-  plan
-  ([ADR-1525](decisions/1525-each-cluster-and-cell-keeps-its-metrics-within-a-series-budget-on-grafana-cloud-free-then-pro.md)).
+  public status page (`status.ncodeid.com`, UptimeRobot free). Each cluster runs one collector, Grafana Alloy through
+  Grafana's Kubernetes monitoring chart, which sends the cluster's and its cells' metrics, logs and traces to one
+  Grafana Cloud stack in AWS `us-east-2`. `live/bootstrap` creates the stack and, for each cluster, a token that can
+  only write telemetry. The cells reach the collector over OTLP gRPC inside the cluster, it keeps every trace with an
+  error and 10% of the rest through a sampler keyed by trace ID, and it keeps logs at Information and above, every audit
+  entry among them. Each cluster keeps its metrics within 1,500 active series and each cell within 2,000, on Grafana
+  Cloud Free while only the developer plan runs and on Pro from the first paid plan
+  ([ADR-1525](decisions/1525-each-clusters-collector-sends-telemetry-to-grafana-cloud-within-series-budgets.md)).
 - **Audit events**
   ([ADR-1047](decisions/1047-observation-is-a-fault-isolated-event-seam-that-audit-specializes-and-protocol-errors-reach-once.md))
   contain personal data: each cell's audit store keeps them 90 days, its logs for the Grafana Cloud plan's log retention

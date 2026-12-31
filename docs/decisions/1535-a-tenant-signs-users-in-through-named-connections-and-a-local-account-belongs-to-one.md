@@ -116,7 +116,8 @@ looked up, keeps its raw subject as its reference when that names no principal, 
 
 Subject validation resolves the subject's connection from that claim and refuses with `access_denied` an unknown or
 disabled connection, a connection the client's `allowed_connections` does not list, and a connection that differs from
-the connection the request names.
+the connection the request names. Token exchange answers such a refusal with `invalid_request`
+([ADR-1101](1101-token-exchange-issues-delegation-and-impersonation-tokens-from-tokens-the-tenant-issued.md)).
 
 ### 3. A local account belongs to one local connection
 

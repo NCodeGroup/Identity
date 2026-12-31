@@ -34,7 +34,7 @@ forces shape what happens when an end user is blocked, disabled or deleted:
 **An administrator blocks an end user through its principal, and blocking, disabling, deleting or resetting the password
 of its account ends its sessions. The end user's standing is a command of its own that every subject validation
 includes, that the interactive sign-in sends before it creates a session, and whose refusal answers the client with
-`access_denied`.**
+`access_denied`, or with `invalid_request` at token exchange.**
 
 1. **The standing is its own command.** `ValidateSubjectStandingCommand(OpenIdContext, SubjectAuthentication,
    OperationDisposition<IOpenIdError>)` asks whether the end user may sign in or get tokens at all, whatever the client

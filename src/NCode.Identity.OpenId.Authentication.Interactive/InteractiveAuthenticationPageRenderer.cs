@@ -283,7 +283,8 @@ internal static class InteractiveAuthenticationPageRenderer
     /// <param name="frame">The document the page is written into.</param>
     /// <param name="form">The form the page posts.</param>
     /// <param name="view">The traits of the page the second-factor kind in use decides: whether it delivered the code,
-    /// which the page words as a mailed code and lets the end user resend, and whether the page links the chooser.</param>
+    /// which the page words as a mailed code and lets the end user resend, and whether the page links the
+    /// chooser.</param>
     public static void RenderSignInCodePage(
         IBufferWriter<char> writer,
         InteractivePageFrame frame,

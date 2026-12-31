@@ -2863,8 +2863,8 @@ internal sealed class InteractiveAuthenticationEndpointHandler(
 
         if (factor.RaisesAuthenticationContext)
         {
-            // The factor is spent, so clearing its count follows a committed change: it runs on its own
-            // bounded token and a failure is logged. See ADR-1351.
+            // The factor is spent, so clearing its count follows a committed change: it runs on its own bounded token
+            // and a failure is logged. See ADR-1351.
             await PostCommitSecurityEffects.ResetPasswordAttemptsAsync(
                 openIdContext.Tenant.TenantId,
                 connection.ConnectionId,
@@ -2971,8 +2971,8 @@ internal sealed class InteractiveAuthenticationEndpointHandler(
         );
         if (!begun.IsAccepted)
         {
-            // A refused factor ends the pending sign-in it was chosen from, as the code page's refusals do
-            // (ADR-1566); the login's first call has no pending sign-in to end.
+            // A refused factor ends the pending sign-in it was chosen from, as the code page's refusals do (ADR-1566);
+            // the login's first call has no pending sign-in to end.
             if (pending is not null)
             {
                 await httpContext.SignOutAsync(

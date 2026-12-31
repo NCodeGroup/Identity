@@ -15,8 +15,8 @@ namespace NCode.Identity.OpenId.Accounts.DataContracts;
 public static class LocalAccountCredentialLimits
 {
     /// <summary>
-    /// Specifies the count of consecutive failures at which a credential is suspended: a credential whose count
-    /// reaches it judges no response until it is removed or replaced.
+    /// Specifies the count of consecutive failures at which a credential is suspended: a credential whose count reaches
+    /// it judges no response until it is removed or replaced.
     /// </summary>
     public const int SuspendedFailureCount = 100;
 }

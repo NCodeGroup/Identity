@@ -134,6 +134,20 @@ jobs:
           refuse --set coordination.provider=resp --set coordination.existingSecret=directory-coordination --set coordination.parts.caCertificates.existingSecret=valkey-ca
           refuse --set coordination.provider=resp --set coordination.parts.existingSecret=valkey --set coordination.parts.caCertificates.existingSecret=valkey-ca --set coordination.parts.caCertificates.key=
           refuse --set coordination.parts.caCertificates.unknownKey=x
+          # Sentinels name the server of a resp provider's parts, by their addresses and their service together, in place
+          # of its port, and each address is a host with an optional port (ADR-1510).
+          valkey=(--set coordination.provider=resp --set coordination.parts.existingSecret=valkey)
+          refuse --set 'coordination.parts.sentinel.addresses={sentinel}' --set coordination.parts.sentinel.serviceName=coordination
+          refuse --set coordination.provider=resp --set coordination.existingSecret=directory-coordination --set 'coordination.parts.sentinel.addresses={sentinel}' --set coordination.parts.sentinel.serviceName=coordination
+          refuse --set coordination.provider=postgresql --set coordination.parts.existingSecret=coordination-app --set coordination.parts.databaseKey=dbname --set coordination.parts.usernameKey=user --set 'coordination.parts.sentinel.addresses={sentinel}' --set coordination.parts.sentinel.serviceName=coordination
+          refuse "${valkey[@]}" --set 'coordination.parts.sentinel.addresses={sentinel}'
+          refuse "${valkey[@]}" --set coordination.parts.sentinel.serviceName=coordination
+          refuse "${valkey[@]}" --set coordination.parts.sentinel.passwordKey=sentinel-password
+          refuse "${valkey[@]}" --set coordination.parts.portKey=port --set 'coordination.parts.sentinel.addresses={sentinel}' --set coordination.parts.sentinel.serviceName=coordination
+          for address in '' 'sentinel:0' 'sentinel:65536' 'sentinel:port' 'rediss://sentinel' 'sentinel-0\,sentinel-1'; do
+            refuse "${valkey[@]}" --set "coordination.parts.sentinel.addresses={$address}" --set coordination.parts.sentinel.serviceName=coordination
+          done
+          refuse "${valkey[@]}" --set coordination.parts.sentinel.unknownKey=x
           refuse --set 'allowedHosts={*}'
           refuse --set-json 'allowedHosts=[]'
           refuse --set 'allowedHosts={*.example.com}'
@@ -360,6 +374,25 @@ jobs:
             || ! grep -q 'name: CoordinationConnection__CaCertificatesPath' <<< "$ca_secret" \
             || ! grep -q 'value: "/etc/ncode-identity/coordination-ca/ca.crt"' <<< "$ca_secret"; then
             echo "::error::A release that names the authorities of its server's certificate in a Secret must mount them and pass their path."
+            exit 1
+          fi
+          # Sentinels reach the pods as addresses and a service, with credentials of their own from the parts' Secret,
+          # and the pods read no host and no port, which the Sentinels name (ADR-1510).
+          sentinel=$(helm template release "$CHART" --values "$CHART/ci/coordination-sentinel-values.yaml" \
+            --show-only templates/deployment.yaml)
+          for expected in 'name: CoordinationConnection__Sentinel__Addresses__2' \
+            'value: "valkey-sentinel-2.valkey-sentinel.valkey.svc.cluster.local:26379"' \
+            'name: CoordinationConnection__Sentinel__ServiceName' 'value: "directory"' \
+            'name: CoordinationConnection__Sentinel__Password' 'key: "sentinel-password"' \
+            'name: CoordinationConnection__Password'; do
+            if ! grep -q -- "$expected" <<< "$sentinel"; then
+              echo "::error::A release whose server Sentinels name lacks: $expected"
+              exit 1
+            fi
+          done
+          if grep -q -E 'CoordinationConnection__(Host|Port|Sentinel__Username)$' <<< "$sentinel" \
+            || grep -q 'CoordinationConnection__Sentinel' <<< "$ca"; then
+            echo "::error::A release must pass a server's address or its Sentinels, never both, and each part from its key."
             exit 1
           fi
 

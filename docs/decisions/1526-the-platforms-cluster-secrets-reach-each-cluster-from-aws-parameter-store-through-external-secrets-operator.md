@@ -39,8 +39,12 @@ Store and writes them as Kubernetes Secrets; Git holds only the parameters' name
    ([#751](https://github.com/NCodeGroup/Identity/issues/751)).
 2. **Reader.** The operator runs in every cluster as an in-cluster component Flux reconciles. Each cell's namespace has
    a `SecretStore` that authenticates as the namespace's service account through the federation #177 sets up, to an IAM
-   role allowed only `ssm:GetParameter*` under the cell's prefix and `kms:Decrypt` on its key. An `ExternalSecret` in
-   Git names each parameter and the Secret the chart reads; its `refreshInterval` is one hour.
+   role allowed only `ssm:GetParameter*` under the cell's prefix and `kms:Decrypt` on its key. A cluster without a
+   public service-account issuer, such as OKE Basic and LKE, cannot use web identity: there the operator's controller
+   reaches AWS through IAM Roles Anywhere with the credential helper sidecar
+   ([ADR-1560](1560-a-pod-reaches-aws-through-web-identity-or-iam-roles-anywhere.md)), and each cell's `SecretStore`
+   assumes its cell's reader role, as `identity-platform`'s `aws-ssm-secrets` and `external-secrets` components do. An
+   `ExternalSecret` in Git names each parameter and the Secret the chart reads; its `refreshInterval` is one hour.
 3. **Writers.** OpenTofu writes a secret it generates through an ephemeral resource and the parameter's write-only value
    argument, so the value is in neither plan nor state. A credential a vendor issues, such as a managed database's
    administrator, is written as the provider returns it and stays only in state that OpenTofu encrypts client-side
@@ -86,6 +90,8 @@ Store and writes them as Kubernetes Secrets; Git holds only the parameters' name
   coordination connection's Secret.
 - [ADR-1521](1521-the-hosted-platform-runs-production-on-akamai-lke-in-washington-dc-and-its-lab-on-oci-oke-basic-in-phoenix.md):
   the platform's clusters.
+- [ADR-1560](1560-a-pod-reaches-aws-through-web-identity-or-iam-roles-anywhere.md): a pod's AWS identity through web
+  identity or IAM Roles Anywhere.
 - Issues [#177](https://github.com/NCodeGroup/Identity/issues/177),
   [#751](https://github.com/NCodeGroup/Identity/issues/751) and
   [#909](https://github.com/NCodeGroup/Identity/issues/909).

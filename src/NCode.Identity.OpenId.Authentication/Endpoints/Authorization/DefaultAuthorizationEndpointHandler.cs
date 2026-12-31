@@ -191,8 +191,13 @@ internal class DefaultAuthorizationEndpointHandler(
         return TypedResults.StatusCode(StatusCodes.Status501NotImplemented);
     }
 
-    // The request_uri of a pushed authorization request, which the endpoint expands from storage (RFC 9126), or null
-    // for a request that names none or names a JAR request_uri, which the request loader fetches instead.
+    /// <summary>
+    /// Gets the <c>request_uri</c> of a pushed authorization request (RFC 9126), which the endpoint expands.
+    /// </summary>
+    /// <param name="requestValues">The raw parameters of the authorization request.</param>
+    /// <returns>The <c>request_uri</c> when the request names exactly one that starts with the pushed authorization
+    /// request prefix, or <see langword="null"/> when it names none or names a JWT-secured authorization request's
+    /// <c>request_uri</c>, which the request loader fetches instead.</returns>
     private static string? GetPushedRequestUri(IRequestValues requestValues) =>
         requestValues.TryGetValue(OpenIdProtocol.Parameters.RequestUri, out var requestUriValues)
         && requestUriValues.Count == 1

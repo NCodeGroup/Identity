@@ -445,6 +445,10 @@ public class DefaultPushedAuthorizationRequestServiceTests : BaseTests
         Assert.Equal(OpenIdProtocol.ErrorCodes.InvalidRequestUri, capturedCode.Value);
     }
 
+    #endregion
+
+    #region CompleteAsync
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
@@ -492,6 +496,26 @@ public class DefaultPushedAuthorizationRequestServiceTests : BaseTests
         Assert.Equal(revoked, result);
     }
 
+    [Fact]
+    public async Task CompleteAsync_WhenRequestUriNotPushed_ThrowsInvalidRequestUri()
+    {
+        var (mockContext, capturedCode) = CreateErrorScaffold();
+
+        await Assert.ThrowsAsync<OpenIdException>(() =>
+            Service
+                .CompleteAsync(
+                    mockContext.Object,
+                    "https://client.example/request.jwt",
+                    CancellationToken.None
+                )
+                .AsTask()
+        );
+
+        Assert.Equal(OpenIdProtocol.ErrorCodes.InvalidRequestUri, capturedCode.Value);
+    }
+
+    #endregion
+
     private (Mock<OpenIdContext> context, StrongBox<string?> capturedCode) CreateErrorScaffold()
     {
         var mockContext = CreateStrictMock<OpenIdContext>();
@@ -507,6 +531,4 @@ public class DefaultPushedAuthorizationRequestServiceTests : BaseTests
 
         return (mockContext, capturedCode);
     }
-
-    #endregion
 }

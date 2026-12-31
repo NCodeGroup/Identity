@@ -1,6 +1,8 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: Apache-2.0
 
+using System.Security.Claims;
+using Microsoft.AspNetCore.Authentication;
 using Moq;
 using NCode.Identity.OpenId.Authentication.Clients;
 using NCode.Identity.OpenId.Authentication.Endpoints.Authorization;
@@ -9,6 +11,7 @@ using NCode.Identity.OpenId.Authentication.Endpoints.Authorization.Messages;
 using NCode.Identity.OpenId.Authentication.Endpoints.Authorization.Results;
 using NCode.Identity.OpenId.Authentication.Endpoints.Continue;
 using NCode.Identity.OpenId.Authentication.Endpoints.PushedAuthorization;
+using NCode.Identity.OpenId.Authentication.Subject;
 using NCode.Identity.OpenId.Contexts;
 using NCode.Identity.OpenId.Environments;
 using NCode.Identity.OpenId.Errors;
@@ -23,12 +26,15 @@ namespace NCode.Identity.OpenId.Core.Tests.Endpoints.Authorization;
 public class DefaultAuthorizationRequestProcessorTests : BaseTests
 {
     private const string State = "state-1";
+    private const string PushedRequestUri =
+        OpenIdProtocol.PushedAuthorizationRequestUriPrefix + "par-reference";
 
     private Mock<OpenIdContext> MockContext { get; }
     private Mock<IMediator> MockMediator { get; }
     private Mock<OpenIdEnvironment> MockEnvironment { get; }
     private Mock<OpenIdClient> MockClient { get; }
     private Mock<IAuthorizationRequest> MockAuthorizationRequest { get; }
+    private Mock<IPushedAuthorizationRequestService> MockPushedAuthorizationRequestService { get; }
     private AuthorizationResponseDelivery Delivery { get; }
 
     public DefaultAuthorizationRequestProcessorTests()
@@ -38,6 +44,8 @@ public class DefaultAuthorizationRequestProcessorTests : BaseTests
         MockEnvironment = CreateStrictMock<OpenIdEnvironment>();
         MockClient = CreateStrictMock<OpenIdClient>();
         MockAuthorizationRequest = CreateStrictMock<IAuthorizationRequest>();
+        MockPushedAuthorizationRequestService =
+            CreateStrictMock<IPushedAuthorizationRequestService>();
         Delivery = new AuthorizationResponseDelivery(
             "https://rp.example/callback",
             new QueryAuthorizationResponseModeHandler(),
@@ -50,7 +58,7 @@ public class DefaultAuthorizationRequestProcessorTests : BaseTests
     ) =>
         new(
             CreateStrictMock<IContinueService>().Object,
-            CreateStrictMock<IPushedAuthorizationRequestService>().Object,
+            MockPushedAuthorizationRequestService.Object,
             translators
         );
 
@@ -65,6 +73,50 @@ public class DefaultAuthorizationRequestProcessorTests : BaseTests
                 )
             )
             .Throws(exception)
+            .Verifiable();
+    }
+
+    // The request expanded from a pushed request passes validation, its end user is signed in and authorized, and no
+    // consent is required, so the processor reaches the point of authorization.
+    private void SetupAuthorizedPushedRequest()
+    {
+        var ticket = new SubjectAuthentication(
+            "scheme",
+            new AuthenticationProperties(),
+            new ClaimsPrincipal(),
+            "subject-1"
+        );
+        MockContext.SetupGet(x => x.Mediator).Returns(MockMediator.Object).Verifiable();
+        MockMediator
+            .Setup(x =>
+                x.SendAsync(
+                    It.IsAny<ValidateAuthorizationRequestCommand>(),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .Returns(ValueTask.CompletedTask)
+            .Verifiable();
+        MockMediator
+            .Setup(x =>
+                x.SendAsync<AuthenticateCommand, AuthenticateSubjectDisposition>(
+                    It.IsAny<AuthenticateCommand>(),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .ReturnsAsync(new AuthenticateSubjectDisposition(ticket))
+            .Verifiable();
+        MockMediator
+            .Setup(x =>
+                x.SendAsync<AuthorizeCommand, AuthorizeDisposition>(
+                    It.IsAny<AuthorizeCommand>(),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .ReturnsAsync(new AuthorizeDisposition())
+            .Verifiable();
+        MockAuthorizationRequest
+            .SetupGet(x => x.PushedRequestUri)
+            .Returns(PushedRequestUri)
             .Verifiable();
     }
 
@@ -178,6 +230,90 @@ public class DefaultAuthorizationRequestProcessorTests : BaseTests
         Assert.Equal(OpenIdProtocol.ErrorCodes.ServerError, error.Code);
         Assert.Equal(State, error.State);
         Assert.Same(thrown, error.Exception);
+    }
+
+    [Fact]
+    public async Task ProcessRequestAsync_WhenPushedRequestWasAlreadyUsed_DeliversInvalidRequestUriWithState()
+    {
+        SetupAuthorizedPushedRequest();
+        MockPushedAuthorizationRequestService
+            .Setup(x =>
+                x.CompleteAsync(MockContext.Object, PushedRequestUri, It.IsAny<CancellationToken>())
+            )
+            .ReturnsAsync(false)
+            .Verifiable();
+
+        var created = CreateError(OpenIdProtocol.ErrorCodes.InvalidRequestUri);
+        var mockErrorFactory = CreateStrictMock<IOpenIdErrorFactory>();
+        mockErrorFactory
+            .Setup(x => x.Create(OpenIdProtocol.ErrorCodes.InvalidRequestUri))
+            .Returns(created)
+            .Verifiable();
+        MockContext.SetupGet(x => x.ErrorFactory).Returns(mockErrorFactory.Object).Verifiable();
+
+        var processor = CreateProcessor();
+
+        var disposition = await processor.ProcessRequestAsync(
+            MockContext.Object,
+            MockClient.Object,
+            MockAuthorizationRequest.Object,
+            Delivery,
+            CancellationToken.None
+        );
+
+        var result = Assert.IsType<AuthorizationResult>(disposition.HttpResult);
+        var error = Assert.IsAssignableFrom<IOpenIdError>(result.Error);
+        Assert.Same(created, error);
+        Assert.Equal(OpenIdProtocol.ErrorCodes.InvalidRequestUri, error.Code);
+        Assert.Equal(State, error.State);
+        Assert.Null(result.Ticket);
+        Assert.Same(Delivery, result.Delivery);
+        MockMediator.Verify(
+            x =>
+                x.SendAsync<CreateAuthorizationTicketCommand, IAuthorizationTicket>(
+                    It.IsAny<CreateAuthorizationTicketCommand>(),
+                    It.IsAny<CancellationToken>()
+                ),
+            Times.Never
+        );
+    }
+
+    [Fact]
+    public async Task ProcessRequestAsync_WhenPushedRequestIsUnused_DeliversTheAuthorizationTicket()
+    {
+        SetupAuthorizedPushedRequest();
+        MockPushedAuthorizationRequestService
+            .Setup(x =>
+                x.CompleteAsync(MockContext.Object, PushedRequestUri, It.IsAny<CancellationToken>())
+            )
+            .ReturnsAsync(true)
+            .Verifiable();
+
+        var ticket = CreateStrictMock<IAuthorizationTicket>().Object;
+        MockMediator
+            .Setup(x =>
+                x.SendAsync<CreateAuthorizationTicketCommand, IAuthorizationTicket>(
+                    It.IsAny<CreateAuthorizationTicketCommand>(),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .ReturnsAsync(ticket)
+            .Verifiable();
+
+        var processor = CreateProcessor();
+
+        var disposition = await processor.ProcessRequestAsync(
+            MockContext.Object,
+            MockClient.Object,
+            MockAuthorizationRequest.Object,
+            Delivery,
+            CancellationToken.None
+        );
+
+        var result = Assert.IsType<AuthorizationResult>(disposition.HttpResult);
+        Assert.Same(ticket, result.Ticket);
+        Assert.Null(result.Error);
+        Assert.Same(Delivery, result.Delivery);
     }
 
     #endregion

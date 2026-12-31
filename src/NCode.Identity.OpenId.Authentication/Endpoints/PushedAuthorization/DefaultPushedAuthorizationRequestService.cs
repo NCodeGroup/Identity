@@ -169,6 +169,15 @@ internal sealed class DefaultPushedAuthorizationRequestService(
         );
     }
 
+    /// <summary>
+    /// Gets the identifier of the grant that stores the pushed authorization request a <c>request_uri</c> names.
+    /// </summary>
+    /// <param name="openIdContext">The <see cref="OpenIdContext"/> associated with the current request.</param>
+    /// <param name="requestUri">The <c>request_uri</c> value supplied to the authorization endpoint.</param>
+    /// <returns>The <see cref="PersistedGrantId"/> of the pushed authorization request in the current tenant.</returns>
+    /// <exception cref="OpenIdException">Thrown as an <c>invalid_request_uri</c> error when
+    /// <paramref name="requestUri"/> does not start with the pushed authorization request prefix or names no reference
+    /// after it.</exception>
     private PersistedGrantId GetGrantId(OpenIdContext openIdContext, string requestUri)
     {
         const string prefix = OpenIdProtocol.PushedAuthorizationRequestUriPrefix;

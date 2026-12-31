@@ -28,6 +28,11 @@ and that a provider finds a host's keys by the tag or label prefix the host conf
 NCode.Identity sets that prefix to `ncode-identity` for each provider it registers, so its keys carry tags such as
 `ncode-identity:deployment` and labels such as `ncode-identity-group`.
 
+Key Vault deletes whole keys only, never one version. Its provider destroys a key by disabling the key's version, and
+deletes the Key Vault key, recoverably under the vault's soft delete, once none of its versions is enabled. It creates a
+group's next key under a fresh name once a key holds `MaxKeyVersions` versions, 25 by default, or is deleted
+([NCodeGroup/Secrets ADR-1733](https://github.com/NCodeGroup/Secrets/tree/v2.0.1/docs/decisions)).
+
 ## Decision
 
 **A background job lists the keys a cell created in each provider, and destroys through the one destroyer every listed
@@ -94,6 +99,9 @@ key that no stored secret names and that is older than a grace period.**
 ## Consequences
 
 - Keys left by a lost commit race or a failed destruction are reclaimed.
+- Destroying the last enabled version of an Azure Key Vault key deletes the key, so a removed or swept key leaves
+  nothing to sweep, and an operator recovers it within the vault's retention period. The deployment's identity needs the
+  `list` and `delete` key permissions for it; without them the key stays, its versions disabled.
 - A cell names itself before it registers a provider that creates keys.
 - Two cells that share a scope and a name sweep each other's keys, so a name is unique to its database within a scope.
 - Each sweep costs list calls proportional to the keys in the scope.

@@ -165,8 +165,9 @@ and placed by `cell.name` and `cell.region` (see [The cell](#the-cell)).
 
 `ci/high-availability-values.yaml` shows a rolling three-replica release that keeps its coordination in Valkey, an
 ingress, and a retired local root key. `ci/coordination-values.yaml` keeps the server's coordination in PostgreSQL and
-the management console's own in Valkey. `ci/cell-values.yaml` shows a cell that is not the control plane, and
-`ci/directory-values.yaml` the control-plane cell that reaches the platform's directory as its own client.
+the management console's own in Valkey, and `ci/coordination-sentinel-values.yaml` keeps each in a Valkey service that
+Sentinels monitor. `ci/cell-values.yaml` shows a cell that is not the control plane, and `ci/directory-values.yaml` the
+control-plane cell that reaches the platform's directory as its own client.
 
 ## The cell
 
@@ -275,9 +276,12 @@ Rendering fails, before anything is applied, when:
   connection (`database` or `migrations.database`) sets both forms, a connection's `existingSecret` is set and the key
   of its connection string, `connectionStringKey`, is empty (a `migrations.database` key falls back to the one under
   `database`), or a parts Secret leaves `hostKey`, `databaseKey`, `usernameKey` or `passwordKey` empty;
-- a coordination provider (`coordination` or `managementConsole.coordination`) is `resp` or `postgresql` and its
-  `existingSecret` is empty, or is `in-process` and its `existingSecret` is set, because `in-process` connects to
-  nothing;
+- a coordination provider (`coordination` or `managementConsole.coordination`) is `resp` or `postgresql` and sets
+  neither `existingSecret` nor `parts.existingSecret`, or sets both, or is `in-process` and sets either, because
+  `in-process` connects to nothing; its parts leave out a key the provider needs or name one it doesn't take; its
+  `parts.caCertificates` names both a Secret and a ConfigMap or is set without the parts; or its `parts.sentinel` leaves
+  out `addresses` or `serviceName`, holds an address that is not a host with an optional port, or is set without the
+  parts, for `postgresql` or beside `parts.portKey`;
 - `setup.token.existingSecret` is set and `setup.token.key` is empty, or `setup.job.enabled` is `true` and
   `setup.job.existingSecret`, `setup.job.userNameKey` or `setup.job.passwordKey` is empty;
 - the `StaticSingle` strategy has no `https` issuer;
@@ -1803,11 +1807,21 @@ provider that `coordination.provider` names
     that uses TLS and verifies the server's certificate. `postgresql` needs `databaseKey`, `usernameKey` and
     `passwordKey`, such as `dbname`, `user` and `password` for a CloudNativePG cluster's `<cluster>-app` Secret, and
     `resp` takes no `databaseKey`.
-- `coordination.parts.caCertificates` names the authorities that sign the server's certificate when the pods don't trust
-  them already, such as an operator's own: `existingSecret` or `existingConfigMap`, never both, holds a PEM bundle of
-  one or more under `key` (`ca.crt` by default), such as the `ca.crt` of a CloudNativePG cluster's `<cluster>-ca`
-  Secret. The pods mount it at `/etc/ncode-identity/coordination-ca` and receive its path as
-  `CoordinationConnection__CaCertificatesPath`, and the host verifies the server against those authorities alone.
+- `coordination.parts.sentinel` finds a `resp` server through the Sentinels that monitor it, and the host follows a
+  failover by itself. `addresses` lists the Sentinels, each a host with an optional port (`26379` by default), and
+  `serviceName` is the name under which they monitor the primary; the pods receive them as
+  `CoordinationConnection__Sentinel__*` entries in place of the host and the port, so `hostKey` isn't read and `portKey`
+  is refused. `usernameKey` and `passwordKey` name the keys of the Sentinels' own credentials in the parts' Secret, and
+  without them the host sends the Sentinels none, never the server's. The host verifies each Sentinel's certificate as
+  it does the server's, by the name it reaches each one under, so the server's certificate names the host that the
+  Sentinels announce for it (`sentinel resolve-hostnames yes` and `sentinel announce-hostnames yes`), or the IP address
+  they announce without those.
+- `coordination.parts.caCertificates` names the authorities that sign the certificates of the server and the Sentinels
+  when the pods don't trust them already, such as an operator's own: `existingSecret` or `existingConfigMap`, never
+  both, holds a PEM bundle of one or more under `key` (`ca.crt` by default), such as the `ca.crt` of a CloudNativePG
+  cluster's `<cluster>-ca` Secret. The pods mount it at `/etc/ncode-identity/coordination-ca` and receive its path as
+  `CoordinationConnection__CaCertificatesPath`, and the host verifies the server and the Sentinels against those
+  authorities alone.
 
 A release of three replicas that keeps its coordination in Valkey, from a Secret that holds the connection string under
 `connection-string`:
@@ -1832,6 +1846,26 @@ coordination:
       existingSecret: valkey-ca
 ```
 
+The same release from three Sentinels that monitor the Valkey primary under the name `coordination`, which take the
+password under `sentinel-password` in the operator's Secret:
+
+```yaml
+replicaCount: 3
+coordination:
+  provider: resp
+  parts:
+    existingSecret: valkey-auth
+    sentinel:
+      addresses:
+        - valkey-sentinel-0.valkey-sentinel:26379
+        - valkey-sentinel-1.valkey-sentinel:26379
+        - valkey-sentinel-2.valkey-sentinel:26379
+      serviceName: coordination
+      passwordKey: sentinel-password
+    caCertificates:
+      existingSecret: valkey-ca
+```
+
 The same release on PostgreSQL, from the `coordination-app` Secret of a CloudNativePG cluster named `coordination` and
 the `ca.crt` of its `coordination-ca` Secret:
 
@@ -1849,10 +1883,11 @@ coordination:
 ```
 
 The chart refuses a networked provider with neither Secret or with both, parts that leave out a key the provider needs
-or name one it doesn't take, authorities in both a Secret and a ConfigMap or without the parts, and a Secret for
-`in-process`, which connects to nothing. `managementConsole.coordination` takes the same values for the console's own
-provider and never falls back to the server's. A Secret is read when a pod starts, so a rotated password reaches the
-pods at their next restart. The decision is recorded in
+or name one it doesn't take, authorities in both a Secret and a ConfigMap or without the parts, Sentinels without their
+addresses, their service name or the parts, for `postgresql` or beside `portKey`, and a Secret for `in-process`, which
+connects to nothing. `managementConsole.coordination` takes the same values for the console's own provider and never
+falls back to the server's. A Secret is read when a pod starts, so a rotated password reaches the pods at their next
+restart. The decision is recorded in
 [ADR-1510](../../docs/decisions/1510-the-charts-name-the-coordination-provider-and-pass-its-connection-string-from-a-secret.md).
 
 ## Other settings

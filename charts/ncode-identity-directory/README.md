@@ -87,8 +87,9 @@ helm install directory charts/ncode-identity-directory \
 The files in `ci/` show one release per supported shape, and each is a whole release that CI lints and renders on its
 own: `default-values.yaml` (a PEM key from a Secret), `kms-values.yaml` (an AWS KMS key), `gateway-api-values.yaml` (a
 Gateway API route), `database-parts-values.yaml` (a Postgres operator's Secret), `high-availability-values.yaml` (three
-replicas that keep their coordination in Valkey, under a pod disruption budget) and `kind-values.yaml` (a kind cluster,
-with the image pull policy `Never`).
+replicas that keep their coordination in Valkey, under a pod disruption budget), `coordination-sentinel-values.yaml`
+(three replicas that find their Valkey server through Sentinels) and `kind-values.yaml` (a kind cluster, with the image
+pull policy `Never`).
 
 ## Replicas
 
@@ -106,7 +107,17 @@ server's certificate, against only the PEM bundle of authorities that `coordinat
 Secret (`existingSecret`) or a ConfigMap (`existingConfigMap`) under `key` (`ca.crt` by default) when it is set, which
 the pods mount at `/etc/ncode-identity/coordination-ca`; `postgresql` needs `databaseKey`, `usernameKey` and
 `passwordKey`, and `resp` takes no `databaseKey`. Both providers refuse a connection without TLS to a server that isn't
-local. The decision is recorded in
+local.
+
+`coordination.parts.sentinel` finds a `resp` server through the Sentinels that monitor it, and the directory follows a
+failover by itself. `addresses` lists the Sentinels, each a host with an optional port (`26379` by default), and
+`serviceName` is the name under which they monitor the primary; the pods receive them as
+`CoordinationConnection__Sentinel__*` entries in place of the host and the port, so `hostKey` isn't read and `portKey`
+is refused. `usernameKey` and `passwordKey` name the keys of the Sentinels' own credentials in the parts' Secret, and
+without them the directory sends the Sentinels none, never the server's. The directory verifies each Sentinel's
+certificate as it does the server's, against the same authorities and by the name it reaches each one under, so the
+server's certificate names the host that the Sentinels announce for it (`sentinel resolve-hostnames yes` and
+`sentinel announce-hostnames yes`), or the IP address they announce without those. The decision is recorded in
 [ADR-1510](../../docs/decisions/1510-the-charts-name-the-coordination-provider-and-pass-its-connection-string-from-a-secret.md).
 
 A release of three replicas that keeps its coordination in Valkey, from a Secret that holds the connection string under
@@ -128,6 +139,26 @@ coordination:
   provider: resp
   parts:
     existingSecret: valkey-auth
+    caCertificates:
+      existingSecret: valkey-ca
+```
+
+The same release from three Sentinels that monitor the Valkey primary under the name `directory`, which take the
+password under `sentinel-password` in the operator's Secret:
+
+```yaml
+replicaCount: 3
+coordination:
+  provider: resp
+  parts:
+    existingSecret: valkey-auth
+    sentinel:
+      addresses:
+        - valkey-sentinel-0.valkey-sentinel:26379
+        - valkey-sentinel-1.valkey-sentinel:26379
+        - valkey-sentinel-2.valkey-sentinel:26379
+      serviceName: directory
+      passwordKey: sentinel-password
     caCertificates:
       existingSecret: valkey-ca
 ```
@@ -191,7 +222,9 @@ Rendering fails, before anything is applied, when:
 - `replicaCount` is above 1 on the `in-process` coordination provider, `coordination.provider` is `resp` or `postgresql`
   and neither `coordination.existingSecret` nor `coordination.parts.existingSecret` is set, or both are, or it is
   `in-process` and either is set, or the parts leave out a key the provider needs or name one it doesn't take, or
-  `coordination.parts.caCertificates` names both a Secret and a ConfigMap or is set without the parts;
+  `coordination.parts.caCertificates` names both a Secret and a ConfigMap or is set without the parts, or
+  `coordination.parts.sentinel` leaves out `addresses` or `serviceName`, holds an address that is not a host with an
+  optional port, or is set without the parts, for `postgresql` or beside `coordination.parts.portKey`;
 - neither `database.existingSecret` nor `database.parts.existingSecret` is set, or neither
   `migrations.database.existingSecret` nor `migrations.database.parts.existingSecret` is set, or a connection sets both
   forms, or leaves a required key empty;

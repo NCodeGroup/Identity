@@ -117,8 +117,10 @@ and the `form_post` response only by its client's origin.**
    elements carry it. The branding `<script type="application/json">` block is a data block that a browser never
    executes, so CSP does not apply to it.
 7. **Some headers are not sent.** `Cross-Origin-Opener-Policy`: a value other than `unsafe-none` on the issuer's pages
-   severs `window.opener` for a pop-up sign-in (`display=popup`). `Permissions-Policy`: the pages use no powerful
-   feature, and a frame gets none without an `allow` attribute. `Cross-Origin-Resource-Policy`: it applies to
+   severs `window.opener` for a pop-up sign-in (`display=popup`). `Permissions-Policy`: the only policy-controlled
+   features the pages use, WebAuthn's two
+   ([ADR-1564](1564-a-passkey-is-a-second-factor-scoped-to-its-tenants-issuer-host.md)), default to the page's own
+   origin, and a frame gets none without an `allow` attribute. `Cross-Origin-Resource-Policy`: it applies to
    subresources, not pages. `Strict-Transport-Security`: it is a transport header that belongs to the host's pipeline
    ([ADR-1447](1447-each-host-composes-forwarded-header-trust-and-strict-transport-security-from-one-general-package.md)).
 8. **The interactive pages are wired through one type.** `InteractivePageSecurity.Create(branding)` returns the nonce

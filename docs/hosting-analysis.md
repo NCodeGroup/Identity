@@ -759,8 +759,8 @@ The tests, run on 2026-12-30 against Valkey 9.2.0, kill a primary that three Sen
 - **A record the replica holds survives,** and a write that fails as not applied never applies.
 - **Every subscription and watch resyncs** and goes on delivering.
 - **A primary that hangs costs more than one that dies.** Measured by hand on the same setup, each call that reaches it
-  waits for the client's `asyncTimeout`, 5 seconds by default, and then fails as `unavailable`, and the first write
-  after the failover takes 12 to 22 seconds.
+  waits for the client's `asyncTimeout`, 5 seconds by default, and then fails as `unavailable`, and writes resume only
+  12 to 22 seconds after it hangs.
 
 #### Why not etcd as well
 
@@ -803,8 +803,8 @@ Garnet works through `resp` but has no failover of its own.
 
 **One provider serves every need.** NCode.Coordination can split them, such as BFF sessions on PostgreSQL and counters
 on Valkey, but the hosts bind one, and only the management console keeps BFF sessions on the platform. Consider a split
-when no end user's own BFF session may be lost: a Valkey failover keeps each session the replica holds and can lose the
-last ones written.
+when no end user's own BFF session may be lost to a Valkey failover, which keeps each session the replica holds and can
+lose the last ones written.
 
 **Still to prove, before production depends on it:**
 

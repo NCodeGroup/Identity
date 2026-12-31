@@ -444,18 +444,16 @@ internal sealed class TenantKeyRolloverService(
         {
             await storeManager.SaveChangesAsync(cancellationToken);
         }
-        catch (Exception exception)
+        catch (StoreConcurrencyException)
         {
-            // A save that does not commit leaves no secret that names a key the plan generated, so it is destroyed here
-            // (ADR-1471).
+            // A management change or another pass changed the resource server first, and the store reports the conflict
+            // before anything commits (ADR-1012), so no secret names a key the plan generated and it is destroyed here
+            // (ADR-1471); the next pass plans again from what the winner wrote. Any other save failure, a cancellation
+            // included, may follow a commit that took effect, so it propagates and the sweep destroys each key that no
+            // stored secret names (ADR-1478).
             if (result.GeneratedSecrets.Count > 0)
                 await RemoteSecretDestroyer.DestroyAsync(result.GeneratedSecrets);
 
-            if (exception is not StoreConcurrencyException)
-                throw;
-
-            // A management change or another pass changed the resource server first; the next pass plans again from
-            // what it wrote.
             Logger.ResourceServerKeyRolloverLostRace(tenantId, resourceServerId);
             return null;
         }
@@ -617,18 +615,16 @@ internal sealed class TenantKeyRolloverService(
         {
             await storeManager.SaveChangesAsync(cancellationToken);
         }
-        catch (Exception exception)
+        catch (StoreConcurrencyException)
         {
-            // A save that does not commit leaves no secret that names a key the plan generated, so it is destroyed here
-            // (ADR-1471).
+            // A seed or another pass changed the tenant's keys first, from the same facts, and the store reports the
+            // conflict before anything commits (ADR-1012), so no secret names a key the plan generated and it is
+            // destroyed here (ADR-1471); the winner's change stands, and the next pass plans again from what it wrote.
+            // Any other save failure, a cancellation included, may follow a commit that took effect, so it propagates
+            // and the sweep destroys each key that no stored secret names (ADR-1478).
             if (result.GeneratedSecrets.Count > 0)
                 await RemoteSecretDestroyer.DestroyAsync(result.GeneratedSecrets);
 
-            if (exception is not StoreConcurrencyException)
-                throw;
-
-            // A seed or another pass changed the tenant's keys first, from the same facts; its change stands, and the
-            // next pass plans again from what it wrote.
             Logger.TenantKeyRolloverLostRace(tenantId);
             return null;
         }

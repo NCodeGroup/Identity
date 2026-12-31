@@ -188,12 +188,14 @@ internal sealed class DefaultTenantKeyRotator(
         {
             await storeManager.SaveChangesAsync(cancellationToken);
         }
-        catch
+        catch (StoreConcurrencyException)
         {
-            // The successor's key exists in its key management service before the save, and a save that does not commit
-            // leaves no secret that names it, so it is destroyed here (ADR-1471, ADR-1556). Every exception is
-            // rethrown, a lost race included, so the route group's StoreConcurrencyEndpointFilter answers it with its
-            // 412.
+            // The successor's key exists in its key management service before the save, and a save that loses to
+            // another change of the tenant's keys fails before anything commits (ADR-1012), leaving no secret that
+            // names it, so it is destroyed here (ADR-1471, ADR-1556). The lost race is rethrown, so the route group's
+            // StoreConcurrencyEndpointFilter answers it with its 412. Any other save failure, a cancellation included,
+            // may follow a commit that took effect, so it propagates and the sweep destroys the key if no stored secret
+            // names it (ADR-1478).
             if (result.GeneratedSecrets.Count > 0)
                 await RemoteSecretDestroyer.DestroyAsync(result.GeneratedSecrets);
 

@@ -724,6 +724,57 @@ public sealed class TenantKeyRolloverServiceTests : BaseTests, IAsyncLifetime
     }
 
     [Fact]
+    public async Task RollOverAsync_WhenATenantsSaveIsCanceled_LeavesTheKeysItGeneratedAndLogsTheFailure()
+    {
+        // A cancellation can arrive after the database committed, so the keys may be named by stored secrets: the
+        // destroyer is strict, and a destroyed key fails the test.
+        SetupSpecifications();
+        SetupClaim(claimed: true);
+        SetupTeam();
+        SetupStoreManager();
+        SetupTenantPage(cursor: null, nextCursor: null, FirstTenantId);
+
+        var first = CreateSecret("first");
+        var generated = CreateSecret("generated");
+        SetupTenantSettings(FirstTenantId);
+        SetupSecrets(FirstTenantId, [first]);
+        var plan = SetupPlan([first], empty: false);
+        MockRollover
+            .Setup(x =>
+                x.ApplyAsync(
+                    MockTenantStore.Object,
+                    FirstTenantId,
+                    It.IsAny<IReadOnlyCollection<PersistedSecret>>(),
+                    plan,
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .ReturnsAsync(
+                new TenantKeyRolloverResult
+                {
+                    Secrets = [],
+                    AuditEvents = [],
+                    RemovedSecrets = [],
+                    GeneratedSecrets = [generated],
+                }
+            )
+            .Verifiable(Times.Once);
+        MockStoreManager
+            .Setup(x => x.SaveChangesAsync(It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new OperationCanceledException())
+            .Verifiable(Times.Once);
+
+        await Service.RollOverAsync(CancellationToken.None);
+
+        // A destroyer call would fail the pass with the strict mock's exception in place of the cancellation.
+        var failure = Assert.Single(
+            Logger.Collector.GetSnapshot(),
+            record => record.Id.Id == EventIds.TenantKeyRolloverFailed
+        );
+        Assert.IsType<OperationCanceledException>(failure.Exception);
+    }
+
+    [Fact]
     public async Task RollOverAsync_WhenAResourceServersSaveLosesTheRace_DestroysTheKeysItGenerated()
     {
         SetupSpecifications();
@@ -773,8 +824,10 @@ public sealed class TenantKeyRolloverServiceTests : BaseTests, IAsyncLifetime
     }
 
     [Fact]
-    public async Task RollOverAsync_WhenAResourceServersSaveFails_DestroysTheKeysItGeneratedAndLogsTheFailure()
+    public async Task RollOverAsync_WhenAResourceServersSaveFailsWithoutAConflict_LeavesTheKeysItGeneratedAndLogsTheFailure()
     {
+        // A save whose acknowledgement is lost fails after the database committed, so the keys may be named by stored
+        // secrets: the destroyer is strict, and a destroyed key fails the test.
         SetupSpecifications();
         SetupClaim(claimed: true);
         SetupTeam();
@@ -816,14 +869,15 @@ public sealed class TenantKeyRolloverServiceTests : BaseTests, IAsyncLifetime
             .Setup(x => x.SaveChangesAsync(It.IsAny<CancellationToken>()))
             .ThrowsAsync(new InvalidOperationException("store unavailable"))
             .Verifiable(Times.Once);
-        SetupDestroy([generated]);
 
         await Service.RollOverAsync(CancellationToken.None);
 
-        Assert.Single(
+        // A destroyer call would fail the resource server with the strict mock's exception in place of the save's.
+        var failure = Assert.Single(
             Logger.Collector.GetSnapshot(),
             record => record.Id.Id == EventIds.ResourceServerKeyRolloverFailed
         );
+        Assert.IsType<InvalidOperationException>(failure.Exception);
     }
 
     [Fact]

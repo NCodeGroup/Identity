@@ -27,7 +27,7 @@ internal class DefaultGetAccessTokenPayloadClaimsHandler(ICryptoService cryptoSe
         CancellationToken cancellationToken
     )
     {
-        var (openIdContext, openIdClient, tokenContext, payloadClaims) = command;
+        var (openIdContext, openIdClient, tokenContext, _, payloadClaims) = command;
         var (tokenRequest, _, _, _) = tokenContext;
 
         var tenant = openIdContext.Tenant;

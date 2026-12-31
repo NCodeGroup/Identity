@@ -33,7 +33,7 @@ internal class DefaultGetIdTokenPayloadClaimsHandler(ISessionService sessionServ
         CancellationToken cancellationToken
     )
     {
-        var (openIdContext, openIdClient, tokenContext, payloadClaims) = command;
+        var (openIdContext, openIdClient, tokenContext, _, payloadClaims) = command;
         var (tokenRequest, signingCredentials, _, _) = tokenContext;
 
         // s_hash

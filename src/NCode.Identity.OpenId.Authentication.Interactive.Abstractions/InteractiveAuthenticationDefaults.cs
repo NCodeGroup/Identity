@@ -127,6 +127,12 @@ public static class InteractiveAuthenticationDefaults
     public const string LoginCodePath = "/account/login/code";
 
     /// <summary>
+    /// The request path of the second-factor page, where an end user whose first factor is verified chooses among the
+    /// kinds the account can complete.
+    /// </summary>
+    public const string LoginSecondFactorPath = "/account/login/second-factor";
+
+    /// <summary>
     /// The request path of the self-service email page, where the end user verifies their email address.
     /// </summary>
     public const string EmailPath = "/account/email";

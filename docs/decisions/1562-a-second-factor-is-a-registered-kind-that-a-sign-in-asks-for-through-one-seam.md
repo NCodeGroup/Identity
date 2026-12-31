@@ -53,7 +53,8 @@ authentication context, the audit trail and the end of sessions follow what the 
    implementation per kind, and `IInteractiveSecondFactorCatalog` indexes it. The catalog refuses two kinds of one name,
    and a kind whose `IsStandalone` is `true` and `RaisesAuthenticationContext` is `false`, because an account that holds
    such a credential would be asked for a factor that `mfa_required` doesn't accept. Each method takes the context, the
-   resolved connection, the principal whose password is verified and the page's locale.
+   resolved connection, the principal whose first factor is verified, by a password or by another provider's proof, and
+   the page's locale.
 
    | Member                        | Meaning                                                                                                                                          |
    | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -172,14 +173,15 @@ authentication context, the audit trail and the end of sessions follow what the 
       user can enroll a second authenticator right after the first.
     - An enrollment during a sign-in needs no proof beyond the pending cookie. The 5 minutes are fixed, not a setting.
 11. **What a factor adds to the authentication context.** The surface adds the kind's `amr` values
-    ([RFC 8176](https://www.rfc-editor.org/rfc/rfc8176)) to the principal's `pwd`:
+    ([RFC 8176](https://www.rfc-editor.org/rfc/rfc8176)) to those that the principal has from its first factor, `pwd`
+    for a password:
 
     | Kind            | `amr` values         | `acr`                                  |
     | --------------- | -------------------- | -------------------------------------- |
     | `passkey`       | `pop`, `user`, `mfa` | Resolved again                         |
     | `totp`          | `otp`, `mfa`         | Resolved again                         |
     | `recovery_code` | `otp`, `mfa`         | Resolved again                         |
-    | `email_code`    | `otp`, `mfa`         | Kept as the password check resolved it |
+    | `email_code`    | `otp`, `mfa`         | Kept as the first factor resolved it   |
 
     - For a kind whose `RaisesAuthenticationContext` is `true`, the surface calls
       `IAuthenticationContextReferenceResolver` again with every `amr` value and replaces the principal's `acr`
@@ -190,10 +192,10 @@ authentication context, the audit trail and the end of sessions follow what the 
       [OpenID Connect EAP ACR Values 1.0](https://openid.net/specs/openid-connect-eap-acr-values-1_0.html).
       `OpenIdProtocol.AuthenticationMethods` names it, and the default resolver counts it as a possession factor, as it
       counts `hwk` and `swk`.
-    - `auth_time` stays the instant of the password check. Enrolling a factor in a session changes neither its `amr` nor
+    - `auth_time` stays the instant of the first factor. Enrolling a factor in a session changes neither its `amr` nor
       its `acr`.
 12. **A requirement binds every way in.** A connection requires a second factor when its effective `mfa_required` or
-    `email_mfa_required` is set, and no way of authenticating its users passes without one.
+    `email_mfa_required` is set, and no way in which the server authenticates its users passes without one.
     - The resource-owner password grant carries no factor. It is refused for a connection that requires one, before the
       password is verified, and for an account that holds an authenticator, after it is. Both answers are a wrong
       password's, and both are audited with the code `second_factor_required`.
@@ -202,6 +204,10 @@ authentication context, the audit trail and the end of sessions follow what the 
     - A sign-in that another provider proves has no local account to hold an authenticator. It is refused with
       `access_denied` under `mfa_required`, and under `email_mfa_required` where no mailed code can reach the end user.
       The provider's own `amr` values meet neither requirement.
+    - An approval of a backchannel authentication request
+      ([ADR-1085](1085-ciba-is-a-pending-request-in-the-grant-store-delivered-by-poll-ping-or-push.md)) is the
+      deployment's own authentication of the end user on a separate device. The server authenticates nobody there, so
+      the deployment asks for the factor.
 13. **Setup requires a second factor.** Setup, by the wizard and by the headless command alike, writes `mfa_required` as
     `true` into the settings of the tenant it creates the administrator in, the control-plane tenant or a workload
     cell's management tenant, in the same save, unless that tenant already has a value of its own

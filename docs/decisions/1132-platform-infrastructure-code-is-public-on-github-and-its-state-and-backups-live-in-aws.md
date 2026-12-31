@@ -95,7 +95,9 @@ applies it; OpenTofu state, vendor tokens and off-vendor backups live in a dedic
 - A misconfiguration is visible as soon as it merges, so configuration scanning and review are required checks, and the
   plan stays advisory.
 - GitHub costs nothing for a public repository; AWS costs cents per month at this size.
-- `use_lockfile` and plan encryption need a recent OpenTofu, so the repository pins its version.
+- `use_lockfile` and plan encryption need a recent OpenTofu, so the repository pins its version. The weekly
+  `tool-pins` workflow reports each pin that no Dependabot ecosystem reads (OpenTofu, terraform-docs, Trivy, tenv, uv
+  and pre-commit) once upstream has a newer release at least seven days old, in its run's summary and without failing.
 
 ## References
 

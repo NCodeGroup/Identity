@@ -3,6 +3,8 @@
 
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
+using NCode.Identity.OpenId.Authentication.Clients;
+using NCode.Identity.OpenId.Authentication.Clients.Coherence;
 using NCode.Identity.OpenId.Authentication.Endpoints.UserInfo.Commands;
 using NCode.Identity.OpenId.Authentication.Tokens.Commands;
 using NCode.Identity.OpenId.Exceptions;
@@ -36,6 +38,10 @@ internal static class DefaultRegistration
             serviceCollection.TryAddEnumerableSingleton<
                 ICollectionDataSource<SettingDescriptor>,
                 ClaimShapingSettingDescriptorDataSource
+            >();
+            serviceCollection.TryAddEnumerableSingleton<
+                IClientCoherenceRule,
+                ClaimShaperSelectionCoherenceRule
             >();
 
             serviceCollection.TryAddEnumerableSingleton<

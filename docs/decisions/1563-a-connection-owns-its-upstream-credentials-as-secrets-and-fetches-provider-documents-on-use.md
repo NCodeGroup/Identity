@@ -88,14 +88,17 @@ Under `/tenants/{tenantId}/connections/{connectionId}`, authorized at the tenant
 - A shared secret goes only to the provider that issued it. A write that changes the `issuer` of a connection is refused
   with `409` while the connection holds a shared secret, because an administrator who cannot read the secret could
   otherwise have the server send it to an address of their own.
+- A connection keeps its issuer while it has a federated identity: a write that changes it is refused with `409`. A
+  subject is unique only within its issuer (OpenID Connect Core 1.0 §5.7), and the identity is keyed by the connection
+  and the subject, so another provider's user with the same subject would sign in as the earlier user.
 
 ### 3. Rotation overlaps
 
 `rotate` takes the replacement's `expiresWhen` and an optional `rotatedExpiresWhen`, under the bounds of
 [ADR-1320](1320-a-rotated-client-secret-overlaps-its-replacement-until-it-expires-or-is-deleted.md). For a shared secret
 it also takes the `value` the provider issued. For a key pair it generates one of the same type, size or curve, `use`
-and `alg`, whose `activatesWhen` can lie ahead, so the operator registers the public half before the server signs with
-it.
+and `alg`, and the request names the replacement's `activatesWhen`, so the operator chooses when the server signs with
+it and can register the public half first.
 
 Both credentials stay stored until the rotated one expires or is deleted, so an operator who wrote a wrong value deletes
 the replacement and the connection presents the earlier one again.
@@ -150,7 +153,8 @@ a `ClientRegistration` names the transport its calls use, the host's own by defa
 Every HTTP client of the `upstream` transport connects through the forgery guard of
 [ADR-1315](1315-calls-to-caller-supplied-urls-share-one-guarded-bounded-client-and-one-single-flight-helper.md), whose
 contract `NCode.Identity.OpenId.Authentication.Abstractions` publishes, follows no redirect and calls `https` alone.
-That covers the issuer, the `jwks_uri`, the token endpoint and any other address the metadata names.
+That covers the issuer, the `jwks_uri`, the token endpoint and any other address the metadata names. Where a bound below
+differs from those rules, the bound holds for `upstream`.
 
 | Bound | Value for `upstream` |
 | --- | --- |
@@ -168,8 +172,10 @@ That covers the issuer, the `jwks_uri`, the token endpoint and any other address
 - A refresh that fails leaves the last document in use until its hour ends, so a short outage of a provider stops
   nobody, and a key the provider withdrew is trusted for at most an hour. Past the hour nothing is served and the entry
   is dropped, so an issuer that nothing uses costs memory for an hour at most.
-- Concurrent callers share one fetch, which runs on no caller's token. The cache is keyed by the document's address: the
-  documents are public, so two tenants that trust one provider share them.
+- Concurrent callers share one fetch, which runs on no caller's token. The cache is keyed by the transport and the
+  document's address: the documents are public, so two tenants that trust one provider share them, while a document
+  fetched over the host's own transport, which is unguarded and can be served for longer, never answers an `upstream`
+  call.
 
 A fetch that fails, a refused address and invalid metadata fail the sign-in or the token, never the write. The server
 logs the reason from `OutboundFetchFailureReasons`, or `invalid_metadata` or `issuer_mismatch`, with the tenant and the

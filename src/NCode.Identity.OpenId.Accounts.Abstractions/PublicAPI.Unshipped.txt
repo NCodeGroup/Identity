@@ -231,6 +231,8 @@ NCode.Identity.OpenId.Accounts.Stores.LocalAccountStoreRegistration.CreateTransf
 NCode.Identity.OpenId.Accounts.Stores.LocalAccountStoreRegistration.LocalAccountStoreRegistration() -> void
 NCode.Identity.OpenId.Accounts.Stores.LocalAccountStoreRegistration.Name.get -> string!
 NCode.Identity.OpenId.Accounts.Stores.LocalAccountStoreRegistration.Name.init -> void
+NCode.Identity.OpenId.Accounts.DataContracts.LocalAccountCredentialLimits
+const NCode.Identity.OpenId.Accounts.DataContracts.LocalAccountCredentialLimits.SuspendedFailureCount = 100 -> int
 NCode.Identity.OpenId.Accounts.Stores.LocalAccountAttemptKeys
 static NCode.Identity.OpenId.Accounts.Stores.LocalAccountAttemptKeys.ForAccount(string! localAccountId) -> string!
 static NCode.Identity.OpenId.Accounts.Stores.LocalAccountAttemptKeys.ForIdentifier(string! submitted) -> string!

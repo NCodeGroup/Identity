@@ -67,7 +67,8 @@ public sealed class PersistedLocalAccountCredential : ISupportTenantId, ISupport
     public DateTimeOffset? LastUsedWhen { get; set; }
 
     /// <summary>
-    /// Gets or sets the number of consecutive failed uses of the credential.
+    /// Gets or sets the number of consecutive failed uses of the credential, which suspends the credential at
+    /// <see cref="LocalAccountCredentialLimits.SuspendedFailureCount"/>.
     /// </summary>
     public int FailureCount { get; set; }
 

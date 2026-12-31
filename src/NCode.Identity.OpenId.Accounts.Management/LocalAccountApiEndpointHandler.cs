@@ -90,9 +90,6 @@ internal class LocalAccountApiEndpointHandler(
 {
     private const string PrincipalRoleRemovalReason = "principal role removal";
 
-    // A credential that failed this many times is suspended. See ADR-1567.
-    private const int SuspendedFailureCount = 100;
-
     private static LocalAccountSecondFactorResource ToSecondFactorResource(
         PersistedLocalAccountCredential credential
     ) =>
@@ -103,7 +100,8 @@ internal class LocalAccountApiEndpointHandler(
             Name = credential.Name,
             CreatedAt = credential.CreatedWhen,
             LastUsedAt = credential.LastUsedWhen,
-            IsSuspended = credential.FailureCount >= SuspendedFailureCount,
+            IsSuspended =
+                credential.FailureCount >= LocalAccountCredentialLimits.SuspendedFailureCount,
         };
 
     private static LocalAccountClaimsResource ToClaimsResource(

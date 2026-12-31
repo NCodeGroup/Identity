@@ -99,8 +99,8 @@ by its address. It is parsed by the strict reader of
   verify. Of a certificate only the key is used: its dates, its issuer, its extensions and its revocation are not
   judged, as the interoperability profile requires. What ends the trust in a key is its absence from the metadata or the
   options.
-- An assertion that no key verifies causes a refresh, at most once in 5 minutes for one address, as an unknown `kid`
-  does for a key set, and is judged again once.
+- A signature that no key verifies, the response's or the assertion's, causes a refresh, at most once in 5 minutes for
+  one address, as an unknown `kid` does for a key set, and is judged again once.
 - A provider that publishes its next certificate ahead of time therefore interrupts nobody, one that swaps it at once
   interrupts sign-ins for 5 minutes at most, and a key it withdraws is trusted for an hour at most.
 

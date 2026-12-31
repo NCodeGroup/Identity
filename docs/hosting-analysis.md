@@ -329,9 +329,10 @@ DNS is hosted on **Cloudflare DNS (free)**, one zone per domain — Porkbun's ma
 
 **Manual steps** — the only ones outside IaC, each done once — are written step by step, with verification, in the
 [platform bootstrap runbook](platform-bootstrap.md): registrar hardening at Porkbun, the GitHub organization and the
-public infrastructure repository, the Cloudflare account and a short-lived bootstrap token, the AWS member account with
-IAM Identity Center (home region `us-west-2`), the OCI tenancy for the lab (home region Phoenix), running the bootstrap
-stack, the registrar delegation, and the email-routing verification.
+public infrastructure repository, the Cloudflare account and a short-lived bootstrap token, the sign-in profile for
+`ncode-identity`, the platform's account in NCode Group's AWS organization (home region `us-west-2`), the OCI tenancy
+for the lab (home region Phoenix), running the bootstrap stack with the Grafana Cloud bootstrap token, the registrar
+delegation, and the email-routing verification.
 
 **Bootstrap stack**
 ([ADR-1132](decisions/1132-platform-infrastructure-code-is-public-on-github-and-its-state-and-backups-live-in-aws.md)) —
@@ -340,8 +341,10 @@ bucket it creates): the S3 **state bucket** (versioning, encryption, public-acce
 bucket** (Object Lock in compliance mode, 14-day retention); the GitHub OIDC provider with a read-only **plan** role and
 an **apply** role that trusts only the repository's protected `production` environment; the zones (`cloudflare_zone`,
 which outputs the nameservers) and DNSSEC (`cloudflare_zone_dnssec`, which outputs the DS record); scoped Cloudflare
-tokens (`cloudflare_account_token`) stored as SSM `SecureString`s; and, through `integrations/github`, the repository's
-environments and rulesets. Revoke the bootstrap token afterwards.
+tokens (`cloudflare_account_token`) stored as SSM `SecureString`s; the Grafana Cloud stack with, for each cluster, an
+access policy that can only write telemetry and its token, stored as an SSM `SecureString`
+([ADR-1525](decisions/1525-each-clusters-collector-sends-telemetry-to-grafana-cloud-within-series-budgets.md)); and,
+through `integrations/github`, the repository's environments and rulesets. Revoke the bootstrap token afterwards.
 
 **Everything else is OpenTofu** (official `cloudflare/cloudflare` provider) from GitHub Actions in the public
 `NCodeGroup/identity-platform` repository, with zone-scoped tokens read from SSM — one for OpenTofu, a separate
@@ -596,7 +599,8 @@ vCPU and 2 GB each), a 3-node 1 GB managed PostgreSQL, and Valkey in the cluster
 
 1. **Memory on the 2 GB nodes.** With one node lost or recycled during an LKE upgrade, about 4–4.5 GB is left for
    workloads, and these need about 4 GB of it: 3 identity replicas at 512 Mi, Traefik, Valkey with its replica and
-   Sentinels, Flux, cert-manager, Kyverno's two admission controller replicas, a Grafana agent on every node and the
+   Sentinels, Flux, cert-manager, Kyverno's two admission controller replicas, the telemetry collector (the Alloy
+   operator, one Alloy collector, one trace sampler, kube-state-metrics and a node exporter on every node) and the
    management console host.
 2. **Password hashing.**
    [PasswordHasherOptions](../src/NCode.Identity.OpenId.Accounts/Credentials/PasswordHasherOptions.cs) and
@@ -1275,11 +1279,14 @@ Decided in
 the stacks and components is [#87](https://github.com/NCodeGroup/Identity/issues/87).
 
 - **OpenTofu providers** exist for each of the platform's vendors: `linode/linode` (Akamai), `oracle/oci`,
-  `hashicorp/aws`, `hashicorp/azurerm`, `cloudflare/cloudflare` (DNS, Email Routing) and `integrations/github`. Manual
-  steps are limited to account creation and 2FA, short-lived bootstrap credentials, and the registrar delegation; a
-  bootstrap stack creates the buckets, OIDC roles, zones, and vendor tokens ([Domains and DNS](#domains-and-dns)).
-  OpenTofu, pinned by the infrastructure repository's `.opentofu-version`, encrypts state and plans client-side, because
-  they contain connection strings and keys.
+  `hashicorp/aws`, `hashicorp/azurerm`, `cloudflare/cloudflare` (DNS, Email Routing), `grafana/grafana` (the Grafana
+  Cloud stack and its tokens) and `integrations/github`. NCode Group's landing zone creates the AWS organization, its
+  accounts, their service control policies, IAM Identity Center and the budgets
+  ([NCodeGroup/landing-zone ADR-1008](https://github.com/NCodeGroup/landing-zone/blob/main/docs/decisions/1008-split-with-identity-platform.md)).
+  The platform's manual steps are limited to account creation and 2FA, short-lived bootstrap credentials, and the
+  registrar delegation; a bootstrap stack creates the buckets, OIDC roles, zones, and vendor tokens
+  ([Domains and DNS](#domains-and-dns)). OpenTofu, pinned by the infrastructure repository's `.opentofu-version`,
+  encrypts state and plans client-side, because they contain connection strings and keys.
 - **Repository:** the public `NCodeGroup/identity-platform`, with the guardrails in
   [ADR-1132](decisions/1132-platform-infrastructure-code-is-public-on-github-and-its-state-and-backups-live-in-aws.md) —
   no secrets in Git (push protection, `gitleaks`), no credentials for untrusted pull requests, no plans in public logs
@@ -1354,10 +1361,14 @@ the stacks and components is [#87](https://github.com/NCodeGroup/Identity/issues
 - **Alerting:** Grafana Cloud alerts on token-endpoint error rate and p95 latency, shed requests
   (`ncode.identity.admission.shed`), certificate expiry, database connections and replication lag, and node/disk
   pressure; on-call via Grafana IRM's free tier, paging as the [incident-response runbook](incident-response.md) says; a
-  public status page (`status.ncodeid.com`, UptimeRobot free). Each cluster keeps its metrics within 1,500 active series
-  and each cell within 2,000, on Grafana Cloud Free while only the developer plan runs and on Pro from the first paid
-  plan
-  ([ADR-1525](decisions/1525-each-cluster-and-cell-keeps-its-metrics-within-a-series-budget-on-grafana-cloud-free-then-pro.md)).
+  public status page (`status.ncodeid.com`, UptimeRobot free). Each cluster runs one collector, Grafana Alloy through
+  Grafana's Kubernetes monitoring chart, which sends the cluster's and its cells' metrics, logs and traces to one
+  Grafana Cloud stack in AWS `us-east-2`. `live/bootstrap` creates the stack and, for each cluster, a token that can
+  only write telemetry. The cells reach the collector over OTLP gRPC inside the cluster, it keeps every trace with an
+  error and 10% of the rest through a sampler keyed by trace ID, and it keeps logs at Information and above, every audit
+  entry among them. Each cluster keeps its metrics within 1,500 active series and each cell within 2,000, on Grafana
+  Cloud Free while only the developer plan runs and on Pro from the first paid plan
+  ([ADR-1525](decisions/1525-each-clusters-collector-sends-telemetry-to-grafana-cloud-within-series-budgets.md)).
 - **Audit events**
   ([ADR-1047](decisions/1047-observation-is-a-fault-isolated-event-seam-that-audit-specializes-and-protocol-errors-reach-once.md))
   contain personal data: each cell's audit store keeps them 90 days, its logs for the Grafana Cloud plan's log retention

@@ -37,10 +37,11 @@ public interface IFederatedIdentityStore : IStore
 
     /// <summary>
     /// Attempts to get a federated identity from the store by its <c>(connection, subject)</c> natural key (the lookup
-    /// used to resolve an authenticated caller to a principal).
+    /// used to resolve an authenticated identity to a principal).
     /// </summary>
     /// <param name="connectionId">The identifier of the connection that authenticated the identity.</param>
-    /// <param name="subject">The subject value issued by the connection.</param>
+    /// <param name="subject">The subject value issued by the connection, which is compared verbatim: a subject is a
+    /// case-sensitive string.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
     /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing the
     /// <see cref="PersistedFederatedIdentity"/> if found; otherwise <c>null</c>.</returns>
@@ -55,7 +56,7 @@ public interface IFederatedIdentityStore : IStore
     /// call; a subject with no identity contributes none.
     /// </summary>
     /// <param name="connectionId">The identifier of the connection that authenticated the identities.</param>
-    /// <param name="subjects">The subject values issued by the connection.</param>
+    /// <param name="subjects">The subject values issued by the connection, each compared verbatim.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
     /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing the identities that
     /// match the connection and any of the <paramref name="subjects"/>.</returns>
@@ -101,15 +102,16 @@ public interface IFederatedIdentityStore : IStore
     );
 
     /// <summary>
-    /// Gets every federated identity that asserts the specified join key (such as a verified email address). The
-    /// linking policy uses this to deterministically attach a new identity to an existing principal.
+    /// Gets every federated identity that asserts the specified join key (such as a verified email address). A key
+    /// matches only a key of the same kind, whose name is compared ordinally, with the same value, which is compared
+    /// without regard to case. The linking policy uses this to attach a new identity to an existing principal.
     /// </summary>
-    /// <param name="joinKey">The join key to match.</param>
+    /// <param name="joinKey">The join key to match: its kind and its value.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
     /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing the identities that
-    /// assert the join key.</returns>
+    /// assert the join key, in no particular order. They can belong to several principals.</returns>
     ValueTask<IReadOnlyList<PersistedFederatedIdentity>> GetByJoinKeyAsync(
-        string joinKey,
+        FederatedIdentityJoinKey joinKey,
         CancellationToken cancellationToken
     );
 

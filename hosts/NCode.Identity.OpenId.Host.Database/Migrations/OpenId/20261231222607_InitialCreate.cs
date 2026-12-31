@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 
@@ -697,7 +697,7 @@ namespace NCode.Identity.OpenId.Host.Database.Migrations.OpenId
                     ConnectionId = table.Column<Guid>(type: "uuid", nullable: false),
                     Issuer = table.Column<string>(type: "character varying(1000)", unicode: false, maxLength: 1000, nullable: true),
                     Subject = table.Column<string>(type: "character varying(300)", unicode: false, maxLength: 300, nullable: false),
-                    NormalizedSubject = table.Column<string>(type: "character varying(300)", unicode: false, maxLength: 300, nullable: false),
+                    JoinKeyKind = table.Column<string>(type: "character varying(300)", unicode: false, maxLength: 300, nullable: true),
                     JoinKey = table.Column<string>(type: "character varying(300)", unicode: false, maxLength: 300, nullable: true),
                     NormalizedJoinKey = table.Column<string>(type: "character varying(300)", unicode: false, maxLength: 300, nullable: true),
                     ConcurrencyToken = table.Column<string>(type: "character varying(50)", unicode: false, maxLength: 50, nullable: false)
@@ -1240,21 +1240,21 @@ namespace NCode.Identity.OpenId.Host.Database.Migrations.OpenId
                 column: "FederatedPrincipalId");
 
             migrationBuilder.CreateIndex(
-                name: "IX_FederatedIdentities_TenantId_ConnectionId_NormalizedSubject",
+                name: "IX_FederatedIdentities_TenantId_ConnectionId_Subject",
                 table: "FederatedIdentities",
-                columns: new[] { "TenantId", "ConnectionId", "NormalizedSubject" },
+                columns: new[] { "TenantId", "ConnectionId", "Subject" },
                 unique: true);
+
+            migrationBuilder.CreateIndex(
+                name: "IX_FederatedIdentities_TenantId_JoinKeyKind_NormalizedJoinKey",
+                table: "FederatedIdentities",
+                columns: new[] { "TenantId", "JoinKeyKind", "NormalizedJoinKey" });
 
             migrationBuilder.CreateIndex(
                 name: "IX_FederatedIdentities_TenantId_NormalizedFederatedIdentityId",
                 table: "FederatedIdentities",
                 columns: new[] { "TenantId", "NormalizedFederatedIdentityId" },
                 unique: true);
-
-            migrationBuilder.CreateIndex(
-                name: "IX_FederatedIdentities_TenantId_NormalizedJoinKey",
-                table: "FederatedIdentities",
-                columns: new[] { "TenantId", "NormalizedJoinKey" });
 
             migrationBuilder.CreateIndex(
                 name: "IX_FederatedPrincipals_TenantId_NormalizedPrincipalId",

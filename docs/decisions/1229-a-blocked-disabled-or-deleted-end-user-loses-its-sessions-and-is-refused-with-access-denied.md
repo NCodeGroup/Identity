@@ -34,7 +34,7 @@ forces shape what happens when an end user is blocked, disabled or deleted:
 **An administrator blocks an end user through its principal, and blocking, disabling, deleting or resetting the password
 of its account ends its sessions. The end user's standing is a command of its own that every subject validation
 includes, that the interactive sign-in sends before it creates a session, and whose refusal answers the client with
-`access_denied`.**
+`access_denied`, or with `invalid_request` at token exchange.**
 
 1. **The standing is its own command.** `ValidateSubjectStandingCommand(OpenIdContext, SubjectAuthentication,
    OperationDisposition<IOpenIdError>)` asks whether the end user may sign in or get tokens at all, whatever the client
@@ -120,8 +120,9 @@ includes, that the interactive sign-in sends before it creates a session, and wh
   and enforced by nothing.
 - **Validate the security stamp on every request.** Rejected: nothing carries the stamp, and terminating the sessions
   already revokes every grant and notifies the relying parties.
-- **Check that the principal exists in the core.** Rejected: a subject without a principal is valid for a host whose
-  authentication scheme has no issuer claim, so the core cannot tell a deleted principal from one that never existed.
+- **Check that the principal exists in the core.** Rejected: a subject without a principal is valid for a host whose own
+  authentication scheme signs users in without resolving an identity of a connection, so the core cannot tell a deleted
+  principal from one that never existed.
 - **Revoke the grants outside the termination seam.** Rejected: no relying party would receive back-channel logout, and
   no termination would be audited.
 - **Remove the consents when an account is disabled.** Rejected: disabling is reversible, and the end user would be

@@ -55,12 +55,11 @@ public sealed class PersistedFederatedIdentity : ISupportTenantId, ISupportConcu
     public required string Subject { get; init; }
 
     /// <summary>
-    /// Gets the optional join key (such as a verified email address) asserted by this connection identity, used by the
-    /// linking policy to attach a new identity to an existing principal. This value is <c>null</c> when the connection
-    /// asserts no usable join key.
+    /// Gets the optional join key (such as a verified email address, under the kind <c>email</c>) asserted by this
+    /// connection identity, used by the linking policy to attach a new identity to an existing principal. This value is
+    /// <c>null</c> when the connection asserts no usable join key.
     /// </summary>
-    [MaxLength(OpenIdMaxLengths.JoinKey)]
-    public required string? JoinKey { get; init; }
+    public required FederatedIdentityJoinKey? JoinKey { get; init; }
 
     /// <inheritdoc />
     [MaxLength(MaxLengths.ConcurrencyToken)]

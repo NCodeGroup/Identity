@@ -1,6 +1,7 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: Apache-2.0
 
+using System.Security.Claims;
 using System.Text.Json;
 using Microsoft.AspNetCore.Authentication;
 using Moq;
@@ -22,6 +23,7 @@ using NCode.Identity.OpenId.Settings;
 using NCode.Identity.OpenId.Tenants;
 using NCode.Identity.Persistence.Stores;
 using NCode.Identity.Settings;
+using NCode.Mediator;
 using Xunit;
 
 namespace NCode.Identity.OpenId.Core.Tests.Accounts;
@@ -569,6 +571,86 @@ public class DefaultAuthenticatePasswordGrantHandlerTests : BaseTests
         var disposition = await Handler.HandleAsync(command, CancellationToken.None);
 
         Assert.False(disposition.IsAuthenticated);
+    }
+
+    [Fact]
+    public async Task HandleAsync_WhenThePasswordIsRight_ResolvesTheAccountAsAnIdentityOfItsConnection()
+    {
+        const string principalId = "principal-1";
+        var command = CreateCommand();
+        SetupConnection(isEmailMfaRequired: false);
+        SetupStoreManager();
+        SetupLimit(isReached: false);
+        var account = Account(isEnabled: true);
+        LocalAccountStoreSetup.SetupVerification(
+            MockLocalAccountStore,
+            LocalAccountStoreSetup.EmailOrUserName(UserName),
+            AccountKey,
+            account
+        );
+        SetupSaveChanges();
+        SetupTenant();
+        MockPasswordAttemptLimiter
+            .Setup(x =>
+                x.ResetAsync(
+                    TenantId,
+                    LocalAccountStoreSetup.ConnectionId,
+                    AccountKey,
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .Returns(ValueTask.CompletedTask)
+            .Verifiable();
+        MockCredentialStore
+            .Setup(x => x.GetByAccountAsync(account.LocalAccountId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync([])
+            .Verifiable();
+        var subject = new ClaimsPrincipal(new ClaimsIdentity("password"));
+        var mediator = CreateStrictMock<IMediator>();
+        MockContext.SetupGet(x => x.Mediator).Returns(mediator.Object).Verifiable();
+        mediator
+            .Setup(x =>
+                x.SendAsync<CreatePasswordGrantSubjectCommand, ClaimsPrincipal>(
+                    It.IsAny<CreatePasswordGrantSubjectCommand>(),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .ReturnsAsync(subject)
+            .Verifiable();
+        MockPrincipalResolver
+            .Setup(x =>
+                x.ResolvePrincipalIdAsync(
+                    MockContext.Object,
+                    It.Is<ConnectionIdentity>(identity =>
+                        identity.Connection == Connection
+                        && identity.Subject == account.LocalAccountId
+                        && identity.Issuer == null
+                        && identity.User == subject
+                    ),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .ReturnsAsync(principalId)
+            .Verifiable();
+        MockContext
+            .Setup(x => x.NormalizeSubjectId(subject, principalId))
+            .Returns(subject)
+            .Verifiable();
+        MockAuditEventRecorder
+            .Setup(x =>
+                x.RecordSubjectAuthenticatedAsync(
+                    MockContext.Object,
+                    principalId,
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .Returns(ValueTask.CompletedTask)
+            .Verifiable();
+
+        var disposition = await Handler.HandleAsync(command, CancellationToken.None);
+
+        Assert.True(disposition.IsAuthenticated);
+        Assert.Equal(principalId, disposition.Ticket?.PrincipalId);
     }
 
     #endregion

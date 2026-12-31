@@ -85,10 +85,11 @@ internal class DefaultSubjectTokenValidator(IIssuedTokenValidator issuedTokenVal
             return SubjectTokenValidationResult.Fail(unsupportedTokenTypeError);
         }
 
+        // An input token that is invalid for any reason is answered with invalid_request (RFC 8693 §2.2.2).
         if (!validateResult.IsValid)
         {
             var invalidTokenError = errorFactory
-                .InvalidGrant("The presented token is invalid, expired, or revoked.")
+                .InvalidRequest("The presented token is invalid, expired, or revoked.")
                 .WithStatusCode(StatusCodes.Status400BadRequest);
             return SubjectTokenValidationResult.Fail(invalidTokenError);
         }

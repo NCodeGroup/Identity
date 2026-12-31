@@ -78,7 +78,7 @@ internal sealed class LocalAccountPrincipalDescriber(
         {
             if (!principalIdsByConnection.TryGetValue(identity.ConnectionId, out var bySubject))
             {
-                bySubject = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                bySubject = new Dictionary<string, string>(StringComparer.Ordinal);
                 principalIdsByConnection[identity.ConnectionId] = bySubject;
             }
 
@@ -173,7 +173,7 @@ internal sealed class LocalAccountPrincipalDescriber(
             cancellationToken
         );
         var identityBySubject = new Dictionary<string, PersistedFederatedIdentity>(
-            StringComparer.OrdinalIgnoreCase
+            StringComparer.Ordinal
         );
         foreach (var identity in found)
         {

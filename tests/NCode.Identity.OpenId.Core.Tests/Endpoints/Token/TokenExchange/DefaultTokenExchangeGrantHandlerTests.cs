@@ -40,6 +40,7 @@ public class DefaultTokenExchangeGrantHandlerTests : BaseTests
     private Mock<IStoreManagerFactory> MockStoreManagerFactory { get; }
     private Mock<IClientScopeService> MockClientScopeService { get; }
     private Mock<IClientPrincipalResolver> MockClientPrincipalResolver { get; }
+    private List<string> CreatedErrorCodes { get; } = [];
     private DefaultTokenExchangeGrantHandler Handler { get; }
 
     public DefaultTokenExchangeGrantHandlerTests()
@@ -74,9 +75,20 @@ public class DefaultTokenExchangeGrantHandlerTests : BaseTests
 
         mockContext.SetupGet(x => x.ErrorFactory).Returns(mockErrorFactory.Object).Verifiable();
         mockContext.SetupGet(x => x.Mediator).Returns(mockMediator.Object).Verifiable();
-        mockErrorFactory.Setup(x => x.Create(It.IsAny<string>())).Returns(mockError.Object);
+        mockErrorFactory
+            .Setup(x => x.Create(It.IsAny<string>()))
+            .Callback((string errorCode) => CreatedErrorCodes.Add(errorCode))
+            .Returns(mockError.Object);
 
         return (mockContext, mockError);
+    }
+
+    // RFC 8693 §2.2.2 answers an input token that is invalid or refused by a policy with invalid_request.
+    private void AssertIsInvalidRequest(Mock<IOpenIdError> mockError, IOpenIdResponse result)
+    {
+        Assert.Same(mockError.Object, result);
+        var errorCode = Assert.Single(CreatedErrorCodes);
+        Assert.Equal(OpenIdProtocol.ErrorCodes.InvalidRequest, errorCode);
     }
 
     // The request parameters in the order the handler reads them; it stops at the first one that settles its answer.
@@ -174,6 +186,29 @@ public class DefaultTokenExchangeGrantHandlerTests : BaseTests
             .Returns(new ValueTask<PersistedClient?>(client))
             .Verifiable();
 
+    // The principal the subject token's subject names, read once every check of the input tokens has passed.
+    private void SetupPrincipalResolution(string? principalId)
+    {
+        var mockStoreManager = CreateStrictMock<IStoreManager>();
+        mockStoreManager.Setup(x => x.DisposeAsync()).Returns(ValueTask.CompletedTask).Verifiable();
+        MockStoreManagerFactory
+            .Setup(x => x.CreateAsync(It.IsAny<CancellationToken>()))
+            .Returns(new ValueTask<IStoreManager>(mockStoreManager.Object))
+            .Verifiable();
+
+        MockPrincipalResolver
+            .Setup(x =>
+                x.ResolvePrincipalIdOrDefaultAsync(
+                    It.IsAny<OpenIdContext>(),
+                    It.IsAny<ClaimsPrincipal>(),
+                    It.IsAny<IStoreManager>(),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .Returns(new ValueTask<string?>(principalId))
+            .Verifiable();
+    }
+
     private static PersistedClient CreateClient() =>
         new PersistedClientBuilder
         {
@@ -232,7 +267,7 @@ public class DefaultTokenExchangeGrantHandlerTests : BaseTests
             CancellationToken.None
         );
 
-        Assert.Same(mockError.Object, result);
+        AssertIsInvalidRequest(mockError, result);
     }
 
     [Fact]
@@ -253,7 +288,7 @@ public class DefaultTokenExchangeGrantHandlerTests : BaseTests
             CancellationToken.None
         );
 
-        Assert.Same(mockError.Object, result);
+        AssertIsInvalidRequest(mockError, result);
     }
 
     [Fact]
@@ -310,7 +345,7 @@ public class DefaultTokenExchangeGrantHandlerTests : BaseTests
             CancellationToken.None
         );
 
-        Assert.Same(mockError.Object, result);
+        AssertIsInvalidRequest(mockError, result);
     }
 
     [Fact]
@@ -337,7 +372,7 @@ public class DefaultTokenExchangeGrantHandlerTests : BaseTests
             CancellationToken.None
         );
 
-        Assert.Same(mockError.Object, result);
+        AssertIsInvalidRequest(mockError, result);
     }
 
     [Fact]
@@ -371,7 +406,7 @@ public class DefaultTokenExchangeGrantHandlerTests : BaseTests
             CancellationToken.None
         );
 
-        Assert.Same(mockError.Object, result);
+        AssertIsInvalidRequest(mockError, result);
     }
 
     [Fact]
@@ -406,7 +441,7 @@ public class DefaultTokenExchangeGrantHandlerTests : BaseTests
             CancellationToken.None
         );
 
-        Assert.Same(mockError.Object, result);
+        AssertIsInvalidRequest(mockError, result);
     }
 
     [Fact]
@@ -447,7 +482,7 @@ public class DefaultTokenExchangeGrantHandlerTests : BaseTests
             CancellationToken.None
         );
 
-        Assert.Same(mockError.Object, result);
+        AssertIsInvalidRequest(mockError, result);
     }
 
     #endregion
@@ -475,7 +510,7 @@ public class DefaultTokenExchangeGrantHandlerTests : BaseTests
             CancellationToken.None
         );
 
-        Assert.Same(mockError.Object, result);
+        AssertIsInvalidRequest(mockError, result);
     }
 
     [Fact]
@@ -506,7 +541,7 @@ public class DefaultTokenExchangeGrantHandlerTests : BaseTests
             CancellationToken.None
         );
 
-        Assert.Same(mockError.Object, result);
+        AssertIsInvalidRequest(mockError, result);
     }
 
     [Fact]
@@ -538,7 +573,108 @@ public class DefaultTokenExchangeGrantHandlerTests : BaseTests
             CancellationToken.None
         );
 
-        Assert.Same(mockError.Object, result);
+        AssertIsInvalidRequest(mockError, result);
+    }
+
+    [Fact]
+    public async Task HandleAsync_WhenRequesterNotEntitledToActorToken_ReturnsInvalidRequest()
+    {
+        var (mockContext, mockError) = SetupContextWithErrorFactory();
+        SetupNoActingClient();
+        var mockClient = SetupConfidentialClient();
+        var mockTokenRequest = SetupTokenRequest(
+            actorToken: "actor.jwt",
+            actorTokenType: OpenIdProtocol.TokenTypeIdentifiers.AccessToken
+        );
+
+        SetupSubjectValidatorSuccess(
+            "subject.jwt",
+            $$"""{"sub":"alice","client_id":"{{RequesterClientId}}"}"""
+        );
+        SetupSubjectValidatorSuccess(
+            "actor.jwt",
+            """{"sub":"service-agent","client_id":"other"}"""
+        );
+
+        var result = await Handler.HandleAsync(
+            mockContext.Object,
+            mockClient.Object,
+            mockTokenRequest.Object,
+            ProofOfPossessionBinding.Unbound,
+            CancellationToken.None
+        );
+
+        AssertIsInvalidRequest(mockError, result);
+    }
+
+    [Fact]
+    public async Task HandleAsync_WhenActorTokenHasNoSubject_ReturnsInvalidRequest()
+    {
+        var (mockContext, mockError) = SetupContextWithErrorFactory();
+        SetupNoActingClient();
+        var mockClient = SetupConfidentialClient();
+        var mockTokenRequest = SetupTokenRequest(
+            actorToken: "actor.jwt",
+            actorTokenType: OpenIdProtocol.TokenTypeIdentifiers.AccessToken
+        );
+
+        SetupSubjectValidatorSuccess(
+            "subject.jwt",
+            $$"""{"sub":"alice","client_id":"{{RequesterClientId}}"}"""
+        );
+        SetupSubjectValidatorSuccess("actor.jwt", $$"""{"client_id":"{{RequesterClientId}}"}""");
+
+        var result = await Handler.HandleAsync(
+            mockContext.Object,
+            mockClient.Object,
+            mockTokenRequest.Object,
+            ProofOfPossessionBinding.Unbound,
+            CancellationToken.None
+        );
+
+        AssertIsInvalidRequest(mockError, result);
+    }
+
+    [Theory]
+    [InlineData("""{"sub":"another-agent"}""")]
+    [InlineData("""{"sub":"service-agent","client_id":"other"}""")]
+    [InlineData("""{"sub":"service-agent","iss":"https://other.example"}""")]
+    public async Task HandleAsync_WhenMayActNamesAnotherActor_ReturnsInvalidRequest(string mayAct)
+    {
+        var (mockContext, mockError) = SetupContextWithErrorFactory();
+        SetupNoActingClient();
+        var mockClient = SetupConfidentialClient();
+        var mockTokenRequest = SetupTokenRequest(
+            actorToken: "actor.jwt",
+            actorTokenType: OpenIdProtocol.TokenTypeIdentifiers.AccessToken
+        );
+
+        // The handler reads the tenant only for a may_act that names an issuer.
+        if (mayAct.Contains("iss", StringComparison.Ordinal))
+        {
+            var mockTenant = CreateStrictMock<OpenIdTenant>();
+            mockTenant.SetupGet(x => x.Issuer).Returns("https://issuer.example").Verifiable();
+            mockContext.SetupGet(x => x.Tenant).Returns(mockTenant.Object).Verifiable();
+        }
+
+        SetupSubjectValidatorSuccess(
+            "subject.jwt",
+            $$"""{"sub":"alice","client_id":"{{RequesterClientId}}","may_act":{{mayAct}}}"""
+        );
+        SetupSubjectValidatorSuccess(
+            "actor.jwt",
+            $$"""{"sub":"service-agent","client_id":"{{RequesterClientId}}"}"""
+        );
+
+        var result = await Handler.HandleAsync(
+            mockContext.Object,
+            mockClient.Object,
+            mockTokenRequest.Object,
+            ProofOfPossessionBinding.Unbound,
+            CancellationToken.None
+        );
+
+        AssertIsInvalidRequest(mockError, result);
     }
 
     #endregion
@@ -546,7 +682,7 @@ public class DefaultTokenExchangeGrantHandlerTests : BaseTests
     #region Subject
 
     [Fact]
-    public async Task HandleAsync_WhenTheSubjectTokenIsAClientActingForItself_ReturnsInvalidGrant()
+    public async Task HandleAsync_WhenTheSubjectTokenIsAClientActingForItself_ReturnsInvalidRequest()
     {
         var (mockContext, mockError) = SetupContextWithErrorFactory();
         SetupActingClient(CreateClient());
@@ -566,7 +702,32 @@ public class DefaultTokenExchangeGrantHandlerTests : BaseTests
             CancellationToken.None
         );
 
-        Assert.Same(mockError.Object, result);
+        AssertIsInvalidRequest(mockError, result);
+    }
+
+    [Fact]
+    public async Task HandleAsync_WhenTheSubjectNamesNoKnownPrincipal_ReturnsInvalidRequest()
+    {
+        var (mockContext, mockError) = SetupContextWithErrorFactory();
+        SetupNoActingClient();
+        var mockClient = SetupConfidentialClient();
+        var mockTokenRequest = SetupTokenRequest();
+
+        SetupSubjectValidatorSuccess(
+            "subject.jwt",
+            $$"""{"client_id":"{{RequesterClientId}}","sub":"subject-1"}"""
+        );
+        SetupPrincipalResolution(null);
+
+        var result = await Handler.HandleAsync(
+            mockContext.Object,
+            mockClient.Object,
+            mockTokenRequest.Object,
+            ProofOfPossessionBinding.Unbound,
+            CancellationToken.None
+        );
+
+        AssertIsInvalidRequest(mockError, result);
     }
 
     [Fact]
@@ -582,24 +743,7 @@ public class DefaultTokenExchangeGrantHandlerTests : BaseTests
             $$"""{"client_id":"{{RequesterClientId}}","sub":"subject-1"}"""
         );
 
-        var mockStoreManager = CreateStrictMock<IStoreManager>();
-        mockStoreManager.Setup(x => x.DisposeAsync()).Returns(ValueTask.CompletedTask).Verifiable();
-        MockStoreManagerFactory
-            .Setup(x => x.CreateAsync(It.IsAny<CancellationToken>()))
-            .Returns(new ValueTask<IStoreManager>(mockStoreManager.Object))
-            .Verifiable();
-
-        MockPrincipalResolver
-            .Setup(x =>
-                x.ResolvePrincipalIdOrDefaultAsync(
-                    It.IsAny<OpenIdContext>(),
-                    It.IsAny<ClaimsPrincipal>(),
-                    It.IsAny<IStoreManager>(),
-                    It.IsAny<CancellationToken>()
-                )
-            )
-            .Returns(new ValueTask<string?>("principal-1"))
-            .Verifiable();
+        SetupPrincipalResolution("principal-1");
 
         var mockTenant = CreateStrictMock<OpenIdTenant>();
         mockTenant.SetupGet(x => x.TenantId).Returns("tenant-1").Verifiable();

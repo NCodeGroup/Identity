@@ -77,11 +77,13 @@ public class DefaultValidateTokenExchangeGrantHandlerTests : BaseTests
     }
 
     [Fact]
-    public async Task HandleAsync_WhenTheSubjectIsRefused_ThrowsOpenIdException()
+    public async Task HandleAsync_WhenTheSubjectIsRefused_ThrowsInvalidRequest()
     {
         var (_, mockMediator, command) = CreateScaffold();
 
         var mockError = CreateLooseMock<IOpenIdError>();
+        mockError.SetupProperty(x => x.Code, OpenIdProtocol.ErrorCodes.AccessDenied);
+        mockError.SetupProperty(x => x.Description, "The end-user is blocked.");
 
         mockMediator
             .Setup(x =>
@@ -97,9 +99,14 @@ public class DefaultValidateTokenExchangeGrantHandlerTests : BaseTests
             .Returns(ValueTask.CompletedTask)
             .Verifiable();
 
-        await Assert.ThrowsAsync<OpenIdException>(async () =>
+        var exception = await Assert.ThrowsAsync<OpenIdException>(async () =>
             await Handler.HandleAsync(command, CancellationToken.None)
         );
+
+        // A refused subject makes its subject_token unacceptable, which RFC 8693 §2.2.2 answers with invalid_request.
+        Assert.Same(mockError.Object, exception.Error);
+        Assert.Equal(OpenIdProtocol.ErrorCodes.InvalidRequest, exception.Error.Code);
+        Assert.Equal("The end-user is blocked.", exception.Error.Description);
     }
 
     #endregion

@@ -39,7 +39,11 @@ that client.**
 2. **One helper validates the subject of every token grant.** `TokenGrantSubjectValidation.ValidateAsync` in
    `NCode.Identity.OpenId.Authentication.Endpoints.Token` takes the context, the client, the request, the
    `SubjectAuthentication` and the cancellation token, sends the command and throws the refusal (`access_denied`, status
-   `400`). An approved device or CIBA payload with no `SubjectAuthentication` is `invalid_grant`.
+   `400`). Token exchange reads the same refusal through `GetErrorOrDefaultAsync` and answers it with `invalid_request`,
+   its description unchanged, because a refused subject makes the `subject_token` unacceptable, which RFC 8693 §2.2.2
+   gives that code
+   ([ADR-1101](1101-token-exchange-issues-delegation-and-impersonation-tokens-from-tokens-the-tenant-issued.md)). An
+   approved device or CIBA payload with no `SubjectAuthentication` is `invalid_grant`.
 3. **A refused request leaves the credential unspent.** The device-code and CIBA grants validate before
    `ConsumeOnceOrDefault`, so a credential is spent only after every check has passed
    ([ADR-1192](1192-dynamic-client-registration-rides-the-client-and-grant-stores-authorized-by-single-use-initial-access-tokens.md)).
@@ -82,8 +86,8 @@ that client.**
 - **Validate the subject that a CIBA login hint names.** Rejected: the backchannel authentication endpoint identifies
   that subject and does not authenticate it, and the approval is validated.
 - **Validate the subject in every grant through the shared command, before spending and with a nullable request.**
-  Chosen: it gives one refusal for every grant, keeps a refused credential unspent and states honestly when no request
-  exists.
+  Chosen: it refuses a subject for the same reasons in every grant, keeps a refused credential unspent and states
+  honestly when no request exists.
 
 ## Consequences
 
@@ -95,8 +99,7 @@ that client.**
 - A device code or `auth_req_id` that another client presents is `invalid_grant`, and
   `DefaultAuthenticateSubjectHandler` depends on `ISessionService`.
 - A grant that issues tokens for an end user, including one that another package registers, sends
-  `ValidateSubjectAuthenticationCommand`; the grants of this package send it through
-  `TokenGrantSubjectValidation.ValidateAsync`.
+  `ValidateSubjectAuthenticationCommand`; the grants of this package send it through `TokenGrantSubjectValidation`.
 
 ## References
 

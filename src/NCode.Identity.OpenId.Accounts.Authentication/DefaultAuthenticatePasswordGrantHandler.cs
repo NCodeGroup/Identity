@@ -203,10 +203,18 @@ internal class DefaultAuthenticatePasswordGrantHandler(
             ClaimsPrincipal
         >(subjectCommand, cancellationToken);
 
-        var principalId = await ResolvePrincipalIdAsync(
+        // The account is an identity of its connection, so its identifier is never read as a principal's or a client's.
+        // See ADR-1035.
+        var identity = new ConnectionIdentity
+        {
+            Connection = connection,
+            Subject = account.LocalAccountId,
+            Issuer = null,
+            User = subject,
+        };
+        var principalId = await PrincipalResolver.ResolvePrincipalIdAsync(
             openIdContext,
-            subject,
-            account.LocalAccountId,
+            identity,
             cancellationToken
         );
 
@@ -314,23 +322,5 @@ internal class DefaultAuthenticatePasswordGrantHandler(
         }
 
         return (result, holdsSecondFactor);
-    }
-
-    private async ValueTask<string> ResolvePrincipalIdAsync(
-        OpenIdContext openIdContext,
-        ClaimsPrincipal subject,
-        string fallbackSubjectId,
-        CancellationToken cancellationToken
-    )
-    {
-        await using var storeManager = await StoreManagerFactory.CreateAsync(cancellationToken);
-        var principalId = await PrincipalResolver.ResolvePrincipalIdAsync(
-            openIdContext,
-            subject,
-            storeManager,
-            cancellationToken
-        );
-        await storeManager.SaveChangesAsync(cancellationToken);
-        return string.IsNullOrEmpty(principalId) ? fallbackSubjectId : principalId;
     }
 }

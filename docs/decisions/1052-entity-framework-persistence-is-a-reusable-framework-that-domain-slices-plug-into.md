@@ -65,16 +65,18 @@ collations. Whether a string column gets a companion is therefore decided by whe
 wanted, not by whether the column is an identifier.
 
 - A column gets a `Normalized<Name>` companion and an index when its value is an externally supplied or
-  caller-addressable identifier whose match should be case-insensitive: `TenantId`, `ClientId`, `SubjectId` (an upstream
-  `sub` whose case semantics vary by identity provider) and the management-addressable `GrantId`. `GrantId` is a
-  Base64Url resource id, yet it is the public handle an operator may paste into a URL, so forgiving case-insensitive
-  addressing is chosen over its small entropy cost.
+  caller-addressable identifier whose match should be case-insensitive: `TenantId`, `ClientId`, the `SubjectId` of a
+  grant or a consent (the `PrincipalId` the server generated, which a management caller can address) and the
+  management-addressable `GrantId`. `GrantId` is a Base64Url resource id, yet it is the public handle an operator may
+  paste into a URL, so forgiving case-insensitive addressing is chosen over its small entropy cost.
 - A column is indexed verbatim, with no companion, when its value is an opaque, case-significant key matched only
   against the bytes the server stored: `GrantType` (a fixed lowercase protocol literal), `HashedKey` (a Base64Url
-  SHA-256 hash) and the session `sid` (an opaque 256-bit Base64Url key that round-trips verbatim through the OP cookie
-  and `id_token_hint`). Base64Url is case-significant, so lowercasing would let two distinct values collide and a
-  lowercased lookup would never match the stored mixed-case key. For a bearer-grade secret such as `sid`, verbatim
-  matching is also the safer choice.
+  SHA-256 hash), the `Subject` of a federated identity and the session `sid` (an opaque 256-bit Base64Url key that
+  round-trips verbatim through the OP cookie and `id_token_hint`). Base64Url is case-significant, so lowercasing would
+  let two distinct values collide and a lowercased lookup would never match the stored mixed-case key. An upstream `sub`
+  is a case-sensitive string by specification (OpenID Connect Core 1.0 §2, RFC 7519 §4.1.2), so folding it would sign
+  one user of a provider in as another whose `sub` differs only in case. For a bearer-grade secret such as `sid`,
+  verbatim matching is also the safer choice.
 
 ### The slices
 

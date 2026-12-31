@@ -33,8 +33,7 @@ the management API.**
 1. **One retention.** `OpenId:AuditRecords:Retention` stays at its 90-day default in every cell and for every plan. One
    retention is one statement in the DPA, and a customer that needs longer keeps its export.
 2. **Logs.** Logs carrying records go to the Grafana Cloud stack in the cell's region and are kept 14 days on Free and
-   30 days on Pro
-   ([ADR-1525](1525-each-cluster-and-cell-keeps-its-metrics-within-a-series-budget-on-grafana-cloud-free-then-pro.md)).
+   30 days on Pro ([ADR-1525](1525-each-clusters-collector-sends-telemetry-to-grafana-cloud-within-series-budgets.md)).
    They serve the operator, never the customer.
 3. **Backups.** A backup holds the store as it was that night. Object Lock keeps a copy for 14 days, the bound on every
    backup of the hosted platform ([ADR-1557](1557-the-hosted-platform-keeps-backups-for-at-most-14-days.md)), and
@@ -77,8 +76,8 @@ the management API.**
   its retention and the lookup.
 - [ADR-1495](1495-the-hosted-platform-runs-customer-environments-as-tenants-on-production-under-the-ncodeid-net-platform-domain.md):
   the platform's regions.
-- [ADR-1525](1525-each-cluster-and-cell-keeps-its-metrics-within-a-series-budget-on-grafana-cloud-free-then-pro.md): the
-  log retention of the Grafana Cloud plans.
+- [ADR-1525](1525-each-clusters-collector-sends-telemetry-to-grafana-cloud-within-series-budgets.md): the log retention
+  of the Grafana Cloud plans.
 - [ADR-1534](1534-a-tenants-audit-records-stream-to-its-endpoints-read-forward-from-the-audit-store-and-signed-as-standard-webhooks.md):
   audit streams.
 - [Audit records](https://identity.ncode.io/reference/audit-records/): how to read and operate them.

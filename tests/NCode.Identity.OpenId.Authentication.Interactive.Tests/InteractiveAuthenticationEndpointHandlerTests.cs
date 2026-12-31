@@ -1235,6 +1235,80 @@ public sealed class InteractiveAuthenticationEndpointHandlerTests : IDisposable
         Assert.Equal(messages.ConnectionUnavailableError, result);
     }
 
+    #endregion
+
+    #region PostLoginAsync Tests
+
+    // The strict mocks refuse every call a sign-in makes once its principal is normalized, so nothing follows.
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    public async Task PostLoginAsync_WhenTheVerifiedPrincipalNamesNoSubject_Throws(string? subject)
+    {
+        var principal = new ClaimsPrincipal(new ClaimsIdentity("test"));
+        var connection = CreateConnection();
+        var mockCatalog = MockRepository.Create<IUiLocaleCatalog>();
+        mockCatalog.SetupGet(x => x.Locales).Returns([TestLocales.Xx]).Verifiable();
+        var mockContext = MockRepository.Create<OpenIdContext>();
+        mockContext.Setup(x => x.GetSubjectId(principal)).Returns(subject).Verifiable();
+        var mockFeature = MockRepository.Create<IOpenIdContextFeature>();
+        mockFeature.SetupGet(x => x.OpenIdContext).Returns(mockContext.Object).Verifiable();
+
+        var mockConnections = MockRepository.Create<ISignInConnectionService>();
+        mockConnections
+            .Setup(x =>
+                x.SelectAsync(mockContext.Object, "/", "local", It.IsAny<CancellationToken>())
+            )
+            .ReturnsAsync(new ConnectionSelection { Connection = connection })
+            .Verifiable();
+
+        var mockVerifier = MockRepository.Create<IInteractiveCredentialVerifier>();
+        mockVerifier
+            .Setup(x =>
+                x.VerifyCredentialAsync(
+                    mockContext.Object,
+                    connection,
+                    "alice",
+                    It.IsAny<Secret<char>>(),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .ReturnsAsync(principal)
+            .Verifiable();
+
+        await using var serviceProvider = new ServiceCollection()
+            .AddRouting()
+            .BuildServiceProvider();
+        using var bundle = new SinglePageBundle<InteractiveBundleShell>(null, _ => null);
+        var handler = CreateHandler(
+            mockCatalog.Object,
+            MockRepository.Create<ITenantResolver>().Object,
+            serviceProvider,
+            bundle,
+            signInConnectionService: mockConnections.Object,
+            credentialVerifier: mockVerifier.Object
+        );
+
+        var httpContext = new DefaultHttpContext();
+        httpContext.Features.Set(mockFeature.Object);
+
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(async () =>
+            await handler.PostLoginAsync(
+                httpContext,
+                "alice",
+                "secret",
+                connection: "local",
+                returnUrl: null,
+                uiLocales: null
+            )
+        );
+
+        Assert.Equal(
+            "The credential verifier answered a principal that names no subject, so nobody is signed in.",
+            exception.Message
+        );
+    }
+
     [Fact]
     public async Task PostLoginAsync_WhenNoConnectionIsPosted_RedirectsBackWithConnectionRequired()
     {
@@ -2195,6 +2269,10 @@ public sealed class InteractiveAuthenticationEndpointHandlerTests : IDisposable
             .Setup(x => x.GetSubjectId(It.IsAny<ClaimsPrincipal>()))
             .Returns("subject-1")
             .Verifiable();
+        mockContext
+            .Setup(x => x.NormalizeSubjectId(It.IsAny<ClaimsPrincipal>(), string.Empty))
+            .Returns((ClaimsPrincipal user, string _) => user)
+            .Verifiable();
         if (selectsLocale)
         {
             var mockSettings = MockRepository.Create<IReadOnlySettingCollection>();
@@ -2262,7 +2340,11 @@ public sealed class InteractiveAuthenticationEndpointHandlerTests : IDisposable
             .Setup(x =>
                 x.ResolvePrincipalIdAsync(
                     mockContext.Object,
-                    principal,
+                    It.Is<ConnectionIdentity>(identity =>
+                        identity.Connection == connection
+                        && identity.Subject == "subject-1"
+                        && identity.User == principal
+                    ),
                     It.IsAny<CancellationToken>()
                 )
             )

@@ -545,9 +545,19 @@ NCode.Identity.OpenId.OpenIdConstants.SystemResourceServerIdentifiers
 NCode.Identity.OpenId.OpenIdConstants.TenantStrategyCodes
 NCode.Identity.OpenId.OpenIdCoreLibrary
 NCode.Identity.OpenId.OpenIdCoreLibrary.OpenIdCoreLibrary() -> void
+NCode.Identity.OpenId.PrincipalResolution.ConnectionIdentity
+NCode.Identity.OpenId.PrincipalResolution.ConnectionIdentity.Connection.get -> NCode.Identity.OpenId.Connections.ResolvedConnection!
+NCode.Identity.OpenId.PrincipalResolution.ConnectionIdentity.Connection.init -> void
+NCode.Identity.OpenId.PrincipalResolution.ConnectionIdentity.ConnectionIdentity() -> void
+NCode.Identity.OpenId.PrincipalResolution.ConnectionIdentity.Issuer.get -> string?
+NCode.Identity.OpenId.PrincipalResolution.ConnectionIdentity.Issuer.init -> void
+NCode.Identity.OpenId.PrincipalResolution.ConnectionIdentity.Subject.get -> string!
+NCode.Identity.OpenId.PrincipalResolution.ConnectionIdentity.Subject.init -> void
+NCode.Identity.OpenId.PrincipalResolution.ConnectionIdentity.User.get -> System.Security.Claims.ClaimsPrincipal!
+NCode.Identity.OpenId.PrincipalResolution.ConnectionIdentity.User.init -> void
 NCode.Identity.OpenId.PrincipalResolution.FederatedIdentityLinkDecision
 NCode.Identity.OpenId.PrincipalResolution.FederatedIdentityLinkDecision.FederatedIdentityLinkDecision() -> void
-NCode.Identity.OpenId.PrincipalResolution.FederatedIdentityLinkDecision.JoinKey.get -> string?
+NCode.Identity.OpenId.PrincipalResolution.FederatedIdentityLinkDecision.JoinKey.get -> NCode.Identity.OpenId.Persistence.DataContracts.FederatedIdentityJoinKey?
 NCode.Identity.OpenId.PrincipalResolution.FederatedIdentityLinkDecision.JoinKey.init -> void
 NCode.Identity.OpenId.PrincipalResolution.FederatedIdentityLinkDecision.LinkedPrincipalId.get -> string?
 NCode.Identity.OpenId.PrincipalResolution.FederatedIdentityLinkDecision.LinkedPrincipalId.init -> void
@@ -555,10 +565,9 @@ NCode.Identity.OpenId.PrincipalResolution.IClientPrincipalResolver
 NCode.Identity.OpenId.PrincipalResolution.IClientPrincipalResolver.GetActingClientOrDefaultAsync(NCode.Identity.OpenId.Contexts.OpenIdContext! openIdContext, System.Security.Claims.ClaimsPrincipal! user, NCode.Identity.Persistence.Stores.IStoreManager! storeManager, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<NCode.Identity.OpenId.Persistence.DataContracts.PersistedClient?>
 NCode.Identity.OpenId.PrincipalResolution.IClientPrincipalResolver.GetActingClientOrDefaultAsync(NCode.Identity.OpenId.Contexts.OpenIdContext! openIdContext, System.Security.Claims.ClaimsPrincipal! user, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<NCode.Identity.OpenId.Persistence.DataContracts.PersistedClient?>
 NCode.Identity.OpenId.PrincipalResolution.IFederatedIdentityLinkingPolicy
-NCode.Identity.OpenId.PrincipalResolution.IFederatedIdentityLinkingPolicy.ResolveLinkAsync(NCode.Identity.OpenId.Contexts.OpenIdContext! openIdContext, NCode.Identity.OpenId.Connections.ResolvedConnection! connection, System.Security.Claims.ClaimsPrincipal! user, NCode.Identity.Persistence.Stores.IStoreManager! storeManager, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<NCode.Identity.OpenId.PrincipalResolution.FederatedIdentityLinkDecision!>
+NCode.Identity.OpenId.PrincipalResolution.IFederatedIdentityLinkingPolicy.ResolveLinkAsync(NCode.Identity.OpenId.Contexts.OpenIdContext! openIdContext, NCode.Identity.OpenId.PrincipalResolution.ConnectionIdentity! identity, NCode.Identity.Persistence.Stores.IStoreManager! storeManager, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<NCode.Identity.OpenId.PrincipalResolution.FederatedIdentityLinkDecision!>
 NCode.Identity.OpenId.PrincipalResolution.IPrincipalResolver
-NCode.Identity.OpenId.PrincipalResolution.IPrincipalResolver.ResolvePrincipalIdAsync(NCode.Identity.OpenId.Contexts.OpenIdContext! openIdContext, System.Security.Claims.ClaimsPrincipal! user, NCode.Identity.Persistence.Stores.IStoreManager! storeManager, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<string!>
-NCode.Identity.OpenId.PrincipalResolution.IPrincipalResolver.ResolvePrincipalIdAsync(NCode.Identity.OpenId.Contexts.OpenIdContext! openIdContext, System.Security.Claims.ClaimsPrincipal! user, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<string!>
+NCode.Identity.OpenId.PrincipalResolution.IPrincipalResolver.ResolvePrincipalIdAsync(NCode.Identity.OpenId.Contexts.OpenIdContext! openIdContext, NCode.Identity.OpenId.PrincipalResolution.ConnectionIdentity! identity, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<string!>
 NCode.Identity.OpenId.PrincipalResolution.IPrincipalResolver.ResolvePrincipalIdOrDefaultAsync(NCode.Identity.OpenId.Contexts.OpenIdContext! openIdContext, System.Security.Claims.ClaimsPrincipal! user, NCode.Identity.Persistence.Stores.IStoreManager! storeManager, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<string?>
 NCode.Identity.OpenId.Principals.IPrincipalMetadataProvider
 NCode.Identity.OpenId.Principals.IPrincipalMetadataProvider.GetMetadataAsync(NCode.Identity.OpenId.Contexts.OpenIdContext! openIdContext, string! principalId, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<NCode.Identity.OpenId.Principals.PrincipalMetadata>

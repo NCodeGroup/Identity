@@ -72,9 +72,9 @@ gets a context method that combines them. A value a consumer computes itself sta
 that hold the per-tenant data.
 
 `GetSubjectId` is raw, store-free claim extraction. Mapping a caller to the server-owned principal id is
-`IPrincipalResolver`, which takes the raw subject as its input, and the two do not merge. A hook is a leaf operation: it
-derives a value from the principal and the supplied claim types only, and it never reaches the environment, the context,
-the platform, the tenant or store creation.
+`IPrincipalResolver`, which takes the caller a session or a token names, or the identity a connection authenticated, and
+the two do not merge. A hook is a leaf operation: it derives a value from the principal and the supplied claim types
+only, and it never reaches the environment, the context, the platform, the tenant or store creation.
 
 ## Registration proves its prerequisites
 

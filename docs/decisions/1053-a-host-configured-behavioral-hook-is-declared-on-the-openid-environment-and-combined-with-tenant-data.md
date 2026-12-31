@@ -50,12 +50,12 @@ type, so the write and the read round-trip agree.
 
 ### Two subject domains
 
-The end-user subject, read by the authorize gate, the federated resolver and the subject-building handlers, goes through
-`OpenIdContext.GetSubjectId` and so honors the end user's tenant. The management audit actor is a control-plane
-identity, not the target tenant's federated user. It is read through the app-level `IOpenIdEnvironmentProvider` with
-`OpenIdConstants.DefaultSubjectClaimTypes`, never with the target tenant's setting. Both domains share one extraction
-algorithm; only the claim-types input differs. The environment is a process-level value with no request or tenant state,
-so provider access needs no context.
+The end-user subject, read by the authorize gate, the lookup of a subject the server issued, the interactive sign-in and
+the subject-building handlers, goes through `OpenIdContext.GetSubjectId` and so honors the end user's tenant. The
+management audit actor is a control-plane identity, not the target tenant's federated user. It is read through the
+app-level `IOpenIdEnvironmentProvider` with `OpenIdConstants.DefaultSubjectClaimTypes`, never with the target tenant's
+setting. Both domains share one extraction algorithm; only the claim-types input differs. The environment is a
+process-level value with no request or tenant state, so provider access needs no context.
 
 ### The rule
 
@@ -67,8 +67,9 @@ that combines them. A value a consumer computes itself stays local.
 `GetSubjectId` is raw, store-free claim extraction. Mapping a caller to the server-owned principal id is
 `IPrincipalResolver`
 ([ADR-1035](1035-an-end-user-is-one-tenant-scoped-principal-that-every-authentication-entry-point-resolves-to.md)),
-which takes the raw subject as its input. The two do not merge: `OpenIdEnvironment` cannot take an `IStoreManager`, and
-the principal id is the output of resolution, so having `GetSubjectId` return it would be circular.
+which takes the caller a session or a token names, whose raw subject it reads through `GetSubjectId`, or the identity a
+connection authenticated. The two do not merge: `OpenIdEnvironment` cannot take an `IStoreManager`, and the principal id
+is the output of resolution, so having `GetSubjectId` return it would be circular.
 
 ### Hooks are leaf operations
 
@@ -97,8 +98,9 @@ already-materialized environment, so the seam stays acyclic.
   claims identify the subject in one place, `subject_claim_types`. The protocol endpoints and the management audit trail
   honor both uniformly.
 - A future host-level logic hook has a documented home instead of an ad hoc injection or a copy per surface.
-- The federated principal resolver derives its subject through `OpenIdContext.GetSubjectId`, so the authenticate gate
-  and the resolver read one configured source. Only the upstream issuer claim stays a setting of its own.
+- `IPrincipalResolver` reads the subject of a session or a token the server issued through `OpenIdContext.GetSubjectId`,
+  so the authenticate gate and that lookup read one configured source. An identity a connection authenticated states its
+  subject itself (`ConnectionIdentity.Subject`), and the resolver reads no claim for it.
 - `OpenIdEnvironment` and `OpenIdContext` grow members as hooks are added, each a deliberate public surface addition
   ([ADR-1025](1025-the-family-is-greenfield-and-pre-release-tracks-its-public-api-and-models-auth0-parity-plus.md)).
 

@@ -22,17 +22,21 @@ public interface IInteractiveCredentialVerifier
 {
     /// <summary>
     /// Verifies the submitted username/password within the resolved OpenID request environment and, on success, builds
-    /// the <see cref="ClaimsPrincipal"/> carrying the subject and issuer claims the authorize flow reads.
+    /// the <see cref="ClaimsPrincipal"/> carrying the subject and issuer claims the authorize flow reads. The subject
+    /// is the backend's own identifier of the end user, which names the end user within <paramref name="connection"/>
+    /// alone: the interactive surface resolves the pair to a principal, provisioning it on first sight, and never reads
+    /// the subject as the identifier of a principal.
     /// </summary>
     /// <param name="openIdContext">The resolved <see cref="OpenIdContext"/> whose tenant scopes the credential lookup
-    /// and supplies the subject/issuer claim configuration.</param>
+    /// and supplies the claim types that carry the subject.</param>
     /// <param name="connection">The <see cref="ResolvedConnection"/> the end user signs in through.</param>
     /// <param name="username">The submitted username.</param>
     /// <param name="password">The submitted password, which the caller owns and disposes.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous
     /// operation.</param>
     /// <returns>The authenticated <see cref="ClaimsPrincipal"/> when the credentials are valid; otherwise
-    /// <see langword="null"/>.</returns>
+    /// <see langword="null"/>. A principal that names no subject breaks this contract: the interactive surface throws
+    /// an <see cref="InvalidOperationException"/> and signs nobody in.</returns>
     ValueTask<ClaimsPrincipal?> VerifyCredentialAsync(
         OpenIdContext openIdContext,
         ResolvedConnection connection,

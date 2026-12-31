@@ -90,22 +90,19 @@ public class DefaultAuthenticateSubjectHandlerTests : BaseTests
             .Setup(x => x.CreateAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync(mockManager.Object)
             .Verifiable();
-        mockManager
-            .Setup(x => x.SaveChangesAsync(It.IsAny<CancellationToken>()))
-            .Returns(ValueTask.CompletedTask)
-            .Verifiable();
+        // The strict store manager throws on a save: nothing is provisioned for a subject the server issued.
         mockManager.Setup(x => x.DisposeAsync()).Returns(ValueTask.CompletedTask).Verifiable();
         // The resolver maps the authenticated subject to the stable principal id carried into the ticket (ADR-1035).
         mockResolver
             .Setup(x =>
-                x.ResolvePrincipalIdAsync(
+                x.ResolvePrincipalIdOrDefaultAsync(
                     It.IsAny<OpenIdContext>(),
                     It.IsAny<ClaimsPrincipal>(),
                     It.IsAny<IStoreManager>(),
                     It.IsAny<CancellationToken>()
                 )
             )
-            .ReturnsAsync(resolvedPrincipalId ?? subjectId)
+            .ReturnsAsync(resolvedPrincipalId)
             .Verifiable();
         MockContext
             .Setup(x => x.NormalizeSubjectId(It.IsAny<ClaimsPrincipal>(), It.IsAny<string>()))

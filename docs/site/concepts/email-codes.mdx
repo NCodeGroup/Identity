@@ -131,8 +131,10 @@ bundle page, as the change-password page is.
 
 ## The second factor
 
-`email_mfa_required` (`Or`, off by default) lets a team require the factor and keeps a tenant from lifting it. The
-mailed code is the `email_code` kind of the second-factor seam
+`email_mfa_required` (`Or`, off by default) lets a team require the factor and keeps a tenant from lifting it.
+`mfa_required` (`Or`, off by default) requires a factor that raises the authentication context, which a mailed code
+doesn't, so a sign-in under it refuses an account that holds no authenticator. The mailed code is the `email_code`
+kind of the second-factor seam
 ([ADR-1566](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1566-a-second-factor-is-a-registered-kind-that-a-sign-in-asks-for-through-one-seam.md)).
 After the password and the end user's standing pass, the surface holds the verified principal in the data-protected
 cookie `__Host-NCode.Identity.Interactive.PendingSignIn` (15 minutes, `SameSite=Strict`) and mails a code to the

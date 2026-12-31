@@ -138,9 +138,13 @@ Each module below exercises OP behavior that a specification requires; the OP be
   the bearer token as an `access_token` form parameter (RFC 6750 §2.2 / OIDC §5.3.1) for a non-GET
   `application/x-www-form-urlencoded` request, in addition to the preferred `Authorization: Bearer` header (which takes
   precedence when both are present); the URI-query form (§2.3) is unsupported because RFC 9700 deprecates it.
-- **`alg:none` request object → `request_not_supported`** — OIDC Core §6.1: `DefaultLoadAuthorizationRequestHandler`
-  detects an unsigned (`alg:none`) request object (inline `request` or a fetched `request_uri`) up front and returns
-  exactly `request_not_supported`; a malformed request object returns `invalid_request_object`.
+- **`alg:none` request object → `invalid_request_object`** — RFC 9101 §6.2: `DefaultLoadAuthorizationRequestHandler`
+  detects an unsigned (`alg:none`) request object (inline `request` or a fetched `request_uri`) up front and refuses it
+  with `invalid_request_object`, at the authorization and the PAR endpoint, as it refuses a malformed one;
+  `request_not_supported` answers only a client that may not send a request object at all
+  ([ADR-1202](../decisions/1202-fapi-1-0-advanced-is-a-registered-profile-and-only-a-request-objects-parameters-count.md)).
+  The FAPI 1.0 Advanced plan's `ensure-request-object-signature-algorithm-is-not-none` module expects that code; the
+  Basic OP plan's unsigned-request-object modules stay skipped, because `none` is not advertised.
 - **Access-token revocation on authorization-code reuse (`oidcc-codereuse-30seconds`)** — RFC 6749 §4.1.2 says the OP
   SHOULD revoke the tokens issued from a reused code _"when possible"_. The OP rejects the second code use with
   `invalid_grant` (one-time codes), enforces PKCE `S256`, and treats a second redemption of a consumed code as a

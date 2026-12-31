@@ -119,7 +119,7 @@ and the `form_post` response only by its client's origin.**
 7. **Some headers are not sent.** `Cross-Origin-Opener-Policy`: a value other than `unsafe-none` on the issuer's pages
    severs `window.opener` for a pop-up sign-in (`display=popup`). `Permissions-Policy`: the policy-controlled features
    the pages use, such as WebAuthn's two
-   ([ADR-1564](1564-a-passkey-is-a-second-factor-scoped-to-its-tenants-issuer-host.md)) and the clipboard write behind a
+   ([ADR-1568](1568-a-passkey-is-a-second-factor-scoped-to-its-tenants-issuer-host.md)) and the clipboard write behind a
    copy button, default to the page's own origin, and a frame gets none without an `allow` attribute.
    `Cross-Origin-Resource-Policy`: it applies to subresources, not pages. `Strict-Transport-Security`: it is a transport
    header that belongs to the host's pipeline

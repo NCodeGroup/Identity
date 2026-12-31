@@ -39,7 +39,7 @@ authentication context, the audit trail and the end of sessions follow what the 
 
    | Kind            | What the end user presents            | Enrolled | Accepted by NIST at AAL2 beside a password | Decided in |
    | --------------- | ------------------------------------- | -------- | ------------------------------------------ | ---------- |
-   | `passkey`       | A signature over a WebAuthn challenge | Yes      | Yes, single-factor cryptographic           | ADR-1564   |
+   | `passkey`       | A signature over a WebAuthn challenge | Yes      | Yes, single-factor cryptographic           | ADR-1568   |
    | `totp`          | A code from an authenticator app      | Yes      | Yes, single-factor one-time password       | ADR-1567   |
    | `email_code`    | A code mailed to the account          | No       | No                                         | ADR-1533   |
    | `recovery_code` | A saved code, used once               | Yes      | Yes, look-up secret                        | ADR-1567   |
@@ -87,7 +87,7 @@ authentication context, the audit trail and the end of sessions follow what the 
    `NCode.Identity.OpenId.Authentication.Interactive.Abstractions`. The credential contracts are in
    `NCode.Identity.OpenId.Accounts.Abstractions`. The four kinds are implemented for local accounts in
    `NCode.Identity.OpenId.Accounts.Authentication` and registered by `AddLocalAccountInteractiveAuthentication`.
-   WebAuthn verification is a package pair of its own (ADR-1564).
+   WebAuthn verification is a package pair of its own (ADR-1568).
 5. **A credential is stored with its account.** `ILocalAccountCredentialStore` adds, lists, updates and removes the
    `PersistedLocalAccountCredential`s of an account in the ambient tenant. It is a factory of the connection's
    `LocalAccountStoreRegistration`
@@ -100,7 +100,7 @@ authentication context, the audit trail and the end of sessions follow what the 
      ([ADR-1543](1543-ncode-identity-json-keeps-the-persisted-payload-serializer-and-ncode-identity-time-the-periods-over-ncode-jose-json-and-ncode-jose-time.md)),
      and a concurrency token. A credential can also carry an external identifier, unique for its kind among the accounts
      that the store holds in the tenant, and the store refuses to add one that is taken; a passkey's is its WebAuthn
-     credential identifier (ADR-1564).
+     credential identifier (ADR-1568).
    - A secret inside the data is an envelope under the tenant's master key, with the purpose `account-credential` and
      the credential's identifier as the item
      ([ADR-1235](1235-stored-secrets-and-grant-payloads-are-protected-by-a-key-hierarchy-under-an-external-root-key.md)).
@@ -139,7 +139,7 @@ authentication context, the audit trail and the end of sessions follow what the 
    | Holds none                                                                   | Off            | Off                  | Completes with the password       |
 
    - An account holds an authenticator when it has one of a kind that is on, whether or not it can be used at that
-     moment, except a passkey registered for another address of the tenant (ADR-1564).
+     moment, except a passkey registered for another address of the tenant (ADR-1568).
    - An enrolled authenticator is asked for even where nothing requires one, because the end user who enrolled it relies
      on it. The account that holds one isn't offered a mailed code, which would undo the stronger factor.
    - The surface decides by the two members of item 2, never by a kind's name. What the table says of a recovery code
@@ -299,7 +299,7 @@ authentication context, the audit trail and the end of sessions follow what the 
 
 - [ADR-1567](1567-a-totp-code-and-a-recovery-code-are-each-accepted-once-and-limited-per-account.md): A TOTP code and a
   recovery code are each accepted once and limited per account
-- [ADR-1564](1564-a-passkey-is-a-second-factor-scoped-to-its-tenants-issuer-host.md): A passkey is a second factor
+- [ADR-1568](1568-a-passkey-is-a-second-factor-scoped-to-its-tenants-issuer-host.md): A passkey is a second factor
   scoped to its tenant's issuer host
 - [ADR-1062](1062-the-op-serves-an-opt-in-interactive-sign-in-and-consent-surface-with-a-pluggable-credential-verifier.md):
   The OP serves an opt-in interactive sign-in and consent surface with a pluggable credential verifier

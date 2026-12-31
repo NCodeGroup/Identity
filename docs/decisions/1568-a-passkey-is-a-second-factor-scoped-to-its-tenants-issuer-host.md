@@ -1,4 +1,4 @@
-# 1564. A passkey is a second factor scoped to its tenant's issuer host
+# 1568. A passkey is a second factor scoped to its tenant's issuer host
 
 - **Status:** Accepted
 - **Date:** 2026-12-31

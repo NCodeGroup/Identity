@@ -99,7 +99,7 @@ off until the tenant or the end user's connection turns it on.**
 - **TOTP or passkeys in place of the mailed code.** Rejected: each needs an enrollment first, while an account with an
   address can receive a code at its first sign-in. They are kinds of their own beside it
   ([ADR-1567](1567-a-totp-code-and-a-recovery-code-are-each-accepted-once-and-limited-per-account.md),
-  [ADR-1564](1564-a-passkey-is-a-second-factor-scoped-to-its-tenants-issuer-host.md)), no mailed code meets
+  [ADR-1568](1568-a-passkey-is-a-second-factor-scoped-to-its-tenants-issuer-host.md)), no mailed code meets
   `mfa_required`, and an account that holds an authenticator is never asked for one (ADR-1566).
 - **One six-digit email code per flow.** Chosen.
 
@@ -148,7 +148,7 @@ off until the tenant or the end user's connection turns it on.**
   kind of.
 - [ADR-1567](1567-a-totp-code-and-a-recovery-code-are-each-accepted-once-and-limited-per-account.md): A TOTP code and a
   recovery code are each accepted once and limited per account — the authenticator app's code and the recovery codes.
-- [ADR-1564](1564-a-passkey-is-a-second-factor-scoped-to-its-tenants-issuer-host.md): A passkey is a second factor
+- [ADR-1568](1568-a-passkey-is-a-second-factor-scoped-to-its-tenants-issuer-host.md): A passkey is a second factor
   scoped to its tenant's issuer host — the passkey.
 - [RFC 8176](https://www.rfc-editor.org/rfc/rfc8176) — the `otp` and `mfa` authentication method references.
 - [NIST SP 800-63B](https://pages.nist.gov/800-63-4/sp800-63b.html) — email is not an out-of-band authenticator.

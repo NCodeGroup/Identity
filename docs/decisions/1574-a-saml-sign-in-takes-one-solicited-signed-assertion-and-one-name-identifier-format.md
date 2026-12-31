@@ -148,7 +148,9 @@ subject, the provider's entity identifier as the issuer, `AuthnInstant` as the a
 - SAML itself says nothing about an email's verification, so `email` counts as verified only under
   `trust_unmarked_email` and the trusted domains. An attribute named `email_verified` is the one exception: it is judged
   as [ADR-1564](1564-a-connection-maps-only-listed-claims-and-vouches-for-emails-only-in-its-trusted-domains.md) section
-  6 judges that claim, trusted domains included.
+  6 judges that claim, trusted domains included. As that section says, it speaks for the upstream `email` claim alone,
+  so it says nothing, `true` or `false`, about an address read from an attribute of another name, such as each one the
+  default mapping reads.
 - Without `claims`, the default mapping reads the names that Entra ID and AD FS send and the LDAP names that other
   providers send:
 

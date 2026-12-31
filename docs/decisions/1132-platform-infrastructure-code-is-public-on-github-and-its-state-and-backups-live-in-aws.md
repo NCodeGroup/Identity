@@ -49,12 +49,11 @@ applies it; OpenTofu state, vendor tokens and off-vendor backups live in a dedic
    - Nothing sensitive is published: values are marked `sensitive`, plans are never posted to pull requests or uploaded
      unencrypted, and OpenTofu state and plan encryption are on.
    - Operator-specific values (admin IP allowlists, contacts) live in SSM, not in code.
-   - Changes reach `main` only through pull requests with required checks, and
-     [`SECURITY.md`](../../SECURITY.md) covers the platform. `tofu validate` and the `Configuration scan` check are
-     required, and the `Configuration scan` check is the required configuration scanning. The `plan` check is advisory:
-     `deploy` plans only pull requests that change `live/`, a fork's and Dependabot's pull requests get no cloud
-     credentials, and a required check must also report in the merge queue. The daily drift run and the `production`
-     approval guard what the plan would have shown.
+   - Changes reach `main` only through pull requests with required checks, and [`SECURITY.md`](../../SECURITY.md) covers
+     the platform. `tofu validate` and the `Configuration scan` check are required, and the `Configuration scan` check
+     is the required configuration scanning. The `plan` check is advisory: `deploy` plans only pull requests that change
+     `live/`, a fork's and Dependabot's pull requests get no cloud credentials, and a required check must also report in
+     the merge queue. The daily drift run and the `production` approval guard what the plan would have shown.
 4. **State.** An S3 bucket with versioning, default encryption, a public-access block and a TLS-only policy, used
    through OpenTofu's S3 backend with native lockfile locking (`use_lockfile`), on top of client-side state encryption.
 5. **Backups.** The managed database's point-in-time recovery is the primary restore path. A nightly `pg_dump`,

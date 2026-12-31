@@ -7616,7 +7616,7 @@
       "signatures": [
         "public interface IPushedAuthorizationRequestService"
       ],
-      "summary": "Provides an abstraction to store and consume pushed authorization requests (RFC 9126).",
+      "summary": "Provides an abstraction to store, read and use pushed authorization requests (RFC 9126).",
       "page": "/packages/openid/",
       "package": "NCode.Identity.OpenId.Authentication.Abstractions"
     },

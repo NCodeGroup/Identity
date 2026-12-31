@@ -686,9 +686,12 @@ datacenter** as the cluster.
 **Valkey runs in the cluster**
 ([ADR-1521](decisions/1521-the-hosted-platform-runs-production-on-akamai-lke-in-washington-dc-and-its-lab-on-oci-oke-basic-in-phoenix.md))
 as the coordination provider, for the reasons [below](#coordination-backend). Name it with `Coordination:Provider` set
-to `resp` and the `coordination` connection string (TLS and an access-control user in production), which lists the
-Sentinels and names the service they monitor, so the client follows a failover by itself. On AWS it is ElastiCache for
-Valkey ([§11](#serverless-and-container-services)), so the platform operates no Valkey there.
+to `resp` and the connection's parts (TLS and an access-control user in production), whose `coordination.parts.sentinel`
+lists the Sentinels and names the service they monitor, so the client follows a failover by itself, and whose
+`coordination.parts.caCertificates` names the cluster's private authority that signs their certificates and the servers'
+([ADR-1510](decisions/1510-the-charts-name-the-coordination-provider-and-pass-its-connection-string-from-a-secret.md)).
+On AWS it is ElastiCache for Valkey ([§11](#serverless-and-container-services)), so the platform operates no Valkey
+there.
 
 ### Coordination backend
 
@@ -811,8 +814,11 @@ lose the last ones written.
 **Still to prove, before production depends on it:**
 
 1. **A Sentinel failover under load.** The [tests](#what-a-sentinel-failover-does) write from one caller to servers in
-   one container, without TLS or a password. The lab should fail over its own Sentinel setup under load, by killing the
-   primary and by cutting its node off, which closes no connection, so clients can see a primary that hangs.
+   one container, without TLS or a password.
+   [NCode.Identity's own](../tests/NCode.Identity.Coordination.EndToEnd.Tests/SentinelEndToEndTests.cs) writes from one
+   caller too, over TLS that a private authority signs and with passwords. The lab should fail over its own Sentinel
+   setup under load, by killing the primary and by cutting its node off, which closes no connection, so clients can see
+   a primary that hangs.
 2. **A failover of ElastiCache Serverless.** The provider needs Lua scripts, sharded pub/sub and `INFO` from inside a
    script, or its own substitute where a service refuses it. NCode.Coordination's RESP suites, run on 2026-12-30 against
    a serverless cache on Valkey 9.0 over TLS, pass: 237 tests passed and 5 skipped, the three runs that drop

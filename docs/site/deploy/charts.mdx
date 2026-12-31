@@ -131,12 +131,23 @@ authorities that sign the server's certificate when the pods don't trust them al
 a ConfigMap (`existingConfigMap`) that holds a PEM bundle under `key` (`ca.crt` by default). The pods mount the bundle
 at `/etc/ncode-identity/coordination-ca`, and the host verifies the server against those authorities alone.
 
+`coordination.parts.sentinel` finds a `resp` server through the Sentinels that monitor it, and the host follows a
+failover by itself. It names them (`addresses`) and the service they monitor (`serviceName`), in place of the server's
+host and port, and the keys of the Sentinels' own credentials in the parts' Secret (`usernameKey` and `passwordKey`);
+without those keys the host sends the Sentinels no credentials, never the server's. The host verifies the Sentinels
+against the same authorities as the server.
+
 A release of three replicas that keeps its coordination in Valkey:
 
 ```yaml file=charts/ncode-identity-host/ci/high-availability-values.yaml from="coordination:" to="existingSecret: identity-coordination"
 ```
 
+A server that keeps its coordination in a Valkey service that three Sentinels monitor:
+
+```yaml file=charts/ncode-identity-host/ci/coordination-sentinel-values.yaml from="coordination:" to="existingConfigMap: identity-valkey-ca"
+```
+
 The chart refuses a networked provider with neither Secret or with both, parts that leave out a key the provider needs
-or name one it doesn't take, a Secret for `in-process`, and more than one replica on `in-process`. The console's
-`managementConsole.coordination` takes the same values for the console's own provider and never falls back to the
-server's.
+or name one it doesn't take, Sentinels without their addresses, their service name or the parts, a Secret for
+`in-process`, and more than one replica on `in-process`. The console's `managementConsole.coordination` takes the same
+values for the console's own provider and never falls back to the server's.

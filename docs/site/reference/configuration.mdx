@@ -562,7 +562,7 @@ refuses both. The section binds strictly, so a key that is not one of these stop
 The host assembles the parts into a connection that uses TLS and verifies the server's certificate, and a password keeps
 every character it holds.
 
-- `Host` (string; required): the host name or address of the server.
+- `Host` (string; required unless `Sentinel` is set): the host name or address of the server.
 - `Port` (string; a number from 1 to 65535): the TCP port of the server. Unset, the `resp` provider connects to `6379`
   and the `postgresql` provider to its own default.
 - `Name` (string; required for `postgresql`): the name of the database. The `resp` provider takes none and stops the
@@ -570,8 +570,18 @@ every character it holds.
 - `Username` (string; required for `postgresql`): the user name. It is optional for `resp`.
 - `Password` (string; required for `postgresql`): the password. It is optional for `resp`.
 - `CaCertificatesPath` (path, unset): the PEM file of the certificate authorities that sign the server's certificate.
-  When it is set, the server's certificate must chain to one of them, and the authorities the host trusts otherwise are
-  not consulted.
+  When it is set, the certificate of the server and of each Sentinel must chain to one of them, and the authorities the
+  host trusts otherwise are not consulted.
+- `Sentinel:Addresses` (list of strings, empty): the Valkey Sentinels that name the server, for the `resp` provider
+  alone. The connection asks them for the server and follows a failover. An entry is a host name or an IP address with
+  an optional port, `26379` when it has none, such as `sentinel-0.example.com:26379`, and an IPv6 address that a port
+  follows is written in brackets. `Host` and `Port`, which the Sentinels name, stop the host when they are set beside
+  any `Sentinel` key.
+- `Sentinel:ServiceName` (string; required with `Sentinel:Addresses`): the name under which the Sentinels monitor the
+  server.
+- `Sentinel:Username` (string, unset): the user name the Sentinels authenticate.
+- `Sentinel:Password` (string, unset): the password the Sentinels authenticate. Without credentials of their own, the
+  host sends the Sentinels none, never the server's `Username` or `Password`.
 
 ## OpenIdDatabase
 

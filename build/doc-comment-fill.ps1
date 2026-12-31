@@ -53,7 +53,7 @@
 
     It exits 1 when it outputs a problem and 0 when it outputs none, so a caller reads either its exit code or the
     strings it outputs, which build/dod.ps1's doc comment fill stage counts and prints. A run that fails, such as one
-    given a -Base with no merge base, throws, and a pwsh -File run of it exits 1 too.
+    given a -Base with no merge base or a -Path that names no file, throws, and a pwsh -File run of it exits 1 too.
 
     -Fix reflows each touched paragraph that has a problem, then outputs the problems that remain. A reflow takes the
     paragraph's tokens in order, keeps a <c>...</c> element, a tag, a {@...} inline tag, a Markdown link and a backtick
@@ -74,7 +74,8 @@
 .PARAMETER Path
     Repository-relative files (with / or \ separators) to keep. Every other file is skipped. Pass several files as an
     array in the caller's own process, & ./build/doc-comment-fill.ps1 -Path 'a', 'b': pwsh -File passes a, b as two
-    literal strings and binds the second to -Root.
+    literal strings and binds the second to -Root, and passes a,b as one path. A path that names no file throws, so such
+    a run fails instead of checking nothing.
 
 .PARAMETER All
     Judges every paragraph of every file in scope, instead of the paragraphs the change touches.
@@ -719,6 +720,9 @@ if ($PSBoundParameters.ContainsKey('Path')) {
     foreach ($item in $Path) {
         if (-not [string]::IsNullOrWhiteSpace($item)) {
             $full = [IO.Path]::GetFullPath($item, $Root)
+            if (-not (Test-Path -LiteralPath $full -PathType Leaf)) {
+                throw "-Path names no file: '$item'. Pass each file as its own element of an array, in the caller's own process: & ./build/doc-comment-fill.ps1 -Path 'a', 'b'."
+            }
             $null = $selectedPaths.Add([IO.Path]::GetRelativePath($Root, $full).Replace('\', '/'))
         }
     }

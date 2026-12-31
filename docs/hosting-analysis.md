@@ -546,6 +546,7 @@ These are **planning estimates** from the hardware and the code; the load test b
 | Traefik                                      | One per node (DaemonSet)     | 50m         | 64 Mi / 128 Mi         |
 | Valkey (in-cluster, primary + replica)       | 2 (+3 Sentinel if HA)        | 50m         | 128 Mi / 256 Mi        |
 | cert-manager                                 | 1                            | 10m         | 64 Mi                  |
+| Kyverno admission controller                 | 2                            | 100m        | 128 Mi / 384 Mi        |
 | CloudNativePG (the lab)                      | 2                            | 250m        | 1 Gi / 1 Gi            |
 
 - **Size for N-1:** after one node fails, the remaining nodes must still fit every pod.
@@ -595,7 +596,8 @@ vCPU and 2 GB each), a 3-node 1 GB managed PostgreSQL, and Valkey in the cluster
 
 1. **Memory on the 2 GB nodes.** With one node lost or recycled during an LKE upgrade, about 4–4.5 GB is left for
    workloads, and these need about 4 GB of it: 3 identity replicas at 512 Mi, Traefik, Valkey with its replica and
-   Sentinels, Flux, cert-manager, a Grafana agent on every node and the management console host.
+   Sentinels, Flux, cert-manager, Kyverno's two admission controller replicas, a Grafana agent on every node and the
+   management console host.
 2. **Password hashing.**
    [PasswordHasherOptions](../src/NCode.Identity.OpenId.Accounts/Credentials/PasswordHasherOptions.cs) and
    [Pbkdf2SecretVerifierOptions](../src/NCode.Identity.Secrets.Persistence/Options/Pbkdf2SecretVerifierOptions.cs) use
@@ -1355,8 +1357,10 @@ the stacks and components is [#87](https://github.com/NCodeGroup/Identity/issues
 
 **Security hardening:**
 
-- **Supply chain:** GitHub secret scanning with push protection, Dependabot, image scanning (Trivy), and signed images
-  with SBOM / provenance via GitHub artifact attestations; deploy by signed digest only.
+- **Supply chain:** GitHub secret scanning with push protection, Dependabot, image scanning (Grype), and signed images
+  with SBOM / provenance via GitHub artifact attestations; deploy by signed digest only, and each cluster admits only
+  signed images from the platform's registry
+  ([ADR-1569](decisions/1569-each-cluster-admits-only-signed-images-from-the-platforms-registry.md)).
 - **Kubernetes:** Pod Security `restricted`, default-deny NetworkPolicies (only Traefik → app and app → Postgres /
   Valkey / key vault), read-only root filesystems, the Kubernetes API reachable only from the pipeline, no SSH. The
   pipeline reaches the lab's API through an OCI Bastion session
@@ -1381,9 +1385,8 @@ the stacks and components is [#87](https://github.com/NCodeGroup/Identity/issues
 on Common Paper's standard terms and reviewed by counsel before they take effect
 ([ADR-1529](decisions/1529-the-hosted-platforms-terms-dpa-and-privacy-policy-are-public-documents-built-on-common-papers-standard-terms.md)),
 and a subprocessor list (Akamai and the Aiven service behind its managed PostgreSQL, Cloudflare, Grafana Labs, and AWS,
-whose Amazon SES also sends the platform's mail, listed per region in
-[#859](https://github.com/NCodeGroup/Identity/issues/859)); data residency is US-only (one US region) — EU customers
-need a regional cell
+whose Amazon SES also sends the platform's mail, listed per region, with the residency statement, in the data processing
+agreement's annexes); data residency is US-only (one US region) — EU customers need a regional cell
 ([ADR-1411](decisions/1411-a-platform-is-a-global-directory-over-independent-cells-and-a-cells-tenants-share-one-database.md));
 an SLA no higher than a single-datacenter platform supports (~99.9%), until cells run across availability zones
 ([§11](#11-growth-path-aws)); the [incident-response runbook](incident-response.md).

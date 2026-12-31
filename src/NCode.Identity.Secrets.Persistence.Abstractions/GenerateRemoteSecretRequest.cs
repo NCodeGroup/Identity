@@ -23,8 +23,8 @@ public sealed class GenerateRemoteSecretRequest
     public required string SecretId { get; init; }
 
     /// <summary>
-    /// Gets the owner of the generated secret, whose successive keys for one algorithm are the versions of one key in
-    /// the key management service.
+    /// Gets the owner of the generated secret, whose successive keys for one algorithm and key specification share one
+    /// group in the key management service.
     /// </summary>
     public required SecretOwner Owner { get; init; }
 

@@ -237,6 +237,12 @@ Run these gates **before** pushing:
       the decision records), changes no code the gate checks. Resolve the conflicts, run the checks the resolved files
       have (`.template/Test-AdrIndex.ps1` for `docs/decisions/README.md`), and push without `./build/dod.ps1`. A merge
       that conflicts in any other file runs the gate.
+    - **A plan with a `Release:` line checks its version right before it lands.** Release pull requests land side by
+      side through the merge queue, and the release workflow refuses to release a merge commit whose `version.json`
+      holds a version another merge already took, so the later merge ships no release of its own. Right before a landing
+      turns on auto-merge, and again after each time the merge queue ejects the pull request, it reads the newest
+      release tag and `version.json` on `origin/main`, and moves the plan to the next free version when another pull
+      request took its version.
 
 The pull request lands once it is clean: every required check passes on the last push, NCode Review's approval of the
 last push is in, no blocker or should-fix finding is open, and every discussion is remediated and replied to. The

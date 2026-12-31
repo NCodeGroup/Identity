@@ -140,6 +140,11 @@ NCode.Identity's rules for routes, request binding, management answers, rate lim
   [ADR-1199](../../docs/decisions/1199-tenant-usage-is-a-daily-ledger-that-replicas-add-to-once-and-prune-in-batches.md)
   and
   [ADR-1246](../../docs/decisions/1246-rate-limits-are-registered-descriptors-counted-in-shared-coordination-counters.md).
+- 👁 **A new rate-limited or otherwise gated surface lands whole.** Every public type and member it adds has `///` docs,
+  each class it adds is `sealed`, the host binds its options through the one `Add…Services(configuration)` call of the
+  package that owns it, such as `AddRateLimitingServices(configuration)`, never in `Program.cs`, and its route group
+  declares each refusal it answers with `ProducesProblem`. NCode Review raised each of these on several stories of epic
+  [#834](https://github.com/NCodeGroup/Identity/issues/834).
 
 ## OpenAPI
 

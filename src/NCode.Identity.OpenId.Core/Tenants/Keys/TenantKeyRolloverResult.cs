@@ -32,7 +32,8 @@ internal sealed class TenantKeyRolloverResult
 
     /// <summary>
     /// Gets the secrets the plan generated, which the caller hands to the remote secret destroyer when its unit of work
-    /// does not commit, since a remote one already exists in its key management service.
+    /// fails before its commit or loses its commit to a concurrency conflict, since a remote one already exists in its
+    /// key management service.
     /// </summary>
     public IReadOnlyList<PersistedSecret> GeneratedSecrets { get; init; } = [];
 }

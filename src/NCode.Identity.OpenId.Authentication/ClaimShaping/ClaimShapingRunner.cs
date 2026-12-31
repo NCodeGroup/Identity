@@ -23,7 +23,7 @@ internal sealed class ClaimShapingRunner(
 )
 {
     /// <summary>
-    /// The time a shaper has to finish before its run is cancelled and fails.
+    /// Gets the time a shaper has to finish before its run is cancelled and fails.
     /// </summary>
     internal static TimeSpan ShaperTimeout { get; } = TimeSpan.FromSeconds(5);
 
@@ -69,7 +69,15 @@ internal sealed class ClaimShapingRunner(
             var startTimestamp = TimeProvider.GetTimestamp();
             try
             {
-                await shaper.ShapeAsync(context, linkedSource.Token);
+                var shaping = shaper.ShapeAsync(context, linkedSource.Token);
+                if (!shaping.IsCompletedSuccessfully)
+                {
+                    // The runner stops waiting at the bound even for a shaper that ignores its token.
+                    await shaping
+                        .AsTask()
+                        .WaitAsync(ShaperTimeout, TimeProvider, cancellationToken);
+                }
+
                 var elapsed = TimeProvider.GetElapsedTime(startTimestamp);
                 Metrics.RecordClaimShaping(registration.Name, stage, applied: true, elapsed);
             }

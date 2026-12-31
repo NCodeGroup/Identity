@@ -21,7 +21,7 @@ namespace NCode.Identity.OpenId.Authentication.ClaimShaping;
 internal static class ClaimShapingTokenHandlers
 {
     /// <summary>
-    /// The priority of the handlers, which runs them after the default payload handlers.
+    /// Gets the priority of the handlers, which runs them after the default payload handlers.
     /// </summary>
     internal static int Priority => DefaultMediatorPriorities.Low - 100;
 

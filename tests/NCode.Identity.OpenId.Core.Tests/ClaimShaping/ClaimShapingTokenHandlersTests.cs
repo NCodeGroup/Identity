@@ -98,6 +98,14 @@ public class ClaimShapingTokenHandlersTests : BaseTests, IAsyncLifetime
         ) => await Task.Delay(Timeout.Infinite, cancellationToken);
     }
 
+    private sealed class IgnoringShaper : IClaimShaper
+    {
+        public ValueTask ShapeAsync(
+            ClaimShapingContext context,
+            CancellationToken cancellationToken
+        ) => new(new TaskCompletionSource().Task);
+    }
+
     private static ClaimShaperRegistration Register<TShaper>(string name, params string[] stages) =>
         new()
         {
@@ -280,7 +288,22 @@ public class ClaimShapingTokenHandlersTests : BaseTests, IAsyncLifetime
         TimeProvider.Advance(ClaimShapingRunner.ShaperTimeout + TimeSpan.FromSeconds(1));
 
         var exception = await Assert.ThrowsAsync<ClaimShapingException>(() => task);
-        Assert.IsAssignableFrom<OperationCanceledException>(exception.InnerException);
+        Assert.True(exception.InnerException is OperationCanceledException or TimeoutException);
+    }
+
+    [Fact]
+    public async Task HandleAsync_ShaperIgnoresItsToken_FailsAtItsBound()
+    {
+        var (handler, command, _, _) = Create(
+            [Register<IgnoringShaper>("ignoring", ClaimShapingStages.AccessToken)],
+            services => services.AddSingleton<IgnoringShaper>()
+        );
+
+        var task = handler.HandleAsync(command, CancellationToken.None).AsTask();
+        TimeProvider.Advance(ClaimShapingRunner.ShaperTimeout + TimeSpan.FromSeconds(1));
+
+        var exception = await Assert.ThrowsAsync<ClaimShapingException>(() => task);
+        Assert.IsType<TimeoutException>(exception.InnerException);
     }
 
     #endregion

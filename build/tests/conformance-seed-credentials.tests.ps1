@@ -208,6 +208,27 @@ try {
     Assert-True $name (@($reused[1].tasks | Where-Object { $_.task -ceq 'Login' }).Count -eq 1) 'the second visit does not sign in.'
     Complete-Test $name
 
+    $name = 'a missing hosts entry names the command that adds it'
+    $linuxCommand = Get-HostsEntryCommand 'host.docker.internal' $false
+    $windowsCommand = Get-HostsEntryCommand 'host.docker.internal' $true
+    Assert-True $name ($linuxCommand -ceq "echo '127.0.0.1  host.docker.internal' | sudo tee -a /etc/hosts") "got '$linuxCommand'."
+    Assert-True $name ($windowsCommand.Contains('System32\drivers\etc\hosts') -and $windowsCommand.Contains('127.0.0.1  host.docker.internal')) "got '$windowsCommand'."
+    Complete-Test $name
+
+    $name = 'the suite starts with the host-gateway compose override'
+    $composeArguments = Get-SuiteComposeArguments 'suite.yml' 'override.yml'
+    Assert-True $name (($composeArguments -join ' ') -ceq '-f suite.yml -f override.yml') "got '$($composeArguments -join ' ')'."
+    $override = Get-Content -LiteralPath (Join-Path $repoRoot 'build' 'conformance' 'docker-compose.host-gateway.yml') -Raw
+    Assert-True $name ($override.Contains('- "host.docker.internal:host-gateway"')) 'the override does not map host.docker.internal to the Docker host.'
+    $runner = Get-Content -LiteralPath (Join-Path $repoRoot 'build' 'conformance' 'run-conformance.ps1') -Raw
+    Assert-True $name (([regex]::Matches($runner, 'docker compose @\(Get-SuiteComposeArguments ')).Count -eq 2) 'run-conformance.ps1 does not start and stop the suite with the override.'
+    Complete-Test $name
+
+    $name = 'the Python probe answers a command that runs Python 3, or nothing'
+    $python = Get-PythonCommand
+    Assert-True $name ($null -eq $python -or $python -cin @('python', 'python3')) "got '$python'."
+    Complete-Test $name
+
     Write-Host "$testCount conformance-seed-credentials checks passed."
 }
 finally {

@@ -24,12 +24,14 @@
     as an opt-in / nightly gate, keeping the `dod.ps1` inner loop fast and hermetic.
 
 .NOTES
-    Prerequisites (see `build/conformance/README.md`):
-      - Docker (Compose v2) and a real Python 3 on PATH (not the Windows Store alias); the .NET SDK and NVS for the
-        pre-flight (`build/frontend-install.ps1` puts the Node major pinned in `.node-version` on PATH and installs the
-        pinned pnpm).
+    Prerequisites (see `build/conformance/README.md`), on Windows, macOS or Linux:
+      - Docker (Compose v2), Docker Desktop or a Linux Docker Engine, and a real Python 3 on PATH as `python` or
+        `python3` (not the Windows Store alias); the .NET SDK; and for the pre-flight the Node.js release
+        `.node-version` pins and the pnpm `frontend/package.json` pins, on PATH or through NVS
+        (`build/frontend-install.ps1` adds what is missing).
       - Hosts-file entries `127.0.0.1  localhost.emobix.co.uk` (the suite's external base URL) and
-        `127.0.0.1  host.docker.internal` (the OP issuer, probed from the host).
+        `127.0.0.1  host.docker.internal` (the OP issuer, probed from the host); the script names the command that
+        adds a missing one. The suite's containers reach the host through `docker-compose.host-gateway.yml`.
       - The seeded conformance clients / test user from `appsettings.Conformance.json` (issue #127). Their credentials
         are never committed: `Get-ConformanceSeedCredentials.ps1` generates them once per machine, outside the
         repository and beside the LocalDev AppHost's development secrets, and this script hands the same values to the
@@ -116,6 +118,7 @@ $RepoRoot = (Resolve-Path "$PSScriptRoot/../..").Path
 $FrontendDir = Join-Path $RepoRoot 'frontend'
 $HostProject = Join-Path $RepoRoot 'hosts/NCode.Identity.OpenId.Host'
 $ComposeFile = Join-Path $SuiteRepo 'docker-compose-prebuilt.yml'
+$ComposeOverrideFile = Join-Path $PSScriptRoot 'docker-compose.host-gateway.yml'
 
 function Write-Step([string] $Message) {
     Write-Host ''
@@ -129,12 +132,13 @@ function Test-Command([string] $Name) {
 }
 
 function Assert-Python {
-    # Windows' Microsoft Store 'python' alias is on PATH but fails when run, so probe it instead of trusting Get-Command.
-    $version = try { & python --version 2>&1 } catch { $null }
-    if ("$version" -notmatch '^Python 3\.') {
-        throw "Python 3 was not found on PATH (the Microsoft Store 'python' alias does not count). Install the Python " +
-        "install manager and a runtime, then open a new terminal — see build/conformance/README.md."
+    $python = Get-PythonCommand
+    if (-not $python) {
+        throw "Python 3 was not found on PATH as 'python' or 'python3' (the Microsoft Store 'python' alias does not " +
+        'count). On Windows install the Python install manager and a runtime and open a new terminal; on Linux ' +
+        'install python3 and python3-venv — see build/conformance/README.md.'
     }
+    return $python
 }
 
 function Assert-HostResolves([string] $HostName) {
@@ -143,8 +147,8 @@ function Assert-HostResolves([string] $HostName) {
     }
     catch {
         $hostsFile = $IsWindows ? "$env:SystemRoot\System32\drivers\etc\hosts" : '/etc/hosts'
-        throw "'$HostName' does not resolve on this machine. Add '127.0.0.1  $HostName' to $hostsFile (elevated). " +
-        'See build/conformance/README.md.'
+        throw "'$HostName' does not resolve on this machine. Add '127.0.0.1  $HostName' to $hostsFile with: " +
+        "$(Get-HostsEntryCommand $HostName $IsWindows)  See build/conformance/README.md."
     }
 }
 
@@ -388,7 +392,7 @@ try {
     Assert-HostResolves ([uri] $IssuerUrl).Host
     if (-not $PreflightOnly) {
         Test-Command 'docker'
-        Assert-Python
+        $PythonCommand = Assert-Python
         Assert-HostResolves ([uri] $SuiteBase).Host
     }
 
@@ -459,7 +463,7 @@ try {
         }
 
         Write-Step 'Starting the conformance suite (docker compose, prebuilt images).'
-        docker compose -f $ComposeFile up -d
+        docker compose @(Get-SuiteComposeArguments $ComposeFile $ComposeOverrideFile) up -d
         if ($LASTEXITCODE -ne 0) { throw 'docker compose up failed.' }
         $suiteUp = $true
         Wait-ForUrl -Url "$SuiteBase/" -Label 'Conformance suite' -TimeoutSeconds $ReadyTimeoutSeconds
@@ -471,7 +475,7 @@ try {
         $venvPython = Join-Path $venvDir ($IsWindows ? 'Scripts/python.exe' : 'bin/python')
         if (-not (Test-Path $venvPython)) {
             Write-Step 'Creating a Python virtual environment for the suite scripts.'
-            python -m venv $venvDir
+            & $PythonCommand -m venv $venvDir
             if ($LASTEXITCODE -ne 0) { throw 'python -m venv failed.' }
         }
         & $venvPython -m pip install --quiet --disable-pip-version-check -r (Join-Path $SuiteRepo 'scripts/requirements.txt')
@@ -584,7 +588,7 @@ finally {
     # --- 5) Teardown (best-effort; never masks the primary result). -------------------------------
     if ($suiteUp) {
         Write-Step 'Stopping the conformance suite.'
-        docker compose -f $ComposeFile down 2>$null
+        docker compose @(Get-SuiteComposeArguments $ComposeFile $ComposeOverrideFile) down 2>$null
     }
     if ($opProcess) {
         Write-Step 'Stopping the OpenID host.'

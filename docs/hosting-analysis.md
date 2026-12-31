@@ -743,7 +743,8 @@ their data in memory, so compare only orders of magnitude; real disks slow those
 closed and every replica reports not ready. So production runs a primary, a replica and three Sentinels, never a single
 node. When the primary dies, the Sentinels promote the replica,
 [within seconds in NCode.Coordination's tests](#what-a-sentinel-failover-does). Without them, nothing promotes it, and a
-client learns of a promotion made by hand only at its next check of each server's role, every 60 seconds by default.
+client learns of a promotion made by hand only at its next check of each server's role, every
+[60 seconds by default](https://github.com/NCodeGroup/Coordination/blob/v1.0.4/src/NCode.Coordination.Resp/README.md#verification).
 
 #### What a Sentinel failover does
 

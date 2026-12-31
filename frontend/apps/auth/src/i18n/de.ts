@@ -123,6 +123,16 @@ export const de: Messages = {
     resend: 'Neuen Code senden',
     sent: 'Wir haben einen neuen Code gesendet.',
   },
+  secondFactor: {
+    title: 'Bestätigen Sie Ihre Identität',
+    codePrompt: 'Geben Sie den Code aus Ihrem Authentifikator ein, um die Anmeldung abzuschließen.',
+    chooserPrompt: 'Wählen Sie, wie Sie Ihre Identität bestätigen möchten.',
+    emailCode: 'Code per E-Mail senden',
+    authenticatorApp: 'Authentifizierungs-App verwenden',
+    recoveryCode: 'Wiederherstellungscode verwenden',
+    passkey: 'Passkey verwenden',
+    tooManyAttempts: 'Zu viele Versuche. Melden Sie sich später erneut an.',
+  },
   emailCodeErrors: {
     invalidCode: 'Der Code ist falsch oder abgelaufen.',
     tooManyCodes: 'Es wurden zu viele Codes angefordert. Versuchen Sie es später erneut.',

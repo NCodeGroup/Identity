@@ -141,6 +141,8 @@ NCode.Identity.OpenId.Authentication.Interactive.InteractiveMessages.AccessDenie
 NCode.Identity.OpenId.Authentication.Interactive.InteractiveMessages.AccessDeniedError.init -> void
 NCode.Identity.OpenId.Authentication.Interactive.InteractiveMessages.AllowButton.get -> string!
 NCode.Identity.OpenId.Authentication.Interactive.InteractiveMessages.AllowButton.init -> void
+NCode.Identity.OpenId.Authentication.Interactive.InteractiveMessages.AuthenticatorAppOption.get -> string!
+NCode.Identity.OpenId.Authentication.Interactive.InteractiveMessages.AuthenticatorAppOption.init -> void
 NCode.Identity.OpenId.Authentication.Interactive.InteractiveMessages.AuthorizationErrorTitle.get -> string!
 NCode.Identity.OpenId.Authentication.Interactive.InteractiveMessages.AuthorizationErrorTitle.init -> void
 NCode.Identity.OpenId.Authentication.Interactive.InteractiveMessages.AuthorizeAccessTitle.get -> string!
@@ -163,6 +165,8 @@ NCode.Identity.OpenId.Authentication.Interactive.InteractiveMessages.DenyButton.
 NCode.Identity.OpenId.Authentication.Interactive.InteractiveMessages.DenyButton.init -> void
 NCode.Identity.OpenId.Authentication.Interactive.InteractiveMessages.EmailCodeFailedError.get -> string!
 NCode.Identity.OpenId.Authentication.Interactive.InteractiveMessages.EmailCodeFailedError.init -> void
+NCode.Identity.OpenId.Authentication.Interactive.InteractiveMessages.EmailCodeOption.get -> string!
+NCode.Identity.OpenId.Authentication.Interactive.InteractiveMessages.EmailCodeOption.init -> void
 NCode.Identity.OpenId.Authentication.Interactive.InteractiveMessages.ForgotPasswordLink.get -> string!
 NCode.Identity.OpenId.Authentication.Interactive.InteractiveMessages.ForgotPasswordLink.init -> void
 NCode.Identity.OpenId.Authentication.Interactive.InteractiveMessages.ForgotPasswordPrompt.get -> string!
@@ -181,6 +185,8 @@ NCode.Identity.OpenId.Authentication.Interactive.InteractiveMessages.NewPassword
 NCode.Identity.OpenId.Authentication.Interactive.InteractiveMessages.NewPasswordLabel.init -> void
 NCode.Identity.OpenId.Authentication.Interactive.InteractiveMessages.NoEmailError.get -> string!
 NCode.Identity.OpenId.Authentication.Interactive.InteractiveMessages.NoEmailError.init -> void
+NCode.Identity.OpenId.Authentication.Interactive.InteractiveMessages.PasskeyOption.get -> string!
+NCode.Identity.OpenId.Authentication.Interactive.InteractiveMessages.PasskeyOption.init -> void
 NCode.Identity.OpenId.Authentication.Interactive.InteractiveMessages.PasswordLabel.get -> string!
 NCode.Identity.OpenId.Authentication.Interactive.InteractiveMessages.PasswordLabel.init -> void
 NCode.Identity.OpenId.Authentication.Interactive.InteractiveMessages.PasswordMismatchError.get -> string!
@@ -193,6 +199,8 @@ NCode.Identity.OpenId.Authentication.Interactive.InteractiveMessages.PasswordRes
 NCode.Identity.OpenId.Authentication.Interactive.InteractiveMessages.PasswordResetMailSubject.init -> void
 NCode.Identity.OpenId.Authentication.Interactive.InteractiveMessages.PasswordResetStatus.get -> string!
 NCode.Identity.OpenId.Authentication.Interactive.InteractiveMessages.PasswordResetStatus.init -> void
+NCode.Identity.OpenId.Authentication.Interactive.InteractiveMessages.RecoveryCodeOption.get -> string!
+NCode.Identity.OpenId.Authentication.Interactive.InteractiveMessages.RecoveryCodeOption.init -> void
 NCode.Identity.OpenId.Authentication.Interactive.InteractiveMessages.ResendCodeButton.get -> string!
 NCode.Identity.OpenId.Authentication.Interactive.InteractiveMessages.ResendCodeButton.init -> void
 NCode.Identity.OpenId.Authentication.Interactive.InteractiveMessages.ResetPasswordButton.get -> string!
@@ -201,6 +209,12 @@ NCode.Identity.OpenId.Authentication.Interactive.InteractiveMessages.ResetPasswo
 NCode.Identity.OpenId.Authentication.Interactive.InteractiveMessages.ResetPasswordPrompt.init -> void
 NCode.Identity.OpenId.Authentication.Interactive.InteractiveMessages.ResetPasswordTitle.get -> string!
 NCode.Identity.OpenId.Authentication.Interactive.InteractiveMessages.ResetPasswordTitle.init -> void
+NCode.Identity.OpenId.Authentication.Interactive.InteractiveMessages.SecondFactorChooserPrompt.get -> string!
+NCode.Identity.OpenId.Authentication.Interactive.InteractiveMessages.SecondFactorChooserPrompt.init -> void
+NCode.Identity.OpenId.Authentication.Interactive.InteractiveMessages.SecondFactorCodePrompt.get -> string!
+NCode.Identity.OpenId.Authentication.Interactive.InteractiveMessages.SecondFactorCodePrompt.init -> void
+NCode.Identity.OpenId.Authentication.Interactive.InteractiveMessages.SecondFactorTitle.get -> string!
+NCode.Identity.OpenId.Authentication.Interactive.InteractiveMessages.SecondFactorTitle.init -> void
 NCode.Identity.OpenId.Authentication.Interactive.InteractiveMessages.SendCodeButton.get -> string!
 NCode.Identity.OpenId.Authentication.Interactive.InteractiveMessages.SendCodeButton.init -> void
 NCode.Identity.OpenId.Authentication.Interactive.InteractiveMessages.SignInButton.get -> string!
@@ -225,6 +239,8 @@ NCode.Identity.OpenId.Authentication.Interactive.InteractiveMessages.SignOutTitl
 NCode.Identity.OpenId.Authentication.Interactive.InteractiveMessages.SignOutTitle.init -> void
 NCode.Identity.OpenId.Authentication.Interactive.InteractiveMessages.StaySignedInButton.get -> string!
 NCode.Identity.OpenId.Authentication.Interactive.InteractiveMessages.StaySignedInButton.init -> void
+NCode.Identity.OpenId.Authentication.Interactive.InteractiveMessages.TooManyAttemptsError.get -> string!
+NCode.Identity.OpenId.Authentication.Interactive.InteractiveMessages.TooManyAttemptsError.init -> void
 NCode.Identity.OpenId.Authentication.Interactive.InteractiveMessages.TooManyCodesError.get -> string!
 NCode.Identity.OpenId.Authentication.Interactive.InteractiveMessages.TooManyCodesError.init -> void
 NCode.Identity.OpenId.Authentication.Interactive.InteractiveMessages.TooManyRequestsMessage.get -> string!

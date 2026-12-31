@@ -66,6 +66,14 @@ internal static class TestLocales
                 PasswordResetMailBodyFormat = "Xx reset {0} {1}",
                 SignInMailSubject = "Xx sign-in subject",
                 SignInMailBodyFormat = "Xx sign-in {0} {1}",
+                SecondFactorTitle = "Xx second factor title",
+                SecondFactorCodePrompt = "Xx second factor code prompt",
+                SecondFactorChooserPrompt = "Xx second factor chooser prompt",
+                EmailCodeOption = "Xx email code option",
+                AuthenticatorAppOption = "Xx authenticator app option",
+                RecoveryCodeOption = "Xx recovery code option",
+                PasskeyOption = "Xx passkey option",
+                TooManyAttemptsError = "Xx too many attempts",
             }
         );
 

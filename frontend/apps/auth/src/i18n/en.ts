@@ -121,6 +121,16 @@ export const en: Messages = {
     resend: 'Send a new code',
     sent: 'We sent a new code.',
   },
+  secondFactor: {
+    title: 'Confirm your identity',
+    codePrompt: 'Enter the code from your authenticator to finish signing in.',
+    chooserPrompt: 'Choose how to confirm your identity.',
+    emailCode: 'Email me a code',
+    authenticatorApp: 'Use my authenticator app',
+    recoveryCode: 'Use a recovery code',
+    passkey: 'Use a passkey',
+    tooManyAttempts: 'Too many attempts. Sign in again later.',
+  },
   emailCodeErrors: {
     invalidCode: 'The code is incorrect or has expired.',
     tooManyCodes: 'Too many codes were requested. Try again later.',

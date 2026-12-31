@@ -273,4 +273,44 @@ public sealed record InteractiveMessages
     /// and the <c>{1}</c> placeholder for the code's lifetime in whole minutes.
     /// </summary>
     public required string SignInMailBodyFormat { get; init; }
+
+    /// <summary>
+    /// Gets the title of the pages that ask for a second factor and list the second factors to choose from.
+    /// </summary>
+    public required string SecondFactorTitle { get; init; }
+
+    /// <summary>
+    /// Gets the prompt of the page that asks for the code of a second factor the surface did not mail.
+    /// </summary>
+    public required string SecondFactorCodePrompt { get; init; }
+
+    /// <summary>
+    /// Gets the prompt of the page that lists the second factors an account can complete.
+    /// </summary>
+    public required string SecondFactorChooserPrompt { get; init; }
+
+    /// <summary>
+    /// Gets the label of the choice that mails a sign-in code.
+    /// </summary>
+    public required string EmailCodeOption { get; init; }
+
+    /// <summary>
+    /// Gets the label of the choice that asks for the code of an authenticator app.
+    /// </summary>
+    public required string AuthenticatorAppOption { get; init; }
+
+    /// <summary>
+    /// Gets the label of the choice that asks for a recovery code.
+    /// </summary>
+    public required string RecoveryCodeOption { get; init; }
+
+    /// <summary>
+    /// Gets the label of the choice that asks for a passkey.
+    /// </summary>
+    public required string PasskeyOption { get; init; }
+
+    /// <summary>
+    /// Gets the error the login page shows after a second factor was tried too many times.
+    /// </summary>
+    public required string TooManyAttemptsError { get; init; }
 }

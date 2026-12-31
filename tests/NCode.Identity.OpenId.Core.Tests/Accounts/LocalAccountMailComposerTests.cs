@@ -73,6 +73,14 @@ public class LocalAccountMailComposerTests
                 PasswordResetMailBodyFormat = "Reset {0} within {1} minutes",
                 SignInMailSubject = "Sign-in subject",
                 SignInMailBodyFormat = "Sign in {0} within {1} minutes",
+                SecondFactorTitle = "SecondFactorTitle",
+                SecondFactorCodePrompt = "SecondFactorCodePrompt",
+                SecondFactorChooserPrompt = "SecondFactorChooserPrompt",
+                EmailCodeOption = "EmailCodeOption",
+                AuthenticatorAppOption = "AuthenticatorAppOption",
+                RecoveryCodeOption = "RecoveryCodeOption",
+                PasskeyOption = "PasskeyOption",
+                TooManyAttemptsError = "TooManyAttemptsError",
             }
         );
 

@@ -4306,7 +4306,7 @@ Until the first stable release, the [Unreleased] section describes the product a
   master keys sealed to the transfer key and is at most 64 MiB, its local accounts included: the export answers `422`
   for a larger one, and the import route admits a request body of at most 64 MiB plus 64 KiB and answers `413` above it.
   The target rewraps the master keys under its own root key and retags the tenant's remote keys with its own name, each
-  of which lies in the location its provider uses (`IRemoteKeyProvider.IsInLocation` reads the key's identifier and the
+  of which lies in the location its provider uses (`IRemoteKeyManager.IsInLocation` reads the key's identifier and the
   provider's options), and the Entity Framework local-account store derives each imported account's normalized user name
   and email itself; grants, consents and sessions end, audit and usage records stay in the source, and the tenant keeps
   its identifier and issuer. A tenant the deployment requires, the root tenant or the static strategy's tenant, never

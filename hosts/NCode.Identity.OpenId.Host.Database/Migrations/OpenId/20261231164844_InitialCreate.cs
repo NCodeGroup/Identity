@@ -856,6 +856,43 @@ namespace NCode.Identity.OpenId.Host.Database.Migrations.OpenId
                 });
 
             migrationBuilder.CreateTable(
+                name: "LocalAccountCredentials",
+                columns: table => new
+                {
+                    Id = table.Column<Guid>(type: "uuid", nullable: false),
+                    TenantId = table.Column<Guid>(type: "uuid", nullable: false),
+                    NormalizedTenantId = table.Column<string>(type: "character varying(300)", unicode: false, maxLength: 300, nullable: false),
+                    LocalAccountId = table.Column<Guid>(type: "uuid", nullable: false),
+                    CredentialId = table.Column<string>(type: "character varying(300)", unicode: false, maxLength: 300, nullable: false),
+                    NormalizedCredentialId = table.Column<string>(type: "character varying(300)", unicode: false, maxLength: 300, nullable: false),
+                    Kind = table.Column<string>(type: "character varying(32)", maxLength: 32, nullable: false),
+                    Name = table.Column<string>(type: "character varying(64)", maxLength: 64, nullable: false),
+                    ExternalId = table.Column<string>(type: "character varying(256)", maxLength: 256, nullable: true),
+                    CreatedWhen = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                    LastUsedWhen = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                    FailureCount = table.Column<int>(type: "integer", nullable: false),
+                    DataJson = table.Column<string>(type: "text", nullable: false),
+                    ProtectedSecret = table.Column<string>(type: "character varying(4000)", unicode: false, maxLength: 4000, nullable: true),
+                    ConcurrencyToken = table.Column<string>(type: "character varying(50)", unicode: false, maxLength: 50, nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_LocalAccountCredentials", x => x.Id);
+                    table.ForeignKey(
+                        name: "FK_LocalAccountCredentials_LocalAccounts_LocalAccountId",
+                        column: x => x.LocalAccountId,
+                        principalTable: "LocalAccounts",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Restrict);
+                    table.ForeignKey(
+                        name: "FK_LocalAccountCredentials_Tenants_TenantId",
+                        column: x => x.TenantId,
+                        principalTable: "Tenants",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Restrict);
+                });
+
+            migrationBuilder.CreateTable(
                 name: "ClientGrants",
                 columns: table => new
                 {
@@ -1288,6 +1325,34 @@ namespace NCode.Identity.OpenId.Host.Database.Migrations.OpenId
                 column: "TenantId");
 
             migrationBuilder.CreateIndex(
+                name: "IX_LocalAccountCredentials_LocalAccountId",
+                table: "LocalAccountCredentials",
+                column: "LocalAccountId");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_LocalAccountCredentials_NormalizedTenantId_Kind_ExternalId",
+                table: "LocalAccountCredentials",
+                columns: new[] { "NormalizedTenantId", "Kind", "ExternalId" },
+                unique: true,
+                filter: "\"ExternalId\" IS NOT NULL");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_LocalAccountCredentials_NormalizedTenantId_LocalAccountId",
+                table: "LocalAccountCredentials",
+                columns: new[] { "NormalizedTenantId", "LocalAccountId" });
+
+            migrationBuilder.CreateIndex(
+                name: "IX_LocalAccountCredentials_NormalizedTenantId_NormalizedCreden~",
+                table: "LocalAccountCredentials",
+                columns: new[] { "NormalizedTenantId", "NormalizedCredentialId" },
+                unique: true);
+
+            migrationBuilder.CreateIndex(
+                name: "IX_LocalAccountCredentials_TenantId",
+                table: "LocalAccountCredentials",
+                column: "TenantId");
+
+            migrationBuilder.CreateIndex(
                 name: "IX_LocalAccounts_ConnectionId",
                 table: "LocalAccounts",
                 column: "ConnectionId");
@@ -1578,6 +1643,9 @@ namespace NCode.Identity.OpenId.Host.Database.Migrations.OpenId
 
             migrationBuilder.DropTable(
                 name: "LocalAccountClaims");
+
+            migrationBuilder.DropTable(
+                name: "LocalAccountCredentials");
 
             migrationBuilder.DropTable(
                 name: "MasterKeys");

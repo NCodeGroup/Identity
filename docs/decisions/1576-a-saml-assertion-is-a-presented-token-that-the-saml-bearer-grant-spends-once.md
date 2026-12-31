@@ -60,6 +60,11 @@ SAML 1.1 (`urn:ietf:params:oauth:token-type:saml1`) is not accepted.
 | Conditions | `NotBefore` and `NotOnOrAfter` are kept, and a condition is judged as at a sign-in |
 | `AudienceRestriction` | At least one, and each one is met; section 3 and section 4 say by what |
 
+- A `NameQualifier`, when present, equals the provider's entity identifier. An `SPNameQualifier`, when present, equals
+  an audience that meets an `AudienceRestriction` under section 3 or section 4, because a provider writes there the
+  party it made the identifier for. A pairwise value made for that party differs from the one a sign-in gets, so it
+  resolves to a second identity, which joins the first only through a trusted email
+  ([ADR-1564](1564-a-connection-maps-only-listed-claims-and-vouches-for-emails-only-in-its-trusted-domains.md)).
 - Times are judged with the client's effective `clock_skew`.
 - `auth_time` is the `AuthnInstant` of the assertion's `AuthnStatement`, and otherwise its `IssueInstant`, never later
   than the request. An `AuthnStatement` is not required, because RFC 7522 §3 asks for one only where the provider
@@ -74,12 +79,17 @@ SAML 1.1 (`urn:ietf:params:oauth:token-type:saml1`) is not accepted.
 - **Audience.** Each `AudienceRestriction` lists the tenant's issuer, or an entry of the connection's `audiences` whose
   list names the client. For an application that is a SAML service provider, that entry is the application's own entity
   identifier at the provider.
-- **The connection's own entity identifier entitles nobody.** An assertion addressed to it was made for a browser
-  sign-in. A write that lists it in `audiences` is refused.
+- **No `saml` connection's entity identifier entitles anybody,** the selected connection's or another's of the tenant.
+  An assertion that names one in an `AudienceRestriction` was made for a browser sign-in and is refused. A write that
+  lists an address of that form
+  ([ADR-1575](1575-a-saml-connection-trusts-its-providers-metadata-and-publishes-its-own.md) section 4) in `audiences`
+  is refused, whether or not its connection exists.
 - **Expiry.** The conditions' `NotOnOrAfter` is required. The `Recipient`, `InResponseTo` and `NotOnOrAfter` of the
   subject confirmation bound the delivery to the party that received the assertion, which is the client and not this
   server, so they are not judged.
-- **Reuse.** It can be exchanged more than once while it is valid, as any subject token can.
+- **Reuse.** It can be exchanged more than once while it is valid, as any subject token can, unless it has a
+  `OneTimeUse` condition, which SAML 2.0 Core §2.5.1.5 gives to an assertion that is not kept for later use. Its `ID` is
+  then recorded as section 4 says, until the conditions' `NotOnOrAfter` plus the clock skew, so it is exchanged once.
 - **An assertion made for the grant.** One whose every audience names this tenant alone is refused when an enabled
   connection of its issuer lists `assertion`, so the grant alone spends it.
 - **The actor.** An `actor_token` of the type `saml2` is refused: an actor is a party of this tenant.
@@ -87,8 +97,8 @@ SAML 1.1 (`urn:ietf:params:oauth:token-type:saml1`) is not accepted.
 
 ### 4. As a bearer grant
 
-`urn:ietf:params:oauth:grant-type:saml2-bearer` is off by default, as every extension grant is, and works for a client
-that has it and a connection that lists `assertion`.
+`urn:ietf:params:oauth:grant-type:saml2-bearer` is not in the default `grant_types_supported`, as the JWT bearer grant
+is not, and works for a client that has it and a connection that lists `assertion`.
 
 - **One handler.** The JWT and the SAML bearer grants are one handler in `NCode.Identity.OpenId.Authentication`, which
   serves each registered `BearerAssertionGrantType`: a grant type, the token type identifier its assertion has and the
@@ -163,5 +173,7 @@ Chosen: the rules of a presented token, with SAML's parts mapped onto them.
   Settings merge as ceilings and floors, unset lists restrict nothing, and a secure baseline supplies defaults
 - [RFC 7522](https://www.rfc-editor.org/rfc/rfc7522) §2.1 and §3, [RFC 7521](https://www.rfc-editor.org/rfc/rfc7521)
   §4.1 and [RFC 8693](https://www.rfc-editor.org/rfc/rfc8693) §2.1 and §3.
+- [SAML 2.0 Core](https://docs.oasis-open.org/security/saml/v2.0/saml-core-2.0-os.pdf) §2.5.1.5: the `OneTimeUse`
+  condition.
 - [Entra ID: single sign-on SAML protocol](https://learn.microsoft.com/en-us/entra/identity-platform/single-sign-on-saml-protocol):
   an assertion's `NotOnOrAfter` is 70 minutes after its `NotBefore`.

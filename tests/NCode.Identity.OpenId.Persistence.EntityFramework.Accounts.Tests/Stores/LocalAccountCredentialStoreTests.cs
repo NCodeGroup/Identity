@@ -335,10 +335,26 @@ public sealed class LocalAccountCredentialStoreTests : IAsyncLifetime
         );
         await SaveAndDetachAsync();
 
-        Assert.True(removed);
+        Assert.NotNull(removed);
+        Assert.Equal("drop", removed.Name);
         var after = await Credentials.GetByAccountAsync(AccountA, CancellationToken.None);
         var remaining = Assert.Single(after);
         Assert.Equal("keep", remaining.Name);
+    }
+
+    [Fact]
+    public async Task RemoveAsync_UnknownCredential_ReturnsNull()
+    {
+        await AddAccountAsync(TenantA, AccountA, "alice");
+        Accessor.TenantId = TenantA;
+
+        var removed = await Credentials.RemoveAsync(
+            AccountA,
+            "unknown-credential",
+            CancellationToken.None
+        );
+
+        Assert.Null(removed);
     }
 
     [Fact]

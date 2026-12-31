@@ -2317,12 +2317,11 @@ public sealed class LocalAccountApiEndpointHandlerTests : IDisposable
         SetupAccount(CreateAccount());
         SetupIdentity();
         SetupTenantContext();
-        SetupCredentials(CreateCredential("credential-1"), CreateCredential("credential-2"));
         MockCredentialStore
             .Setup(x =>
                 x.RemoveAsync(LocalAccountId, "credential-1", It.IsAny<CancellationToken>())
             )
-            .ReturnsAsync(true)
+            .ReturnsAsync(CreateCredential("credential-1"))
             .Verifiable();
         SetupSaved();
         MockPostCommitSecurityEffects
@@ -2370,7 +2369,12 @@ public sealed class LocalAccountApiEndpointHandlerTests : IDisposable
         SetupAuthorizeUpdate(error: null);
         SetupAccount(CreateAccount());
         SetupNoIdentity();
-        SetupCredentials(CreateCredential("credential-2"));
+        MockCredentialStore
+            .Setup(x =>
+                x.RemoveAsync(LocalAccountId, "credential-1", It.IsAny<CancellationToken>())
+            )
+            .ReturnsAsync((PersistedLocalAccountCredential?)null)
+            .Verifiable();
 
         var result = await Handler.RemoveSecondFactorAsync(
             CreateHttpContext(),
@@ -2489,12 +2493,12 @@ public sealed class LocalAccountApiEndpointHandlerTests : IDisposable
     [InlineData(
         "DELETE",
         "/connections/{connectionId}/local-accounts/{localAccountId}/second-factors",
-        new[] { 401, 403, 404 }
+        new[] { 401, 403, 404, 412 }
     )]
     [InlineData(
         "DELETE",
         "/connections/{connectionId}/local-accounts/{localAccountId}/second-factors/{credentialId}",
-        new[] { 401, 403, 404 }
+        new[] { 401, 403, 404, 412 }
     )]
     public async Task Map_Always_DeclaresAndDescribesEveryProblemARouteAnswers(
         string httpMethod,

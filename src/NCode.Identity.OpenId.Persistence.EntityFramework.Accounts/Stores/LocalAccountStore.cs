@@ -884,7 +884,7 @@ internal sealed class LocalAccountStore(
     }
 
     /// <inheritdoc />
-    async ValueTask<bool> ILocalAccountCredentialStore.RemoveAsync(
+    async ValueTask<PersistedLocalAccountCredential?> ILocalAccountCredentialStore.RemoveAsync(
         string localAccountId,
         string credentialId,
         CancellationToken cancellationToken
@@ -893,7 +893,7 @@ internal sealed class LocalAccountStore(
         var account = await GetEntityByIdOrDefaultAsync(localAccountId, cancellationToken);
         if (account is null)
         {
-            return false;
+            return null;
         }
 
         var entity = await GetCredentialEntityOrDefaultAsync(
@@ -903,11 +903,11 @@ internal sealed class LocalAccountStore(
         );
         if (entity is null)
         {
-            return false;
+            return null;
         }
 
         Credentials.Remove(entity);
-        return true;
+        return MapFromCredentialEntity(entity);
     }
 
     /// <inheritdoc />

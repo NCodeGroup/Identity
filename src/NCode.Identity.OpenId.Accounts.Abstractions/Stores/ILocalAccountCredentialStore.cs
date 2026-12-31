@@ -79,10 +79,10 @@ public interface ILocalAccountCredentialStore : IStore
     /// <param name="credentialId">The identifier of the credential.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
     /// <returns>
-    /// The <see cref="ValueTask"/> that represents the asynchronous operation, containing <c>true</c> when the
-    /// credential exists and is staged for removal; otherwise, <c>false</c>.
+    /// The <see cref="ValueTask"/> that represents the asynchronous operation, containing the credential that is
+    /// staged for removal, or <c>null</c> when the account or the credential does not exist.
     /// </returns>
-    ValueTask<bool> RemoveAsync(
+    ValueTask<PersistedLocalAccountCredential?> RemoveAsync(
         string localAccountId,
         string credentialId,
         CancellationToken cancellationToken

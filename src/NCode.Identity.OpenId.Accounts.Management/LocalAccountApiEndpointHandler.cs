@@ -363,13 +363,15 @@ internal class LocalAccountApiEndpointHandler(
             .Produces(StatusCodes.Status204NoContent)
             .ProducesProblem(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status403Forbidden)
-            .ProducesProblem(StatusCodes.Status404NotFound);
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status412PreconditionFailed);
         accounts
             .MapDelete("/{localAccountId}/second-factors", RemoveSecondFactorsAsync)
             .Produces(StatusCodes.Status204NoContent)
             .ProducesProblem(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status403Forbidden)
-            .ProducesProblem(StatusCodes.Status404NotFound);
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status412PreconditionFailed);
     }
 
     internal virtual LocalAccountResource ToLocalAccountResource(
@@ -1590,18 +1592,12 @@ internal class LocalAccountApiEndpointHandler(
         }
         else
         {
-            var held = await credentialStore.GetByAccountAsync(localAccountId, cancellationToken);
-            var target = held.FirstOrDefault(credential =>
-                string.Equals(credential.CredentialId, credentialId, StringComparison.Ordinal)
+            var target = await credentialStore.RemoveAsync(
+                localAccountId,
+                credentialId,
+                cancellationToken
             );
-            if (
-                target is null
-                || !await credentialStore.RemoveAsync(
-                    localAccountId,
-                    credentialId,
-                    cancellationToken
-                )
-            )
+            if (target is null)
             {
                 return ManagementProblems.ResourceNotFound();
             }

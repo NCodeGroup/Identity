@@ -1131,7 +1131,17 @@ public class DefaultBffUserTokenServiceTests : BaseTests, IAsyncLifetime
         };
         MockManager
             .Setup(x => x.LoadAsync(Handle, CancellationToken.None))
-            .Returns(() => ValueTask.FromResult<BffSessionState?>(current))
+            .Returns(
+                async (string _, CancellationToken cancellationToken) =>
+                {
+                    // The winner reads no session after it writes, so this read is the loser's poll. It is a late one,
+                    // as on a busy machine, and the clock must stand still until it ends.
+                    if (current.Payload.RefreshToken == "rotated")
+                        await AssertClockStandsStillAsync(cancellationToken);
+
+                    return current;
+                }
+            )
             .Verifiable(Times.AtLeastOnce);
         MockTokenClient
             .Setup(x =>
@@ -1208,6 +1218,20 @@ public class DefaultBffUserTokenServiceTests : BaseTests, IAsyncLifetime
                 ),
             Times.Once
         );
+    }
+
+    // a clock that moves fires the timer, and the bounded wait is how long a running clock gets to show itself
+    private async ValueTask AssertClockStandsStillAsync(CancellationToken cancellationToken)
+    {
+        var moved = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        await using var timer = TimeProvider.CreateTimer(
+            _ => moved.TrySetResult(),
+            null,
+            TimeSpan.FromMilliseconds(1),
+            Timeout.InfiniteTimeSpan
+        );
+        var wait = moved.Task.WaitAsync(TimeSpan.FromMilliseconds(250), cancellationToken);
+        await Assert.ThrowsAsync<TimeoutException>(() => wait);
     }
 
     // another node holds the lease on the session's refresh token for longer than any test waits

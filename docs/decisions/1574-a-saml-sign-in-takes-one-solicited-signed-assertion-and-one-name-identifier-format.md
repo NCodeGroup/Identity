@@ -97,9 +97,10 @@ The checks run over the `SamlAssertion`, all of them, and the first that fails r
   issuer, never the request's.
 - Times are judged with the tenant's effective `clock_skew`. A time is a UTC `xs:dateTime`, written with `Z` or with no
   zone; one with an offset is refused, as SAML 2.0 Core §1.3.3 allows none.
-- When the request set `ForceAuthn`, an `AuthnInstant` earlier than the request refuses the sign-in, since some
-  providers ignore the attribute. `max_age` is judged as
-  [ADR-1562](1562-a-redirect-connection-signs-a-user-in-through-a-single-use-transaction-bound-to-the-browser.md) says.
+- When the parked request has `prompt=login`, an `AuthnInstant` earlier than the request refuses the sign-in, since some
+  providers ignore `ForceAuthn`. `max_age` alone is judged by the age of `AuthnInstant`, as
+  [ADR-1562](1562-a-redirect-connection-signs-a-user-in-through-a-single-use-transaction-bound-to-the-browser.md) says,
+  so an authentication within that age passes, also when it is earlier than the request.
 - A `SubjectConfirmationData` `Address` is not compared: a browser that changes networks between two requests is
   ordinary.
 
@@ -120,9 +121,10 @@ The connection's option `name_id_format` holds one format identifier. It is
 
 - The assertion's `NameID` has that format; a `NameID` without a `Format` has `unspecified`. Another format refuses the
   sign-in, and the server logs the one it saw.
-- Its value, unchanged and at most 256 characters, is the subject. A `NameQualifier` equals the provider's entity
-  identifier and an `SPNameQualifier` the connection's, or the sign-in is refused, because the value then belongs to
-  another pair of parties.
+- Its value, unchanged and at most 256 characters, is the subject. A `NameQualifier`, when present, equals the
+  provider's entity identifier, and an `SPNameQualifier`, when present, the connection's, or the sign-in is refused,
+  because the value then belongs to another pair of parties. A presented token's qualifiers are judged as
+  [ADR-1576](1576-a-saml-assertion-is-a-presented-token-that-the-saml-bearer-grant-spends-once.md) section 2 says.
 - `transient` is refused as an option: a user would get a new principal at each sign-in. A `BaseID` and an `EncryptedID`
   are refused.
 - An operator who names another format, such as `emailAddress` or `unspecified`, states that the provider never gives a

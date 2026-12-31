@@ -134,6 +134,10 @@ its own, by its `applyTo`, and an `@` in this file or in `CLAUDE.md` loads it ag
 window before a session starts. Give each one an `applyTo`, since Copilot CLI loads a file without one in every session.
 Claude Code's imports go in `.claude/rules/`, where Copilot CLI follows none.
 
+Keep in this file only what every task needs. A part that only some work needs goes in a file of its own in
+`.github/instructions/`, with a line here that links it and says when to read it, and with a `.claude/rules/` file of
+the same name and paths, which `./build/instruction-topics.ps1` checks.
+
 The project template's generic [`csharp.instructions.md`](.github/instructions/csharp.instructions.md) also applies to
 every `.cs` file, and its [`csharp-tests.instructions.md`](.github/instructions/csharp-tests.instructions.md) to every
 `*.Tests` project; where they and `csharp-production.instructions.md`, `csharp-testing.instructions.md` or a topic file

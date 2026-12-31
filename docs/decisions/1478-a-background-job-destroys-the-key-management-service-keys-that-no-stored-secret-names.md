@@ -9,7 +9,8 @@
 A key that a seed, a rollover or a management create made in a key management service (KMS) can end up with no stored
 secret that names it:
 
-- **A creation that cannot be recorded.** A lost commit race or a crashed process leaves the key in the service with no
+- **A creation that cannot be recorded.** A crashed process, or a commit that fails for another reason than a
+  concurrency conflict, which may have taken effect and so destroys nothing, leaves the key in the service with no
   secret that references it.
 - **A destruction that fails.** A failed destroyer call leaves the key in the service after its secret is gone.
 
@@ -43,9 +44,13 @@ key that no stored secret names and that is older than a grace period.**
    whose `Origin` is not `generated`, runs each provider's `DestroyKeyAsync` through `PostCommitWork.RunAsync` without a
    caller token ([ADR-1351](1351-work-that-follows-a-committed-change-runs-on-its-own-bounded-token.md)), never throws,
    and logs a removed secret's failure with its secret id and provider and an orphaned key's failure with its provider
-   and KMS key id. Its callers are the seed, the rollover pass, the management secret delete and tenant delete (after
-   the commit and after the tenant is announced), management create when its record fails to commit, the generator when
-   anything after creation fails, and the sweep.
+   and KMS key id. Its callers are the seed, the rollover pass, the management key revocation, the management secret
+   delete and tenant delete (after the commit and after the tenant is announced); the seed, the rollover pass, the key
+   rotation, the management key revocation and management create when their change fails before its commit or loses its
+   commit to a concurrency conflict, which the store reports before anything commits; the generator when anything after
+   creation fails; and the sweep. Any other commit failure, a cancellation included, may follow a commit that took
+   effect, so it destroys none of the keys the change generated, and the sweep destroys each one that no stored secret
+   names.
 2. **A cell names itself.** `SecretProtection:RemoteKeys:Deployment` (lowercase letters and digits in hyphen-separated
    groups, at most 40 characters) is the sweep tag. The Server post-configures it from `Cell:Name`, so the tag is the
    cell's name and every cell name has the tag's form

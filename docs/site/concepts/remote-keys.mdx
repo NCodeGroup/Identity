@@ -331,7 +331,7 @@ use (`sig` or `enc`), so a request names no use. Remote keys belong to tenants o
 ## Orphaned keys
 
 A key that a seed, a rollover or a management create made can end up with no stored secret that names it: a creation
-whose process stopped before its commit, a seed whose commit failed for another reason than a concurrency conflict, or a
+whose process stopped before its commit or whose commit failed for another reason than a concurrency conflict, or a
 destruction that failed, such as that of a key whose creation lost its commit race. A background job finds such keys and
 destroys them.
 
@@ -467,12 +467,12 @@ the ECDH shared secret of one message passes through the replica, never the key.
   throttled creation fails its seed or rollover pass, which runs again.
 - **A KMS outage stops issuance for the tenants whose keys it holds, and the decryption of tokens sent to them.**
   Verification, the key set and every tenant with local keys continue.
-- **A key whose creation's process stops before its commit stays in the service until the sweep.** A rollover or a
-  management create that fails to commit destroys the keys it generated at once, and so does a seed whose contributor
-  fails or whose commit loses to a concurrency conflict. A seed whose commit fails otherwise, a cancellation included,
-  may have committed, so it destroys none of its keys. A key whose destruction fails, whose process stopped first, or
-  that such a seed left unnamed, is unused and tagged with its group and the cell's name, and the sweep destroys it
-  after the grace period ([Orphaned keys](#orphaned-keys)).
+- **A key whose creation's process stops before its commit stays in the service until the sweep.** A seed, a rollover, a
+  rotation, a revocation or a management create that fails before its commit, or whose commit loses to a concurrency
+  conflict, destroys the keys it generated at once. One whose commit fails otherwise, a cancellation included, may have
+  committed, so it destroys none of its keys. A key whose destruction fails, whose process stopped first, or that such a
+  commit left unnamed, is unused and tagged with its group and the cell's name, and the sweep destroys it after the
+  grace period ([Orphaned keys](#orphaned-keys)).
 - **A key whose tags cannot be read is never swept.** A provider that strips tags leaves its keys in place.
 - **A Google crypto key is permanent.** Its versions are destroyed, the crypto key stays.
 - **An Azure key holds at most `MaxKeyVersions` versions.** Key Vault deletes whole keys only, so removing a record

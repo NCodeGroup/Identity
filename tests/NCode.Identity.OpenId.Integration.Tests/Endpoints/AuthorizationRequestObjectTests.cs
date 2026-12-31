@@ -782,7 +782,7 @@ public sealed class AuthorizationRequestObjectTests : IDisposable
     }
 
     [Fact]
-    public async Task PushedAuthorization_WhenRequestObjectRedirectUriIsNotRegistered_ReturnsUnauthorizedClient()
+    public async Task PushedAuthorization_WhenRequestObjectRedirectUriIsNotRegistered_ReturnsInvalidRequest()
     {
         await using var factory = new AnonymousRegistrationApplicationFactory();
         var client = CreateClient(factory);
@@ -812,7 +812,7 @@ public sealed class AuthorizationRequestObjectTests : IDisposable
         var parBody = await parResponse.Content.ReadAsStringAsync();
         Assert.Equal(HttpStatusCode.BadRequest, parResponse.StatusCode);
         Assert.Equal(
-            OpenIdProtocol.ErrorCodes.UnauthorizedClient,
+            OpenIdProtocol.ErrorCodes.InvalidRequest,
             JsonElement.Parse(parBody).GetProperty("error").GetString()
         );
     }

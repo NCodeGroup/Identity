@@ -527,6 +527,20 @@ export type ResetLocalAccountPasswordRequest = {
 };
 
 /**
+ * Mirror of `LocalAccountSecondFactorResource`. `credentialId` names the enrolled second factor, `kind` its kind and
+ * `name` its display name. `lastUsedAt` is `null` until the factor has been used, and `isSuspended` is `true` while the
+ * factor is set aside.
+ */
+export type LocalAccountSecondFactor = {
+  readonly credentialId: string;
+  readonly kind: string;
+  readonly name: string;
+  readonly createdAt: string;
+  readonly lastUsedAt: string | null;
+  readonly isSuspended: boolean;
+};
+
+/**
  * Mirror of `ConnectionResource`: a tenant-scoped, named sign-in resource of a registered strategy. `name` and
  * `strategy` are immutable; `isSystem` marks a reserved connection that cannot be deleted; `options` is the strategy's
  * JSON object (a `local` connection names its account store as `{ "store": "<name>" }`).

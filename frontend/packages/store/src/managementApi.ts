@@ -51,6 +51,7 @@ import {
   type LocalAccountClaimsResource,
   type LocalAccountMetadataResource,
   type LocalAccountResource,
+  type LocalAccountSecondFactor,
   type MachineClientOwner,
   type ManagementCapabilitiesResource,
   type ManagementOwner,
@@ -1045,6 +1046,28 @@ export const managementApi = createApi({
         { type: 'LocalAccount', id: tenantTag(tenantId, localAccountId) },
       ],
     }),
+    listLocalAccountSecondFactors: build.query<CollectionResource<LocalAccountSecondFactor>, LocalAccountArgs>({
+      query: (args) => inCell(args.cell, localAccountRoute(args, '/second-factors')),
+      providesTags: (_result, _error, { tenantId, localAccountId }) => [
+        { type: 'LocalAccount', id: tenantTag(tenantId, localAccountId) },
+      ],
+    }),
+    removeLocalAccountSecondFactor: build.mutation<void, LocalAccountArgs & { credentialId: string }>({
+      query: (args) =>
+        inCell(args.cell, {
+          url: localAccountRoute(args, `/second-factors/${encodeURIComponent(args.credentialId)}`),
+          method: 'DELETE',
+        }),
+      invalidatesTags: (_result, _error, { tenantId, localAccountId }) => [
+        { type: 'LocalAccount', id: tenantTag(tenantId, localAccountId) },
+      ],
+    }),
+    removeLocalAccountSecondFactors: build.mutation<void, LocalAccountArgs>({
+      query: (args) => localAccountItem(args, '/second-factors', 'DELETE'),
+      invalidatesTags: (_result, _error, { tenantId, localAccountId }) => [
+        { type: 'LocalAccount', id: tenantTag(tenantId, localAccountId) },
+      ],
+    }),
     setLocalAccountClaims: build.mutation<
       LocalAccountClaimsResource,
       LocalAccountArgs & {
@@ -1761,6 +1784,9 @@ export const {
   useResetLocalAccountPasswordMutation,
   useGetLocalAccountClaimsQuery,
   useGetLocalAccountMetadataQuery,
+  useListLocalAccountSecondFactorsQuery,
+  useRemoveLocalAccountSecondFactorMutation,
+  useRemoveLocalAccountSecondFactorsMutation,
   useSetLocalAccountClaimsMutation,
   useSetLocalAccountMetadataMutation,
   useListConnectionsInfiniteQuery,

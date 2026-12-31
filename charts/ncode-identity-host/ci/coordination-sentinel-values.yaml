@@ -26,6 +26,7 @@ migrations:
   database:
     parts:
       existingSecret: identity-db-schema
+# The server finds its Valkey primary through three Sentinels, whose credentials are keys of the parts' Secret.
 coordination:
   provider: resp
   parts:

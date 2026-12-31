@@ -48,6 +48,17 @@ public interface IAuthorizationRequest
     IReadOnlyList<string>? GrantedScopes { get; set; }
 
     /// <summary>
+    /// Gets or sets the <c>request_uri</c> of the pushed authorization request this request was expanded from, or
+    /// <see langword="null"/> when the client did not push it (RFC 9126).
+    /// </summary>
+    /// <remarks>
+    /// Like <see cref="IsContinuation"/>, it is <b>server-applied runtime state</b>, not a wire parameter: the
+    /// authorization endpoint sets it once it expands the <c>request_uri</c>, and it is serialized with the request so
+    /// it survives the parked continuation. The pushed request is used once, when an authorization is issued from it.
+    /// </remarks>
+    string? PushedRequestUri { get; set; }
+
+    /// <summary>
     /// Gets the <see cref="IAuthorizationRequestMessage"/> which represents the OAuth request message.
     /// </summary>
     IAuthorizationRequestMessage OriginalRequestMessage { get; }

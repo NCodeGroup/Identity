@@ -39,6 +39,7 @@ public sealed class AuthorizationRequest : IAuthorizationRequest
     {
         IsContinuation = other.IsContinuation;
         GrantedScopes = other.GrantedScopes;
+        PushedRequestUri = other.PushedRequestUri;
         OriginalRequestMessage = other.OriginalRequestMessage.Clone();
         OriginalRequestObject = other.OriginalRequestObject?.Clone();
     }
@@ -60,6 +61,9 @@ public sealed class AuthorizationRequest : IAuthorizationRequest
 
     /// <inheritdoc />
     public IReadOnlyList<string>? GrantedScopes { get; set; }
+
+    /// <inheritdoc />
+    public string? PushedRequestUri { get; set; }
 
     /// <inheritdoc />
     public IAuthorizationRequestMessage OriginalRequestMessage { get; }

@@ -166,7 +166,10 @@ public class AuthorizationRequestTests : BaseTests
             isContinuation,
             requestMessage,
             requestObject
-        );
+        )
+        {
+            PushedRequestUri = "urn:ietf:params:oauth:request_uri:round-trip",
+        };
 
         var parameterCountBefore =
             authorizationRequest.OriginalRequestMessage.Parameters.Count()
@@ -215,6 +218,7 @@ public class AuthorizationRequestTests : BaseTests
         Assert.IsType<AuthorizationRequest>(result);
         Assert.Same(MockOpenIdEnvironment.Object, result.OpenIdEnvironment);
         Assert.Equal(isContinuation, result.IsContinuation);
+        Assert.Equal("urn:ietf:params:oauth:request_uri:round-trip", result.PushedRequestUri);
         Assert.Equal(parameterCountBefore, parameterCountAfter);
 
         // OriginalRequestMessage

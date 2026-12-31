@@ -90,6 +90,12 @@ internal class LocalAccountApiEndpointHandler(
 {
     private const string PrincipalRoleRemovalReason = "principal role removal";
 
+    /// <summary>
+    /// Projects a credential into a second factor resource from its metadata alone, never its secret or data. The
+    /// factor is suspended once its failures reach the limit that suspends a credential.
+    /// </summary>
+    /// <param name="credential">The credential to project.</param>
+    /// <returns>The second factor resource.</returns>
     private static LocalAccountSecondFactorResource ToSecondFactorResource(
         PersistedLocalAccountCredential credential
     ) =>

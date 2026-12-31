@@ -10,6 +10,9 @@ namespace NCode.Identity.OpenId.Authentication.ClaimShaping;
 // See ADR-1570.
 internal sealed class DefaultClaimShaperCatalog : IClaimShaperCatalog
 {
+    /// <summary>
+    /// Gets the registrations that run at each stage, by stage, in run order.
+    /// </summary>
     private Dictionary<string, IReadOnlyList<ClaimShaperRegistration>> Orders { get; }
 
     /// <inheritdoc />
@@ -113,6 +116,10 @@ internal sealed class DefaultClaimShaperCatalog : IClaimShaperCatalog
         return false;
     }
 
+    /// <summary>
+    /// Finds the position of the shaper that a relation names, <c>before</c> or <c>after</c>, and refuses a name that
+    /// no registration holds.
+    /// </summary>
     private static int Resolve(
         Dictionary<string, int> indexByName,
         string name,
@@ -128,6 +135,14 @@ internal sealed class DefaultClaimShaperCatalog : IClaimShaperCatalog
         );
     }
 
+    /// <summary>
+    /// Sorts the registrations into run order, so each shaper runs before its successors and the one registered first
+    /// runs first where the relations leave a choice.
+    /// </summary>
+    /// <param name="registered">The registrations, in registration order.</param>
+    /// <param name="successors">The positions of the shapers that run after each shaper, by position.</param>
+    /// <returns>The registrations in run order.</returns>
+    /// <exception cref="InvalidOperationException">The relations form a cycle.</exception>
     private static List<ClaimShaperRegistration> Order(
         List<ClaimShaperRegistration> registered,
         HashSet<int>[] successors
@@ -168,6 +183,12 @@ internal sealed class DefaultClaimShaperCatalog : IClaimShaperCatalog
         throw new InvalidOperationException($"The claim shapers {list} form a cycle.");
     }
 
+    /// <summary>
+    /// Finds a cycle among the shapers that the sort left unordered.
+    /// </summary>
+    /// <param name="inDegree">The count of unordered predecessors of each shaper, by position.</param>
+    /// <param name="successors">The positions of the shapers that run after each shaper, by position.</param>
+    /// <returns>The positions of the shapers of one cycle, in run order, starting at the one registered first.</returns>
     // Every shaper left with an in-degree above zero has a predecessor that is also left, so walking predecessors from
     // the first one left reaches a shaper twice; the walk between the two visits, reversed, is a cycle in run order,
     // which is returned starting at the shaper registered first.
@@ -188,6 +209,13 @@ internal sealed class DefaultClaimShaperCatalog : IClaimShaperCatalog
         return [.. cycle.Skip(first), .. cycle.Take(first)];
     }
 
+    /// <summary>
+    /// Finds a shaper that is left unordered and runs before a shaper.
+    /// </summary>
+    /// <param name="inDegree">The count of unordered predecessors of each shaper, by position.</param>
+    /// <param name="successors">The positions of the shapers that run after each shaper, by position.</param>
+    /// <param name="node">The position of the shaper whose predecessor is found.</param>
+    /// <returns>The position of the predecessor.</returns>
     private static int FindPredecessor(int[] inDegree, HashSet<int>[] successors, int node)
     {
         for (var index = 0; index < successors.Length; index++)

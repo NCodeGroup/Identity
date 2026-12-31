@@ -13,6 +13,9 @@ namespace NCode.Identity.OpenId.Authentication.Interactive;
 // See ADR-1566.
 internal sealed class DefaultInteractiveSecondFactorCatalog : IInteractiveSecondFactorCatalog
 {
+    /// <summary>
+    /// Gets the registered second factors by their kind, compared ordinally.
+    /// </summary>
     private Dictionary<string, IInteractiveSecondFactor> Lookup { get; }
 
     /// <summary>

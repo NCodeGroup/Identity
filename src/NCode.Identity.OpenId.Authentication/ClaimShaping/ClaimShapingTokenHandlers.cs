@@ -24,6 +24,20 @@ internal static class ClaimShapingTokenHandlers
     /// </summary>
     internal static int Priority => DefaultMediatorPriorities.Low - 100;
 
+    /// <summary>
+    /// Runs the claim shapers that apply to a stage and a client over the claims of a token, doing nothing when none
+    /// applies.
+    /// </summary>
+    /// <param name="runner">The runner of the claim shapers.</param>
+    /// <param name="metadataProvider">The provider that loads the metadata of the subject's principal on demand.</param>
+    /// <param name="stage">The stage, from the claim shaping stages.</param>
+    /// <param name="openIdContext">The context of the request.</param>
+    /// <param name="openIdClient">The client that the token is for.</param>
+    /// <param name="tokenContext">The context of the token being issued.</param>
+    /// <param name="subjectClaims">The claims of the subject, which the shapers may change.</param>
+    /// <param name="payloadClaims">The claims of the token's payload, which the shapers may change.</param>
+    /// <param name="cancellationToken">The token to monitor for cancellation requests.</param>
+    /// <returns>A task that completes once the shapers have run.</returns>
     internal static async ValueTask ShapeAsync(
         ClaimShapingRunner runner,
         IPrincipalMetadataProvider metadataProvider,

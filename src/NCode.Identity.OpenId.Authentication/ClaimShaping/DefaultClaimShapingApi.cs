@@ -15,14 +15,35 @@ namespace NCode.Identity.OpenId.Authentication.ClaimShaping;
 // See ADR-1570.
 internal sealed partial class DefaultClaimShapingApi : IClaimShapingApi
 {
+    /// <summary>
+    /// The longest namespace, in characters, that a shaper may prefix to the claims of a bag.
+    /// </summary>
     private const int MaxNamespaceLength = 128;
+
+    /// <summary>
+    /// The most keys that a bag of claims may hold.
+    /// </summary>
     private const int MaxBagKeys = 32;
+
+    /// <summary>
+    /// The most bytes, in UTF-8, that a bag of claims may take.
+    /// </summary>
     private const int MaxBagBytes = 4096;
 
+    /// <summary>
+    /// Matches a key of a bag: one to 64 letters, digits, underscores, periods or hyphens.
+    /// </summary>
     [GeneratedRegex(@"^[A-Za-z0-9_.-]{1,64}\z", RegexOptions.CultureInvariant)]
     private static partial Regex BagKeyRegex();
 
+    /// <summary>
+    /// Gets the claims of the token's payload, which the shaper changes.
+    /// </summary>
     private IDictionary<string, object> PayloadClaims { get; }
+
+    /// <summary>
+    /// Gets the claims of the subject, when the token carries them, which the shaper changes with the payload's.
+    /// </summary>
     private ICollection<Claim>? SubjectClaims { get; }
 
     /// <summary>
@@ -188,6 +209,11 @@ internal sealed partial class DefaultClaimShapingApi : IClaimShapingApi
         return true;
     }
 
+    /// <summary>
+    /// Removes the claims of a type from the payload and from the subject's claims.
+    /// </summary>
+    /// <param name="claimType">The type of the claims to remove.</param>
+    /// <returns><see langword="true"/> when a claim was removed; otherwise, <see langword="false"/>.</returns>
     private bool RemoveCore(string claimType)
     {
         var removed = PayloadClaims.Remove(claimType);
@@ -207,6 +233,12 @@ internal sealed partial class DefaultClaimShapingApi : IClaimShapingApi
         return removed;
     }
 
+    /// <summary>
+    /// Refuses a claim type that binds the token, which a shaper never changes.
+    /// </summary>
+    /// <param name="claimType">The type of the claim.</param>
+    /// <param name="paramName">The name of the parameter that holds the claim type.</param>
+    /// <exception cref="ArgumentException">The claim type is reserved.</exception>
     private static void ThrowIfReserved(string claimType, string paramName)
     {
         if (ClaimShapingReservedClaimTypes.All.Contains(claimType))

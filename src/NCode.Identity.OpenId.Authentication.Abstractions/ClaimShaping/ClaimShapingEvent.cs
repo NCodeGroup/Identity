@@ -14,6 +14,9 @@ namespace NCode.Identity.OpenId.Authentication.ClaimShaping;
 [PublicAPI]
 public sealed class ClaimShapingEvent
 {
+    /// <summary>
+    /// Gets the delegate that loads the metadata of the subject's principal, which runs at most once and only on demand.
+    /// </summary>
     private Func<CancellationToken, ValueTask<PrincipalMetadata?>> MetadataFactory { get; }
 
     /// <summary>

@@ -2669,6 +2669,17 @@ internal sealed class InteractiveAuthenticationEndpointHandler(
         return [];
     }
 
+    /// <summary>
+    /// Reads the state of a second factor once and caches it in the dictionary it takes, so a request that asks again
+    /// doesn't read the factor's credentials again.
+    /// </summary>
+    /// <param name="states">The states read so far, by factor, which receives the state this call reads.</param>
+    /// <param name="factor">The second factor whose state is read.</param>
+    /// <param name="openIdContext">The context of the request.</param>
+    /// <param name="connection">The connection that the sign-in uses.</param>
+    /// <param name="principal">The principal that signed in.</param>
+    /// <param name="cancellationToken">The token to monitor for cancellation requests.</param>
+    /// <returns>The state of the second factor for the principal.</returns>
     private static async ValueTask<InteractiveSecondFactorState> ReadSecondFactorStateAsync(
         Dictionary<IInteractiveSecondFactor, InteractiveSecondFactorState> states,
         IInteractiveSecondFactor factor,

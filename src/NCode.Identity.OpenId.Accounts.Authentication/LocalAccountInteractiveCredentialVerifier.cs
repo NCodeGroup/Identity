@@ -37,6 +37,10 @@ internal sealed class LocalAccountInteractiveCredentialVerifier(
     private LocalAccountSubjectFactory LocalAccountSubjectFactory { get; } =
         localAccountSubjectFactory;
     private IPasswordAttemptLimiter PasswordAttemptLimiter { get; } = passwordAttemptLimiter;
+
+    /// <summary>
+    /// Gets the recorder that writes the audit event of a sign-in that fails.
+    /// </summary>
     private IAuditEventRecorder AuditEventRecorder { get; } = auditEventRecorder;
 
     /// <inheritdoc />

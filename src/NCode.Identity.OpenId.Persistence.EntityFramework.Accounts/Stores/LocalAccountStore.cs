@@ -40,6 +40,12 @@ internal sealed class LocalAccountStore(
 {
     private static string NextSecurityStamp() => Guid.NewGuid().ToString("N");
 
+    /// <summary>
+    /// Maps an account entity and its credentials to a transfer record.
+    /// </summary>
+    /// <param name="entity">The account entity, with its claims loaded.</param>
+    /// <param name="credentials">The transfer records of the account's credentials.</param>
+    /// <returns>The transfer record.</returns>
     // The store keeps no lockout counter, so a disabled account is the account locked out for good.
     private static LocalAccountTransferRecord MapToTransferRecord(
         LocalAccountEntity entity,
@@ -106,6 +112,9 @@ internal sealed class LocalAccountStore(
 
     private IPasswordHasher PasswordHasher { get; } = passwordHasher;
 
+    /// <summary>
+    /// Gets the provider of the protectors that protect the secrets of credentials.
+    /// </summary>
     private ISecretProtectorProvider ProtectorProvider { get; } = protectorProvider;
 
     private DbSet<LocalAccountEntity> Accounts => DbContext.Set<LocalAccountEntity>();
@@ -675,9 +684,18 @@ internal sealed class LocalAccountStore(
         Accounts.RemoveRange(entities);
     }
 
+    /// <summary>
+    /// Gets the set of credential entities.
+    /// </summary>
     private DbSet<LocalAccountCredentialEntity> Credentials =>
         DbContext.Set<LocalAccountCredentialEntity>();
 
+    /// <summary>
+    /// Maps a credential entity to its persisted form. The entity needs its <c>Tenant</c> and <c>Account</c>
+    /// navigations loaded.
+    /// </summary>
+    /// <param name="entity">The credential entity.</param>
+    /// <returns>The persisted credential.</returns>
     private static PersistedLocalAccountCredential MapFromCredentialEntity(
         LocalAccountCredentialEntity entity
     ) =>
@@ -719,6 +737,13 @@ internal sealed class LocalAccountStore(
             ConcurrencyToken = entity.ConcurrencyToken,
         };
 
+    /// <summary>
+    /// Maps a credential entity to a transfer record, which carries the protected secret. The entity needs its
+    /// <c>Tenant</c> and <c>Account</c> navigations loaded.
+    /// </summary>
+    /// <param name="entity">The credential entity.</param>
+    /// <param name="localAccountId">The identifier of the account that holds the credential.</param>
+    /// <returns>The transfer record.</returns>
     private static LocalAccountCredentialTransferRecord MapToCredentialTransferRecord(
         LocalAccountCredentialEntity entity,
         string localAccountId
@@ -738,6 +763,13 @@ internal sealed class LocalAccountStore(
             ProtectedSecret = entity.ProtectedSecret,
         };
 
+    /// <summary>
+    /// Gets the entity of a credential of an account, with its <c>Tenant</c> and <c>Account</c> loaded.
+    /// </summary>
+    /// <param name="account">The account entity that holds the credential.</param>
+    /// <param name="credentialId">The identifier of the credential.</param>
+    /// <param name="cancellationToken">The token to monitor for cancellation requests.</param>
+    /// <returns>The credential entity, or <see langword="null"/> when the account has no such credential.</returns>
     private async ValueTask<LocalAccountCredentialEntity?> GetCredentialEntityOrDefaultAsync(
         LocalAccountEntity account,
         string credentialId,

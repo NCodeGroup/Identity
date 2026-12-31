@@ -314,22 +314,29 @@ internal sealed class DefaultTenantProvisioner(
             }
             catch (Exception exception)
             {
-                // The seed did not commit, so no stored record names what a contributor did outside the unit of work,
-                // such as a remote key it generated: each step queued for after a failure undoes it, on its own bounded
-                // token, and a step that fails is logged so the remaining steps run (ADR-1471).
-                foreach (var step in context.FailureSteps)
+                // A contributor's failure leaves the seed uncommitted, and so does a commit that loses to another unit
+                // of work's write, which the store reports before anything commits (ADR-1012). No stored record then
+                // names what a contributor did outside the unit of work, such as a remote key it generated: each step
+                // queued for after a failure undoes it, on its own bounded token, and a step that fails is logged so
+                // the remaining steps run (ADR-1471). Any other commit failure, a cancellation included, may follow a
+                // commit that took effect, so no step runs, and the sweep destroys each key that no stored secret names
+                // (ADR-1478).
+                if (!seeded || exception is StoreConcurrencyException)
                 {
-                    try
+                    foreach (var step in context.FailureSteps)
                     {
-                        await PostCommitWork.RunAsync(
-                            TimeProvider,
-                            static (step, token) => step(token),
-                            step
-                        );
-                    }
-                    catch (Exception stepException)
-                    {
-                        Logger.TenantSeedFailureStepFailed(tenantId, stepException);
+                        try
+                        {
+                            await PostCommitWork.RunAsync(
+                                TimeProvider,
+                                static (step, token) => step(token),
+                                step
+                            );
+                        }
+                        catch (Exception stepException)
+                        {
+                            Logger.TenantSeedFailureStepFailed(tenantId, stepException);
+                        }
                     }
                 }
 

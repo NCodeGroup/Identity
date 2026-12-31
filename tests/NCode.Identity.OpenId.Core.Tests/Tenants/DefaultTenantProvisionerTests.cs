@@ -1315,7 +1315,7 @@ public sealed class DefaultTenantProvisionerTests : IDisposable
             .Setup(x => x.SaveChangesAsync(It.IsAny<CancellationToken>()))
             .Returns(() =>
                 ++commits == 1
-                    ? ValueTask.FromException(new InvalidOperationException("concurrency conflict"))
+                    ? ValueTask.FromException(new StoreConcurrencyException("concurrency conflict"))
                     : ValueTask.CompletedTask
             )
             .Verifiable(Times.Exactly(2));
@@ -1430,6 +1430,79 @@ public sealed class DefaultTenantProvisionerTests : IDisposable
         );
 
         Assert.Single(seeded);
+    }
+
+    [Fact]
+    public async Task SeedAsync_WhenTheCommitIsCanceled_RunsNoFailureStepAndSurfacesTheCancellation()
+    {
+        // A cancellation can arrive after the database committed, so the seed's keys may be named by stored secrets.
+        SetupControlPlaneTenantId();
+        var root = CreateTenant(RootTenantId);
+        var canceled = new OperationCanceledException();
+        var ran = new List<string>();
+        SetupStoreManager();
+        SetupGetTenant(RootTenantId, root);
+        SetupScope();
+        MockMediator
+            .Setup(x => x.SendAsync(It.IsAny<SeedTenantCommand>(), It.IsAny<CancellationToken>()))
+            .Callback(
+                (SeedTenantCommand command, CancellationToken _) =>
+                    command.Context.RunAfterFailure(_ =>
+                    {
+                        ran.Add("failure");
+                        return ValueTask.CompletedTask;
+                    })
+            )
+            .Returns(ValueTask.CompletedTask)
+            .Verifiable(Times.Once);
+        MockStoreManager
+            .Setup(x => x.SaveChangesAsync(It.IsAny<CancellationToken>()))
+            .Returns(() => ValueTask.FromException(canceled))
+            .Verifiable(Times.Once);
+
+        var exception = await Assert.ThrowsAsync<OperationCanceledException>(async () =>
+            await Provisioner.SeedAsync(RootTenantId, CancellationToken.None)
+        );
+
+        Assert.Same(canceled, exception);
+        Assert.Empty(ran);
+    }
+
+    [Fact]
+    public async Task SeedAsync_WhenTheCommitFailsWithoutAConcurrencyConflict_RunsNoFailureStep()
+    {
+        // A commit whose acknowledgement is lost fails after the database committed, so the seed's keys may be named by
+        // stored secrets.
+        SetupControlPlaneTenantId();
+        var root = CreateTenant(RootTenantId);
+        var failure = new InvalidOperationException("connection lost");
+        var ran = new List<string>();
+        SetupStoreManager();
+        SetupGetTenant(RootTenantId, root);
+        SetupScope();
+        MockMediator
+            .Setup(x => x.SendAsync(It.IsAny<SeedTenantCommand>(), It.IsAny<CancellationToken>()))
+            .Callback(
+                (SeedTenantCommand command, CancellationToken _) =>
+                    command.Context.RunAfterFailure(_ =>
+                    {
+                        ran.Add("failure");
+                        return ValueTask.CompletedTask;
+                    })
+            )
+            .Returns(ValueTask.CompletedTask)
+            .Verifiable(Times.Exactly(2));
+        MockStoreManager
+            .Setup(x => x.SaveChangesAsync(It.IsAny<CancellationToken>()))
+            .Returns(() => ValueTask.FromException(failure))
+            .Verifiable(Times.Exactly(2));
+
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(async () =>
+            await Provisioner.SeedAsync(RootTenantId, CancellationToken.None)
+        );
+
+        Assert.Same(failure, exception);
+        Assert.Empty(ran);
     }
 
     #endregion

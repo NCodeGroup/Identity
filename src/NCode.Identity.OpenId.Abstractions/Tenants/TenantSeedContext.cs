@@ -65,16 +65,18 @@ public sealed class TenantSeedContext
     }
 
     /// <summary>
-    /// Gets the steps that run, in the order they were added, once a contributor or the commit of the seed's unit of
-    /// work has failed: an effect that undoes what a contributor did outside the unit of work, which no stored record
-    /// names once the seed is discarded, such as the remote key of a secret the seed generated. They run before the
-    /// seed runs again with a fresh context or surfaces its failure, and never after a seed that commits.
+    /// Gets the steps that run, in the order they were added, once a contributor has failed or the commit of the seed's
+    /// unit of work has lost to another unit of work's write: an effect that undoes what a contributor did outside the
+    /// unit of work, which no stored record names once the seed is discarded, such as the remote key of a secret the
+    /// seed generated. They run before the seed runs again with a fresh context or surfaces its failure, and never
+    /// after a seed that commits or a commit that fails otherwise, which may have taken effect.
     /// </summary>
     public IReadOnlyList<Func<CancellationToken, ValueTask>> FailureSteps => FailedSteps;
 
     /// <summary>
-    /// Adds a step that runs once a contributor or the commit of the seed's unit of work has failed. The step runs on a
-    /// token of its own, bounded by a timeout, so the request that materialized the tenant cannot cut it short.
+    /// Adds a step that runs once a contributor has failed or the commit of the seed's unit of work has lost to another
+    /// unit of work's write. The step runs on a token of its own, bounded by a timeout, so the request that
+    /// materialized the tenant cannot cut it short.
     /// </summary>
     /// <param name="step">The step to run after the failure.</param>
     public void RunAfterFailure(Func<CancellationToken, ValueTask> step)

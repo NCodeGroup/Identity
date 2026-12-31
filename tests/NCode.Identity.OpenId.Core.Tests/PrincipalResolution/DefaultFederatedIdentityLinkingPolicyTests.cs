@@ -94,6 +94,18 @@ public sealed class DefaultFederatedIdentityLinkingPolicyTests : BaseTests
     private static ClaimsPrincipal VerifiedUser(string email = Email) =>
         CreateUser(new Claim("email", email), new Claim("email_verified", "true"));
 
+    private static ConnectionIdentity CreateIdentity(
+        ResolvedConnection connection,
+        ClaimsPrincipal user
+    ) =>
+        new()
+        {
+            Connection = connection,
+            Subject = "subject-1",
+            Issuer = "https://issuer.example",
+            User = user,
+        };
+
     private static PersistedFederatedIdentity Identity(string principalId) =>
         new()
         {
@@ -136,8 +148,7 @@ public sealed class DefaultFederatedIdentityLinkingPolicyTests : BaseTests
 
         var decision = await policy.ResolveLinkAsync(
             openIdContext,
-            connection,
-            CreateUser(),
+            CreateIdentity(connection, CreateUser()),
             manager.Object,
             CancellationToken.None
         );
@@ -157,8 +168,10 @@ public sealed class DefaultFederatedIdentityLinkingPolicyTests : BaseTests
 
         var decision = await policy.ResolveLinkAsync(
             openIdContext,
-            connection,
-            CreateUser(new Claim("email", Email), new Claim("email_verified", "false")),
+            CreateIdentity(
+                connection,
+                CreateUser(new Claim("email", Email), new Claim("email_verified", "false"))
+            ),
             manager.Object,
             CancellationToken.None
         );
@@ -179,8 +192,7 @@ public sealed class DefaultFederatedIdentityLinkingPolicyTests : BaseTests
 
         var decision = await policy.ResolveLinkAsync(
             openIdContext,
-            connection,
-            VerifiedUser(),
+            CreateIdentity(connection, VerifiedUser()),
             manager.Object,
             CancellationToken.None
         );
@@ -200,8 +212,7 @@ public sealed class DefaultFederatedIdentityLinkingPolicyTests : BaseTests
 
         var decision = await policy.ResolveLinkAsync(
             openIdContext,
-            connection,
-            VerifiedUser(),
+            CreateIdentity(connection, VerifiedUser()),
             manager,
             CancellationToken.None
         );
@@ -224,8 +235,7 @@ public sealed class DefaultFederatedIdentityLinkingPolicyTests : BaseTests
 
         var decision = await policy.ResolveLinkAsync(
             openIdContext,
-            connection,
-            VerifiedUser(),
+            CreateIdentity(connection, VerifiedUser()),
             manager,
             CancellationToken.None
         );
@@ -248,8 +258,7 @@ public sealed class DefaultFederatedIdentityLinkingPolicyTests : BaseTests
 
         var decision = await policy.ResolveLinkAsync(
             openIdContext,
-            connection,
-            VerifiedUser(),
+            CreateIdentity(connection, VerifiedUser()),
             manager,
             CancellationToken.None
         );
@@ -271,11 +280,13 @@ public sealed class DefaultFederatedIdentityLinkingPolicyTests : BaseTests
 
         var decision = await policy.ResolveLinkAsync(
             openIdContext,
-            connection,
-            CreateUser(
-                new Claim("email", Email),
-                new Claim("employee_id", employeeId),
-                new Claim("email_verified", "true")
+            CreateIdentity(
+                connection,
+                CreateUser(
+                    new Claim("email", Email),
+                    new Claim("employee_id", employeeId),
+                    new Claim("email_verified", "true")
+                )
             ),
             manager,
             CancellationToken.None
@@ -296,8 +307,7 @@ public sealed class DefaultFederatedIdentityLinkingPolicyTests : BaseTests
 
         var decision = await policy.ResolveLinkAsync(
             openIdContext,
-            connection,
-            VerifiedUser(),
+            CreateIdentity(connection, VerifiedUser()),
             manager,
             CancellationToken.None
         );

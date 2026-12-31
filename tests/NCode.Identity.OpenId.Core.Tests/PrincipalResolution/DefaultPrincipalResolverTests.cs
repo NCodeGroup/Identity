@@ -373,8 +373,9 @@ public sealed class DefaultPrincipalResolverTests : BaseTests
             .Setup(x =>
                 x.ResolveLinkAsync(
                     It.IsAny<OpenIdContext>(),
-                    It.Is<ResolvedConnection>(c => c.ConnectionId == ConnectionId),
-                    It.IsAny<ClaimsPrincipal>(),
+                    It.Is<ConnectionIdentity>(identity =>
+                        identity.Connection.ConnectionId == ConnectionId
+                    ),
                     manager.Object,
                     It.IsAny<CancellationToken>()
                 )
@@ -461,8 +462,9 @@ public sealed class DefaultPrincipalResolverTests : BaseTests
             .Setup(x =>
                 x.ResolveLinkAsync(
                     It.IsAny<OpenIdContext>(),
-                    It.Is<ResolvedConnection>(c => c.ConnectionId == ConnectionId),
-                    It.IsAny<ClaimsPrincipal>(),
+                    It.Is<ConnectionIdentity>(identity =>
+                        identity.Connection.ConnectionId == ConnectionId
+                    ),
                     manager.Object,
                     It.IsAny<CancellationToken>()
                 )
@@ -819,5 +821,215 @@ public sealed class DefaultPrincipalResolverTests : BaseTests
         );
 
         Assert.Equal(string.Empty, result);
+    }
+
+    // An identity of a connection is found by the connection and the subject alone, so these scaffolds give no
+    // principal store to look a subject up in, and the strict client and connection resolvers throw when they are read.
+    private DefaultPrincipalResolver CreateIdentityResolver(
+        Mock<IStoreManager>? manager = null,
+        Mock<IFederatedIdentityLinkingPolicy>? linkingPolicy = null,
+        Mock<ICryptoService>? crypto = null
+    )
+    {
+        var factory = CreateStrictMock<IStoreManagerFactory>();
+        if (manager is not null)
+        {
+            factory
+                .Setup(x => x.CreateAsync(It.IsAny<CancellationToken>()))
+                .ReturnsAsync(manager.Object)
+                .Verifiable();
+            manager.Setup(x => x.DisposeAsync()).Returns(ValueTask.CompletedTask).Verifiable();
+        }
+
+        return new DefaultPrincipalResolver(
+            factory.Object,
+            (crypto ?? CreateStrictMock<ICryptoService>()).Object,
+            (linkingPolicy ?? CreateStrictMock<IFederatedIdentityLinkingPolicy>()).Object,
+            CreateStrictMock<IClientPrincipalResolver>().Object,
+            CreateStrictMock<IConnectionResolver>().Object
+        );
+    }
+
+    private OpenIdContext CreateTenantContext()
+    {
+        var context = CreateStrictMock<OpenIdContext>();
+        var tenant = CreateStrictMock<OpenIdTenant>();
+        tenant.Setup(x => x.TenantId).Returns(TenantId).Verifiable();
+        context.Setup(x => x.Tenant).Returns(tenant.Object).Verifiable();
+        return context.Object;
+    }
+
+    private static ConnectionIdentity CreateConnectionIdentity(
+        string subject = Subject,
+        bool isEnabled = true
+    ) =>
+        new()
+        {
+            Connection = CreateConnection(ConnectionId, isEnabled),
+            Subject = subject,
+            Issuer = Issuer,
+            // The claims name another subject and a client, which resolve nothing.
+            User = CreateUser(new Claim("sub", PrincipalId), new Claim("client_id", ClientId)),
+        };
+
+    private Mock<IFederatedIdentityStore> SetupIdentityStore(
+        Mock<IStoreManager> manager,
+        PersistedFederatedIdentity? existing,
+        string subject = Subject
+    )
+    {
+        var identityStore = CreateStrictMock<IFederatedIdentityStore>();
+        manager
+            .Setup(x => x.GetStore<IFederatedIdentityStore>())
+            .Returns(identityStore.Object)
+            .Verifiable();
+        identityStore
+            .Setup(x =>
+                x.GetByConnectionSubjectAsync(ConnectionId, subject, It.IsAny<CancellationToken>())
+            )
+            .ReturnsAsync(existing)
+            .Verifiable();
+        return identityStore;
+    }
+
+    [Fact]
+    public async Task ResolvePrincipalIdAsync_WhenTheConnectionIdentityIsKnown_ReturnsItsPrincipalWithoutProvisioning()
+    {
+        var manager = CreateStrictMock<IStoreManager>();
+        SetupIdentityStore(manager, Identity("principal-2"));
+        var resolver = CreateIdentityResolver(manager);
+
+        var result = await resolver.ResolvePrincipalIdAsync(
+            CreateStrictMock<OpenIdContext>().Object,
+            CreateConnectionIdentity(),
+            CancellationToken.None
+        );
+
+        Assert.Equal("principal-2", result);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("principal-2")]
+    public async Task ResolvePrincipalIdAsync_WhenTheConnectionIdentityIsNew_ProvisionsItUnderItsPrincipal(
+        string? linkedPrincipalId
+    )
+    {
+        // The subject equals the identifier of an existing principal, which the resolver never looks up.
+        const string subject = PrincipalId;
+        var joinKey = new FederatedIdentityJoinKey("email", "user@example.com");
+        var openIdContext = CreateTenantContext();
+        var identity = CreateConnectionIdentity(subject);
+        var manager = CreateStrictMock<IStoreManager>();
+        var identityStore = SetupIdentityStore(manager, existing: null, subject);
+        manager
+            .Setup(x => x.SaveChangesAsync(It.IsAny<CancellationToken>()))
+            .Returns(ValueTask.CompletedTask)
+            .Verifiable();
+        var linkingPolicy = CreateStrictMock<IFederatedIdentityLinkingPolicy>();
+        linkingPolicy
+            .Setup(x =>
+                x.ResolveLinkAsync(
+                    openIdContext,
+                    identity,
+                    manager.Object,
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .ReturnsAsync(
+                new FederatedIdentityLinkDecision
+                {
+                    LinkedPrincipalId = linkedPrincipalId,
+                    JoinKey = joinKey,
+                }
+            )
+            .Verifiable();
+        var crypto = CreateStrictMock<ICryptoService>();
+        crypto
+            .Setup(x => x.GenerateKey(16, BinaryTextFormat.Base64UrlStrict))
+            .Returns(GeneratedId)
+            .Verifiable();
+        PersistedFederatedPrincipal? addedPrincipal = null;
+        if (linkedPrincipalId is null)
+        {
+            var principalStore = CreateStrictMock<IFederatedPrincipalStore>();
+            manager
+                .Setup(x => x.GetStore<IFederatedPrincipalStore>())
+                .Returns(principalStore.Object)
+                .Verifiable();
+            principalStore
+                .Setup(x =>
+                    x.AddAsync(
+                        It.IsAny<PersistedFederatedPrincipal>(),
+                        It.IsAny<CancellationToken>()
+                    )
+                )
+                .Callback(
+                    (PersistedFederatedPrincipal principal, CancellationToken _) =>
+                        addedPrincipal = principal
+                )
+                .Returns(ValueTask.CompletedTask)
+                .Verifiable();
+        }
+
+        PersistedFederatedIdentity? addedIdentity = null;
+        identityStore
+            .Setup(x =>
+                x.AddAsync(It.IsAny<PersistedFederatedIdentity>(), It.IsAny<CancellationToken>())
+            )
+            .Callback(
+                (PersistedFederatedIdentity added, CancellationToken _) => addedIdentity = added
+            )
+            .Returns(ValueTask.CompletedTask)
+            .Verifiable();
+        var resolver = CreateIdentityResolver(manager, linkingPolicy, crypto);
+
+        var result = await resolver.ResolvePrincipalIdAsync(
+            openIdContext,
+            identity,
+            CancellationToken.None
+        );
+
+        var expectedPrincipalId = linkedPrincipalId ?? GeneratedId;
+        Assert.Equal(expectedPrincipalId, result);
+        Assert.Equal(linkedPrincipalId is null ? GeneratedId : null, addedPrincipal?.PrincipalId);
+        Assert.NotNull(addedIdentity);
+        Assert.Equal(TenantId, addedIdentity.TenantId);
+        Assert.Equal(expectedPrincipalId, addedIdentity.PrincipalId);
+        Assert.Equal(ConnectionId, addedIdentity.ConnectionId);
+        Assert.Equal(Issuer, addedIdentity.Issuer);
+        Assert.Equal(subject, addedIdentity.Subject);
+        Assert.Equal(joinKey, addedIdentity.JoinKey);
+    }
+
+    [Fact]
+    public async Task ResolvePrincipalIdAsync_WhenTheConnectionOfTheIdentityIsDisabled_Throws()
+    {
+        var resolver = CreateIdentityResolver();
+
+        // The strict store manager factory throws when the resolver reaches a store.
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(async () =>
+            await resolver.ResolvePrincipalIdAsync(
+                CreateStrictMock<OpenIdContext>().Object,
+                CreateConnectionIdentity(isEnabled: false),
+                CancellationToken.None
+            )
+        );
+
+        Assert.Contains(ConnectionId, exception.Message);
+    }
+
+    [Fact]
+    public async Task ResolvePrincipalIdAsync_WhenTheConnectionIdentityHasNoSubject_Throws()
+    {
+        var resolver = CreateIdentityResolver();
+
+        await Assert.ThrowsAsync<ArgumentException>(async () =>
+            await resolver.ResolvePrincipalIdAsync(
+                CreateStrictMock<OpenIdContext>().Object,
+                CreateConnectionIdentity(subject: string.Empty),
+                CancellationToken.None
+            )
+        );
     }
 }

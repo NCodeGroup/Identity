@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: Apache-2.0
 
 using System.Security.Claims;
-using NCode.Identity.OpenId.Connections;
 using NCode.Identity.OpenId.Contexts;
 using NCode.Identity.OpenId.Persistence.DataContracts;
 using NCode.Identity.OpenId.Persistence.Stores;
@@ -51,13 +50,13 @@ internal class DefaultFederatedIdentityLinkingPolicy : IFederatedIdentityLinking
     /// <inheritdoc />
     public async ValueTask<FederatedIdentityLinkDecision> ResolveLinkAsync(
         OpenIdContext openIdContext,
-        ResolvedConnection connection,
-        ClaimsPrincipal user,
+        ConnectionIdentity identity,
         IStoreManager storeManager,
         CancellationToken cancellationToken
     )
     {
-        var settings = connection.Settings;
+        var settings = identity.Connection.Settings;
+        var user = identity.User;
 
         var joinClaim = settings.GetValue(OpenIdSettingKeys.FederatedIdentityJoinClaim);
         var joinValue = user.FindFirstValue(joinClaim);

@@ -72,4 +72,25 @@ public interface IPrincipalResolver
         ClaimsPrincipal user,
         CancellationToken cancellationToken
     );
+
+    /// <summary>
+    /// Resolves the stable principal identifier for an identity a connection has just authenticated, provisioning a
+    /// principal (and its connection identity) on first sight. The identity is found by its connection and its subject
+    /// and by nothing else, so a subject that equals the identifier of another principal, or of a client, reaches
+    /// neither. Every path that authenticates an identity resolves it here, before it creates a session or issues a
+    /// token. The method manages its own store unit of work.
+    /// </summary>
+    /// <param name="openIdContext">The <see cref="OpenIdContext"/> for the current request, whose tenant owns the
+    /// identity.</param>
+    /// <param name="identity">The <see cref="ConnectionIdentity"/> to resolve, whose connection is enabled.</param>
+    /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
+    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing the resolved
+    /// principal identifier.</returns>
+    /// <exception cref="ArgumentException">The identity has no subject.</exception>
+    /// <exception cref="InvalidOperationException">The connection of the identity is disabled.</exception>
+    ValueTask<string> ResolvePrincipalIdAsync(
+        OpenIdContext openIdContext,
+        ConnectionIdentity identity,
+        CancellationToken cancellationToken
+    );
 }

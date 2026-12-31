@@ -4465,6 +4465,18 @@
       "package": "NCode.Identity.OpenId.Abstractions"
     },
     {
+      "id": "ncode-identity-openid-principalresolution-connectionidentity",
+      "group": "ncode-identity-openid-abstractions",
+      "type": "ConnectionIdentity",
+      "member": null,
+      "signatures": [
+        "public sealed class ConnectionIdentity"
+      ],
+      "summary": "Contains an identity that a connection has just authenticated and that is not resolved to a principal yet, such as a local account that verified its password or a user an upstream provider signed in. The connection and the subject name it together, and the subject means nothing outside the connection: it is never read as the identifier of a principal or as the principal of a client.",
+      "page": "/packages/openid/",
+      "package": "NCode.Identity.OpenId.Abstractions"
+    },
+    {
       "id": "ncode-identity-openid-principalresolution-federatedidentitylinkdecision",
       "group": "ncode-identity-openid-abstractions",
       "type": "FederatedIdentityLinkDecision",

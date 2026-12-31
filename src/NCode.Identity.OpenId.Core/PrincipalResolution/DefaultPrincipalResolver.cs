@@ -174,48 +174,105 @@ internal class DefaultPrincipalResolver(
             return subject ?? string.Empty;
         }
 
+        var identity = new ConnectionIdentity
+        {
+            Connection = connection,
+            Subject = subject,
+            Issuer = user.FindFirstValue(JoseClaimNames.Payload.Iss),
+            User = user,
+        };
+        return await ProvisionAsync(openIdContext, identity, storeManager, cancellationToken);
+    }
+
+    /// <summary>
+    /// Provisions an identity that its connection authenticated for the first time, attached to the principal the
+    /// linking policy finds or to a new one.
+    /// </summary>
+    /// <param name="openIdContext">The context of the request, whose tenant owns the identity.</param>
+    /// <param name="identity">The identity to provision.</param>
+    /// <param name="storeManager">The store manager whose unit of work the provisioning participates in.</param>
+    /// <param name="cancellationToken">The token to monitor for cancellation requests.</param>
+    /// <returns>The identifier of the principal that owns the identity.</returns>
+    private async ValueTask<string> ProvisionAsync(
+        OpenIdContext openIdContext,
+        ConnectionIdentity identity,
+        IStoreManager storeManager,
+        CancellationToken cancellationToken
+    )
+    {
         var decision = await LinkingPolicy.ResolveLinkAsync(
             openIdContext,
-            connection,
-            user,
+            identity,
             storeManager,
             cancellationToken
         );
 
-        var principalStore = storeManager.GetStore<IFederatedPrincipalStore>();
-        var identityStore = storeManager.GetStore<IFederatedIdentityStore>();
-
-        string principalId;
-        if (decision.LinkedPrincipalId is { } linkedPrincipalId)
-        {
-            principalId = linkedPrincipalId;
-        }
-        else
+        var tenantId = openIdContext.Tenant.TenantId;
+        var principalId = decision.LinkedPrincipalId;
+        if (principalId is null)
         {
             principalId = CryptoService.GenerateResourceId();
             var federatedPrincipal = new PersistedFederatedPrincipal
             {
-                TenantId = openIdContext.Tenant.TenantId,
+                TenantId = tenantId,
                 PrincipalId = principalId,
                 ConcurrencyToken = string.Empty,
             };
+            var principalStore = storeManager.GetStore<IFederatedPrincipalStore>();
             await principalStore.AddAsync(federatedPrincipal, cancellationToken);
         }
 
-        var issuer = user.FindFirstValue(JoseClaimNames.Payload.Iss);
         var federatedIdentity = new PersistedFederatedIdentity
         {
-            TenantId = openIdContext.Tenant.TenantId,
+            TenantId = tenantId,
             FederatedIdentityId = CryptoService.GenerateResourceId(),
             PrincipalId = principalId,
-            ConnectionId = connection.ConnectionId,
-            Issuer = issuer,
-            Subject = subject,
+            ConnectionId = identity.Connection.ConnectionId,
+            Issuer = identity.Issuer,
+            Subject = identity.Subject,
             JoinKey = decision.JoinKey,
             ConcurrencyToken = string.Empty,
         };
+        var identityStore = storeManager.GetStore<IFederatedIdentityStore>();
         await identityStore.AddAsync(federatedIdentity, cancellationToken);
 
+        return principalId;
+    }
+
+    /// <inheritdoc />
+    public async ValueTask<string> ResolvePrincipalIdAsync(
+        OpenIdContext openIdContext,
+        ConnectionIdentity identity,
+        CancellationToken cancellationToken
+    )
+    {
+        ArgumentException.ThrowIfNullOrEmpty(identity.Subject);
+        if (!identity.Connection.Connection.IsEnabled)
+        {
+            throw new InvalidOperationException(
+                $"The connection '{identity.Connection.ConnectionId}' is disabled, so it authenticates no identity."
+            );
+        }
+
+        await using var storeManager = await StoreManagerFactory.CreateAsync(cancellationToken);
+        var identityStore = storeManager.GetStore<IFederatedIdentityStore>();
+        var existingIdentity = await identityStore.GetByConnectionSubjectAsync(
+            identity.Connection.ConnectionId,
+            identity.Subject,
+            cancellationToken
+        );
+        if (existingIdentity is not null)
+        {
+            return existingIdentity.PrincipalId;
+        }
+
+        var principalId = await ProvisionAsync(
+            openIdContext,
+            identity,
+            storeManager,
+            cancellationToken
+        );
+        await storeManager.SaveChangesAsync(cancellationToken);
         return principalId;
     }
 

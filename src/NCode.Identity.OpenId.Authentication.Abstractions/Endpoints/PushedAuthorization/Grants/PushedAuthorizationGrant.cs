@@ -8,7 +8,8 @@ namespace NCode.Identity.OpenId.Authentication.Endpoints.PushedAuthorization.Gra
 /// <summary>
 /// Represents the payload of a pushed authorization request (RFC 9126). The request parameters the client pushed to the
 /// pushed authorization request endpoint are persisted keyed by the opaque reference embedded in the issued
-/// <c>request_uri</c>, then consumed once at the authorization endpoint to replay the request.
+/// <c>request_uri</c>, then read at the authorization endpoint to replay the request until an authorization is issued
+/// from it, which uses it up.
 /// </summary>
 [PublicAPI]
 public readonly record struct PushedAuthorizationGrant

@@ -90,8 +90,8 @@ any of them.**
 - A pushed request is single-use and short-lived. A deployment that needs a longer window raises
   `pushed_authorization_request_lifetime`, and one that wants to force the flow sets
   `require_pushed_authorization_requests`.
-- The grant store holds one short-lived row per pushed request. Rows expire by their lifetime and are consumed on first
-  use, so they do not accumulate.
+- The grant store holds one short-lived row per pushed request. Rows expire by their lifetime, so they do not
+  accumulate.
 
 ## References
 

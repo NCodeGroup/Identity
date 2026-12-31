@@ -47,9 +47,17 @@ any of them.**
 - **Storage as a single-use grant.** The pushed parameters are stored through `IPersistedGrantService` under the
   `pushed_authorization_request` grant type, keyed by `CryptoService.GenerateUrlSafeKey()` and carrying the pushing
   client's `ClientId`. The issued `request_uri` is `urn:ietf:params:oauth:request_uri:` followed by that key. The
-  authorization endpoint consumes the grant with `ConsumeOnceOrDefault`, so a replayed `request_uri` is refused. The
   lifetime is the `pushed_authorization_request_lifetime` setting, which defaults to 90 seconds: long enough for the
   immediate redirect, short enough to bound exposure.
+- **Used once, at the point of authorization.** The authorization endpoint reads the grant without using it, so a
+  `request_uri` the user agent loads again before the end user has signed in, such as on a reload, is expanded again
+  (RFC 9126 §4; FAPI 2.0 Security Profile §5.3.2.2, note 3). The authorization request carries the `request_uri` it was
+  expanded from as `IAuthorizationRequest.PushedRequestUri`, through any parked continuation, and the server revokes the
+  grant with `SetRevokedOnceAsync` right before it creates the authorization ticket. A request whose grant is already
+  revoked is answered `invalid_request_uri` at the client's redirect URI, so one pushed request yields one
+  authorization, and a later visit with its `request_uri` is refused like an unknown one. Revocation applies whether or
+  not the lifetime has passed, so an end user who signs in after the `request_uri` expires still completes the
+  authorization the endpoint accepted.
 - **Secrets are never stored.** `client_secret`, `client_assertion` and `client_assertion_type` are stripped from the
   parameters before storage. They authenticated the push and have no role at the authorization endpoint.
 - **Expansion before delivery is derived.** The authorization endpoint handler expands a PAR `request_uri` right after
@@ -67,6 +75,8 @@ any of them.**
 
 ## Options considered
 
+- **Use the grant at the first visit.** Rejected: a reload before the end user signs in would be refused, and RFC 9126
+  §4 and FAPI 2.0 place the one-time use at the point of authorization.
 - **Expand inside `LoadAuthorizationRequestCommand`.** Rejected: the response-delivery resolver runs on the raw request
   values and would see an empty request, so it could not decide whether an error may be redirected.
 - **Expand in the endpoint handler before delivery is derived.** Chosen: the stored parameters are in place when the

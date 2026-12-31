@@ -202,6 +202,12 @@ try {
     Assert-True $name (-not $fapi.Contains('consent-deny')) 'the template still clicks consent-deny.'
     Complete-Test $name
 
+    $name = 'the FAPI template leaves the reused request_uri module''s first login page alone'
+    $reused = @($fapiConfig.override['fapi1-advanced-final-par-ensure-reused-request-uri-prior-to-auth-completion-succeeds'].browser)
+    Assert-True $name ($reused.Count -eq 2 -and $reused[0]['match-limit'] -eq 1 -and @($reused[0].tasks).Count -eq 1 -and (@($reused[0].tasks[0].commands[0]) -join ' ') -ceq 'wait id username 10') 'the first visit does not only wait on the login page.'
+    Assert-True $name (@($reused[1].tasks | Where-Object { $_.task -ceq 'Login' }).Count -eq 1) 'the second visit does not sign in.'
+    Complete-Test $name
+
     Write-Host "$testCount conformance-seed-credentials checks passed."
 }
 finally {

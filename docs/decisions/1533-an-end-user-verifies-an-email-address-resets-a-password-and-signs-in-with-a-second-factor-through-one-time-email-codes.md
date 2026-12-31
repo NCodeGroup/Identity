@@ -58,14 +58,14 @@ off until the tenant or the end user's connection turns it on.**
    address verified when the code comes back.
 5. **The mailed code is the second-factor kind `email_code`, which is enough for `email_mfa_required`, off by default
    and merged with `Or`.** A team can set that requirement, and a tenant can't lift it. The sign-in asks for the mailed
-   code only where the requirement is on, of an account that holds no authenticator app or passkey, and only where
-   `mfa_required` is off
+   code only where the requirement is on, of an account that holds no authenticator, such as an authenticator app or a
+   passkey, and only where `mfa_required` is off
    ([ADR-1562](1562-a-second-factor-is-a-registered-kind-that-a-sign-in-asks-for-through-one-seam.md)). After the
    password and the end user's standing pass, the surface holds the verified principal for 15 minutes from the password
    check, however many codes are resent, in a data-protected pending cookie,
    `__Host-NCode.Identity.Interactive.PendingSignIn` (`SameSite=Strict`), and mails a code to the account's address,
    verified or not, because the code proves the mailbox, which a right code then marks verified. An account without an
-   address enrolls one of those two instead, as that record decides. A right code adds `otp` and `mfa` to `amr`
+   address enrolls an authenticator instead, as that record decides. A right code adds `otp` and `mfa` to `amr`
    ([RFC 8176](https://www.rfc-editor.org/rfc/rfc8176)) and creates the session. The resource-owner password grant is
    refused for a connection that requires a second factor, because it cannot carry one.
 6. **Seams carry the three flows.** The surface's `IInteractivePasswordResetter` and `IInteractiveEmailVerifier` default
@@ -97,8 +97,8 @@ off until the tenant or the end user's connection turns it on.**
 - **TOTP or passkeys in place of the mailed code.** Rejected: each needs an enrollment first, while an account with an
   address can receive a code at its first sign-in. They are kinds of their own beside it
   ([ADR-1563](1563-a-totp-code-and-a-recovery-code-are-each-accepted-once-and-limited-per-account.md),
-  [ADR-1564](1564-a-passkey-is-a-second-factor-scoped-to-its-tenants-issuer-host.md)), `mfa_required` requires one of
-  them, and an account that holds one is asked for it and never for a mailed code (ADR-1562).
+  [ADR-1564](1564-a-passkey-is-a-second-factor-scoped-to-its-tenants-issuer-host.md)), no mailed code meets
+  `mfa_required`, and an account that holds an authenticator is never asked for one (ADR-1562).
 - **One six-digit email code per flow.** Chosen.
 
 ## Consequences
@@ -141,11 +141,13 @@ off until the tenant or the end user's connection turns it on.**
 - [ADR-1532](1532-outbound-mail-is-a-port-that-composes-each-queued-message-at-delivery-for-a-replaceable-transport-with-smtp-and-amazon-ses-adapters.md):
   Outbound mail is a port that composes each queued message at delivery for a replaceable transport, with SMTP and
   Amazon SES adapters — the mail port that sends a code.
-- [ADR-1562](1562-a-second-factor-is-a-registered-kind-that-a-sign-in-asks-for-through-one-seam.md) — the seam and the
-  policy that the sign-in's code is one kind of.
-- [ADR-1563](1563-a-totp-code-and-a-recovery-code-are-each-accepted-once-and-limited-per-account.md) — the authenticator
-  app's code and the recovery codes.
-- [ADR-1564](1564-a-passkey-is-a-second-factor-scoped-to-its-tenants-issuer-host.md) — the passkey.
+- [ADR-1562](1562-a-second-factor-is-a-registered-kind-that-a-sign-in-asks-for-through-one-seam.md): A second factor is
+  a registered kind that a sign-in asks for through one seam — the seam and the policy that the sign-in's code is one
+  kind of.
+- [ADR-1563](1563-a-totp-code-and-a-recovery-code-are-each-accepted-once-and-limited-per-account.md): A TOTP code and a
+  recovery code are each accepted once and limited per account — the authenticator app's code and the recovery codes.
+- [ADR-1564](1564-a-passkey-is-a-second-factor-scoped-to-its-tenants-issuer-host.md): A passkey is a second factor
+  scoped to its tenant's issuer host — the passkey.
 - [RFC 8176](https://www.rfc-editor.org/rfc/rfc8176) — the `otp` and `mfa` authentication method references.
 - [NIST SP 800-63B](https://pages.nist.gov/800-63-4/sp800-63b.html) — email is not an out-of-band authenticator.
 - Issue [#911](https://github.com/NCodeGroup/Identity/issues/911).

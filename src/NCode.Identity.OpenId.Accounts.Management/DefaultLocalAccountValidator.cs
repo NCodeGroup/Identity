@@ -451,4 +451,20 @@ internal class DefaultLocalAccountValidator(
         IStoreManager storeManager,
         CancellationToken cancellationToken
     ) => ValueTask.FromResult<ManagementError?>(null);
+
+    /// <inheritdoc />
+    public ValueTask<ManagementError?> ValidatePasswordAsync(
+        IStoreManager storeManager,
+        PersistedConnection connection,
+        PersistedLocalAccount account,
+        string password,
+        CancellationToken cancellationToken
+    ) =>
+        localAccountPasswords.ValidateAsync(
+            storeManager,
+            connection,
+            account,
+            password,
+            cancellationToken
+        );
 }

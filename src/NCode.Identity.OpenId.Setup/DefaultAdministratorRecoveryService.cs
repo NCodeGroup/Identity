@@ -17,6 +17,7 @@ using NCode.Identity.OpenId.Accounts.Management.Contracts;
 using NCode.Identity.OpenId.Accounts.Stores;
 using NCode.Identity.OpenId.Authentication.Subject;
 using NCode.Identity.OpenId.Connections;
+using NCode.Identity.OpenId.Contexts;
 using NCode.Identity.OpenId.GlobalDirectory;
 using NCode.Identity.OpenId.Management;
 using NCode.Identity.OpenId.Management.Auditing;
@@ -50,6 +51,8 @@ internal sealed class DefaultAdministratorRecoveryService(
     IServiceScopeFactory serviceScopeFactory,
     IAmbientTenantAccessor ambientTenantAccessor,
     ILocalAccountCreator localAccountCreator,
+    ILocalAccountValidator localAccountValidator,
+    IOpenIdContextFactory openIdContextFactory,
     LocalAccountStoreCatalog localAccountStoreCatalog,
     IPostCommitSecurityEffects postCommitSecurityEffects,
     IManagementAuditRecorder managementAuditRecorder,
@@ -68,6 +71,10 @@ internal sealed class DefaultAdministratorRecoveryService(
     private IAmbientTenantAccessor AmbientTenantAccessor { get; } = ambientTenantAccessor;
 
     private ILocalAccountCreator LocalAccountCreator { get; } = localAccountCreator;
+
+    private ILocalAccountValidator LocalAccountValidator { get; } = localAccountValidator;
+
+    private IOpenIdContextFactory OpenIdContextFactory { get; } = openIdContextFactory;
 
     private LocalAccountStoreCatalog LocalAccountStoreCatalog { get; } = localAccountStoreCatalog;
 

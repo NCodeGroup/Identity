@@ -126,4 +126,22 @@ public interface ILocalAccountValidator
         IStoreManager storeManager,
         CancellationToken cancellationToken
     );
+
+    /// <summary>
+    /// Validates a password that is set on an existing local account against the connection's password policy.
+    /// </summary>
+    /// <param name="storeManager">The <see cref="IStoreManager"/> for the current unit of work.</param>
+    /// <param name="connection">The local <see cref="PersistedConnection"/> that holds the account.</param>
+    /// <param name="account">The <see cref="PersistedLocalAccount"/> whose password is set.</param>
+    /// <param name="password">The password to judge.</param>
+    /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
+    /// <returns>A <see cref="ManagementError"/> describing the refusal, or <c>null</c> when the password is
+    /// acceptable.</returns>
+    ValueTask<ManagementError?> ValidatePasswordAsync(
+        IStoreManager storeManager,
+        PersistedConnection connection,
+        PersistedLocalAccount account,
+        string password,
+        CancellationToken cancellationToken
+    );
 }

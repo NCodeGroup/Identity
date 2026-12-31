@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
+using Moq.Protected;
 using NCode.Buffers;
 using NCode.Identity.Cryptography;
 using NCode.Identity.Events.Audit;
@@ -14,8 +15,10 @@ using NCode.Identity.OpenId.Accounts.Management;
 using NCode.Identity.OpenId.Accounts.Management.Auditing;
 using NCode.Identity.OpenId.Accounts.Management.Contracts;
 using NCode.Identity.OpenId.Accounts.Stores;
+using NCode.Identity.OpenId.Authentication.Sessions;
 using NCode.Identity.OpenId.Authentication.Subject;
 using NCode.Identity.OpenId.Connections;
+using NCode.Identity.OpenId.Contexts;
 using NCode.Identity.OpenId.GlobalDirectory;
 using NCode.Identity.OpenId.Management;
 using NCode.Identity.OpenId.Management.Auditing;
@@ -59,6 +62,8 @@ public sealed class DefaultAdministratorRecoveryServiceTests : IDisposable
     private Mock<IDisposable> MockUnscopedScope { get; }
     private Mock<IDisposable> MockTenantScope { get; }
     private Mock<ILocalAccountCreator> MockLocalAccountCreator { get; }
+    private Mock<ILocalAccountValidator> MockLocalAccountValidator { get; }
+    private Mock<IOpenIdContextFactory> MockOpenIdContextFactory { get; }
     private Mock<IPostCommitSecurityEffects> MockPostCommitSecurityEffects { get; }
     private Mock<IManagementAuditRecorder> MockAuditRecorder { get; }
     private Mock<ICryptoService> MockCryptoService { get; }
@@ -82,6 +87,8 @@ public sealed class DefaultAdministratorRecoveryServiceTests : IDisposable
         MockUnscopedScope = MockRepository.Create<IDisposable>();
         MockTenantScope = MockRepository.Create<IDisposable>();
         MockLocalAccountCreator = MockRepository.Create<ILocalAccountCreator>();
+        MockLocalAccountValidator = MockRepository.Create<ILocalAccountValidator>();
+        MockOpenIdContextFactory = MockRepository.Create<IOpenIdContextFactory>();
         MockPostCommitSecurityEffects = MockRepository.Create<IPostCommitSecurityEffects>();
         MockAuditRecorder = MockRepository.Create<IManagementAuditRecorder>();
         MockCryptoService = MockRepository.Create<ICryptoService>();
@@ -115,6 +122,8 @@ public sealed class DefaultAdministratorRecoveryServiceTests : IDisposable
             MockServiceScopeFactory.Object,
             MockAmbientTenantAccessor.Object,
             MockLocalAccountCreator.Object,
+            MockLocalAccountValidator.Object,
+            MockOpenIdContextFactory.Object,
             new LocalAccountStoreCatalog([registration]),
             MockPostCommitSecurityEffects.Object,
             MockAuditRecorder.Object,
@@ -434,6 +443,125 @@ public sealed class DefaultAdministratorRecoveryServiceTests : IDisposable
                 ),
             Times.Once
         );
+    }
+
+    [Fact]
+    public async Task RecoverAsync_ExistingAccountPasswordThePolicyRefuses_ReturnsTheRefusalAndStoresNothing()
+    {
+        var account = CreateAccount(isEnabled: false);
+        var added = new List<PersistedRoleAssignment>();
+        SetupTenantAndStores();
+        SetupAccount(account);
+        SetupIdentity(PrincipalId);
+        SetupCredentialRemoval([]);
+        SetupRoleStore([], added);
+        SetupSaveAndReset();
+        MockLocalAccountValidator
+            .Setup(x =>
+                x.ValidatePasswordAsync(
+                    MockStoreManager.Object,
+                    It.IsAny<PersistedConnection>(),
+                    account,
+                    Password,
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .ReturnsAsync(
+                new ManagementError
+                {
+                    StatusCode = StatusCodes.Status400BadRequest,
+                    Detail = "The password must have at least 20 characters.",
+                }
+            );
+        MockLocalAccountStore
+            .Setup(x =>
+                x.UpdateAsync(It.IsAny<PersistedLocalAccount>(), It.IsAny<CancellationToken>())
+            )
+            .Returns(ValueTask.CompletedTask);
+        MockLocalAccountStore
+            .Setup(x =>
+                x.SetPasswordAsync(
+                    LocalAccountId,
+                    It.IsAny<ReadOnlyMemory<byte>>(),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .Returns(ValueTask.CompletedTask);
+        var service = CreateService();
+
+        var result = await service.RecoverAsync(CreateOptions(), CancellationToken.None);
+
+        Assert.True(
+            result.Error is { StatusCode: 400 },
+            "recovery stores a password the policy refuses"
+        );
+    }
+
+    [Fact]
+    public async Task RecoverAsync_ExistingAccount_EndsThePrincipalsSessions()
+    {
+        var account = CreateAccount(isEnabled: false);
+        var added = new List<PersistedRoleAssignment>();
+        SetupTenantAndStores();
+        SetupAccount(account);
+        SetupIdentity(PrincipalId);
+        SetupCredentialRemoval([]);
+        SetupRoleStore([], added);
+        SetupSaveAndReset();
+        MockLocalAccountValidator
+            .Setup(x =>
+                x.ValidatePasswordAsync(
+                    MockStoreManager.Object,
+                    It.IsAny<PersistedConnection>(),
+                    account,
+                    Password,
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .ReturnsAsync((ManagementError?)null);
+        MockLocalAccountStore
+            .Setup(x =>
+                x.UpdateAsync(It.IsAny<PersistedLocalAccount>(), It.IsAny<CancellationToken>())
+            )
+            .Returns(ValueTask.CompletedTask);
+        MockLocalAccountStore
+            .Setup(x =>
+                x.SetPasswordAsync(
+                    LocalAccountId,
+                    It.IsAny<ReadOnlyMemory<byte>>(),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .Returns(ValueTask.CompletedTask);
+        var context = MockRepository.Create<OpenIdContext>();
+        context.Protected().Setup<ValueTask>("DisposeAsyncCore").Returns(ValueTask.CompletedTask);
+        MockOpenIdContextFactory
+            .Setup(x =>
+                x.CreateForTenantAsync(
+                    It.IsAny<HttpContext>(),
+                    TenantId,
+                    It.IsAny<IMediator>(),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .ReturnsAsync(context.Object);
+        var terminated = false;
+        MockPostCommitSecurityEffects
+            .Setup(x =>
+                x.TerminateSessionsAsync(
+                    context.Object,
+                    PrincipalId,
+                    SessionTerminationReasons.PasswordReset
+                )
+            )
+            .Callback(() => terminated = true)
+            .Returns(ValueTask.CompletedTask);
+        var service = CreateService();
+
+        var result = await service.RecoverAsync(CreateOptions(), CancellationToken.None);
+
+        Assert.True(result.Succeeded);
+        Assert.True(terminated, "recovery leaves the principal's sessions active");
     }
 
     [Fact]

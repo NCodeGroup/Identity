@@ -23,6 +23,7 @@ public class DefaultSubjectTokenValidatorTests : BaseTests
     private Mock<OpenIdContext> MockContext { get; }
     private Mock<OpenIdClient> MockClient { get; }
     private Mock<IOpenIdError> MockError { get; }
+    private List<string> CreatedErrorCodes { get; } = [];
     private DefaultSubjectTokenValidator Validator { get; }
 
     public DefaultSubjectTokenValidatorTests()
@@ -42,7 +43,10 @@ public class DefaultSubjectTokenValidatorTests : BaseTests
     private void SetupErrorFactory()
     {
         var mockErrorFactory = CreateLooseMock<IOpenIdErrorFactory>();
-        mockErrorFactory.Setup(x => x.Create(It.IsAny<string>())).Returns(MockError.Object);
+        mockErrorFactory
+            .Setup(x => x.Create(It.IsAny<string>()))
+            .Callback((string errorCode) => CreatedErrorCodes.Add(errorCode))
+            .Returns(MockError.Object);
         MockContext.SetupGet(x => x.ErrorFactory).Returns(mockErrorFactory.Object).Verifiable();
     }
 
@@ -130,6 +134,21 @@ public class DefaultSubjectTokenValidatorTests : BaseTests
 
         Assert.False(result.IsValid);
         Assert.Same(MockError.Object, result.Error);
+    }
+
+    // See RFC 8693 §2.2.2.
+    [Fact]
+    public async Task ValidateAsync_WhenTheTokenIsInvalid_AnswersInvalidRequest()
+    {
+        SetupIdTokenValidation(TestJwtValidationResults.Invalid(Token));
+
+        await ValidateAsync(OpenIdProtocol.TokenTypeIdentifiers.IdToken, CancellationToken.None);
+
+        var errorCode = Assert.Single(CreatedErrorCodes);
+        Assert.True(
+            errorCode == OpenIdProtocol.ErrorCodes.InvalidRequest,
+            $"An invalid input token is answered with {errorCode}."
+        );
     }
 
     [Fact]

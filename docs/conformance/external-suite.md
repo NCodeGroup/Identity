@@ -199,6 +199,15 @@ advertise the OPTIONAL `alg:none` value in `id_token_signing_alg_values_supporte
   authorization requests), and `par-attempt-reuse-request_uri` and `par-attempt-to-use-expired-request_uri`
   (`invalid_request_uri`, RFC 9126 §4). The reuse module's first `browser` entry carries `match-limit: 1`, so its first
   visit signs in and only its second visit waits on the error page.
+- **Linux Docker Engine.** `run-conformance.ps1` starts the suite with
+  [`docker-compose.host-gateway.yml`](../../build/conformance/docker-compose.host-gateway.yml) after the suite's own
+  compose file, which maps `host.docker.internal` to the Docker host (`host-gateway`) in the suite's `server` container,
+  so the suite reaches the OP on a Linux Docker Engine as on Docker Desktop. The script runs `python` or `python3`,
+  whichever is Python 3, and the pre-flight uses a pinned Node.js and pnpm already on PATH without NVS. The host
+  restricts the TLS cipher suites on Linux and macOS
+  ([ADR-1499](../decisions/1499-the-host-accepts-only-tls-1-2-and-1-3-with-aead-cipher-suites.md)), which the FAPI
+  plan's `DisallowInsecureCipher` check probes; `HostHttpsDefaultsTests` proves a CBC suite is refused in a real
+  handshake there.
 - **A hard wall-clock bound on each plan.** `run-conformance.ps1` runs each `run-test-plan.py` invocation under a
   watchdog (`Invoke-WithDeadline`, `-PlanTimeoutSeconds`, default `1800`) that kills the plan's whole process tree and
   fails fast on overrun, so a suite container that drops out mid-plan cannot hang the run behind the suite script's

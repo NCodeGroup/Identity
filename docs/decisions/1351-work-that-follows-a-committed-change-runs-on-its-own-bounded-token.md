@@ -76,6 +76,7 @@ Work that wholly follows a committed change runs on its own bounded token, never
    - an administrator's removal of an account's second factors (`SecondFactorRemoved`);
    - a self-service password reset (`PasswordReset`, plus clearing failed attempts);
    - a self-service password change (`PasswordChanged`, other sessions);
+   - a completed second factor of the interactive sign-in (clearing its failed attempts);
    - the recovery of an administrator, `recover-admin` (`PasswordReset` for an account that exists, plus clearing failed
      attempts).
 9. **Pre-commit steps keep the request's token.** The termination before an account deletion, and the session and grant

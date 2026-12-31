@@ -2785,11 +2785,12 @@ internal sealed class InteractiveAuthenticationEndpointHandler(
 
         if (factor.RaisesAuthenticationContext)
         {
-            await PasswordAttemptLimiter.ResetAsync(
+            // The factor is spent, so clearing its count follows a committed change: it runs on its own
+            // bounded token and a failure is logged. See ADR-1351.
+            await PostCommitSecurityEffects.ResetPasswordAttemptsAsync(
                 openIdContext.Tenant.TenantId,
                 connection.ConnectionId,
-                attemptKey,
-                httpContext.RequestAborted
+                attemptKey
             );
 
             var authenticationMethods = identity

@@ -1725,17 +1725,13 @@ public sealed class InteractiveAuthenticationEndpointHandlerTests : IDisposable
             )
             .Returns(ValueTask.CompletedTask)
             .Verifiable();
-        mockLimiter
+        var mockEffects = MockRepository.Create<IPostCommitSecurityEffects>();
+        mockEffects
             .Setup(x =>
-                x.ResetAsync(
-                    "acme",
-                    "connection-1",
-                    "second-factor:subject-1",
-                    It.IsAny<CancellationToken>()
-                )
+                x.ResetPasswordAttemptsAsync("acme", "connection-1", "second-factor:subject-1")
             )
             .Returns(ValueTask.CompletedTask)
-            .Verifiable();
+            .Verifiable(Times.Once());
         var mockAcr = MockRepository.Create<IAuthenticationContextReferenceResolver>();
         mockAcr
             .Setup(x =>
@@ -1774,6 +1770,7 @@ public sealed class InteractiveAuthenticationEndpointHandlerTests : IDisposable
             mockAcr.Object,
             mockAuthentication,
             "000000",
+            mockEffects.Object,
             CancellationToken.None
         );
 
@@ -1823,6 +1820,7 @@ public sealed class InteractiveAuthenticationEndpointHandlerTests : IDisposable
             MockRepository.Create<IAuthenticationContextReferenceResolver>().Object,
             mockAuthentication,
             "123456",
+            null,
             CancellationToken.None
         );
 
@@ -1861,6 +1859,7 @@ public sealed class InteractiveAuthenticationEndpointHandlerTests : IDisposable
             MockRepository.Create<IAuthenticationContextReferenceResolver>().Object,
             mockAuthentication,
             "000000",
+            null,
             CancellationToken.None
         );
 
@@ -1911,6 +1910,7 @@ public sealed class InteractiveAuthenticationEndpointHandlerTests : IDisposable
             MockRepository.Create<IAuthenticationContextReferenceResolver>().Object,
             mockAuthentication,
             "000000",
+            null,
             CancellationToken.None
         );
 
@@ -2275,6 +2275,7 @@ public sealed class InteractiveAuthenticationEndpointHandlerTests : IDisposable
         IAuthenticationContextReferenceResolver acrResolver,
         Mock<IAuthenticationService> mockAuthentication,
         string code,
+        IPostCommitSecurityEffects? postCommitSecurityEffects,
         CancellationToken cancellationToken
     )
     {
@@ -2336,7 +2337,8 @@ public sealed class InteractiveAuthenticationEndpointHandlerTests : IDisposable
             connectionResolver: mockConnectionResolver.Object,
             secondFactorCatalog: catalog,
             passwordAttemptLimiter: limiter,
-            authenticationContextReferenceResolver: acrResolver
+            authenticationContextReferenceResolver: acrResolver,
+            postCommitSecurityEffects: postCommitSecurityEffects
         );
 
         var httpContext = new DefaultHttpContext
@@ -2451,7 +2453,8 @@ public sealed class InteractiveAuthenticationEndpointHandlerTests : IDisposable
         IContinueRefusalService? continueRefusalService = null,
         IInteractiveSecondFactorCatalog? secondFactorCatalog = null,
         IPasswordAttemptLimiter? passwordAttemptLimiter = null,
-        IAuthenticationContextReferenceResolver? authenticationContextReferenceResolver = null
+        IAuthenticationContextReferenceResolver? authenticationContextReferenceResolver = null,
+        IPostCommitSecurityEffects? postCommitSecurityEffects = null
     ) =>
         new(
             credentialVerifier ?? MockRepository.Create<IInteractiveCredentialVerifier>().Object,
@@ -2468,7 +2471,7 @@ public sealed class InteractiveAuthenticationEndpointHandlerTests : IDisposable
             authenticationContextReferenceResolver
                 ?? MockRepository.Create<IAuthenticationContextReferenceResolver>().Object,
             sessionService ?? MockRepository.Create<ISessionService>().Object,
-            MockRepository.Create<IPostCommitSecurityEffects>().Object,
+            postCommitSecurityEffects ?? MockRepository.Create<IPostCommitSecurityEffects>().Object,
             TimeProvider.System,
             MockRepository.Create<IAntiforgery>().Object,
             bundle,

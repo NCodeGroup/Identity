@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using NCode.Identity.Cryptography;
+using NCode.Identity.OpenId.Authentication.ClaimShaping;
 using NCode.Identity.OpenId.Authentication.Clients;
 using NCode.Identity.OpenId.GlobalDirectory;
 using NCode.Identity.OpenId.Management.Auditing;
@@ -59,6 +60,7 @@ public sealed class MachineClientEndpointProviderTests : IDisposable
                 new DefaultHostManagedClientChecker([]),
                 MockRepository.Create<IClientKeySourceChecker>().Object,
                 MockRepository.Create<IClientJwksUriChecker>().Object,
+                MockRepository.Create<IClaimShaperCatalog>().Object,
                 NullLogger<ClientApiEndpointHandler>.Instance,
                 MockRepository.Create<IAmbientTenantAccessor>().Object
             ),

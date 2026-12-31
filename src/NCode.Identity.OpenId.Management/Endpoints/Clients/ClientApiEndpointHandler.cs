@@ -13,6 +13,7 @@ using Microsoft.Extensions.Logging;
 using NCode.Identity.AspNetCore;
 using NCode.Identity.Cryptography;
 using NCode.Identity.Events.Audit;
+using NCode.Identity.OpenId.Authentication.ClaimShaping;
 using NCode.Identity.OpenId.Authentication.Clients;
 using NCode.Identity.OpenId.Contexts;
 using NCode.Identity.OpenId.GlobalDirectory;
@@ -52,6 +53,7 @@ GET   api/tenants/{tenantId}/clients/{clientId}/settings
 GET   api/tenants/{tenantId}/clients/{clientId}/settings/limits
 PATCH api/tenants/{tenantId}/clients/{clientId}/settings
 GET   api/tenants/{tenantId}/clients/{clientId}/effective-settings
+GET   api/tenants/{tenantId}/clients/{clientId}/claim-shapers
 
 GET    api/tenants/{tenantId}/clients/{clientId}/secrets
 POST   api/tenants/{tenantId}/clients/{clientId}/secrets
@@ -90,6 +92,7 @@ internal class ClientApiEndpointHandler(
     IHostManagedClientChecker hostManagedClientChecker,
     IClientKeySourceChecker clientKeySourceChecker,
     IClientJwksUriChecker clientJwksUriChecker,
+    IClaimShaperCatalog claimShaperCatalog,
     ILogger<ClientApiEndpointHandler> logger,
     IAmbientTenantAccessor ambientTenantAccessor
 ) : BaseOwnableApiEndpointHandler, IEndpointProvider
@@ -192,6 +195,7 @@ internal class ClientApiEndpointHandler(
     private IHostManagedClientChecker HostManagedClientChecker { get; } = hostManagedClientChecker;
     private IClientKeySourceChecker ClientKeySourceChecker { get; } = clientKeySourceChecker;
     private IClientJwksUriChecker ClientJwksUriChecker { get; } = clientJwksUriChecker;
+    private IClaimShaperCatalog ClaimShaperCatalog { get; } = claimShaperCatalog;
 
     /// <inheritdoc />
     protected override IResourceOwnershipService ResourceOwnershipService { get; } =
@@ -283,6 +287,12 @@ internal class ClientApiEndpointHandler(
         clients
             .MapGet("/{clientId}/effective-settings", GetEffectiveSettingsAsync)
             .Produces<ClientEffectiveSettingsResource>()
+            .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound);
+        clients
+            .MapGet("/{clientId}/claim-shapers", GetClaimShapersAsync)
+            .Produces<ClientClaimShapersResource>()
             .ProducesProblem(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status403Forbidden)
             .ProducesProblem(StatusCodes.Status404NotFound);
@@ -1392,6 +1402,77 @@ internal class ClientApiEndpointHandler(
                 return effectiveSettings is null
                     ? null
                     : ToClientEffectiveSettingsResource(client, effectiveSettings);
+            },
+            resource => resource,
+            cancellationToken
+        );
+    }
+
+    /// <summary>
+    /// Gets the claim shapers that apply to a client: its effective <c>claim_shapers</c> selection applied to the
+    /// registered shapers, in the order they run, at each stage a registered shaper serves.
+    /// </summary>
+    /// <param name="httpContext">The <see cref="HttpContext"/> for the current request.</param>
+    /// <param name="tenantId">The identifier of the OpenID Tenant.</param>
+    /// <param name="clientId">The identifier of the OpenID Client.</param>
+    /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
+    /// <response code="200">The claim shapers that apply to the client.</response>
+    /// <response code="404">The client or its tenant does not exist.</response>
+    [EndpointName("api/clients/claim-shapers/get")]
+    internal virtual async ValueTask<IResult> GetClaimShapersAsync(
+        HttpContext httpContext,
+        [FromRoute] string tenantId,
+        [FromRoute] string clientId,
+        CancellationToken cancellationToken
+    )
+    {
+        var node = ResourceNode.For(tenantId, ResourceNodeTypes.Client, clientId);
+
+        // The selection is resolved only after authorization, as the effective settings are. See ADR-1245.
+        return await ProcessGetAsync(
+            httpContext,
+            node,
+            Operations.Read,
+            async token =>
+            {
+                await using var storeManager = await StoreManagerFactory.CreateAsync(token);
+                var store = storeManager.GetStore<IClientStore>();
+
+                var client = await store.GetOrDefaultAsync(clientId, token);
+                if (client is null)
+                {
+                    return null;
+                }
+
+                var effectiveSettings = await ClientSettingsEvaluator.MergeClientSettingsAsync(
+                    tenantId,
+                    clientId,
+                    client.Settings.Value,
+                    storeManager,
+                    token
+                );
+                if (effectiveSettings is null)
+                {
+                    return null;
+                }
+
+                effectiveSettings.TryGetValue(OpenIdSettingKeys.ClaimShapers, out var selection);
+
+                var stages = new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal);
+                foreach (var stage in ClaimShaperCatalog.Registrations.SelectMany(x => x.Stages))
+                {
+                    if (stages.ContainsKey(stage))
+                    {
+                        continue;
+                    }
+
+                    stages[stage] = ClaimShaperCatalog
+                        .GetApplying(stage, selection)
+                        .Select(x => x.Name)
+                        .ToList();
+                }
+
+                return new ClientClaimShapersResource { Stages = stages };
             },
             resource => resource,
             cancellationToken

@@ -15,6 +15,7 @@ using Microsoft.Extensions.Options;
 using NCode.Buffers;
 using NCode.Identity.Cryptography;
 using NCode.Identity.Events.Audit;
+using NCode.Identity.OpenId.Authentication.ClaimShaping;
 using NCode.Identity.OpenId.Authentication.Clients;
 using NCode.Identity.OpenId.Authentication.OutboundHttp;
 using NCode.Identity.OpenId.Contexts;
@@ -181,6 +182,7 @@ public sealed class ClientApiEndpointHandlerTests : IAsyncLifetime
             new DefaultHostManagedClientChecker(hostManagedClientPolicies),
             keySourceChecker,
             jwksUriChecker,
+            MockRepository.Create<IClaimShaperCatalog>().Object,
             NullLogger<ClientApiEndpointHandler>.Instance,
             MockAmbientTenantAccessor.Object
         );

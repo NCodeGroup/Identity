@@ -472,6 +472,12 @@ internal sealed class LocalAccountStore(
             return;
         }
 
+        var accountKey = entity.Id;
+        var credentials = await Credentials
+            .Where(credential => credential.LocalAccountId == accountKey)
+            .ToListAsync(cancellationToken);
+
+        Credentials.RemoveRange(credentials);
         DbContext.Set<LocalAccountClaimEntity>().RemoveRange(entity.Claims);
         Accounts.Remove(entity);
     }
@@ -655,6 +661,12 @@ internal sealed class LocalAccountStore(
             .Where(entity => entity.ConnectionId == connectionKey)
             .ToListAsync(cancellationToken);
 
+        var accountKeys = entities.Select(entity => entity.Id).ToList();
+        var credentials = await Credentials
+            .Where(credential => accountKeys.Contains(credential.LocalAccountId))
+            .ToListAsync(cancellationToken);
+
+        Credentials.RemoveRange(credentials);
         foreach (var entity in entities)
         {
             DbContext.Set<LocalAccountClaimEntity>().RemoveRange(entity.Claims);
@@ -724,7 +736,9 @@ internal sealed class LocalAccountStore(
     }
 
     /// <inheritdoc />
-    async ValueTask<IReadOnlyList<PersistedLocalAccountCredential>> ILocalAccountCredentialStore.GetByAccountAsync(
+    async ValueTask<
+        IReadOnlyList<PersistedLocalAccountCredential>
+    > ILocalAccountCredentialStore.GetByAccountAsync(
         string localAccountId,
         CancellationToken cancellationToken
     )
@@ -808,11 +822,7 @@ internal sealed class LocalAccountStore(
         if (!secret.IsEmpty)
         {
             var owner = SecretOwner.ForTenant(tenantEntity.TenantId);
-            var protector = await ProtectorProvider.GetProtectorAsync(
-                owner,
-                [],
-                cancellationToken
-            );
+            var protector = await ProtectorProvider.GetProtectorAsync(owner, [], cancellationToken);
             var context = SecretProtectionContext.ForAccountCredential(credentialId);
             protectedSecret = protector.ProtectToString(secret.Span, context);
         }
@@ -897,7 +907,9 @@ internal sealed class LocalAccountStore(
     }
 
     /// <inheritdoc />
-    async ValueTask<IReadOnlyList<PersistedLocalAccountCredential>> ILocalAccountCredentialStore.RemoveAllAsync(
+    async ValueTask<
+        IReadOnlyList<PersistedLocalAccountCredential>
+    > ILocalAccountCredentialStore.RemoveAllAsync(
         string localAccountId,
         CancellationToken cancellationToken
     )

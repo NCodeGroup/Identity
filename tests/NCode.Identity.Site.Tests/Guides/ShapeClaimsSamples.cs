@@ -1,0 +1,173 @@
+// Copyright © NCode Group
+// SPDX-License-Identifier: Apache-2.0
+
+using System.Text.Json;
+using Microsoft.AspNetCore.Builder;
+using NCode.Identity.OpenId.Authentication.ClaimShaping;
+using NCode.Identity.OpenId.Principals;
+using NCode.Identity.Server;
+
+namespace NCode.Identity.Site.Guides;
+
+public class ShapeClaimsSamples
+{
+    // begin-snippet: ShapeClaimsShaper
+    public sealed class TeamShaper : IClaimShaper
+    {
+        public async ValueTask ShapeAsync(
+            ClaimShapingContext context,
+            CancellationToken cancellationToken
+        )
+        {
+            if (context.Event.SubjectId is null)
+                return;
+
+            var metadata = await context.Event.GetMetadataAsync(cancellationToken);
+            if (
+                metadata is { SystemMetadata: { ValueKind: JsonValueKind.Object } system }
+                && system.TryGetProperty("team", out var team)
+                && team.ValueKind == JsonValueKind.String
+            )
+                context.Api.Set("team", team.GetString()!);
+            else
+                context.Api.Remove("team");
+        }
+    }
+
+    // end-snippet
+
+    // begin-snippet: ShapeClaimsFlatten
+    public sealed class ProfileShaper : IClaimShaper
+    {
+        public async ValueTask ShapeAsync(
+            ClaimShapingContext context,
+            CancellationToken cancellationToken
+        )
+        {
+            var metadata = await context.Event.GetMetadataAsync(cancellationToken);
+            if (metadata is null)
+                return;
+
+            // a bag that breaks the rules is refused whole, so nothing is added
+            context.Api.FlattenNamespaced(
+                "https://claims.example.com/",
+                metadata.Value.SystemMetadata
+            );
+        }
+    }
+
+    // end-snippet
+
+    public sealed class BadgeShaper : IClaimShaper
+    {
+        public ValueTask ShapeAsync(
+            ClaimShapingContext context,
+            CancellationToken cancellationToken
+        )
+        {
+            context.Api.Add("badge", "gold");
+            return ValueTask.CompletedTask;
+        }
+    }
+
+    private static ClaimShapingContext CreateContext(
+        Dictionary<string, object> payload,
+        string json
+    )
+    {
+        var bag = JsonElement.Parse(json);
+        var shapingEvent = new ClaimShapingEvent(
+            ClaimShapingStages.AccessToken,
+            "tenant",
+            "client",
+            "authorization_code",
+            ["openid"],
+            [],
+            null,
+            "subject",
+            null,
+            [],
+            null,
+            null,
+            _ =>
+                ValueTask.FromResult<PrincipalMetadata?>(
+                    new PrincipalMetadata(JsonElement.Parse("{}"), bag)
+                )
+        );
+        return new ClaimShapingContext(shapingEvent, new ClaimShapingApi(payload));
+    }
+
+    [Fact]
+    public async Task ShapeClaimsRegisterSample_Runs()
+    {
+        var builder = WebApplication.CreateBuilder();
+        var identityServer = builder.Services.AddIdentityServer();
+
+        // begin-snippet: ShapeClaimsRegister
+        identityServer.OpenIdAuthenticationLibraryBuilder.AddClaimShaper<TeamShaper>(
+            "team",
+            ClaimShapingStages.AccessToken,
+            ClaimShapingStages.IdToken
+        );
+        // end-snippet
+
+        var registration = Assert.Single(
+            builder.Services.Where(x => x.ServiceType == typeof(ClaimShaperRegistration)),
+            x => ((ClaimShaperRegistration)x.ImplementationInstance!).Name == "team"
+        );
+        var team = (ClaimShaperRegistration)registration.ImplementationInstance!;
+        Assert.Equal(
+            [ClaimShapingStages.AccessToken, ClaimShapingStages.IdToken],
+            team.Stages
+        );
+        Assert.Equal(typeof(TeamShaper), team.ShaperType);
+
+        var payload = new Dictionary<string, object>();
+        await new TeamShaper().ShapeAsync(
+            CreateContext(payload, """{"team":"red"}"""),
+            CancellationToken.None
+        );
+        Assert.Equal("red", payload["team"]);
+    }
+
+    [Fact]
+    public async Task ShapeClaimsFlattenSample_Runs()
+    {
+        var payload = new Dictionary<string, object>();
+
+        await new ProfileShaper().ShapeAsync(
+            CreateContext(payload, """{"plan":"pro"}"""),
+            CancellationToken.None
+        );
+
+        Assert.Equal("pro", payload["https://claims.example.com/plan"]);
+    }
+
+    [Fact]
+    public void ShapeClaimsOrderSample_Runs()
+    {
+        var builder = WebApplication.CreateBuilder();
+        var identityServer = builder.Services.AddIdentityServer();
+
+        // begin-snippet: ShapeClaimsOrder
+        identityServer.OpenIdAuthenticationLibraryBuilder.AddClaimShaper<BadgeShaper>(
+            "badge",
+            options =>
+            {
+                options.Stages.Add(ClaimShapingStages.AccessToken);
+                options.After.Add("team");
+            }
+        );
+        // end-snippet
+
+        var registration = Assert.Single(
+            builder.Services,
+            x =>
+                x.ServiceType == typeof(ClaimShaperRegistration)
+                && ((ClaimShaperRegistration)x.ImplementationInstance!).Name == "badge"
+        );
+        var badge = (ClaimShaperRegistration)registration.ImplementationInstance!;
+        Assert.Equal(["team"], badge.After);
+        Assert.Equal([ClaimShapingStages.AccessToken], badge.Stages);
+    }
+}

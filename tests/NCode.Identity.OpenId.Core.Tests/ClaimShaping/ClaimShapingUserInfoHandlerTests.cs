@@ -145,7 +145,7 @@ public class ClaimShapingUserInfoHandlerTests : BaseTests, IAsyncLifetime
         );
 
         var runner = new ClaimShapingRunner(
-            new ClaimShaperCatalog([registration]),
+            new DefaultClaimShaperCatalog([registration]),
             TimeProvider,
             new AuthenticationMetrics(MetricsProvider.GetRequiredService<IMeterFactory>()),
             NullLogger<ClaimShapingRunner>.Instance

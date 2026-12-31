@@ -38,7 +38,7 @@ public class ClaimShapingMetricsTests : BaseTests, IAsyncLifetime
             AuthenticationMetrics.ClaimShapingDurationName
         );
         Runner = new ClaimShapingRunner(
-            new ClaimShaperCatalog([
+            new DefaultClaimShaperCatalog([
                 new ClaimShaperRegistration
                 {
                     Name = "writing",

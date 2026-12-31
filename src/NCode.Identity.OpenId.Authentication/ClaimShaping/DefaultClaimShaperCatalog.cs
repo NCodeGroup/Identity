@@ -8,7 +8,7 @@ namespace NCode.Identity.OpenId.Authentication.ClaimShaping;
 /// registration order, so the same registrations give the same order every time.
 /// </summary>
 // See ADR-1570.
-internal sealed class ClaimShaperCatalog : IClaimShaperCatalog
+internal sealed class DefaultClaimShaperCatalog : IClaimShaperCatalog
 {
     private Dictionary<string, IReadOnlyList<ClaimShaperRegistration>> Orders { get; }
 
@@ -16,12 +16,12 @@ internal sealed class ClaimShaperCatalog : IClaimShaperCatalog
     public IReadOnlyList<ClaimShaperRegistration> Registrations { get; }
 
     /// <summary>
-    /// Initializes a new instance of the <see cref="ClaimShaperCatalog"/> class.
+    /// Initializes a new instance of the <see cref="DefaultClaimShaperCatalog"/> class.
     /// </summary>
     /// <param name="registrations">The registered claim shapers, in registration order.</param>
     /// <exception cref="InvalidOperationException">Two shapers have the same name, a relation names a shaper that isn't
     /// registered, or the relations form a cycle.</exception>
-    public ClaimShaperCatalog(IEnumerable<ClaimShaperRegistration> registrations)
+    public DefaultClaimShaperCatalog(IEnumerable<ClaimShaperRegistration> registrations)
     {
         var registered = registrations.ToList();
 

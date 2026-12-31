@@ -190,7 +190,7 @@ public class ClaimShapingTokenHandlersTests : BaseTests, IAsyncLifetime
         );
 
         var runner = new ClaimShapingRunner(
-            new ClaimShaperCatalog(registrations),
+            new DefaultClaimShaperCatalog(registrations),
             TimeProvider,
             new AuthenticationMetrics(MetricsProvider.GetRequiredService<IMeterFactory>()),
             NullLogger<ClaimShapingRunner>.Instance

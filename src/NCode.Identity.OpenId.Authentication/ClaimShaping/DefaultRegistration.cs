@@ -33,7 +33,7 @@ internal static class DefaultRegistration
         {
             var serviceCollection = builder.ServiceCollection;
 
-            serviceCollection.TryAddSingleton<IClaimShaperCatalog, ClaimShaperCatalog>();
+            serviceCollection.TryAddSingleton<IClaimShaperCatalog, DefaultClaimShaperCatalog>();
             serviceCollection.TryAddEnumerableSingleton<IHostedService, ClaimShaperCatalogWarmup>();
             serviceCollection.TryAddSingleton<AuthenticationMetrics>();
             serviceCollection.TryAddSingleton<ClaimShapingRunner>();

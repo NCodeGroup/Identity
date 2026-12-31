@@ -32,7 +32,7 @@ public class ClaimShaperSelectionCoherenceRuleTests : BaseTests
 
     private static ClaimShaperSelectionCoherenceRule CreateRule(params string[] registered) =>
         new(
-            new ClaimShaperCatalog(
+            new DefaultClaimShaperCatalog(
                 registered.Select(name => new ClaimShaperRegistration
                 {
                     Name = name,

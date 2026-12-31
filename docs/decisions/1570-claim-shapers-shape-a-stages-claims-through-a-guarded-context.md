@@ -82,11 +82,11 @@ request.**
    - A bag that isn't an object, holds more than 32 keys, holds a key outside the rule, or whose JSON text is longer
      than 4,096 UTF-8 bytes is refused whole: the method returns `false` and adds nothing.
    - Whole-bag nesting under `profile_metadata` and `system_metadata` stays the default projection.
-9. **Ordering.** A registration names the shapers it runs `Before` and `After`. `ClaimShaperCatalog` validates the set
-   when the host starts: a duplicate name, a relation to a shaper that isn't registered, and a cycle each fail with
-   `InvalidOperationException` naming the shapers. It derives one order per stage from the relations, breaking ties by
-   registration order, so the same registrations give the same order on every run. A tenant chooses which shapers apply,
-   never their order.
+9. **Ordering.** A registration names the shapers it runs `Before` and `After`. `DefaultClaimShaperCatalog` validates
+   the set when the host starts: a duplicate name, a relation to a shaper that isn't registered, and a cycle each fail
+   with `InvalidOperationException` naming the shapers. It derives one order per stage from the relations, breaking
+   ties by registration order, so the same registrations give the same order on every run. A tenant chooses which
+   shapers apply, never their order.
 10. **Failure and cost.** A shaper that throws, or that hasn't finished within 5 seconds, fails the request closed:
     `ClaimShaperFailed` is logged with the shaper, the stage and the client, never a claim value, and the request is
     answered `server_error` with `500`, so no token is issued and no UserInfo claim is disclosed or audited. The bound

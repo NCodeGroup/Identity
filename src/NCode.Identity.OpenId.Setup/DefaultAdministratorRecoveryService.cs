@@ -340,12 +340,9 @@ internal sealed class DefaultAdministratorRecoveryService(
             );
         }
 
-        var removedSecondFactors = new List<RemovedSecondFactor>();
-        foreach (var credential in removed)
-        {
-            var item = new RemovedSecondFactor(credential.Kind, credential.CredentialId);
-            removedSecondFactors.Add(item);
-        }
+        var removedSecondFactors = removed
+            .Select(credential => new RemovedSecondFactor(credential.Kind, credential.CredentialId))
+            .ToList();
 
         return new RecoveredAdministrator
         {
@@ -452,23 +449,5 @@ internal sealed class DefaultAdministratorRecoveryService(
             Outcome = AuditOutcome.Success,
         };
         await ManagementAuditRecorder.RecordResourceChangeAsync(httpContext, assignmentEvent);
-    }
-
-    // The audit names a removed credential by its kind and identifier only.
-    private sealed record RemovedSecondFactor(string Kind, string CredentialId);
-
-    private sealed record RecoveredAdministrator
-    {
-        public string PrincipalId { get; init; } = string.Empty;
-
-        public string LocalAccountId { get; init; } = string.Empty;
-
-        public bool Created { get; init; }
-
-        public string? AssignmentId { get; init; }
-
-        public IReadOnlyList<RemovedSecondFactor> RemovedSecondFactors { get; init; } = [];
-
-        public ManagementError? Error { get; init; }
     }
 }

@@ -103,21 +103,21 @@ cryptography, attestation isn't asked for, and a signature counter that doesn't 
 13. **What is kept.** The public key and the identifiers are public material and are stored unencrypted
     ([ADR-1235](1235-stored-secrets-and-grant-payloads-are-protected-by-a-key-hierarchy-under-an-external-root-key.md)).
 
-    | Data                                 | Written at   | Use                                                            |
-    | ------------------------------------ | ------------ | -------------------------------------------------------------- |
-    | Credential identifier                | Registration | Finds the credential                                           |
-    | Public key, as the COSE_Key received | Registration | Verifies a signature                                           |
-    | RP ID                                | Registration | Item 3                                                         |
-    | Signature counter                    | Every use    | Item 12                                                        |
-    | Transports                           | Registration | Returned in the sign-in's options                              |
-    | User-verified flag                   | Every use    | Recorded: whether the authenticator has ever verified the user |
-    | Backup eligible                      | Registration | Must stay the same                                             |
-    | Backup state                         | Every use    | Shown to the end user: synced or on one device                 |
-    | AAGUID                               | Registration | Item 4                                                         |
+    | Data                                 | Written at                 | Use                                                            |
+    | ------------------------------------ | -------------------------- | -------------------------------------------------------------- |
+    | Credential identifier                | Registration               | Finds the credential                                           |
+    | Public key, as the COSE_Key received | Registration               | Verifies a signature                                           |
+    | RP ID                                | Registration               | Item 3                                                         |
+    | Signature counter                    | Registration and every use | Item 12                                                        |
+    | Transports                           | Registration               | Returned in the sign-in's options                              |
+    | User-verified flag                   | Registration and every use | Recorded: whether the authenticator has ever verified the user |
+    | Backup eligible                      | Registration               | Must stay the same                                             |
+    | Backup state                         | Registration and every use | Shown to the end user: synced or on one device                 |
+    | AAGUID                               | Registration               | Item 4                                                         |
 
     The name, the instants and the identifier the server mints are the credential's own (ADR-1562 decision 5).
-14. **A passkey needs script.** The no-JavaScript forms of the security page and the challenge page say so and offer the
-    other kinds. After a removal the bundle tells the browser which credentials remain
+14. **A passkey needs script.** The no-JavaScript forms of the security page, the challenge page and the enrollment page
+    of a sign-in say so and offer the other kinds. After a removal the bundle tells the browser which credentials remain
     (`PublicKeyCredential.signalAllAcceptedCredentials`), where the browser has that method, so a password manager stops
     offering the one removed.
 15. **No header is needed.** WebAuthn's two policy-controlled features, `publickey-credentials-create` and

@@ -11,10 +11,10 @@ A local account signs in with a password, and a connection can require a code ma
 Two stronger factors, an authenticator app's TOTP code and a passkey, need enrollment, and a lost device needs a way
 back. Forces:
 
-- **Email is not an authenticator, and the other three are.** NIST SP 800-63B-4 §3.1.3.1 says email shall not be used
-  for out-of-band authentication. Its §2.2.1 accepts, beside a password at AAL2, a look-up secret such as a saved
-  recovery code, a one-time password and single-factor cryptographic authentication, and §2.2.2 has a verifier offer at
-  least one phishing-resistant option, which only the last of them is.
+- **NIST does not accept email at AAL2, and accepts the other three.** NIST SP 800-63B-4 §3.1.3.1 says email shall not
+  be used for out-of-band authentication. Its §2.2.1 accepts, beside a password at AAL2, a look-up secret such as a
+  saved recovery code, a one-time password and single-factor cryptographic authentication, and §2.2.2 has a verifier
+  offer at least one phishing-resistant option, which only the last of them is.
 - **The factors work differently.** A mailed code is sent first, a TOTP code needs nothing first, a passkey answers a
   challenge through the browser's script, and a recovery code is gone once it is used. The sign-in endpoint can't hold a
   branch for each, and a vocabulary is open ([ADR-1150](1150-vocabularies-are-open-unless-provably-closed.md)).
@@ -136,14 +136,18 @@ authentication context, the audit trail and the end of sessions follow what the 
      moment, except a passkey registered for another address of the tenant (ADR-1564).
    - An enrolled authenticator is asked for even where nothing requires one, because the end user who enrolled it relies
      on it. The account that holds one isn't offered a mailed code, which would undo the stronger factor.
+   - The surface decides by the two members of item 2, never by a kind's name. What the table says of a recovery code
+     holds for every kind whose `IsStandalone` is `false` and `RaisesAuthenticationContext` is `true`. What it says of
+     the mailed code holds for every kind whose two members are both `false`, and having an email address stands for
+     being able to complete one of them.
    - The challenge page lists every kind the account can complete, in `Order`, and the end user chooses.
    - No browser is remembered in place of a factor.
 8. **A sign-in can enroll.** An account that must enroll is sent to an enrollment page for that sign-in, which offers
-   each standalone kind that is on. The pending sign-in cookie authorizes an enrollment for its own principal and
-   nothing else, within its 15 minutes from the password check (ADR-1533). A confirmed enrollment completes the second
-   factor. It is confirmed only while the account holds no authenticator, so a pending sign-in that began before another
-   enrollment adds no factor. The sign-in is refused with `access_denied` when no standalone kind can be enrolled,
-   because every one is off or the connection's store holds no credentials.
+   each standalone kind that the account can enroll. The pending sign-in cookie authorizes an enrollment for its own
+   principal and nothing else, within its 15 minutes from the password check (ADR-1533). A confirmed enrollment
+   completes the second factor. It is confirmed only while the account holds no authenticator, so a pending sign-in that
+   began before another enrollment adds no factor. The sign-in is refused with `access_denied` when no standalone kind
+   can be enrolled, such as when every one is off or the connection's store holds no credentials.
 9. **Failed attempts are counted per account.** The surface counts each attempt before it is judged, in a coordination
    counter of its own per `(tenant, connection, account)` that every kind whose `RaisesAuthenticationContext` is `true`
    shares, and `password_failed_attempts_limit` and `password_failed_attempts_window` bound it as they bound failed

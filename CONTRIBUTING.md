@@ -27,8 +27,8 @@ Elsewhere, install all of this list.
 - PowerShell 7.6+ (`pwsh`) to run the Definition-of-Done script and `./build/Install-Dotnet.ps1`.
 - Local tools: run `dotnet tool restore` once after cloning to install the repo-pinned **CSharpier** formatter.
 - Git hooks: run `git config core.hooksPath .githooks` once after cloning to enable the repo-versioned
-  `.githooks/pre-push` hook, which refuses a push to the default branch when the Landing section of `AGENTS.md` says
-  `protect: hook`.
+  `.githooks/commit-msg` hook, which checks each commit's first line, and `.githooks/pre-push` hook, which refuses a push
+  to the default branch when the Landing section of `AGENTS.md` says `protect: hook`.
 - Windows: run `git config --global core.longpaths true` once. A plan's worktree under `.claude/worktrees/` adds enough
   depth that some paths pass Windows' 260-character limit, and without it `git worktree remove` fails with "Filename too
   long" and leaves the folder behind.
@@ -254,6 +254,15 @@ answered with why not and replied to
 ([project-template ADR-0014](docs/decisions/project-template/0014-every-pull-request-discussion-is-remediated-and-replied-to-before-it-merges.md));
 the merge queue then runs the full gate and squash-merges it
 ([ADR-1261](docs/decisions/1261-the-main-branch-takes-only-reviewed-pull-requests-squash-merged-by-the-merge-queue-past-required-checks.md)).
+
+## Commit messages
+
+Write the first line of each commit, and the title of each pull request, as `type(scope): description`, as
+[Conventional Commits](https://www.conventionalcommits.org/) says: the type is one of `build`, `chore`, `ci`, `docs`,
+`feat`, `fix`, `perf`, `refactor`, `revert`, `style` and `test`, and the line has at most 100 characters.
+`.githooks/commit-msg`, which `git config core.hooksPath .githooks` turns on, refuses another first line, and
+`git commit --no-verify` skips it
+([the decision](docs/decisions/project-template/0978-commit-subjects-and-pull-request-titles-follow-conventional-commits.md)).
 
 ## Commit attribution
 

@@ -12,6 +12,8 @@ public sealed class DefaultInteractiveSecondFactorCatalogTests : IDisposable
 
     public void Dispose() => MockRepository.Verify();
 
+    #region Scaffolding
+
     private IInteractiveSecondFactor CreateFactor(
         string kind,
         int order,
@@ -28,18 +30,20 @@ public sealed class DefaultInteractiveSecondFactorCatalogTests : IDisposable
         return mock.Object;
     }
 
+    #endregion
+
+    #region Constructor Tests
+
     [Fact]
-    public void Factors_SeveralKinds_AreInOrder()
+    public void Constructor_KindWithoutAName_Throws()
     {
-        var b = CreateFactor("b", 1);
-        var c = CreateFactor("c", 0);
-        var a = CreateFactor("a", 1);
+        var factor = CreateFactor(" ", 0);
 
-        var catalog = new DefaultInteractiveSecondFactorCatalog([b, c, a]);
+        var exception = Assert.Throws<InvalidOperationException>(() =>
+            new DefaultInteractiveSecondFactorCatalog([factor])
+        );
 
-        Assert.Equal([c, a, b], catalog.Factors);
-        Assert.True(catalog.TryGet("b", out var found));
-        Assert.Same(b, found);
+        Assert.Contains("has no name", exception.Message);
     }
 
     [Fact]
@@ -70,13 +74,22 @@ public sealed class DefaultInteractiveSecondFactorCatalogTests : IDisposable
         );
     }
 
-    [Fact]
-    public void TryGet_UnknownKind_ReturnsFalse()
-    {
-        var catalog = new DefaultInteractiveSecondFactorCatalog([CreateFactor("totp", 0)]);
+    #endregion
 
-        Assert.False(catalog.TryGet("TOTP", out var factor));
-        Assert.Null(factor);
+    #region Factors Property Tests
+
+    [Fact]
+    public void Factors_SeveralKinds_AreInOrder()
+    {
+        var b = CreateFactor("b", 1);
+        var c = CreateFactor("c", 0);
+        var a = CreateFactor("a", 1);
+
+        var catalog = new DefaultInteractiveSecondFactorCatalog([b, c, a]);
+
+        Assert.Equal([c, a, b], catalog.Factors);
+        Assert.True(catalog.TryGet("b", out var found));
+        Assert.Same(b, found);
     }
 
     [Fact]
@@ -86,4 +99,19 @@ public sealed class DefaultInteractiveSecondFactorCatalogTests : IDisposable
 
         Assert.Empty(catalog.Factors);
     }
+
+    #endregion
+
+    #region TryGet Tests
+
+    [Fact]
+    public void TryGet_UnknownKind_ReturnsFalse()
+    {
+        var catalog = new DefaultInteractiveSecondFactorCatalog([CreateFactor("totp", 0)]);
+
+        Assert.False(catalog.TryGet("TOTP", out var factor));
+        Assert.Null(factor);
+    }
+
+    #endregion
 }

@@ -594,7 +594,7 @@ public class DefaultAuthenticatePasswordGrantHandlerTests : BaseTests
             .Verifiable();
         SetupAudit(
             DefaultAuthenticatePasswordGrantHandler.SecondFactorRequiredErrorCode,
-            DefaultAuthenticatePasswordGrantHandler.SecondFactorRequiredReason
+            DefaultAuthenticatePasswordGrantHandler.AuthenticatorHeldReason
         );
 
         var disposition = await handler.HandleAsync(command, CancellationToken.None);
@@ -646,7 +646,7 @@ public class DefaultAuthenticatePasswordGrantHandlerTests : BaseTests
             .Verifiable();
         SetupAudit(
             DefaultAuthenticatePasswordGrantHandler.SecondFactorRequiredErrorCode,
-            DefaultAuthenticatePasswordGrantHandler.SecondFactorRequiredReason
+            DefaultAuthenticatePasswordGrantHandler.AuthenticatorHeldReason
         );
 
         var disposition = await Handler.HandleAsync(command, CancellationToken.None);

@@ -53,6 +53,9 @@ internal class DefaultAuthenticatePasswordGrantHandler(
     internal const string SecondFactorRequiredReason =
         "The connection requires a second factor, which the password grant cannot carry.";
 
+    internal const string AuthenticatorHeldReason =
+        "The account holds an authenticator, which the password grant cannot carry.";
+
     internal const string ConnectionNotUsableDescription =
         "The requested connection is not available for the password grant.";
 
@@ -205,7 +208,7 @@ internal class DefaultAuthenticatePasswordGrantHandler(
             await AuditEventRecorder.RecordSubjectAuthenticationFailedAsync(
                 openIdContext,
                 SecondFactorRequiredErrorCode,
-                SecondFactorRequiredReason,
+                AuthenticatorHeldReason,
                 username,
                 cancellationToken
             );

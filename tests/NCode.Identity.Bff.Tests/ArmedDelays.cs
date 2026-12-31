@@ -15,8 +15,10 @@ namespace NCode.Identity.Bff.Tests;
 /// </summary>
 internal sealed class ArmedDelays
 {
-    // the wall-clock time the code under test may take to arm a delay or to complete
-    private static TimeSpan Deadline { get; } = TimeSpan.FromSeconds(30);
+    /// <summary>
+    /// Gets the wall-clock time the code under test may take to arm a delay or to complete.
+    /// </summary>
+    public TimeSpan Deadline { get; init; } = TimeSpan.FromSeconds(30);
 
     private FakeTimeProvider Clock { get; }
 

@@ -35,7 +35,8 @@ public static class DefaultRegistration
     /// <summary>
     /// The configuration section that holds the parts the <c>resp</c> and <c>postgresql</c> providers connect with when
     /// no connection string is configured: <c>Host</c>, <c>Port</c>, <c>Name</c>, <c>Username</c> and <c>Password</c>,
-    /// and <c>CaCertificatesPath</c>, the path of the PEM file of the authorities that sign the server's certificate.
+    /// <c>CaCertificatesPath</c>, the path of the PEM file of the authorities that sign the server's certificate, and,
+    /// for the <c>resp</c> provider alone, <c>Sentinel</c>, the Sentinels that name the server.
     /// </summary>
     internal const string ConnectionSectionName = "CoordinationConnection";
 

@@ -62,9 +62,14 @@ existing challenge and authenticate seam; it is never wired by default and it ad
 - The consent page is a front end over persisted consent
   ([ADR-1081](1081-consent-is-a-durable-record-of-decided-and-granted-scopes-enforced-at-the-authorization-endpoint.md)):
   allow and deny post to it, and deny answers `access_denied`.
-- The ids `username`, `password`, `login`, `consent-allow` and `consent-deny` are the stable locators. They are set
-  explicitly in both the server pages and the bundle, because MUI's generated ids are not stable selectors, and they
-  match the conformance `browser` config (`docs/conformance-testing.md`, Appendices B and D).
+- The login page has a cancel control. It posts the login form with `action=cancel`, which the login endpoint reads
+  before any credential, and answers the parked authorization request with `access_denied` at the client's redirect URI
+  (OpenID Connect Core §3.1.2.6), as a consent denial does; with no parked request it returns to the home page. An end
+  user so declines an authorization at the first interactive step, whatever the client's `require_consent` and whatever
+  the subject has consented to before.
+- The ids `username`, `password`, `login`, `login-cancel`, `consent-allow` and `consent-deny` are the stable locators.
+  They are set explicitly in both the server pages and the bundle, because MUI's generated ids are not stable selectors,
+  and they match the conformance `browser` config (`docs/conformance-testing.md`, Appendices B and D).
 
 ### The packages
 
@@ -140,6 +145,8 @@ full browser round trip needs the bundle built.
 - **The local verifier inside the surface package.** Rejected: it couples the backend-agnostic surface to the account
   store and persistence and breaks the dependency inversion of the password grant.
 - **A `Server.*` package name.** Rejected: the surface is an OpenID authentication capability.
+- **Decline only on the consent page.** Rejected: a client that requires no consent, or a subject that has decided on
+  the requested scopes, never reaches that page (ADR-1081), so the end user could not decline the authorization.
 - **A leaf package pair with the verifier inverted behind an interface of `.Abstractions` (chosen).** The surface is
   reusable and backend-agnostic, and the local-account backend is one opt-in implementation among others.
 

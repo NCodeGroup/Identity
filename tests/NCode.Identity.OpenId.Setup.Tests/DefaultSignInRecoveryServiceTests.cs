@@ -105,6 +105,26 @@ public sealed class DefaultSignInRecoveryServiceTests
                         Default = 128,
                         AppliesTo = [OpenIdSettingScopes.Tenant],
                     },
+                    new SettingDescriptor<bool>
+                    {
+                        Name = OpenIdSettingNames.MfaRequired,
+                        IsSignInCritical = true,
+                        AppliesTo = [OpenIdSettingScopes.Tenant, OpenIdSettingScopes.Connection],
+                        Default = false,
+                    },
+                    new SettingDescriptor<bool>
+                    {
+                        Name = OpenIdSettingNames.EmailMfaRequired,
+                        IsSignInCritical = true,
+                        AppliesTo = [OpenIdSettingScopes.Tenant, OpenIdSettingScopes.Connection],
+                        Default = false,
+                    },
+                    new SettingDescriptor<bool>
+                    {
+                        Name = OpenIdSettingNames.EmailVerificationEnabled,
+                        AppliesTo = [OpenIdSettingScopes.Tenant, OpenIdSettingScopes.Connection],
+                        Default = false,
+                    },
                 ])
             );
 
@@ -318,6 +338,32 @@ public sealed class DefaultSignInRecoveryServiceTests
                 ),
             Times.Once
         );
+    }
+
+    [Fact]
+    public async Task RepairAsync_TenantRequiringASecondFactor_ClearsTheRequirementsAndKeepsOtherSettings()
+    {
+        SetupHealthyResources();
+        var tenantSettings = new PersistedTenantBuilder
+        {
+            TenantId = TenantId,
+            Settings = Json(
+                """{"mfa_required":true,"email_mfa_required":true,"email_verification_enabled":true}"""
+            ),
+        }.BuildSettings();
+        MockTenantStore
+            .Setup(x => x.GetSettingsOrDefaultAsync(TenantId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(tenantSettings);
+        var service = CreateService(isControlPlaneCell: false);
+
+        var result = await service.RepairAsync(CancellationToken.None);
+
+        var names = result.Changes.Select(change => change.Name).ToList();
+        Assert.Contains(OpenIdSettingNames.MfaRequired, names);
+        Assert.Contains(OpenIdSettingNames.EmailMfaRequired, names);
+        Assert.False(tenantSettings.Value.TryGetProperty("mfa_required", out _));
+        Assert.False(tenantSettings.Value.TryGetProperty("email_mfa_required", out _));
+        Assert.True(tenantSettings.Value.TryGetProperty("email_verification_enabled", out _));
     }
 
     [Fact]

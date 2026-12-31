@@ -37,9 +37,9 @@ and if a client can present only a token that was meant for this server or for t
 ## Decision
 
 **A presented token's `iss` selects one connection of the tenant, and that connection's keys, options and claim mapping
-judge it. A connection accepts presented tokens only for the uses it lists, from the clients its audiences name. An
-`actor_token` is always the tenant's own. The JWT bearer grant accepts a single-use, short-lived assertion addressed to
-this tenant, from an authenticated client.**
+judge it. A connection accepts presented tokens only for the uses it lists, and a subject token only from a client that
+the token's audience entitles. An `actor_token` is always the tenant's own. The JWT bearer grant accepts a single-use,
+short-lived assertion addressed to this tenant, from an authenticated client.**
 
 ### 1. A connection opts in
 
@@ -73,8 +73,8 @@ by nothing else, also when a connection names that issuer. Any other token goes 
 
 1. The candidates are the tenant's enabled connections whose options name exactly that issuer, whose `uses` list the
    use, and which the client's `allowed_connections` allows.
-2. A request that names a connection with the `connection` parameter keeps that one alone. Among several, the ones
-   remain that let this client present the token, as section 4 says.
+2. A request that names a connection with the `connection` parameter keeps that one alone. Among several connections for
+   a subject token, the ones remain that let this client present the token, as section 4 says.
 3. Exactly one must remain. None, or more than one, refuses the token.
 4. The connection's keys, fetched as
    [ADR-1563](1563-a-connection-owns-its-upstream-credentials-as-secrets-and-fetches-provider-documents-on-use.md) says,
@@ -212,8 +212,8 @@ Chosen: the issuer selects, the connection opts in by use, and an audience names
 - A token of a provider the tenant uses for sign-in alone is refused until an operator lists a use.
 - An operator names client identifiers in a connection. They are soft references, as the names in `allowed_connections`
   are: an entry for a client that does not exist entitles nobody.
-- Two connections to one issuer work side by side when their audiences differ, and otherwise need the `connection`
-  parameter.
+- Of several connections that accept one use for one issuer, a subject token selects the one that alone lets the client
+  present it. Otherwise, as for every assertion, the request names the `connection`.
 - An access token that a provider revoked is accepted until it expires, because its signature is the only evidence.
 - A user who has never signed in interactively is provisioned by the first exchange.
 - A smell that this is wrong: an audience whose client list repeats every client of the tenant, or a grant handler that
@@ -242,7 +242,7 @@ Chosen: the issuer selects, the connection opts in by use, and an audience names
 - [ADR-1564](1564-a-connection-maps-only-listed-claims-and-vouches-for-emails-only-in-its-trusted-domains.md): A
   connection maps only listed claims and vouches for emails only in its trusted domains
 - [RFC 7521](https://www.rfc-editor.org/rfc/rfc7521) §4.1, [RFC 7523](https://www.rfc-editor.org/rfc/rfc7523) §2.1 and
-  §3, [RFC 8693](https://www.rfc-editor.org/rfc/rfc8693) §2.1, §4.1 and §4.4, and
+  §3, [RFC 8693](https://www.rfc-editor.org/rfc/rfc8693) §2.1, §2.2.2, §4.1 and §4.4, and
   [RFC 9068](https://www.rfc-editor.org/rfc/rfc9068) §2.1.
 - [Identity Assertion JWT Authorization Grant](https://datatracker.ietf.org/doc/draft-ietf-oauth-identity-assertion-authz-grant/),
   draft 06.

@@ -8,6 +8,7 @@ using NCode.Identity.OpenId.Authentication.Endpoints.Authorization.Commands;
 using NCode.Identity.OpenId.Authentication.Endpoints.Authorization.Messages;
 using NCode.Identity.OpenId.Authentication.Endpoints.Authorization.Results;
 using NCode.Identity.OpenId.Authentication.Endpoints.Continue;
+using NCode.Identity.OpenId.Authentication.Endpoints.PushedAuthorization;
 using NCode.Identity.OpenId.Contexts;
 using NCode.Identity.OpenId.Environments;
 using NCode.Identity.OpenId.Errors;
@@ -46,7 +47,12 @@ public class DefaultAuthorizationRequestProcessorTests : BaseTests
 
     private DefaultAuthorizationRequestProcessor CreateProcessor(
         params IOpenIdExceptionTranslator[] translators
-    ) => new(CreateStrictMock<IContinueService>().Object, translators);
+    ) =>
+        new(
+            CreateStrictMock<IContinueService>().Object,
+            CreateStrictMock<IPushedAuthorizationRequestService>().Object,
+            translators
+        );
 
     private void SetupMediatorThrows(Exception exception)
     {

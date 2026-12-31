@@ -118,10 +118,12 @@ internal class DefaultAuthorizationEndpointHandler(
 
         // RFC 9126: if the request references a pushed authorization request, replay its stored parameters; otherwise
         // enforce the require_pushed_authorization_requests policy. This runs before any parameter is trusted.
+        var pushedRequestUri = GetPushedRequestUri(requestValues);
         requestValues = await ResolvePushedAuthorizationRequestAsync(
             openIdContext,
             openIdClient,
             requestValues,
+            pushedRequestUri,
             cancellationToken
         );
 
@@ -144,6 +146,10 @@ internal class DefaultAuthorizationEndpointHandler(
             LoadAuthorizationRequestCommand,
             IAuthorizationRequest
         >(loadAuthorizationRequestCommand, cancellationToken);
+        // The pushed request is used once, when an authorization is issued from it, so the request carries its
+        // request_uri through any parked continuation (ADR-1089).
+        if (pushedRequestUri is not null)
+            authorizationRequest.PushedRequestUri = pushedRequestUri;
         // RFC 9101 §6.3: a verified request object's response mode and state apply, delivered to the target already
         // checked.
         var delivery =
@@ -185,30 +191,33 @@ internal class DefaultAuthorizationEndpointHandler(
         return TypedResults.StatusCode(StatusCodes.Status501NotImplemented);
     }
 
+    // The request_uri of a pushed authorization request, which the endpoint expands from storage (RFC 9126), or null
+    // for a request that names none or names a JAR request_uri, which the request loader fetches instead.
+    private static string? GetPushedRequestUri(IRequestValues requestValues) =>
+        requestValues.TryGetValue(OpenIdProtocol.Parameters.RequestUri, out var requestUriValues)
+        && requestUriValues.Count == 1
+        && requestUriValues[0] is { } requestUri
+        && requestUri.StartsWith(
+            OpenIdProtocol.PushedAuthorizationRequestUriPrefix,
+            StringComparison.Ordinal
+        )
+            ? requestUri
+            : null;
+
     private async ValueTask<IRequestValues> ResolvePushedAuthorizationRequestAsync(
         OpenIdContext openIdContext,
         OpenIdClient openIdClient,
         IRequestValues requestValues,
+        string? pushedRequestUri,
         CancellationToken cancellationToken
     )
     {
-        if (
-            requestValues.TryGetValue(
-                OpenIdProtocol.Parameters.RequestUri,
-                out var requestUriValues
-            )
-            && requestUriValues.Count == 1
-            && requestUriValues[0] is { } requestUri
-            && requestUri.StartsWith(
-                OpenIdProtocol.PushedAuthorizationRequestUriPrefix,
-                StringComparison.Ordinal
-            )
-        )
+        if (pushedRequestUri is not null)
         {
-            return await PushedAuthorizationRequestService.ConsumeAsync(
+            return await PushedAuthorizationRequestService.ReadAsync(
                 openIdContext,
                 openIdClient,
-                requestUri,
+                pushedRequestUri,
                 cancellationToken
             );
         }

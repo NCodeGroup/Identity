@@ -154,10 +154,10 @@ public class DefaultPushedAuthorizationRequestServiceTests : BaseTests
 
     #endregion
 
-    #region ConsumeAsync
+    #region ReadAsync
 
     [Fact]
-    public async Task ConsumeAsync_WhenValid_ReturnsReplayedParameters()
+    public async Task ReadAsync_WhenValid_ReturnsReplayedParameters()
     {
         var mockContext = CreateStrictMock<OpenIdContext>();
         var mockClient = CreateStrictMock<OpenIdClient>();
@@ -187,7 +187,7 @@ public class DefaultPushedAuthorizationRequestServiceTests : BaseTests
 
         MockPersistedGrantService
             .Setup(x =>
-                x.ConsumeOnceOrDefault<PushedAuthorizationGrant>(
+                x.GetOrDefaultAsync<PushedAuthorizationGrant>(
                     It.IsAny<OpenIdContext>(),
                     It.IsAny<PersistedGrantId>(),
                     It.IsAny<CancellationToken>()
@@ -216,7 +216,7 @@ public class DefaultPushedAuthorizationRequestServiceTests : BaseTests
 
         var requestUri = OpenIdProtocol.PushedAuthorizationRequestUriPrefix + Reference;
 
-        var result = await Service.ConsumeAsync(
+        var result = await Service.ReadAsync(
             mockContext.Object,
             mockClient.Object,
             requestUri,
@@ -231,14 +231,14 @@ public class DefaultPushedAuthorizationRequestServiceTests : BaseTests
     }
 
     [Fact]
-    public async Task ConsumeAsync_WhenRequestUriNotPushed_ThrowsInvalidRequestUri()
+    public async Task ReadAsync_WhenRequestUriNotPushed_ThrowsInvalidRequestUri()
     {
         var (mockContext, capturedCode) = CreateErrorScaffold();
         var mockClient = CreateStrictMock<OpenIdClient>();
 
         await Assert.ThrowsAsync<OpenIdException>(() =>
             Service
-                .ConsumeAsync(
+                .ReadAsync(
                     mockContext.Object,
                     mockClient.Object,
                     "https://client.example/request.jwt",
@@ -251,7 +251,7 @@ public class DefaultPushedAuthorizationRequestServiceTests : BaseTests
     }
 
     [Fact]
-    public async Task ConsumeAsync_WhenGrantNotFound_ThrowsInvalidRequestUri()
+    public async Task ReadAsync_WhenGrantNotFound_ThrowsInvalidRequestUri()
     {
         var (mockContext, capturedCode) = CreateErrorScaffold();
         var mockClient = CreateStrictMock<OpenIdClient>();
@@ -280,7 +280,7 @@ public class DefaultPushedAuthorizationRequestServiceTests : BaseTests
 
         MockPersistedGrantService
             .Setup(x =>
-                x.ConsumeOnceOrDefault<PushedAuthorizationGrant>(
+                x.GetOrDefaultAsync<PushedAuthorizationGrant>(
                     It.IsAny<OpenIdContext>(),
                     It.IsAny<PersistedGrantId>(),
                     It.IsAny<CancellationToken>()
@@ -291,7 +291,7 @@ public class DefaultPushedAuthorizationRequestServiceTests : BaseTests
 
         await Assert.ThrowsAsync<OpenIdException>(() =>
             Service
-                .ConsumeAsync(
+                .ReadAsync(
                     mockContext.Object,
                     mockClient.Object,
                     OpenIdProtocol.PushedAuthorizationRequestUriPrefix + Reference,
@@ -304,7 +304,7 @@ public class DefaultPushedAuthorizationRequestServiceTests : BaseTests
     }
 
     [Fact]
-    public async Task ConsumeAsync_WhenClientMismatch_ThrowsInvalidRequestUri()
+    public async Task ReadAsync_WhenClientMismatch_ThrowsInvalidRequestUri()
     {
         var (mockContext, capturedCode) = CreateErrorScaffold();
         var mockClient = CreateStrictMock<OpenIdClient>();
@@ -334,7 +334,7 @@ public class DefaultPushedAuthorizationRequestServiceTests : BaseTests
 
         MockPersistedGrantService
             .Setup(x =>
-                x.ConsumeOnceOrDefault<PushedAuthorizationGrant>(
+                x.GetOrDefaultAsync<PushedAuthorizationGrant>(
                     It.IsAny<OpenIdContext>(),
                     It.IsAny<PersistedGrantId>(),
                     It.IsAny<CancellationToken>()
@@ -362,7 +362,7 @@ public class DefaultPushedAuthorizationRequestServiceTests : BaseTests
 
         await Assert.ThrowsAsync<OpenIdException>(() =>
             Service
-                .ConsumeAsync(
+                .ReadAsync(
                     mockContext.Object,
                     mockClient.Object,
                     OpenIdProtocol.PushedAuthorizationRequestUriPrefix + Reference,
@@ -372,6 +372,124 @@ public class DefaultPushedAuthorizationRequestServiceTests : BaseTests
         );
 
         Assert.Equal(OpenIdProtocol.ErrorCodes.InvalidRequestUri, capturedCode.Value);
+    }
+
+    [Fact]
+    public async Task ReadAsync_WhenGrantIsRevoked_ThrowsInvalidRequestUri()
+    {
+        var (mockContext, capturedCode) = CreateErrorScaffold();
+        var mockClient = CreateStrictMock<OpenIdClient>();
+        var mockTenant = CreateStrictMock<OpenIdTenant>();
+
+        mockContext.SetupGet(x => x.Tenant).Returns(mockTenant.Object).Verifiable();
+        mockTenant.SetupGet(x => x.TenantId).Returns(TenantId).Verifiable();
+
+        MockPersistedGrantService
+            .Setup(x =>
+                x.CreateGrantId(
+                    TenantId,
+                    OpenIdConstants.PersistedGrantTypes.PushedAuthorizationRequest,
+                    Reference
+                )
+            )
+            .Returns(
+                new PersistedGrantId
+                {
+                    TenantId = TenantId,
+                    GrantType = OpenIdConstants.PersistedGrantTypes.PushedAuthorizationRequest,
+                    HashedKey = Reference,
+                }
+            )
+            .Verifiable();
+
+        // An authorization was issued from the pushed request, which revoked it.
+        MockPersistedGrantService
+            .Setup(x =>
+                x.GetOrDefaultAsync<PushedAuthorizationGrant>(
+                    It.IsAny<OpenIdContext>(),
+                    It.IsAny<PersistedGrantId>(),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .ReturnsAsync(
+                new PersistedGrant<PushedAuthorizationGrant>
+                {
+                    Status = PersistedGrantStatus.Revoked,
+                    TenantId = TenantId,
+                    ClientId = ClientId,
+                    SubjectId = null,
+                    SessionId = null,
+                    Payload = new PushedAuthorizationGrant
+                    {
+                        ClientId = ClientId,
+                        Parameters = new Dictionary<string, IReadOnlyList<string>>
+                        {
+                            ["scope"] = ["openid"],
+                        },
+                    },
+                }
+            )
+            .Verifiable();
+
+        await Assert.ThrowsAsync<OpenIdException>(() =>
+            Service
+                .ReadAsync(
+                    mockContext.Object,
+                    mockClient.Object,
+                    OpenIdProtocol.PushedAuthorizationRequestUriPrefix + Reference,
+                    CancellationToken.None
+                )
+                .AsTask()
+        );
+
+        Assert.Equal(OpenIdProtocol.ErrorCodes.InvalidRequestUri, capturedCode.Value);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task CompleteAsync_Always_RevokesTheGrantAndReportsWhetherThisCallDid(bool revoked)
+    {
+        var mockContext = CreateStrictMock<OpenIdContext>();
+        var mockTenant = CreateStrictMock<OpenIdTenant>();
+        var grantId = new PersistedGrantId
+        {
+            TenantId = TenantId,
+            GrantType = OpenIdConstants.PersistedGrantTypes.PushedAuthorizationRequest,
+            HashedKey = Reference,
+        };
+
+        mockContext.SetupGet(x => x.Tenant).Returns(mockTenant.Object).Verifiable();
+        mockTenant.SetupGet(x => x.TenantId).Returns(TenantId).Verifiable();
+        MockPersistedGrantService
+            .Setup(x =>
+                x.CreateGrantId(
+                    TenantId,
+                    OpenIdConstants.PersistedGrantTypes.PushedAuthorizationRequest,
+                    Reference
+                )
+            )
+            .Returns(grantId)
+            .Verifiable();
+        MockPersistedGrantService
+            .Setup(x =>
+                x.SetRevokedOnceAsync(
+                    mockContext.Object,
+                    grantId,
+                    UtcNow,
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .ReturnsAsync(revoked)
+            .Verifiable();
+
+        var result = await Service.CompleteAsync(
+            mockContext.Object,
+            OpenIdProtocol.PushedAuthorizationRequestUriPrefix + Reference,
+            CancellationToken.None
+        );
+
+        Assert.Equal(revoked, result);
     }
 
     private (Mock<OpenIdContext> context, StrongBox<string?> capturedCode) CreateErrorScaffold()

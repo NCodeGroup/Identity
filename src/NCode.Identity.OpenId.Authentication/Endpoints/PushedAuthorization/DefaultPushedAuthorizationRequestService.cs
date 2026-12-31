@@ -103,40 +103,25 @@ internal sealed class DefaultPushedAuthorizationRequestService(
     }
 
     /// <inheritdoc />
-    public async ValueTask<IRequestValues> ConsumeAsync(
+    public async ValueTask<IRequestValues> ReadAsync(
         OpenIdContext openIdContext,
         OpenIdClient openIdClient,
         string requestUri,
         CancellationToken cancellationToken
     )
     {
-        const string prefix = OpenIdProtocol.PushedAuthorizationRequestUriPrefix;
-        if (!requestUri.StartsWith(prefix, StringComparison.Ordinal))
-            throw InvalidRequestUri(
-                openIdContext,
-                "The specified 'request_uri' is not a pushed authorization request."
-            );
+        var grantId = GetGrantId(openIdContext, requestUri);
 
-        var reference = requestUri[prefix.Length..];
-        if (string.IsNullOrEmpty(reference))
-            throw InvalidRequestUri(openIdContext, "The specified 'request_uri' is malformed.");
-
-        var tenantId = openIdContext.Tenant.TenantId;
-
-        var grantId = PersistedGrantService.CreateGrantId(
-            tenantId,
-            OpenIdConstants.PersistedGrantTypes.PushedAuthorizationRequest,
-            reference
-        );
-
+        // The grant is read, not used: the user agent may load the request_uri again until an authorization is issued
+        // from it, which revokes it (RFC 9126 §4; FAPI 2.0 Security Profile §5.3.2.2, note 3). See ADR-1089.
         var persistedGrantOrNull =
-            await PersistedGrantService.ConsumeOnceOrDefault<PushedAuthorizationGrant>(
+            await PersistedGrantService.GetOrDefaultAsync<PushedAuthorizationGrant>(
                 openIdContext,
                 grantId,
                 cancellationToken
             );
 
-        if (persistedGrantOrNull is not { } persistedGrant)
+        if (persistedGrantOrNull is not { Status: PersistedGrantStatus.Active } persistedGrant)
             throw InvalidRequestUri(
                 openIdContext,
                 "The specified 'request_uri' is unknown, expired, or has already been used."
@@ -161,6 +146,46 @@ internal sealed class DefaultPushedAuthorizationRequestService(
         return new RequestValuesUsingCollection(
             RequestValuesSourceTypes.PushedAuthorizationRequest,
             values
+        );
+    }
+
+    /// <inheritdoc />
+    public async ValueTask<bool> CompleteAsync(
+        OpenIdContext openIdContext,
+        string requestUri,
+        CancellationToken cancellationToken
+    )
+    {
+        var grantId = GetGrantId(openIdContext, requestUri);
+
+        // Revocation applies whether or not the lifetime has passed, so an end user who signs in after the request_uri
+        // expires still completes the authorization the endpoint accepted; only a second authorization is refused.
+        var revokedWhen = TimeProvider.GetUtcNowWithPrecisionInSeconds();
+        return await PersistedGrantService.SetRevokedOnceAsync(
+            openIdContext,
+            grantId,
+            revokedWhen,
+            cancellationToken
+        );
+    }
+
+    private PersistedGrantId GetGrantId(OpenIdContext openIdContext, string requestUri)
+    {
+        const string prefix = OpenIdProtocol.PushedAuthorizationRequestUriPrefix;
+        if (!requestUri.StartsWith(prefix, StringComparison.Ordinal))
+            throw InvalidRequestUri(
+                openIdContext,
+                "The specified 'request_uri' is not a pushed authorization request."
+            );
+
+        var reference = requestUri[prefix.Length..];
+        if (string.IsNullOrEmpty(reference))
+            throw InvalidRequestUri(openIdContext, "The specified 'request_uri' is malformed.");
+
+        return PersistedGrantService.CreateGrantId(
+            openIdContext.Tenant.TenantId,
+            OpenIdConstants.PersistedGrantTypes.PushedAuthorizationRequest,
+            reference
         );
     }
 

@@ -61,9 +61,11 @@ public sealed class ProducerEnlistmentEndToEndTests(PostgresFixture fixture)
             CancellationToken.None
         );
 
+        var status = await ReadStatusAsync(harness, grantId, CancellationToken.None);
+        var jobCount = await CountJobsAsync(harness.Kind, CancellationToken.None);
         Assert.True(changed);
-        Assert.Equal(DeniedStatus, await ReadStatusAsync(harness, grantId, CancellationToken.None));
-        Assert.Equal(1, await CountJobsAsync(harness.Kind, CancellationToken.None));
+        Assert.Equal(DeniedStatus, status);
+        Assert.Equal(1, jobCount);
     }
 
     [Fact]
@@ -87,12 +89,11 @@ public sealed class ProducerEnlistmentEndToEndTests(PostgresFixture fixture)
             )
         );
 
+        var status = await ReadStatusAsync(harness, grantId, CancellationToken.None);
+        var jobCount = await CountJobsAsync(harness.Kind, CancellationToken.None);
         Assert.Equal(MaxSaveAttempts, calls);
-        Assert.Equal(
-            PendingStatus,
-            await ReadStatusAsync(harness, grantId, CancellationToken.None)
-        );
-        Assert.Equal(0, await CountJobsAsync(harness.Kind, CancellationToken.None));
+        Assert.Equal(PendingStatus, status);
+        Assert.Equal(0, jobCount);
     }
 
     [Fact]
@@ -115,10 +116,12 @@ public sealed class ProducerEnlistmentEndToEndTests(PostgresFixture fixture)
             CancellationToken.None
         );
 
+        var status = await ReadStatusAsync(harness, grantId, CancellationToken.None);
+        var jobCount = await CountJobsAsync(harness.Kind, CancellationToken.None);
         Assert.True(changed);
         Assert.Equal(2, calls);
-        Assert.Equal(DeniedStatus, await ReadStatusAsync(harness, grantId, CancellationToken.None));
-        Assert.Equal(1, await CountJobsAsync(harness.Kind, CancellationToken.None));
+        Assert.Equal(DeniedStatus, status);
+        Assert.Equal(1, jobCount);
     }
 
     #endregion
@@ -130,17 +133,46 @@ public sealed class ProducerEnlistmentEndToEndTests(PostgresFixture fixture)
     {
         await using var harness = CreateHarness();
         var grantId = await AddGrantAsync(harness, CancellationToken.None);
+        var jobs = CreateJobs(harness.Kind);
 
         var revoked = await harness.Service.RevokeSessionOnceAsync<E2ePayload>(
             harness.Context,
             grantId,
-            DateTimeOffset.UtcNow,
-            (_, _) => ValueTask.FromResult(CreateJobs(harness.Kind)),
+            harness.Now,
+            (_, _) => ValueTask.FromResult(jobs),
             CancellationToken.None
         );
 
+        var jobCount = await CountJobsAsync(harness.Kind, CancellationToken.None);
         Assert.NotNull(revoked);
-        Assert.Equal(1, await CountJobsAsync(harness.Kind, CancellationToken.None));
+        Assert.Equal(1, jobCount);
+    }
+
+    [Fact]
+    public async Task RevokeSessionOnceAsync_WhenOnlyTheFirstAttemptLosesARace_LeavesOneJobRow()
+    {
+        await using var harness = CreateHarness();
+        var grantId = await AddGrantAsync(harness, CancellationToken.None);
+        var calls = 0;
+
+        var revoked = await harness.Service.RevokeSessionOnceAsync<E2ePayload>(
+            harness.Context,
+            grantId,
+            harness.Now,
+            async (_, cancellationToken) =>
+            {
+                if (++calls == 1)
+                    await ChangeConcurrentlyAsync(harness, grantId, cancellationToken);
+
+                return CreateJobs(harness.Kind);
+            },
+            CancellationToken.None
+        );
+
+        var jobCount = await CountJobsAsync(harness.Kind, CancellationToken.None);
+        Assert.NotNull(revoked);
+        Assert.Equal(2, calls);
+        Assert.Equal(1, jobCount);
     }
 
     [Fact]
@@ -154,7 +186,7 @@ public sealed class ProducerEnlistmentEndToEndTests(PostgresFixture fixture)
             await harness.Service.RevokeSessionOnceAsync<E2ePayload>(
                 harness.Context,
                 grantId,
-                DateTimeOffset.UtcNow,
+                harness.Now,
                 async (_, cancellationToken) =>
                 {
                     calls++;
@@ -165,8 +197,9 @@ public sealed class ProducerEnlistmentEndToEndTests(PostgresFixture fixture)
             )
         );
 
+        var jobCount = await CountJobsAsync(harness.Kind, CancellationToken.None);
         Assert.Equal(MaxSaveAttempts, calls);
-        Assert.Equal(0, await CountJobsAsync(harness.Kind, CancellationToken.None));
+        Assert.Equal(0, jobCount);
     }
 
     #endregion
@@ -186,13 +219,16 @@ public sealed class ProducerEnlistmentEndToEndTests(PostgresFixture fixture)
         Harness harness,
         PersistedGrantId grantId,
         CancellationToken cancellationToken
-    ) =>
+    )
+    {
+        var expiresWhen = harness.NextExpiration();
         await harness.Service.UpdateExpirationAsync(
             harness.Context,
             grantId,
-            DateTimeOffset.UtcNow.AddHours(Random.Shared.Next(2, 1000)),
+            expiresWhen,
             cancellationToken
         );
+    }
 
     private async ValueTask<PersistedGrantId> AddGrantAsync(
         Harness harness,
@@ -200,11 +236,8 @@ public sealed class ProducerEnlistmentEndToEndTests(PostgresFixture fixture)
     )
     {
         var tenantId = await SeedTenantAsync(cancellationToken);
-        var grantId = harness.Service.CreateGrantId(
-            tenantId,
-            GrantType,
-            Guid.NewGuid().ToString("N")
-        );
+        var grantKey = Guid.CreateVersion7().ToString("N");
+        var grantId = harness.Service.CreateGrantId(tenantId, GrantType, grantKey);
         var grant = new PersistedGrant<E2ePayload>
         {
             TenantId = tenantId,
@@ -218,7 +251,7 @@ public sealed class ProducerEnlistmentEndToEndTests(PostgresFixture fixture)
             harness.Context,
             grantId,
             grant,
-            DateTimeOffset.UtcNow,
+            harness.Now,
             TimeSpan.FromHours(1),
             cancellationToken
         );
@@ -242,7 +275,7 @@ public sealed class ProducerEnlistmentEndToEndTests(PostgresFixture fixture)
     // A grant belongs to a tenant, so the tenant and its team are inserted as the schema owner.
     private async ValueTask<string> SeedTenantAsync(CancellationToken cancellationToken)
     {
-        var tenantId = $"e2e-{Guid.NewGuid():N}";
+        var tenantId = $"e2e-{Guid.CreateVersion7():N}";
         await using var connection = new NpgsqlConnection(fixture.OwnerConnectionString);
         await connection.OpenAsync(cancellationToken);
         await using var command = new NpgsqlCommand(
@@ -261,8 +294,10 @@ public sealed class ProducerEnlistmentEndToEndTests(PostgresFixture fixture)
             """,
             connection
         );
-        command.Parameters.AddWithValue("teamRowId", Guid.CreateVersion7());
-        command.Parameters.AddWithValue("tenantRowId", Guid.CreateVersion7());
+        var teamRowId = Guid.CreateVersion7();
+        var tenantRowId = Guid.CreateVersion7();
+        command.Parameters.AddWithValue("teamRowId", teamRowId);
+        command.Parameters.AddWithValue("tenantRowId", tenantRowId);
         command.Parameters.AddWithValue("name", tenantId);
         await command.ExecuteNonQueryAsync(cancellationToken);
         return tenantId;
@@ -277,12 +312,15 @@ public sealed class ProducerEnlistmentEndToEndTests(PostgresFixture fixture)
             connection
         );
         command.Parameters.AddWithValue("kind", kind);
-        return (long)(await command.ExecuteScalarAsync(cancellationToken))!;
+        var count = await command.ExecuteScalarAsync(cancellationToken);
+        return count is long jobCount
+            ? jobCount
+            : throw new InvalidOperationException("The count returned no value.");
     }
 
     private Harness CreateHarness()
     {
-        var kind = $"e2e-{Guid.NewGuid():N}";
+        var kind = $"e2e-{Guid.CreateVersion7():N}";
         var serviceCollection = new ServiceCollection();
         serviceCollection.AddLogging();
         serviceCollection.AddSingleton<IDataProtectionProvider>(
@@ -306,27 +344,43 @@ public sealed class ProducerEnlistmentEndToEndTests(PostgresFixture fixture)
         serviceCollection.AddDispatchJobHandler<E2eJob, NoopHandler>(kind);
         var serviceProvider = serviceCollection.BuildServiceProvider();
 
+        var timeProvider = TimeProvider.System;
+        var cryptoService = serviceProvider.GetRequiredService<ICryptoService>();
+        var storeManagerFactory = serviceProvider.GetRequiredService<IStoreManagerFactory>();
+        var jobDispatcher = serviceProvider.GetRequiredService<IJobDispatcher>();
         var service = new DefaultPersistedGrantService(
-            TimeProvider.System,
-            serviceProvider.GetRequiredService<ICryptoService>(),
-            serviceProvider.GetRequiredService<IStoreManagerFactory>(),
+            timeProvider,
+            cryptoService,
+            storeManagerFactory,
             new PlainGrantPayloadProtector(),
-            serviceProvider.GetRequiredService<IJobDispatcher>()
+            jobDispatcher
         );
 
-        return new Harness(kind, serviceProvider, service, new E2eContext());
+        return new Harness(kind, serviceProvider, timeProvider, service, new E2eContext());
     }
 
     private sealed class Harness(
         string kind,
         ServiceProvider serviceProvider,
+        TimeProvider timeProvider,
         DefaultPersistedGrantService service,
         OpenIdContext context
     ) : IAsyncDisposable
     {
+        private int _writes;
+
         public string Kind { get; } = kind;
         public DefaultPersistedGrantService Service { get; } = service;
         public OpenIdContext Context { get; } = context;
+
+        public DateTimeOffset Now => timeProvider.GetUtcNow();
+
+        // Each write sets another expiration, so each one changes the grant.
+        public DateTimeOffset NextExpiration()
+        {
+            var write = Interlocked.Increment(ref _writes);
+            return Now.AddHours(2 + write);
+        }
 
         public ValueTask DisposeAsync() => serviceProvider.DisposeAsync();
     }
@@ -344,6 +398,8 @@ public sealed class ProducerEnlistmentEndToEndTests(PostgresFixture fixture)
         ) => ValueTask.CompletedTask;
     }
 
+    // The payload protectors are pass-through stand-ins, because enlistment commits or rolls back whatever the payload
+    // holds and the real ones need a tenant's master key; the tests prove the unit of work, not payload protection.
     private sealed class PlainGrantPayloadProtector : IGrantPayloadProtector
     {
         public ValueTask<string> ProtectAsync<TPayload>(
@@ -363,10 +419,11 @@ public sealed class ProducerEnlistmentEndToEndTests(PostgresFixture fixture)
             CancellationToken cancellationToken
         )
         {
-            var value = JsonSerializer.Deserialize<TPayload>(protectedPayload, jsonOptions);
-            return ValueTask.FromResult<GrantPayload<TPayload>?>(
-                new GrantPayload<TPayload>(value!)
-            );
+            var value =
+                JsonSerializer.Deserialize<TPayload>(protectedPayload, jsonOptions)
+                ?? throw new InvalidOperationException("The stored payload is null.");
+            var payload = new GrantPayload<TPayload>(value);
+            return ValueTask.FromResult<GrantPayload<TPayload>?>(payload);
         }
     }
 

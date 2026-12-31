@@ -5,6 +5,7 @@
         <Nullable>enable</Nullable>
         <ImplicitUsings>enable</ImplicitUsings>
         <RootNamespace>NCode.Identity.OpenId.Host.Database.EndToEnd.Tests</RootNamespace>
+        <EndToEndContainers>true</EndToEndContainers>
     </PropertyGroup>
 
     <ItemGroup>

@@ -279,21 +279,47 @@ public sealed class DefaultTenantKeyRotatorTests : BaseTests
     }
 
     [Fact]
-    public async Task RotateAsync_WhenTheSaveFails_DestroysTheSuccessorAndThrows()
+    public async Task RotateAsync_WhenTheSaveFailsWithoutAConflict_LeavesTheSuccessorAndRethrows()
     {
+        // A save whose acknowledgement is lost fails after the database committed, so the successor may be named by a
+        // stored secret: the destroyer is strict, and a destroyed key fails the test.
         var old = CreateSecret("old");
         var successor = CreateSecret("next");
+        var failure = new InvalidOperationException("save failed");
         SetupTenant(secrets: [old]);
         SetupDescribe(old, TenantKeyTestData.Rs256);
         SetupSettings();
         SetupPlan();
         SetupApply(old, successor);
-        SetupSave(new InvalidOperationException("save failed"));
-        SetupDestroy(successor);
+        SetupSave(failure);
 
-        await Assert.ThrowsAsync<InvalidOperationException>(async () =>
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(async () =>
             await Rotator.RotateAsync(CreateRequest(), CancellationToken.None)
         );
+
+        Assert.Same(failure, exception);
+    }
+
+    [Fact]
+    public async Task RotateAsync_WhenTheSaveIsCanceled_LeavesTheSuccessorAndRethrows()
+    {
+        // A cancellation can arrive after the database committed, so the successor may be named by a stored secret: the
+        // destroyer is strict, and a destroyed key fails the test.
+        var old = CreateSecret("old");
+        var successor = CreateSecret("next");
+        var canceled = new OperationCanceledException();
+        SetupTenant(secrets: [old]);
+        SetupDescribe(old, TenantKeyTestData.Rs256);
+        SetupSettings();
+        SetupPlan();
+        SetupApply(old, successor);
+        SetupSave(canceled);
+
+        var exception = await Assert.ThrowsAsync<OperationCanceledException>(async () =>
+            await Rotator.RotateAsync(CreateRequest(), CancellationToken.None)
+        );
+
+        Assert.Same(canceled, exception);
     }
 
     [Fact]

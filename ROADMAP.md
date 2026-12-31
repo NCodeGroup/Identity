@@ -29,9 +29,8 @@ maintainers say whether it fits.
   connections to upstream identity providers ([#64](https://github.com/NCodeGroup/Identity/issues/64)), rate limits for
   every endpoint group ([#834](https://github.com/NCodeGroup/Identity/issues/834)), and a durable job dispatcher
   ([#25](https://github.com/NCodeGroup/Identity/issues/25)).
-- **Cryptography.** Algorithms beyond RFC 7518 ([#66](https://github.com/NCodeGroup/Identity/issues/66)), wider COSE and
-  CWT coverage ([#871](https://github.com/NCodeGroup/Identity/issues/871)), and post-quantum key management as its
-  standards settle ([#338](https://github.com/NCodeGroup/Identity/issues/338),
+- **Cryptography.** Algorithms beyond RFC 7518 ([#66](https://github.com/NCodeGroup/Identity/issues/66)), and
+  post-quantum key management as its standards settle ([#338](https://github.com/NCodeGroup/Identity/issues/338),
   [#178](https://github.com/NCodeGroup/Identity/issues/178)).
 - **Supply chain.** Keep external inputs pinned and current
   ([project-template ADR-0008](docs/decisions/project-template/0008-external-inputs-are-pinned-and-kept-current.md)),

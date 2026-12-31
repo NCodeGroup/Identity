@@ -201,14 +201,22 @@ internal class TenantRemoteSecretApiEndpointHandler(
             );
         }
 
+        var added = false;
         try
         {
             await store.AddSecretAsync(tenantId, secret, cancellationToken);
+            added = true;
             await storeManager.SaveChangesAsync(cancellationToken);
         }
-        catch
+        catch (Exception exception)
         {
-            await RemoteSecretDestroyer.DestroyAsync([secret]);
+            // A record the store refuses, or a save that loses to another unit of work's write, which the store reports
+            // before anything commits (ADR-1012), leaves no secret that names the created key, so it is destroyed here
+            // (ADR-1471). Any other save failure, a cancellation included, may follow a commit that took effect, so the
+            // sweep destroys the key if no stored secret names it (ADR-1478).
+            if (!added || exception is StoreConcurrencyException)
+                await RemoteSecretDestroyer.DestroyAsync([secret]);
+
             throw;
         }
 

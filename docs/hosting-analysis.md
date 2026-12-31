@@ -1381,9 +1381,8 @@ the stacks and components is [#87](https://github.com/NCodeGroup/Identity/issues
 on Common Paper's standard terms and reviewed by counsel before they take effect
 ([ADR-1529](decisions/1529-the-hosted-platforms-terms-dpa-and-privacy-policy-are-public-documents-built-on-common-papers-standard-terms.md)),
 and a subprocessor list (Akamai and the Aiven service behind its managed PostgreSQL, Cloudflare, Grafana Labs, and AWS,
-whose Amazon SES also sends the platform's mail, listed per region in
-[#859](https://github.com/NCodeGroup/Identity/issues/859)); data residency is US-only (one US region) — EU customers
-need a regional cell
+whose Amazon SES also sends the platform's mail, listed per region, with the residency statement, in the data processing
+agreement's annexes); data residency is US-only (one US region) — EU customers need a regional cell
 ([ADR-1411](decisions/1411-a-platform-is-a-global-directory-over-independent-cells-and-a-cells-tenants-share-one-database.md));
 an SLA no higher than a single-datacenter platform supports (~99.9%), until cells run across availability zones
 ([§11](#11-growth-path-aws)); the [incident-response runbook](incident-response.md).

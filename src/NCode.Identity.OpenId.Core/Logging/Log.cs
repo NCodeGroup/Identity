@@ -103,6 +103,17 @@ internal static partial class Log
     );
 
     [LoggerMessage(
+        EventId = EventIds.TenantSeedFailureStepFailed,
+        Level = LogLevel.Warning,
+        Message = "A step that follows the failed seed of the tenant '{TenantId}' failed; the remaining steps run"
+    )]
+    internal static partial void TenantSeedFailureStepFailed(
+        this ILogger logger,
+        string tenantId,
+        Exception exception
+    );
+
+    [LoggerMessage(
         EventId = EventIds.TenantKeyAuditPublishFailed,
         Level = LogLevel.Warning,
         Message = "Publishing the audit events of the committed key changes of the tenant '{TenantId}' failed; the changes stand"

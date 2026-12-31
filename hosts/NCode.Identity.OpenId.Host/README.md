@@ -109,6 +109,7 @@ registered without its region, vault URI or key ring binds a key a KMS already h
 | `SecretProtection:RemoteKeyProviders:AzureKeyVault:VaultUri`                | URI of the Key Vault or Managed HSM in which keys are created; empty creates no keys, such as `https://contoso.vault.azure.net`                 |
 | `SecretProtection:RemoteKeyProviders:AzureKeyVault:TagPrefix`               | Prefix of the tag keys of the keys the provider creates and lists, required with `VaultUri`; NCode.Identity's is `ncode-identity`               |
 | `SecretProtection:RemoteKeyProviders:AzureKeyVault:HardwareProtected`       | `false` creates software-protected keys (default `true`)                                                                                        |
+| `SecretProtection:RemoteKeyProviders:AzureKeyVault:MaxKeyVersions`          | Versions, 1 to 1000, that one Key Vault key holds before the next key is created under a fresh name (default `25`)                              |
 | `SecretProtection:RemoteKeyProviders:GoogleCloudKms:KeyRing`                | Resource name of the key ring in which keys are created; empty creates no keys, `projects/<project>/locations/<location>/keyRings/<ring>`       |
 | `SecretProtection:RemoteKeyProviders:GoogleCloudKms:LabelPrefix`            | Prefix of the label keys of the keys the provider creates and lists, required with `KeyRing`; NCode.Identity's is `ncode-identity`              |
 | `SecretProtection:RemoteKeyProviders:GoogleCloudKms:HardwareProtected`      | `false` creates software-protected keys (default `true`)                                                                                        |
@@ -132,8 +133,9 @@ Scope the identity to the cell's keys: on AWS, condition `kms:ScheduleKeyDeletio
 `aws:ResourceTag/ncode-identity:deployment` equal to the cell's name (`Cell:Name`), and `kms:CreateKey` and
 `kms:TagResource` on `aws:RequestTag/ncode-identity:deployment` equal to it, so it creates and destroys only keys of its
 cell (`kms:ListKeys` names no resource, and a bound key carries no such tag); on Azure, a role assignment cannot be
-conditioned on a key's tags, so give each cell a vault of its own and a custom role without delete and purge; on Google,
-a grant on a key ring covers every crypto key in it, so give each cell a key ring of its own.
+conditioned on a key's tags, so give each cell a vault of its own and a custom role that grants list and delete, which
+the server uses to delete, recoverably, a key that has no enabled version left, and leaves out purge; on Google, a grant
+on a key ring covers every crypto key in it, so give each cell a key ring of its own.
 
 The management API creates a tenant's key in a registered provider with `POST /api/tenants/{tenantId}/secrets/remote`
 and binds a key that a provider already holds, once it proves it signs or decrypts, with

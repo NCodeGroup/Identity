@@ -323,6 +323,20 @@ try {
     $testCount++
     Write-Host 'PASS: a missing merge base fails with a fetch hint'
 
+    $repository = New-Repository 'missing-path' @{ 'src/A/One.cs' = New-CSharp; 'src/A/Two.cs' = New-CSharp }
+    Write-FixtureFile (Join-Path $repository 'src/A/One.cs') $underFilledCSharp
+    # A child process, as pwsh -File passes a comma-separated list: one path that names no file.
+    $output = (& pwsh -NoProfile -NonInteractive -File $checker -Root $repository -Base 'HEAD' -Path 'src/A/One.cs,src/A/Two.cs' 2>&1 | Out-String)
+    if ($LASTEXITCODE -eq 0) {
+        throw 'Test ''a -Path that names no file fails'' expected a non-zero exit code.'
+    }
+    $expected = "-Path names no file: 'src/A/One.cs,src/A/Two.cs'."
+    if (-not (($output -replace '\r?\n\s+\|\s?', ' ') -replace '\s+', ' ').Contains($expected, [StringComparison]::Ordinal)) {
+        throw "Test 'a -Path that names no file fails' expected '$expected', got '$output'."
+    }
+    $testCount++
+    Write-Host 'PASS: a -Path that names no file fails'
+
     # A child process too, so $LASTEXITCODE is the code a pwsh -File caller reads.
     $repository = New-Repository 'exit-problem' @{ 'src/A/Widget.cs' = New-CSharp }
     Write-FixtureFile (Join-Path $repository 'src/A/Widget.cs') $underFilledCSharp

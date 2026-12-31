@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 using System.Buffers;
+using System.Security.Cryptography;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -355,6 +356,67 @@ public sealed class LocalAccountCredentialStoreTests : IAsyncLifetime
         Assert.Equal(["one", "two"], names);
         var after = await Credentials.GetByAccountAsync(AccountA, CancellationToken.None);
         Assert.Empty(after);
+    }
+
+    #endregion
+
+    #region RevealSecretAsync Tests
+
+    [Fact]
+    public async Task RevealSecretAsync_CredentialMovedToAnotherAccount_Throws()
+    {
+        await AddAccountAsync(TenantA, AccountA, "alice");
+        await AddAccountAsync(TenantA, AccountB, "bob");
+        Accessor.TenantId = TenantA;
+        await AddCredentialAsync(CreateCredential(AccountA, Totp, "phone"), Secret);
+
+        var entity = await DbContext
+            .Set<LocalAccountCredentialEntity>()
+            .IgnoreQueryFilters()
+            .SingleAsync(CancellationToken.None);
+        var credentialId = entity.CredentialId;
+        var bob = await DbContext
+            .Set<LocalAccountEntity>()
+            .IgnoreQueryFilters()
+            .SingleAsync(x => x.LocalAccountId == AccountB, CancellationToken.None);
+        DbContext.Entry(entity).Property(x => x.LocalAccountId).CurrentValue = bob.Id;
+        await SaveAndDetachAsync();
+
+        var writer = new ArrayBufferWriter<byte>();
+        await Assert.ThrowsAsync<CryptographicException>(async () =>
+            await Credentials.RevealSecretAsync(
+                AccountB,
+                credentialId,
+                writer,
+                CancellationToken.None
+            )
+        );
+    }
+
+    [Fact]
+    public async Task RevealSecretAsync_CredentialOfAnotherKind_Throws()
+    {
+        await AddAccountAsync(TenantA, AccountA, "alice");
+        Accessor.TenantId = TenantA;
+        await AddCredentialAsync(CreateCredential(AccountA, Totp, "phone"), Secret);
+
+        var entity = await DbContext
+            .Set<LocalAccountCredentialEntity>()
+            .IgnoreQueryFilters()
+            .SingleAsync(CancellationToken.None);
+        var credentialId = entity.CredentialId;
+        DbContext.Entry(entity).Property(x => x.Kind).CurrentValue = RecoveryCode;
+        await SaveAndDetachAsync();
+
+        var writer = new ArrayBufferWriter<byte>();
+        await Assert.ThrowsAsync<CryptographicException>(async () =>
+            await Credentials.RevealSecretAsync(
+                AccountA,
+                credentialId,
+                writer,
+                CancellationToken.None
+            )
+        );
     }
 
     #endregion

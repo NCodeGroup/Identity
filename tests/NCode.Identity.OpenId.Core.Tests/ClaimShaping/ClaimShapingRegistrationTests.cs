@@ -109,5 +109,15 @@ public class ClaimShapingRegistrationTests
         );
     }
 
+    [Fact]
+    public void AddClaimShaper_BlankName_Throws()
+    {
+        var (_, builder) = Create();
+
+        Assert.Throws<ArgumentException>(() =>
+            builder.AddClaimShaper<NoOpShaper>(" ", ClaimShapingStages.AccessToken)
+        );
+    }
+
     #endregion
 }

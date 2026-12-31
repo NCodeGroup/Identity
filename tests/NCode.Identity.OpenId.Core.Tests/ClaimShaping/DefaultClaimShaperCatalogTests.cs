@@ -163,6 +163,16 @@ public class DefaultClaimShaperCatalogTests
     #region Constructor Tests
 
     [Fact]
+    public void Constructor_BlankName_Throws()
+    {
+        var exception = Assert.Throws<InvalidOperationException>(() =>
+            new DefaultClaimShaperCatalog([Register(" ")])
+        );
+
+        Assert.Equal("A claim shaper is registered without a name.", exception.Message);
+    }
+
+    [Fact]
     public void Constructor_DuplicateName_ThrowsNamingIt()
     {
         var exception = Assert.Throws<InvalidOperationException>(() =>

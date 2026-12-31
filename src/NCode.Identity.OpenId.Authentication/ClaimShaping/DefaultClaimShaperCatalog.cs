@@ -19,7 +19,7 @@ internal sealed class DefaultClaimShaperCatalog : IClaimShaperCatalog
     /// Initializes a new instance of the <see cref="DefaultClaimShaperCatalog"/> class.
     /// </summary>
     /// <param name="registrations">The registered claim shapers, in registration order.</param>
-    /// <exception cref="InvalidOperationException">Two shapers have the same name, a relation names a shaper that isn't
+    /// <exception cref="InvalidOperationException">A shaper has no name, two shapers have the same name, a relation names a shaper that isn't
     /// registered, or the relations form a cycle.</exception>
     public DefaultClaimShaperCatalog(IEnumerable<ClaimShaperRegistration> registrations)
     {
@@ -28,7 +28,10 @@ internal sealed class DefaultClaimShaperCatalog : IClaimShaperCatalog
         var indexByName = new Dictionary<string, int>(StringComparer.Ordinal);
         for (var index = 0; index < registered.Count; index++)
         {
-            var name = registered[index].Name;
+            var name = registered[index]?.Name;
+            if (string.IsNullOrWhiteSpace(name))
+                throw new InvalidOperationException("A claim shaper is registered without a name.");
+
             if (!indexByName.TryAdd(name, index))
                 throw new InvalidOperationException(
                     $"The claim shaper '{name}' is registered twice."

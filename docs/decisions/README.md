@@ -308,6 +308,7 @@ The records are grouped by area; within an area they are in number order.
 | [1479](./1479-a-protocol-clients-and-a-bffs-keys-can-be-held-in-a-key-management-service.md) | A protocol client's and a BFF's keys can be held in a key management service | Accepted |
 | [1539](./1539-secrets-management-is-ncode-identity-secrets-abstractions-over-the-ncode-secrets-key-model-and-neither-product-references-it.md) | Secrets management is NCode.Identity.Secrets.Abstractions over the NCode.Secrets key model, and neither product references it | Accepted |
 | [1542](./1542-every-call-to-a-key-management-service-is-ncode-secrets-and-ncode-identity-wraps-root-keys-through-one-vendor-neutral-adapter.md) | Every call to a key management service is NCode.Secrets', and NCode.Identity wraps root keys through one vendor-neutral adapter | Accepted |
+| [1563](./1563-a-connection-owns-its-upstream-credentials-as-secrets-and-fetches-provider-documents-on-use.md) | A connection owns its upstream credentials as secrets and fetches provider documents on use | Accepted |
 
 ### JOSE, JWT, COSE and the protocol client
 

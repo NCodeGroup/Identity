@@ -42,8 +42,9 @@ request.**
 1. **The seam.** `IClaimShaper.ShapeAsync(ClaimShapingContext context, CancellationToken cancellationToken)` is a
    strategy collection in `NCode.Identity.OpenId.Authentication.Abstractions`, namespace
    `NCode.Identity.OpenId.Authentication.ClaimShaping`. `AddClaimShaper<TShaper>(name, configure)` on
-   `IServiceBuilder<OpenIdAuthenticationLibrary>` registers the shaper with a `ClaimShaperRegistration` that names it,
-   its stages, its relations and whether it is required
+   `IServiceBuilder<OpenIdAuthenticationLibrary>`, or its shorthand `AddClaimShaper<TShaper>(name, stages)` for a shaper
+   without relations, registers the shaper with a `ClaimShaperRegistration` that names it, its stages, its relations and
+   whether it is required
    ([ADR-1069](1069-di-registration-proves-every-prerequisite-at-compile-time-through-marker-builders.md)). The drivers,
    the catalog and the implementation of the context's `IClaimShapingApi` are in `NCode.Identity.OpenId.Authentication`,
    whose `ClaimShapingApiFactory` creates that api over a payload, so a host runs a shaper in a unit test under the

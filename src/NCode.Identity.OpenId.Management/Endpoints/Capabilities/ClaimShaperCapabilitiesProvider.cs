@@ -27,12 +27,35 @@ internal sealed class ClaimShaperCapabilitiesProvider(IClaimShaperCatalog claimS
         CancellationToken cancellationToken
     )
     {
-        var claimShapers = ClaimShaperCatalog
-            .Registrations.Select(registration => new ClaimShaperCapabilityResource
+        var registrations = ClaimShaperCatalog.Registrations;
+        var positions = new Dictionary<string, Dictionary<string, int>>(StringComparer.Ordinal);
+        var stages = registrations
+            .SelectMany(registration => registration.Stages)
+            .Distinct(StringComparer.Ordinal);
+        foreach (var stage in stages)
+        {
+            var shapers = ClaimShaperCatalog.GetOrder(stage);
+            for (var i = 0; i < shapers.Count; i++)
+            {
+                var shaper = shapers[i];
+                if (!positions.TryGetValue(shaper.Name, out var order))
+                {
+                    order = new Dictionary<string, int>(StringComparer.Ordinal);
+                    positions[shaper.Name] = order;
+                }
+
+                order[stage] = i;
+            }
+        }
+
+        var claimShapers = registrations
+            .Select(registration => new ClaimShaperCapabilityResource
             {
                 Name = registration.Name,
                 Stages = registration.Stages,
-                Order = GetOrder(registration),
+                Order =
+                    positions.GetValueOrDefault(registration.Name)
+                    ?? new Dictionary<string, int>(StringComparer.Ordinal),
                 IsRequired = registration.IsRequired,
             })
             .ToList();
@@ -41,30 +64,5 @@ internal sealed class ClaimShaperCapabilitiesProvider(IClaimShaperCatalog claimS
         command.Capabilities.TryAdd(SectionName, claimShapers);
 
         return ValueTask.CompletedTask;
-    }
-
-    private Dictionary<string, int> GetOrder(ClaimShaperRegistration registration)
-    {
-        var order = new Dictionary<string, int>(StringComparer.Ordinal);
-        foreach (var stage in registration.Stages)
-        {
-            var shapers = ClaimShaperCatalog.GetOrder(stage);
-            order[stage] = IndexOf(shapers, registration.Name);
-        }
-
-        return order;
-    }
-
-    private static int IndexOf(IReadOnlyList<ClaimShaperRegistration> order, string name)
-    {
-        for (var i = 0; i < order.Count; i++)
-        {
-            if (string.Equals(order[i].Name, name, StringComparison.Ordinal))
-            {
-                return i;
-            }
-        }
-
-        return -1;
     }
 }

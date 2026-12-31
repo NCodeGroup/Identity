@@ -3,6 +3,7 @@
 
 using System.Data.Common;
 using System.Globalization;
+using System.Net;
 using System.Net.Security;
 using System.Security.Cryptography.X509Certificates;
 using Microsoft.Extensions.Configuration;
@@ -17,10 +18,11 @@ namespace NCode.Identity.Coordination;
 /// The connection of a networked coordination provider, resolved from configuration in one of two forms: a finished
 /// connection string under <c>ConnectionStrings:coordination</c>, or its parts under the <c>CoordinationConnection</c>
 /// section (<c>Host</c>, <c>Port</c>, <c>Name</c>, <c>Username</c> and <c>Password</c>, the values an operator writes
-/// to its Secret, and <c>CaCertificatesPath</c>, the authorities that sign the server's certificate). The parts are
-/// assembled as values, never spliced into a string, so a password that holds <c>,</c>, <c>;</c>, <c>'</c> or <c>"</c>
-/// stays a password, and the assembled connection always uses TLS and verifies the server's certificate, against the
-/// authorities in <c>CaCertificatesPath</c> when it is set. A message names configuration paths and never holds a
+/// to its Secret, <c>CaCertificatesPath</c>, the authorities that sign the server's certificate, and <c>Sentinel</c>,
+/// the Sentinels that name the server in place of <c>Host</c> and <c>Port</c>). The parts are assembled as values,
+/// never spliced into a string, so a password that holds <c>,</c>, <c>;</c>, <c>'</c> or <c>"</c> stays a password, and
+/// the assembled connection always uses TLS and verifies the certificate of the server and of each Sentinel, against
+/// the authorities in <c>CaCertificatesPath</c> when it is set. A message names configuration paths and never holds a
 /// configured value.
 /// </summary>
 // See ADR-1510.
@@ -31,6 +33,19 @@ internal sealed class CoordinationConnection
     /// listens on by default.
     /// </summary>
     private const int DefaultRespPort = 6379;
+
+    /// <summary>
+    /// The port a Sentinel's address connects to when it names none, the port a Valkey Sentinel listens on by default.
+    /// </summary>
+    private const int DefaultSentinelPort = 26379;
+
+    /// <summary>
+    /// The configuration section of the Sentinels, which the messages name.
+    /// </summary>
+    private const string SentinelSectionName =
+        DefaultRegistration.ConnectionSectionName
+        + ":"
+        + nameof(CoordinationConnectionParts.Sentinel);
 
     /// <summary>
     /// Initializes the connection that <see cref="Resolve"/> resolves from configuration, the only way to create one.
@@ -80,7 +95,8 @@ internal sealed class CoordinationConnection
     /// <returns>The connection, which holds nothing for a provider that is not networked.</returns>
     /// <exception cref="InvalidOperationException">The section holds a key that is not one of the parts, the
     /// <c>in-process</c> provider has either form, or a networked provider has both forms, neither form, an incomplete
-    /// set of parts, a part it does not take, or a port that is not a number from 1 to 65535.</exception>
+    /// set of parts, a part it does not take, a port that is not a number from 1 to 65535, or a Sentinel's address that
+    /// is not valid.</exception>
     public static CoordinationConnection Resolve(IConfiguration configuration, string provider)
     {
         var parts = new CoordinationConnectionParts();
@@ -101,7 +117,8 @@ internal sealed class CoordinationConnection
         ];
 
         var hasConnectionString = !string.IsNullOrWhiteSpace(connectionString);
-        var hasParts = partValues.Any(part => !string.IsNullOrEmpty(part));
+        var hasParts =
+            HasSentinel(parts.Sentinel) || partValues.Any(part => !string.IsNullOrEmpty(part));
 
         var isInProcess = provider == InProcessCoordinationBuilderExtensions.ProviderName;
         if (isInProcess && (hasConnectionString || hasParts))
@@ -157,7 +174,7 @@ internal sealed class CoordinationConnection
     }
 
     /// <summary>
-    /// Creates the check of the <c>resp</c> server's certificate against the authorities in
+    /// Creates the check of the certificate of the <c>resp</c> server, and of each Sentinel, against the authorities in
     /// <paramref name="caCertificatesPath"/>, which reads the file on each connection, so a rotated authority reaches a
     /// running host.
     /// </summary>
@@ -218,23 +235,27 @@ internal sealed class CoordinationConnection
     }
 
     /// <summary>
-    /// Assembles the <c>resp</c> provider's options from the parts: the host and port, the optional user name and
-    /// password, and TLS.
+    /// Whether any part of the Sentinels is set.
+    /// </summary>
+    /// <param name="sentinel">The parts of the Sentinels.</param>
+    /// <returns><see langword="true"/> when a part is set.</returns>
+    private static bool HasSentinel(CoordinationSentinelParts sentinel) =>
+        sentinel.Addresses.Count > 0
+        || !string.IsNullOrEmpty(sentinel.ServiceName)
+        || !string.IsNullOrEmpty(sentinel.Username)
+        || !string.IsNullOrEmpty(sentinel.Password);
+
+    /// <summary>
+    /// Assembles the <c>resp</c> provider's options from the parts: the host and port, or the Sentinels that name them,
+    /// the optional user name and password, and TLS.
     /// </summary>
     /// <param name="parts">The parts.</param>
     /// <returns>The options.</returns>
-    /// <exception cref="InvalidOperationException">The host is missing, the database is set, or the port is not a
-    /// number from 1 to 65535.</exception>
+    /// <exception cref="InvalidOperationException">The host is missing, the database is set, the port is not a number
+    /// from 1 to 65535, or the Sentinels are incomplete, hold an address that is not valid or are set beside the host
+    /// or the port.</exception>
     private static ConfigurationOptions CreateRespOptions(CoordinationConnectionParts parts)
     {
-        if (string.IsNullOrEmpty(parts.Host))
-        {
-            throw new InvalidOperationException(
-                $"The '{DefaultRegistration.ConnectionSectionName}' parts are incomplete; set "
-                    + $"{DefaultRegistration.ConnectionSectionName}:{nameof(CoordinationConnectionParts.Host)}."
-            );
-        }
-
         if (!string.IsNullOrEmpty(parts.Name))
         {
             throw new InvalidOperationException(
@@ -243,8 +264,6 @@ internal sealed class CoordinationConnection
                     + "takes no database."
             );
         }
-
-        var port = ParsePort(parts.Port) ?? DefaultRespPort;
 
         // The connection retries in the background, so a server that is not reachable yet holds the host not ready
         // instead of failing its start.
@@ -255,9 +274,108 @@ internal sealed class CoordinationConnection
             User = string.IsNullOrEmpty(parts.Username) ? null : parts.Username,
             Password = string.IsNullOrEmpty(parts.Password) ? null : parts.Password,
         };
+
+        if (HasSentinel(parts.Sentinel))
+        {
+            AddSentinels(options, parts);
+            return options;
+        }
+
+        if (string.IsNullOrEmpty(parts.Host))
+        {
+            throw new InvalidOperationException(
+                $"The '{DefaultRegistration.ConnectionSectionName}' parts are incomplete; set "
+                    + $"{DefaultRegistration.ConnectionSectionName}:{nameof(CoordinationConnectionParts.Host)}, or "
+                    + $"{SentinelSectionName} for a server that Sentinels name."
+            );
+        }
+
+        var port = ParsePort(parts.Port) ?? DefaultRespPort;
         options.EndPoints.Add(parts.Host, port);
 
         return options;
+    }
+
+    /// <summary>
+    /// Adds the Sentinels to the <c>resp</c> provider's options: their addresses, the service they monitor and their
+    /// own credentials.
+    /// </summary>
+    /// <param name="options">The options.</param>
+    /// <param name="parts">The parts.</param>
+    /// <exception cref="InvalidOperationException">The host or the port is set too, the addresses or the service name
+    /// are missing, or an address is not valid.</exception>
+    private static void AddSentinels(
+        ConfigurationOptions options,
+        CoordinationConnectionParts parts
+    )
+    {
+        if (!string.IsNullOrEmpty(parts.Host) || !string.IsNullOrEmpty(parts.Port))
+        {
+            throw new InvalidOperationException(
+                $"The '{SentinelSectionName}' values are set beside "
+                    + $"{DefaultRegistration.ConnectionSectionName}:{nameof(CoordinationConnectionParts.Host)} or "
+                    + $"{DefaultRegistration.ConnectionSectionName}:{nameof(CoordinationConnectionParts.Port)}; the "
+                    + "Sentinels name the server, so configure exactly one of them."
+            );
+        }
+
+        var sentinel = parts.Sentinel;
+        List<string> missing = [];
+        if (sentinel.Addresses.Count == 0)
+            missing.Add(nameof(CoordinationSentinelParts.Addresses));
+        if (string.IsNullOrEmpty(sentinel.ServiceName))
+            missing.Add(nameof(CoordinationSentinelParts.ServiceName));
+        if (missing.Count > 0)
+        {
+            var missingPaths = missing.Select(part => $"{SentinelSectionName}:{part}");
+            var missingParts = string.Join(", ", missingPaths);
+            throw new InvalidOperationException(
+                $"The '{SentinelSectionName}' values are incomplete; set {missingParts}."
+            );
+        }
+
+        for (var index = 0; index < sentinel.Addresses.Count; index++)
+        {
+            var path =
+                $"{SentinelSectionName}:{nameof(CoordinationSentinelParts.Addresses)}:{index}";
+            var endPoint =
+                ParseSentinelAddress(sentinel.Addresses[index])
+                ?? throw new InvalidOperationException(
+                    $"The '{path}' value is not a host name or an IP address with an optional port from 1 to 65535."
+                );
+
+            // An address that is set twice names one Sentinel.
+            options.EndPoints.TryAdd(endPoint);
+        }
+
+        options.ServiceName = sentinel.ServiceName;
+
+        // StackExchange.Redis sends the server's credentials to the Sentinels when theirs are null. An empty value
+        // sends none, so the server's password reaches only the server.
+        options.SentinelUser = sentinel.Username ?? "";
+        options.SentinelPassword = sentinel.Password ?? "";
+    }
+
+    /// <summary>
+    /// Parses the address of a Sentinel.
+    /// </summary>
+    /// <param name="address">The address: a host name or an IP address, with an optional port.</param>
+    /// <returns>The end point, or <see langword="null"/> when the address is not valid.</returns>
+    private static EndPoint? ParseSentinelAddress(string address)
+    {
+        // The colons of an IPv6 address are not a port's, unless brackets close the address before the last one.
+        var separator = address.LastIndexOf(':');
+        var hasPort =
+            separator > 0 && (address.IndexOf(':') == separator || address[separator - 1] == ']');
+        var host = hasPort ? address[..separator] : address;
+        var port = DefaultSentinelPort;
+        if (hasPort && !TryParsePort(address[(separator + 1)..], out port))
+            return null;
+
+        if (IPAddress.TryParse(host, out var ipAddress))
+            return new IPEndPoint(ipAddress, port);
+
+        return Uri.CheckHostName(host) == UriHostNameType.Dns ? new DnsEndPoint(host, port) : null;
     }
 
     /// <summary>
@@ -266,10 +384,18 @@ internal sealed class CoordinationConnection
     /// </summary>
     /// <param name="parts">The parts.</param>
     /// <returns>The connection string.</returns>
-    /// <exception cref="InvalidOperationException">The host, database, user name or password is missing, or the port is
-    /// not a number from 1 to 65535.</exception>
+    /// <exception cref="InvalidOperationException">The Sentinels are set, the host, database, user name or password is
+    /// missing, or the port is not a number from 1 to 65535.</exception>
     private static string CreatePostgreSqlConnectionString(CoordinationConnectionParts parts)
     {
+        if (HasSentinel(parts.Sentinel))
+        {
+            throw new InvalidOperationException(
+                $"The '{SentinelSectionName}' values are set, but the coordination provider "
+                    + $"'{PostgreSqlCoordinationBuilderExtensions.ProviderName}' connects through no Sentinels."
+            );
+        }
+
         List<string> missing = [];
         if (string.IsNullOrEmpty(parts.Host))
             missing.Add(nameof(CoordinationConnectionParts.Host));
@@ -320,10 +446,7 @@ internal sealed class CoordinationConnection
         if (string.IsNullOrEmpty(port))
             return null;
 
-        if (
-            !int.TryParse(port, NumberStyles.None, CultureInfo.InvariantCulture, out var portNumber)
-            || portNumber is < 1 or > 65535
-        )
+        if (!TryParsePort(port, out var portNumber))
         {
             throw new InvalidOperationException(
                 $"The '{DefaultRegistration.ConnectionSectionName}:{nameof(CoordinationConnectionParts.Port)}' "
@@ -333,6 +456,16 @@ internal sealed class CoordinationConnection
 
         return portNumber;
     }
+
+    /// <summary>
+    /// Parses a TCP port.
+    /// </summary>
+    /// <param name="text">The text of the port.</param>
+    /// <param name="port">The port, when the text is one.</param>
+    /// <returns><see langword="true"/> when the text is a number from 1 to 65535.</returns>
+    private static bool TryParsePort(string text, out int port) =>
+        int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out port)
+        && port is >= 1 and <= 65535;
 
     /// <summary>
     /// Registers the connection the <c>resp</c> provider's parts assemble, which the service provider owns and

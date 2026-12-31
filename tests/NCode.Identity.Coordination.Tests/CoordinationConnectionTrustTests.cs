@@ -160,6 +160,21 @@ public sealed class CoordinationConnectionTrustTests : IDisposable
     }
 
     [Fact]
+    public void Resolve_SentinelsWithCaCertificatesPath_VerifiesAgainstThoseAuthorities()
+    {
+        var configuration = CreateConfiguration(
+            ("CoordinationConnection:CaCertificatesPath", "/etc/coordination-ca/ca.crt"),
+            ("CoordinationConnection:Sentinel:Addresses:0", "sentinel"),
+            ("CoordinationConnection:Sentinel:ServiceName", "coordination")
+        );
+
+        var connection = CoordinationConnection.Resolve(configuration, "resp");
+
+        Assert.NotNull(connection.RespOptions);
+        Assert.NotNull(connection.RespCertificateValidation);
+    }
+
+    [Fact]
     public void Resolve_PostgreSqlPartsWithCaCertificatesPath_SetsTheRootCertificate()
     {
         var configuration = CreateConfiguration(

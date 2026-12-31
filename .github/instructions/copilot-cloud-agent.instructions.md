@@ -15,14 +15,16 @@ everything on it. Only commits pushed from the repository clone survive — work
   `copilot-setup-steps.yml`, so it counts from when the job starts and includes the setup steps; the agent can begin ten
   or more minutes in. `ps -o lstart= -p 1` prints when the runner booted, just before the job started, so it gives a
   safe estimate. Plan the session to end 59 minutes after that time, and start the final
-  `./build/dod.ps1 -Fast -Affected` at least fifteen minutes before then.
+  `./build/dod.ps1 -Fast -Affected` at least fifteen minutes before then, or twenty when the change reaches
+  `NCode.Identity.OpenId.Integration.Tests`.
 - **Push each finished item at once**, from the clone, before starting the next. Do not leave finished work on a side
   branch or worktree to integrate later.
 - **Do not run parallel sub-agents that build.** The standard runner has four cores; concurrent .NET, pnpm, and Docker
   builds slow every agent down rather than finishing more items.
-- **Budget the gates.** On the standard runner a cold `dotnet build` takes about two minutes and
-  `./build/dod.ps1 -Fast -Affected` at most about five; iterate with targeted tests and run the pre-push gate once per
-  item.
+- **Budget the gates.** On the standard runner a cold `dotnet build` takes about two minutes, and
+  `./build/dod.ps1 -Fast -Affected` takes at most about five when the change reaches no integration test. A change that
+  reaches `NCode.Identity.OpenId.Integration.Tests` takes it about 14 to 18 minutes on four cores, about 9 of them in
+  that suite. Iterate with targeted tests and run the pre-push gate once per item.
 - **Validate the chart against a real API server.** `helm` and `kind` are on the runner, and a `kind` cluster starts in
   about a minute. Its API server checks the chart's manifests (`helm install --dry-run=server`), and Pod Security
   admission enforces a namespace labeled `restricted`. Pod-to-pod networking and cluster DNS do not work on the runner,

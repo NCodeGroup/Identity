@@ -331,7 +331,7 @@ DNS is hosted on **Cloudflare DNS (free)**, one zone per domain — Porkbun's ma
 [platform bootstrap runbook](platform-bootstrap.md): registrar hardening at Porkbun, the GitHub organization and the
 public infrastructure repository, the Cloudflare account and a short-lived bootstrap token, the AWS member account with
 IAM Identity Center (home region `us-west-2`), the OCI tenancy for the lab (home region Phoenix), running the bootstrap
-stack, the registrar delegation, and the email-routing verification.
+stack with the Grafana Cloud bootstrap token, the registrar delegation, and the email-routing verification.
 
 **Bootstrap stack**
 ([ADR-1132](decisions/1132-platform-infrastructure-code-is-public-on-github-and-its-state-and-backups-live-in-aws.md)) —
@@ -340,8 +340,10 @@ bucket it creates): the S3 **state bucket** (versioning, encryption, public-acce
 bucket** (Object Lock in compliance mode, 14-day retention); the GitHub OIDC provider with a read-only **plan** role and
 an **apply** role that trusts only the repository's protected `production` environment; the zones (`cloudflare_zone`,
 which outputs the nameservers) and DNSSEC (`cloudflare_zone_dnssec`, which outputs the DS record); scoped Cloudflare
-tokens (`cloudflare_account_token`) stored as SSM `SecureString`s; and, through `integrations/github`, the repository's
-environments and rulesets. Revoke the bootstrap token afterwards.
+tokens (`cloudflare_account_token`) stored as SSM `SecureString`s; the Grafana Cloud stack with, for each cluster, an
+access policy that can only write telemetry and its token, stored as an SSM `SecureString`
+([ADR-1525](decisions/1525-each-clusters-collector-sends-telemetry-to-grafana-cloud-within-series-budgets.md)); and,
+through `integrations/github`, the repository's environments and rulesets. Revoke the bootstrap token afterwards.
 
 **Everything else is OpenTofu** (official `cloudflare/cloudflare` provider) from GitHub Actions in the public
 `NCodeGroup/identity-platform` repository, with zone-scoped tokens read from SSM — one for OpenTofu, a separate
@@ -596,7 +598,8 @@ vCPU and 2 GB each), a 3-node 1 GB managed PostgreSQL, and Valkey in the cluster
 
 1. **Memory on the 2 GB nodes.** With one node lost or recycled during an LKE upgrade, about 4–4.5 GB is left for
    workloads, and these need about 4 GB of it: 3 identity replicas at 512 Mi, Traefik, Valkey with its replica and
-   Sentinels, Flux, cert-manager, Kyverno's two admission controller replicas, a Grafana agent on every node and the
+   Sentinels, Flux, cert-manager, Kyverno's two admission controller replicas, the telemetry collector (the Alloy
+   operator, one Alloy collector, one trace sampler, kube-state-metrics and a node exporter on every node) and the
    management console host.
 2. **Password hashing.**
    [PasswordHasherOptions](../src/NCode.Identity.OpenId.Accounts/Credentials/PasswordHasherOptions.cs) and
@@ -1269,11 +1272,11 @@ Decided in
 the stacks and components is [#87](https://github.com/NCodeGroup/Identity/issues/87).
 
 - **OpenTofu providers** exist for each of the platform's vendors: `linode/linode` (Akamai), `oracle/oci`,
-  `hashicorp/aws`, `hashicorp/azurerm`, `cloudflare/cloudflare` (DNS, Email Routing) and `integrations/github`. Manual
-  steps are limited to account creation and 2FA, short-lived bootstrap credentials, and the registrar delegation; a
-  bootstrap stack creates the buckets, OIDC roles, zones, and vendor tokens ([Domains and DNS](#domains-and-dns)).
-  OpenTofu, pinned by the infrastructure repository's `.opentofu-version`, encrypts state and plans client-side, because
-  they contain connection strings and keys.
+  `hashicorp/aws`, `hashicorp/azurerm`, `cloudflare/cloudflare` (DNS, Email Routing), `grafana/grafana` (the Grafana
+  Cloud stack and its tokens) and `integrations/github`. Manual steps are limited to account creation and 2FA,
+  short-lived bootstrap credentials, and the registrar delegation; a bootstrap stack creates the buckets, OIDC roles,
+  zones, and vendor tokens ([Domains and DNS](#domains-and-dns)). OpenTofu, pinned by the infrastructure repository's
+  `.opentofu-version`, encrypts state and plans client-side, because they contain connection strings and keys.
 - **Repository:** the public `NCodeGroup/identity-platform`, with the guardrails in
   [ADR-1132](decisions/1132-platform-infrastructure-code-is-public-on-github-and-its-state-and-backups-live-in-aws.md) —
   no secrets in Git (push protection, `gitleaks`), no credentials for untrusted pull requests, no plans in public logs

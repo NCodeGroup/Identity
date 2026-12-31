@@ -25,13 +25,10 @@ internal sealed class DispatchPayloadValueSource(
     ILogger<DispatchPayloadValueSource> logger
 ) : IProtectedValueSource
 {
+    /// <summary>
+    /// Gets the number of jobs whose payloads one page reads.
+    /// </summary>
     private const int PageSize = 100;
-
-    private IStoreManagerFactory StoreManagerFactory { get; } = storeManagerFactory;
-
-    private ISecretProtectorProvider ProtectorProvider { get; } = protectorProvider;
-
-    private ILogger<DispatchPayloadValueSource> Logger { get; } = logger;
 
     /// <summary>
     /// Gets the tenant whose jobs an owner holds, <see langword="null"/> for the platform.
@@ -49,6 +46,21 @@ internal sealed class DispatchPayloadValueSource(
                 StringComparison.OrdinalIgnoreCase
             );
     }
+
+    /// <summary>
+    /// Gets the factory of the store managers through which each page of payloads is read and written.
+    /// </summary>
+    private IStoreManagerFactory StoreManagerFactory { get; } = storeManagerFactory;
+
+    /// <summary>
+    /// Gets the provider of the protectors that rewrap the payloads and read the master key that each payload names.
+    /// </summary>
+    private ISecretProtectorProvider ProtectorProvider { get; } = protectorProvider;
+
+    /// <summary>
+    /// Gets the logger that records each page and each job whose payload keeps its master key.
+    /// </summary>
+    private ILogger<DispatchPayloadValueSource> Logger { get; } = logger;
 
     /// <inheritdoc />
     public async ValueTask<ProtectedValueRewrapResult> RewrapAsync(
@@ -103,32 +115,29 @@ internal sealed class DispatchPayloadValueSource(
 
             foreach (var item in matching)
             {
-                string rewritten;
                 try
                 {
                     var context = SecretProtectionContext.ForDispatchJobPayload(item.JobId);
-                    rewritten = protector.RewrapToString(item.ProtectedPayload, context);
-                }
-                catch (CryptographicException exception)
-                {
-                    // The job's id is logged and never its payload.
-                    failed++;
-                    var recordId = item.JobId.ToString("D");
-                    Logger.ProtectedValueRewrapFailed(exception, owner, recordId);
-                    continue;
-                }
+                    var rewritten = protector.RewrapToString(item.ProtectedPayload, context);
 
-                // A job that was delivered, or rewrapped by another pass, since the page was read keeps what it holds.
-                if (
-                    await store.UpdateProtectedPayloadAsync(
+                    // A job that was delivered, or rewrapped by another pass, since the page was read keeps what it
+                    // holds.
+                    var updated = await store.UpdateProtectedPayloadAsync(
                         item.JobId,
                         item.ProtectedPayload,
                         rewritten,
                         cancellationToken
-                    )
-                )
+                    );
+                    if (updated)
+                        rewrapped++;
+                }
+                catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
                 {
-                    rewrapped++;
+                    // A job whose payload cannot be rewrapped or whose row cannot be written keeps its master key, and
+                    // the pass goes on to the next job. The job's id is logged and never its payload.
+                    failed++;
+                    var recordId = item.JobId.ToString("D");
+                    Logger.ProtectedValueRewrapFailed(exception, owner, recordId);
                 }
             }
         } while (cursor is not null);
@@ -143,7 +152,7 @@ internal sealed class DispatchPayloadValueSource(
         CancellationToken cancellationToken
     )
     {
-        var found = new HashSet<Guid>();
+        var found = new HashSet<Guid>(masterKeyIds.Count);
         if (masterKeyIds.Count == 0 || !TryGetJobTenant(owner, out var tenantId))
             return found;
 
@@ -182,9 +191,21 @@ internal sealed class DispatchPayloadValueSource(
         return found;
     }
 
+    /// <summary>
+    /// Gets the prefix that a payload under each master key starts with, which narrows the rows that a page reads.
+    /// </summary>
+    /// <param name="masterKeyIds">The identifiers of the master keys.</param>
+    /// <returns>One prefix for each master key.</returns>
     private string[] GetPrefixes(IReadOnlySet<Guid> masterKeyIds) =>
         [.. masterKeyIds.Select(ProtectorProvider.GetMasterKeyIdPrefix)];
 
+    /// <summary>
+    /// Determines whether a job's payload names one of the master keys.
+    /// </summary>
+    /// <param name="item">The job's payload.</param>
+    /// <param name="masterKeyIds">The identifiers of the master keys.</param>
+    /// <returns><see langword="true"/> when the payload names one of the keys; otherwise,
+    /// <see langword="false"/>.</returns>
     // The prefix only narrows the rows, so the key is confirmed from the payload itself.
     private bool NamesKey(DispatchJobPayload item, IReadOnlySet<Guid> masterKeyIds) =>
         ProtectorProvider.TryReadMasterKeyId(item.ProtectedPayload, out var keyId)

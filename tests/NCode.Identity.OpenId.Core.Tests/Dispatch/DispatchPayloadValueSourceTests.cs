@@ -1,7 +1,6 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: Apache-2.0
 
-using System.Security.Cryptography;
 using System.Text.Json;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
@@ -14,7 +13,7 @@ using Xunit;
 namespace NCode.Identity.OpenId.Core.Tests.Dispatch;
 
 // A rotation rewraps the payloads of pending and parked jobs, so a job stays deliverable once the retired master key is
-// destroyed (ADR-1407, ADR-1558).
+// destroyed, and a job whose payload is not rewrapped keeps its key (ADR-1407, ADR-1558).
 public sealed class DispatchPayloadValueSourceTests : BaseTests
 {
     private const string TenantId = "tenant-1";
@@ -25,12 +24,39 @@ public sealed class DispatchPayloadValueSourceTests : BaseTests
     private FakeKeyRingProvider Provider { get; } = new();
     private Dictionary<Guid, string> Rows { get; } = [];
     private List<string?> PagedTenants { get; } = [];
+    private Mock<IStoreManagerFactory> MockStoreManagerFactory { get; }
+    private Mock<IStoreManager> MockStoreManager { get; }
+    private Mock<IDispatchJobStore> MockStore { get; }
     private DispatchPayloadValueSource Source { get; }
 
     public DispatchPayloadValueSourceTests()
     {
-        var store = CreateLooseMock<IDispatchJobStore>();
-        store
+        MockStoreManagerFactory = CreateStrictMock<IStoreManagerFactory>();
+        MockStoreManager = CreateStrictMock<IStoreManager>();
+        MockStore = CreateStrictMock<IDispatchJobStore>();
+
+        Source = new DispatchPayloadValueSource(
+            MockStoreManagerFactory.Object,
+            Provider,
+            NullLogger<DispatchPayloadValueSource>.Instance
+        );
+    }
+
+    #region Helpers
+
+    // Each page is read through a store manager of its own, and holds every row whose payload starts with a prefix.
+    private void SetupPages()
+    {
+        MockStoreManagerFactory
+            .Setup(x => x.CreateAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(MockStoreManager.Object)
+            .Verifiable();
+        MockStoreManager
+            .Setup(x => x.GetStore<IDispatchJobStore>())
+            .Returns(MockStore.Object)
+            .Verifiable();
+        MockStoreManager.Setup(x => x.DisposeAsync()).Returns(ValueTask.CompletedTask).Verifiable();
+        MockStore
             .Setup(x =>
                 x.GetProtectedPayloadPageAsync(
                     It.IsAny<string?>(),
@@ -64,8 +90,13 @@ public sealed class DispatchPayloadValueSourceTests : BaseTests
                         new PagedResult<DispatchJobPayload> { Items = items, NextCursor = null }
                     );
                 }
-            );
-        store
+            )
+            .Verifiable();
+    }
+
+    // A row's payload is replaced only while the row still holds the payload that was read.
+    private void SetupUpdates() =>
+        MockStore
             .Setup(x =>
                 x.UpdateProtectedPayloadAsync(
                     It.IsAny<Guid>(),
@@ -83,26 +114,12 @@ public sealed class DispatchPayloadValueSourceTests : BaseTests
                     Rows[jobId] = replacement;
                     return new ValueTask<bool>(true);
                 }
-            );
-
-        var manager = CreateLooseMock<IStoreManager>();
-        manager.Setup(x => x.GetStore<IDispatchJobStore>()).Returns(store.Object);
-        manager.Setup(x => x.DisposeAsync()).Returns(ValueTask.CompletedTask);
-
-        var factory = CreateLooseMock<IStoreManagerFactory>();
-        factory
-            .Setup(x => x.CreateAsync(It.IsAny<CancellationToken>()))
-            .Returns(new ValueTask<IStoreManager>(manager.Object));
-
-        Source = new DispatchPayloadValueSource(
-            factory.Object,
-            Provider,
-            NullLogger<DispatchPayloadValueSource>.Instance
-        );
-    }
+            )
+            .Verifiable();
 
     private async ValueTask<Guid> AddJobAsync(
         DefaultDispatchPayloadProtector protector,
+        string token,
         CancellationToken cancellationToken
     )
     {
@@ -110,20 +127,24 @@ public sealed class DispatchPayloadValueSourceTests : BaseTests
         Rows[jobId] = await protector.ProtectAsync(
             TenantId,
             jobId,
-            JsonSerializer.SerializeToElement(new { token = Secret }),
+            JsonSerializer.SerializeToElement(new { token }),
             cancellationToken
         );
         return jobId;
     }
+
+    #endregion
 
     #region RewrapAsync Tests
 
     [Fact]
     public async Task RewrapAsync_AfterARotation_KeepsAPendingJobDeliverableOnceTheRetiredKeyIsDestroyed()
     {
+        SetupPages();
+        SetupUpdates();
         var cancellationToken = CancellationToken.None;
         var protector = new DefaultDispatchPayloadProtector(Provider);
-        var jobId = await AddJobAsync(protector, cancellationToken);
+        var jobId = await AddJobAsync(protector, Secret, cancellationToken);
         var retired = Provider.ActiveKeyId;
         Provider.Rotate();
         var retiredKeys = new HashSet<Guid> { retired };
@@ -144,30 +165,13 @@ public sealed class DispatchPayloadValueSourceTests : BaseTests
     }
 
     [Fact]
-    public async Task RewrapAsync_WithoutARewrap_LeavesTheJobUnreadableOnceTheRetiredKeyIsDestroyed()
-    {
-        var cancellationToken = CancellationToken.None;
-        var protector = new DefaultDispatchPayloadProtector(Provider);
-        var jobId = await AddJobAsync(protector, cancellationToken);
-        var retired = Provider.ActiveKeyId;
-        Provider.Rotate();
-        var retiredKeys = new HashSet<Guid> { retired };
-
-        var referenced = await Source.FindReferencedAsync(Tenant, retiredKeys, cancellationToken);
-        Provider.Destroy(retired);
-
-        Assert.Equal(retiredKeys, referenced);
-        await Assert.ThrowsAsync<CryptographicException>(async () =>
-            await protector.UnprotectAsync(TenantId, jobId, Rows[jobId], cancellationToken)
-        );
-    }
-
-    [Fact]
     public async Task RewrapAsync_WhenTheJobIsDeliveredMeanwhile_WritesNothing()
     {
+        SetupPages();
+        SetupUpdates();
         var cancellationToken = CancellationToken.None;
         var protector = new DefaultDispatchPayloadProtector(Provider);
-        var jobId = await AddJobAsync(protector, cancellationToken);
+        var jobId = await AddJobAsync(protector, Secret, cancellationToken);
         var retired = Provider.ActiveKeyId;
         Provider.Rotate();
         Provider.OnRewrap = () => Rows[jobId] = string.Empty;
@@ -183,8 +187,87 @@ public sealed class DispatchPayloadValueSourceTests : BaseTests
     }
 
     [Fact]
+    public async Task RewrapAsync_WhenTheRetiredKeyIsDestroyed_CountsEveryJobOfThePageFailed()
+    {
+        SetupPages();
+        var cancellationToken = CancellationToken.None;
+        var protector = new DefaultDispatchPayloadProtector(Provider);
+        await AddJobAsync(protector, "first-secret", cancellationToken);
+        await AddJobAsync(protector, "second-secret", cancellationToken);
+        var retired = Provider.ActiveKeyId;
+        Provider.Rotate();
+        Provider.Destroy(retired);
+
+        var result = await Source.RewrapAsync(
+            Tenant,
+            new HashSet<Guid> { retired },
+            cancellationToken
+        );
+
+        Assert.Equal(new ProtectedValueRewrapResult(0, 2), result);
+    }
+
+    [Fact]
+    public async Task RewrapAsync_WhenAPayloadFailsItsContextCheck_CountsItFailedAndRewrapsTheOthers()
+    {
+        SetupPages();
+        SetupUpdates();
+        var cancellationToken = CancellationToken.None;
+        var protector = new DefaultDispatchPayloadProtector(Provider);
+        var firstId = await AddJobAsync(protector, "first-secret", cancellationToken);
+        await AddJobAsync(protector, "second-secret", cancellationToken);
+        // A payload in another job's row was protected for the first job alone.
+        Rows[Guid.CreateVersion7()] = Rows[firstId];
+        var retired = Provider.ActiveKeyId;
+        Provider.Rotate();
+
+        var result = await Source.RewrapAsync(
+            Tenant,
+            new HashSet<Guid> { retired },
+            cancellationToken
+        );
+
+        Assert.Equal(new ProtectedValueRewrapResult(2, 1), result);
+    }
+
+    [Fact]
+    public async Task RewrapAsync_WhenAJobsRowCannotBeWritten_CountsItFailedAndRewrapsTheOthers()
+    {
+        SetupPages();
+        SetupUpdates();
+        var cancellationToken = CancellationToken.None;
+        var protector = new DefaultDispatchPayloadProtector(Provider);
+        var firstId = await AddJobAsync(protector, "first-secret", cancellationToken);
+        await AddJobAsync(protector, "second-secret", cancellationToken);
+        var retired = Provider.ActiveKeyId;
+        Provider.Rotate();
+        var exception = new InvalidOperationException("The connection was closed.");
+        MockStore
+            .Setup(x =>
+                x.UpdateProtectedPayloadAsync(
+                    firstId,
+                    It.IsAny<string>(),
+                    It.IsAny<string>(),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .ThrowsAsync(exception)
+            .Verifiable();
+
+        var result = await Source.RewrapAsync(
+            Tenant,
+            new HashSet<Guid> { retired },
+            cancellationToken
+        );
+
+        Assert.Equal(new ProtectedValueRewrapResult(1, 1), result);
+    }
+
+    [Fact]
     public async Task RewrapAsync_ForThePlatform_ReadsTheJobsOfNoTenant()
     {
+        SetupPages();
+
         var result = await Source.RewrapAsync(
             SecretOwner.Platform,
             new HashSet<Guid> { Provider.ActiveKeyId },
@@ -193,6 +276,40 @@ public sealed class DispatchPayloadValueSourceTests : BaseTests
 
         Assert.Equal(new ProtectedValueRewrapResult(0, 0), result);
         Assert.Equal([null], PagedTenants);
+    }
+
+    [Fact]
+    public async Task RewrapAsync_ForATeam_ReturnsNoneWithoutReadingAPage()
+    {
+        var team = new SecretOwner(SecretOwnerTypes.Team, "team-1");
+
+        var result = await Source.RewrapAsync(
+            team,
+            new HashSet<Guid> { Provider.ActiveKeyId },
+            CancellationToken.None
+        );
+
+        Assert.Equal(ProtectedValueRewrapResult.None, result);
+    }
+
+    #endregion
+
+    #region FindReferencedAsync Tests
+
+    [Fact]
+    public async Task FindReferencedAsync_WhenAPendingJobIsNotRewrapped_NamesTheRetiredKey()
+    {
+        SetupPages();
+        var cancellationToken = CancellationToken.None;
+        var protector = new DefaultDispatchPayloadProtector(Provider);
+        await AddJobAsync(protector, Secret, cancellationToken);
+        var retired = Provider.ActiveKeyId;
+        Provider.Rotate();
+        var retiredKeys = new HashSet<Guid> { retired };
+
+        var referenced = await Source.FindReferencedAsync(Tenant, retiredKeys, cancellationToken);
+
+        Assert.Equal(retiredKeys, referenced);
     }
 
     #endregion

@@ -27,7 +27,7 @@ internal sealed class FakeKeyRingProvider : ISecretProtectorProvider
 
     public void Rotate()
     {
-        ActiveKeyId = Guid.NewGuid();
+        ActiveKeyId = Guid.CreateVersion7();
         LiveKeys.Add(ActiveKeyId);
     }
 

@@ -199,8 +199,9 @@ authentication context, the audit trail and the end of sessions follow what the 
 12. **A requirement binds every way in.** A connection requires a second factor when its effective `mfa_required` or
     `email_mfa_required` is set, and no way in which the server authenticates its users passes without one.
     - The resource-owner password grant carries no factor. It is refused for a connection that requires one, before the
-      password is verified, and for an account that holds an authenticator, after it is. Both answers are a wrong
-      password's, and both are audited with the code `second_factor_required`.
+      password is verified, and for an account that holds an authenticator, after it is; a credential of a kind that no
+      registered factor names counts as an authenticator, so a host without the interactive surface fails closed. Both
+      answers are a wrong password's, and both are audited with the code `second_factor_required`.
     - A grant that presents another provider's token carries no factor either, so it accepts no token of a connection
       that requires one.
     - A sign-in that another provider proves has no local account to hold an authenticator. It is refused with

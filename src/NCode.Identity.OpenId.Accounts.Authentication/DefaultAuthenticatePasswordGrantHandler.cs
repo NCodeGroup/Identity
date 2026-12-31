@@ -30,7 +30,8 @@ namespace NCode.Identity.OpenId.Accounts.Authentication;
 /// password for an account that reached its limit of failed attempts is verified against the store's dummy hash and
 /// refused, as a wrong one is. A connection that requires a second factor refuses the grant before any password is
 /// verified, because the grant carries no second factor. An enabled account that holds a credential of a standalone
-/// second-factor kind is refused after its password is verified, for the same reason.
+/// second-factor kind, or of a kind no registered factor names, is refused after its password is verified, for the same
+/// reason.
 /// </summary>
 internal class DefaultAuthenticatePasswordGrantHandler(
     IStoreManagerFactory storeManagerFactory,
@@ -39,7 +40,7 @@ internal class DefaultAuthenticatePasswordGrantHandler(
     IPrincipalResolver principalResolver,
     IAuditEventRecorder auditEventRecorder,
     IPasswordAttemptLimiter passwordAttemptLimiter,
-    IInteractiveSecondFactorCatalog secondFactorCatalog
+    IEnumerable<IInteractiveSecondFactor> secondFactors
 ) : ICommandResponseHandler<AuthenticatePasswordGrantCommand, AuthenticateSubjectDisposition>
 {
     internal const string InvalidCredentialsErrorCode = "invalid_credentials";
@@ -64,7 +65,25 @@ internal class DefaultAuthenticatePasswordGrantHandler(
     private IPrincipalResolver PrincipalResolver { get; } = principalResolver;
     private IAuditEventRecorder AuditEventRecorder { get; } = auditEventRecorder;
     private IPasswordAttemptLimiter PasswordAttemptLimiter { get; } = passwordAttemptLimiter;
-    private IInteractiveSecondFactorCatalog SecondFactorCatalog { get; } = secondFactorCatalog;
+
+    /// <summary>
+    /// Gets the registered second factors by their kind, the first registration of a kind winning.
+    /// </summary>
+    private IReadOnlyDictionary<string, IInteractiveSecondFactor> SecondFactorsByKind { get; } =
+        IndexByKind(secondFactors);
+
+    private static Dictionary<string, IInteractiveSecondFactor> IndexByKind(
+        IEnumerable<IInteractiveSecondFactor> secondFactors
+    )
+    {
+        var index = new Dictionary<string, IInteractiveSecondFactor>(StringComparer.Ordinal);
+        foreach (var factor in secondFactors)
+        {
+            index.TryAdd(factor.Kind, factor);
+        }
+
+        return index;
+    }
 
     internal virtual AuthenticateSubjectDisposition Failed() => new();
 
@@ -257,7 +276,12 @@ internal class DefaultAuthenticatePasswordGrantHandler(
         );
         foreach (var credential in credentials)
         {
-            if (SecondFactorCatalog.TryGet(credential.Kind, out var factor) && factor.IsStandalone)
+            // A credential the host can't judge counts as an authenticator, so a host without the interactive surface,
+            // which registers no kind, fails closed.
+            if (
+                !SecondFactorsByKind.TryGetValue(credential.Kind, out var factor)
+                || factor.IsStandalone
+            )
             {
                 return true;
             }

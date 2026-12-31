@@ -28,8 +28,9 @@ The forces:
 - **Only the subject is stable.** OpenID Connect Core 1.0 §5.7 makes `iss` and `sub` together the only stable identifier
   of a user, and names `email` and `preferred_username` as claims that must not identify one.
 
-The decision is right if the claims of an identity can be read from the connection's options alone, and if no value a
-provider sends lets its connection reach a principal outside the email domains the operator listed.
+The decision is right if the claims of an identity can be read from the connection's options alone, and if, under the
+default linking settings, no value a provider sends lets its connection reach a principal outside the email domains the
+operator listed.
 
 ## Decision
 
@@ -136,18 +137,21 @@ otherwise:
 1. The mapping produced exactly one `email` value, and it holds one address.
 2. The text after its last `@`, as an ASCII-compatible domain name compared without case, equals an entry of
    `trusted_email_domains`. An entry names one domain; it covers no subdomain, and there is no wildcard.
-3. The provider asserted `email_verified` as `true`, as a boolean or as the string that some providers send. When it
-   asserted nothing, `trust_unmarked_email` decides, `false` by default, for a provider that owns the domain and sends
-   no such claim, such as a company's own Entra ID tenant. An asserted `false` is always final.
+3. The provider asserted `email_verified` as `true`, as a boolean or as the string that some providers send. That
+   assertion speaks for the upstream `email` claim alone (OpenID Connect Core 1.0 §5.1), so an address the mapping read
+   from another claim counts as one the provider asserted nothing about. When it asserted nothing,
+   `trust_unmarked_email` decides, `false` by default, for a provider that owns the domain and sends no such claim, such
+   as a company's own Entra ID tenant. An asserted `false` is always final.
 
 `trusted_email_domains` is empty by default, so a connection links nobody until its operator says which domains its
 provider speaks for. `IFederatedIdentityLinkingPolicy` reads the result through the connection's settings, unchanged:
 with the default settings an unverified email is neither recorded as a join key nor matched, so a connection can attach
 only to a principal whose join key lies in its listed domains.
 
-A tenant that joins on another claim sets `federated_identity_join_claim` and `federated_identity_verified_claim` and
-maps both from the provider. That trusts the provider for every value of the claim, which is the operator's explicit
-choice.
+A tenant that joins on another claim sets `federated_identity_join_claim` and `federated_identity_verified_claim`, the
+latter a claim type the server does not own, and maps both from the provider. That setting, like turning
+`federated_identity_require_verified` off, gives up the bound of the trusted domains: the connection's provider is then
+trusted for every join key it sends, which can be another user's, and that is the operator's explicit choice.
 
 ### 7. The first sign-in
 

@@ -286,7 +286,8 @@ public class LocalAccountSecondFactorTests
                 && candidate.ResourceValues?.ToString().Contains("removedSecondFactors") == true
         );
         Assert.Equal("local_account", change.ResourceType);
-        var values = change.ResourceValues!.Value.ToString();
+        var resourceValues = Assert.NotNull(change.ResourceValues);
+        var values = resourceValues.ToString();
         Assert.Contains(TotpCredentialId, values, StringComparison.Ordinal);
         Assert.DoesNotContain("Phone", values, StringComparison.Ordinal);
         Assert.DoesNotContain(SecretText, values, StringComparison.Ordinal);

@@ -27,8 +27,9 @@ public class ShapeClaimsSamples
                 metadata is { SystemMetadata: { ValueKind: JsonValueKind.Object } system }
                 && system.TryGetProperty("team", out var team)
                 && team.ValueKind == JsonValueKind.String
+                && team.GetString() is { } value
             )
-                context.Api.Set("team", team.GetString()!);
+                context.Api.Set("team", value);
             else
                 context.Api.Remove("team");
         }
@@ -113,9 +114,11 @@ public class ShapeClaimsSamples
 
         var registration = Assert.Single(
             builder.Services.Where(x => x.ServiceType == typeof(ClaimShaperRegistration)),
-            x => ((ClaimShaperRegistration)x.ImplementationInstance!).Name == "team"
+            x => x.ImplementationInstance is ClaimShaperRegistration { Name: "team" }
         );
-        var team = (ClaimShaperRegistration)registration.ImplementationInstance!;
+        var team = Assert.IsType<ClaimShaperRegistration>(
+            registration.ImplementationInstance
+        );
         Assert.Equal(
             [ClaimShapingStages.AccessToken, ClaimShapingStages.IdToken],
             team.Stages
@@ -164,9 +167,11 @@ public class ShapeClaimsSamples
             builder.Services,
             x =>
                 x.ServiceType == typeof(ClaimShaperRegistration)
-                && ((ClaimShaperRegistration)x.ImplementationInstance!).Name == "badge"
+                && x.ImplementationInstance is ClaimShaperRegistration { Name: "badge" }
         );
-        var badge = (ClaimShaperRegistration)registration.ImplementationInstance!;
+        var badge = Assert.IsType<ClaimShaperRegistration>(
+            registration.ImplementationInstance
+        );
         Assert.Equal(["team"], badge.After);
         Assert.Equal([ClaimShapingStages.AccessToken], badge.Stages);
     }

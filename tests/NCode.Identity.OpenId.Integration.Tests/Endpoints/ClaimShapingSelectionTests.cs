@@ -109,10 +109,12 @@ public class ClaimShapingSelectionTests
 
         var body = await response.Content.ReadAsStringAsync(cancellationToken);
         Assert.True(response.StatusCode == HttpStatusCode.OK, body);
-        var accessToken = DecodeJwtPayload(
-            JsonElement.Parse(body).GetProperty("access_token").GetString()!
-        );
-        return accessToken.GetProperty(ColorClaim).GetString()!;
+        var accessTokenValue = JsonElement.Parse(body).GetProperty("access_token").GetString();
+        Assert.NotNull(accessTokenValue);
+        var accessToken = DecodeJwtPayload(accessTokenValue);
+        var color = accessToken.GetProperty(ColorClaim).GetString();
+        Assert.NotNull(color);
+        return color;
     }
 
     [Fact]
@@ -192,7 +194,8 @@ public class ClaimShapingSelectionTests
         );
         var createBody = await createResponse.Content.ReadAsStringAsync(CancellationToken.None);
         Assert.True(createResponse.StatusCode == HttpStatusCode.Created, createBody);
-        var clientId = JsonElement.Parse(createBody).GetProperty("clientId").GetString()!;
+        var clientId = JsonElement.Parse(createBody).GetProperty("clientId").GetString();
+        Assert.NotNull(clientId);
 
         var operations = new[]
         {

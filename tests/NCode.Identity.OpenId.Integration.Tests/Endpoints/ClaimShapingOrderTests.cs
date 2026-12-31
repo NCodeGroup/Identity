@@ -123,9 +123,9 @@ public class ClaimShapingOrderTests
 
         var body = await response.Content.ReadAsStringAsync();
         Assert.True(response.StatusCode == HttpStatusCode.OK, body);
-        var accessToken = DecodeJwtPayload(
-            JsonElement.Parse(body).GetProperty("access_token").GetString()!
-        );
+        var accessTokenValue = JsonElement.Parse(body).GetProperty("access_token").GetString();
+        Assert.NotNull(accessTokenValue);
+        var accessToken = DecodeJwtPayload(accessTokenValue);
         Assert.Equal("badge-gold", accessToken.GetProperty(BadgeClaim).GetString());
     }
 }

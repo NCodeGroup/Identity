@@ -31,13 +31,14 @@ public class ClaimShapingRegistrationTests
     }
 
     private static ClaimShaperRegistration SingleRegistration(IServiceCollection services) =>
-        (ClaimShaperRegistration)
+        Assert.IsType<ClaimShaperRegistration>(
             Assert
                 .Single(
                     services,
                     descriptor => descriptor.ServiceType == typeof(ClaimShaperRegistration)
                 )
-                .ImplementationInstance!;
+                .ImplementationInstance
+        );
 
     #endregion
 

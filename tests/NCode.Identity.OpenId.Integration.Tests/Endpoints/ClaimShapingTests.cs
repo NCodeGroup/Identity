@@ -343,11 +343,15 @@ public class ClaimShapingTests
         Assert.True(response.StatusCode == HttpStatusCode.OK, body);
         var root = JsonElement.Parse(body);
 
-        var accessToken = DecodeJwtPayload(root.GetProperty("access_token").GetString()!);
+        var accessTokenValue = root.GetProperty("access_token").GetString();
+        Assert.NotNull(accessTokenValue);
+        var accessToken = DecodeJwtPayload(accessTokenValue);
         Assert.Equal("blue", accessToken.GetProperty(TeamClaim).GetString());
         Assert.False(accessToken.TryGetProperty("email", out _));
 
-        var idToken = DecodeJwtPayload(root.GetProperty("id_token").GetString()!);
+        var idTokenValue = root.GetProperty("id_token").GetString();
+        Assert.NotNull(idTokenValue);
+        var idToken = DecodeJwtPayload(idTokenValue);
         Assert.Equal("blue", idToken.GetProperty(TeamClaim).GetString());
         Assert.False(idToken.TryGetProperty("email", out _));
     }
@@ -406,9 +410,9 @@ public class ClaimShapingTests
 
         var body = await response.Content.ReadAsStringAsync();
         Assert.True(response.StatusCode == HttpStatusCode.OK, body);
-        var accessToken = DecodeJwtPayload(
-            JsonElement.Parse(body).GetProperty("access_token").GetString()!
-        );
+        var accessTokenValue = JsonElement.Parse(body).GetProperty("access_token").GetString();
+        Assert.NotNull(accessTokenValue);
+        var accessToken = DecodeJwtPayload(accessTokenValue);
         Assert.Equal("gold", accessToken.GetProperty(SystemNamespace + "plan").GetString());
         Assert.Equal(5, accessToken.GetProperty(SystemNamespace + "seats").GetInt64());
         Assert.False(accessToken.TryGetProperty("plan", out _));
@@ -447,9 +451,9 @@ public class ClaimShapingTests
 
         var body = await response.Content.ReadAsStringAsync();
         Assert.True(response.StatusCode == HttpStatusCode.OK, body);
-        var accessToken = DecodeJwtPayload(
-            JsonElement.Parse(body).GetProperty("access_token").GetString()!
-        );
+        var accessTokenValue = JsonElement.Parse(body).GetProperty("access_token").GetString();
+        Assert.NotNull(accessTokenValue);
+        var accessToken = DecodeJwtPayload(accessTokenValue);
         Assert.Equal("blue", accessToken.GetProperty(TeamClaim).GetString());
     }
 

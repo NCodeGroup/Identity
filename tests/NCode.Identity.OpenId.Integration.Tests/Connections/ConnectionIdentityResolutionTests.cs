@@ -172,7 +172,7 @@ public class ConnectionIdentityResolutionTests
 
     #endregion
 
-    #region Resolution
+    #region ResolvePrincipalIdAsync Tests
 
     [Fact]
     public async Task ResolvePrincipalIdAsync_WhenTheSameIdentityReturns_ResolvesToOnePrincipal()
@@ -265,10 +265,6 @@ public class ConnectionIdentityResolutionTests
 
         Assert.NotEqual(clientPrincipalId, principalId);
     }
-
-    #endregion
-
-    #region Linking
 
     [Fact]
     public async Task ResolvePrincipalIdAsync_WhenTheJoinClaimsDiffer_ResolvesToTwoPrincipals()

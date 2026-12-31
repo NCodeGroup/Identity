@@ -209,7 +209,7 @@ public sealed class DefaultPrincipalResolverTests : BaseTests
 
     #endregion
 
-    #region ResolvePrincipalIdOrDefaultAsync
+    #region ResolvePrincipalIdOrDefaultAsync Tests
 
     [Fact]
     public async Task ResolvePrincipalIdOrDefaultAsync_WhenSubjectIsPrincipalId_ReturnsIt()
@@ -317,7 +317,7 @@ public sealed class DefaultPrincipalResolverTests : BaseTests
 
     #endregion
 
-    #region ResolvePrincipalIdAsync
+    #region ResolvePrincipalIdAsync Tests
 
     [Fact]
     public async Task ResolvePrincipalIdAsync_WhenTheConnectionIdentityIsKnown_ReturnsItsPrincipalWithoutProvisioning()

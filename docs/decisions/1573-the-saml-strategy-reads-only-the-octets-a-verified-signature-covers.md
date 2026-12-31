@@ -173,7 +173,7 @@ The three libraries were read at their newest release of December 2026.
 | Wrapping | Checks the reference and the transforms, then reads the same tree | The same, and fixed a wrapping flaw in November 2026 | Verifies while it reads, over an assertion alone | Reads the verified octets |
 | Entity expansion | No resolver, a depth limit | DTD prohibited | Bounded reader | DTD prohibited, bounded |
 | Keys | `X509Certificate2` | `X509Certificate2` | `SecurityKey`, a second key model | NCode.Secrets |
-| Brings to a consumer | Three Microsoft.IdentityModel packages and `System.Configuration.ConfigurationManager` | Microsoft.IdentityModel and `System.ServiceModel.Primitives` | Microsoft.IdentityModel | `System.Security.Cryptography.Xml` |
+| Brings to a consumer | Three Microsoft.IdentityModel packages, `System.Configuration.ConfigurationManager` and `System.Security.Cryptography.Xml` | Microsoft.IdentityModel, `System.ServiceModel.Primitives` and `System.Security.Cryptography.Xml` | Microsoft.IdentityModel | `System.Security.Cryptography.Xml` |
 
 - **Sustainsys.Saml2 behind a seam.** Rejected: a connection is configured at run time in a tenant's data, which is the
   dynamic configuration version 3 puts in its paid tier, and the version it develops for everyone's use takes fixes

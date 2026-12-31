@@ -18,7 +18,8 @@ The forces:
   WS-Federation common is Active Directory Federation Services (AD FS), which many companies run themselves.
 - **What AD FS speaks.** Microsoft's protocol documents date each protocol by the Windows Server release that first had
   it: WS-Federation in every AD FS, SAML 2.0 from Windows Server 2008 R2, OAuth 2.0 from Windows Server 2012 R2, and
-  OpenID Connect from Windows Server 2016.
+  OpenID Connect from Windows Server 2016. AD FS 2.0, a download for Windows Server 2008 and 2008 R2, speaks SAML 2.0 as
+  well.
 - **Which AD FS is supported.** The last Extended Security Update of Windows Server 2012 R2 ended on 2026-10-13. Every
   release Microsoft still supports, 2016 and later, speaks all three protocols.
 - **What a WS-Federation response proves.** The response carries a security token and, optionally, `wctx`, a context
@@ -52,8 +53,9 @@ strategy of the family speaks WS-Federation.**
    presented tokens too
    ([ADR-1576](1576-a-saml-assertion-is-a-presented-token-that-the-saml-bearer-grant-spends-once.md)).
 3. **AD FS is reached with either.** An operator of AD FS on Windows Server 2016 or later registers this server as an
-   OpenID Connect application or as a SAML 2.0 relying party. AD FS on Windows Server 2008 R2 to 2012 R2 speaks SAML
-   2.0, so `saml` reaches it as well, though Microsoft supports none of those releases.
+   OpenID Connect application or as a SAML 2.0 relying party. AD FS 2.0 on Windows Server 2008 and 2008 R2, and the AD
+   FS of Windows Server 2012 and 2012 R2, speak SAML 2.0, so `saml` reaches them as well, though Microsoft supports none
+   of those Windows Server releases.
 4. **WS-Federation is declined, not deferred.** No strategy name, package name or option is reserved for it. The
    strategy vocabulary is open ([ADR-1150](1150-vocabularies-are-open-unless-provably-closed.md)), so a deployment that
    must accept it registers a strategy of its own behind the redirect seam, and owns that validator.
@@ -85,8 +87,8 @@ Chosen: `oidc`, then `saml`, and nothing for WS-Federation.
 
 ## Consequences
 
-- A company that runs AD FS on a release before Windows Server 2008 R2, or whose policy allows WS-Federation alone,
-  cannot federate without a strategy of its deployment's own.
+- A company that runs AD FS 1.x, which speaks WS-Federation alone, or whose policy allows WS-Federation alone, cannot
+  federate without a strategy of its deployment's own.
 - One XML reader and one assertion format carry the whole risk of XML, in one opt-in package.
 - An operator who asks for WS-Federation is pointed at the SAML 2.0 relying party of the same AD FS.
 - A smell that this is wrong: several deployments that each register a WS-Federation strategy of their own.
@@ -101,6 +103,8 @@ Chosen: `oidc`, then `saml`, and nothing for WS-Federation.
   the Windows Server release that first had each protocol.
 - [AD FS OpenID Connect and OAuth concepts](https://learn.microsoft.com/en-us/windows-server/identity/ad-fs/development/ad-fs-openid-connect-oauth-concepts):
   "Applies to Active Directory Federation Services (AD FS) 2016 and later".
+- [Availability and description of AD FS 2.0](https://learn.microsoft.com/en-us/troubleshoot/windows-server/identity/availability-description-afds):
+  the Windows Server releases it installs on.
 - [Windows Server 2012 R2 lifecycle](https://learn.microsoft.com/en-us/lifecycle/products/windows-server-2012-r2).
 - [WS-Federation 1.2](https://docs.oasis-open.org/wsfed/federation/v1.2/os/ws-federation-1.2-spec-os.html) §13: the
   passive requestor's parameters, `wresult` and the optional `wctx`.

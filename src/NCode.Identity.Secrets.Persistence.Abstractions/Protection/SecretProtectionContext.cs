@@ -81,4 +81,14 @@ public readonly record struct SecretProtectionContext
         var itemId = jobId.ToString("D");
         return new SecretProtectionContext(SecretProtectionPurposes.DispatchJobPayload, itemId);
     }
+
+    /// <summary>
+    /// Creates the context for the secret of a single local account credential. The item identifier is the identifier
+    /// of the credential.
+    /// </summary>
+    /// <param name="credentialId">The identifier of the account credential.</param>
+    /// <returns>The <see cref="SecretProtectionContext"/> for the secret of the account credential.</returns>
+    // See ADR-1566.
+    public static SecretProtectionContext ForAccountCredential(string credentialId) =>
+        new(SecretProtectionPurposes.AccountCredential, credentialId);
 }

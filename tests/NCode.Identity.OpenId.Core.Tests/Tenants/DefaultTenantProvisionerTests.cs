@@ -2,12 +2,14 @@
 // SPDX-License-Identifier: Apache-2.0
 
 using System.Text.Json;
-using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Testing;
 using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Time.Testing;
 using Moq;
 using NCode.Identity.AspNetCore;
 using NCode.Identity.OpenId.GlobalDirectory;
+using NCode.Identity.OpenId.Logging;
 using NCode.Identity.OpenId.Persistence.DataContracts;
 using NCode.Identity.OpenId.Persistence.Stores;
 using NCode.Identity.OpenId.Persistence.Tenants;
@@ -81,11 +83,13 @@ public sealed class DefaultTenantProvisionerTests : IDisposable
             MockTeamProvisioner.Object,
             MockTenantPlacer.Object,
             TimeProvider,
-            NullLogger<DefaultTenantProvisioner>.Instance
+            Logger
         );
 
     private FakeTimeProvider TimeProvider { get; } =
         new(new DateTimeOffset(2026, 11, 4, 12, 0, 0, TimeSpan.Zero));
+
+    private FakeLogger<DefaultTenantProvisioner> Logger { get; } = new();
 
     public void Dispose() => Mocks.Verify();
 
@@ -1334,6 +1338,7 @@ public sealed class DefaultTenantProvisionerTests : IDisposable
         SetupControlPlaneTenantId();
         var root = CreateTenant(RootTenantId);
         var failure = new InvalidOperationException("contributor failed");
+        var destroyFailure = new InvalidOperationException("destroy failed");
         var ran = new List<string>();
         SetupStoreManager();
         SetupGetTenant(RootTenantId, root);
@@ -1343,9 +1348,7 @@ public sealed class DefaultTenantProvisionerTests : IDisposable
             .Callback(
                 (SeedTenantCommand command, CancellationToken _) =>
                 {
-                    command.Context.RunAfterFailure(_ =>
-                        ValueTask.FromException(new InvalidOperationException("destroy failed"))
-                    );
+                    command.Context.RunAfterFailure(_ => ValueTask.FromException(destroyFailure));
                     command.Context.RunAfterFailure(_ =>
                     {
                         ran.Add("second");
@@ -1362,6 +1365,12 @@ public sealed class DefaultTenantProvisionerTests : IDisposable
 
         Assert.Same(failure, exception);
         Assert.Equal(["second"], ran);
+        var record = Assert.Single(
+            Logger.Collector.GetSnapshot(),
+            entry => entry.Id.Id == EventIds.TenantSeedFailureStepFailed
+        );
+        Assert.Equal(LogLevel.Warning, record.Level);
+        Assert.Same(destroyFailure, record.Exception);
     }
 
     [Fact]

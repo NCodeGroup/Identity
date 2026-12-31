@@ -109,6 +109,8 @@ public class CoordinationConnectionTests
         var connection = CoordinationConnection.Resolve(configuration, "resp");
 
         var options = Assert.IsType<ConfigurationOptions>(connection.RespOptions);
+        Assert.Equal("identity", options.User);
+        Assert.Equal(Password, options.Password);
         Assert.Equal("", options.SentinelUser);
         Assert.Equal("", options.SentinelPassword);
     }
@@ -259,16 +261,19 @@ public class CoordinationConnectionTests
     [Theory]
     [InlineData("CoordinationConnection:Sentinel:Address", "sentinel")]
     [InlineData("CoordinationConnection:Sentinel:Addresses", "sentinel")]
-    public void Resolve_SentinelKeyThatIsNoPart_Throws(string key, string value)
+    public void Resolve_SentinelKeyThatIsNoPart_ThrowsNamingTheKey(string key, string value)
     {
         var configuration = CreateConfiguration(
+            ("CoordinationConnection:Sentinel:Addresses:0", "sentinel"),
             ("CoordinationConnection:Sentinel:ServiceName", "coordination"),
             (key, value)
         );
 
-        Assert.ThrowsAny<InvalidOperationException>(() =>
+        var exception = Assert.ThrowsAny<InvalidOperationException>(() =>
             CoordinationConnection.Resolve(configuration, "resp")
         );
+
+        Assert.Contains($"'{key}':", exception.Message);
     }
 
     [Fact]

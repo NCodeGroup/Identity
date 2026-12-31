@@ -87,21 +87,20 @@ public sealed class SentinelEndToEndTests(SentinelContainerFixture fixture)
     #region AddIdentityCoordination Tests
 
     [Fact]
-    public async Task AddIdentityCoordination_RespPartsWithSentinels_HoldsASessionAndWritesAgainAfterAFailover()
+    public async Task AddIdentityCoordination_RespPartsWithSentinels_WritesAgainAfterAFailover()
     {
         using var cancellation = new CancellationTokenSource(Timeout);
         using var host = BuildHost(SentinelContainerFixture.ServiceName);
         await host.StartAsync(cancellation.Token);
         var sessionService = host.Services.GetRequiredService<IHostSessionService>();
         await sessionService.WaitForSessionAsync(cancellation.Token);
-        var state = sessionService.State;
+        Assert.Equal(HostSessionState.Active, sessionService.State);
         var records = host.Services.GetRequiredService<IRecordService>();
 
         await fixture.KillPrimaryAsync(cancellation.Token);
         var status = await WriteUntilAvailableAsync(records, cancellation.Token);
         await host.StopAsync(cancellation.Token);
 
-        Assert.Equal(HostSessionState.Active, state);
         Assert.Equal(RecordWriteStatus.Written, status);
     }
 

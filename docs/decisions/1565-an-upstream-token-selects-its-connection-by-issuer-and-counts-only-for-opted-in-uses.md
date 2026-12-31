@@ -72,7 +72,10 @@ judged by the issued-token policy ([ADR-1167](1167-the-server-validates-the-toke
 by nothing else, also when a connection names that issuer. Any other token goes to the presented-token validator:
 
 1. The candidates are the tenant's enabled connections whose options name exactly that issuer, whose `uses` list the
-   use, and which the client's `allowed_connections` allows.
+   use, whose effective `email_mfa_required` is not set, and which the client's `allowed_connections` allows. Neither
+   grant can carry a second factor, so a connection that requires one accepts no presented token, as
+   [ADR-1533](1533-an-end-user-verifies-an-email-address-resets-a-password-and-signs-in-with-a-second-factor-through-one-time-email-codes.md)
+   has the password grant refused.
 2. A request that names a connection with the `connection` parameter keeps that one alone. Among several connections for
    a subject token, the ones remain that let this client present the token, as section 4 says.
 3. Exactly one must remain. None, or more than one, refuses the token.
@@ -97,8 +100,12 @@ An issuer that matches no connection causes no outbound call. An encrypted token
 - A token that carries `cnf` is refused, because the exchange proves no possession of the key it is bound to.
 - A subject token can be exchanged more than once while it is valid: RFC 8693 §2.1 leaves its validity untouched by an
   exchange.
-- A token whose every `aud` value names this tenant, as section 6 says, is refused when an enabled connection of the
-  tenant that names its issuer lists `assertion`: it is an assertion, which the JWT bearer grant alone spends, once.
+- A token typed `JWT`, or untyped, whose every `aud` value names this tenant, as section 6 says, is refused when an
+  enabled connection of the tenant that names its issuer lists `assertion`: it is an assertion, which the JWT bearer
+  grant alone spends, once.
+- A token whose `sub` equals its `client_id` or `azp` names the provider's application acting for itself (RFC 9068
+  §2.2), not an end user, and is refused, as token exchange refuses a client of the tenant that acts for itself
+  ([ADR-1466](1466-a-client-is-its-own-principal-and-a-machine-client-acts-only-within-its-owning-node.md)).
 
 ### 4. Who may present it
 
@@ -123,6 +130,9 @@ The token's `client_id` and `azp` are the provider's names for its own clients a
   [ADR-1564](1564-a-connection-maps-only-listed-claims-and-vouches-for-emails-only-in-its-trusted-domains.md) says, and
   the subject passes the validation every grant runs
   ([ADR-1225](1225-every-grant-that-issues-tokens-for-a-subject-validates-it.md)).
+- **The authentication time.** `auth_time` is the time the provider asserts, and otherwise the token's `iat`, never
+  later than the request, so an old token never reads as a fresh authentication. The same holds for an assertion of the
+  JWT bearer grant.
 - **Scopes.** Only the scopes the request names and the client is allowed are issued. The token's `scope` is a list of
   the provider's scopes and grants nothing here.
 - **Token types.** An access token or an ID token is issued. A request for a refresh token is `invalid_request`,
@@ -146,6 +156,7 @@ and a connection must list `assertion`.
 - **Client binding.** When the assertion carries `client_id`, it equals the authenticated client's identifier, since an
   assertion addressed to this server names clients of this server. `azp` is ignored.
 - **Type.** `typ` is `JWT` or absent.
+- **Binding.** An assertion that carries `cnf` is refused, as a subject token that carries it is.
 - **Lifetime.** `exp` and `iat` are required. The lifetime, measured as
   [ADR-1187](1187-a-client-signed-jwt-is-short-lived-its-lifetime-capped-from-its-earliest-asserted-start.md) measures a
   client-signed JWT, is at most `jwt_bearer_assertion_max_lifetime`, a client setting of 5 minutes by default that
@@ -214,6 +225,9 @@ Chosen: the issuer selects, the connection opts in by use, and an audience names
   are: an entry for a client that does not exist entitles nobody.
 - Of several connections that accept one use for one issuer, a subject token selects the one that alone lets the client
   present it. Otherwise, as for every assertion, the request names the `connection`.
+- A connection that requires the email second factor serves sign-in alone, whatever uses it lists.
+- A provider that names its application under a `sub` of its own has that application's token provisioned as a
+  principal, since no standard claim marks it.
 - An access token that a provider revoked is accepted until it expires, because its signature is the only evidence.
 - A user who has never signed in interactively is provisioned by the first exchange.
 - A smell that this is wrong: an audience whose client list repeats every client of the tenant, or a grant handler that
@@ -235,6 +249,11 @@ Chosen: the issuer selects, the connection opts in by use, and an audience names
   client-signed JWT is short-lived, its lifetime capped from its earliest asserted start
 - [ADR-1225](1225-every-grant-that-issues-tokens-for-a-subject-validates-it.md): Every grant that issues tokens for a
   subject validates it
+- [ADR-1466](1466-a-client-is-its-own-principal-and-a-machine-client-acts-only-within-its-owning-node.md): A client is
+  its own principal, and a machine client acts only within its owning node
+- [ADR-1533](1533-an-end-user-verifies-an-email-address-resets-a-password-and-signs-in-with-a-second-factor-through-one-time-email-codes.md):
+  An end user verifies an email address, resets a password and signs in with a second factor through one-time email
+  codes
 - [ADR-1010](1010-settings-merge-as-ceilings-and-floors-unset-lists-restrict-nothing-and-a-secure-baseline-supplies-defaults.md):
   Settings merge as ceilings and floors, unset lists restrict nothing, and a secure baseline supplies defaults
 - [ADR-1563](1563-a-connection-owns-its-upstream-credentials-as-secrets-and-fetches-provider-documents-on-use.md): A
@@ -243,6 +262,6 @@ Chosen: the issuer selects, the connection opts in by use, and an audience names
   connection maps only listed claims and vouches for emails only in its trusted domains
 - [RFC 7521](https://www.rfc-editor.org/rfc/rfc7521) §4.1, [RFC 7523](https://www.rfc-editor.org/rfc/rfc7523) §2.1 and
   §3, [RFC 8693](https://www.rfc-editor.org/rfc/rfc8693) §2.1, §2.2.2, §4.1 and §4.4, and
-  [RFC 9068](https://www.rfc-editor.org/rfc/rfc9068) §2.1.
+  [RFC 9068](https://www.rfc-editor.org/rfc/rfc9068) §2.1 and §2.2.
 - [Identity Assertion JWT Authorization Grant](https://datatracker.ietf.org/doc/draft-ietf-oauth-identity-assertion-authz-grant/),
   draft 06.

@@ -27,15 +27,16 @@ public sealed class SentinelEndToEndTests(SentinelContainerFixture fixture)
     /// <summary>
     /// Builds a host whose <c>resp</c> provider connects with parts that name the fixture's Sentinels.
     /// </summary>
+    /// <param name="serviceName">The name of the service the parts ask the Sentinels for.</param>
     /// <returns>The host, not yet started.</returns>
-    private IHost BuildHost()
+    private IHost BuildHost(string serviceName)
     {
         var values = new Dictionary<string, string?>
         {
             [DefaultRegistration.ProviderKey] = "resp",
             ["CoordinationConnection:Password"] = fixture.Password,
             ["CoordinationConnection:CaCertificatesPath"] = fixture.CaCertificatesPath,
-            ["CoordinationConnection:Sentinel:ServiceName"] = SentinelContainerFixture.ServiceName,
+            ["CoordinationConnection:Sentinel:ServiceName"] = serviceName,
             ["CoordinationConnection:Sentinel:Password"] = fixture.SentinelPassword,
         };
         foreach (var (index, address) in fixture.SentinelAddresses.Index())
@@ -89,7 +90,7 @@ public sealed class SentinelEndToEndTests(SentinelContainerFixture fixture)
     public async Task AddIdentityCoordination_RespPartsWithSentinels_HoldsASessionAndWritesAgainAfterAFailover()
     {
         using var cancellation = new CancellationTokenSource(Timeout);
-        using var host = BuildHost();
+        using var host = BuildHost(SentinelContainerFixture.ServiceName);
         await host.StartAsync(cancellation.Token);
         var sessionService = host.Services.GetRequiredService<IHostSessionService>();
         await sessionService.WaitForSessionAsync(cancellation.Token);
@@ -102,6 +103,19 @@ public sealed class SentinelEndToEndTests(SentinelContainerFixture fixture)
 
         Assert.Equal(HostSessionState.Active, state);
         Assert.Equal(RecordWriteStatus.Written, status);
+    }
+
+    [Fact]
+    public async Task AddIdentityCoordination_RespPartsWithSentinelsThatNameNoPrimary_SendsThemNoServerCredentials()
+    {
+        using var cancellation = new CancellationTokenSource(Timeout);
+        using var host = BuildHost("unknown");
+
+        await Assert.ThrowsAnyAsync<CoordinationException>(() =>
+            host.StartAsync(cancellation.Token)
+        );
+
+        Assert.Empty(await fixture.ReadSentinelRefusalsAsync(cancellation.Token));
     }
 
     #endregion

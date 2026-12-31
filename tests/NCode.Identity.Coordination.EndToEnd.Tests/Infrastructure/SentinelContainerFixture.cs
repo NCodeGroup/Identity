@@ -130,6 +130,32 @@ public sealed class SentinelContainerFixture : IAsyncLifetime
     }
 
     /// <summary>
+    /// Reads the access control log of each Sentinel, which records each authentication and command it refused.
+    /// </summary>
+    /// <param name="cancellationToken">The token that cancels the read.</param>
+    /// <returns>The entries of every Sentinel's log, empty when none refused anything.</returns>
+    public async ValueTask<string> ReadSentinelRefusalsAsync(CancellationToken cancellationToken)
+    {
+        var container = ContainerOrNull ?? throw NotInitialized();
+        List<string> entries = [];
+        foreach (var port in SentinelPorts)
+        {
+            List<string> command = ["sh", "-c", $"{SentinelClient(port)} acl log"];
+            var result = await container.ExecAsync(command, cancellationToken);
+            Assert.Equal(0, result.ExitCode);
+            entries.Add(result.Stdout.Trim());
+        }
+
+        return string.Concat(entries);
+    }
+
+    /// <summary>
+    /// Gets the command line that calls the Sentinel on a port from inside the container.
+    /// </summary>
+    private string SentinelClient(int port) =>
+        $"valkey-cli --tls --cacert {CertificateFile} -h {Host} -p {port} -a {SentinelPassword} --no-auth-warning";
+
+    /// <summary>
     /// Creates the shell script that starts the primary, the replica and each Sentinel, whose configuration file it can
     /// rewrite, and prints <see cref="ReadyMessage"/> once every Sentinel sees the replica and the other Sentinels.
     /// </summary>
@@ -170,8 +196,7 @@ public sealed class SentinelContainerFixture : IAsyncLifetime
 
         foreach (var port in SentinelPorts)
         {
-            var client =
-                $"valkey-cli --tls --cacert {CertificateFile} -h {Host} -p {port} -a {SentinelPassword} --no-auth-warning";
+            var client = SentinelClient(port);
             commands.Add(
                 $"until {client} info sentinel | grep -q 'slaves=1,sentinels={SentinelCount}'; do sleep 0.1; done"
             );

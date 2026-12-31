@@ -89,7 +89,7 @@ public class CoordinationConnectionTests
         Assert.Equal(expected, options.EndPoints);
         Assert.Equal("coordination", options.ServiceName);
         Assert.True(options.Ssl);
-        Assert.False(options.AbortOnConnectFail);
+        Assert.True(options.AbortOnConnectFail);
         Assert.Equal("identity", options.User);
         Assert.Equal(Password, options.Password);
         Assert.Equal("sentinel", options.SentinelUser);

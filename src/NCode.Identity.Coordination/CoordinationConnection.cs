@@ -265,8 +265,9 @@ internal sealed class CoordinationConnection
             );
         }
 
-        // The connection retries in the background, so a server that is not reachable yet holds the host not ready
-        // instead of failing its start.
+        // The connection to a server that the parts name returns while the server is unreachable and retries in the
+        // background. The provider probes the server when the host starts, so the start fails while the server does not
+        // answer.
         var options = new ConfigurationOptions
         {
             AbortOnConnectFail = false,
@@ -349,6 +350,11 @@ internal sealed class CoordinationConnection
         }
 
         options.ServiceName = sentinel.ServiceName;
+
+        // When the Sentinels name no primary, StackExchange.Redis connects a connection that may fail to connect to the
+        // Sentinels' own addresses, with the server's credentials. One that aborts instead throws, so the server's
+        // password reaches only a server.
+        options.AbortOnConnectFail = true;
 
         // StackExchange.Redis sends the server's credentials to the Sentinels when theirs are null. An empty value
         // sends none, so the server's password reaches only the server.

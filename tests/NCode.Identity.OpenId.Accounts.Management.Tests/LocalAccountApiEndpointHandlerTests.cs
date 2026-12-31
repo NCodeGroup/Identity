@@ -1542,6 +1542,85 @@ public sealed class LocalAccountApiEndpointHandlerTests : IDisposable
     }
 
     [Fact]
+    public async Task ListLocalAccountsAsync_WhenTwoAccountIdsDifferOnlyInCase_GivesEachItsOwnPrincipal()
+    {
+        SetupAuthorizationSucceeds();
+        MockStoreManagerFactory
+            .Setup(x => x.CreateAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(MockStoreManager.Object)
+            .Verifiable();
+        MockStoreManager.Setup(x => x.DisposeAsync()).Returns(ValueTask.CompletedTask).Verifiable();
+        SetupConnection();
+        MockLocalAccountStore
+            .Setup(x =>
+                x.GetPageAsync(ConnectionId, It.IsAny<PageRequest>(), It.IsAny<CancellationToken>())
+            )
+            .ReturnsAsync(
+                new PagedResult<PersistedLocalAccount>
+                {
+                    Items = [CreateAccount("account-1"), CreateAccount("ACCOUNT-1")],
+                    NextCursor = null,
+                }
+            )
+            .Verifiable();
+        MockStoreManager
+            .Setup(x => x.GetStore<IFederatedIdentityStore>())
+            .Returns(MockFederatedIdentityStore.Object)
+            .Verifiable();
+        MockFederatedIdentityStore
+            .Setup(x =>
+                x.GetByConnectionSubjectsAsync(
+                    ConnectionId,
+                    It.Is<IReadOnlyCollection<string>>(ids =>
+                        ids.SequenceEqual(new[] { "account-1", "ACCOUNT-1" })
+                    ),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .ReturnsAsync(
+                (IReadOnlyList<PersistedFederatedIdentity>)
+                    [
+                        new PersistedFederatedIdentity
+                        {
+                            TenantId = TenantId,
+                            FederatedIdentityId = "identity-1",
+                            PrincipalId = "principal-1",
+                            ConnectionId = ConnectionId,
+                            Issuer = null,
+                            Subject = "account-1",
+                            JoinKey = null,
+                            ConcurrencyToken = "identity-ct",
+                        },
+                        new PersistedFederatedIdentity
+                        {
+                            TenantId = TenantId,
+                            FederatedIdentityId = "identity-2",
+                            PrincipalId = "principal-2",
+                            ConnectionId = ConnectionId,
+                            Issuer = null,
+                            Subject = "ACCOUNT-1",
+                            JoinKey = null,
+                            ConcurrencyToken = "identity-ct",
+                        },
+                    ]
+            )
+            .Verifiable(Times.Once);
+
+        var result = await Handler.ListLocalAccountsAsync(
+            CreateHttpContext(),
+            TenantId,
+            ConnectionId,
+            cursor: null,
+            limit: null,
+            CancellationToken.None
+        );
+
+        var json = Assert.IsType<JsonHttpResult<CollectionResource<LocalAccountResource>>>(result);
+        Assert.Equal("principal-1", json.Value?.Items[0].PrincipalId);
+        Assert.Equal("principal-2", json.Value?.Items[1].PrincipalId);
+    }
+
+    [Fact]
     public async Task ListLocalAccountsAsync_WhenTheConnectionIsNotLocal_Returns404()
     {
         SetupAuthorizationSucceeds();

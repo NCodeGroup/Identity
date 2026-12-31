@@ -196,10 +196,7 @@ internal class LocalAccountApiEndpointHandler(
         var identities = await storeManager
             .GetStore<IFederatedIdentityStore>()
             .GetByConnectionSubjectsAsync(connectionId, localAccountIds, cancellationToken);
-        var principalIds = new Dictionary<string, string>(
-            identities.Count,
-            StringComparer.OrdinalIgnoreCase
-        );
+        var principalIds = new Dictionary<string, string>(identities.Count, StringComparer.Ordinal);
         foreach (var identity in identities)
         {
             principalIds[identity.Subject] = identity.PrincipalId;

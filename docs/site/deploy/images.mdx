@@ -35,8 +35,8 @@ images of that version. [The charts](/deploy/charts/) describe the releases that
 The three images share one build
 ([ADR-1248](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1248-the-host-console-and-directory-images-are-chiseled-non-root-multi-arch-digest-pinned-and-log-one-line-json.md)):
 
-- *Chiseled:* the final stage is `mcr.microsoft.com/dotnet/aspnet:10.0-noble-chiseled-extra`, a distroless image with no
-  shell and no package manager, and with ICU and time-zone data. There is no `docker exec` debugging and no
+- *Chiseled:* the final stage is `mcr.microsoft.com/dotnet/aspnet:10.0-resolute-chiseled-extra`, a distroless image
+  with no shell and no package manager, and with ICU and time-zone data. There is no `docker exec` debugging and no
   `HEALTHCHECK` that runs a command; Kubernetes probes `/health/live` and `/health/ready` over HTTPS.
 - *Non-root:* the image runs as a numeric, non-root user.
 - *HTTPS only:* it serves HTTPS on port 8443, so TLS ends at the pod.

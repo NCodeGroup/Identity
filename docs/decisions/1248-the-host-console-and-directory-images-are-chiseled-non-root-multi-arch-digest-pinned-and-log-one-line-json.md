@@ -29,9 +29,9 @@ write one-line JSON logs.
 ### The runtime image
 
 - The final stage of `hosts/NCode.Identity.OpenId.Host/Dockerfile` is
-  `mcr.microsoft.com/dotnet/aspnet:10.0-noble-chiseled-extra`: distroless, with no shell or package manager, and with
-  ICU and time-zone data. It runs as the non-root `app` user by numeric id (`USER $APP_UID`) and serves HTTPS only, on
-  port 8443, so TLS ends at the pod
+  `mcr.microsoft.com/dotnet/aspnet:10.0-resolute-chiseled-extra`: distroless, with no shell or package manager, and
+  with ICU and time-zone data. It runs as the non-root `app` user by numeric id (`USER $APP_UID`) and serves HTTPS
+  only, on port 8443, so TLS ends at the pod
   ([ADR-1504](1504-the-hosts-serve-https-only-and-verify-their-certificate-at-startup.md) holds the transport rule and
   the certificate mount). The image's entry point is `dotnet`, with no init process: a runtime that starts it gives the
   container an init, such as `docker run --init` or Docker Compose's `init: true`, or a shared process namespace, as the
@@ -81,9 +81,10 @@ publishes the image adds its source, version and revision.
 ### Pinned base images
 
 - Each `FROM` names the tag plus the digest of the multi-architecture index: `node:26-trixie-slim`,
-  `mcr.microsoft.com/dotnet/sdk:10.0-noble`, `mcr.microsoft.com/dotnet/aspnet:10.0-noble` for the `base` stage, and
-  `aspnet:10.0-noble-chiseled-extra` for the final stage. The `base` stage stays on the full image because Visual
-  Studio's fast-mode debugging needs a shell; the final image never builds from it.
+  `mcr.microsoft.com/dotnet/sdk:10.0-resolute`, `mcr.microsoft.com/dotnet/aspnet:10.0-resolute` for the `base` stage,
+  and `aspnet:10.0-resolute-chiseled-extra` for the final stage. The .NET images are built on Ubuntu 26.04 LTS, the
+  current Ubuntu LTS, whose OpenSSL is the 3.5 series, the first with ML-KEM. The `base` stage stays on the full image
+  because Visual Studio's fast-mode debugging needs a shell; the final image never builds from it.
 - No `ARG` builds a `FROM`: Dependabot cannot update one, and the digest overrides the version it names. No Dockerfile
   takes a build argument. The `# syntax=docker/dockerfile:1` frontend stays unpinned.
 - The Node major is a literal. The Definition of Done's `node image pins` stage (`build/node-image-pins.ps1`) fails

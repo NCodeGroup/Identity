@@ -67,7 +67,7 @@ try {
     )
 
     $f = New-Fixture 'no-node' '26' @{
-        'a' = "FROM mcr.microsoft.com/dotnet/sdk:10.0-noble@sha256:$digest AS build`nFROM mcr.microsoft.com/dotnet/aspnet:10.0 AS base`n"
+        'a' = "FROM mcr.microsoft.com/dotnet/sdk:10.0-resolute@sha256:$digest AS build`nFROM mcr.microsoft.com/dotnet/aspnet:10.0 AS base`n"
     }
     Assert-Problems 'a Dockerfile with no Node image has no problems' $f.Hosts $f.Version @()
 

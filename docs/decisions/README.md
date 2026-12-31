@@ -362,6 +362,7 @@ The records are grouped by area; within an area they are in number order.
 | [1566](./1566-a-second-factor-is-a-registered-kind-that-a-sign-in-asks-for-through-one-seam.md) | A second factor is a registered kind that a sign-in asks for through one seam | Accepted |
 | [1567](./1567-a-totp-code-and-a-recovery-code-are-each-accepted-once-and-limited-per-account.md) | A TOTP code and a recovery code are each accepted once and limited per account | Accepted |
 | [1568](./1568-a-passkey-is-a-second-factor-scoped-to-its-tenants-issuer-host.md) | A passkey is a second factor scoped to its tenant's issuer host | Accepted |
+| [1572](./1572-a-tenant-federates-over-openid-connect-or-saml-and-not-over-ws-federation.md) | A tenant federates over OpenID Connect or SAML and not over WS-Federation | Accepted |
 
 ### Frontend, BFF and browser security
 

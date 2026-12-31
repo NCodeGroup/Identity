@@ -20,6 +20,15 @@ namespace NCode.Identity.OpenId.Core.Tests.ClaimShaping;
 
 public class ClaimShapingMetricsTests : BaseTests, IAsyncLifetime
 {
+    // The names, unit and attributes are the metrics reference's contract, so the tests spell them out.
+    private const string MeterName = "NCode.Identity.OpenId.Authentication";
+    private const string InstrumentName = "ncode.identity.claim_shaping.duration";
+    private const string ShaperNameTag = "ncode.identity.claim_shaper.name";
+    private const string StageTag = "ncode.identity.claim_shaping.stage";
+    private const string OutcomeTag = "ncode.identity.claim_shaping.outcome";
+    private const string AppliedOutcome = "applied";
+    private const string FailedOutcome = "failed";
+
     private const string Secret = "super-secret-claim-value";
 
     private FakeTimeProvider TimeProvider { get; } = new();
@@ -32,11 +41,7 @@ public class ClaimShapingMetricsTests : BaseTests, IAsyncLifetime
     public ClaimShapingMetricsTests()
     {
         var meterFactory = MetricsProvider.GetRequiredService<IMeterFactory>();
-        Collector = new MetricCollector<double>(
-            meterFactory,
-            OpenIdAuthenticationMetrics.MeterName,
-            AuthenticationMetrics.ClaimShapingDurationName
-        );
+        Collector = new MetricCollector<double>(meterFactory, MeterName, InstrumentName);
         Runner = new ClaimShapingRunner(
             new DefaultClaimShaperCatalog([
                 new ClaimShaperRegistration
@@ -124,8 +129,7 @@ public class ClaimShapingMetricsTests : BaseTests, IAsyncLifetime
 
         var mockContext = CreateStrictMock<OpenIdContext>();
         var mockClient = CreateStrictMock<OpenIdClient>();
-        mockContext.SetupGet(x => x.Http).Returns(http);
-        mockClient.SetupGet(x => x.ClientId).Returns("client-1");
+        mockContext.SetupGet(x => x.Http).Returns(http).Verifiable();
 
         var mockSettings = CreateStrictMock<IReadOnlySettingCollection>();
         IReadOnlyCollection<string>? selection = null;
@@ -133,8 +137,9 @@ public class ClaimShapingMetricsTests : BaseTests, IAsyncLifetime
             .Setup(x =>
                 x.TryGetValue(It.IsAny<SettingKey<IReadOnlyCollection<string>>>(), out selection)
             )
-            .Returns(false);
-        mockClient.SetupGet(x => x.Settings).Returns(mockSettings.Object);
+            .Returns(false)
+            .Verifiable();
+        mockClient.SetupGet(x => x.Settings).Returns(mockSettings.Object).Verifiable();
 
         var @event = new ClaimShapingEvent(
             stage,
@@ -167,10 +172,11 @@ public class ClaimShapingMetricsTests : BaseTests, IAsyncLifetime
 
     private void AssertTags(string name, string stage, string outcome)
     {
+        Assert.Equal("s", Collector.Instrument?.Unit);
         var measurement = Assert.Single(Collector.GetMeasurementSnapshot());
-        Assert.Equal(name, measurement.Tags[AuthenticationMetrics.ClaimShaperNameAttribute]);
-        Assert.Equal(stage, measurement.Tags[AuthenticationMetrics.ClaimShapingStageAttribute]);
-        Assert.Equal(outcome, measurement.Tags[AuthenticationMetrics.ClaimShapingOutcomeAttribute]);
+        Assert.Equal(name, measurement.Tags[ShaperNameTag]);
+        Assert.Equal(stage, measurement.Tags[StageTag]);
+        Assert.Equal(outcome, measurement.Tags[OutcomeTag]);
         Assert.DoesNotContain(measurement.Tags, tag => Equals(tag.Value, Secret));
         Assert.DoesNotContain(
             Logger.Messages,
@@ -187,7 +193,7 @@ public class ClaimShapingMetricsTests : BaseTests, IAsyncLifetime
     {
         await RunShaperAsync(ClaimShapingStages.AccessToken, CancellationToken.None);
 
-        AssertTags("writing", ClaimShapingStages.AccessToken, AuthenticationMetrics.AppliedOutcome);
+        AssertTags("writing", ClaimShapingStages.AccessToken, AppliedOutcome);
     }
 
     [Fact]
@@ -197,7 +203,7 @@ public class ClaimShapingMetricsTests : BaseTests, IAsyncLifetime
             await RunShaperAsync(ClaimShapingStages.IdToken, CancellationToken.None)
         );
 
-        AssertTags("throwing", ClaimShapingStages.IdToken, AuthenticationMetrics.FailedOutcome);
+        AssertTags("throwing", ClaimShapingStages.IdToken, FailedOutcome);
     }
 
     #endregion

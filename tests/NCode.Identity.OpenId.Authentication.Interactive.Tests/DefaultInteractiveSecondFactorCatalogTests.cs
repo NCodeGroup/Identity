@@ -16,17 +16,19 @@ public sealed class DefaultInteractiveSecondFactorCatalogTests : IDisposable
 
     private IInteractiveSecondFactor CreateFactor(
         string kind,
-        int order,
-        bool isStandalone = false,
-        bool raisesAuthenticationContext = false
+        int? order = null,
+        bool? isStandalone = null,
+        bool? raisesAuthenticationContext = null
     )
     {
         var mock = MockRepository.Create<IInteractiveSecondFactor>();
-        mock.Setup(factor => factor.Kind).Returns(kind);
-        mock.Setup(factor => factor.Order).Returns(order);
-        mock.Setup(factor => factor.IsStandalone).Returns(isStandalone);
-        mock.Setup(factor => factor.RaisesAuthenticationContext)
-            .Returns(raisesAuthenticationContext);
+        mock.Setup(x => x.Kind).Returns(kind).Verifiable();
+        if (order is { } orderValue)
+            mock.Setup(x => x.Order).Returns(orderValue).Verifiable();
+        if (isStandalone is { } standaloneValue)
+            mock.Setup(x => x.IsStandalone).Returns(standaloneValue).Verifiable();
+        if (raisesAuthenticationContext is { } raisesValue)
+            mock.Setup(x => x.RaisesAuthenticationContext).Returns(raisesValue).Verifiable();
         return mock.Object;
     }
 
@@ -37,7 +39,7 @@ public sealed class DefaultInteractiveSecondFactorCatalogTests : IDisposable
     [Fact]
     public void Constructor_KindWithoutAName_Throws()
     {
-        var factor = CreateFactor(" ", 0);
+        var factor = CreateFactor(" ");
 
         var exception = Assert.Throws<InvalidOperationException>(() =>
             new DefaultInteractiveSecondFactorCatalog([factor])
@@ -49,8 +51,8 @@ public sealed class DefaultInteractiveSecondFactorCatalogTests : IDisposable
     [Fact]
     public void Constructor_DuplicateKind_Throws()
     {
-        var first = CreateFactor("totp", 0);
-        var second = CreateFactor("totp", 1);
+        var first = CreateFactor("totp", isStandalone: false);
+        var second = CreateFactor("totp");
 
         var exception = Assert.Throws<InvalidOperationException>(() =>
             new DefaultInteractiveSecondFactorCatalog([first, second])
@@ -62,7 +64,11 @@ public sealed class DefaultInteractiveSecondFactorCatalogTests : IDisposable
     [Fact]
     public void Constructor_StandaloneKindThatDoesNotRaise_Throws()
     {
-        var factor = CreateFactor("passkey", 0, isStandalone: true);
+        var factor = CreateFactor(
+            "passkey",
+            isStandalone: true,
+            raisesAuthenticationContext: false
+        );
 
         var exception = Assert.Throws<InvalidOperationException>(() =>
             new DefaultInteractiveSecondFactorCatalog([factor])
@@ -81,9 +87,9 @@ public sealed class DefaultInteractiveSecondFactorCatalogTests : IDisposable
     [Fact]
     public void Factors_SeveralKinds_AreInOrder()
     {
-        var b = CreateFactor("b", 1);
-        var c = CreateFactor("c", 0);
-        var a = CreateFactor("a", 1);
+        var b = CreateFactor("b", order: 1, isStandalone: false);
+        var c = CreateFactor("c", order: 0, isStandalone: false);
+        var a = CreateFactor("a", order: 1, isStandalone: false);
 
         var catalog = new DefaultInteractiveSecondFactorCatalog([b, c, a]);
 
@@ -107,7 +113,9 @@ public sealed class DefaultInteractiveSecondFactorCatalogTests : IDisposable
     [Fact]
     public void TryGet_UnknownKind_ReturnsFalse()
     {
-        var catalog = new DefaultInteractiveSecondFactorCatalog([CreateFactor("totp", 0)]);
+        var catalog = new DefaultInteractiveSecondFactorCatalog([
+            CreateFactor("totp", isStandalone: false),
+        ]);
 
         Assert.False(catalog.TryGet("TOTP", out var factor));
         Assert.Null(factor);

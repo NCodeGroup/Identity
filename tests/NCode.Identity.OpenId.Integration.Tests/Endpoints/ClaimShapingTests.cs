@@ -32,6 +32,7 @@ public class ClaimShapingTests
     private const string InfoEmail = "alice@localhost";
     private const string RedirectUri = "https://client.example/callback";
     private const string TeamClaim = "https://example.com/team";
+    private const string SystemNamespace = "https://example.com/sys/";
     private const string ClientId = "it-shaping-client";
     private const string ClientSecret = "shaping-client-secret-value";
 
@@ -44,6 +45,18 @@ public class ClaimShapingTests
             context.Api.Set(TeamClaim, "blue");
             context.Api.Remove("email");
             return ValueTask.CompletedTask;
+        }
+    }
+
+    private sealed class SystemMetadataShaper : IClaimShaper
+    {
+        public async ValueTask ShapeAsync(ClaimShapingContext context, CancellationToken cancellationToken)
+        {
+            var metadata = await context.Event.GetMetadataAsync(cancellationToken);
+            if (metadata is { } principalMetadata)
+            {
+                context.Api.FlattenNamespaced(SystemNamespace, principalMetadata.SystemMetadata);
+            }
         }
     }
 
@@ -85,10 +98,15 @@ public class ClaimShapingTests
 
     private static async ValueTask<HttpResponseMessage> RedeemCodeAsync(
         HttpClient client,
+        Func<ValueTask>? afterSignIn,
         CancellationToken cancellationToken
     )
     {
         var sessionCookie = await InteractiveLogin.SignInAsync(client, UserName, Password, cancellationToken);
+        if (afterSignIn is not null)
+        {
+            await afterSignIn();
+        }
 
         var query =
             $"?client_id={Uri.EscapeDataString(ClientId)}"
@@ -256,7 +274,7 @@ public class ClaimShapingTests
         await using var derived = factory.WithWebHostBuilder(UseShaper<TeamShaper>("team"));
         var client = CreateClient(derived);
 
-        using var response = await RedeemCodeAsync(client, CancellationToken.None);
+        using var response = await RedeemCodeAsync(client, null, CancellationToken.None);
 
         var body = await response.Content.ReadAsStringAsync();
         Assert.True(response.StatusCode == HttpStatusCode.OK, body);
@@ -269,6 +287,42 @@ public class ClaimShapingTests
         var idToken = DecodeJwtPayload(root.GetProperty("id_token").GetString()!);
         Assert.Equal("blue", idToken.GetProperty(TeamClaim).GetString());
         Assert.False(idToken.TryGetProperty("email", out _));
+    }
+
+    [Fact]
+    public async Task AuthorizationCode_FlattenedSystemMetadata_IsUnderItsNamespace()
+    {
+        await using var factory = new BootstrapAdminApplicationFactory();
+        var localAccountId = await factory.SeedLocalAccountAsync(UserName, Password, Email, true, CancellationToken.None);
+        await factory.SeedPublicClientAsync(ClientId, [RedirectUri], CancellationToken.None);
+
+        // The account's principal exists once it has signed in, so its system metadata is set then.
+        async ValueTask SetSystemMetadataAsync()
+        {
+            using var administrator = await factory.CreateAdministratorClientAsync(CancellationToken.None);
+            var accountsPath = await factory.GetLocalAccountsPathAsync(CancellationToken.None);
+            using var patchRequest = new HttpRequestMessage(HttpMethod.Patch, $"{accountsPath}/{localAccountId}/metadata")
+            {
+                Content = JsonContent.Create(
+                    new { systemMetadata = new Dictionary<string, object> { ["plan"] = "gold", ["seats"] = 5 } }
+                ),
+            };
+            using var patchResponse = await administrator.SendAsync(patchRequest);
+            var patchBody = await patchResponse.Content.ReadAsStringAsync();
+            Assert.True(patchResponse.StatusCode == HttpStatusCode.NoContent, patchBody);
+        }
+
+        await using var derived = factory.WithWebHostBuilder(UseShaper<SystemMetadataShaper>("system-metadata"));
+        var client = CreateClient(derived);
+
+        using var response = await RedeemCodeAsync(client, SetSystemMetadataAsync, CancellationToken.None);
+
+        var body = await response.Content.ReadAsStringAsync();
+        Assert.True(response.StatusCode == HttpStatusCode.OK, body);
+        var accessToken = DecodeJwtPayload(JsonElement.Parse(body).GetProperty("access_token").GetString()!);
+        Assert.Equal("gold", accessToken.GetProperty(SystemNamespace + "plan").GetString());
+        Assert.Equal(5, accessToken.GetProperty(SystemNamespace + "seats").GetInt64());
+        Assert.False(accessToken.TryGetProperty("plan", out _));
     }
 
     [Fact]
@@ -312,7 +366,7 @@ public class ClaimShapingTests
         await using var derived = factory.WithWebHostBuilder(UseShaper<ThrowingShaper>("throwing"));
         var client = CreateClient(derived);
 
-        using var response = await RedeemCodeAsync(client, CancellationToken.None);
+        using var response = await RedeemCodeAsync(client, null, CancellationToken.None);
 
         Assert.Equal(HttpStatusCode.InternalServerError, response.StatusCode);
         var body = JsonElement.Parse(await response.Content.ReadAsStringAsync());

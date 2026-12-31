@@ -1,0 +1,29 @@
+// Copyright © NCode Group
+// SPDX-License-Identifier: Apache-2.0
+
+using JetBrains.Annotations;
+
+namespace NCode.Identity.OpenId.Authentication.ClaimShaping;
+
+/// <summary>
+/// Describes one registered claim shaper: its name, the stages it runs at and the type that implements it.
+/// </summary>
+// See ADR-1570.
+[PublicAPI]
+public sealed class ClaimShaperRegistration
+{
+    /// <summary>
+    /// Gets the name that identifies the shaper.
+    /// </summary>
+    public required string Name { get; init; }
+
+    /// <summary>
+    /// Gets the names of the stages the shaper runs at, from <see cref="ClaimShapingStages"/>.
+    /// </summary>
+    public required IReadOnlyList<string> Stages { get; init; }
+
+    /// <summary>
+    /// Gets the type that implements <see cref="IClaimShaper"/> for the shaper.
+    /// </summary>
+    public required Type ShaperType { get; init; }
+}

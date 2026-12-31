@@ -1,5 +1,8 @@
 #nullable enable
 abstract NCode.Identity.OpenId.Authentication.Clients.OpenIdClient.ResourceServerId.get -> string?
+const NCode.Identity.OpenId.Authentication.ClaimShaping.ClaimShapingStages.AccessToken = "access_token" -> string!
+const NCode.Identity.OpenId.Authentication.ClaimShaping.ClaimShapingStages.IdToken = "id_token" -> string!
+const NCode.Identity.OpenId.Authentication.ClaimShaping.ClaimShapingStages.UserInfo = "user_info" -> string!
 const NCode.Identity.OpenId.Authentication.Sessions.SessionTerminationReasons.AbsoluteExpiry = "absolute_expiry" -> string!
 const NCode.Identity.OpenId.Authentication.Sessions.SessionTerminationReasons.AccountDeleted = "account_deleted" -> string!
 const NCode.Identity.OpenId.Authentication.Sessions.SessionTerminationReasons.AccountDisabled = "account_disabled" -> string!
@@ -17,6 +20,44 @@ const NCode.Identity.OpenId.Authentication.Sessions.SessionTerminationReasons.Us
 NCode.Identity.OpenId.Authentication.Admission.IRequestAdmissionGate
 NCode.Identity.OpenId.Authentication.Admission.IRequestAdmissionGate.Exit() -> void
 NCode.Identity.OpenId.Authentication.Admission.IRequestAdmissionGate.TryEnter(int capacityPercent) -> bool
+NCode.Identity.OpenId.Authentication.ClaimShaping.ClaimShaperRegistration
+NCode.Identity.OpenId.Authentication.ClaimShaping.ClaimShaperRegistration.ClaimShaperRegistration() -> void
+NCode.Identity.OpenId.Authentication.ClaimShaping.ClaimShaperRegistration.Name.get -> string!
+NCode.Identity.OpenId.Authentication.ClaimShaping.ClaimShaperRegistration.Name.init -> void
+NCode.Identity.OpenId.Authentication.ClaimShaping.ClaimShaperRegistration.ShaperType.get -> System.Type!
+NCode.Identity.OpenId.Authentication.ClaimShaping.ClaimShaperRegistration.ShaperType.init -> void
+NCode.Identity.OpenId.Authentication.ClaimShaping.ClaimShaperRegistration.Stages.get -> System.Collections.Generic.IReadOnlyList<string!>!
+NCode.Identity.OpenId.Authentication.ClaimShaping.ClaimShaperRegistration.Stages.init -> void
+NCode.Identity.OpenId.Authentication.ClaimShaping.ClaimShapingApi
+NCode.Identity.OpenId.Authentication.ClaimShaping.ClaimShapingApi.Add(string! claimType, object! value) -> void
+NCode.Identity.OpenId.Authentication.ClaimShaping.ClaimShapingApi.ClaimShapingApi(System.Collections.Generic.IDictionary<string!, object!>! payloadClaims, System.Collections.Generic.ICollection<System.Security.Claims.Claim!>? subjectClaims = null) -> void
+NCode.Identity.OpenId.Authentication.ClaimShaping.ClaimShapingApi.ClaimTypes.get -> System.Collections.Generic.IReadOnlyCollection<string!>!
+NCode.Identity.OpenId.Authentication.ClaimShaping.ClaimShapingApi.Remove(string! claimType) -> bool
+NCode.Identity.OpenId.Authentication.ClaimShaping.ClaimShapingApi.Set(string! claimType, object! value) -> void
+NCode.Identity.OpenId.Authentication.ClaimShaping.ClaimShapingApi.TryGetValues(string! claimType, out System.Collections.Generic.IReadOnlyList<object!>! values) -> bool
+NCode.Identity.OpenId.Authentication.ClaimShaping.ClaimShapingContext
+NCode.Identity.OpenId.Authentication.ClaimShaping.ClaimShapingContext.Api.get -> NCode.Identity.OpenId.Authentication.ClaimShaping.ClaimShapingApi!
+NCode.Identity.OpenId.Authentication.ClaimShaping.ClaimShapingContext.ClaimShapingContext(NCode.Identity.OpenId.Authentication.ClaimShaping.ClaimShapingEvent! shapingEvent, NCode.Identity.OpenId.Authentication.ClaimShaping.ClaimShapingApi! api) -> void
+NCode.Identity.OpenId.Authentication.ClaimShaping.ClaimShapingContext.Event.get -> NCode.Identity.OpenId.Authentication.ClaimShaping.ClaimShapingEvent!
+NCode.Identity.OpenId.Authentication.ClaimShaping.ClaimShapingEvent
+NCode.Identity.OpenId.Authentication.ClaimShaping.ClaimShapingEvent.Acr.get -> string?
+NCode.Identity.OpenId.Authentication.ClaimShaping.ClaimShapingEvent.AuthenticationMethods.get -> System.Collections.Generic.IReadOnlyList<string!>!
+NCode.Identity.OpenId.Authentication.ClaimShaping.ClaimShapingEvent.AuthTime.get -> System.DateTimeOffset?
+NCode.Identity.OpenId.Authentication.ClaimShaping.ClaimShapingEvent.ClaimShapingEvent(string! stage, string! tenantId, string! clientId, string? grantType, System.Collections.Generic.IReadOnlyCollection<string!>! effectiveScopes, System.Collections.Generic.IReadOnlyCollection<string!>! resources, NCode.Identity.OpenId.Authentication.Endpoints.Authorization.Messages.IRequestClaims? requestClaims, string? subjectId, string? acr, System.Collections.Generic.IReadOnlyList<string!>! authenticationMethods, System.DateTimeOffset? authTime, string? identityProvider, System.Func<System.Threading.CancellationToken, System.Threading.Tasks.ValueTask<NCode.Identity.OpenId.Principals.PrincipalMetadata?>>! metadataFactory) -> void
+NCode.Identity.OpenId.Authentication.ClaimShaping.ClaimShapingEvent.ClientId.get -> string!
+NCode.Identity.OpenId.Authentication.ClaimShaping.ClaimShapingEvent.EffectiveScopes.get -> System.Collections.Generic.IReadOnlyCollection<string!>!
+NCode.Identity.OpenId.Authentication.ClaimShaping.ClaimShapingEvent.GetMetadataAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<NCode.Identity.OpenId.Principals.PrincipalMetadata?>
+NCode.Identity.OpenId.Authentication.ClaimShaping.ClaimShapingEvent.GrantType.get -> string?
+NCode.Identity.OpenId.Authentication.ClaimShaping.ClaimShapingEvent.IdentityProvider.get -> string?
+NCode.Identity.OpenId.Authentication.ClaimShaping.ClaimShapingEvent.RequestClaims.get -> NCode.Identity.OpenId.Authentication.Endpoints.Authorization.Messages.IRequestClaims?
+NCode.Identity.OpenId.Authentication.ClaimShaping.ClaimShapingEvent.Resources.get -> System.Collections.Generic.IReadOnlyCollection<string!>!
+NCode.Identity.OpenId.Authentication.ClaimShaping.ClaimShapingEvent.Stage.get -> string!
+NCode.Identity.OpenId.Authentication.ClaimShaping.ClaimShapingEvent.SubjectId.get -> string?
+NCode.Identity.OpenId.Authentication.ClaimShaping.ClaimShapingEvent.TenantId.get -> string!
+NCode.Identity.OpenId.Authentication.ClaimShaping.ClaimShapingReservedClaimTypes
+NCode.Identity.OpenId.Authentication.ClaimShaping.ClaimShapingStages
+NCode.Identity.OpenId.Authentication.ClaimShaping.IClaimShaper
+NCode.Identity.OpenId.Authentication.ClaimShaping.IClaimShaper.ShapeAsync(NCode.Identity.OpenId.Authentication.ClaimShaping.ClaimShapingContext! context, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
 NCode.Identity.OpenId.Authentication.ClientCertificates.ClientCertificateHeaderFormats
 const NCode.Identity.OpenId.Authentication.ClientCertificates.ClientCertificateHeaderFormats.Base64Der = "Base64Der" -> string!
 const NCode.Identity.OpenId.Authentication.ClientCertificates.ClientCertificateHeaderFormats.EnvoyXfcc = "EnvoyXfcc" -> string!
@@ -1069,6 +1110,7 @@ NCode.Identity.OpenId.Settings.TokenRequestProfileContext.Confirmation.init -> v
 NCode.Identity.OpenId.Settings.TokenRequestProfileContext.OpenIdContext.get -> NCode.Identity.OpenId.Contexts.OpenIdContext!
 NCode.Identity.OpenId.Settings.TokenRequestProfileContext.OpenIdContext.init -> void
 NCode.Identity.OpenId.Settings.TokenRequestProfileContext.TokenRequestProfileContext(NCode.Identity.OpenId.Contexts.OpenIdContext! OpenIdContext, NCode.Identity.OpenId.Authentication.Clients.OpenIdClient! Client, NCode.Identity.OpenId.Authentication.Tokens.Models.TokenConfirmation Confirmation) -> void
+static NCode.Identity.OpenId.Authentication.ClaimShaping.ClaimShapingReservedClaimTypes.All.get -> System.Collections.Generic.IReadOnlySet<string!>!
 static NCode.Identity.OpenId.Authentication.Clients.ClientCoherenceViolation.Missing(string! settingName, string! governingSettingName, string! governingValue) -> NCode.Identity.OpenId.Authentication.Clients.ClientCoherenceViolation
 static NCode.Identity.OpenId.Authentication.Clients.ClientJwtProtectionSettings.IdToken.get -> NCode.Identity.OpenId.Authentication.Clients.ClientJwtProtectionSettings
 static NCode.Identity.OpenId.Authentication.Clients.ClientJwtProtectionSettings.Introspection.get -> NCode.Identity.OpenId.Authentication.Clients.ClientJwtProtectionSettings

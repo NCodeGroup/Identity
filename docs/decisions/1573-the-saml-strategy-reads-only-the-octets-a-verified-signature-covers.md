@@ -97,11 +97,13 @@ never `true`:
 1. The shape of section 2 is checked on the signature that is the element's own child. The reference is compared with
    the parent's `ID` and never resolved, so a second element with the same `ID` is never looked for.
 2. `SignedInfo` is canonicalized and its signature verified with `SignatureAlgorithm.Verify` under each trusted key the
-   algorithm fits, at most 16.
+   algorithm fits, at most 16. The verified octets are parsed by the reader of section 1, and step 3 reads the
+   reference, its transforms and its digest from that document, never from the received `SignedInfo`, where a comment
+   can split a `DigestValue`.
 3. The signature is taken out, the element is canonicalized in its place in the document, so the namespaces a
-   `PrefixList` names are found, and the digest of those octets is compared with the reference's in fixed time.
-4. The octets are parsed by the reader of section 1, and the result is the only document handed on. A canonicalization
-   that fails, or yields nothing, is a refusal.
+   `PrefixList` names are found, and the digest of those octets is compared with that reference's in fixed time.
+4. The element's octets are parsed by the reader of section 1, and the result is the only form of the element handed on.
+   A canonicalization that fails, or yields nothing, is a refusal.
 
 `XmlDsigExcC14NTransform` does the canonicalization. `SignedXml` and `EncryptedXml`, which find elements by identifier,
 follow references and choose algorithms from the document, are banned in the package by `RS0030`.
@@ -199,9 +201,9 @@ cannot shape, on the path that decides who a user is.
 
 - The family owns a security-critical parser. It owes it the attacks that broke others, as tests: the eight wrapping
   forms of the 2012 paper on the response and on the assertion, both signed with a `PrefixList` that names a prefix the
-  response declares, a duplicated `ID`, a comment inside each value, an `Object`, a foreign transform, a
-  canonicalization that yields nothing, a document type declaration, each bound of the reader, SHA-1, and a CBC
-  ciphertext outside a signed response.
+  response declares, a duplicated `ID`, a comment inside each value and inside a `DigestValue`, an `Object`, a foreign
+  transform, a canonicalization that yields nothing, a document type declaration, each bound of the reader, SHA-1, and a
+  CBC ciphertext outside a signed response.
 - Fixtures signed by the family's own code prove little, so the fixtures come from other implementations: recorded
   responses of each provider the documentation names, and an end-to-end suite that signs in through a provider in a
   container.

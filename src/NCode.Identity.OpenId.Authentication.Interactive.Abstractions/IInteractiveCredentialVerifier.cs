@@ -35,7 +35,8 @@ public interface IInteractiveCredentialVerifier
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous
     /// operation.</param>
     /// <returns>The authenticated <see cref="ClaimsPrincipal"/> when the credentials are valid; otherwise
-    /// <see langword="null"/>.</returns>
+    /// <see langword="null"/>. A principal that names no subject breaks this contract: the interactive surface throws
+    /// an <see cref="InvalidOperationException"/> and signs nobody in.</returns>
     ValueTask<ClaimsPrincipal?> VerifyCredentialAsync(
         OpenIdContext openIdContext,
         ResolvedConnection connection,

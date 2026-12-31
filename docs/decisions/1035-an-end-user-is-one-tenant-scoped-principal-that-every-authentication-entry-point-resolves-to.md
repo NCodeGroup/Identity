@@ -89,7 +89,8 @@ persistence-free interactive package resolves through it.
 - The interactive login resolves the identity its `IInteractiveCredentialVerifier` answers, within the connection the
   end user signs in through, so any pluggable verifier inherits it, and before the session and the cookie exist. The
   cookie's subject claim is the `PrincipalId`, and the session and every later authorization request key on it with a
-  single resolution per login.
+  single resolution per login. A verifier that answers a principal without a subject breaks its contract, so the sign-in
+  throws and creates neither.
 - The password grant (`DefaultAuthenticatePasswordGrantHandler`) resolves the local account it verified as an identity
   of the account's connection.
 - Every path that authenticates an upstream identity resolves a `ConnectionIdentity` built from the connection and the

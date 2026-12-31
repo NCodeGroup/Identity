@@ -9,14 +9,16 @@ namespace NCode.Identity.OpenId.Tenants;
 
 /// <summary>
 /// Carries the shared state for seeding a tenant: the tenant being seeded, the plane it belongs to, the unit of work
-/// that every seed contributor enlists in so the whole seed commits atomically, and the steps that follow its commit. A
-/// tenant is seeded every time the server materializes it, so contributors are idempotent: they check for their data
-/// before writing it.
+/// that every seed contributor enlists in so the whole seed commits atomically, the steps that follow its commit and
+/// the steps that follow its failure. A tenant is seeded every time the server materializes it, so contributors are
+/// idempotent: they check for their data before writing it.
 /// </summary>
 [PublicAPI]
 public sealed class TenantSeedContext
 {
     private List<Func<CancellationToken, ValueTask>> CommittedSteps { get; } = [];
+
+    private List<Func<CancellationToken, ValueTask>> FailedSteps { get; } = [];
 
     /// <summary>
     /// Gets the tenant being seeded: the seed's working copy, read before the contributors run. A contributor that
@@ -60,5 +62,25 @@ public sealed class TenantSeedContext
         ArgumentNullException.ThrowIfNull(step);
 
         CommittedSteps.Add(step);
+    }
+
+    /// <summary>
+    /// Gets the steps that run, in the order they were added, once a contributor or the commit of the seed's unit of
+    /// work has failed: an effect that undoes what a contributor did outside the unit of work, which no stored record
+    /// names once the seed is discarded, such as the remote key of a secret the seed generated. They run before the
+    /// seed runs again with a fresh context or surfaces its failure, and never after a seed that commits.
+    /// </summary>
+    public IReadOnlyList<Func<CancellationToken, ValueTask>> FailureSteps => FailedSteps;
+
+    /// <summary>
+    /// Adds a step that runs once a contributor or the commit of the seed's unit of work has failed. The step runs on a
+    /// token of its own, bounded by a timeout, so the request that materialized the tenant cannot cut it short.
+    /// </summary>
+    /// <param name="step">The step to run after the failure.</param>
+    public void RunAfterFailure(Func<CancellationToken, ValueTask> step)
+    {
+        ArgumentNullException.ThrowIfNull(step);
+
+        FailedSteps.Add(step);
     }
 }

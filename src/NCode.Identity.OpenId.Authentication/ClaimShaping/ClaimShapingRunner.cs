@@ -10,11 +10,11 @@ using NCode.Identity.OpenId.Contexts;
 namespace NCode.Identity.OpenId.Authentication.ClaimShaping;
 
 /// <summary>
-/// Runs the registered claim shapers of one stage in their registration order, each with a bound on its time.
+/// Runs the registered claim shapers of one stage in the order the catalog gives, each with a bound on its time.
 /// </summary>
 // See ADR-1570.
 internal sealed class ClaimShapingRunner(
-    IEnumerable<ClaimShaperRegistration> registrations,
+    IClaimShaperCatalog catalog,
     TimeProvider timeProvider,
     ILogger<ClaimShapingRunner> logger
 )
@@ -24,7 +24,7 @@ internal sealed class ClaimShapingRunner(
     /// </summary>
     internal static TimeSpan ShaperTimeout { get; } = TimeSpan.FromSeconds(5);
 
-    private IReadOnlyList<ClaimShaperRegistration> Registrations { get; } = registrations.ToList();
+    private IClaimShaperCatalog Catalog { get; } = catalog;
     private TimeProvider TimeProvider { get; } = timeProvider;
     private ILogger<ClaimShapingRunner> Logger { get; } = logger;
 
@@ -49,11 +49,8 @@ internal sealed class ClaimShapingRunner(
     {
         var context = new ClaimShapingContext(@event, api);
 
-        foreach (var registration in Registrations)
+        foreach (var registration in Catalog.GetOrder(stage))
         {
-            if (!registration.Stages.Contains(stage))
-                continue;
-
             var shaper = (IClaimShaper)
                 openIdContext.Http.RequestServices.GetRequiredService(registration.ShaperType);
 
@@ -72,7 +69,12 @@ internal sealed class ClaimShapingRunner(
                     || !cancellationToken.IsCancellationRequested
                 )
             {
-                Logger.ClaimShaperFailed(exception, registration.Name, stage, openIdClient.ClientId);
+                Logger.ClaimShaperFailed(
+                    exception,
+                    registration.Name,
+                    stage,
+                    openIdClient.ClientId
+                );
                 throw new ClaimShapingException(registration.Name, stage, exception);
             }
         }

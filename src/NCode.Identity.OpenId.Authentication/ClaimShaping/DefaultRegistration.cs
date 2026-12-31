@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Hosting;
 using NCode.Identity.OpenId.Authentication.Endpoints.UserInfo.Commands;
 using NCode.Identity.OpenId.Authentication.Tokens.Commands;
 using NCode.Identity.OpenId.Exceptions;
@@ -20,13 +21,15 @@ internal static class DefaultRegistration
     extension(IServiceBuilder<OpenIdAuthenticationLibrary> builder)
     {
         /// <summary>
-        /// Configures the runner, the token handlers and the exception translator of claim shaping.
+        /// Configures the catalog, the runner, the token handlers and the exception translator of claim shaping.
         /// </summary>
         /// <returns>The <see cref="IServiceBuilder{T}"/> instance for method chaining.</returns>
         public IServiceBuilder<OpenIdAuthenticationLibrary> AddClaimShapingServices()
         {
             var serviceCollection = builder.ServiceCollection;
 
+            serviceCollection.TryAddSingleton<IClaimShaperCatalog, ClaimShaperCatalog>();
+            serviceCollection.TryAddEnumerableSingleton<IHostedService, ClaimShaperCatalogWarmup>();
             serviceCollection.TryAddSingleton<ClaimShapingRunner>();
 
             serviceCollection.TryAddEnumerableSingleton<

@@ -20,7 +20,16 @@ const NCode.Identity.OpenId.Authentication.Sessions.SessionTerminationReasons.Us
 NCode.Identity.OpenId.Authentication.Admission.IRequestAdmissionGate
 NCode.Identity.OpenId.Authentication.Admission.IRequestAdmissionGate.Exit() -> void
 NCode.Identity.OpenId.Authentication.Admission.IRequestAdmissionGate.TryEnter(int capacityPercent) -> bool
+NCode.Identity.OpenId.Authentication.ClaimShaping.ClaimShaperOptions
+NCode.Identity.OpenId.Authentication.ClaimShaping.ClaimShaperOptions.After.get -> System.Collections.Generic.ICollection<string!>!
+NCode.Identity.OpenId.Authentication.ClaimShaping.ClaimShaperOptions.Before.get -> System.Collections.Generic.ICollection<string!>!
+NCode.Identity.OpenId.Authentication.ClaimShaping.ClaimShaperOptions.ClaimShaperOptions() -> void
+NCode.Identity.OpenId.Authentication.ClaimShaping.ClaimShaperOptions.Stages.get -> System.Collections.Generic.ICollection<string!>!
 NCode.Identity.OpenId.Authentication.ClaimShaping.ClaimShaperRegistration
+NCode.Identity.OpenId.Authentication.ClaimShaping.ClaimShaperRegistration.After.get -> System.Collections.Generic.IReadOnlyList<string!>!
+NCode.Identity.OpenId.Authentication.ClaimShaping.ClaimShaperRegistration.After.init -> void
+NCode.Identity.OpenId.Authentication.ClaimShaping.ClaimShaperRegistration.Before.get -> System.Collections.Generic.IReadOnlyList<string!>!
+NCode.Identity.OpenId.Authentication.ClaimShaping.ClaimShaperRegistration.Before.init -> void
 NCode.Identity.OpenId.Authentication.ClaimShaping.ClaimShaperRegistration.ClaimShaperRegistration() -> void
 NCode.Identity.OpenId.Authentication.ClaimShaping.ClaimShaperRegistration.Name.get -> string!
 NCode.Identity.OpenId.Authentication.ClaimShaping.ClaimShaperRegistration.Name.init -> void
@@ -58,10 +67,14 @@ NCode.Identity.OpenId.Authentication.ClaimShaping.ClaimShapingEvent.TenantId.get
 NCode.Identity.OpenId.Authentication.ClaimShaping.ClaimShapingRegistration
 NCode.Identity.OpenId.Authentication.ClaimShaping.ClaimShapingRegistration.extension(NCode.Registration.IServiceBuilder<NCode.Identity.OpenId.Authentication.OpenIdAuthenticationLibrary>!)
 NCode.Identity.OpenId.Authentication.ClaimShaping.ClaimShapingRegistration.extension(NCode.Registration.IServiceBuilder<NCode.Identity.OpenId.Authentication.OpenIdAuthenticationLibrary>!).AddClaimShaper<TShaper>(string! name, params string![]! stages) -> NCode.Registration.IServiceBuilder<NCode.Identity.OpenId.Authentication.OpenIdAuthenticationLibrary>!
+NCode.Identity.OpenId.Authentication.ClaimShaping.ClaimShapingRegistration.extension(NCode.Registration.IServiceBuilder<NCode.Identity.OpenId.Authentication.OpenIdAuthenticationLibrary>!).AddClaimShaper<TShaper>(string! name, System.Action<NCode.Identity.OpenId.Authentication.ClaimShaping.ClaimShaperOptions!>! configure) -> NCode.Registration.IServiceBuilder<NCode.Identity.OpenId.Authentication.OpenIdAuthenticationLibrary>!
 NCode.Identity.OpenId.Authentication.ClaimShaping.ClaimShapingReservedClaimTypes
 NCode.Identity.OpenId.Authentication.ClaimShaping.ClaimShapingStages
 NCode.Identity.OpenId.Authentication.ClaimShaping.IClaimShaper
 NCode.Identity.OpenId.Authentication.ClaimShaping.IClaimShaper.ShapeAsync(NCode.Identity.OpenId.Authentication.ClaimShaping.ClaimShapingContext! context, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
+NCode.Identity.OpenId.Authentication.ClaimShaping.IClaimShaperCatalog
+NCode.Identity.OpenId.Authentication.ClaimShaping.IClaimShaperCatalog.GetOrder(string! stage) -> System.Collections.Generic.IReadOnlyList<NCode.Identity.OpenId.Authentication.ClaimShaping.ClaimShaperRegistration!>!
+NCode.Identity.OpenId.Authentication.ClaimShaping.IClaimShaperCatalog.Registrations.get -> System.Collections.Generic.IReadOnlyList<NCode.Identity.OpenId.Authentication.ClaimShaping.ClaimShaperRegistration!>!
 NCode.Identity.OpenId.Authentication.ClientCertificates.ClientCertificateHeaderFormats
 const NCode.Identity.OpenId.Authentication.ClientCertificates.ClientCertificateHeaderFormats.Base64Der = "Base64Der" -> string!
 const NCode.Identity.OpenId.Authentication.ClientCertificates.ClientCertificateHeaderFormats.EnvoyXfcc = "EnvoyXfcc" -> string!

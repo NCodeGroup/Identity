@@ -44,7 +44,10 @@ public class ClaimShapingTokenHandlersTests : BaseTests
         public bool SawSubjectClaim { get; private set; }
         public bool SawDefaultClaim { get; private set; }
 
-        public ValueTask ShapeAsync(ClaimShapingContext context, CancellationToken cancellationToken)
+        public ValueTask ShapeAsync(
+            ClaimShapingContext context,
+            CancellationToken cancellationToken
+        )
         {
             Event = context.Event;
             SawSubjectClaim = context.Api.TryGetValues("department", out _);
@@ -56,7 +59,10 @@ public class ClaimShapingTokenHandlersTests : BaseTests
 
     private sealed class ReplacingShaper : IClaimShaper
     {
-        public ValueTask ShapeAsync(ClaimShapingContext context, CancellationToken cancellationToken)
+        public ValueTask ShapeAsync(
+            ClaimShapingContext context,
+            CancellationToken cancellationToken
+        )
         {
             context.Api.Set("default", "replaced");
             context.Api.Remove("department");
@@ -66,14 +72,18 @@ public class ClaimShapingTokenHandlersTests : BaseTests
 
     private sealed class ThrowingShaper : IClaimShaper
     {
-        public ValueTask ShapeAsync(ClaimShapingContext context, CancellationToken cancellationToken) =>
-            throw new InvalidOperationException("boom");
+        public ValueTask ShapeAsync(
+            ClaimShapingContext context,
+            CancellationToken cancellationToken
+        ) => throw new InvalidOperationException("boom");
     }
 
     private sealed class WaitingShaper : IClaimShaper
     {
-        public async ValueTask ShapeAsync(ClaimShapingContext context, CancellationToken cancellationToken) =>
-            await Task.Delay(Timeout.Infinite, cancellationToken);
+        public async ValueTask ShapeAsync(
+            ClaimShapingContext context,
+            CancellationToken cancellationToken
+        ) => await Task.Delay(Timeout.Infinite, cancellationToken);
     }
 
     private static ClaimShaperRegistration Register<TShaper>(string name, params string[] stages) =>
@@ -89,10 +99,7 @@ public class ClaimShapingTokenHandlersTests : BaseTests
         GetAccessTokenPayloadClaimsCommand command,
         Dictionary<string, object> payloadClaims,
         List<Claim> subjectClaims
-    ) Create(
-        ClaimShaperRegistration[] registrations,
-        Action<IServiceCollection> configureServices
-    )
+    ) Create(ClaimShaperRegistration[] registrations, Action<IServiceCollection> configureServices)
     {
         var services = new ServiceCollection();
         configureServices(services);
@@ -123,7 +130,10 @@ public class ClaimShapingTokenHandlersTests : BaseTests
 
         var tokenRequest = new CreateSecurityTokenRequest
         {
-            CreatedWhen = DateTimeOffset.Parse("2025-01-01T00:00:00Z", CultureInfo.InvariantCulture),
+            CreatedWhen = DateTimeOffset.Parse(
+                "2025-01-01T00:00:00Z",
+                CultureInfo.InvariantCulture
+            ),
             GrantType = OpenIdProtocol.GrantTypes.AuthorizationCode,
             OriginalScopes = ["openid"],
             EffectiveScopes = ["openid"],
@@ -151,7 +161,7 @@ public class ClaimShapingTokenHandlersTests : BaseTests
         );
 
         var runner = new ClaimShapingRunner(
-            registrations,
+            new ClaimShaperCatalog(registrations),
             TimeProvider,
             NullLogger<ClaimShapingRunner>.Instance
         );

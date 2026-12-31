@@ -38,7 +38,10 @@ public class ClaimShapingUserInfoHandlerTests : BaseTests
     {
         public ClaimShapingEvent? Event { get; private set; }
 
-        public ValueTask ShapeAsync(ClaimShapingContext context, CancellationToken cancellationToken)
+        public ValueTask ShapeAsync(
+            ClaimShapingContext context,
+            CancellationToken cancellationToken
+        )
         {
             Event = context.Event;
             context.Api.Add("added", "yes");
@@ -50,7 +53,10 @@ public class ClaimShapingUserInfoHandlerTests : BaseTests
 
     private sealed class SetSubShaper : IClaimShaper
     {
-        public ValueTask ShapeAsync(ClaimShapingContext context, CancellationToken cancellationToken)
+        public ValueTask ShapeAsync(
+            ClaimShapingContext context,
+            CancellationToken cancellationToken
+        )
         {
             context.Api.Set("sub", "other");
             return ValueTask.CompletedTask;
@@ -59,8 +65,10 @@ public class ClaimShapingUserInfoHandlerTests : BaseTests
 
     private sealed class ThrowingShaper : IClaimShaper
     {
-        public ValueTask ShapeAsync(ClaimShapingContext context, CancellationToken cancellationToken) =>
-            throw new InvalidOperationException("boom");
+        public ValueTask ShapeAsync(
+            ClaimShapingContext context,
+            CancellationToken cancellationToken
+        ) => throw new InvalidOperationException("boom");
     }
 
     private static ClaimShaperRegistration Register<TShaper>(string name) =>
@@ -108,10 +116,15 @@ public class ClaimShapingUserInfoHandlerTests : BaseTests
             ["name"] = "Ada",
             ["email"] = "ada@example.com",
         };
-        var command = new GetUserInfoClaimsCommand(mockContext.Object, mockClient.Object, subject, claims);
+        var command = new GetUserInfoClaimsCommand(
+            mockContext.Object,
+            mockClient.Object,
+            subject,
+            claims
+        );
 
         var runner = new ClaimShapingRunner(
-            [registration],
+            new ClaimShaperCatalog([registration]),
             TimeProvider,
             NullLogger<ClaimShapingRunner>.Instance
         );

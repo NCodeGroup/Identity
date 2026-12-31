@@ -39,8 +39,8 @@ A host serves its own copy of the document at `/openapi/v1.json` and a Scalar pa
 The management operations carry the fifteen tags below. Each item gives the tag, what it manages and the guide that uses
 it.
 
-- `Clients`: a tenant's clients with their settings, secrets and owners, and the machine clients of the platform and of
-  a team. See [Register clients](/guides/register-clients/).
+- `Clients`: a tenant's clients with their settings, secrets and owners, the claim shapers that apply to each client,
+  and the machine clients of the platform and of a team. See [Register clients](/guides/register-clients/).
 - `Grants`: the persisted OpenID grants, which can be listed, read and revoked, and the initial access tokens that
   protect dynamic client registration. See [Call the management API](/guides/call-the-management-api/).
 - `AuditRecords`: the audit records, which can be listed. See
@@ -66,7 +66,7 @@ it.
   [Sign users in](/guides/sign-in-users/).
 - `Principals`: the principals, which can be read, blocked and unblocked. See
   [Call the management API](/guides/call-the-management-api/).
-- `Capabilities`: the server's capabilities, such as the secret types it supports. See
-  [Call the management API](/guides/call-the-management-api/).
+- `Capabilities`: the server's capabilities, such as the secret types it supports and the claim shapers it registers
+  (the `claimShapers` section). See [Call the management API](/guides/call-the-management-api/).
 - `Caller`: the caller's own identity, tenants and teams. See
   [Call the management API](/guides/call-the-management-api/).

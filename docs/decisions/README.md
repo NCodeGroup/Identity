@@ -354,6 +354,7 @@ The records are grouped by area; within an area they are in number order.
 | [1534](./1534-a-tenants-audit-records-stream-to-its-endpoints-read-forward-from-the-audit-store-and-signed-as-standard-webhooks.md) | A tenant's audit records stream to its endpoints, read forward from the audit store and signed as Standard Webhooks | Accepted |
 | [1535](./1535-a-tenant-signs-users-in-through-named-connections-and-a-local-account-belongs-to-one.md) | A tenant signs users in through named connections, and a local account belongs to one | Accepted |
 | [1536](./1536-a-platforms-global-plane-is-a-standalone-directory-and-a-dedicated-control-plane-cell-and-every-other-cell-runs-and-is-managed-on-its-own.md) | A platform's global plane is a standalone directory and a dedicated control-plane cell, and every other cell runs and is managed on its own | Accepted |
+| [1562](./1562-a-redirect-connection-signs-a-user-in-through-a-single-use-transaction-bound-to-the-browser.md) | A redirect connection signs a user in through a single-use transaction bound to the browser | Accepted |
 
 ### Frontend, BFF and browser security
 

@@ -30,9 +30,9 @@ back. Forces:
 ## Decision
 
 **Each way to prove a second factor is a kind, registered by name behind the seam `IInteractiveSecondFactor`, and
-enrollment is a second seam. An account that holds an authenticator app or a passkey is always asked for one of its
-factors, `mfa_required` has every other account enroll one as it signs in, and the authentication context, the audit
-trail and the end of sessions follow what the factor proves.**
+enrollment is a second seam. An account that holds an authenticator, such as an authenticator app or a passkey, is
+always asked for one of its factors, `mfa_required` has every other account enroll one as it signs in, and the
+authentication context, the audit trail and the end of sessions follow what the factor proves.**
 
 1. **The kinds.** `SecondFactorKinds` holds the known names, which the audit trail's `factor` uses too. Another package
    adds a kind by registering it.
@@ -50,8 +50,10 @@ trail and the end of sessions follow what the factor proves.**
 2. **One seam asks for a factor.** `IInteractiveSecondFactor`, in
    `NCode.Identity.OpenId.Authentication.Interactive.Abstractions`, is a strategy collection
    ([ADR-1001](1001-behavior-is-a-service-a-strategy-collection-or-a-mediator-seam-chosen-by-one-ladder.md)) with one
-   implementation per kind, and `IInteractiveSecondFactorCatalog` indexes it and refuses two kinds of one name. Each
-   method takes the context, the resolved connection, the principal whose password is verified and the page's locale.
+   implementation per kind, and `IInteractiveSecondFactorCatalog` indexes it. The catalog refuses two kinds of one name,
+   and a kind whose `IsStandalone` is `true` and `RaisesAuthenticationContext` is `false`, because an account that holds
+   such a credential would be asked for a factor that `mfa_required` doesn't accept. Each method takes the context, the
+   resolved connection, the principal whose password is verified and the page's locale.
 
    | Member                        | Meaning                                                                                                                                          |
    | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -100,8 +102,8 @@ trail and the end of sessions follow what the factor proves.**
      ([ADR-1407](1407-a-master-key-rotates-its-data-keys-are-rewrapped-and-it-is-destroyed-once-unnamed.md)).
    - **One conditional write spends a factor.** A TOTP code's time step, a recovery code's removal and a passkey's
      counter are written with the last use, under the credential's concurrency token, after every check has passed and
-     before the session is created. A write that loses reads the credential again and judges again, so two requests that
-     present one code never both sign in.
+     before what the factor allows, a session or a proof of item 10. A write that loses reads the credential again and
+     judges again, so two requests that present one code never both succeed.
    - Deleting an account deletes its credentials. A password reset, by the end user or an administrator, keeps them.
 6. **Two floors and three ceilings are the policy.** Each setting applies to tenants and connections and is not
    discoverable ([ADR-1149](1149-settings-declare-the-scopes-they-apply-to-and-the-scopes-are-a-registered-cascade.md)).
@@ -176,8 +178,9 @@ trail and the end of sessions follow what the factor proves.**
       default resolver answers the PAPE multi-factor URN. The session and the tokens carry the result.
     - `pop` is proof of possession of a key without a claim of hardware or software, which is all the server knows
       without attestation. The IANA registry that RFC 8176 established lists it from
-      [OpenID Connect EAP ACR Values 1.0](https://openid.net/specs/openid-connect-eap-acr-values-1_0.html), and the
-      default resolver counts it as a possession factor.
+      [OpenID Connect EAP ACR Values 1.0](https://openid.net/specs/openid-connect-eap-acr-values-1_0.html).
+      `OpenIdProtocol.AuthenticationMethods` names it, and the default resolver counts it as a possession factor, as it
+      counts `hwk` and `swk`.
     - `auth_time` stays the instant of the password check. Enrolling a factor in a session changes neither its `amr` nor
       its `acr`.
 12. **The password grant carries no factor.** The resource-owner password grant is refused for a connection that
@@ -201,10 +204,11 @@ trail and the end of sessions follow what the factor proves.**
 15. **The events.** Beside `subject.second_factor`, whose `factor` is the kind, the `authentication` category has
     `second_factor.enrollment`, `second_factor.removal`, `second_factor.rename` and `subject.reauthentication`, the
     confirmation page of item 10. Each has the account as its resource, and the first three write the kind and the
-    credential's identifier as details. A new set of recovery codes is an enrollment of `recovery_code`, and a sign-in
-    that enrolls records the enrollment and then the second factor. An administrator's removal is the management event
-    of a changed local account, and names the kinds and identifiers removed. No record holds a code, a secret, a
-    credential's name, its public key or its WebAuthn identifier
+    credential's identifier as details. `second_factor.enrollment` is written when the credential is stored, so an
+    enrollment that is never confirmed writes none. A new set of recovery codes is an enrollment of `recovery_code`, and
+    a sign-in that enrolls records the enrollment and then the second factor. An administrator's removal is the
+    management event of a changed local account, and names the kinds and identifiers removed. No record holds a code, a
+    secret, a credential's name, its public key or its WebAuthn identifier
     ([ADR-1283](1283-audit-records-are-cloudtrail-shaped-json-with-an-indexable-envelope.md)).
 16. **The end user is told.** An enrollment, a removal by anyone, a new set of recovery codes and a sign-in with one
     each mail the account's address, when it has one and the host registers a mail transport

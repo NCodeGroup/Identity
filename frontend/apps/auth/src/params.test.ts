@@ -199,6 +199,7 @@ describe('describeLoginError', () => {
     );
     expect(describeLoginError('access_denied', en)).toMatch(/cannot sign in/i);
     expect(describeLoginError('too_many_codes', en)).toBe(en.emailCodeErrors.tooManyCodes);
+    expect(describeLoginError('too_many_attempts', en)).toBe(en.secondFactor.tooManyAttempts);
     expect(describeLoginError('boom', en)).toMatch(/failed/i);
   });
 });

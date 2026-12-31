@@ -27,8 +27,8 @@ Elsewhere, install all of this list.
 - PowerShell 7.6+ (`pwsh`) to run the Definition-of-Done script and `./build/Install-Dotnet.ps1`.
 - Local tools: run `dotnet tool restore` once after cloning to install the repo-pinned **CSharpier** formatter.
 - Git hooks: run `git config core.hooksPath .githooks` once after cloning to enable the repo-versioned
-  `.githooks/commit-msg` hook, which checks each commit's first line, and `.githooks/pre-push` hook, which refuses a push
-  to the default branch when the Landing section of `AGENTS.md` says `protect: hook`.
+  `.githooks/commit-msg` hook, which checks each commit's first line, and `.githooks/pre-push` hook, which refuses a
+  push to the default branch when the Landing section of `AGENTS.md` says `protect: hook`.
 - Windows: run `git config --global core.longpaths true` once. A plan's worktree under `.claude/worktrees/` adds enough
   depth that some paths pass Windows' 260-character limit, and without it `git worktree remove` fails with "Filename too
   long" and leaves the folder behind.

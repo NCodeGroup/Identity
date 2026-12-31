@@ -100,7 +100,7 @@ the members in the order below.
 | `severity`                | string            | Always                                                                | How much attention the event warrants: one of the [severities](#severities).                                                                                                     |
 | `tenant_id`               | string            | When the operation ran under a tenant                                 | The tenant the operation ran under.                                                                                                                                              |
 | `tenant_environment_type` | string            | When the operation ran under a tenant whose environment type is known | The registered environment type of that tenant, such as `production` or `development` (a bounded value; never the tenant's free-form `environment_name`).                        |
-| `subject_id`              | string            | When the operation concerns a subject                                 | The end user the operation concerns. On a failed authentication it is the attempted identifier when one is known; a failed password grant records the user name the client sent. |
+| `subject_id`              | string            | When the operation concerns a subject                                 | The subject the operation concerns. A failed `subject.authentication` or `password.reset_request` omits it and writes any user name presented as `details.attempted_username`.   |
 | `client_id`               | string            | When the operation concerns a client                                  | The client the operation concerns.                                                                                                                                               |
 | `actor`                   | object            | Always                                                                | Who performed the operation. See [actor types](#actor-types).                                                                                                                    |
 | `actor.type`              | string            | Always                                                                | The kind of caller: one of the actor types.                                                                                                                                      |
@@ -283,9 +283,11 @@ Notes on the protocol events:
   so `subject_id` only ever holds a verified subject id.
 - The self-service events, `password.change`, `password.reset_request`, `password.reset`, `email.verification` and
   `subject.second_factor`, come from the local-account capability's implementations of the interactive seams; none
-  writes a password, a code or an email address. An unknown username's reset request is recorded as a failure with
-  `details.attempted_username` and no subject, as a failed sign-in is, while the page the end user sees is the same. A
-  completed second factor also shows as `otp` and `mfa` in the session's `amr`.
+  writes a password or a code, and the only email address one can write is the identifier a refused reset request named.
+  A reset request is refused when its identifier names no account that can be sent a code, or an account past its limit
+  of codes, and is recorded as a failure with that identifier as `details.attempted_username` and no subject, as a
+  refused password grant is, while the page the end user sees is the same. A completed second factor also shows as `otp`
+  and `mfa` in the session's `amr`.
 - `session.terminated` has no `session` resource for a subject-wide termination. `details.termination_reason` is a
   session termination reason or an extension's own name.
 - `userinfo.accessed` is published only when the `audit_userinfo_access` setting is on, for the tenant or for the client

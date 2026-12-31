@@ -49,7 +49,8 @@ public class ClaimShaperSelectionCoherenceRuleTests : BaseTests
         IReadOnlyCollection<string>? output = names;
         MockSettings
             .Setup(x => x.TryGetValue(OpenIdSettingKeys.ClaimShapers, out output))
-            .Returns(true);
+            .Returns(true)
+            .Verifiable();
     }
 
     private ClientCoherenceContext CreateContext() =>

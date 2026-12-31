@@ -106,10 +106,10 @@ public class ClaimShapingUserInfoHandlerTests : BaseTests, IAsyncLifetime
         var mockClient = CreateStrictMock<OpenIdClient>();
         var mockTenant = CreateStrictMock<OpenIdTenant>();
 
-        mockContext.SetupGet(x => x.Http).Returns(http);
-        mockContext.SetupGet(x => x.Tenant).Returns(mockTenant.Object);
-        mockTenant.SetupGet(x => x.TenantId).Returns(TenantId);
-        mockClient.SetupGet(x => x.ClientId).Returns(ClientId);
+        mockContext.SetupGet(x => x.Http).Returns(http).Verifiable();
+        mockContext.SetupGet(x => x.Tenant).Returns(mockTenant.Object).Verifiable();
+        mockTenant.SetupGet(x => x.TenantId).Returns(TenantId).Verifiable();
+        mockClient.SetupGet(x => x.ClientId).Returns(ClientId).Verifiable();
 
         var mockSettings = CreateStrictMock<IReadOnlySettingCollection>();
         IReadOnlyCollection<string>? selection = null;
@@ -117,8 +117,9 @@ public class ClaimShapingUserInfoHandlerTests : BaseTests, IAsyncLifetime
             .Setup(x =>
                 x.TryGetValue(It.IsAny<SettingKey<IReadOnlyCollection<string>>>(), out selection)
             )
-            .Returns(false);
-        mockClient.SetupGet(x => x.Settings).Returns(mockSettings.Object);
+            .Returns(false)
+            .Verifiable();
+        mockClient.SetupGet(x => x.Settings).Returns(mockSettings.Object).Verifiable();
 
         var identity = new ClaimsIdentity("test");
         identity.AddClaim(new Claim("scope", "openid profile"));

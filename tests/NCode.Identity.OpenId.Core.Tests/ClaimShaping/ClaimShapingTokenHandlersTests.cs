@@ -119,7 +119,11 @@ public class ClaimShapingTokenHandlersTests : BaseTests, IAsyncLifetime
         GetAccessTokenPayloadClaimsCommand command,
         Dictionary<string, object> payloadClaims,
         List<Claim> subjectClaims
-    ) Create(ClaimShaperRegistration[] registrations, Action<IServiceCollection> configureServices)
+    ) Create(
+        ClaimShaperRegistration[] registrations,
+        Action<IServiceCollection> configureServices,
+        bool runsShapers = true
+    )
     {
         var services = new ServiceCollection();
         configureServices(services);
@@ -130,10 +134,12 @@ public class ClaimShapingTokenHandlersTests : BaseTests, IAsyncLifetime
         var mockClient = CreateStrictMock<OpenIdClient>();
         var mockTenant = CreateStrictMock<OpenIdTenant>();
 
-        mockContext.SetupGet(x => x.Http).Returns(http);
-        mockContext.SetupGet(x => x.Tenant).Returns(mockTenant.Object);
-        mockTenant.SetupGet(x => x.TenantId).Returns(TenantId);
-        mockClient.SetupGet(x => x.ClientId).Returns(ClientId);
+        if (runsShapers)
+            mockContext.SetupGet(x => x.Http).Returns(http).Verifiable();
+
+        mockContext.SetupGet(x => x.Tenant).Returns(mockTenant.Object).Verifiable();
+        mockTenant.SetupGet(x => x.TenantId).Returns(TenantId).Verifiable();
+        mockClient.SetupGet(x => x.ClientId).Returns(ClientId).Verifiable();
 
         var mockSettings = CreateStrictMock<IReadOnlySettingCollection>();
         IReadOnlyCollection<string>? selection = null;
@@ -141,8 +147,9 @@ public class ClaimShapingTokenHandlersTests : BaseTests, IAsyncLifetime
             .Setup(x =>
                 x.TryGetValue(It.IsAny<SettingKey<IReadOnlyCollection<string>>>(), out selection)
             )
-            .Returns(false);
-        mockClient.SetupGet(x => x.Settings).Returns(mockSettings.Object);
+            .Returns(false)
+            .Verifiable();
+        mockClient.SetupGet(x => x.Settings).Returns(mockSettings.Object).Verifiable();
 
         var identity = new ClaimsIdentity("test");
         identity.AddClaim(new Claim("acr", "urn:acr"));
@@ -250,7 +257,8 @@ public class ClaimShapingTokenHandlersTests : BaseTests, IAsyncLifetime
         var shaper = new AddingShaper();
         var (handler, command, payloadClaims, _) = Create(
             [Register<AddingShaper>("adding", ClaimShapingStages.IdToken)],
-            services => services.AddSingleton(shaper)
+            services => services.AddSingleton(shaper),
+            runsShapers: false
         );
 
         await handler.HandleAsync(command, CancellationToken.None);
@@ -316,7 +324,8 @@ public class ClaimShapingTokenHandlersTests : BaseTests, IAsyncLifetime
         var mockEnvironment = CreateStrictMock<OpenIdEnvironment>();
         mockEnvironment
             .Setup(x => x.CreateError(It.IsAny<string>()))
-            .Returns<string>(code => new DefaultOpenIdError(mockEnvironment.Object, code));
+            .Returns<string>(code => new DefaultOpenIdError(mockEnvironment.Object, code))
+            .Verifiable();
         var translator = new ClaimShapingExceptionTranslator();
         var exception = new ClaimShapingException("shaper", ClaimShapingStages.IdToken, null);
 

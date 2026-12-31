@@ -50,10 +50,11 @@ cryptography, attestation isn't asked for, and a signature counter that doesn't 
    a site lists none. `EdDSA` (-8, on Ed25519) joins them where the host registers the family's EdDSA support, as it
    does for tokens, and another algorithm, such as ML-DSA, joins by registering a strategy. The options list exactly
    what is registered, with `ES256` first, because an authenticator may pick any algorithm that is listed.
-3. **The RP ID is the host of the tenant's issuer,** exactly as the tenant stores it, and never comes from the request
-   or a setting. The one accepted origin is the issuer's own, scheme and port included, compared as text. A response
-   made in a cross-origin frame (`crossOrigin` is `true` or `topOrigin` is present) is refused, because no page of the
-   surface can be framed
+3. **The RP ID is the host of the tenant's issuer,** in the lowercase ASCII form that a browser gives it, and never
+   comes from the request or a setting. The one accepted origin is the issuer's own, written as a browser serializes it
+   (the scheme, that host, and the port unless it is the scheme's default) and compared as text, because a tenant's
+   stored issuer can spell its host or port otherwise. A response made in a cross-origin frame (`crossOrigin` is `true`
+   or `topOrigin` is present) is refused, because no page of the surface can be framed
    ([ADR-1256](1256-every-page-the-server-writes-has-a-strict-content-security-policy-and-is-framed-only-by-design.md)).
    A parent domain and WebAuthn's related origins aren't offered.
    - Tenants that share a host, as under the path strategy, share an RP ID and an origin. The server keeps them apart:
@@ -88,12 +89,12 @@ cryptography, attestation isn't asked for, and a signature counter that doesn't 
    account, different between tenants that share a host, and unchanged by a tenant's move.
 10. **A registration is stored once WebAuthn §7.1's checks pass:** the type `webauthn.create`, the challenge, the
     origin, the RP ID hash, user presence, the backup flags' consistency, a registered algorithm with a key that fits
-    it, and a credential identifier of at most 1023 bytes that no account of the tenant has. An account holds at most
-    ten passkeys.
+    it, and a credential identifier of at most 1023 bytes that no account in the connection's store has in the tenant
+    (ADR-1562 decision 5). An account holds at most ten passkeys.
 11. **A sign-in is accepted once WebAuthn §7.2's checks pass:** the credential is one of the account's, a returned user
     handle is the account's, the type is `webauthn.get`, the challenge, the origin and the RP ID hash match, the user
-    was present, the backup-eligible flag equals the stored one, the signature verifies under the stored key, and the
-    counter advances.
+    was present, the backup flags are consistent, the backup-eligible flag equals the stored one, the signature verifies
+    under the stored key, and the counter advances.
 12. **A counter that doesn't advance refuses the sign-in.** When the stored or the received counter isn't zero, the
     received one has to be greater. Otherwise the sign-in is refused, the stored counter stays, and
     `subject.second_factor` records the failure with the code `signature_counter_not_advanced`. The passkey stays

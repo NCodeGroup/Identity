@@ -86,6 +86,20 @@ public class DefaultClaimShapingApiTests
         Assert.Equal(["a", "b"], values);
     }
 
+    [Fact]
+    public void Add_TypeStoredAsAnArray_AppendsToItsElements()
+    {
+        var payload = new Dictionary<string, object> { ["group"] = new[] { "a", "b" } };
+        var api = new DefaultClaimShapingApi(payload);
+
+        api.Add("group", "c");
+
+        var stored = Assert.IsType<List<object>>(payload["group"]);
+        Assert.Equal(["a", "b", "c"], stored);
+        Assert.True(api.TryGetValues("group", out var values));
+        Assert.Equal(["a", "b", "c"], values);
+    }
+
     #endregion
 
 
@@ -156,6 +170,42 @@ public class DefaultClaimShapingApiTests
         Assert.False(api.FlattenNamespaced(Namespace, tooLong));
         Assert.False(api.FlattenNamespaced(Namespace, notAnObject));
         Assert.Empty(payload);
+    }
+
+    [Theory]
+    [MemberData(nameof(WithSubjectClaims))]
+    public void FlattenNamespaced_BagAtTheKeyLimit_AddsEveryKey(bool withSubjectClaims)
+    {
+        var (api, payload) = CreateApi(withSubjectClaims);
+        var bag = Parse(
+            "{" + string.Join(",", Enumerable.Range(0, 32).Select(i => $"\"k{i}\":1")) + "}"
+        );
+
+        Assert.True(api.FlattenNamespaced(Namespace, bag));
+        Assert.Equal(32, payload.Count);
+    }
+
+    [Theory]
+    [MemberData(nameof(WithSubjectClaims))]
+    public void FlattenNamespaced_BagAtTheByteLimit_AddsIt(bool withSubjectClaims)
+    {
+        var (api, payload) = CreateApi(withSubjectClaims);
+        var json = "{\"k\":\"" + new string('x', 4096 - 8) + "\"}";
+        Assert.Equal(4096, json.Length);
+
+        Assert.True(api.FlattenNamespaced(Namespace, Parse(json)));
+        Assert.Single(payload);
+    }
+
+    [Theory]
+    [MemberData(nameof(WithSubjectClaims))]
+    public void FlattenNamespaced_KeyAtTheLengthLimit_AddsIt(bool withSubjectClaims)
+    {
+        var (api, payload) = CreateApi(withSubjectClaims);
+        var key = new string('k', 64);
+
+        Assert.True(api.FlattenNamespaced(Namespace, Parse("{\"" + key + "\":1}")));
+        Assert.True(payload.ContainsKey(Namespace + key));
     }
 
     [Theory]

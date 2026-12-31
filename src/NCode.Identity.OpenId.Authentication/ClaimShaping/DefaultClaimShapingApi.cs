@@ -114,6 +114,13 @@ internal sealed partial class DefaultClaimShapingApi : IClaimShapingApi
             return;
         }
 
+        if (existing is not string && existing is IEnumerable<object> values)
+        {
+            var appended = new List<object>(values) { value };
+            PayloadClaims[claimType] = appended;
+            return;
+        }
+
         PayloadClaims[claimType] = new List<object> { existing, value };
     }
 

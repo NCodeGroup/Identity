@@ -1920,6 +1920,60 @@ public sealed class InteractiveAuthenticationEndpointHandlerTests : IDisposable
 
     #endregion
 
+    #region PostSecondFactorChooserAsync Tests
+
+    [Fact]
+    public async Task PostSecondFactorChooserAsync_FactorRefused_EndsThePendingSignInAndRefuses()
+    {
+        var connection = CreateConnection();
+        var refused = InteractiveSecondFactorBeginResult.Refused("account_unusable");
+        var factor = CreateFactor(
+            SecondFactorKinds.Totp,
+            isStandalone: true,
+            raises: true,
+            beginResult: refused
+        );
+        var mockAuthentication = SetupPendingAuthentication(factor.Object.Kind, delivered: false);
+
+        var result = await PostSecondFactorChooserAsync(
+            connection,
+            factor,
+            mockAuthentication,
+            CancellationToken.None
+        );
+
+        var redirect = Assert.IsType<RedirectHttpResult>(result);
+        Assert.Contains("error=access_denied", redirect.Url, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task PostSecondFactorChooserAsync_TooManyCodes_EndsThePendingSignIn()
+    {
+        var connection = CreateConnection();
+        var refused = InteractiveSecondFactorBeginResult.Refused(
+            InteractiveEmailCodeErrors.TooManyCodes
+        );
+        var factor = CreateFactor(
+            SecondFactorKinds.Totp,
+            isStandalone: true,
+            raises: true,
+            beginResult: refused
+        );
+        var mockAuthentication = SetupPendingAuthentication(factor.Object.Kind, delivered: false);
+
+        var result = await PostSecondFactorChooserAsync(
+            connection,
+            factor,
+            mockAuthentication,
+            CancellationToken.None
+        );
+
+        var redirect = Assert.IsType<RedirectHttpResult>(result);
+        Assert.Contains("error=too_many_codes", redirect.Url, StringComparison.Ordinal);
+    }
+
+    #endregion
+
     #region Helpers
 
     private ResolvedConnection CreateConnection(
@@ -1972,7 +2026,8 @@ public sealed class InteractiveAuthenticationEndpointHandlerTests : IDisposable
         bool isStandalone,
         bool raises,
         bool holdsCredential = true,
-        bool canComplete = true
+        bool canComplete = true,
+        InteractiveSecondFactorBeginResult? beginResult = null
     )
     {
         var mockFactor = MockRepository.Create<IInteractiveSecondFactor>();
@@ -2000,7 +2055,8 @@ public sealed class InteractiveAuthenticationEndpointHandlerTests : IDisposable
                 )
             )
             .ReturnsAsync(
-                InteractiveSecondFactorBeginResult.Accepted("flow-9", isDelivered: false)
+                beginResult
+                    ?? InteractiveSecondFactorBeginResult.Accepted("flow-9", isDelivered: false)
             );
         return mockFactor;
     }
@@ -2292,6 +2348,92 @@ public sealed class InteractiveAuthenticationEndpointHandlerTests : IDisposable
         httpContext.Request.RouteValues["tenantId"] = "acme";
 
         return await handler.PostSignInCodeAsync(httpContext, code, action: null);
+    }
+
+    private async ValueTask<IResult> PostSecondFactorChooserAsync(
+        ResolvedConnection connection,
+        Mock<IInteractiveSecondFactor> factor,
+        Mock<IAuthenticationService> mockAuthentication,
+        CancellationToken cancellationToken
+    )
+    {
+        factor.SetupGet(x => x.Order).Returns(0);
+        var catalog = new DefaultInteractiveSecondFactorCatalog([factor.Object]);
+
+        var mockCatalog = MockRepository.Create<IUiLocaleCatalog>();
+        mockCatalog.SetupGet(x => x.Locales).Returns([TestLocales.Xx]);
+        var mockSettings = MockRepository.Create<IReadOnlySettingCollection>();
+        mockCatalog
+            .Setup(x => x.Select(mockSettings.Object, It.IsAny<IEnumerable<string>>()))
+            .Returns(TestLocales.Xx);
+        var mockProvider = MockRepository.Create<IReadOnlySettingCollectionProvider>();
+        mockProvider.SetupGet(x => x.Collection).Returns(mockSettings.Object);
+        var mockTenant = MockRepository.Create<OpenIdTenant>();
+        mockTenant.SetupGet(x => x.SettingsProvider).Returns(mockProvider.Object);
+        mockTenant.SetupGet(x => x.TenantId).Returns("acme");
+
+        var mockError = new Mock<IOpenIdError>(MockBehavior.Loose);
+        var mockErrorFactory = new Mock<IOpenIdErrorFactory>(MockBehavior.Loose);
+        mockErrorFactory.Setup(x => x.Create(It.IsAny<string>())).Returns(mockError.Object);
+
+        var mockContext = MockRepository.Create<OpenIdContext>();
+        mockContext.SetupGet(x => x.Tenant).Returns(mockTenant.Object);
+        mockContext.SetupGet(x => x.ErrorFactory).Returns(mockErrorFactory.Object);
+        mockContext.Setup(x => x.GetSubjectId(It.IsAny<ClaimsPrincipal>())).Returns("subject-1");
+        var mockFeature = MockRepository.Create<IOpenIdContextFeature>();
+        mockFeature.SetupGet(x => x.OpenIdContext).Returns(mockContext.Object);
+
+        var mockConnectionResolver = MockRepository.Create<IConnectionResolver>();
+        mockConnectionResolver
+            .Setup(x =>
+                x.GetByIdOrDefaultAsync(
+                    mockContext.Object,
+                    "connection-1",
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .ReturnsAsync(connection);
+        var mockRefusal = MockRepository.Create<IContinueRefusalService>();
+        mockRefusal
+            .Setup(x =>
+                x.RefuseAsync(
+                    mockContext.Object,
+                    "/",
+                    It.IsAny<IOpenIdError>(),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .ReturnsAsync(ReadOnlyEndpointDisposition.UnHandled());
+
+        var mockTenantResolver = MockRepository.Create<ITenantResolver>();
+        mockTenantResolver
+            .Setup(x => x.GetTenantRoute())
+            .Returns(RoutePatternFactory.Parse("/{tenantId}"));
+
+        await using var serviceProvider = new ServiceCollection()
+            .AddRouting()
+            .AddSingleton(mockAuthentication.Object)
+            .BuildServiceProvider();
+        using var bundle = new SinglePageBundle<InteractiveBundleShell>(null, _ => null);
+        var handler = CreateHandler(
+            mockCatalog.Object,
+            mockTenantResolver.Object,
+            serviceProvider,
+            bundle,
+            connectionResolver: mockConnectionResolver.Object,
+            continueRefusalService: mockRefusal.Object,
+            secondFactorCatalog: catalog
+        );
+
+        var httpContext = new DefaultHttpContext
+        {
+            RequestServices = serviceProvider,
+            RequestAborted = cancellationToken,
+        };
+        httpContext.Features.Set(mockFeature.Object);
+        httpContext.Request.RouteValues["tenantId"] = "acme";
+
+        return await handler.PostSecondFactorChooserAsync(httpContext, factor.Object.Kind);
     }
 
     private InteractiveAuthenticationEndpointHandler CreateHandler(

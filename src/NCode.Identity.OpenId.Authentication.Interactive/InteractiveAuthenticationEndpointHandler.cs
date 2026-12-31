@@ -2853,7 +2853,7 @@ internal sealed class InteractiveAuthenticationEndpointHandler(
     /// <summary>
     /// Begins a second factor for the end user whose password is verified and holds the principal in the pending
     /// sign-in cookie. A factor that allows no more codes sends the end user back to the login page with that error;
-    /// any other refusal is refused as an account whose standing is refused.
+    /// any other refusal is refused as an account whose standing is refused. A refusal ends the pending sign-in.
     /// </summary>
     /// <param name="httpContext">The current request.</param>
     /// <param name="openIdContext">The context of the tenant and environment the request is for.</param>
@@ -2892,6 +2892,15 @@ internal sealed class InteractiveAuthenticationEndpointHandler(
         );
         if (!begun.IsAccepted)
         {
+            // A refused factor ends the pending sign-in it was chosen from, as the code page's refusals do
+            // (ADR-1566); the login's first call has no pending sign-in to end.
+            if (pending is not null)
+            {
+                await httpContext.SignOutAsync(
+                    InteractiveAuthenticationDefaults.PendingSignInSchemeName
+                );
+            }
+
             if (
                 string.Equals(
                     begun.Error,

@@ -71,7 +71,8 @@ authentication context, the audit trail and the end of sessions follow what the 
    are. The interactive sign-in surface
    ([ADR-1062](1062-the-op-serves-an-opt-in-interactive-sign-in-and-consent-surface-with-a-pluggable-credential-verifier.md))
    owns what every kind shares: the pending sign-in cookie, antiforgery, the standing check, the limit of item 9 and the
-   session. A surface whose backend registers no kind asks for none.
+   session. A surface whose backend registers no kind asks for none, and refuses a sign-in that requires one with
+   `access_denied`.
 3. **Enrollment is a second seam.** `IInteractiveSecondFactorEnroller` has one implementation per kind that an end user
    enrolls, with `Kind`, `RequiresScript`, `CanEnrollAsync`, `BeginAsync` and `ConfirmAsync`. A mailed code has none,
    because there is nothing to enroll. A pending enrollment is a coordination record in the tenant's keyspace
@@ -191,9 +192,16 @@ authentication context, the audit trail and the end of sessions follow what the 
       counts `hwk` and `swk`.
     - `auth_time` stays the instant of the password check. Enrolling a factor in a session changes neither its `amr` nor
       its `acr`.
-12. **The password grant carries no factor.** The resource-owner password grant is refused for a connection that
-    requires a second factor, before the password is verified, and for an account that holds an authenticator, after it
-    is. Both answers are a wrong password's, and both are audited with the code `second_factor_required`.
+12. **A requirement binds every way in.** A connection requires a second factor when its effective `mfa_required` or
+    `email_mfa_required` is set, and no way of authenticating its users passes without one.
+    - The resource-owner password grant carries no factor. It is refused for a connection that requires one, before the
+      password is verified, and for an account that holds an authenticator, after it is. Both answers are a wrong
+      password's, and both are audited with the code `second_factor_required`.
+    - A grant that presents another provider's token carries no factor either, so it accepts no token of a connection
+      that requires one.
+    - A sign-in that another provider proves has no local account to hold an authenticator. It is refused with
+      `access_denied` under `mfa_required`, and under `email_mfa_required` where no mailed code can reach the end user.
+      The provider's own `amr` values meet neither requirement.
 13. **Setup requires a second factor.** Setup, by the wizard and by the headless command alike, writes `mfa_required` as
     `true` into the settings of the tenant it creates the administrator in, the control-plane tenant or a workload
     cell's management tenant, in the same save, unless that tenant already has a value of its own
@@ -261,6 +269,8 @@ authentication context, the audit trail and the end of sessions follow what the 
   authentication.
 - **A second factor of the administrator left to the operator.** Rejected: that account holds `GlobalAdmin`, and a
   password would be its only factor.
+- **A provider's multi-factor authentication meeting a requirement.** Rejected: the server would count a factor it did
+  not check, on the word of whoever administers the provider.
 - **Kinds behind one challenge seam and one enrollment seam, with two floors.** Chosen.
 
 ## Consequences
@@ -268,6 +278,8 @@ authentication context, the audit trail and the end of sessions follow what the 
 - A sibling package adds a kind by registering a strategy, an enroller when it has something to enroll, and a setting.
 - `mfa_required` on a connection whose store holds no credentials, such as one over ASP.NET Core Identity, refuses every
   sign-in through it.
+- A tenant under `mfa_required` signs no end user in through another provider, which includes the tenant that setup
+  prepares (item 13) until an administrator changes the setting.
 - Until an account enrolls, whoever knows its password can enroll a factor of their own under `mfa_required`. The
   enrollment is audited and mailed, and an administrator's removal undoes it.
 - Turning a kind off, or moving a tenant's issuer to another host, leaves an account that held nothing else to enroll

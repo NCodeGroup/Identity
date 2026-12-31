@@ -151,7 +151,9 @@ public class ClaimShapingMetricsTests : BaseTests, IAsyncLifetime
             identityProvider: null,
             metadataFactory: _ => ValueTask.FromResult<PrincipalMetadata?>(null)
         );
-        var api = new ClaimShapingApi(new Dictionary<string, object>(StringComparer.Ordinal));
+        var api = new DefaultClaimShapingApi(
+            new Dictionary<string, object>(StringComparer.Ordinal)
+        );
 
         await Runner.RunAsync(
             stage,

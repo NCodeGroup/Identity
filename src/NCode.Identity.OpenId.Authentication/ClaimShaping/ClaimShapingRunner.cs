@@ -47,7 +47,7 @@ internal sealed class ClaimShapingRunner(
         OpenIdContext openIdContext,
         OpenIdClient openIdClient,
         ClaimShapingEvent @event,
-        ClaimShapingApi api,
+        IClaimShapingApi api,
         CancellationToken cancellationToken
     )
     {

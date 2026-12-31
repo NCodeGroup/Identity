@@ -17,7 +17,7 @@ public sealed class ClaimShapingContext
     /// </summary>
     /// <param name="shapingEvent">The event that describes the token or response.</param>
     /// <param name="api">The API that reads and changes the claims.</param>
-    public ClaimShapingContext(ClaimShapingEvent shapingEvent, ClaimShapingApi api)
+    public ClaimShapingContext(ClaimShapingEvent shapingEvent, IClaimShapingApi api)
     {
         ArgumentNullException.ThrowIfNull(shapingEvent);
         ArgumentNullException.ThrowIfNull(api);
@@ -34,5 +34,5 @@ public sealed class ClaimShapingContext
     /// <summary>
     /// Gets the API that reads and changes the claims.
     /// </summary>
-    public ClaimShapingApi Api { get; }
+    public IClaimShapingApi Api { get; }
 }

@@ -94,7 +94,7 @@ public class ShapeClaimsSamples
                     new PrincipalMetadata(JsonElement.Parse("{}"), bag)
                 )
         );
-        return new ClaimShapingContext(shapingEvent, new ClaimShapingApi(payload));
+        return new ClaimShapingContext(shapingEvent, new DefaultClaimShapingApi(payload));
     }
 
     [Fact]

@@ -41,17 +41,9 @@ NCode.Identity.OpenId.Authentication.ClaimShaping.ClaimShaperRegistration.Shaper
 NCode.Identity.OpenId.Authentication.ClaimShaping.ClaimShaperRegistration.ShaperType.init -> void
 NCode.Identity.OpenId.Authentication.ClaimShaping.ClaimShaperRegistration.Stages.get -> System.Collections.Generic.IReadOnlyList<string!>!
 NCode.Identity.OpenId.Authentication.ClaimShaping.ClaimShaperRegistration.Stages.init -> void
-NCode.Identity.OpenId.Authentication.ClaimShaping.ClaimShapingApi
-NCode.Identity.OpenId.Authentication.ClaimShaping.ClaimShapingApi.Add(string! claimType, object! value) -> void
-NCode.Identity.OpenId.Authentication.ClaimShaping.ClaimShapingApi.ClaimShapingApi(System.Collections.Generic.IDictionary<string!, object!>! payloadClaims, System.Collections.Generic.ICollection<System.Security.Claims.Claim!>? subjectClaims = null) -> void
-NCode.Identity.OpenId.Authentication.ClaimShaping.ClaimShapingApi.ClaimTypes.get -> System.Collections.Generic.IReadOnlyCollection<string!>!
-NCode.Identity.OpenId.Authentication.ClaimShaping.ClaimShapingApi.FlattenNamespaced(string! namespace, System.Text.Json.JsonElement bag) -> bool
-NCode.Identity.OpenId.Authentication.ClaimShaping.ClaimShapingApi.Remove(string! claimType) -> bool
-NCode.Identity.OpenId.Authentication.ClaimShaping.ClaimShapingApi.Set(string! claimType, object! value) -> void
-NCode.Identity.OpenId.Authentication.ClaimShaping.ClaimShapingApi.TryGetValues(string! claimType, out System.Collections.Generic.IReadOnlyList<object!>! values) -> bool
 NCode.Identity.OpenId.Authentication.ClaimShaping.ClaimShapingContext
-NCode.Identity.OpenId.Authentication.ClaimShaping.ClaimShapingContext.Api.get -> NCode.Identity.OpenId.Authentication.ClaimShaping.ClaimShapingApi!
-NCode.Identity.OpenId.Authentication.ClaimShaping.ClaimShapingContext.ClaimShapingContext(NCode.Identity.OpenId.Authentication.ClaimShaping.ClaimShapingEvent! shapingEvent, NCode.Identity.OpenId.Authentication.ClaimShaping.ClaimShapingApi! api) -> void
+NCode.Identity.OpenId.Authentication.ClaimShaping.ClaimShapingContext.Api.get -> NCode.Identity.OpenId.Authentication.ClaimShaping.IClaimShapingApi!
+NCode.Identity.OpenId.Authentication.ClaimShaping.ClaimShapingContext.ClaimShapingContext(NCode.Identity.OpenId.Authentication.ClaimShaping.ClaimShapingEvent! shapingEvent, NCode.Identity.OpenId.Authentication.ClaimShaping.IClaimShapingApi! api) -> void
 NCode.Identity.OpenId.Authentication.ClaimShaping.ClaimShapingContext.Event.get -> NCode.Identity.OpenId.Authentication.ClaimShaping.ClaimShapingEvent!
 NCode.Identity.OpenId.Authentication.ClaimShaping.ClaimShapingEvent
 NCode.Identity.OpenId.Authentication.ClaimShaping.ClaimShapingEvent.Acr.get -> string?
@@ -80,6 +72,13 @@ NCode.Identity.OpenId.Authentication.ClaimShaping.IClaimShaperCatalog
 NCode.Identity.OpenId.Authentication.ClaimShaping.IClaimShaperCatalog.GetApplying(string! stage, System.Collections.Generic.IReadOnlyCollection<string!>? selection) -> System.Collections.Generic.IReadOnlyList<NCode.Identity.OpenId.Authentication.ClaimShaping.ClaimShaperRegistration!>!
 NCode.Identity.OpenId.Authentication.ClaimShaping.IClaimShaperCatalog.GetOrder(string! stage) -> System.Collections.Generic.IReadOnlyList<NCode.Identity.OpenId.Authentication.ClaimShaping.ClaimShaperRegistration!>!
 NCode.Identity.OpenId.Authentication.ClaimShaping.IClaimShaperCatalog.Registrations.get -> System.Collections.Generic.IReadOnlyList<NCode.Identity.OpenId.Authentication.ClaimShaping.ClaimShaperRegistration!>!
+NCode.Identity.OpenId.Authentication.ClaimShaping.IClaimShapingApi
+NCode.Identity.OpenId.Authentication.ClaimShaping.IClaimShapingApi.Add(string! claimType, object! value) -> void
+NCode.Identity.OpenId.Authentication.ClaimShaping.IClaimShapingApi.ClaimTypes.get -> System.Collections.Generic.IReadOnlyCollection<string!>!
+NCode.Identity.OpenId.Authentication.ClaimShaping.IClaimShapingApi.FlattenNamespaced(string! namespace, System.Text.Json.JsonElement bag) -> bool
+NCode.Identity.OpenId.Authentication.ClaimShaping.IClaimShapingApi.Remove(string! claimType) -> bool
+NCode.Identity.OpenId.Authentication.ClaimShaping.IClaimShapingApi.Set(string! claimType, object! value) -> void
+NCode.Identity.OpenId.Authentication.ClaimShaping.IClaimShapingApi.TryGetValues(string! claimType, out System.Collections.Generic.IReadOnlyList<object!>! values) -> bool
 NCode.Identity.OpenId.Authentication.ClientCertificates.ClientCertificateHeaderFormats
 const NCode.Identity.OpenId.Authentication.ClientCertificates.ClientCertificateHeaderFormats.Base64Der = "Base64Der" -> string!
 const NCode.Identity.OpenId.Authentication.ClientCertificates.ClientCertificateHeaderFormats.EnvoyXfcc = "EnvoyXfcc" -> string!

@@ -8,15 +8,17 @@ using Xunit;
 
 namespace NCode.Identity.OpenId.Core.Tests.ClaimShaping;
 
-public class ClaimShapingApiTests
+public class DefaultClaimShapingApiTests
 {
+    #region Set Tests
+
     [Theory]
     [InlineData("sub")]
     [InlineData("aud")]
     [InlineData("acr")]
     public void Set_ReservedType_Throws(string claimType)
     {
-        var api = new ClaimShapingApi(new Dictionary<string, object>());
+        var api = new DefaultClaimShapingApi(new Dictionary<string, object>());
 
         var exception = Assert.Throws<ArgumentException>(() => api.Set(claimType, "value"));
 
@@ -27,19 +29,11 @@ public class ClaimShapingApiTests
     }
 
     [Fact]
-    public void Remove_ReservedType_Throws()
-    {
-        var api = new ClaimShapingApi(new Dictionary<string, object> { ["sub"] = "user" });
-
-        Assert.Throws<ArgumentException>(() => api.Remove("sub"));
-    }
-
-    [Fact]
     public void Set_TypeInTheSubjectClaims_MovesItToThePayload()
     {
         var payload = new Dictionary<string, object>();
         var subjectClaims = new List<Claim> { new("department", "old") };
-        var api = new ClaimShapingApi(payload, subjectClaims);
+        var api = new DefaultClaimShapingApi(payload, subjectClaims);
 
         api.Set("department", "new");
 
@@ -47,16 +41,17 @@ public class ClaimShapingApiTests
         Assert.Equal("new", payload["department"]);
     }
 
+    #endregion
+
+
+    #region Remove Tests
+
     [Fact]
-    public void Add_TwiceTheSameType_KeepsBothValues()
+    public void Remove_ReservedType_Throws()
     {
-        var api = new ClaimShapingApi(new Dictionary<string, object>());
+        var api = new DefaultClaimShapingApi(new Dictionary<string, object> { ["sub"] = "user" });
 
-        api.Add("group", "a");
-        api.Add("group", "b");
-
-        Assert.True(api.TryGetValues("group", out var values));
-        Assert.Equal(["a", "b"], values);
+        Assert.Throws<ArgumentException>(() => api.Remove("sub"));
     }
 
     [Fact]
@@ -64,7 +59,7 @@ public class ClaimShapingApiTests
     {
         var payload = new Dictionary<string, object> { ["group"] = "a" };
         var subjectClaims = new List<Claim> { new("group", "b") };
-        var api = new ClaimShapingApi(payload, subjectClaims);
+        var api = new DefaultClaimShapingApi(payload, subjectClaims);
 
         var removed = api.Remove("group");
 
@@ -74,22 +69,27 @@ public class ClaimShapingApiTests
         Assert.False(api.TryGetValues("group", out _));
     }
 
-    private const string Namespace = "https://claims.example.com/";
+    #endregion
 
-    public static TheoryData<bool> WithSubjectClaims => new() { true, false };
 
-    private static (ClaimShapingApi Api, Dictionary<string, object> Payload) CreateApi(
-        bool withSubjectClaims
-    )
+    #region Add Tests
+
+    [Fact]
+    public void Add_TwiceTheSameType_KeepsBothValues()
     {
-        var payload = new Dictionary<string, object>();
-        return (
-            new ClaimShapingApi(payload, withSubjectClaims ? new List<Claim>() : null),
-            payload
-        );
+        var api = new DefaultClaimShapingApi(new Dictionary<string, object>());
+
+        api.Add("group", "a");
+        api.Add("group", "b");
+
+        Assert.True(api.TryGetValues("group", out var values));
+        Assert.Equal(["a", "b"], values);
     }
 
-    private static JsonElement Parse(string json) => JsonElement.Parse(json);
+    #endregion
+
+
+    #region FlattenNamespaced Tests
 
     [Theory]
     [MemberData(nameof(WithSubjectClaims))]
@@ -190,4 +190,28 @@ public class ClaimShapingApiTests
         Assert.Equal("admin", payload[Namespace + "role"]);
         Assert.Equal(true, payload[Namespace + "email_verified"]);
     }
+
+    #endregion
+
+
+    #region Scaffolding
+
+    private const string Namespace = "https://claims.example.com/";
+
+    public static TheoryData<bool> WithSubjectClaims => new() { true, false };
+
+    private static (DefaultClaimShapingApi Api, Dictionary<string, object> Payload) CreateApi(
+        bool withSubjectClaims
+    )
+    {
+        var payload = new Dictionary<string, object>();
+        return (
+            new DefaultClaimShapingApi(payload, withSubjectClaims ? new List<Claim>() : null),
+            payload
+        );
+    }
+
+    private static JsonElement Parse(string json) => JsonElement.Parse(json);
+
+    #endregion
 }

@@ -83,7 +83,7 @@ internal static class ClaimShapingTokenHandlers
                     : await metadataProvider.GetMetadataAsync(openIdContext, subjectId, ct)
         );
 
-        var api = new ClaimShapingApi(payloadClaims, subjectClaims);
+        var api = new DefaultClaimShapingApi(payloadClaims, subjectClaims);
 
         await runner.RunAsync(stage, openIdContext, openIdClient, @event, api, cancellationToken);
     }

@@ -41,19 +41,24 @@ existing challenge and authenticate seam; it is never wired by default and it ad
 
 ### The surface
 
-- It covers login, consent, logout and its confirmation, and the account, sessions, applications and password pages.
+- It covers login with its sign-in code page, consent, logout and its confirmation, and the account, sessions,
+  applications, email and password pages, with the forgot-password and reset-password pages.
 - The host renders no-JavaScript pages, and the `apps/auth` bundle (React and MUI on `@ncodegroup/identity-ui`, from the
   frontend platform of
   [ADR-1064](1064-one-frontend-platform-of-shared-packages-and-thin-app-shells-serves-every-web-surface.md)) mounts over
   them.
 - Everything is same-origin with the OP, so the cookie, antiforgery token and `ReturnUrl` round-trip work. Forms post as
   native HTML POSTs, not `fetch` calls.
-- The challenge seam is unchanged. `DefaultChallengeHandler` challenges into login. The login POST verifies the
-  credential, resolves the principal
+- The challenge seam is unchanged. `DefaultChallengeHandler` challenges into login. The login POST selects the
+  connection ([ADR-1535](1535-a-tenant-signs-users-in-through-named-connections-and-a-local-account-belongs-to-one.md)),
+  verifies the credential through it, resolves the principal
   ([ADR-1035](1035-an-end-user-is-one-tenant-scoped-principal-that-every-authentication-entry-point-resolves-to.md)),
   validates its standing
   ([ADR-1229](1229-a-blocked-disabled-or-deleted-end-user-loses-its-sessions-and-is-refused-with-access-denied.md)),
-  creates the session, calls `SignInAsync` and redirects to a validated local `ReturnUrl`.
+  creates the session, calls `SignInAsync` and redirects to a validated local `ReturnUrl`. When the sign-in needs a
+  second factor, the pending sign-in of
+  [ADR-1533](1533-an-end-user-verifies-an-email-address-resets-a-password-and-signs-in-with-a-second-factor-through-one-time-email-codes.md)
+  comes before the session.
 - The consent page is a front end over persisted consent
   ([ADR-1081](1081-consent-is-a-durable-record-of-decided-and-granted-scopes-enforced-at-the-authorization-endpoint.md)):
   allow and deny post to it, and deny answers `access_denied`.
@@ -69,9 +74,11 @@ The surface is the leaf package pair `NCode.Identity.OpenId.Authentication.Inter
 ([ADR-1500](1500-every-package-names-one-capability-under-the-ncode-identity-prefix-as-an-abstractions-and-implementation-pair.md)).
 
 - `.Abstractions` holds `InteractiveAuthenticationDefaults` (paths, `CookieSchemeName`, cookie names),
-  `InteractiveAuthenticationOptions` (`BundleRootPath`) and the seam
-  `IInteractiveCredentialVerifier.VerifyCredentialAsync(OpenIdContext, username, password, ct)`, which returns a
-  `ClaimsPrincipal?`.
+  `InteractiveAuthenticationOptions` (`BundleRootPath`), the seam `IInteractiveCredentialVerifier`, whose
+  `VerifyCredentialAsync(OpenIdContext, ResolvedConnection, string username, Secret<char> password, CancellationToken)`
+  returns a `ClaimsPrincipal?`, and the seams of the pages that change a password or use a mailed code,
+  `IInteractivePasswordChanger`, `IInteractivePasswordResetter`, `IInteractiveEmailVerifier` and
+  `IInteractiveSignInCodeChallenge`.
 - The implementation package holds the registration, the endpoint groups, the handler and the renderer. It references no
   account store and no persistence.
 - `NCode.Identity.Server` only composes the capability.
@@ -98,9 +105,14 @@ The surface is the leaf package pair `NCode.Identity.OpenId.Authentication.Inter
   `AddLocalAccountInteractiveAuthentication(IServiceBuilder<LocalAccountLibrary>, IServiceBuilder<MailLibrary>)` in
   `NCode.Identity.OpenId.Accounts.Authentication`, registered like the password grant
   ([ADR-1051](1051-a-local-account-belongs-to-one-local-connection-behind-a-named-pluggable-store-seam.md)). It
-  registers `LocalAccountInteractiveCredentialVerifier`, which verifies through secure buffers and issues a principal
-  that carries the connection claim, and `LocalAccountInteractivePasswordChanger`
-  ([ADR-1230](1230-an-end-user-changes-their-password-through-an-optional-seam-and-keeps-only-the-current-session.md)).
+  registers `LocalAccountInteractiveCredentialVerifier`, which verifies through secure buffers under the limit on failed
+  attempts
+  ([ADR-1237](1237-failed-password-attempts-are-limited-per-account-and-a-refusal-costs-what-a-wrong-password-costs.md))
+  and issues a principal that carries the connection claim, `LocalAccountInteractivePasswordChanger`
+  ([ADR-1230](1230-an-end-user-changes-their-password-through-an-optional-seam-and-keeps-only-the-current-session.md)),
+  and `LocalAccountInteractivePasswordResetter`, `LocalAccountInteractiveEmailVerifier` and
+  `LocalAccountInteractiveSignInCodeChallenge`
+  ([ADR-1533](1533-an-end-user-verifies-an-email-address-resets-a-password-and-signs-in-with-a-second-factor-through-one-time-email-codes.md)).
 - An LDAP, external-IdP or passwordless backend registers its own `IInteractiveCredentialVerifier`.
 
 ### Extensibility seams
@@ -156,9 +168,13 @@ full browser round trip needs the bundle built.
   [ADR-1229](1229-a-blocked-disabled-or-deleted-end-user-loses-its-sessions-and-is-refused-with-access-denied.md) and
   [ADR-1081](1081-consent-is-a-durable-record-of-decided-and-granted-scopes-enforced-at-the-authorization-endpoint.md):
   the principal, the standing check and the consent the login and consent pages use.
-- [ADR-1051](1051-a-local-account-belongs-to-one-local-connection-behind-a-named-pluggable-store-seam.md) and
-  [ADR-1230](1230-an-end-user-changes-their-password-through-an-optional-seam-and-keeps-only-the-current-session.md):
-  the local-account backend and the password changer.
+- [ADR-1051](1051-a-local-account-belongs-to-one-local-connection-behind-a-named-pluggable-store-seam.md),
+  [ADR-1230](1230-an-end-user-changes-their-password-through-an-optional-seam-and-keeps-only-the-current-session.md) and
+  [ADR-1237](1237-failed-password-attempts-are-limited-per-account-and-a-refusal-costs-what-a-wrong-password-costs.md):
+  the local-account backend, the password changer and the limit on failed attempts.
+- [ADR-1535](1535-a-tenant-signs-users-in-through-named-connections-and-a-local-account-belongs-to-one.md) and
+  [ADR-1533](1533-an-end-user-verifies-an-email-address-resets-a-password-and-signs-in-with-a-second-factor-through-one-time-email-codes.md):
+  the connection a sign-in goes through, and the pending sign-in and the pages that use a mailed code.
 - [ADR-1069](1069-di-registration-proves-every-prerequisite-at-compile-time-through-marker-builders.md) and
   [ADR-1500](1500-every-package-names-one-capability-under-the-ncode-identity-prefix-as-an-abstractions-and-implementation-pair.md):
   the registration pattern and the package naming.

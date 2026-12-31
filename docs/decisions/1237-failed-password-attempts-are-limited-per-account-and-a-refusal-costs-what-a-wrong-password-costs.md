@@ -100,7 +100,8 @@ verified, a refusal included, is counted under that key.**
    password grant answers its failed authentication, and the change reports `invalid_current_password`. The grant audits
    the refusal as a failed subject authentication with the reason `attempt_limit_reached`, so an operator tells it from
    a wrong password and the client cannot. `DefaultPasswordAttemptLimiter` logs `PasswordAttemptLimitReached` at
-   `Information` with the tenant's identifier and the limit each time it refuses a password, and never the user name.
+   `Information` with the tenant's identifier and the limit each time it refuses a password, and never the account key,
+   which can hold a submitted user name or email address.
 8. **Two settings set the limit.** Both apply to tenants and connections, a sign-in reads them from the settings of its
    connection, and neither is discoverable
    ([ADR-1140](1140-setting-values-are-validated-against-their-domain-not-only-their-type.md)).
@@ -111,12 +112,15 @@ verified, a refusal included, is counted under that key.**
 
    With the defaults, an account takes at most 960 guesses a day, against a password of at least 15 characters that is
    on no blocklist.
-9. **A verified password and an administrator's password clear the count.** After the store verifies a password, the
-   caller calls `ResetAsync`, so the failures that precede a success are disregarded. The management API's create and
-   reset clear the count through `IPostCommitSecurityEffects.ResetPasswordAttemptsAsync` after the commit and the
-   termination of the sessions, before the audit record, on its own bounded token
-   ([ADR-1351](1351-work-that-follows-a-committed-change-runs-on-its-own-bounded-token.md)). A reset by an administrator
-   restores the access of the end user whose password was being guessed.
+9. **A verified password, a reset and an administrator's password clear the count.** After the store verifies a
+   password, the caller calls `ResetAsync`, so the failures that precede a success are disregarded. The management API's
+   create and reset and the self-service reset
+   ([ADR-1533](1533-an-end-user-verifies-an-email-address-resets-a-password-and-signs-in-with-a-second-factor-through-one-time-email-codes.md))
+   clear the count through `IPostCommitSecurityEffects.ResetPasswordAttemptsAsync` after the commit and, for a reset,
+   the termination of the sessions, before the audit record, on its own bounded token
+   ([ADR-1351](1351-work-that-follows-a-committed-change-runs-on-its-own-bounded-token.md)). The recovery of an
+   administrator, `recover-admin`, clears the count of the account it creates or restores through `ResetAsync` after its
+   commit. A reset restores the access of the end user whose password was being guessed.
 10. **An identifier that no account matches is counted too.** The store returns the key of the identifier as submitted,
     so the count, the refusal and the answer of the limit are the same for an identifier that an account matches and for
     one that none does, and the limit reveals nothing about whether an account exists. The stores keep their database
@@ -163,7 +167,8 @@ verified, a refusal included, is counted under that key.**
 ## Consequences
 
 - Someone who knows a user name can keep the password of that account refused, one window at a time, by failing the
-  limit within each window. A reset by an administrator clears the count, and an end user waits at most one window.
+  limit within each window. A reset by an administrator, or by the end user where the connection allows it, clears the
+  count, and an end user who does not reset waits at most one window.
 - Concurrent attempts can exceed the limit by the number in flight, because the count is read before the verification
   and incremented after it.
 - A sign-in, a password grant or a change of a password runs each lookup its identifier carries, whatever the other
@@ -196,6 +201,8 @@ verified, a refusal included, is counted under that key.**
   as long whether or not the account exists.
 - [ADR-1351](1351-work-that-follows-a-committed-change-runs-on-its-own-bounded-token.md) — post-commit work on its own
   bounded token.
+- [ADR-1533](1533-an-end-user-verifies-an-email-address-resets-a-password-and-signs-in-with-a-second-factor-through-one-time-email-codes.md)
+  — the self-service reset.
 - Code: `NCode.Identity.OpenId.Authentication.Passwords.IPasswordAttemptLimiter`,
   `NCode.Identity.OpenId.Authentication.Passwords.DefaultPasswordAttemptLimiter`, `NCode.Coordination.ICounterService`,
   `NCode.Identity.OpenId.Accounts.Stores.ILocalAccountStore`,

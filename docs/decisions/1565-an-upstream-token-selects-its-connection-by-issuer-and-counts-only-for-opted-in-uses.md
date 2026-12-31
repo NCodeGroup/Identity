@@ -72,10 +72,10 @@ judged by the issued-token policy ([ADR-1167](1167-the-server-validates-the-toke
 by nothing else, also when a connection names that issuer. Any other token goes to the presented-token validator:
 
 1. The candidates are the tenant's enabled connections whose options name exactly that issuer, whose `uses` list the
-   use, whose effective `email_mfa_required` is not set, and which the client's `allowed_connections` allows. Neither
-   grant can carry a second factor, so a connection that requires one accepts no presented token, as
-   [ADR-1533](1533-an-end-user-verifies-an-email-address-resets-a-password-and-signs-in-with-a-second-factor-through-one-time-email-codes.md)
-   has the password grant refused.
+   use, whose effective `mfa_required` and `email_mfa_required` are both unset, and which the client's
+   `allowed_connections` allows. Neither grant can carry a second factor, so a connection that requires one accepts no
+   presented token ([ADR-1566](1566-a-second-factor-is-a-registered-kind-that-a-sign-in-asks-for-through-one-seam.md)
+   decision 12).
 2. A request that names a connection with the `connection` parameter keeps that one alone. Among several connections for
    a subject token, the ones remain that let this client present the token, as section 4 says.
 3. Exactly one must remain. None, or more than one, refuses the token.
@@ -233,7 +233,7 @@ Chosen: the issuer selects, the connection opts in by use, and an audience names
   are: an entry for a client that does not exist entitles nobody.
 - Of several connections that accept one use for one issuer, a subject token selects the one that alone lets the client
   present it. Otherwise, as for every assertion, the request names the `connection`.
-- A connection that requires the email second factor serves sign-in alone, whatever uses it lists.
+- A connection that requires a second factor accepts no presented token, whatever uses it lists.
 - A provider that names its application under a `sub` of its own has that application's token provisioned as a
   principal, since no standard claim marks it.
 - An access token that a provider revoked is accepted until it expires, because its signature is the only evidence.
@@ -260,9 +260,8 @@ Chosen: the issuer selects, the connection opts in by use, and an audience names
   subject validates it
 - [ADR-1466](1466-a-client-is-its-own-principal-and-a-machine-client-acts-only-within-its-owning-node.md): A client is
   its own principal, and a machine client acts only within its owning node
-- [ADR-1533](1533-an-end-user-verifies-an-email-address-resets-a-password-and-signs-in-with-a-second-factor-through-one-time-email-codes.md):
-  An end user verifies an email address, resets a password and signs in with a second factor through one-time email
-  codes
+- [ADR-1566](1566-a-second-factor-is-a-registered-kind-that-a-sign-in-asks-for-through-one-seam.md): A second factor is
+  a registered kind that a sign-in asks for through one seam
 - [ADR-1010](1010-settings-merge-as-ceilings-and-floors-unset-lists-restrict-nothing-and-a-secure-baseline-supplies-defaults.md):
   Settings merge as ceilings and floors, unset lists restrict nothing, and a secure baseline supplies defaults
 - [ADR-1563](1563-a-connection-owns-its-upstream-credentials-as-secrets-and-fetches-provider-documents-on-use.md): A

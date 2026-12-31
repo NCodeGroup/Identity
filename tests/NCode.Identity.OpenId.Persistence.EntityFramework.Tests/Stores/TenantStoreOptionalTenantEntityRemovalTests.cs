@@ -44,8 +44,9 @@ public sealed class TenantStoreOptionalTenantEntityRemovalTests : IAsyncLifetime
         DbContext.Database.EnsureCreated();
 
         var keyGenerator = Provider.GetRequiredService<ISurrogateKeyGenerator>();
+        // The removal never reaches the store provider, so any call to it fails the test.
         Store = new TenantStore(
-            Mock.Of<IStoreProvider>(),
+            new Mock<IStoreProvider>(MockBehavior.Strict).Object,
             keyGenerator,
             TestPageCursorProtector.Instance,
             DbContext

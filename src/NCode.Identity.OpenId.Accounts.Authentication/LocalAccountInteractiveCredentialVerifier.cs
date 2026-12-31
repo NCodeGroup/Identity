@@ -4,6 +4,7 @@
 using System.Security.Claims;
 using NCode.Buffers;
 using NCode.Identity.OpenId.Accounts.Stores;
+using NCode.Identity.OpenId.Authentication.Auditing;
 using NCode.Identity.OpenId.Authentication.Interactive;
 using NCode.Identity.OpenId.Authentication.Passwords;
 using NCode.Identity.OpenId.Connections;
@@ -26,7 +27,8 @@ internal sealed class LocalAccountInteractiveCredentialVerifier(
     IStoreManagerFactory storeManagerFactory,
     LocalAccountStoreCatalog localAccountStoreCatalog,
     LocalAccountSubjectFactory localAccountSubjectFactory,
-    IPasswordAttemptLimiter passwordAttemptLimiter
+    IPasswordAttemptLimiter passwordAttemptLimiter,
+    IAuditEventRecorder auditEventRecorder
 ) : IInteractiveCredentialVerifier
 {
     private IStoreManagerFactory StoreManagerFactory { get; } = storeManagerFactory;
@@ -34,6 +36,7 @@ internal sealed class LocalAccountInteractiveCredentialVerifier(
     private LocalAccountSubjectFactory LocalAccountSubjectFactory { get; } =
         localAccountSubjectFactory;
     private IPasswordAttemptLimiter PasswordAttemptLimiter { get; } = passwordAttemptLimiter;
+    private IAuditEventRecorder AuditEventRecorder { get; } = auditEventRecorder;
 
     /// <inheritdoc />
     public async ValueTask<ClaimsPrincipal?> VerifyCredentialAsync(

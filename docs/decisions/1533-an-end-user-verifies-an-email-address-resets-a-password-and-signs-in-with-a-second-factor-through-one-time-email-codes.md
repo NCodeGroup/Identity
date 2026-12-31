@@ -21,7 +21,7 @@ Forces:
   is useless.
 - **NCode.Coordination's records and counters, which every node of a cell sees, hold short-lived state and counts**
   ([ADR-1554](1554-the-hosts-compose-ncode-coordination-through-one-package-that-binds-the-configured-provider-and-requires-each-needs-guarantees.md)).
-- **Email is not an authenticator at AAL2.** NIST SP 800-63B §5.1.3.1 does not accept email as an out-of-band
+- **Email is not an authenticator at AAL2.** NIST SP 800-63B-4 §3.1.3.1 does not accept email as an out-of-band
   authenticator.
 
 ## Decision
@@ -56,9 +56,10 @@ off until the tenant or the end user's connection turns it on.**
    connection of the signed-in principal decides: the email page and its endpoints are not found while it does not
    enable the feature. The account page links the email page, which sends a code to the account's address and marks the
    address verified when the code comes back.
-5. **The mailed code is the second-factor kind `email_code`, and `email_mfa_required`, off by default and merged with
-   `Or`, requires it.** A team can require it, and a tenant can't lift it. The seam it stands behind asks for it only of
-   an account that holds no authenticator app or passkey, and only where `mfa_required` is off
+5. **The mailed code is the second-factor kind `email_code`, which is enough for `email_mfa_required`, off by default
+   and merged with `Or`.** A team can set that requirement, and a tenant can't lift it. The sign-in asks for the mailed
+   code only where the requirement is on, of an account that holds no authenticator app or passkey, and only where
+   `mfa_required` is off
    ([ADR-1562](1562-a-second-factor-is-a-registered-kind-that-a-sign-in-asks-for-through-one-seam.md)). After the
    password and the end user's standing pass, the surface holds the verified principal for 15 minutes from the password
    check, however many codes are resent, in a data-protected pending cookie,
@@ -66,7 +67,7 @@ off until the tenant or the end user's connection turns it on.**
    verified or not, because the code proves the mailbox, which a right code then marks verified. An account without an
    address enrolls one of those two instead, as that record decides. A right code adds `otp` and `mfa` to `amr`
    ([RFC 8176](https://www.rfc-editor.org/rfc/rfc8176)) and creates the session. The resource-owner password grant is
-   refused for a tenant that requires the second factor, because it cannot carry one.
+   refused for a connection that requires a second factor, because it cannot carry one.
 6. **Seams carry the three flows.** The surface's `IInteractivePasswordResetter` and `IInteractiveEmailVerifier` default
    to supporting nothing, and the sign-in's code stands behind `IInteractiveSecondFactor` (ADR-1562). The local-account
    capability implements them over the account store, coordination records and counters and `IMailSender`, and mails in

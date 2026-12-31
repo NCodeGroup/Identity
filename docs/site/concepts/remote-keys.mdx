@@ -25,7 +25,7 @@ sidebar:
 | 3   | **Publishing a key never calls the KMS.** The key set serves the stored public halves, so a verifier's fetch costs no request and a KMS outage does not stop verification.                                                                |
 | 4   | **A tenant opts in.** The tenant setting `tenant_key_provider` chooses the service for one tenant, or for every tenant beneath a team or the platform, and holds every key the tenant provisions; empty keeps the keys local.                  |
 | 5   | **A change of custody hands over after the activation delay.** The successor is generated in the selected service and published for the whole delay before it signs, so a verifier that cached the key set already holds it.             |
-| 6   | **A successor is a further version of the same KMS key.** A rollover adds a Google crypto key version or an Azure key version to the tenant's key for that algorithm; AWS KMS has no versions of an asymmetric key, so it creates one key. |
+| 6   | **A successor joins its group's keys in the KMS.** A rollover adds a Google crypto key version to the tenant's key for that algorithm, and an Azure key version to the group's key until that key holds `MaxKeyVersions` versions or is deleted, then to a fresh key named after it; AWS KMS has no versions of an asymmetric key, so it creates one key. |
 | 7   | **A key the server created is destroyed after the commit that removes its record, and a key it created but could not read, check or record is destroyed at once.** Never before, and never a key the server did not create.            |
 | 8   | **Repeatable calls are retried; a creation is made once.** Each SDK retries a throttled or unavailable read, signature or destruction with jittered back-off in one layer; a key creation is never retried, so a lost response cannot create a second key. |
 | 9   | **A host that cannot serve a key does not start.** A registered provider that has no mapping for a provisioned signature or encryption key stops the host, and a stored remote key that cannot be read stops its tenant from loading.  |
@@ -236,7 +236,7 @@ no section. A host without secret persistence, such as a BFF, needs no `SecretPr
 | Provider           | Section                                              | Settings                                                                                                                                                                                                            |
 | ------------------ | ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `aws-kms`          | `SecretProtection:RemoteKeyProviders:AwsKms`         | `Region` and `TagPrefix` `ncode-identity` (optional: where keys are created, and the prefix of their tag keys); `PendingWindowInDays`, 7 to 30 (default 30)                                                         |
-| `azure-key-vault`  | `SecretProtection:RemoteKeyProviders:AzureKeyVault`  | `VaultUri` and `TagPrefix` `ncode-identity` (optional: where keys are created, and the prefix of their tag keys); `HardwareProtected` (default `true`)                                                              |
+| `azure-key-vault`  | `SecretProtection:RemoteKeyProviders:AzureKeyVault`  | `VaultUri` and `TagPrefix` `ncode-identity` (optional: where keys are created, and the prefix of their tag keys); `HardwareProtected` (default `true`); `MaxKeyVersions` (default `25`)                              |
 | `google-cloud-kms` | `SecretProtection:RemoteKeyProviders:GoogleCloudKms` | `KeyRing` and `LabelPrefix` `ncode-identity` (optional: where keys are created, and the prefix of their label keys); `HardwareProtected` (default `true`)                                                           |
 | `key-ring`         | `SecretProtection:RemoteKeyProviders:KeyRing`        | `Stores:<store>`, at least one: `Provider`, the CNG key storage provider or OpenSSL provider; `KeyUriTemplate`, such as `handle:{key}` on Linux; `PublicKeyUriTemplate`; `MachineKey`; `MaxConcurrency` (default 1) |
 
@@ -359,7 +359,8 @@ destroys them.
   because the KMS key identifier never reaches a tenant's audit trail. The details carry the provider, the key
   identifier, the group, the owner and secret identifier when the tags carry them, and when the key was created.
 - **Every destruction stays recoverable for the service's window.** AWS schedules a pending deletion, Azure disables the
-  version and Google schedules the destruction.
+  version and deletes the key, under the vault's soft delete, once none of its versions is enabled, and Google schedules
+  the destruction.
 
 > [!TIP]
 > [ADR-1478](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1478-a-background-job-destroys-the-key-management-service-keys-that-no-stored-secret-names.md),
@@ -416,7 +417,7 @@ read from configuration.
 
 - **AWS:** `kms:CreateKey`, `kms:TagResource`, `kms:GetPublicKey`, `kms:Sign`, `kms:Decrypt`, `kms:DeriveSharedSecret`,
   `kms:ScheduleKeyDeletion`, `kms:DescribeKey`, `kms:ListKeys` and `kms:ListResourceTags`.
-- **Azure:** the `Key Vault Crypto Officer` role on the vault (keys create, sign, unwrap, update and list).
+- **Azure:** the `Key Vault Crypto Officer` role on the vault (keys create, sign, unwrap, update, list and delete).
 - **Google:** `cloudkms.cryptoKeys.create`, `cloudkms.cryptoKeys.list` and `cloudkms.cryptoKeyVersions.create`, `.list`,
   `.get`, `.viewPublicKey`, `.useToSign`, `.useToDecrypt` and `.destroy` on the key ring.
 
@@ -439,8 +440,9 @@ A key ring's remote key needs the permissions of a bound key, because the host r
 - **Azure:** a role assignment cannot be conditioned on a key's tags, so give each cell a vault of its own, and the
   cells of a region that move tenants between them one vault for the region. A custom role with
   `Microsoft.KeyVault/vaults/keys/read`, `Microsoft.KeyVault/vaults/keys/create/action`,
-  `Microsoft.KeyVault/vaults/keys/update/action`, `Microsoft.KeyVault/vaults/keys/sign/action` and
-  `Microsoft.KeyVault/vaults/keys/unwrap/action` grants what the server calls and leaves out delete and purge.
+  `Microsoft.KeyVault/vaults/keys/update/action`, `Microsoft.KeyVault/vaults/keys/sign/action`,
+  `Microsoft.KeyVault/vaults/keys/unwrap/action` and `Microsoft.KeyVault/vaults/keys/delete` grants what the server
+  calls, the deletion of a key that has no enabled version left included, and leaves out purge.
 - **Google:** a grant on a key ring covers every crypto key in it, so give each cell a key ring of its own, and the
   cells of a region that move tenants between them one key ring for the region, with `cloudkms.cryptoKeys.get` and
   `cloudkms.cryptoKeys.update` for the retag of a move.
@@ -467,7 +469,10 @@ the ECDH shared secret of one message passes through the replica, never the key.
   ([Orphaned keys](#orphaned-keys)).
 - **A key whose tags cannot be read is never swept.** A provider that strips tags leaves its keys in place.
 - **A Google crypto key is permanent.** Its versions are destroyed, the crypto key stays.
-- **Azure versions accumulate disabled.** Key Vault deletes whole keys only, so removing a record disables its version.
+- **An Azure key holds at most `MaxKeyVersions` versions.** Key Vault deletes whole keys only, so removing a record
+  disables its version, and the key is deleted, recoverably, once none of its versions is enabled; a group continues
+  under a fresh key name once its key is full or deleted. An identity without the `list` and `delete` key permissions
+  leaves each destroyed version in the vault, disabled.
 - **Azure Key Vault and Google Cloud KMS hold no `ECDH-ES` key.** A tenant in either holds `RSA-OAEP*` encryption keys.
 - **COSE decryption never uses a remote key.** COSE and CWT decryption is synchronous, so a COSE message encrypted to a
   remote key does not decrypt.

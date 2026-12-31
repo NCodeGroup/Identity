@@ -34,16 +34,16 @@ browser sign-in works at the token endpoint.
 **The `saml` strategy implements `IPresentedTokenStrategy`, so a SAML assertion is a presented token under every rule of
 [ADR-1565](1565-an-upstream-token-selects-its-connection-by-issuer-and-counts-only-for-opted-in-uses.md): the connection
 opts in by use, the issuer selects it, and its keys, mapping and audiences judge it. This record adds how SAML's own
-parts are read. The SAML bearer grant accepts a single-use assertion that names this server's token endpoint and lives
-at most 5 minutes.**
+parts are read. The SAML bearer grant accepts a single-use assertion addressed to this tenant that lives, by default, at
+most 5 minutes.**
 
 ### 1. The token
 
 - The value is the base64url, unpadded, of one `Assertion` element in UTF-8, as RFC 7522 §2.1 and RFC 8693 §3 say.
   Another alphabet, padding, white space, a `Response` around the assertion and an `EncryptedAssertion` are refused: an
   encrypted one shows no issuer to select a connection by.
-- The bounds of [ADR-1573](1573-the-saml-strategy-reads-only-the-octets-a-verified-signature-covers.md) section 1 apply,
-  256 KiB of decoded octets first, and the length is checked before anything is decoded.
+- The bounds of [ADR-1573](1573-the-saml-strategy-reads-only-the-octets-a-verified-signature-covers.md) section 1 apply.
+  The size, 256 KiB of decoded octets by default, is judged first, from the value's length, before anything is decoded.
 - The unverified `Issuer` is read once, to select among the connections whose `entity_id` it equals. A token of an
   issuer that no connection names costs a parse and no outbound call.
 - The assertion's own signature is required and verified, and every value is then read from its octets.

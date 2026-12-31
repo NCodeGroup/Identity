@@ -274,7 +274,7 @@ it.
 - follow-up-label: follow-up
 - gate: ./build/dod.ps1 -Fast -Affected
 - protect: none
-- pr-format: none
+- pr-format: AGENTS.md#Pull requests
 - review-bots: ncode-review
 - max-review-rounds: 3
 - planning: NCodeGroup/planning
@@ -286,6 +286,14 @@ A plan with a `Release:` line also sets the `version` and `appVersion` of `chart
 Definition of Done's `chart versions` stage fails while they differ, and each release publishes the charts at the
 version its tag names
 ([ADR-1505](docs/decisions/1505-every-release-publishes-the-host-console-and-directory-images-the-charts-and-the-openapi-document-at-its-version.md)).
+
+## Pull requests
+
+A pull request's title follows Conventional Commits, `type(scope): description`, like the first line of each commit
+([project-template ADR-0978](docs/decisions/project-template/0978-commit-subjects-and-pull-request-titles-follow-conventional-commits.md)):
+the type is `build`, `chore`, `ci`, `docs`, `feat`, `fix`, `perf`, `refactor`, `revert`, `style` or `test`, the scope is
+optional and lowercase, and the title has at most 100 characters. Its description says what changes and why in a few
+sentences, and ends with its `Closes` lines.
 
 ## Build, test & contributing
 

@@ -17,6 +17,7 @@ using NCode.Identity.OpenId.Authentication.Endpoints.Continue;
 using NCode.Identity.OpenId.Authentication.Endpoints.EndSession.Commands;
 using NCode.Identity.OpenId.Authentication.Endpoints.EndSession.Messages;
 using NCode.Identity.OpenId.Authentication.Endpoints.EndSession.Models;
+using NCode.Identity.OpenId.Authentication.Passwords;
 using NCode.Identity.OpenId.Authentication.Sessions;
 using NCode.Identity.OpenId.Authentication.Subject;
 using NCode.Identity.OpenId.Connections;
@@ -50,7 +51,9 @@ internal sealed class InteractiveAuthenticationEndpointHandler(
     IInteractivePasswordChanger passwordChanger,
     IInteractivePasswordResetter passwordResetter,
     IInteractiveEmailVerifier emailVerifier,
-    IInteractiveSignInCodeChallenge signInCodeChallenge,
+    IInteractiveSecondFactorCatalog secondFactorCatalog,
+    IPasswordAttemptLimiter passwordAttemptLimiter,
+    IAuthenticationContextReferenceResolver authenticationContextReferenceResolver,
     ISessionService sessionService,
     IPostCommitSecurityEffects postCommitSecurityEffects,
     TimeProvider timeProvider,
@@ -98,9 +101,13 @@ internal sealed class InteractiveAuthenticationEndpointHandler(
     // The `status` query value the email page reads back to tell the end user that the address is verified.
     private const string EmailVerifiedStatus = "verified";
 
-    // The items the pending sign-in cookie carries beside the principal: the handle of the code's flow, the local URL
-    // the sign-in returns to and the language tag of the page the end user signed in on.
-    private const string EmailCodeFlowItem = "email_code_flow";
+    // The items the pending sign-in cookie carries beside the principal: the kind of the second factor, the handle of
+    // its flow, whether it delivered a code, the kinds offered to the end user, the local URL the sign-in returns to
+    // and the language tag of the page the end user signed in on.
+    private const string SecondFactorKindItem = "second_factor_kind";
+    private const string SecondFactorFlowItem = "second_factor_flow";
+    private const string SecondFactorDeliveredItem = "second_factor_delivered";
+    private const string SecondFactorKindsItem = "second_factor_kinds";
     private const string ReturnUrlItem = "return_url";
     private const string UiLocalesItem = InteractiveAuthenticationPageRenderer.UiLocalesFieldName;
 
@@ -191,34 +198,53 @@ internal sealed class InteractiveAuthenticationEndpointHandler(
     }
 
     /// <summary>
-    /// Creates the properties of the pending sign-in cookie, which carry the email code flow, the return URL and the
-    /// language tag the sign-in code page renders in.
+    /// Creates the properties of the pending sign-in cookie, which carry the second factor's kind and flow, the kinds
+    /// offered to the end user, the return URL and the language tag the second-factor pages render in.
     /// </summary>
-    /// <param name="flowId">The identifier of the email code flow the mailed code belongs to.</param>
+    /// <param name="kind">The kind of the second factor the end user completes, or <see langword="null"/> while the end
+    /// user has yet to choose one.</param>
+    /// <param name="flowId">The identifier of the flow the second factor began, or <see langword="null"/> while the end
+    /// user has yet to choose a kind.</param>
+    /// <param name="isDelivered">Whether the second factor delivered a code to the end user.</param>
+    /// <param name="offeredKinds">The kinds the end user can complete the sign-in with.</param>
     /// <param name="returnUrl">The return URL the end user continues to once the sign-in completes.</param>
     /// <param name="languageTag">The language tag the form carried, which is kept only when it is set.</param>
     /// <param name="pending">
-    /// The properties of the pending sign-in that a resent code renews, whose issue and expiry times the renewed cookie
-    /// keeps, or <see langword="null"/> for a new pending sign-in.
+    /// The properties of the pending sign-in that a renewed flow replaces, whose issue and expiry times the renewed
+    /// cookie keeps, or <see langword="null"/> for a new pending sign-in.
     /// </param>
     /// <returns>The properties of the pending sign-in cookie.</returns>
     internal static AuthenticationProperties CreatePendingSignInProperties(
-        string flowId,
+        string? kind,
+        string? flowId,
+        bool isDelivered,
+        IReadOnlyList<string> offeredKinds,
         string returnUrl,
         string? languageTag,
         AuthenticationProperties? pending
     )
     {
         var properties = new AuthenticationProperties();
-        properties.Items[EmailCodeFlowItem] = flowId;
+        if (!string.IsNullOrEmpty(kind))
+        {
+            properties.Items[SecondFactorKindItem] = kind;
+        }
+
+        if (!string.IsNullOrEmpty(flowId))
+        {
+            properties.Items[SecondFactorFlowItem] = flowId;
+        }
+
+        properties.Items[SecondFactorDeliveredItem] = isDelivered ? "true" : "false";
+        properties.Items[SecondFactorKindsItem] = string.Join(' ', offeredKinds);
         properties.Items[ReturnUrlItem] = returnUrl;
         if (!string.IsNullOrEmpty(languageTag))
         {
             properties.Items[UiLocalesItem] = languageTag;
         }
 
-        // A resent code renews the cookie with the times of the pending sign-in it renews, so the sign-in completes
-        // within the pending lifetime of the password check however many codes are resent. See ADR-1533.
+        // A renewed flow keeps the times of the pending sign-in it renews, so the sign-in completes within the pending
+        // lifetime of the password check however many codes are resent. See ADR-1533.
         if (pending is not null)
         {
             properties.IssuedUtc = pending.IssuedUtc;
@@ -529,6 +555,7 @@ internal sealed class InteractiveAuthenticationEndpointHandler(
             OpenIdProtocol.ErrorCodes.InvalidRequest => messages.MissingCredentialsError,
             OpenIdProtocol.ErrorCodes.AccessDenied => messages.AccessDeniedError,
             InteractiveEmailCodeErrors.TooManyCodes => messages.TooManyCodesError,
+            InteractiveSecondFactorErrors.TooManyAttempts => messages.TooManyAttemptsError,
             _ => messages.SignInFailedError,
         };
 
@@ -584,7 +611,10 @@ internal sealed class InteractiveAuthenticationEndpointHandler(
     private IInteractivePasswordChanger PasswordChanger { get; } = passwordChanger;
     private IInteractivePasswordResetter PasswordResetter { get; } = passwordResetter;
     private IInteractiveEmailVerifier EmailVerifier { get; } = emailVerifier;
-    private IInteractiveSignInCodeChallenge SignInCodeChallenge { get; } = signInCodeChallenge;
+    private IInteractiveSecondFactorCatalog SecondFactorCatalog { get; } = secondFactorCatalog;
+    private IPasswordAttemptLimiter PasswordAttemptLimiter { get; } = passwordAttemptLimiter;
+    private IAuthenticationContextReferenceResolver AuthenticationContextReferenceResolver { get; } =
+        authenticationContextReferenceResolver;
     private ISessionService SessionService { get; } = sessionService;
     private IPostCommitSecurityEffects PostCommitSecurityEffects { get; } =
         postCommitSecurityEffects;
@@ -663,6 +693,14 @@ internal sealed class InteractiveAuthenticationEndpointHandler(
         );
         surface.MapGet(InteractiveAuthenticationDefaults.LoginCodePath, GetSignInCodePageAsync);
         surface.MapPost(InteractiveAuthenticationDefaults.LoginCodePath, PostSignInCodeAsync);
+        surface.MapGet(
+            InteractiveAuthenticationDefaults.LoginSecondFactorPath,
+            GetSecondFactorChooserPageAsync
+        );
+        surface.MapPost(
+            InteractiveAuthenticationDefaults.LoginSecondFactorPath,
+            PostSecondFactorChooserAsync
+        );
 
         surface.MapGet(InteractiveAuthenticationDefaults.EmailPath, GetEmailPageAsync);
         surface.MapGet(InteractiveAuthenticationDefaults.EmailStatusPath, GetEmailStatusAsync);
@@ -938,19 +976,67 @@ internal sealed class InteractiveAuthenticationEndpointHandler(
             );
         }
 
-        // A connection that requires the email second factor keeps the end user, whose password is verified, in the
-        // pending sign-in cookie: no session is created until the mailed code is right.
-        // See ADR-1533.
-        var connectionSettings = selectedConnection.Settings;
-        if (connectionSettings.GetValue(OpenIdSettingKeys.EmailMfaRequired))
+        // An account that needs a second factor stays in the pending sign-in cookie with its password verified: no
+        // session is created until the second factor is complete.
+        // See ADR-1566.
+        var offeredFactors = await SelectSecondFactorsAsync(
+            openIdContext,
+            selectedConnection,
+            principal,
+            httpContext.RequestAborted
+        );
+        if (offeredFactors is null)
         {
-            return await BeginSignInCodeAsync(
+            var accessDenied = openIdContext.ErrorFactory.AccessDenied(
+                "The connection requires a second factor this account cannot complete."
+            );
+            return await RefuseSignInAsync(
                 httpContext,
                 openIdContext,
-                principal,
                 safeReturnUrl,
                 languageTag,
+                accessDenied,
                 httpContext.RequestAborted
+            );
+        }
+
+        if (offeredFactors.Count == 1)
+        {
+            return await BeginSecondFactorAsync(
+                httpContext,
+                openIdContext,
+                selectedConnection,
+                principal,
+                offeredFactors[0],
+                [offeredFactors[0].Kind],
+                safeReturnUrl,
+                languageTag,
+                pending: null,
+                httpContext.RequestAborted
+            );
+        }
+
+        if (offeredFactors.Count > 1)
+        {
+            var offeredKinds = offeredFactors.Select(factor => factor.Kind).ToList();
+            var chooserProperties = CreatePendingSignInProperties(
+                kind: null,
+                flowId: null,
+                isDelivered: false,
+                offeredKinds,
+                safeReturnUrl,
+                languageTag,
+                pending: null
+            );
+            await httpContext.SignInAsync(
+                InteractiveAuthenticationDefaults.PendingSignInSchemeName,
+                principal,
+                chooserProperties
+            );
+            return RedirectToSurfacePage(
+                httpContext,
+                InteractiveAuthenticationDefaults.LoginSecondFactorPath,
+                languageTag
             );
         }
 
@@ -2209,13 +2295,13 @@ internal sealed class InteractiveAuthenticationEndpointHandler(
     /// account's address. The server renders a working no-JavaScript form carrying the antiforgery token. A request
     /// without a pending sign-in is redirected to the login page.
     /// </summary>
-    // See ADR-1533.
+    // See ADR-1566.
     public async ValueTask<IResult> GetSignInCodePageAsync(HttpContext httpContext)
     {
         var pending = await httpContext.AuthenticateAsync(
             InteractiveAuthenticationDefaults.PendingSignInSchemeName
         );
-        if (!pending.Succeeded)
+        if (!pending.Succeeded || pending.Properties is not { } pendingProperties)
         {
             return RedirectToSurfacePage(
                 httpContext,
@@ -2223,6 +2309,21 @@ internal sealed class InteractiveAuthenticationEndpointHandler(
                 languageTag: null
             );
         }
+
+        var pendingFlowId = ReadPendingItem(pendingProperties, SecondFactorFlowItem);
+        if (string.IsNullOrEmpty(pendingFlowId))
+        {
+            return RedirectToSurfacePage(
+                httpContext,
+                InteractiveAuthenticationDefaults.LoginSecondFactorPath,
+                languageTag: null
+            );
+        }
+
+        var deliveredItem = ReadPendingItem(pendingProperties, SecondFactorDeliveredItem);
+        var isDelivered = string.Equals(deliveredItem, "true", StringComparison.Ordinal);
+        var offeredKinds = ReadOfferedKinds(pendingProperties);
+        var hasOtherKinds = offeredKinds.Count > 1;
 
         var tokens = IssueAntiforgeryTokens(httpContext);
         var query = httpContext.Request.Query;
@@ -2250,19 +2351,254 @@ internal sealed class InteractiveAuthenticationEndpointHandler(
             ErrorMessage = errorMessage,
             StatusMessage = statusMessage,
         };
-        InteractiveAuthenticationPageRenderer.RenderSignInCodePage(html, frame, form);
+        InteractiveAuthenticationPageRenderer.RenderSignInCodePage(
+            html,
+            frame,
+            form,
+            isDelivered,
+            hasOtherKinds
+        );
         return new InteractiveHtmlResult(html, security.Policy);
     }
 
     /// <summary>
-    /// Completes or repeats the second factor of a sign-in from the sign-in code form. The <c>resend</c> action mails a
-    /// new code and redirects back to the page with <c>?status=sent</c>, or with <c>?error=</c> and the reason the code
-    /// is refused. Otherwise the code is verified: a refusal redirects back to the page with <c>?error=</c>, and a
-    /// right code adds the <c>otp</c> and <c>mfa</c> authentication methods to the end user, creates the session and
-    /// redirects to the return URL the sign-in began with. A request without a pending sign-in is redirected to the
-    /// login page.
+    /// Serves the second-factor chooser page, where an end user whose password is verified picks one of the kinds the
+    /// account can complete. A request without a pending sign-in is redirected to the login page.
     /// </summary>
-    // See ADR-1533.
+    // See ADR-1566.
+    public async ValueTask<IResult> GetSecondFactorChooserPageAsync(HttpContext httpContext)
+    {
+        var pending = await httpContext.AuthenticateAsync(
+            InteractiveAuthenticationDefaults.PendingSignInSchemeName
+        );
+        if (!pending.Succeeded || pending.Properties is null)
+        {
+            return RedirectToSurfacePage(
+                httpContext,
+                InteractiveAuthenticationDefaults.LoginPath,
+                languageTag: null
+            );
+        }
+
+        var offeredKinds = ReadOfferedKinds(pending.Properties);
+        if (offeredKinds.Count == 0)
+        {
+            return RedirectToSurfacePage(
+                httpContext,
+                InteractiveAuthenticationDefaults.LoginPath,
+                languageTag: null
+            );
+        }
+
+        var tokens = IssueAntiforgeryTokens(httpContext);
+        var branding = ReadBranding(httpContext);
+        var security = InteractivePageSecurity.Create(branding);
+        var frame = await CreatePageFrameAsync(
+            httpContext,
+            branding,
+            security,
+            httpContext.RequestAborted
+        );
+        var html = InteractiveHtmlResult.CreateBuffer();
+        var form = new InteractivePageForm(tokens);
+        InteractiveAuthenticationPageRenderer.RenderSecondFactorChooserPage(
+            html,
+            frame,
+            form,
+            offeredKinds
+        );
+        return new InteractiveHtmlResult(html, security.Policy);
+    }
+
+    /// <summary>
+    /// Begins the second factor the end user chooses from the chooser page. A kind that the pending sign-in did not
+    /// offer redirects to the login page.
+    /// </summary>
+    // See ADR-1566.
+    public async ValueTask<IResult> PostSecondFactorChooserAsync(
+        HttpContext httpContext,
+        [FromForm(Name = InteractiveAuthenticationPageRenderer.KindFieldName)] string? kind
+    )
+    {
+        var pending = await httpContext.AuthenticateAsync(
+            InteractiveAuthenticationDefaults.PendingSignInSchemeName
+        );
+        if (!pending.Succeeded || pending.Properties is null)
+        {
+            return RedirectToSurfacePage(
+                httpContext,
+                InteractiveAuthenticationDefaults.LoginPath,
+                languageTag: null
+            );
+        }
+
+        var principal = pending.Principal;
+        var properties = pending.Properties;
+        var storedReturnUrl = ReadPendingItem(properties, ReturnUrlItem);
+        var returnUrl = ResolveSafeReturnUrl(httpContext, storedReturnUrl);
+        var storedUiLocales = ReadPendingItem(properties, UiLocalesItem);
+        var languageTag = LocaleSelector.GetCarriedLanguageTag(storedUiLocales);
+        var offeredKinds = ReadOfferedKinds(properties);
+        if (
+            string.IsNullOrEmpty(kind)
+            || !offeredKinds.Contains(kind, StringComparer.Ordinal)
+            || !SecondFactorCatalog.TryGet(kind, out var factor)
+        )
+        {
+            await httpContext.SignOutAsync(
+                InteractiveAuthenticationDefaults.PendingSignInSchemeName
+            );
+            return RedirectToSurfacePage(
+                httpContext,
+                InteractiveAuthenticationDefaults.LoginPath,
+                languageTag
+            );
+        }
+
+        var openIdContext = httpContext.GetOpenIdContext();
+        var connection = await ResolvePendingConnectionAsync(
+            openIdContext,
+            principal,
+            httpContext.RequestAborted
+        );
+        if (connection is null)
+        {
+            await httpContext.SignOutAsync(
+                InteractiveAuthenticationDefaults.PendingSignInSchemeName
+            );
+            return RedirectToSurfacePage(
+                httpContext,
+                InteractiveAuthenticationDefaults.LoginPath,
+                languageTag
+            );
+        }
+
+        return await BeginSecondFactorAsync(
+            httpContext,
+            openIdContext,
+            connection,
+            principal,
+            factor,
+            offeredKinds,
+            returnUrl,
+            languageTag,
+            properties,
+            httpContext.RequestAborted
+        );
+    }
+
+    /// <summary>
+    /// Reads the kinds the pending sign-in offers.
+    /// </summary>
+    /// <param name="properties">The properties of the pending sign-in cookie.</param>
+    /// <returns>The offered kinds, which are empty when the cookie carries none.</returns>
+    private static IReadOnlyList<string> ReadOfferedKinds(AuthenticationProperties properties) =>
+        (ReadPendingItem(properties, SecondFactorKindsItem) ?? string.Empty).Split(
+            ' ',
+            StringSplitOptions.RemoveEmptyEntries
+        );
+
+    /// <summary>
+    /// Resolves the connection the pending sign-in's principal signed in through.
+    /// </summary>
+    /// <param name="openIdContext">The context of the tenant and environment the request is for.</param>
+    /// <param name="principal">The principal whose password is verified.</param>
+    /// <param name="cancellationToken">The token to monitor for cancellation requests.</param>
+    /// <returns>The connection, or <see langword="null"/> when the principal names none that resolves.</returns>
+    private async ValueTask<ResolvedConnection?> ResolvePendingConnectionAsync(
+        OpenIdContext openIdContext,
+        ClaimsPrincipal principal,
+        CancellationToken cancellationToken
+    )
+    {
+        var connectionId = principal.FindFirst(ConnectionClaimTypes.Connection)?.Value;
+        if (string.IsNullOrEmpty(connectionId))
+        {
+            return null;
+        }
+
+        return await ConnectionResolver.GetByIdOrDefaultAsync(
+            openIdContext,
+            connectionId,
+            cancellationToken
+        );
+    }
+
+    /// <summary>
+    /// Selects the second factors an account is offered after its password is verified.
+    /// </summary>
+    /// <param name="openIdContext">The context of the tenant and environment the request is for.</param>
+    /// <param name="connection">The connection the end user signs in through.</param>
+    /// <param name="principal">The principal whose password is verified.</param>
+    /// <param name="cancellationToken">The token to monitor for cancellation requests.</param>
+    /// <returns>
+    /// The factors the end user chooses from, which are empty when the password completes the sign-in, or
+    /// <see langword="null"/> when the connection requires a second factor this account cannot complete.
+    /// </returns>
+    // See ADR-1566.
+    private async ValueTask<IReadOnlyList<IInteractiveSecondFactor>?> SelectSecondFactorsAsync(
+        OpenIdContext openIdContext,
+        ResolvedConnection connection,
+        ClaimsPrincipal principal,
+        CancellationToken cancellationToken
+    )
+    {
+        var states = new List<(IInteractiveSecondFactor Factor, InteractiveSecondFactorState State)>();
+        foreach (var factor in SecondFactorCatalog.Factors)
+        {
+            var state = await factor.GetStateAsync(
+                openIdContext,
+                connection,
+                principal,
+                cancellationToken
+            );
+            states.Add((factor, state));
+        }
+
+        var holdsStandalone = states.Any(entry =>
+            entry.Factor.IsStandalone && entry.State.HoldsCredential
+        );
+        if (holdsStandalone)
+        {
+            var standalone = states
+                .Where(entry => entry.State.CanComplete && entry.Factor.RaisesAuthenticationContext)
+                .Select(entry => entry.Factor)
+                .ToList();
+            return standalone.Count == 0 ? null : standalone;
+        }
+
+        var settings = connection.Settings;
+        if (settings.GetValue(OpenIdSettingKeys.MfaRequired))
+        {
+            // No kind can be enrolled during the sign-in.
+            return null;
+        }
+
+        if (settings.GetValue(OpenIdSettingKeys.EmailMfaRequired))
+        {
+            var mailed = states
+                .Where(entry =>
+                    entry.State.CanComplete
+                    && !entry.Factor.IsStandalone
+                    && !entry.Factor.RaisesAuthenticationContext
+                )
+                .Select(entry => entry.Factor)
+                .ToList();
+            return mailed.Count == 0 ? null : mailed;
+        }
+
+        return [];
+    }
+
+    /// <summary>
+    /// Completes or repeats the second factor of a sign-in from the sign-in code form. The <c>resend</c> action begins
+    /// the factor again and redirects back to the page with <c>?status=sent</c>, or with <c>?error=</c> and the reason
+    /// the factor is refused. Otherwise the response is completed: a refusal redirects back to the page with
+    /// <c>?error=</c>, and a right response adds the authentication methods the factor names to the end user, creates
+    /// the session and redirects to the return URL the sign-in began with. A request without a pending sign-in is
+    /// redirected to the login page.
+    /// </summary>
+    // See ADR-1566.
     public async ValueTask<IResult> PostSignInCodeAsync(
         HttpContext httpContext,
         [FromForm(Name = InteractiveAuthenticationPageRenderer.CodeFieldName)] string? code,
@@ -2283,13 +2619,21 @@ internal sealed class InteractiveAuthenticationEndpointHandler(
 
         var principal = pending.Principal;
         var properties = pending.Properties;
-        var flowId = ReadPendingItem(properties, EmailCodeFlowItem);
+        var kind = ReadPendingItem(properties, SecondFactorKindItem);
+        var flowId = ReadPendingItem(properties, SecondFactorFlowItem);
         var storedReturnUrl = ReadPendingItem(properties, ReturnUrlItem);
         var returnUrl = ResolveSafeReturnUrl(httpContext, storedReturnUrl);
         var storedUiLocales = ReadPendingItem(properties, UiLocalesItem);
         var languageTag = LocaleSelector.GetCarriedLanguageTag(storedUiLocales);
         var identity = principal.Identities.FirstOrDefault(candidate => candidate.IsAuthenticated);
-        if (string.IsNullOrEmpty(flowId) || identity is null)
+        var openIdContext = httpContext.GetOpenIdContext();
+        IInteractiveSecondFactor? factor = null;
+        if (
+            string.IsNullOrEmpty(kind)
+            || string.IsNullOrEmpty(flowId)
+            || identity is null
+            || !SecondFactorCatalog.TryGet(kind, out factor)
+        )
         {
             await httpContext.SignOutAsync(
                 InteractiveAuthenticationDefaults.PendingSignInSchemeName
@@ -2301,28 +2645,49 @@ internal sealed class InteractiveAuthenticationEndpointHandler(
             );
         }
 
-        var openIdContext = httpContext.GetOpenIdContext();
+        var connection = await ResolvePendingConnectionAsync(
+            openIdContext,
+            principal,
+            httpContext.RequestAborted
+        );
+        if (connection is null)
+        {
+            await httpContext.SignOutAsync(
+                InteractiveAuthenticationDefaults.PendingSignInSchemeName
+            );
+            return RedirectToSurfacePage(
+                httpContext,
+                InteractiveAuthenticationDefaults.LoginPath,
+                languageTag
+            );
+        }
+
         if (string.Equals(action, ResendAction, StringComparison.Ordinal))
         {
             var locale = SelectLocale(httpContext, languageTag);
-            var sent = await SignInCodeChallenge.SendSignInCodeAsync(
+            var sent = await factor.BeginAsync(
                 openIdContext,
+                connection,
                 principal,
                 locale,
                 httpContext.RequestAborted
             );
-            if (!sent.IsAccepted || sent.FlowId is null)
+            if (!sent.IsAccepted)
             {
                 return RedirectToSurfacePage(
                     httpContext,
                     InteractiveAuthenticationDefaults.LoginCodePath,
                     languageTag,
-                    (ErrorQueryName, sent.Error ?? InteractiveEmailCodeErrors.TooManyCodes)
+                    (ErrorQueryName, sent.Error)
                 );
             }
 
+            var offered = ReadOfferedKinds(properties);
             var renewedProperties = CreatePendingSignInProperties(
+                kind,
                 sent.FlowId,
+                sent.IsDelivered,
+                offered,
                 returnUrl,
                 languageTag,
                 properties
@@ -2336,7 +2701,7 @@ internal sealed class InteractiveAuthenticationEndpointHandler(
                 httpContext,
                 InteractiveAuthenticationDefaults.LoginCodePath,
                 languageTag,
-                (StatusQueryName, CodeSentStatusValue)
+                (StatusQueryName, sent.IsDelivered ? CodeSentStatusValue : null)
             );
         }
 
@@ -2352,8 +2717,9 @@ internal sealed class InteractiveAuthenticationEndpointHandler(
 
         var signInCodeChars = code.AsSpan();
         using var codeSecret = Secret.Create(signInCodeChars);
-        var verified = await SignInCodeChallenge.VerifySignInCodeAsync(
+        var verified = await factor.CompleteAsync(
             openIdContext,
+            connection,
             principal,
             flowId,
             codeSecret,
@@ -2369,12 +2735,10 @@ internal sealed class InteractiveAuthenticationEndpointHandler(
             );
         }
 
-        // The mailed code is a one-time password, and with the password it is a second factor.
-        AddAuthenticationMethod(identity, OpenIdProtocol.AuthenticationMethods.OneTimePassword);
-        AddAuthenticationMethod(
-            identity,
-            OpenIdProtocol.AuthenticationMethods.MultiFactorAuthentication
-        );
+        foreach (var method in verified.AuthenticationMethods)
+        {
+            AddAuthenticationMethod(identity, method);
+        }
 
         // The end user's standing is validated again, since it may have changed while the code was on its way.
         var standing = await ValidateStandingAsync(
@@ -2408,40 +2772,50 @@ internal sealed class InteractiveAuthenticationEndpointHandler(
     }
 
     /// <summary>
-    /// Mails the end user whose password is verified the code that completes the sign-in and holds the principal in the
-    /// pending sign-in cookie. A tenant that allows no more codes sends the end user back to the login page with that
-    /// error; an account that cannot receive a code is refused as an account whose standing is refused.
+    /// Begins a second factor for the end user whose password is verified and holds the principal in the pending
+    /// sign-in cookie. A factor that allows no more codes sends the end user back to the login page with that error;
+    /// any other refusal is refused as an account whose standing is refused.
     /// </summary>
     /// <param name="httpContext">The current request.</param>
     /// <param name="openIdContext">The context of the tenant and environment the request is for.</param>
+    /// <param name="connection">The connection the end user signs in through.</param>
     /// <param name="principal">The principal whose password is verified.</param>
+    /// <param name="factor">The second factor to begin.</param>
+    /// <param name="offeredKinds">The kinds the end user can complete the sign-in with.</param>
     /// <param name="safeReturnUrl">The return URL the end user continues to once the sign-in completes.</param>
-    /// <param name="languageTag">The language tag the form carried, which words the mail, or
+    /// <param name="languageTag">The language tag the form carried, which words a mail, or
     /// <see langword="null"/>.</param>
+    /// <param name="pending">The properties of the pending sign-in whose times the renewed cookie keeps, or
+    /// <see langword="null"/> for a new pending sign-in.</param>
     /// <param name="cancellationToken">A token to cancel the operation.</param>
     /// <returns>The redirect to the sign-in code page, to the login page or to the refusal of the sign-in.</returns>
-    // See ADR-1533.
-    private async ValueTask<IResult> BeginSignInCodeAsync(
+    // See ADR-1566.
+    private async ValueTask<IResult> BeginSecondFactorAsync(
         HttpContext httpContext,
         OpenIdContext openIdContext,
+        ResolvedConnection connection,
         ClaimsPrincipal principal,
+        IInteractiveSecondFactor factor,
+        IReadOnlyList<string> offeredKinds,
         string safeReturnUrl,
         string? languageTag,
+        AuthenticationProperties? pending,
         CancellationToken cancellationToken
     )
     {
         var locale = SelectLocale(httpContext, languageTag);
-        var sent = await SignInCodeChallenge.SendSignInCodeAsync(
+        var begun = await factor.BeginAsync(
             openIdContext,
+            connection,
             principal,
             locale,
             cancellationToken
         );
-        if (!sent.IsAccepted || sent.FlowId is null)
+        if (!begun.IsAccepted)
         {
             if (
                 string.Equals(
-                    sent.Error,
+                    begun.Error,
                     InteractiveEmailCodeErrors.TooManyCodes,
                     StringComparison.Ordinal
                 )
@@ -2457,7 +2831,7 @@ internal sealed class InteractiveAuthenticationEndpointHandler(
             }
 
             var accessDenied = openIdContext.ErrorFactory.AccessDenied(
-                "The tenant requires a second factor this account cannot receive."
+                "The connection requires a second factor this account cannot complete."
             );
             return await RefuseSignInAsync(
                 httpContext,
@@ -2470,10 +2844,13 @@ internal sealed class InteractiveAuthenticationEndpointHandler(
         }
 
         var pendingProperties = CreatePendingSignInProperties(
-            sent.FlowId,
+            factor.Kind,
+            begun.FlowId,
+            begun.IsDelivered,
+            offeredKinds,
             safeReturnUrl,
             languageTag,
-            pending: null
+            pending
         );
         await httpContext.SignInAsync(
             InteractiveAuthenticationDefaults.PendingSignInSchemeName,
@@ -2483,7 +2860,8 @@ internal sealed class InteractiveAuthenticationEndpointHandler(
         return RedirectToSurfacePage(
             httpContext,
             InteractiveAuthenticationDefaults.LoginCodePath,
-            languageTag
+            languageTag,
+            (StatusQueryName, begun.IsDelivered ? CodeSentStatusValue : null)
         );
     }
 

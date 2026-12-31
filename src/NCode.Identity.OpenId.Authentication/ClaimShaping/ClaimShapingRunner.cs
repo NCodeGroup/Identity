@@ -1,0 +1,80 @@
+// Copyright © NCode Group
+// SPDX-License-Identifier: Apache-2.0
+
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using NCode.Identity.OpenId.Authentication.Clients;
+using NCode.Identity.OpenId.Authentication.Logging;
+using NCode.Identity.OpenId.Contexts;
+
+namespace NCode.Identity.OpenId.Authentication.ClaimShaping;
+
+/// <summary>
+/// Runs the registered claim shapers of one stage in their registration order, each with a bound on its time.
+/// </summary>
+// See ADR-1570.
+internal sealed class ClaimShapingRunner(
+    IEnumerable<ClaimShaperRegistration> registrations,
+    TimeProvider timeProvider,
+    ILogger<ClaimShapingRunner> logger
+)
+{
+    /// <summary>
+    /// The time a shaper has to finish before its run is cancelled and fails.
+    /// </summary>
+    internal static TimeSpan ShaperTimeout { get; } = TimeSpan.FromSeconds(5);
+
+    private IReadOnlyList<ClaimShaperRegistration> Registrations { get; } = registrations.ToList();
+    private TimeProvider TimeProvider { get; } = timeProvider;
+    private ILogger<ClaimShapingRunner> Logger { get; } = logger;
+
+    /// <summary>
+    /// Runs each shaper registered for a stage over the claims of one token or response.
+    /// </summary>
+    /// <param name="stage">The stage, from <see cref="ClaimShapingStages"/>.</param>
+    /// <param name="openIdContext">The context of the current request, whose services supply the shapers.</param>
+    /// <param name="openIdClient">The client the token or response is for.</param>
+    /// <param name="event">The event that describes the token or response.</param>
+    /// <param name="api">The API the shapers read and change the claims through.</param>
+    /// <param name="cancellationToken">The token to monitor for cancellation requests.</param>
+    /// <exception cref="ClaimShapingException">A shaper threw or ran past its bound.</exception>
+    public async ValueTask RunAsync(
+        string stage,
+        OpenIdContext openIdContext,
+        OpenIdClient openIdClient,
+        ClaimShapingEvent @event,
+        ClaimShapingApi api,
+        CancellationToken cancellationToken
+    )
+    {
+        var context = new ClaimShapingContext(@event, api);
+
+        foreach (var registration in Registrations)
+        {
+            if (!registration.Stages.Contains(stage))
+                continue;
+
+            var shaper = (IClaimShaper)
+                openIdContext.Http.RequestServices.GetRequiredService(registration.ShaperType);
+
+            using var timeoutSource = new CancellationTokenSource(ShaperTimeout, TimeProvider);
+            using var linkedSource = CancellationTokenSource.CreateLinkedTokenSource(
+                cancellationToken,
+                timeoutSource.Token
+            );
+
+            try
+            {
+                await shaper.ShapeAsync(context, linkedSource.Token);
+            }
+            catch (Exception exception)
+                when (exception is not OperationCanceledException
+                    || !cancellationToken.IsCancellationRequested
+                )
+            {
+                Logger.ClaimShaperFailed(exception, registration.Name, stage, openIdClient.ClientId);
+                throw new ClaimShapingException(registration.Name, stage, exception);
+            }
+        }
+    }
+}

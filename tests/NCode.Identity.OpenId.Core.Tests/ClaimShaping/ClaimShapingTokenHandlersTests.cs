@@ -1,0 +1,279 @@
+// Copyright © NCode Group
+// SPDX-License-Identifier: Apache-2.0
+
+using System.Globalization;
+using System.Security.Claims;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Time.Testing;
+using Moq;
+using NCode.Identity.OpenId.Authentication.ClaimShaping;
+using NCode.Identity.OpenId.Authentication.Clients;
+using NCode.Identity.OpenId.Authentication.Subject;
+using NCode.Identity.OpenId.Authentication.Tokens.Commands;
+using NCode.Identity.OpenId.Authentication.Tokens.Models;
+using NCode.Identity.OpenId.Contexts;
+using NCode.Identity.OpenId.Environments;
+using NCode.Identity.OpenId.Messages;
+using NCode.Identity.OpenId.Principals;
+using NCode.Identity.OpenId.Tenants;
+using Xunit;
+
+namespace NCode.Identity.OpenId.Core.Tests.ClaimShaping;
+
+public class ClaimShapingTokenHandlersTests : BaseTests
+{
+    private const string TenantId = "tenant-1";
+    private const string ClientId = "client-1";
+
+    private Mock<IPrincipalMetadataProvider> MockMetadataProvider { get; }
+    private FakeTimeProvider TimeProvider { get; } = new();
+
+    public ClaimShapingTokenHandlersTests()
+    {
+        MockMetadataProvider = CreateStrictMock<IPrincipalMetadataProvider>();
+    }
+
+    #region Scaffolding
+
+    private sealed class AddingShaper : IClaimShaper
+    {
+        public ClaimShapingEvent? Event { get; private set; }
+        public bool SawSubjectClaim { get; private set; }
+        public bool SawDefaultClaim { get; private set; }
+
+        public ValueTask ShapeAsync(ClaimShapingContext context, CancellationToken cancellationToken)
+        {
+            Event = context.Event;
+            SawSubjectClaim = context.Api.TryGetValues("department", out _);
+            SawDefaultClaim = context.Api.TryGetValues("default", out _);
+            context.Api.Add("added", "yes");
+            return ValueTask.CompletedTask;
+        }
+    }
+
+    private sealed class ReplacingShaper : IClaimShaper
+    {
+        public ValueTask ShapeAsync(ClaimShapingContext context, CancellationToken cancellationToken)
+        {
+            context.Api.Set("default", "replaced");
+            context.Api.Remove("department");
+            return ValueTask.CompletedTask;
+        }
+    }
+
+    private sealed class ThrowingShaper : IClaimShaper
+    {
+        public ValueTask ShapeAsync(ClaimShapingContext context, CancellationToken cancellationToken) =>
+            throw new InvalidOperationException("boom");
+    }
+
+    private sealed class WaitingShaper : IClaimShaper
+    {
+        public async ValueTask ShapeAsync(ClaimShapingContext context, CancellationToken cancellationToken) =>
+            await Task.Delay(Timeout.Infinite, cancellationToken);
+    }
+
+    private static ClaimShaperRegistration Register<TShaper>(string name, params string[] stages) =>
+        new()
+        {
+            Name = name,
+            Stages = stages,
+            ShaperType = typeof(TShaper),
+        };
+
+    private (
+        ShapeAccessTokenClaimsHandler handler,
+        GetAccessTokenPayloadClaimsCommand command,
+        Dictionary<string, object> payloadClaims,
+        List<Claim> subjectClaims
+    ) Create(
+        ClaimShaperRegistration[] registrations,
+        Action<IServiceCollection> configureServices
+    )
+    {
+        var services = new ServiceCollection();
+        configureServices(services);
+        var provider = services.BuildServiceProvider();
+        DefaultHttpContext http = new() { RequestServices = provider };
+
+        var mockContext = CreateStrictMock<OpenIdContext>();
+        var mockClient = CreateStrictMock<OpenIdClient>();
+        var mockTenant = CreateStrictMock<OpenIdTenant>();
+
+        mockContext.SetupGet(x => x.Http).Returns(http);
+        mockContext.SetupGet(x => x.Tenant).Returns(mockTenant.Object);
+        mockTenant.SetupGet(x => x.TenantId).Returns(TenantId);
+        mockClient.SetupGet(x => x.ClientId).Returns(ClientId);
+
+        var identity = new ClaimsIdentity("test");
+        identity.AddClaim(new Claim("acr", "urn:acr"));
+        identity.AddClaim(new Claim("amr", "pwd"));
+        identity.AddClaim(new Claim("amr", "otp"));
+        identity.AddClaim(new Claim("auth_time", "1735689600"));
+        identity.AddClaim(new Claim("idp", "local"));
+        var subject = new SubjectAuthentication(
+            "scheme",
+            new AuthenticationProperties(),
+            new ClaimsPrincipal(identity),
+            "subject-id"
+        );
+
+        var tokenRequest = new CreateSecurityTokenRequest
+        {
+            CreatedWhen = DateTimeOffset.Parse("2025-01-01T00:00:00Z", CultureInfo.InvariantCulture),
+            GrantType = OpenIdProtocol.GrantTypes.AuthorizationCode,
+            OriginalScopes = ["openid"],
+            EffectiveScopes = ["openid"],
+            Resources = ["https://api"],
+            SubjectAuthentication = subject,
+        };
+        var tokenContext = new SecurityTokenContext(
+            tokenRequest,
+            SigningCredentials: null!,
+            EncryptionCredentials: null,
+            TokenType: OpenIdProtocol.TokenTypes.AccessToken
+        );
+
+        var payloadClaims = new Dictionary<string, object>(StringComparer.Ordinal)
+        {
+            ["default"] = "value",
+        };
+        var subjectClaims = new List<Claim> { new("department", "sales") };
+        var command = new GetAccessTokenPayloadClaimsCommand(
+            mockContext.Object,
+            mockClient.Object,
+            tokenContext,
+            subjectClaims,
+            payloadClaims
+        );
+
+        var runner = new ClaimShapingRunner(
+            registrations,
+            TimeProvider,
+            NullLogger<ClaimShapingRunner>.Instance
+        );
+        var handler = new ShapeAccessTokenClaimsHandler(runner, MockMetadataProvider.Object);
+
+        return (handler, command, payloadClaims, subjectClaims);
+    }
+
+    #endregion
+
+    #region HandleAsync Tests
+
+    [Fact]
+    public async Task HandleAsync_Shaper_SeesTheDefaultClaimsAndAddsOne()
+    {
+        var shaper = new AddingShaper();
+        var (handler, command, payloadClaims, _) = Create(
+            [Register<AddingShaper>("adding", ClaimShapingStages.AccessToken)],
+            services => services.AddSingleton(shaper)
+        );
+
+        await handler.HandleAsync(command, CancellationToken.None);
+
+        Assert.True(shaper.SawDefaultClaim);
+        Assert.True(shaper.SawSubjectClaim);
+        Assert.Equal("yes", payloadClaims["added"]);
+        var shapingEvent = Assert.IsType<ClaimShapingEvent>(shaper.Event);
+        Assert.Equal(ClaimShapingStages.AccessToken, shapingEvent.Stage);
+        Assert.Equal(TenantId, shapingEvent.TenantId);
+        Assert.Equal(ClientId, shapingEvent.ClientId);
+        Assert.Equal("subject-id", shapingEvent.SubjectId);
+        Assert.Equal("urn:acr", shapingEvent.Acr);
+        Assert.Equal(["pwd", "otp"], shapingEvent.AuthenticationMethods);
+        Assert.Equal(DateTimeOffset.FromUnixTimeSeconds(1735689600), shapingEvent.AuthTime);
+        Assert.Equal("local", shapingEvent.IdentityProvider);
+        Assert.Equal(["https://api"], shapingEvent.Resources);
+    }
+
+    [Fact]
+    public async Task HandleAsync_Shaper_ReplacesAndRemovesAClaim()
+    {
+        var (handler, command, payloadClaims, subjectClaims) = Create(
+            [Register<ReplacingShaper>("replacing", ClaimShapingStages.AccessToken)],
+            services => services.AddSingleton<ReplacingShaper>()
+        );
+
+        await handler.HandleAsync(command, CancellationToken.None);
+
+        Assert.Equal("replaced", payloadClaims["default"]);
+        Assert.Empty(subjectClaims);
+    }
+
+    [Fact]
+    public async Task HandleAsync_ShaperForAnotherStage_DoesNotRun()
+    {
+        var shaper = new AddingShaper();
+        var (handler, command, payloadClaims, _) = Create(
+            [Register<AddingShaper>("adding", ClaimShapingStages.IdToken)],
+            services => services.AddSingleton(shaper)
+        );
+
+        await handler.HandleAsync(command, CancellationToken.None);
+
+        Assert.Null(shaper.Event);
+        Assert.False(payloadClaims.ContainsKey("added"));
+    }
+
+    [Fact]
+    public async Task HandleAsync_ShaperThrows_LogsAndThrowsClaimShapingException()
+    {
+        var (handler, command, _, _) = Create(
+            [Register<ThrowingShaper>("throwing", ClaimShapingStages.AccessToken)],
+            services => services.AddSingleton<ThrowingShaper>()
+        );
+
+        var exception = await Assert.ThrowsAsync<ClaimShapingException>(async () =>
+            await handler.HandleAsync(command, CancellationToken.None)
+        );
+
+        Assert.Equal("throwing", exception.ShaperName);
+        Assert.Equal(ClaimShapingStages.AccessToken, exception.Stage);
+        Assert.IsType<InvalidOperationException>(exception.InnerException);
+    }
+
+    [Fact]
+    public async Task HandleAsync_ShaperRunsPastItsBound_Fails()
+    {
+        var (handler, command, _, _) = Create(
+            [Register<WaitingShaper>("waiting", ClaimShapingStages.AccessToken)],
+            services => services.AddSingleton<WaitingShaper>()
+        );
+
+        var task = handler.HandleAsync(command, CancellationToken.None).AsTask();
+        TimeProvider.Advance(ClaimShapingRunner.ShaperTimeout + TimeSpan.FromSeconds(1));
+
+        var exception = await Assert.ThrowsAsync<ClaimShapingException>(() => task);
+        Assert.IsAssignableFrom<OperationCanceledException>(exception.InnerException);
+    }
+
+    #endregion
+
+    #region TryTranslate Tests
+
+    [Fact]
+    public void TryTranslate_ClaimShapingException_IsServerError()
+    {
+        var mockEnvironment = CreateStrictMock<OpenIdEnvironment>();
+        mockEnvironment
+            .Setup(x => x.CreateError(It.IsAny<string>()))
+            .Returns<string>(code => new DefaultOpenIdError(mockEnvironment.Object, code));
+        var translator = new ClaimShapingExceptionTranslator();
+        var exception = new ClaimShapingException("shaper", ClaimShapingStages.IdToken, null);
+
+        var translated = translator.TryTranslate(mockEnvironment.Object, exception, out var error);
+
+        Assert.True(translated);
+        Assert.NotNull(error);
+        Assert.Equal(OpenIdProtocol.ErrorCodes.ServerError, error.Code);
+        Assert.Equal(StatusCodes.Status500InternalServerError, error.StatusCode);
+        Assert.Equal("A claim shaper failed.", error.Description);
+        Assert.Same(exception, error.Exception);
+    }
+
+    #endregion
+}

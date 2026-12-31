@@ -130,4 +130,9 @@ internal static class EventIds
     /// tokens failed to mint.
     /// </summary>
     public const int CibaPushApprovalRestoreFailed = Base + 86;
+
+    /// <summary>
+    /// Identifies the error that a claim shaper threw or ran past its bound, so the token or response is not issued.
+    /// </summary>
+    public const int ClaimShaperFailed = Base + 87;
 }

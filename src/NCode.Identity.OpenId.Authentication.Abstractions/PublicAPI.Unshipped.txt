@@ -54,6 +54,9 @@ NCode.Identity.OpenId.Authentication.ClaimShaping.ClaimShapingEvent.Resources.ge
 NCode.Identity.OpenId.Authentication.ClaimShaping.ClaimShapingEvent.Stage.get -> string!
 NCode.Identity.OpenId.Authentication.ClaimShaping.ClaimShapingEvent.SubjectId.get -> string?
 NCode.Identity.OpenId.Authentication.ClaimShaping.ClaimShapingEvent.TenantId.get -> string!
+NCode.Identity.OpenId.Authentication.ClaimShaping.ClaimShapingRegistration
+NCode.Identity.OpenId.Authentication.ClaimShaping.ClaimShapingRegistration.extension(NCode.Registration.IServiceBuilder<NCode.Identity.OpenId.Authentication.OpenIdAuthenticationLibrary>!)
+NCode.Identity.OpenId.Authentication.ClaimShaping.ClaimShapingRegistration.extension(NCode.Registration.IServiceBuilder<NCode.Identity.OpenId.Authentication.OpenIdAuthenticationLibrary>!).AddClaimShaper<TShaper>(string! name, params string![]! stages) -> NCode.Registration.IServiceBuilder<NCode.Identity.OpenId.Authentication.OpenIdAuthenticationLibrary>!
 NCode.Identity.OpenId.Authentication.ClaimShaping.ClaimShapingReservedClaimTypes
 NCode.Identity.OpenId.Authentication.ClaimShaping.ClaimShapingStages
 NCode.Identity.OpenId.Authentication.ClaimShaping.IClaimShaper

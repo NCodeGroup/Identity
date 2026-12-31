@@ -799,6 +799,20 @@ internal static partial class Log
         Exception exception
     );
 
+    // See ADR-1570.
+    [LoggerMessage(
+        EventId = EventIds.ClaimShaperFailed,
+        Level = LogLevel.Error,
+        Message = "The claim shaper {ShaperName} failed at the {Stage} stage for client {ClientId}."
+    )]
+    internal static partial void ClaimShaperFailed(
+        this ILogger logger,
+        Exception exception,
+        string shaperName,
+        string stage,
+        string clientId
+    );
+
     // See ADR-1351.
     [LoggerMessage(
         EventId = EventIds.AuditRecordPublishFailed,

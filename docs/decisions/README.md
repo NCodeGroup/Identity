@@ -355,6 +355,7 @@ The records are grouped by area; within an area they are in number order.
 | [1535](./1535-a-tenant-signs-users-in-through-named-connections-and-a-local-account-belongs-to-one.md) | A tenant signs users in through named connections, and a local account belongs to one | Accepted |
 | [1536](./1536-a-platforms-global-plane-is-a-standalone-directory-and-a-dedicated-control-plane-cell-and-every-other-cell-runs-and-is-managed-on-its-own.md) | A platform's global plane is a standalone directory and a dedicated control-plane cell, and every other cell runs and is managed on its own | Accepted |
 | [1562](./1562-a-second-factor-is-a-registered-kind-that-a-sign-in-asks-for-through-one-seam.md) | A second factor is a registered kind that a sign-in asks for through one seam | Accepted |
+| [1563](./1563-a-totp-code-and-a-recovery-code-are-each-accepted-once-and-limited-per-account.md) | A TOTP code and a recovery code are each accepted once and limited per account | Accepted |
 
 ### Frontend, BFF and browser security
 

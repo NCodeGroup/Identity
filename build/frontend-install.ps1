@@ -81,22 +81,30 @@ if ($packageManager -notmatch '^pnpm@(?<version>[^+]+)') {
     throw "frontend/package.json must pin pnpm in its ""packageManager"" field (found '$packageManager')."
 }
 $pnpmVersion = $Matches.version
-$installedPnpmManifest = Join-Path (npm root --global) 'pnpm/package.json'
-$installedPnpmVersion = if (Test-Path -LiteralPath $installedPnpmManifest) {
-    (Get-Content -LiteralPath $installedPnpmManifest -Raw | ConvertFrom-Json).version
+# A pnpm already on PATH at the pinned version, such as the one a CI runner's setup step installs, is used as it is.
+$pnpmOnPath = if (Get-Command pnpm -ErrorAction Ignore) { "$(pnpm --version 2>$null)".Trim() }
+$global:LASTEXITCODE = 0
+if ($pnpmOnPath -ceq $pnpmVersion) {
+    Write-Host "Using pnpm $pnpmVersion from PATH." -ForegroundColor Gray
 }
-if ($installedPnpmVersion -ne $pnpmVersion) {
-    Write-Host "Installing pnpm $pnpmVersion for Node $nodeVersion..." -ForegroundColor Yellow
-    npm install --global "pnpm@$pnpmVersion"
-    if ($LASTEXITCODE -ne 0) {
-        throw "npm install --global pnpm@$pnpmVersion failed with exit code $LASTEXITCODE."
+else {
+    $installedPnpmManifest = Join-Path (npm root --global) 'pnpm/package.json'
+    $installedPnpmVersion = if (Test-Path -LiteralPath $installedPnpmManifest) {
+        (Get-Content -LiteralPath $installedPnpmManifest -Raw | ConvertFrom-Json).version
     }
+    if ($installedPnpmVersion -ne $pnpmVersion) {
+        Write-Host "Installing pnpm $pnpmVersion for Node $nodeVersion..." -ForegroundColor Yellow
+        npm install --global "pnpm@$pnpmVersion"
+        if ($LASTEXITCODE -ne 0) {
+            throw "npm install --global pnpm@$pnpmVersion failed with exit code $LASTEXITCODE."
+        }
+    }
+    $npmGlobalBin = npm prefix --global
+    if (-not $IsWindows) {
+        $npmGlobalBin = Join-Path $npmGlobalBin 'bin'
+    }
+    $env:PATH = $npmGlobalBin + [IO.Path]::PathSeparator + $env:PATH
 }
-$npmGlobalBin = npm prefix --global
-if (-not $IsWindows) {
-    $npmGlobalBin = Join-Path $npmGlobalBin 'bin'
-}
-$env:PATH = $npmGlobalBin + [IO.Path]::PathSeparator + $env:PATH
 
 Set-Location $frontendDir
 

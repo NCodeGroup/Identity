@@ -7,6 +7,7 @@ using NCode.Buffers;
 using NCode.Identity.OpenId.Accounts.Stores;
 using NCode.Identity.OpenId.Authentication.Auditing;
 using NCode.Identity.OpenId.Authentication.Endpoints.Token.Commands;
+using NCode.Identity.OpenId.Authentication.Interactive;
 using NCode.Identity.OpenId.Authentication.Passwords;
 using NCode.Identity.OpenId.Authentication.Subject;
 using NCode.Identity.OpenId.Connections;
@@ -27,8 +28,9 @@ namespace NCode.Identity.OpenId.Accounts.Authentication;
 /// <c>NCode.Identity.OpenId.Authentication</c> handler reports the grant as unsupported when this capability is absent.
 /// A store that rejects the credentials yields a failed (not unsupported) result, so the two cases stay distinct. A
 /// password for an account that reached its limit of failed attempts is verified against the store's dummy hash and
-/// refused, as a wrong one is. A connection that requires the email second factor refuses the grant before any password
-/// is verified, because the grant carries no second factor.
+/// refused, as a wrong one is. A connection that requires a second factor refuses the grant before any password is
+/// verified, because the grant carries no second factor. An enabled account that holds a credential of a standalone
+/// second-factor kind is refused after its password is verified, for the same reason.
 /// </summary>
 internal class DefaultAuthenticatePasswordGrantHandler(
     IStoreManagerFactory storeManagerFactory,
@@ -36,7 +38,8 @@ internal class DefaultAuthenticatePasswordGrantHandler(
     LocalAccountStoreCatalog localAccountStoreCatalog,
     IPrincipalResolver principalResolver,
     IAuditEventRecorder auditEventRecorder,
-    IPasswordAttemptLimiter passwordAttemptLimiter
+    IPasswordAttemptLimiter passwordAttemptLimiter,
+    IInteractiveSecondFactorCatalog secondFactorCatalog
 ) : ICommandResponseHandler<AuthenticatePasswordGrantCommand, AuthenticateSubjectDisposition>
 {
     internal const string InvalidCredentialsErrorCode = "invalid_credentials";
@@ -61,6 +64,7 @@ internal class DefaultAuthenticatePasswordGrantHandler(
     private IPrincipalResolver PrincipalResolver { get; } = principalResolver;
     private IAuditEventRecorder AuditEventRecorder { get; } = auditEventRecorder;
     private IPasswordAttemptLimiter PasswordAttemptLimiter { get; } = passwordAttemptLimiter;
+    private IInteractiveSecondFactorCatalog SecondFactorCatalog { get; } = secondFactorCatalog;
 
     internal virtual AuthenticateSubjectDisposition Failed() => new();
 
@@ -105,7 +109,10 @@ internal class DefaultAuthenticatePasswordGrantHandler(
 
         // The password grant carries no second factor, so a connection that requires one refuses it before any password
         // is verified (ADR-1533).
-        if (connection.Settings.GetValue(OpenIdSettingKeys.EmailMfaRequired))
+        if (
+            connection.Settings.GetValue(OpenIdSettingKeys.MfaRequired)
+            || connection.Settings.GetValue(OpenIdSettingKeys.EmailMfaRequired)
+        )
         {
             await AuditEventRecorder.RecordSubjectAuthenticationFailedAsync(
                 openIdContext,
@@ -172,6 +179,25 @@ internal class DefaultAuthenticatePasswordGrantHandler(
             return Failed();
         }
 
+        // An account that holds a standalone second factor, such as an authenticator, cannot sign in with a password
+        // alone, so the grant refuses it (ADR-1566).
+        var holdsSecondFactor = await HoldsStandaloneSecondFactorAsync(
+            connection,
+            account.LocalAccountId,
+            cancellationToken
+        );
+        if (holdsSecondFactor)
+        {
+            await AuditEventRecorder.RecordSubjectAuthenticationFailedAsync(
+                openIdContext,
+                SecondFactorRequiredErrorCode,
+                SecondFactorRequiredReason,
+                username,
+                cancellationToken
+            );
+            return Failed();
+        }
+
         var subjectCommand = new CreatePasswordGrantSubjectCommand(
             openIdContext,
             connection,
@@ -204,6 +230,39 @@ internal class DefaultAuthenticatePasswordGrantHandler(
         );
 
         return Authenticated(ticket);
+    }
+
+    private async ValueTask<bool> HoldsStandaloneSecondFactorAsync(
+        ResolvedConnection connection,
+        string localAccountId,
+        CancellationToken cancellationToken
+    )
+    {
+        await using var storeManager = await StoreManagerFactory.CreateAsync(cancellationToken);
+        var credentialStore = LocalAccountStoreCatalog.GetCredentialStoreOrDefault(
+            storeManager,
+            connection.Connection
+        );
+        if (credentialStore is null)
+        {
+            return false;
+        }
+
+        var credentials = await credentialStore.GetByAccountAsync(
+            localAccountId,
+            cancellationToken
+        );
+        foreach (var credential in credentials)
+        {
+            if (
+                SecondFactorCatalog.TryGet(credential.Kind, out var factor) && factor.IsStandalone
+            )
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private async ValueTask<LocalAccountVerificationResult> VerifyCredentialsAsync(

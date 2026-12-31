@@ -1,6 +1,7 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: Apache-2.0
 
+using System.Text.Json;
 using Microsoft.AspNetCore.Authentication;
 using Moq;
 using NCode.Identity.OpenId.Accounts.Authentication;
@@ -10,6 +11,7 @@ using NCode.Identity.OpenId.Authentication.Auditing;
 using NCode.Identity.OpenId.Authentication.Clients;
 using NCode.Identity.OpenId.Authentication.Endpoints.Token.Commands;
 using NCode.Identity.OpenId.Authentication.Endpoints.Token.Messages;
+using NCode.Identity.OpenId.Authentication.Interactive;
 using NCode.Identity.OpenId.Authentication.Passwords;
 using NCode.Identity.OpenId.Connections;
 using NCode.Identity.OpenId.Contexts;
@@ -35,6 +37,8 @@ public class DefaultAuthenticatePasswordGrantHandlerTests : BaseTests
     private Mock<IStoreManagerFactory> MockStoreManagerFactory { get; }
     private Mock<IStoreManager> MockStoreManager { get; }
     private Mock<ILocalAccountStore> MockLocalAccountStore { get; }
+    private Mock<ILocalAccountCredentialStore> MockCredentialStore { get; }
+    private Mock<IInteractiveSecondFactorCatalog> MockSecondFactorCatalog { get; }
     private Mock<IConnectionResolver> MockConnectionResolver { get; }
     private Mock<IPrincipalResolver> MockPrincipalResolver { get; }
     private Mock<IAuditEventRecorder> MockAuditEventRecorder { get; }
@@ -51,6 +55,8 @@ public class DefaultAuthenticatePasswordGrantHandlerTests : BaseTests
         MockStoreManagerFactory = CreateStrictMock<IStoreManagerFactory>();
         MockStoreManager = CreateStrictMock<IStoreManager>();
         MockLocalAccountStore = CreateStrictMock<ILocalAccountStore>();
+        MockCredentialStore = CreateStrictMock<ILocalAccountCredentialStore>();
+        MockSecondFactorCatalog = CreateStrictMock<IInteractiveSecondFactorCatalog>();
         MockConnectionResolver = CreateStrictMock<IConnectionResolver>();
         MockPrincipalResolver = CreateStrictMock<IPrincipalResolver>();
         MockAuditEventRecorder = CreateStrictMock<IAuditEventRecorder>();
@@ -63,14 +69,26 @@ public class DefaultAuthenticatePasswordGrantHandlerTests : BaseTests
         Handler = new DefaultAuthenticatePasswordGrantHandler(
             MockStoreManagerFactory.Object,
             MockConnectionResolver.Object,
-            LocalAccountStoreSetup.CreateCatalog(MockLocalAccountStore),
+            CreateCatalog(),
             MockPrincipalResolver.Object,
             MockAuditEventRecorder.Object,
-            MockPasswordAttemptLimiter.Object
+            MockPasswordAttemptLimiter.Object,
+            MockSecondFactorCatalog.Object
         );
     }
 
     #region Scaffolding
+
+    private LocalAccountStoreCatalog CreateCatalog() =>
+        new([
+            new LocalAccountStoreRegistration
+            {
+                Name = LocalAccountStoreNames.Default,
+                CreateStore = _ => MockLocalAccountStore.Object,
+                CreateTransferStore = _ => CreateLooseMock<ILocalAccountTransferStore>().Object,
+                CreateCredentialStore = _ => MockCredentialStore.Object,
+            },
+        ]);
 
     private AuthenticatePasswordGrantCommand CreateCommand(
         string userName = UserName,
@@ -123,10 +141,12 @@ public class DefaultAuthenticatePasswordGrantHandlerTests : BaseTests
     private void SetupConnection(
         bool isEmailMfaRequired,
         string requested = "",
-        string strategy = ConnectionStrategyNames.Local
+        string strategy = ConnectionStrategyNames.Local,
+        bool isMfaRequired = false
     )
     {
         var mockSettings = CreateStrictMock<IReadOnlySettingCollection>();
+        mockSettings.Setup(x => x.GetValue(OpenIdSettingKeys.MfaRequired)).Returns(isMfaRequired);
         mockSettings
             .Setup(x => x.GetValue(OpenIdSettingKeys.EmailMfaRequired))
             .Returns(isEmailMfaRequired);
@@ -256,6 +276,7 @@ public class DefaultAuthenticatePasswordGrantHandlerTests : BaseTests
         const string email = "user@example.com";
         var command = CreateCommand(email);
         var mockSettings = CreateStrictMock<IReadOnlySettingCollection>();
+        mockSettings.Setup(x => x.GetValue(OpenIdSettingKeys.MfaRequired)).Returns(false);
         mockSettings
             .Setup(x => x.GetValue(OpenIdSettingKeys.EmailMfaRequired))
             .Returns(false)
@@ -483,6 +504,77 @@ public class DefaultAuthenticatePasswordGrantHandlerTests : BaseTests
         SetupAudit(
             DefaultAuthenticatePasswordGrantHandler.InvalidCredentialsErrorCode,
             DefaultAuthenticatePasswordGrantHandler.InvalidCredentialsReason
+        );
+
+        var disposition = await Handler.HandleAsync(command, CancellationToken.None);
+
+        Assert.False(disposition.IsAuthenticated);
+    }
+
+    [Fact]
+    public async Task HandleAsync_MfaRequired_RefusesBeforeVerifying()
+    {
+        var command = CreateCommand();
+        SetupConnection(isEmailMfaRequired: false, isMfaRequired: true);
+        SetupAudit(
+            DefaultAuthenticatePasswordGrantHandler.SecondFactorRequiredErrorCode,
+            DefaultAuthenticatePasswordGrantHandler.SecondFactorRequiredReason
+        );
+
+        var disposition = await Handler.HandleAsync(command, CancellationToken.None);
+
+        Assert.False(disposition.IsAuthenticated);
+    }
+
+    [Fact]
+    public async Task HandleAsync_AccountHoldingAnAuthenticator_RefusesAfterVerifying()
+    {
+        const string kind = "authenticator";
+        var command = CreateCommand();
+        SetupConnection(isEmailMfaRequired: false);
+        SetupStoreManager();
+        SetupLimit(isReached: false);
+        LocalAccountStoreSetup.SetupVerification(
+            MockLocalAccountStore,
+            LocalAccountStoreSetup.EmailOrUserName(UserName),
+            AccountKey,
+            Account(isEnabled: true)
+        );
+        SetupSaveChanges();
+        SetupTenant();
+        MockPasswordAttemptLimiter
+            .Setup(x =>
+                x.ResetAsync(
+                    TenantId,
+                    LocalAccountStoreSetup.ConnectionId,
+                    AccountKey,
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .Returns(ValueTask.CompletedTask)
+            .Verifiable();
+        var credential = new PersistedLocalAccountCredential
+        {
+            TenantId = TenantId,
+            LocalAccountId = LocalAccountId,
+            CredentialId = "credential-1",
+            Kind = kind,
+            Name = "Phone",
+            CreatedWhen = DateTimeOffset.UnixEpoch,
+            Data = JsonSerializer.SerializeToElement(new { }),
+            ConcurrencyToken = string.Empty,
+        };
+        MockCredentialStore
+            .Setup(x => x.GetByAccountAsync(LocalAccountId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync([credential])
+            .Verifiable();
+        var mockFactor = CreateStrictMock<IInteractiveSecondFactor>();
+        mockFactor.Setup(x => x.IsStandalone).Returns(true);
+        var factor = mockFactor.Object;
+        MockSecondFactorCatalog.Setup(x => x.TryGet(kind, out factor)).Returns(true).Verifiable();
+        SetupAudit(
+            DefaultAuthenticatePasswordGrantHandler.SecondFactorRequiredErrorCode,
+            DefaultAuthenticatePasswordGrantHandler.SecondFactorRequiredReason
         );
 
         var disposition = await Handler.HandleAsync(command, CancellationToken.None);

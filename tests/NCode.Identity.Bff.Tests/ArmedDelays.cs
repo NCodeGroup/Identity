@@ -1,6 +1,7 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: Apache-2.0
 
+using System.Diagnostics;
 using System.Threading.Channels;
 using Microsoft.Extensions.Time.Testing;
 using Moq;
@@ -84,8 +85,13 @@ internal sealed class ArmedDelays
         CancellationToken cancellationToken
     )
     {
+        var started = Stopwatch.GetTimestamp();
         while (!call.IsCompleted)
         {
+            // each armed delay ends the wait below at once, so only the whole call's time ends a poll without end
+            if (Stopwatch.GetElapsedTime(started) > Deadline)
+                Assert.Fail($"The call did not complete within {Deadline}.");
+
             var armed = Delays.Reader.WaitToReadAsync(cancellationToken).AsTask();
             await Task.WhenAny(call, armed).WaitAsync(Deadline, cancellationToken);
             if (!call.IsCompleted && Delays.Reader.TryRead(out var delay))

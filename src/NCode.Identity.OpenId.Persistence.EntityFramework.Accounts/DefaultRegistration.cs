@@ -35,6 +35,7 @@ public static class DefaultRegistration
             Name = storeName,
             CreateStore = storeManager => CreateStore(serviceProvider, storeManager),
             CreateTransferStore = storeManager => CreateStore(serviceProvider, storeManager),
+            CreateCredentialStore = storeManager => CreateStore(serviceProvider, storeManager),
         };
 
     /// <summary>

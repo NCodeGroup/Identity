@@ -10,6 +10,7 @@ using NCode.Identity.OpenId.Accounts.Stores;
 using NCode.Identity.OpenId.Persistence.EntityFramework.Core.Entities;
 using NCode.Identity.Persistence;
 using NCode.Identity.Persistence.Stores;
+using NCode.Identity.Secrets.Persistence.Protection;
 
 namespace NCode.Identity.OpenId.Persistence.EntityFramework.Accounts.Stores;
 
@@ -45,6 +46,7 @@ public sealed class LocalAccountStoreTests : IDisposable, IAsyncLifetime
             keyGenerator,
             TestPageCursorProtector.Instance,
             Mock.Of<IPasswordHasher>(),
+            Mock.Of<ISecretProtectorProvider>(),
             DbContext
         );
     }
@@ -103,6 +105,7 @@ public sealed class LocalAccountStoreTests : IDisposable, IAsyncLifetime
             Provider.GetRequiredService<ISurrogateKeyGenerator>(),
             TestPageCursorProtector.Instance,
             Hasher,
+            Mock.Of<ISecretProtectorProvider>(),
             DbContext
         );
 

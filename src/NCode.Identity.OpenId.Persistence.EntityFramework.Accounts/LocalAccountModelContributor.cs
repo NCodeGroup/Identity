@@ -24,5 +24,29 @@ internal sealed class LocalAccountModelContributor : IOpenIdModelContributor
         });
 
         modelBuilder.Entity<LocalAccountClaimEntity>().ToTable("LocalAccountClaims");
+
+        modelBuilder
+            .Entity<LocalAccountEntity>()
+            .HasMany<LocalAccountCredentialEntity>()
+            .WithOne(credential => credential.Account)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        modelBuilder.Entity<LocalAccountCredentialEntity>(entity =>
+        {
+            entity.ToTable("LocalAccountCredentials");
+
+            // A credential without an external identifier takes no part in the kind's uniqueness.
+            entity
+                .HasIndex(
+                    credential => new
+                    {
+                        credential.NormalizedTenantId,
+                        credential.Kind,
+                        credential.ExternalId,
+                    }
+                )
+                .IsUnique()
+                .HasFilter("\"ExternalId\" IS NOT NULL");
+        });
     }
 }

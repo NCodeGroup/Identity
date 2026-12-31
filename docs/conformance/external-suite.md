@@ -104,12 +104,13 @@ Each module below exercises OP behavior that a specification requires; the OP be
   `IReadOnlySettingCollection.GetValueOrNull<TValue>()` (struct constraint, genuine `Nullable<TValue>`) reads optional
   values. A 32-concurrent `prompt=none` integration test guards it.
 - **`oidcc-ensure-registered-redirect-uri`** — the OP refuses an unregistered `redirect_uri` with a 400
-  `unauthorized_client` and renders the non-redirectable error page (OIDC Core §3.1.2.4); 4xx `OpenIdException`s log at
-  Warning. A per-module `override` block in
-  [`oidcc-basic.template.json`](../../build/conformance/oidcc-basic.template.json) waits for that error page (matched by
-  the `unauthorized_client` error code in the rendered body) instead of the happy-path `submission_complete` callback
-  and snapshots it as the review placeholder, so the module lands on the `REVIEW` the suite expects ("Show redirect URI
-  error page", OIDCC-3.1.2.1).
+  `invalid_request`
+  ([ADR-1203](../decisions/1203-redirect-uris-are-matched-exactly-as-written-and-their-kinds-are-narrowed-by-settings.md))
+  and renders the non-redirectable error page (OIDC Core §3.1.2.4); 4xx `OpenIdException`s log at Warning. A per-module
+  `override` block in [`oidcc-basic.template.json`](../../build/conformance/oidcc-basic.template.json) waits for that
+  error page (its `authorization-error` element, whose text is the `invalid_request` code) instead of the happy-path
+  `submission_complete` callback and snapshots it as the review placeholder, so the module lands on the `REVIEW` the
+  suite expects ("Show redirect URI error page", OIDCC-3.1.2.1).
 - **UserInfo scope claims and ID-token claim placement (`oidcc-server`, `oidcc-scope-{profile,email,address,phone,all}`,
   `oidcc-alternate-happy-flow`, `oidcc-claims-essential`)** — per OIDC Core §5.4 the `profile`/`email`/`address`/`phone`
   scope claims belong in the **UserInfo** response, not the `id_token`, whenever an access token is issued (the code

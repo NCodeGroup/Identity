@@ -74,7 +74,7 @@ answered `consent_required`. A subject reviews and revokes what they granted on 
 - **A client without a matching redirect URI**
   - *You write* an interactive client whose registered redirect URI differs from the one it sends in any character, such
     as a trailing slash or the case of the host.
-  - *What happens:* the provider matches the string exactly, refuses the request with `unauthorized_client` and does not
+  - *What happens:* the provider matches the string exactly, refuses the request with `invalid_request` and does not
     redirect, so the user never reaches the sign-in page
     ([ADR-1203](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1203-redirect-uris-are-matched-exactly-as-written-and-their-kinds-are-narrowed-by-settings.md)).
   - *Write instead:* register the redirect URI exactly as the client sends it.

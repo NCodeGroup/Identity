@@ -215,6 +215,53 @@ public sealed class TenantKeySeedHandlerTests : BaseTests
     }
 
     [Fact]
+    public async Task HandleAsync_WhenThePlanGeneratesKeys_DestroysThemOnlyWhenTheSeedFails()
+    {
+        // The destroyer is strict with no setup until the step runs: a key destroyed while the seed may still commit
+        // fails the test, and a seed that commits never runs the step.
+        var held = CreateSecret("held");
+        var generated = CreateSecret("generated");
+        var tenant = CreateTenant([held]);
+        SetupSpecifications(Rs256);
+        SetupSettings();
+        var plan = SetupGeneratingPlan(tenant);
+        SetupApply(tenant, plan, [held, generated], [], generatedSecrets: [generated]);
+        var command = CreateCommand(tenant);
+
+        await Handler.HandleAsync(command, CancellationToken.None);
+
+        var step = Assert.Single(command.Context.FailureSteps);
+        MockRemoteSecretDestroyer
+            .Setup(x =>
+                x.DestroyAsync(
+                    It.Is<IReadOnlyCollection<PersistedSecret>>(secrets =>
+                        secrets.SequenceEqual(new[] { generated })
+                    )
+                )
+            )
+            .Returns(ValueTask.CompletedTask)
+            .Verifiable(Times.Once);
+        await step(CancellationToken.None);
+    }
+
+    [Fact]
+    public async Task HandleAsync_WhenThePlanGeneratesNoKey_QueuesNoFailureStep()
+    {
+        var held = CreateSecret("held");
+        var removed = CreateSecret("removed");
+        var tenant = CreateTenant([held, removed]);
+        SetupSpecifications(Rs256);
+        SetupSettings();
+        var plan = SetupGeneratingPlan(tenant);
+        SetupApply(tenant, plan, [held], [], [removed]);
+        var command = CreateCommand(tenant);
+
+        await Handler.HandleAsync(command, CancellationToken.None);
+
+        Assert.Empty(command.Context.FailureSteps);
+    }
+
+    [Fact]
     public async Task HandleAsync_WhenPublishingThrows_StillDestroysTheRemovedKeysInTheirOwnStep()
     {
         var held = CreateSecret("held");
@@ -381,7 +428,8 @@ public sealed class TenantKeySeedHandlerTests : BaseTests
         TenantKeyRolloverPlan plan,
         IReadOnlyCollection<PersistedSecret> secrets,
         IReadOnlyList<TenantKeyAuditEvent> auditEvents,
-        IReadOnlyList<PersistedSecret>? removedSecrets = null
+        IReadOnlyList<PersistedSecret>? removedSecrets = null,
+        IReadOnlyList<PersistedSecret>? generatedSecrets = null
     )
     {
         MockStoreManager
@@ -404,6 +452,7 @@ public sealed class TenantKeySeedHandlerTests : BaseTests
                     Secrets = secrets,
                     AuditEvents = auditEvents,
                     RemovedSecrets = removedSecrets ?? [],
+                    GeneratedSecrets = generatedSecrets ?? [],
                 }
             )
             .Verifiable();

@@ -125,6 +125,15 @@ internal class TenantKeySeedHandler(
         // A key the seed removed is destroyed in its key management service only once the removal is committed, as its
         // own step, so a publish that fails does not leave the key behind. See ADR-1471.
         context.RunAfterCommit(_ => RemoteSecretDestroyer.DestroyAsync(result.RemovedSecrets));
+
+        // A key the seed generated exists in its key management service before the commit, and a seed that does not
+        // commit leaves no secret that names it, so it is destroyed once the seed fails. See ADR-1471.
+        if (result.GeneratedSecrets.Count > 0)
+        {
+            context.RunAfterFailure(_ =>
+                RemoteSecretDestroyer.DestroyAsync(result.GeneratedSecrets)
+            );
+        }
     }
 
     private async ValueTask PublishAsync(

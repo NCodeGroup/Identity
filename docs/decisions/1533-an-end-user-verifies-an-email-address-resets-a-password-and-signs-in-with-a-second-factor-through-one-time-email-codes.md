@@ -56,18 +56,21 @@ off until the tenant or the end user's connection turns it on.**
    connection of the signed-in principal decides: the email page and its endpoints are not found while it does not
    enable the feature. The account page links the email page, which sends a code to the account's address and marks the
    address verified when the code comes back.
-5. **A second factor is `email_mfa_required`, off by default and merged with `Or`.** A team can require it, and a tenant
-   can't lift it. After the password and the end user's standing pass, the surface holds the verified principal for 15
-   minutes from the password check, however many codes are resent, in a data-protected pending cookie,
+5. **The mailed code is the second-factor kind `email_code`, and `email_mfa_required`, off by default and merged with
+   `Or`, requires it.** A team can require it, and a tenant can't lift it. The seam it stands behind asks for it only of
+   an account that holds no authenticator app or passkey, and only where `mfa_required` is off
+   ([ADR-1562](1562-a-second-factor-is-a-registered-kind-that-a-sign-in-asks-for-through-one-seam.md)). After the
+   password and the end user's standing pass, the surface holds the verified principal for 15 minutes from the password
+   check, however many codes are resent, in a data-protected pending cookie,
    `__Host-NCode.Identity.Interactive.PendingSignIn` (`SameSite=Strict`), and mails a code to the account's address,
    verified or not, because the code proves the mailbox, which a right code then marks verified. An account without an
-   address is refused with `access_denied`. A right code adds `otp` and `mfa` to `amr`
+   address enrolls one of those two instead, as that record decides. A right code adds `otp` and `mfa` to `amr`
    ([RFC 8176](https://www.rfc-editor.org/rfc/rfc8176)) and creates the session. The resource-owner password grant is
    refused for a tenant that requires the second factor, because it cannot carry one.
-6. **Seams carry the three flows.** The surface's `IInteractivePasswordResetter`, `IInteractiveEmailVerifier` and
-   `IInteractiveSignInCodeChallenge` default to supporting nothing. The local-account capability implements them over
-   the account store, coordination records and counters and `IMailSender`, and mails in the locale the page renders in,
-   under the tenant's branding display name.
+6. **Seams carry the three flows.** The surface's `IInteractivePasswordResetter` and `IInteractiveEmailVerifier` default
+   to supporting nothing, and the sign-in's code stands behind `IInteractiveSecondFactor` (ADR-1562). The local-account
+   capability implements them over the account store, coordination records and counters and `IMailSender`, and mails in
+   the locale the page renders in, under the tenant's branding display name.
 7. **The pages have a baseline and the mail is localized.** The forgot-password, reset-password and sign-in-code pages
    have the no-JavaScript baseline the login page has
    ([ADR-1253](1253-a-tenant-brands-its-sign-in-pages-through-settings-and-the-bundle-mounts-over-the-hosts-page.md)),
@@ -90,8 +93,11 @@ off until the tenant or the end user's connection turns it on.**
   the username is what the account signs in with.
 - **A second factor sent only to a verified address.** Rejected: an account whose address was never verified could not
   finish its first sign-in, while the code itself proves the mailbox.
-- **TOTP or passkeys.** Not decided here: they are stronger factors that need enrollment, and the email code is the
-  factor an account already has.
+- **TOTP or passkeys in place of the mailed code.** Rejected: each needs an enrollment first, while an account with an
+  address can receive a code at its first sign-in. They are kinds of their own beside it
+  ([ADR-1563](1563-a-totp-code-and-a-recovery-code-are-each-accepted-once-and-limited-per-account.md),
+  [ADR-1564](1564-a-passkey-is-a-second-factor-scoped-to-its-tenants-issuer-host.md)), `mfa_required` requires one of
+  them, and an account that holds one is asked for it and never for a mailed code (ADR-1562).
 - **One six-digit email code per flow.** Chosen.
 
 ## Consequences
@@ -134,6 +140,11 @@ off until the tenant or the end user's connection turns it on.**
 - [ADR-1532](1532-outbound-mail-is-a-port-that-composes-each-queued-message-at-delivery-for-a-replaceable-transport-with-smtp-and-amazon-ses-adapters.md):
   Outbound mail is a port that composes each queued message at delivery for a replaceable transport, with SMTP and
   Amazon SES adapters — the mail port that sends a code.
+- [ADR-1562](1562-a-second-factor-is-a-registered-kind-that-a-sign-in-asks-for-through-one-seam.md) — the seam and the
+  policy that the sign-in's code is one kind of.
+- [ADR-1563](1563-a-totp-code-and-a-recovery-code-are-each-accepted-once-and-limited-per-account.md) — the authenticator
+  app's code and the recovery codes.
+- [ADR-1564](1564-a-passkey-is-a-second-factor-scoped-to-its-tenants-issuer-host.md) — the passkey.
 - [RFC 8176](https://www.rfc-editor.org/rfc/rfc8176) — the `otp` and `mfa` authentication method references.
 - [NIST SP 800-63B](https://pages.nist.gov/800-63-4/sp800-63b.html) — email is not an out-of-band authenticator.
 - Issue [#911](https://github.com/NCodeGroup/Identity/issues/911).

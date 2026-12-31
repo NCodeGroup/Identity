@@ -103,7 +103,8 @@ key that no stored secret names and that is older than a grace period.**
 
 ## Consequences
 
-- Keys left by a lost commit race or a failed destruction are reclaimed.
+- Keys left by a crashed process, a commit that failed for another reason than a concurrency conflict or a failed
+  destruction are reclaimed.
 - Destroying the last enabled version of an Azure Key Vault key deletes the key, so a removed or swept key leaves
   nothing to sweep, and an operator recovers it within the vault's retention period. The deployment's identity needs the
   `list` and `delete` key permissions for it; without them the key stays, its versions disabled.

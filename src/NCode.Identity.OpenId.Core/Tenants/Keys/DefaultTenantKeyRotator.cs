@@ -14,9 +14,9 @@ namespace NCode.Identity.OpenId.Tenants.Keys;
 /// <summary>
 /// Provides the default implementation of <see cref="ITenantKeyRotator"/>. In one unit of work it plans the rotation
 /// through the rollover planner, applies it through the rollover, so the successor is generated as the rollover
-/// generates keys, local or remote, and saves. A save that does not commit destroys the successor's key in its key
-/// management service. It publishes no audit event and announces nothing: the caller records the operator's change and
-/// announces the tenant.
+/// generates keys, local or remote, and saves. A save that loses to another change of the tenant's keys destroys the
+/// successor's key in its key management service, and any other save failure leaves it to the sweep. It publishes no
+/// audit event and announces nothing: the caller records the operator's change and announces the tenant.
 /// </summary>
 /// <param name="optionsAccessor">The accessor of the OpenID options, which hold the rollover's token lifetimes.</param>
 /// <param name="tenantKeyPolicy">The policy that describes the specification a held key was generated as.</param>
@@ -24,7 +24,7 @@ namespace NCode.Identity.OpenId.Tenants.Keys;
 /// <param name="rollover">The rollover that applies the plan and generates the successor.</param>
 /// <param name="effectiveSettingsResolver">The resolver of the tenant's effective settings.</param>
 /// <param name="storeManagerFactory">The factory of the unit of work the rotation runs in.</param>
-/// <param name="remoteSecretDestroyer">The destroyer of the successor's key when the save does not commit.</param>
+/// <param name="remoteSecretDestroyer">The destroyer of the successor's key when the save loses its race.</param>
 /// <param name="timeProvider">The provider of the current time.</param>
 // See ADR-1556.
 internal sealed class DefaultTenantKeyRotator(

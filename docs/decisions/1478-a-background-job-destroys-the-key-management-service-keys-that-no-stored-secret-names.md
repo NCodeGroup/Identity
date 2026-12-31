@@ -98,10 +98,15 @@ key that no stored secret names and that is older than a grace period.**
 
 ## Consequences
 
-- Keys left by a lost commit race or a failed destruction are reclaimed.
+- Keys left by a lost commit race or a failed destruction are reclaimed while they are enabled. An Azure Key Vault key
+  whose version is disabled and whose deletion then fails is not listed again: it stays in the vault until a later key
+  of its group becomes a version of it and is destroyed, or an operator deletes it.
 - Destroying the last enabled version of an Azure Key Vault key deletes the key, so a removed or swept key leaves
   nothing to sweep, and an operator recovers it within the vault's retention period. The deployment's identity needs the
   `list` and `delete` key permissions for it; without them the key stays, its versions disabled.
+- On Azure Key Vault, listing a key's versions and deleting the key are two calls, so a key that is created while the
+  last enabled version of its group is destroyed can become a version of the deleted key. An operator recovers the key
+  within the vault's retention period.
 - A cell names itself before it registers a provider that creates keys.
 - Two cells that share a scope and a name sweep each other's keys, so a name is unique to its database within a scope.
 - Each sweep costs list calls proportional to the keys in the scope.

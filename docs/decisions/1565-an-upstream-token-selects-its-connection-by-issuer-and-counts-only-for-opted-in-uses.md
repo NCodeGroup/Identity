@@ -97,6 +97,8 @@ An issuer that matches no connection causes no outbound call. An encrypted token
 - A token that carries `cnf` is refused, because the exchange proves no possession of the key it is bound to.
 - A subject token can be exchanged more than once while it is valid: RFC 8693 §2.1 leaves its validity untouched by an
   exchange.
+- A token whose every `aud` value names this tenant, as section 6 says, is refused when an enabled connection of the
+  tenant that names its issuer lists `assertion`: it is an assertion, which the JWT bearer grant alone spends, once.
 
 ### 4. Who may present it
 
@@ -136,7 +138,8 @@ and a connection must list `assertion`.
 
 - **Client.** The client authenticates and is confidential, though RFC 7523 leaves that optional: an assertion alone
   would let whoever captured it act as any client.
-- **Selection.** The assertion selects its connection as a subject token does, and its keys verify it.
+- **Selection.** The assertion selects its connection as a subject token does, by its issuer, the use and the
+  `connection` parameter, and its keys verify it.
 - **Audience.** Every value of `aud` names this tenant: its issuer or its token endpoint's published URL
   ([ADR-1365](1365-no-url-the-server-publishes-or-compares-takes-its-origin-from-the-requests-host.md)). An assertion
   that is also addressed to another server could be spent there. The connection's `audiences` do not apply.
@@ -147,8 +150,9 @@ and a connection must list `assertion`.
   [ADR-1187](1187-a-client-signed-jwt-is-short-lived-its-lifetime-capped-from-its-earliest-asserted-start.md) measures a
   client-signed JWT, is at most `jwt_bearer_assertion_max_lifetime`, a client setting of 5 minutes by default that
   merges with `Min`.
-- **Reuse.** `jti` is required and recorded in NCode.Jose's `IReplayCache` under the tenant's partition and the
-  connection, until `exp` plus the clock skew
+- **Reuse.** `jti` is required and recorded, with the assertion's issuer and not with its connection, in NCode.Jose's
+  `IReplayCache` under the tenant's partition until `exp` plus the clock skew, so two connections of one issuer cannot
+  each spend it
   ([ADR-1102](1102-a-client-authenticates-with-a-single-use-jwt-assertion-signed-by-its-key-or-its-secret.md)). It is
   recorded after every other check and before a token is issued, so a refused request leaves the assertion unspent and a
   concurrent copy is refused on every replica.
@@ -159,9 +163,10 @@ and a connection must list `assertion`.
 
 ### 7. Refusals
 
-Every refusal of a presented token is `invalid_grant` with one description, whichever check failed, so a client learns
-nothing about the tenant's connections. The server logs the connection, when one was selected, and the reason, never the
-token. A provider that cannot be reached refuses the token in the same way.
+Every refusal of a presented token has one error code for its grant and one description, whichever check failed, so a
+client learns nothing about the tenant's connections: `invalid_request` for token exchange, as RFC 8693 §2.2.2 requires,
+and `invalid_grant` for the JWT bearer grant (RFC 7521 §4.1.1). The server logs the connection, when one was selected,
+and the reason, never the token. A provider that cannot be reached refuses the token in the same way.
 
 ## Options considered
 

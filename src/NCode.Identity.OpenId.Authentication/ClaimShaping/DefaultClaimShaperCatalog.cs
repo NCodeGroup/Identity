@@ -89,10 +89,25 @@ internal sealed class DefaultClaimShaperCatalog : IClaimShaperCatalog
         if (selection is null)
             return order;
 
-        var names = selection.ToHashSet(StringComparer.Ordinal);
-        return order
-            .Where(registration => registration.IsRequired || names.Contains(registration.Name))
-            .ToList();
+        var applying = new List<ClaimShaperRegistration>(order.Count);
+        foreach (var registration in order)
+        {
+            if (registration.IsRequired || Contains(selection, registration.Name))
+                applying.Add(registration);
+        }
+
+        return applying.Count == order.Count ? order : applying;
+    }
+
+    private static bool Contains(IReadOnlyCollection<string> selection, string name)
+    {
+        foreach (var selected in selection)
+        {
+            if (string.Equals(selected, name, StringComparison.Ordinal))
+                return true;
+        }
+
+        return false;
     }
 
     private static int Resolve(

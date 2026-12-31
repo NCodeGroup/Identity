@@ -37,6 +37,10 @@ internal static class ClaimShapingTokenHandlers
         CancellationToken cancellationToken
     )
     {
+        var applying = runner.GetApplying(stage, openIdClient);
+        if (applying.Count == 0)
+            return;
+
         var tokenRequest = tokenContext.TokenRequest;
         var subjectAuthentication = tokenRequest.SubjectAuthentication;
 
@@ -85,7 +89,7 @@ internal static class ClaimShapingTokenHandlers
 
         var api = ClaimShapingApiFactory.Create(payloadClaims, subjectClaims);
 
-        await runner.RunAsync(stage, openIdContext, openIdClient, @event, api, cancellationToken);
+        await runner.RunAsync(stage, applying, openIdContext, @event, api, cancellationToken);
     }
 }
 

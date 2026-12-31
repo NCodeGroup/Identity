@@ -33,19 +33,35 @@ internal sealed class ClaimShapingRunner(
     private ILogger<ClaimShapingRunner> Logger { get; } = logger;
 
     /// <summary>
+    /// Gets the shapers that apply to a stage for a client, in run order, by the client's <c>claim_shapers</c>
+    /// selection.
+    /// </summary>
+    /// <param name="stage">The stage, from <see cref="ClaimShapingStages"/>.</param>
+    /// <param name="openIdClient">The client the token or response is for.</param>
+    /// <returns>The shapers to run, which is empty when none applies.</returns>
+    public IReadOnlyList<ClaimShaperRegistration> GetApplying(
+        string stage,
+        OpenIdClient openIdClient
+    )
+    {
+        openIdClient.Settings.TryGetValue(OpenIdSettingKeys.ClaimShapers, out var selection);
+        return Catalog.GetApplying(stage, selection);
+    }
+
+    /// <summary>
     /// Runs each shaper registered for a stage over the claims of one token or response.
     /// </summary>
     /// <param name="stage">The stage, from <see cref="ClaimShapingStages"/>.</param>
+    /// <param name="applying">The shapers to run, from <see cref="GetApplying"/>.</param>
     /// <param name="openIdContext">The context of the current request, whose services supply the shapers.</param>
-    /// <param name="openIdClient">The client the token or response is for.</param>
     /// <param name="event">The event that describes the token or response.</param>
     /// <param name="api">The API the shapers read and change the claims through.</param>
     /// <param name="cancellationToken">The token to monitor for cancellation requests.</param>
     /// <exception cref="ClaimShapingException">A shaper threw or ran past its bound.</exception>
     public async ValueTask RunAsync(
         string stage,
+        IReadOnlyList<ClaimShaperRegistration> applying,
         OpenIdContext openIdContext,
-        OpenIdClient openIdClient,
         ClaimShapingEvent @event,
         IClaimShapingApi api,
         CancellationToken cancellationToken
@@ -53,9 +69,7 @@ internal sealed class ClaimShapingRunner(
     {
         var context = new ClaimShapingContext(@event, api);
 
-        openIdClient.Settings.TryGetValue(OpenIdSettingKeys.ClaimShapers, out var selection);
-
-        foreach (var registration in Catalog.GetApplying(stage, selection))
+        foreach (var registration in applying)
         {
             var shaper = (IClaimShaper)
                 openIdContext.Http.RequestServices.GetRequiredService(registration.ShaperType);
@@ -88,12 +102,7 @@ internal sealed class ClaimShapingRunner(
             {
                 var elapsed = TimeProvider.GetElapsedTime(startTimestamp);
                 Metrics.RecordClaimShaping(registration.Name, stage, applied: false, elapsed);
-                Logger.ClaimShaperFailed(
-                    exception,
-                    registration.Name,
-                    stage,
-                    openIdClient.ClientId
-                );
+                Logger.ClaimShaperFailed(exception, registration.Name, stage, @event.ClientId);
                 throw new ClaimShapingException(registration.Name, stage, exception);
             }
         }

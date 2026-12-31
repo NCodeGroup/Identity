@@ -135,11 +135,12 @@ public class ClaimShapingTokenHandlersTests : BaseTests, IAsyncLifetime
         var mockTenant = CreateStrictMock<OpenIdTenant>();
 
         if (runsShapers)
+        {
             mockContext.SetupGet(x => x.Http).Returns(http).Verifiable();
-
-        mockContext.SetupGet(x => x.Tenant).Returns(mockTenant.Object).Verifiable();
-        mockTenant.SetupGet(x => x.TenantId).Returns(TenantId).Verifiable();
-        mockClient.SetupGet(x => x.ClientId).Returns(ClientId).Verifiable();
+            mockContext.SetupGet(x => x.Tenant).Returns(mockTenant.Object).Verifiable();
+            mockTenant.SetupGet(x => x.TenantId).Returns(TenantId).Verifiable();
+            mockClient.SetupGet(x => x.ClientId).Returns(ClientId).Verifiable();
+        }
 
         var mockSettings = CreateStrictMock<IReadOnlySettingCollection>();
         IReadOnlyCollection<string>? selection = null;
@@ -265,6 +266,22 @@ public class ClaimShapingTokenHandlersTests : BaseTests, IAsyncLifetime
 
         Assert.Null(shaper.Event);
         Assert.False(payloadClaims.ContainsKey("added"));
+    }
+
+    [Fact]
+    public async Task HandleAsync_NoShaperApplies_LeavesTheClaims()
+    {
+        var (handler, command, payloadClaims, subjectClaims) = Create(
+            [Register<AddingShaper>("adding", ClaimShapingStages.IdToken)],
+            services => services.AddSingleton<AddingShaper>(),
+            runsShapers: false
+        );
+
+        await handler.HandleAsync(command, CancellationToken.None);
+
+        Assert.Equal(["default"], payloadClaims.Keys);
+        Assert.Single(subjectClaims);
+        MockMetadataProvider.VerifyNoOtherCalls();
     }
 
     [Fact]

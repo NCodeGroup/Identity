@@ -157,8 +157,8 @@ public class ClaimShapingMetricsTests : BaseTests, IAsyncLifetime
 
         await Runner.RunAsync(
             stage,
+            Runner.GetApplying(stage, mockClient.Object),
             mockContext.Object,
-            mockClient.Object,
             @event,
             api,
             CancellationToken.None

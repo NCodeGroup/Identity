@@ -34,6 +34,10 @@ internal sealed class ClaimShapingUserInfoHandler(
     {
         var (openIdContext, openIdClient, subjectAuthentication, claims) = command;
 
+        var applying = Runner.GetApplying(ClaimShapingStages.UserInfo, openIdClient);
+        if (applying.Count == 0)
+            return;
+
         var principal = subjectAuthentication.Subject;
         var subjectId = subjectAuthentication.PrincipalId;
         var acr = principal.FindFirst(JoseClaimNames.Payload.Acr)?.Value;
@@ -78,8 +82,8 @@ internal sealed class ClaimShapingUserInfoHandler(
 
         await Runner.RunAsync(
             ClaimShapingStages.UserInfo,
+            applying,
             openIdContext,
-            openIdClient,
             @event,
             api,
             cancellationToken

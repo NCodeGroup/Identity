@@ -52,7 +52,7 @@ public sealed class LocalAccountStoreTransferTests : IAsyncLifetime
             keyGenerator,
             TestPageCursorProtector.Instance,
             new PlainPasswordHasher(),
-            Mock.Of<ISecretProtectorProvider>(),
+            new Mock<ISecretProtectorProvider>(MockBehavior.Strict).Object,
             DbContext
         );
     }

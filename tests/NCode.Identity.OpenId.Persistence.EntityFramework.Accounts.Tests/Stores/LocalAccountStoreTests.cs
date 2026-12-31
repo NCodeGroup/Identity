@@ -46,7 +46,7 @@ public sealed class LocalAccountStoreTests : IDisposable, IAsyncLifetime
             keyGenerator,
             TestPageCursorProtector.Instance,
             Mock.Of<IPasswordHasher>(),
-            Mock.Of<ISecretProtectorProvider>(),
+            new Mock<ISecretProtectorProvider>(MockBehavior.Strict).Object,
             DbContext
         );
     }
@@ -105,7 +105,7 @@ public sealed class LocalAccountStoreTests : IDisposable, IAsyncLifetime
             Provider.GetRequiredService<ISurrogateKeyGenerator>(),
             TestPageCursorProtector.Instance,
             Hasher,
-            Mock.Of<ISecretProtectorProvider>(),
+            new Mock<ISecretProtectorProvider>(MockBehavior.Strict).Object,
             DbContext
         );
 

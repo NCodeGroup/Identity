@@ -22,6 +22,9 @@ using NCode.Identity.OpenId.Messages;
 using NCode.Identity.OpenId.Principals;
 using NCode.Identity.OpenId.Tenants;
 using NCode.Identity.Settings;
+using NCode.Jose.Algorithms;
+using NCode.Jose.Credentials;
+using NCode.Secrets.Keys;
 using Xunit;
 
 namespace NCode.Identity.OpenId.Core.Tests.ClaimShaping;
@@ -177,9 +180,13 @@ public class ClaimShapingTokenHandlersTests : BaseTests, IAsyncLifetime
             Resources = ["https://api"],
             SubjectAuthentication = subject,
         };
+        var signingCredentials = new JoseSigningCredentials(
+            CreatePartialMock<SecretKey>().Object,
+            CreatePartialMock<SignatureAlgorithm>().Object
+        );
         var tokenContext = new SecurityTokenContext(
             tokenRequest,
-            SigningCredentials: null!,
+            signingCredentials,
             EncryptionCredentials: null,
             TokenType: OpenIdProtocol.TokenTypes.AccessToken
         );

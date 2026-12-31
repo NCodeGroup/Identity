@@ -45,7 +45,7 @@ public sealed class LocalAccountStoreTenantScopingTests : IAsyncLifetime
             keyGenerator,
             TestPageCursorProtector.Instance,
             Mock.Of<IPasswordHasher>(),
-            Mock.Of<ISecretProtectorProvider>(),
+            new Mock<ISecretProtectorProvider>(MockBehavior.Strict).Object,
             DbContext
         );
     }

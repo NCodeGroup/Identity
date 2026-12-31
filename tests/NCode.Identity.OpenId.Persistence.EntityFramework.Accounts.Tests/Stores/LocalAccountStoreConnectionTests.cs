@@ -53,7 +53,7 @@ public sealed class LocalAccountStoreConnectionTests : IDisposable, IAsyncLifeti
             keyGenerator,
             TestPageCursorProtector.Instance,
             new PlainPasswordHasher(),
-            Mock.Of<ISecretProtectorProvider>(),
+            new Mock<ISecretProtectorProvider>(MockBehavior.Strict).Object,
             DbContext
         );
     }

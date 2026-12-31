@@ -48,7 +48,7 @@ public sealed class LocalAccountCredentialRemovalTests : IAsyncLifetime
             new Mock<IStoreProvider>(MockBehavior.Strict).Object,
             keyGenerator,
             TestPageCursorProtector.Instance,
-            Mock.Of<IPasswordHasher>(),
+            new Mock<IPasswordHasher>(MockBehavior.Strict).Object,
             new Mock<ISecretProtectorProvider>(MockBehavior.Strict).Object,
             DbContext
         );

@@ -34,8 +34,9 @@ from the secret itself, so the host stores that secret reversibly
 On every startup the seeder adds each declared client and the test user that the conformance tenant does not hold yet,
 so a second run neither duplicates nor fails. Before storing a client it validates the client's settings against the
 registered setting descriptors and the client coherence rules, and imports its key set under the policy a dynamically
-registered `jwks` follows; the test user's password must meet the tenant's password policy. A refused value stops the
-seeding with an error naming the client or the test user, rather than storing an identity that fails every request
+registered `jwks` follows; the test user's password must meet the password policy of the connection that holds the user.
+A refused value stops the seeding with an error naming the client or the test user, rather than storing an identity that
+fails every request
 ([ADR-1140](../decisions/1140-setting-values-are-validated-against-their-domain-not-only-their-type.md)).
 
 ## Basic OP registrations

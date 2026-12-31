@@ -76,9 +76,9 @@ its first cell administrator.**
    and `Cache-Control: no-store`. It never writes request or response bodies to HTTP logging, because its endpoints
    carry `WithConfidentialBodies()`
    ([ADR-1503](1503-http-logging-writes-a-body-only-for-an-endpoint-that-opts-in-and-never-for-one-that-carries-credentials.md)).
-   The root password must satisfy the control-plane tenant's password policy and be at least 15 characters. The wizard
-   reads the token from the URL fragment (`#token=`), which reaches neither the server nor a referrer, and strips it
-   with `history.replaceState`.
+   The root password must satisfy the password policy of the control-plane tenant's `local` connection and be at least
+   15 characters. The wizard reads the token from the URL fragment (`#token=`), which reaches neither the server nor a
+   referrer, and strips it with `history.replaceState`.
 5. **The root administrator is a control-plane local account holding `GlobalAdmin` at the platform node.** One role
    assignment (`GlobalAdmin` on the platform resource) in the control-plane tenant confers every management authority,
    so setup writes no other assignment. The account, its identity, the assignment and the initialized mark are staged on

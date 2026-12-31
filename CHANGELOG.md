@@ -92,19 +92,19 @@ Until the first stable release, the [Unreleased] section describes the product a
   `UserName` and `Password` are set both or neither), the wire contracts, whose unknown members round-trip,
   `IInstanceSetupService` and `ISetupTokenService`; `NCode.Identity.OpenId.Setup` implements them over the abstractions
   and registers through `AddInstanceSetup` on the management library builder. The root password is at least 15
-  characters and satisfies the control-plane tenant's password policy. Setup can also register the management console's
-  confidential client, which authenticates with `private_key_jwt`: the wizard's optional console step and the
-  `Setup:ManagementConsole` section (`ClientId`, `mgmt-console` by default; `BaseUrl`, the console's `https` origin;
-  `Jwks`) give it a requested stable `client_id` and its public JWK Set, which setup imports by value and never fetches,
-  and the client is saved with the root administrator. The `Setup:Wizard:ManagementConsole` section (`BaseUrl`, an
-  `https` origin without a path; `ClientId`, `mgmt-console` by default) only hints the console and registers nothing:
-  `POST /setup/api/token` answers a valid token with that hint, so the console step opens with registration checked, the
-  client ID and console URL filled and the console's public JWK Set fetched by the browser from `<console>/bff/jwks`,
-  and a hint from the deployment wins over the fragment's `consoleUrl` and `consoleClientId`. The set passes through the
-  wizard's public-key check, which refuses private members, and a "Fetch from the console" button repeats the fetch; a
-  fetch that fails (the console is unreachable or the browser refuses its origin, the console answers an HTTP status, or
-  the set is invalid) says why and leaves the field for pasting. The host chart passes the hint as
-  `Setup__Wizard__ManagementConsole__BaseUrl` and `Setup__Wizard__ManagementConsole__ClientId` when
+  characters and satisfies the password policy of the control-plane tenant's `local` connection. Setup can also register
+  the management console's confidential client, which authenticates with `private_key_jwt`: the wizard's optional
+  console step and the `Setup:ManagementConsole` section (`ClientId`, `mgmt-console` by default; `BaseUrl`, the
+  console's `https` origin; `Jwks`) give it a requested stable `client_id` and its public JWK Set, which setup imports
+  by value and never fetches, and the client is saved with the root administrator. The `Setup:Wizard:ManagementConsole`
+  section (`BaseUrl`, an `https` origin without a path; `ClientId`, `mgmt-console` by default) only hints the console
+  and registers nothing: `POST /setup/api/token` answers a valid token with that hint, so the console step opens with
+  registration checked, the client ID and console URL filled and the console's public JWK Set fetched by the browser
+  from `<console>/bff/jwks`, and a hint from the deployment wins over the fragment's `consoleUrl` and `consoleClientId`.
+  The set passes through the wizard's public-key check, which refuses private members, and a "Fetch from the console"
+  button repeats the fetch; a fetch that fails (the console is unreachable or the browser refuses its origin, the
+  console answers an HTTP status, or the set is invalid) says why and leaves the field for pasting. The host chart
+  passes the hint as `Setup__Wizard__ManagementConsole__BaseUrl` and `Setup__Wizard__ManagementConsole__ClientId` when
   `managementConsole.enabled` is true, and then refuses to render with an empty `setup.managementConsole.clientId`
   ([#777](https://github.com/NCodeGroup/Identity/issues/777), [#829](https://github.com/NCodeGroup/Identity/issues/829),
   [#830](https://github.com/NCodeGroup/Identity/issues/830), [#937](https://github.com/NCodeGroup/Identity/issues/937),
@@ -6021,15 +6021,17 @@ Until the first stable release, the [Unreleased] section describes the product a
   ([ADR-1229](docs/decisions/1229-a-blocked-disabled-or-deleted-end-user-loses-its-sessions-and-is-refused-with-access-denied.md),
   issue [#280](https://github.com/NCodeGroup/Identity/issues/280)).
 
-- **Every password a local account is given meets the password policy.** The management API's create and reset, the
-  self-service change and the developer and conformance seeders judge the password with `IPasswordPolicy`
-  (`PasswordPolicyContext`, `PasswordPolicyResult`, `PasswordPolicyErrors`) against the tenant's settings: at least
-  `password_min_length` characters (15 by default, never below 8, counted as Unicode code points), at most
-  `password_max_length` (128 by default, never below 64), no composition rules, and not on a blocklist — the bundled
-  list of 46,483 common passwords and the account's own user name or email; a deployment adds a breached-password
-  checker by registering an `IPasswordBlocklist`. The management API answers a refused password `400`; the change page
-  shows `password_too_short`, `password_too_long` or `password_blocklisted` with guidance, carried by the
-  `InteractivePasswordChangeResult` class as an `InteractivePasswordChangeErrors` code
+- **One password policy judges the passwords of local accounts.** The management API's create and reset, the
+  self-service change and reset, instance setup, `recover-admin` for the account it creates, and the developer and
+  conformance seeders judge the password with `IPasswordPolicy` (`PasswordPolicyContext`, `PasswordPolicyResult`,
+  `PasswordPolicyErrors`) against the effective settings of the account's connection: at least `password_min_length`
+  characters (15 by default, never below 8, counted as Unicode code points), at most `password_max_length` (128 by
+  default, never below 64), no composition rules, and not on a blocklist — the bundled list of 46,483 common passwords
+  and the account's own user name, email or the part of the email before the `@`; a deployment adds a breached-password
+  checker by registering an `IPasswordBlocklist`. The management API answers a refused password `400`; the change and
+  reset pages show guidance for `password_too_short`, `password_too_long` or `password_blocklisted`, the
+  `PasswordPolicyErrors` code that `InteractivePasswordChangeResult.Error` carries. `recover-admin` requires at least 15
+  characters of the password it gives an account that exists
   ([ADR-1236](docs/decisions/1236-a-password-is-judged-by-one-policy-wherever-it-is-set.md), issue
   [#292](https://github.com/NCodeGroup/Identity/issues/292)).
 
@@ -6038,24 +6040,25 @@ Until the first stable release, the [Unreleased] section describes the product a
   and the self-service change in the shared coordination counters (`ResetAsync` clears one); once
   `password_failed_attempts_limit` failures (10 by default, at most 100) fall within `password_failed_attempts_window`
   of the first (15 minutes by default), every password for the account is refused with the answer a wrong password gets
-  until the window ends. A verified password, and a password an administrator sets, clear the count.
-  `ILocalAccountStore.VerifyCredentialAsync` runs the lookup of each value its `LocalAccountSignInIdentifier` carries
-  (the user name and the email address), every one whatever another finds, and the account the user name matches wins.
-  It asks its caller's `isRefusedAsync` about `account:` plus the found account's `LocalAccountId`, or `identifier:`
-  plus the submitted identifier when none matches, and returns `LocalAccountVerificationResult` (`AccountKey`,
-  `Account`, `IsRefused`, `IsVerified`); the sign-in, the password grant and the self-service change ask
-  `IPasswordAttemptLimiter.IsLimitReachedAsync` through a gate that enforces its answer whatever the store returns, and
-  a store that never calls `isRefusedAsync` fails every verification. A password refused at the limit is verified
-  against the dummy hash and counted as a failed attempt, so neither the answer nor the work tells whether an account
-  has the user name under any spelling a database collation matches
+  until the window ends. A verified password, a reset by the end user, a password an administrator sets and
+  `recover-admin` clear the count. `ILocalAccountStore.VerifyCredentialAsync` runs the lookup of each value its
+  `LocalAccountSignInIdentifier` carries (the user name and the email address), every one whatever another finds, and
+  the account the user name matches wins. It asks its caller's `isRefusedAsync` about `account:` plus the found
+  account's `LocalAccountId`, or `identifier:` plus the submitted identifier when none matches, and returns
+  `LocalAccountVerificationResult` (`AccountKey`, `Account`, `IsRefused`, `IsVerified`); the sign-in, the password grant
+  and the self-service change ask `IPasswordAttemptLimiter.IsLimitReachedAsync` through a gate that enforces its answer
+  whatever the store returns, and a store that never calls `isRefusedAsync` fails every verification. A password refused
+  at the limit is verified against the dummy hash and counted as a failed attempt, so neither the answer nor the work
+  tells whether an account matches the identifier under any spelling a database collation matches
   ([ADR-1237](docs/decisions/1237-failed-password-attempts-are-limited-per-account-and-a-refusal-costs-what-a-wrong-password-costs.md),
   issues [#293](https://github.com/NCodeGroup/Identity/issues/293),
   [#300](https://github.com/NCodeGroup/Identity/issues/300)).
 
-- **A wrong password takes as long whether or not an account has the user name.** When no account has the user name, the
-  account has no password, the ASP.NET Core Identity user is locked out, or the default hasher cannot read the stored
-  hash, the store verifies the password against `IPasswordHasher.DummyPasswordHash`, a dummy hash of the current
-  parameters, and refuses it, so a wrong password costs the same hash verifications whether or not the account exists
+- **A wrong password takes as long whether or not an account matches the identifier.** When no account matches the
+  submitted user name or email address, the account has no password, the ASP.NET Core Identity user is locked out, or
+  the default hasher cannot read the stored hash, the store verifies the password against
+  `IPasswordHasher.DummyPasswordHash`, a dummy hash of the current parameters, and refuses it, so a wrong password costs
+  the same hash verifications whether or not the account exists
   ([ADR-1239](docs/decisions/1239-a-password-is-verified-in-the-same-time-whether-or-not-its-account-exists.md), issue
   [#298](https://github.com/NCodeGroup/Identity/issues/298)).
 
@@ -6152,18 +6155,20 @@ Until the first stable release, the [Unreleased] section describes the product a
   [ADR-1351](docs/decisions/1351-work-that-follows-a-committed-change-runs-on-its-own-bounded-token.md)).
 
 - **A security effect that follows a committed change is bounded and never fails the change.** Ending a principal's or
-  an account's sessions after a block, a disable, an administrator's password reset or a self-service password change,
-  and clearing the failed password attempts after an administrator sets a password, run through
-  `IPostCommitSecurityEffects` (`NCode.Identity.OpenId.Authentication.Abstractions`), each on its own 30-second token: a
-  client that disconnects skips none of them, a hung store holds the response at most 30 seconds, and an effect that
-  fails or times out is logged (`PostCommitSessionTerminationFailed`, `PostCommitPasswordAttemptResetFailed`) and never
-  fails the committed change or skips its audit record ([#626](https://github.com/NCodeGroup/Identity/issues/626),
+  an account's sessions after a block, a disable, a password reset by an administrator or the end user or a self-service
+  password change, and clearing the failed password attempts after a reset or an administrator sets a password, run
+  through `IPostCommitSecurityEffects` (`NCode.Identity.OpenId.Authentication.Abstractions`), each on its own 30-second
+  token: a client that disconnects skips none of them, a hung store holds the response at most 30 seconds, and an effect
+  that fails or times out is logged (`PostCommitSessionTerminationFailed`, `PostCommitPasswordAttemptResetFailed`) and
+  never fails the committed change or skips its audit record ([#626](https://github.com/NCodeGroup/Identity/issues/626),
   [ADR-1351](docs/decisions/1351-work-that-follows-a-committed-change-runs-on-its-own-bounded-token.md)).
 
-- **An administrator's password reset ends the account's sessions.** After the reset commits, every session of the
-  account's principal is terminated with the `password_reset` reason (`SessionTerminationReasons.PasswordReset`): its
-  grants and refresh tokens are revoked, its relying parties receive back-channel logout, and its consents are kept
+- **A password reset ends the account's sessions.** After a reset by an administrator or by the end user commits, every
+  session of the account's principal is terminated with the `password_reset` reason
+  (`SessionTerminationReasons.PasswordReset`): its grants and refresh tokens are revoked, its relying parties receive
+  back-channel logout, and its consents are kept
   ([ADR-1229](docs/decisions/1229-a-blocked-disabled-or-deleted-end-user-loses-its-sessions-and-is-refused-with-access-denied.md),
+  [ADR-1533](docs/decisions/1533-an-end-user-verifies-an-email-address-resets-a-password-and-signs-in-with-a-second-factor-through-one-time-email-codes.md),
   issue [#285](https://github.com/NCodeGroup/Identity/issues/285)).
 
 - **Deleting an owner removes the role assignments it anchors.** Deleting a client or a resource server, also when a

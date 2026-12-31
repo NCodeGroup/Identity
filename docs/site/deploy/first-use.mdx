@@ -126,9 +126,9 @@ issue a fresh one.
 Browse to `https://<host>/setup/#token=<token>`. The token sits in the URL fragment, so it reaches neither the server's
 logs nor a `Referer` header, and the wizard removes it from the address bar. The wizard also takes the token typed in.
 It asks for the root administrator's user name, email address and password, and creates the account. The password needs
-at least 15 characters and must satisfy the control-plane tenant's password policy. A third step optionally registers
-the management console's client in the same save, as [The management console's client](#the-management-consoles-client)
-describes.
+at least 15 characters and must satisfy the password policy of the control-plane tenant's `local` connection. A third
+step optionally registers the management console's client in the same save, as
+[The management console's client](#the-management-consoles-client) describes.
 
 A deployment that names its console in `Setup__Wizard__ManagementConsole__BaseUrl` and
 `Setup__Wizard__ManagementConsole__ClientId`, as the chart does with `managementConsole.enabled`, opens the console step

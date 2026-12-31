@@ -6,10 +6,16 @@
 
 ## Context
 
-Four paths set the password of a local account: the management API's create and reset
+Several paths set the password of a local account: the management API's create and reset
 ([ADR-1229](1229-a-blocked-disabled-or-deleted-end-user-loses-its-sessions-and-is-refused-with-access-denied.md)), the
 self-service change
 ([ADR-1230](1230-an-end-user-changes-their-password-through-an-optional-seam-and-keeps-only-the-current-session.md)),
+the self-service reset with a mailed code
+([ADR-1533](1533-an-end-user-verifies-an-email-address-resets-a-password-and-signs-in-with-a-second-factor-through-one-time-email-codes.md)),
+instance setup
+([ADR-1512](1512-an-instance-is-set-up-once-through-a-one-time-setup-token-that-creates-a-root-global-administrator.md)),
+the `recover-admin` command
+([ADR-1536](1536-a-platforms-global-plane-is-a-standalone-directory-and-a-dedicated-control-plane-cell-and-every-other-cell-runs-and-is-managed-on-its-own.md))
 and the developer and conformance seeders. A path that accepted any non-empty value would let an account hold a password
 that anyone guesses at the first attempt.
 
@@ -33,21 +39,23 @@ Identity adapter and a consumer's own store each hold a password, and each diffe
 ## Decision
 
 **Every path that sets a local account's password asks one public `IPasswordPolicy`, which requires a length that the
-tenant's settings set, imposes no composition rules, and refuses a password that a registered `IPasswordBlocklist`
-lists.**
+settings of the account's connection set, imposes no composition rules, and refuses a password that a registered
+`IPasswordBlocklist` lists.**
 
 1. **The seam is in the Authentication abstractions package.** `IPasswordPolicy.ValidateAsync(PasswordPolicyContext,
    ReadOnlyMemory<char> password, CancellationToken)` returns `ValueTask<PasswordPolicyResult>`. `IPasswordPolicy`,
    `IPasswordBlocklist`, `PasswordPolicyContext`, `PasswordPolicyResult` and `PasswordPolicyErrors` are in
    `NCode.Identity.OpenId.Authentication.Abstractions`, namespace `NCode.Identity.OpenId.Authentication.Passwords`,
    because every caller references that package: accounts management, accounts authentication, the server's seeders and
-   a consumer's own verifier. `PasswordPolicyContext` carries the tenant's effective settings, the account's user name
-   and its email. The defaults are internal classes in `NCode.Identity.OpenId.Authentication`, in the folder
-   `Passwords/`, registered by `AddPasswordServices()`, which `AddOpenIdAuthenticationLibrary` calls, so the composition
-   root wires them
+   a consumer's own password changer or resetter. `PasswordPolicyContext` carries the effective settings of the
+   account's connection, which are its tenant's with the connection's own merged in
+   ([ADR-1535](1535-a-tenant-signs-users-in-through-named-connections-and-a-local-account-belongs-to-one.md)), the
+   account's user name, empty when it has none, and its email. The defaults are internal classes in
+   `NCode.Identity.OpenId.Authentication`, in the folder `Passwords/`, registered by `AddPasswordServices()`, which
+   `AddOpenIdAuthenticationLibrary` calls, so the composition root wires them
    ([ADR-1500](1500-every-package-names-one-capability-under-the-ncode-identity-prefix-as-an-abstractions-and-implementation-pair.md))
    and a host replaces any of them.
-2. **Two tenant settings set the length.** Both apply to tenants and neither is discoverable
+2. **Two settings set the length.** Both apply to tenants and connections, and neither is discoverable
    ([ADR-1140](1140-setting-values-are-validated-against-their-domain-not-only-their-type.md)).
    - `password_min_length` is an `int` between 8 and 64 that defaults to 15, and merges with `Max`, so a narrower scope
      may only raise the floor. 15 is the requirement for a single-factor password, and 8 is the absolute floor.
@@ -83,21 +91,28 @@ lists.**
    `[MemberNotNullWhen(true, ...)]`. `PasswordPolicyErrors` names `password_too_short`, `password_too_long` and
    `password_blocklisted`, and a replacement policy may report other codes
    ([ADR-1150](1150-vocabularies-are-open-unless-provably-closed.md)). The description names the requirement, such as
-   "The password must have at least 15 characters." The management API returns the description, and the change page maps
-   the code to a message of its own
+   "The password must have at least 15 characters." The management API returns the description, and the change and reset
+   pages map the code to a message of their own
    ([ADR-1230](1230-an-end-user-changes-their-password-through-an-optional-seam-and-keeps-only-the-current-session.md)).
 7. **Each entry point answers in its own form, and the policy runs before the store hashes the password.**
    - The management API's create and reset answer a refusal with a `400` problem that carries the description.
-     `LocalAccountApiEndpointHandler` resolves the tenant's settings from the stored tenant document with
-     `IEffectiveSettingsResolver`, so the tenant need not be materialized, and it answers `404` for a tenant that does
-     not exist.
+     `LocalAccountPasswords` resolves the connection's effective settings from the stored documents of the team, the
+     tenant and the connection with `IEffectiveSettingsResolver`, so the policy needs no materialized tenant. The answer
+     is `404` for a tenant that does not exist, and `409` for a stored document that cannot be honored
+     ([ADR-1245](1245-management-requests-list-incoherent-clients-name-unreadable-stored-settings-and-let-a-write-repair-them.md)).
    - The self-service change judges the new password before it verifies the current one, and reports
      `InteractivePasswordChangeResult.Refused(code)` with the policy's error code.
      `LocalAccountInteractivePasswordChanger` does so.
+   - The self-service reset judges the new password before it spends the mailed code, so a refused password leaves the
+     code for another try, and it reports the same result. `LocalAccountInteractivePasswordResetter` does so.
+   - Instance setup and `recover-admin` create an account through `ILocalAccountCreator`, which judges the password as
+     the management API's create does, and they report the description in their error.
    - A seeder asks `SeededLocalAccountValidator` before it adds the account, which throws an `InvalidOperationException`
      that names the kind of account, its user name and the description.
 
    A refused password is never hashed, and a store need not repeat the rules.
+8. **`recover-admin` departs from the decision for an account that exists.** The command requires at least 15 characters
+   of the password it gives such an account and does not ask the policy.
 
 ## Options considered
 
@@ -111,12 +126,12 @@ lists.**
 - **A much larger list.** Rejected: the limit on failed attempts
   ([ADR-1237](1237-failed-password-attempts-are-limited-per-account-and-a-refusal-costs-what-a-wrong-password-costs.md))
   throttles guessing, so a larger list is of little benefit, and the list is embedded in the package.
-- **Per-client settings.** Rejected: an account belongs to its tenant, not to a client.
+- **Per-client settings.** Rejected: an account belongs to its connection, not to a client.
 
 ## Consequences
 
-- A password is refused at one place whichever path sets it, with the reason, and a deployment tightens the length for a
-  tenant with its settings or refuses more passwords with a blocklist.
+- A password is judged in one place whichever path asks, and refused with the reason. A deployment tightens the length
+  for a tenant or a connection with its settings, or refuses more passwords with a blocklist.
 - A password that an account holds is judged only when it is next set; no stored password is re-validated.
 - The bundled list adds about 450 KB to the Authentication package.
 - The ASP.NET Core Identity adapter stores a password through the user store without Identity's password validators, so
@@ -136,10 +151,23 @@ lists.**
   the self-service change.
 - [ADR-1237](1237-failed-password-attempts-are-limited-per-account-and-a-refusal-costs-what-a-wrong-password-costs.md) —
   the limit on failed attempts.
+- [ADR-1245](1245-management-requests-list-incoherent-clients-name-unreadable-stored-settings-and-let-a-write-repair-them.md)
+  — a stored settings document that cannot be honored.
+- [ADR-1512](1512-an-instance-is-set-up-once-through-a-one-time-setup-token-that-creates-a-root-global-administrator.md)
+  and
+  [ADR-1536](1536-a-platforms-global-plane-is-a-standalone-directory-and-a-dedicated-control-plane-cell-and-every-other-cell-runs-and-is-managed-on-its-own.md)
+  — instance setup and `recover-admin`.
+- [ADR-1533](1533-an-end-user-verifies-an-email-address-resets-a-password-and-signs-in-with-a-second-factor-through-one-time-email-codes.md)
+  — the self-service reset.
+- [ADR-1535](1535-a-tenant-signs-users-in-through-named-connections-and-a-local-account-belongs-to-one.md) — a
+  connection's settings.
 - Code: `NCode.Identity.OpenId.Authentication.Passwords.IPasswordPolicy`,
   `NCode.Identity.OpenId.Authentication.Passwords.DefaultPasswordPolicy`,
   `NCode.Identity.OpenId.Authentication.Passwords.CommonPasswordBlocklist`,
   `NCode.Identity.OpenId.Authentication.Passwords.AccountNamePasswordBlocklist`,
-  `NCode.Identity.OpenId.Accounts.Management.LocalAccountApiEndpointHandler`,
+  `NCode.Identity.OpenId.Accounts.Management.LocalAccountPasswords`,
+  `NCode.Identity.OpenId.Accounts.Management.DefaultLocalAccountCreator`,
   `NCode.Identity.OpenId.Accounts.Authentication.LocalAccountInteractivePasswordChanger`,
+  `NCode.Identity.OpenId.Accounts.Authentication.LocalAccountInteractivePasswordResetter`,
+  `NCode.Identity.OpenId.Setup.DefaultAdministratorRecoveryService`,
   `NCode.Identity.Server.SeededLocalAccountValidator`.

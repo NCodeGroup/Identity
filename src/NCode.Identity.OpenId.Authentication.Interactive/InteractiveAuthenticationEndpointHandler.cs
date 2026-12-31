@@ -850,11 +850,39 @@ internal sealed class InteractiveAuthenticationEndpointHandler(
         [FromForm(Name = ConnectionName)] string? connection,
         [FromForm(Name = ReturnUrlName)] string? returnUrl,
         [FromForm(Name = InteractiveAuthenticationPageRenderer.UiLocalesFieldName)]
-            string? uiLocales
+            string? uiLocales,
+        [FromForm(Name = InteractiveAuthenticationPageRenderer.ActionFieldName)]
+            string? action = null
     )
     {
         var safeReturnUrl = ResolveSafeReturnUrl(httpContext, returnUrl);
         var languageTag = LocaleSelector.GetCarriedLanguageTag(uiLocales);
+
+        // A cancelled sign-in declines the parked authorization request with `access_denied` (OpenID Connect Core 1.0
+        // §3.1.2.6), as a consent denial does, before any credential is read.
+        // See ADR-1062.
+        if (
+            string.Equals(
+                action,
+                InteractiveAuthenticationPageRenderer.CancelActionValue,
+                StringComparison.Ordinal
+            )
+        )
+        {
+            var cancelContext = httpContext.GetOpenIdContext();
+            var cancelled = cancelContext.ErrorFactory.AccessDenied(
+                "The end user cancelled the sign-in."
+            );
+            var cancelRefusal = await ContinueRefusalService.RefuseAsync(
+                cancelContext,
+                safeReturnUrl,
+                cancelled,
+                httpContext.RequestAborted
+            );
+            return cancelRefusal.HasHttpResult
+                ? cancelRefusal.HttpResult
+                : TypedResults.Redirect("/");
+        }
 
         if (string.IsNullOrEmpty(username) || string.IsNullOrEmpty(password))
         {

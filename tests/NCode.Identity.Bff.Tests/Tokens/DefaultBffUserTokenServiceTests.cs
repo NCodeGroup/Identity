@@ -32,9 +32,6 @@ public class DefaultBffUserTokenServiceTests : BaseTests, IAsyncLifetime
 
     private static string Handle { get; } = new('a', 43);
 
-    // the wall-clock time a fake-clock call may take before the test gives up
-    private static TimeSpan AdvanceDeadline { get; } = TimeSpan.FromSeconds(30);
-
     private static BffTokenRequest UserRequest { get; } = new(BffTokenRequirementNames.User);
 
     private Mock<IBffSessionManager> MockManager { get; }
@@ -46,6 +43,7 @@ public class DefaultBffUserTokenServiceTests : BaseTests, IAsyncLifetime
     private BffFrontendCatalog Frontends { get; }
     private BffSessionResolver Resolver { get; }
     private FakeTimeProvider TimeProvider { get; }
+    private Mock<TimeProvider> MockTimeProvider { get; }
     private ServiceProvider MetricsProvider { get; }
     private BffMetrics Metrics { get; }
     private MetricCollector<double> RefreshCollector { get; }
@@ -88,6 +86,7 @@ public class DefaultBffUserTokenServiceTests : BaseTests, IAsyncLifetime
         ActivitySource.AddActivityListener(Listener);
         var timeProvider = new FakeTimeProvider(Now);
         TimeProvider = timeProvider;
+        MockTimeProvider = CreateStrictMock<TimeProvider>();
         Cookies = new BffCookies(timeProvider);
         Frontends = BffTestFrontends.CreateCatalog();
         Resolver = new BffSessionResolver(MockManager.Object, Cookies, [], Frontends, timeProvider);
@@ -744,7 +743,8 @@ public class DefaultBffUserTokenServiceTests : BaseTests, IAsyncLifetime
     [Fact]
     public async Task GetAccessTokenAsync_LostLeaseThenFreshToken_ReturnsTokenWithoutRefreshing()
     {
-        var service = CreateWaitingService();
+        var delays = SetupDelays();
+        var service = CreateNode();
         var state = CreateState("refresh-token");
         var httpContext = CreateHttpContext(state);
         var fresh = CreateState(
@@ -763,14 +763,12 @@ public class DefaultBffUserTokenServiceTests : BaseTests, IAsyncLifetime
             .ReturnsAsync(fresh);
         await HoldLeaseElsewhereAsync(CancellationToken.None);
 
-        var result = await AdvanceUntilCompletedAsync(
-            service.GetAccessTokenAsync(
-                CreateScope(httpContext),
-                UserRequest,
-                CancellationToken.None
-            ),
+        var call = service.GetAccessTokenAsync(
+            CreateScope(httpContext),
+            UserRequest,
             CancellationToken.None
         );
+        var result = await delays.ElapseUntilCompletedAsync(call.AsTask(), CancellationToken.None);
 
         Assert.True(result.IsSuccess);
         var token = Assert.IsType<BffAccessToken>(result.Token);
@@ -790,8 +788,8 @@ public class DefaultBffUserTokenServiceTests : BaseTests, IAsyncLifetime
     [Fact]
     public async Task GetAccessTokenAsync_LostLeaseThenChangedRefreshToken_RefreshesWithNewToken()
     {
-        // the default lease outlasts the advancing clock
-        var service = Service;
+        var delays = SetupDelays();
+        var service = CreateNode();
         var state = CreateState("refresh-token");
         var httpContext = CreateHttpContext(state);
         var changed = CreateState("changed-refresh");
@@ -840,14 +838,12 @@ public class DefaultBffUserTokenServiceTests : BaseTests, IAsyncLifetime
             )
             .Verifiable();
 
-        var result = await AdvanceUntilCompletedAsync(
-            service.GetAccessTokenAsync(
-                CreateScope(httpContext),
-                UserRequest,
-                CancellationToken.None
-            ),
+        var call = service.GetAccessTokenAsync(
+            CreateScope(httpContext),
+            UserRequest,
             CancellationToken.None
         );
+        var result = await delays.ElapseUntilCompletedAsync(call.AsTask(), CancellationToken.None);
 
         Assert.True(result.IsSuccess);
         var token = Assert.IsType<BffAccessToken>(result.Token);
@@ -857,7 +853,8 @@ public class DefaultBffUserTokenServiceTests : BaseTests, IAsyncLifetime
     [Fact]
     public async Task GetAccessTokenAsync_LeaseStaysHeld_ReturnsRefreshWaitTimeout()
     {
-        var service = CreateWaitingService();
+        var delays = SetupDelays();
+        var service = CreateNode();
         var state = CreateState("refresh-token");
         var httpContext = CreateHttpContext(state);
         MockManager
@@ -866,14 +863,12 @@ public class DefaultBffUserTokenServiceTests : BaseTests, IAsyncLifetime
             .Verifiable();
         await HoldLeaseElsewhereAsync(CancellationToken.None);
 
-        var result = await AdvanceUntilCompletedAsync(
-            service.GetAccessTokenAsync(
-                CreateScope(httpContext),
-                UserRequest,
-                CancellationToken.None
-            ),
+        var call = service.GetAccessTokenAsync(
+            CreateScope(httpContext),
+            UserRequest,
             CancellationToken.None
         );
+        var result = await delays.ElapseUntilCompletedAsync(call.AsTask(), CancellationToken.None);
 
         Assert.False(result.IsSuccess);
         Assert.Equal(503, result.StatusCode);
@@ -893,7 +888,8 @@ public class DefaultBffUserTokenServiceTests : BaseTests, IAsyncLifetime
     [Fact]
     public async Task GetAccessTokenAsync_FenceAdmittedAGreaterToken_ReturnsRefreshWaitTimeout()
     {
-        var service = CreateWaitingService();
+        var delays = SetupDelays();
+        var service = CreateNode();
         var state = CreateState("refresh-token");
         var httpContext = CreateHttpContext(state);
         MockManager
@@ -918,14 +914,12 @@ public class DefaultBffUserTokenServiceTests : BaseTests, IAsyncLifetime
         );
         Assert.True(created.IsWritten);
 
-        var result = await AdvanceUntilCompletedAsync(
-            service.GetAccessTokenAsync(
-                CreateScope(httpContext),
-                UserRequest,
-                CancellationToken.None
-            ),
+        var call = service.GetAccessTokenAsync(
+            CreateScope(httpContext),
+            UserRequest,
             CancellationToken.None
         );
+        var result = await delays.ElapseUntilCompletedAsync(call.AsTask(), CancellationToken.None);
 
         Assert.False(result.IsSuccess);
         Assert.Equal(503, result.StatusCode);
@@ -1131,7 +1125,17 @@ public class DefaultBffUserTokenServiceTests : BaseTests, IAsyncLifetime
         };
         MockManager
             .Setup(x => x.LoadAsync(Handle, CancellationToken.None))
-            .Returns(() => ValueTask.FromResult<BffSessionState?>(current))
+            .Returns(
+                async (string _, CancellationToken cancellationToken) =>
+                {
+                    // The winner reads no session after it writes, so this read is the loser's poll. It is a late one,
+                    // as on a busy machine, and the clock must stand still until it ends.
+                    if (current.Payload.RefreshToken == "rotated")
+                        await AssertClockStandsStillAsync(cancellationToken);
+
+                    return current;
+                }
+            )
             .Verifiable(Times.AtLeastOnce);
         MockTokenClient
             .Setup(x =>
@@ -1172,30 +1176,30 @@ public class DefaultBffUserTokenServiceTests : BaseTests, IAsyncLifetime
         var secondContext = CreateHttpContext(current);
         var firstScope = CreateScope(firstContext);
         var secondScope = CreateScope(secondContext);
-        var other = CreateNode();
+        var delays = SetupDelays();
+        var firstNode = CreateNode();
+        var secondNode = CreateNode();
 
-        var firstCall = Service.GetAccessTokenAsync(
+        var firstCall = firstNode.GetAccessTokenAsync(
             firstScope,
             UserRequest,
             CancellationToken.None
         );
-        var secondCall = other.GetAccessTokenAsync(
+        var secondCall = secondNode.GetAccessTokenAsync(
             secondScope,
             UserRequest,
             CancellationToken.None
         );
 
         // The winner presents the token and finishes without the fake clock moving, so the lease it holds cannot expire
-        // while it works; only the loser waits on the clock, and it starts moving once the winner is done.
+        // while it works; only the loser waits on the clock, whose first delay elapses once the winner is done.
         await entered.Task.WaitAsync(TimeSpan.FromSeconds(30));
         gate.SetResult();
         var firstTask = firstCall.AsTask();
         var secondTask = secondCall.AsTask();
         await Task.WhenAny(firstTask, secondTask).WaitAsync(TimeSpan.FromSeconds(30));
-        var firstPending = new ValueTask<BffTokenResult>(firstTask);
-        var first = await AdvanceUntilCompletedAsync(firstPending, CancellationToken.None);
-        var secondPending = new ValueTask<BffTokenResult>(secondTask);
-        var second = await AdvanceUntilCompletedAsync(secondPending, CancellationToken.None);
+        var first = await delays.ElapseUntilCompletedAsync(firstTask, CancellationToken.None);
+        var second = await delays.ElapseUntilCompletedAsync(secondTask, CancellationToken.None);
 
         Assert.True(first.IsSuccess);
         Assert.True(second.IsSuccess);
@@ -1208,6 +1212,20 @@ public class DefaultBffUserTokenServiceTests : BaseTests, IAsyncLifetime
                 ),
             Times.Once
         );
+    }
+
+    // a clock that moves fires the timer, and the bounded wait is how long a running clock gets to show itself
+    private async ValueTask AssertClockStandsStillAsync(CancellationToken cancellationToken)
+    {
+        var moved = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        await using var timer = TimeProvider.CreateTimer(
+            _ => moved.TrySetResult(),
+            null,
+            TimeSpan.FromMilliseconds(1),
+            Timeout.InfiniteTimeSpan
+        );
+        var wait = moved.Task.WaitAsync(TimeSpan.FromMilliseconds(250), cancellationToken);
+        await Assert.ThrowsAsync<TimeoutException>(() => wait);
     }
 
     // another node holds the lease on the session's refresh token for longer than any test waits
@@ -1295,6 +1313,13 @@ public class DefaultBffUserTokenServiceTests : BaseTests, IAsyncLifetime
         );
     }
 
+    // the nodes read the fake clock and wait on the delays that the test lets elapse
+    private ArmedDelays SetupDelays()
+    {
+        MockTimeProvider.Setup(x => x.GetUtcNow()).Returns(TimeProvider.GetUtcNow).Verifiable();
+        return new ArmedDelays(MockTimeProvider, TimeProvider);
+    }
+
     // a service with its own local locks acts as another node over the same coordination provider
     private DefaultBffUserTokenService CreateNode()
     {
@@ -1308,58 +1333,13 @@ public class DefaultBffUserTokenServiceTests : BaseTests, IAsyncLifetime
             Metrics,
             MockRecorder.Object,
             Frontends,
-            TimeProvider,
+            MockTimeProvider.Object,
             logger
         );
     }
 
     private static BffTokenRequest CreateRequest(string resource) =>
         new(BffTokenRequirementNames.User) { Resource = resource, Scope = "read" };
-
-    // The backoff waits on the fake clock: advance it in small steps until the call completes. The continuations run on
-    // the thread pool, so a step count says nothing about progress; a wall-clock deadline turns a call that never
-    // completes into a failure instead of a hung test run.
-    private async ValueTask<BffTokenResult> AdvanceUntilCompletedAsync(
-        ValueTask<BffTokenResult> call,
-        CancellationToken cancellationToken
-    )
-    {
-        var task = call.AsTask();
-        var started = Stopwatch.GetTimestamp();
-        while (!task.IsCompleted)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-
-            if (Stopwatch.GetElapsedTime(started) > AdvanceDeadline)
-                Assert.Fail($"The call did not complete within {AdvanceDeadline}.");
-
-            TimeProvider.Advance(TimeSpan.FromMilliseconds(10));
-            await Task.Yield();
-        }
-
-        return await task;
-    }
-
-    private DefaultBffUserTokenService CreateWaitingService()
-    {
-        var frontends = BffTestFrontends.CreateCatalog(
-            BffTestFrontends.CreateBffOptions(x =>
-                x.Tokens.RefreshLeaseDuration = TimeSpan.FromMilliseconds(400)
-            )
-        );
-        var timeProvider = TimeProvider;
-        return new DefaultBffUserTokenService(
-            MockManager.Object,
-            RefreshLeases,
-            MockTokenClient.Object,
-            new BffRefreshLocks(),
-            Metrics,
-            MockRecorder.Object,
-            frontends,
-            timeProvider,
-            CreateLooseMock<ILogger<DefaultBffUserTokenService>>().Object
-        );
-    }
 
     private void SetupReload(BffSessionState state) =>
         MockManager

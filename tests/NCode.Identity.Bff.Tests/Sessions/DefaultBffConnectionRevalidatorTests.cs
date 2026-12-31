@@ -24,7 +24,6 @@ public sealed class DefaultBffConnectionRevalidatorTests : BaseTests
     private FakeTimeProvider TimeProvider { get; }
     private FakeLogger<DefaultBffConnectionRevalidator> Logger { get; }
     private DefaultBffConnectionRevalidator Revalidator { get; }
-    private TaskCompletionSource Armed { get; set; }
     private CancellationTokenSource EndedSource { get; } = new();
 
     public DefaultBffConnectionRevalidatorTests()
@@ -35,7 +34,6 @@ public sealed class DefaultBffConnectionRevalidatorTests : BaseTests
         TimeProvider = new FakeTimeProvider(Start);
         Logger = new FakeLogger<DefaultBffConnectionRevalidator>();
         Revalidator = new DefaultBffConnectionRevalidator(MockTimeProvider.Object, Logger);
-        Armed = CreateSignal();
     }
 
     protected override void Dispose(bool disposing)
@@ -46,35 +44,15 @@ public sealed class DefaultBffConnectionRevalidatorTests : BaseTests
         base.Dispose(disposing);
     }
 
-    /// <summary>
-    /// Forwards every delay the revalidator arms to the fake clock and signals <see cref="Armed"/> once the delay's
-    /// timer exists, so a test advances the clock only after the revalidator waits for it.
-    /// </summary>
-    private void SetupArmedDelays() =>
-        MockTimeProvider
-            .Setup(x =>
-                x.CreateTimer(
-                    It.IsAny<TimerCallback>(),
-                    It.IsAny<object?>(),
-                    It.IsAny<TimeSpan>(),
-                    It.IsAny<TimeSpan>()
-                )
-            )
-            .Returns(
-                (TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period) =>
-                {
-                    var timer = TimeProvider.CreateTimer(callback, state, dueTime, period);
-                    Armed.TrySetResult();
-                    return timer;
-                }
-            )
-            .Verifiable();
+    private ArmedDelays SetupDelays() => new(MockTimeProvider, TimeProvider);
 
-    private async ValueTask AdvanceOnceAsync(CancellationToken cancellationToken)
+    private static async ValueTask ElapseIntervalAsync(
+        ArmedDelays delays,
+        CancellationToken cancellationToken
+    )
     {
-        await Armed.Task.WaitAsync(Timeout, cancellationToken);
-        Armed = CreateSignal();
-        TimeProvider.Advance(Interval);
+        var delay = await delays.ElapseNextAsync(cancellationToken);
+        Assert.Equal(Interval, delay);
     }
 
     private static TaskCompletionSource CreateSignal() =>
@@ -93,13 +71,13 @@ public sealed class DefaultBffConnectionRevalidatorTests : BaseTests
             .Setup(x => x.ValidateAsync(null, It.IsAny<CancellationToken>()))
             .ReturnsAsync((ClaimsPrincipal?)null)
             .Verifiable();
-        SetupArmedDelays();
+        var delays = SetupDelays();
 
         var task = Revalidator
             .WaitUntilEndedAsync(MockSession.Object, CancellationToken.None)
             .AsTask();
 
-        await AdvanceOnceAsync(CancellationToken.None);
+        await ElapseIntervalAsync(delays, CancellationToken.None);
 
         await task.WaitAsync(Timeout);
         Assert.Empty(Logger.Collector.GetSnapshot());
@@ -121,12 +99,12 @@ public sealed class DefaultBffConnectionRevalidatorTests : BaseTests
             })
             .ReturnsAsync(principal)
             .Verifiable();
-        SetupArmedDelays();
+        var delays = SetupDelays();
         using var cancellation = new CancellationTokenSource();
         var task = Revalidator.WaitUntilEndedAsync(MockSession.Object, cancellation.Token).AsTask();
 
-        await AdvanceOnceAsync(CancellationToken.None);
-        await AdvanceOnceAsync(CancellationToken.None);
+        await ElapseIntervalAsync(delays, CancellationToken.None);
+        await ElapseIntervalAsync(delays, CancellationToken.None);
         await validated.Task.WaitAsync(Timeout);
 
         Assert.False(task.IsCompleted);
@@ -153,12 +131,12 @@ public sealed class DefaultBffConnectionRevalidatorTests : BaseTests
                 return ValueTask.FromResult<ClaimsPrincipal?>(principal);
             })
             .Verifiable();
-        SetupArmedDelays();
+        var delays = SetupDelays();
         using var cancellation = new CancellationTokenSource();
         var task = Revalidator.WaitUntilEndedAsync(MockSession.Object, cancellation.Token).AsTask();
 
-        await AdvanceOnceAsync(CancellationToken.None);
-        await AdvanceOnceAsync(CancellationToken.None);
+        await ElapseIntervalAsync(delays, CancellationToken.None);
+        await ElapseIntervalAsync(delays, CancellationToken.None);
         await validated.Task.WaitAsync(Timeout);
 
         Assert.False(task.IsCompleted);
@@ -177,13 +155,13 @@ public sealed class DefaultBffConnectionRevalidatorTests : BaseTests
             .Setup(x => x.ValidateAsync(null, It.IsAny<CancellationToken>()))
             .Returns(() => throw new InvalidOperationException("validation failed"))
             .Verifiable();
-        SetupArmedDelays();
+        var delays = SetupDelays();
 
         var task = Revalidator
             .WaitUntilEndedAsync(MockSession.Object, CancellationToken.None)
             .AsTask();
 
-        await AdvanceOnceAsync(CancellationToken.None);
+        await ElapseIntervalAsync(delays, CancellationToken.None);
 
         await task.WaitAsync(Timeout);
         var record = Assert.Single(Logger.Collector.GetSnapshot());
@@ -208,12 +186,12 @@ public sealed class DefaultBffConnectionRevalidatorTests : BaseTests
     public async Task WaitUntilEndedAsync_SessionEndedSignaled_CompletesWithoutValidating()
     {
         MockSession.Setup(x => x.RevalidationInterval).Returns(Interval).Verifiable();
-        SetupArmedDelays();
+        var delays = SetupDelays();
         var task = Revalidator
             .WaitUntilEndedAsync(MockSession.Object, CancellationToken.None)
             .AsTask();
 
-        await Armed.Task.WaitAsync(Timeout);
+        await delays.WaitForNextAsync(CancellationToken.None);
         await EndedSource.CancelAsync();
 
         await task.WaitAsync(Timeout);

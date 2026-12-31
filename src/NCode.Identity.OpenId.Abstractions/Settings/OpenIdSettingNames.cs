@@ -1211,6 +1211,12 @@ public static class OpenIdSettingNames
     public const string EmailMfaRequired = "email_mfa_required";
 
     /// <summary>
+    /// Contains the name of the <c>mfa_required</c> setting: whether every sign-in through a connection must complete a
+    /// second factor of a kind that raises the authentication context. Defaults to <see langword="false"/>.
+    /// </summary>
+    public const string MfaRequired = "mfa_required";
+
+    /// <summary>
     /// Contains the name of the <c>email_verification_enabled</c> setting: whether a local account may verify its email
     /// address with a one-time code. Defaults to <see langword="false"/>.
     /// </summary>

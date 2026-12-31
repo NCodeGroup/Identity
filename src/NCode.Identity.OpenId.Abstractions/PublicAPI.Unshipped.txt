@@ -174,6 +174,7 @@ const NCode.Identity.OpenId.Settings.OpenIdSettingNames.DisplayValuesSupported =
 const NCode.Identity.OpenId.Settings.OpenIdSettingNames.EmailCodeLifetime = "email_code_lifetime" -> string!
 const NCode.Identity.OpenId.Settings.OpenIdSettingNames.EmailCodeSendsPerHour = "email_code_sends_per_hour" -> string!
 const NCode.Identity.OpenId.Settings.OpenIdSettingNames.EmailMfaRequired = "email_mfa_required" -> string!
+const NCode.Identity.OpenId.Settings.OpenIdSettingNames.MfaRequired = "mfa_required" -> string!
 const NCode.Identity.OpenId.Settings.OpenIdSettingNames.EmailVerificationEnabled = "email_verification_enabled" -> string!
 const NCode.Identity.OpenId.Settings.OpenIdSettingNames.GrantTypesEnabled = "grant_types_enabled" -> string!
 const NCode.Identity.OpenId.Settings.OpenIdSettingNames.GrantTypesSupported = "grant_types_supported" -> string!
@@ -743,6 +744,7 @@ static NCode.Identity.OpenId.Settings.OpenIdSettingKeys.DisplayValuesSupported.g
 static NCode.Identity.OpenId.Settings.OpenIdSettingKeys.EmailCodeLifetime.get -> NCode.Identity.Settings.SettingKey<System.TimeSpan>
 static NCode.Identity.OpenId.Settings.OpenIdSettingKeys.EmailCodeSendsPerHour.get -> NCode.Identity.Settings.SettingKey<int>
 static NCode.Identity.OpenId.Settings.OpenIdSettingKeys.EmailMfaRequired.get -> NCode.Identity.Settings.SettingKey<bool>
+static NCode.Identity.OpenId.Settings.OpenIdSettingKeys.MfaRequired.get -> NCode.Identity.Settings.SettingKey<bool>
 static NCode.Identity.OpenId.Settings.OpenIdSettingKeys.EmailVerificationEnabled.get -> NCode.Identity.Settings.SettingKey<bool>
 static NCode.Identity.OpenId.Settings.OpenIdSettingKeys.DPoPNonceRequired.get -> NCode.Identity.Settings.SettingKey<bool>
 static NCode.Identity.OpenId.Settings.OpenIdSettingKeys.DPoPProofLifetime.get -> NCode.Identity.Settings.SettingKey<System.TimeSpan>

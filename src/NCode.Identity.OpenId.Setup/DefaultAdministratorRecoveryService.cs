@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 using System.Diagnostics.CodeAnalysis;
+using System.Text.Json;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -9,6 +10,7 @@ using Microsoft.Extensions.Options;
 using NCode.Buffers;
 using NCode.Identity.Cryptography;
 using NCode.Identity.Events.Audit;
+using NCode.Identity.OpenId.Accounts.DataContracts;
 using NCode.Identity.OpenId.Accounts.Management;
 using NCode.Identity.OpenId.Accounts.Management.Auditing;
 using NCode.Identity.OpenId.Accounts.Management.Contracts;
@@ -36,7 +38,9 @@ namespace NCode.Identity.OpenId.Setup;
 /// <see cref="BuiltInRoles.CellAdmin"/> at the cell's node, and any other cell refuses recovery. An existing account is
 /// enabled and gets the new password, a missing one is created as setup creates the root administrator, and the role
 /// assignment is added when the principal lacks it. The changes are staged on one store manager and saved once, then
-/// the account's failed password attempts are cleared and each change is audited.
+/// the account's failed password attempts are cleared and each change is audited. An existing account also loses every
+/// second-factor credential it holds, so the restored administrator signs in with the new password alone, and the
+/// audit names the kind and identifier of each removed credential, never a name or a secret.
 /// </summary>
 // See ADR-1536.
 internal sealed class DefaultAdministratorRecoveryService(
@@ -275,11 +279,33 @@ internal sealed class DefaultAdministratorRecoveryService(
         );
         await store.SetPasswordAsync(account.LocalAccountId, passwordBytes, cancellationToken);
 
+        // A store that supports no credential holds no second factor, so there is nothing to remove.
+        IReadOnlyList<PersistedLocalAccountCredential> removed = [];
+        var credentialStore = LocalAccountStoreCatalog.GetCredentialStoreOrDefault(
+            storeManager,
+            connection
+        );
+        if (credentialStore is not null)
+        {
+            removed = await credentialStore.RemoveAllAsync(
+                account.LocalAccountId,
+                cancellationToken
+            );
+        }
+
+        var removedSecondFactors = new List<RemovedSecondFactor>();
+        foreach (var credential in removed)
+        {
+            var item = new RemovedSecondFactor(credential.Kind, credential.CredentialId);
+            removedSecondFactors.Add(item);
+        }
+
         return new RecoveredAdministrator
         {
             PrincipalId = identity.PrincipalId,
             LocalAccountId = account.LocalAccountId,
             Created = false,
+            RemovedSecondFactors = removedSecondFactors,
         };
     }
 
@@ -340,6 +366,16 @@ internal sealed class DefaultAdministratorRecoveryService(
         var changeType = recovered.Created
             ? ResourceChangeTypes.Created
             : ResourceChangeTypes.Updated;
+        JsonElement? resourceValues = null;
+        if (recovered.RemovedSecondFactors.Count != 0)
+        {
+            var auditValues = new { removedSecondFactors = recovered.RemovedSecondFactors };
+            resourceValues = JsonSerializer.SerializeToElement(
+                auditValues,
+                JsonSerializerOptions.Web
+            );
+        }
+
         var accountEvent = new LocalAccountChangedAuditEvent
         {
             EventSource = AuditEventSources.Management,
@@ -347,7 +383,7 @@ internal sealed class DefaultAdministratorRecoveryService(
             SubjectId = recovered.PrincipalId,
             ResourceId = recovered.LocalAccountId,
             ChangeType = changeType,
-            ResourceValues = null,
+            ResourceValues = resourceValues,
             Outcome = AuditOutcome.Success,
         };
         await ManagementAuditRecorder.RecordResourceChangeAsync(httpContext, accountEvent);
@@ -371,6 +407,9 @@ internal sealed class DefaultAdministratorRecoveryService(
         await ManagementAuditRecorder.RecordResourceChangeAsync(httpContext, assignmentEvent);
     }
 
+    // The audit names a removed credential by its kind and identifier only.
+    private sealed record RemovedSecondFactor(string Kind, string CredentialId);
+
     private sealed record RecoveredAdministrator
     {
         public string PrincipalId { get; init; } = string.Empty;
@@ -380,6 +419,8 @@ internal sealed class DefaultAdministratorRecoveryService(
         public bool Created { get; init; }
 
         public string? AssignmentId { get; init; }
+
+        public IReadOnlyList<RemovedSecondFactor> RemovedSecondFactors { get; init; } = [];
 
         public ManagementError? Error { get; init; }
     }

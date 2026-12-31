@@ -49,6 +49,7 @@ public sealed class DefaultAdministratorRecoveryServiceTests : IDisposable
     private Mock<IRoleAssignmentStore> MockRoleAssignmentStore { get; }
     private Mock<ILocalAccountStore> MockLocalAccountStore { get; }
     private Mock<ILocalAccountTransferStore> MockTransferStore { get; }
+    private Mock<ILocalAccountCredentialStore> MockCredentialStore { get; }
     private Mock<ITenantResolver> MockTenantResolver { get; }
     private Mock<IServiceScopeFactory> MockServiceScopeFactory { get; }
     private Mock<IServiceScope> MockServiceScope { get; }
@@ -72,6 +73,7 @@ public sealed class DefaultAdministratorRecoveryServiceTests : IDisposable
         MockRoleAssignmentStore = MockRepository.Create<IRoleAssignmentStore>();
         MockLocalAccountStore = MockRepository.Create<ILocalAccountStore>();
         MockTransferStore = MockRepository.Create<ILocalAccountTransferStore>();
+        MockCredentialStore = MockRepository.Create<ILocalAccountCredentialStore>();
         MockTenantResolver = MockRepository.Create<ITenantResolver>();
         MockServiceScopeFactory = MockRepository.Create<IServiceScopeFactory>();
         MockServiceScope = MockRepository.Create<IServiceScope>();
@@ -105,6 +107,7 @@ public sealed class DefaultAdministratorRecoveryServiceTests : IDisposable
             Name = LocalAccountStoreNames.Default,
             CreateStore = _ => MockLocalAccountStore.Object,
             CreateTransferStore = _ => MockTransferStore.Object,
+            CreateCredentialStore = _ => MockCredentialStore.Object,
         };
         return new DefaultAdministratorRecoveryService(
             MockStoreManagerFactory.Object,
@@ -247,6 +250,14 @@ public sealed class DefaultAdministratorRecoveryServiceTests : IDisposable
             .Verifiable(Times.Once());
     }
 
+    private void SetupCredentialRemoval(IReadOnlyList<PersistedLocalAccountCredential> removed)
+    {
+        MockCredentialStore
+            .Setup(x => x.RemoveAllAsync(LocalAccountId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(removed)
+            .Verifiable(Times.Once());
+    }
+
     private void SetupIdentity(string? principalId)
     {
         MockStoreManager
@@ -372,6 +383,7 @@ public sealed class DefaultAdministratorRecoveryServiceTests : IDisposable
         SetupTenantAndStores();
         SetupAccount(account);
         SetupIdentity(PrincipalId);
+        SetupCredentialRemoval([]);
         SetupRoleStore([], added);
         SetupSaveAndReset();
         string? storedPassword = null;
@@ -433,6 +445,7 @@ public sealed class DefaultAdministratorRecoveryServiceTests : IDisposable
         SetupTenantAndStores();
         SetupAccount(account);
         SetupIdentity(PrincipalId);
+        SetupCredentialRemoval([]);
         SetupRoleStore([CreateAssignment(PrincipalId, BuiltInRoles.GlobalAdmin)], added);
         SetupSaveAndReset();
         MockLocalAccountStore
@@ -452,6 +465,59 @@ public sealed class DefaultAdministratorRecoveryServiceTests : IDisposable
         Assert.True(result.Succeeded);
         Assert.Empty(added);
         Assert.Single(AuditEvents);
+    }
+
+    [Fact]
+    public async Task RecoverAsync_AccountWithAnAuthenticatorUnderARequiredPolicy_RemovesEveryCredential()
+    {
+        const string CredentialName = "Phone authenticator";
+        var account = CreateAccount(isEnabled: true);
+        var credential = new PersistedLocalAccountCredential
+        {
+            TenantId = TenantId,
+            LocalAccountId = LocalAccountId,
+            CredentialId = "credential-1",
+            Kind = "totp",
+            Name = CredentialName,
+            CreatedWhen = DateTimeOffset.UnixEpoch,
+            Data = JsonElements.EmptyObject,
+            ConcurrencyToken = string.Empty,
+        };
+        var added = new List<PersistedRoleAssignment>();
+        SetupTenantAndStores();
+        SetupAccount(account);
+        SetupIdentity(PrincipalId);
+        SetupCredentialRemoval([credential]);
+        SetupRoleStore([CreateAssignment(PrincipalId, BuiltInRoles.GlobalAdmin)], added);
+        SetupSaveAndReset();
+        MockLocalAccountStore
+            .Setup(x =>
+                x.SetPasswordAsync(
+                    LocalAccountId,
+                    It.IsAny<ReadOnlyMemory<byte>>(),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .Returns(ValueTask.CompletedTask)
+            .Verifiable(Times.Once());
+        var service = CreateService();
+
+        var result = await service.RecoverAsync(CreateOptions(), CancellationToken.None);
+
+        Assert.True(result.Succeeded);
+        MockCredentialStore.Verify(
+            x => x.RemoveAllAsync(LocalAccountId, It.IsAny<CancellationToken>()),
+            Times.Once
+        );
+        var accountEvent = Assert.IsType<LocalAccountChangedAuditEvent>(Assert.Single(AuditEvents));
+        var values = Assert.NotNull(accountEvent.ResourceValues).GetRawText();
+        var removedItem = Assert.Single(
+            accountEvent.ResourceValues.Value.GetProperty("removedSecondFactors").EnumerateArray()
+        );
+        Assert.Equal("totp", removedItem.GetProperty("kind").GetString());
+        Assert.Equal("credential-1", removedItem.GetProperty("credentialId").GetString());
+        Assert.DoesNotContain(CredentialName, values, StringComparison.Ordinal);
+        Assert.DoesNotContain(CredentialName, result.ToString(), StringComparison.Ordinal);
     }
 
     [Fact]

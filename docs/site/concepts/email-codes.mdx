@@ -169,14 +169,15 @@ See [metrics](/reference/metrics/#ncodeidentitymailmessages) for the delivery co
 
 ## Audit
 
-Each flow is audited in the `authentication` category, with the account as the `local_account` resource and no password,
-code or address: `password.change` records an end user's change of their password, `password.reset_request` the request
-for a reset code, `password.reset` the reset itself, `email.verification` the verification of an address, and
-`subject.second_factor` the second factor at sign-in, whose `details.factor` is `email_code`. Each is a success or a
-failure with an `error.code`, and an unknown username's reset request is a failure with `details.attempted_username` and
-no subject. The code sends for a verification are not audited, and a refused second-factor send is, because it blocks a
-sign-in. Nothing is recorded while a flow's setting is off. See the [audit records](/reference/audit-records/) for the
-fields.
+Each flow is audited in the `authentication` category, with the account, when the record names one, as the
+`local_account` resource and no password or code: `password.change` records an end user's change of their password,
+`password.reset_request` the request for a reset code, `password.reset` the reset itself, `email.verification` the
+verification of an address, and `subject.second_factor` the second factor at sign-in, whose `details.factor` is
+`email_code`. Each is a success or a failure with an `error.code`. A refused reset request names no account and no
+subject, and writes the identifier the end user submitted, which can be an email address, as
+`details.attempted_username`; no other record of these flows writes an email address. The code sends for a verification
+are not audited, and a refused second-factor send is, because it blocks a sign-in. Nothing is recorded while a flow's
+setting is off. See the [audit records](/reference/audit-records/) for the fields.
 
 > [!TIP]
 > [ADR-1533](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1533-an-end-user-verifies-an-email-address-resets-a-password-and-signs-in-with-a-second-factor-through-one-time-email-codes.md),

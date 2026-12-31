@@ -80,8 +80,10 @@ off until the tenant or the end user's connection turns it on.**
    ([ADR-1402](1402-the-interactive-surface-renders-in-the-locale-the-request-prefers-among-the-registered-ui-locales.md)).
 8. **The flows are audited.** The change, the reset request, the reset, the verification and the second factor are
    audited as `password.change`, `password.reset_request`, `password.reset`, `email.verification` and
-   `subject.second_factor` in the `authentication` category, with the account as the resource and no code, password or
-   address
+   `subject.second_factor` in the `authentication` category, with the account, when the record names one, as the
+   resource and no code or password. A refused reset request names no account and writes the identifier the end user
+   submitted, which can be an email address, as `details.attempted_username`; no other record of these flows writes an
+   email address
    ([ADR-1047](1047-observation-is-a-fault-isolated-event-seam-that-audit-specializes-and-protocol-errors-reach-once.md),
    [ADR-1283](1283-audit-records-are-cloudtrail-shaped-json-with-an-indexable-envelope.md)).
 

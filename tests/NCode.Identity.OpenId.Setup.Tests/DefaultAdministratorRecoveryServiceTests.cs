@@ -353,6 +353,42 @@ public sealed class DefaultAdministratorRecoveryServiceTests : IDisposable
             .Returns(ValueTask.CompletedTask);
     }
 
+    private void SetupSessionsEnd(PersistedLocalAccount account)
+    {
+        MockLocalAccountValidator
+            .Setup(x =>
+                x.ValidatePasswordAsync(
+                    MockStoreManager.Object,
+                    It.IsAny<PersistedConnection>(),
+                    account,
+                    Password,
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .ReturnsAsync((ManagementError?)null);
+        var context = MockRepository.Create<OpenIdContext>();
+        context.Protected().Setup<ValueTask>("DisposeAsyncCore").Returns(ValueTask.CompletedTask);
+        MockOpenIdContextFactory
+            .Setup(x =>
+                x.CreateForTenantAsync(
+                    It.IsAny<HttpContext>(),
+                    TenantId,
+                    It.IsAny<IMediator>(),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .ReturnsAsync(context.Object);
+        MockPostCommitSecurityEffects
+            .Setup(x =>
+                x.TerminateSessionsAsync(
+                    context.Object,
+                    PrincipalId,
+                    SessionTerminationReasons.PasswordReset
+                )
+            )
+            .Returns(ValueTask.CompletedTask);
+    }
+
     #endregion
 
     [Fact]
@@ -394,6 +430,7 @@ public sealed class DefaultAdministratorRecoveryServiceTests : IDisposable
         SetupCredentialRemoval([]);
         SetupRoleStore([], added);
         SetupSaveAndReset();
+        SetupSessionsEnd(account);
         string? storedPassword = null;
         MockLocalAccountStore
             .Setup(x =>
@@ -449,13 +486,9 @@ public sealed class DefaultAdministratorRecoveryServiceTests : IDisposable
     public async Task RecoverAsync_ExistingAccountPasswordThePolicyRefuses_ReturnsTheRefusalAndStoresNothing()
     {
         var account = CreateAccount(isEnabled: false);
-        var added = new List<PersistedRoleAssignment>();
         SetupTenantAndStores();
         SetupAccount(account);
         SetupIdentity(PrincipalId);
-        SetupCredentialRemoval([]);
-        SetupRoleStore([], added);
-        SetupSaveAndReset();
         MockLocalAccountValidator
             .Setup(x =>
                 x.ValidatePasswordAsync(
@@ -575,6 +608,7 @@ public sealed class DefaultAdministratorRecoveryServiceTests : IDisposable
         SetupCredentialRemoval([]);
         SetupRoleStore([], added);
         SetupSaveAndReset();
+        SetupSessionsEnd(account);
         MockLocalAccountStore
             .Setup(x =>
                 x.SetPasswordAsync(
@@ -612,6 +646,7 @@ public sealed class DefaultAdministratorRecoveryServiceTests : IDisposable
         SetupCredentialRemoval([]);
         SetupRoleStore([CreateAssignment(PrincipalId, BuiltInRoles.GlobalAdmin)], added);
         SetupSaveAndReset();
+        SetupSessionsEnd(account);
         MockLocalAccountStore
             .Setup(x =>
                 x.SetPasswordAsync(
@@ -654,6 +689,7 @@ public sealed class DefaultAdministratorRecoveryServiceTests : IDisposable
         SetupCredentialRemoval([credential]);
         SetupRoleStore([CreateAssignment(PrincipalId, BuiltInRoles.GlobalAdmin)], added);
         SetupSaveAndReset();
+        SetupSessionsEnd(account);
         MockLocalAccountStore
             .Setup(x =>
                 x.SetPasswordAsync(

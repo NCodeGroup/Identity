@@ -15,6 +15,7 @@ using NCode.Identity.OpenId.Accounts.Management;
 using NCode.Identity.OpenId.Accounts.Management.Auditing;
 using NCode.Identity.OpenId.Accounts.Management.Contracts;
 using NCode.Identity.OpenId.Accounts.Stores;
+using NCode.Identity.OpenId.Authentication.Sessions;
 using NCode.Identity.OpenId.Authentication.Subject;
 using NCode.Identity.OpenId.Connections;
 using NCode.Identity.OpenId.Contexts;
@@ -38,9 +39,10 @@ namespace NCode.Identity.OpenId.Setup;
 /// <see cref="BuiltInRoles.GlobalAdmin"/> at the platform node; in a workload cell with a management tenant it holds
 /// <see cref="BuiltInRoles.CellAdmin"/> at the cell's node, and any other cell refuses recovery. An existing account is
 /// enabled and gets the new password, a missing one is created as setup creates the root administrator, and the role
-/// assignment is added when the principal lacks it. The changes are staged on one store manager and saved once, then
-/// the account's failed password attempts are cleared through <see cref="IPostCommitSecurityEffects"/> and each
-/// change is audited. An existing account also loses every second-factor credential it holds, so the restored
+/// assignment is added when the principal lacks it. The password of an existing account is judged against the
+/// connection's password policy before anything is staged. The changes are staged on one store manager and saved once,
+/// then the sessions of an existing account end and its failed password attempts are cleared through
+/// <see cref="IPostCommitSecurityEffects"/>, and each change is audited. An existing account also loses every second-factor credential it holds, so the restored
 /// administrator signs in with the new password alone, and the audit names the kind and identifier of each removed
 /// credential, never a name or a secret.
 /// </summary>
@@ -149,6 +151,8 @@ internal sealed class DefaultAdministratorRecoveryService(
 
         await using var storeManager = await StoreManagerFactory.CreateAsync(cancellationToken);
 
+        var mediator = scope.ServiceProvider.GetRequiredService<IMediator>();
+
         RecoveredAdministrator recovered;
         using (AmbientTenantAccessor.BeginScope(tenantId))
         {
@@ -184,7 +188,29 @@ internal sealed class DefaultAdministratorRecoveryService(
             );
             recovered = recovered with { AssignmentId = assignmentId };
 
+            // The tenant's context is created before the block is written: a tenant that is not served refuses here,
+            // before anything is committed or audited. A created account has no session to end.
+            await using var tenantContext = recovered.Created
+                ? null
+                : await OpenIdContextFactory.CreateForTenantAsync(
+                    httpContext,
+                    tenantId,
+                    mediator,
+                    cancellationToken
+                );
+
             await storeManager.SaveChangesAsync(cancellationToken);
+
+            // The change is committed, so the termination runs on its own bounded token and a failure is logged. See
+            // ADR-1351.
+            if (tenantContext is not null)
+            {
+                await PostCommitSecurityEffects.TerminateSessionsAsync(
+                    tenantContext,
+                    recovered.PrincipalId,
+                    SessionTerminationReasons.PasswordReset
+                );
+            }
 
             var attemptKey = LocalAccountAttemptKeys.ForAccount(recovered.LocalAccountId);
 
@@ -197,7 +223,6 @@ internal sealed class DefaultAdministratorRecoveryService(
             );
         }
 
-        var mediator = scope.ServiceProvider.GetRequiredService<IMediator>();
         var tenantCommand = new TenantChangedCommand(tenantId, SettingsChanged: false);
         await mediator.SendAsync(tenantCommand, cancellationToken);
 
@@ -275,6 +300,17 @@ internal sealed class DefaultAdministratorRecoveryService(
                 },
             };
         }
+
+        // The policy judges the password before the account is enabled or its password set. See ADR-1236.
+        var passwordError = await LocalAccountValidator.ValidatePasswordAsync(
+            storeManager,
+            connection,
+            account,
+            password,
+            cancellationToken
+        );
+        if (passwordError is not null)
+            return new RecoveredAdministrator { Error = passwordError };
 
         if (!account.IsEnabled)
         {

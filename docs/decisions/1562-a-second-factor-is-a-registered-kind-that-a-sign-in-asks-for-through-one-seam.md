@@ -68,8 +68,10 @@ authentication context, the audit trail and the end of sessions follow what the 
 
    Results are sealed classes and their error codes an open vocabulary, as those of
    [ADR-1230](1230-an-end-user-changes-their-password-through-an-optional-seam-and-keeps-only-the-current-session.md)
-   are. The surface owns what every kind shares: the pending sign-in cookie, antiforgery, the standing check, the limit
-   of item 9 and the session. A surface whose backend registers no kind asks for none.
+   are. The interactive sign-in surface
+   ([ADR-1062](1062-the-op-serves-an-opt-in-interactive-sign-in-and-consent-surface-with-a-pluggable-credential-verifier.md))
+   owns what every kind shares: the pending sign-in cookie, antiforgery, the standing check, the limit of item 9 and the
+   session. A surface whose backend registers no kind asks for none.
 3. **Enrollment is a second seam.** `IInteractiveSecondFactorEnroller` has one implementation per kind that an end user
    enrolls, with `Kind`, `RequiresScript`, `CanEnrollAsync`, `BeginAsync` and `ConfirmAsync`. A mailed code has none,
    because there is nothing to enroll. A pending enrollment is a coordination record in the tenant's keyspace
@@ -86,8 +88,10 @@ authentication context, the audit trail and the end of sessions follow what the 
    WebAuthn verification is a package pair of its own (ADR-1564).
 5. **A credential is stored with its account.** `ILocalAccountCredentialStore` adds, lists, updates and removes the
    `PersistedLocalAccountCredential`s of an account in the ambient tenant. It is a factory of the connection's
-   `LocalAccountStoreRegistration`, as the transfer store is, and a registration without one, such as the ASP.NET Core
-   Identity adapter's, supports no credential.
+   `LocalAccountStoreRegistration`
+   ([ADR-1051](1051-a-local-account-belongs-to-one-local-connection-behind-a-named-pluggable-store-seam.md)), as the
+   transfer store is, and a registration without one, such as the ASP.NET Core Identity adapter's, supports no
+   credential.
    - A credential has an opaque `CredentialId` that the server mints, its kind, a name of at most 64 characters that the
      end user chooses, the instants it was created and last used, a count of consecutive failures (ADR-1563), the kind's
      data as a payload of the one persisted-payload serializer

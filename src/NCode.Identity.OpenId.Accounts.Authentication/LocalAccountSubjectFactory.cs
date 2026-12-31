@@ -56,8 +56,8 @@ internal sealed class LocalAccountSubjectFactory(
         var authTimeValue = authTime.ToString(CultureInfo.InvariantCulture);
         var claims = new List<Claim>(account.Claims.Count + 8)
         {
-            // The subject is stamped under the tenant's primary subject claim type so principal resolution reads it
-            // back through the same tenant-aware GetSubjectId seam (ADR-1053).
+            // The subject is stamped under the tenant's primary subject claim type, so the interactive sign-in reads it
+            // through the tenant-aware GetSubjectId seam and the ticket replaces it with the principal's (ADR-1053).
             new(subjectClaimType, account.LocalAccountId),
             new(ConnectionClaimTypes.Connection, connection.ConnectionId),
             new(JoseClaimNames.Payload.Idp, connection.Name),

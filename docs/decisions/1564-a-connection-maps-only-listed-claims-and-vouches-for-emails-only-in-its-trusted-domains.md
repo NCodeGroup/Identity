@@ -124,8 +124,9 @@ The identity's subject is the provider's subject, unchanged: the `sub` of an Ope
 claim, because every other claim can be reassigned to another person.
 
 An upstream subject means something only inside its connection. A path that has authenticated an `UpstreamIdentity`
-resolves it by `(ConnectionId, Subject)` and by nothing else: it is never read as a `PrincipalId` or as the principal of
-a client, the two readings that
+hands `IPrincipalResolver.ResolvePrincipalIdAsync` a `ConnectionIdentity`: the connection, the provider's subject and
+issuer, and the `ClaimsPrincipal` the factory built. It resolves by `(ConnectionId, Subject)`, compared verbatim, and by
+nothing else: it is never read as a `PrincipalId` or as the principal of a client, the two readings that
 [ADR-1035](1035-an-end-user-is-one-tenant-scoped-principal-that-every-authentication-entry-point-resolves-to.md) gives
 the subject of a principal the server issued. Without that rule, a provider that chose another user's `PrincipalId` as a
 subject would sign in as that user.

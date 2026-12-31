@@ -28,7 +28,7 @@ public interface IInteractiveCredentialVerifier
     /// the subject as the identifier of a principal.
     /// </summary>
     /// <param name="openIdContext">The resolved <see cref="OpenIdContext"/> whose tenant scopes the credential lookup
-    /// and supplies the subject/issuer claim configuration.</param>
+    /// and supplies the claim types that carry the subject.</param>
     /// <param name="connection">The <see cref="ResolvedConnection"/> the end user signs in through.</param>
     /// <param name="username">The submitted username.</param>
     /// <param name="password">The submitted password, which the caller owns and disposes.</param>

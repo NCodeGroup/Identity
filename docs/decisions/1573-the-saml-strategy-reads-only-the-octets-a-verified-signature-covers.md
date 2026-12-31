@@ -57,7 +57,8 @@ metadata, is parsed by one reader:
 - The bytes become text through the strict UTF-8 of
   [ADR-1266](1266-binary-data-uses-bufferfactory-rentals-with-explicit-sensitivity-and-text-only-strict-encodings.md),
   and the reader is given that text, so an XML declaration chooses no encoding. A declaration that names another
-  encoding is refused.
+  encoding is refused. A leading byte order mark is skipped, because published metadata, such as Entra ID's, starts with
+  one.
 - A document type declaration is refused, so no entity but XML's five and character references exists, and nothing is
   resolved. A processing instruction is refused.
 - The document is bounded before it is parsed and while it is: 256 KiB of octets, 32 levels of nesting, 4,096 elements,
@@ -110,13 +111,17 @@ is what the provider signed, whatever else the browser sent.
 
 ### 4. From a response to an assertion
 
-The steps run in order, and each works on what the step before it returned:
+The steps run in order, and every value is read from octets that a step verified:
 
 1. When the `Response` has a signature, it is verified, and the document of its octets replaces the response.
 2. The response holds exactly one `Assertion` or `EncryptedAssertion` as a direct child. None, or more than one, is
    refused.
 3. An `EncryptedAssertion` is decrypted, as section 5 says, and its plaintext parsed by the reader.
-4. When the `Assertion` has a signature, it is verified, and the document of its octets replaces the assertion.
+4. When the `Assertion` has a signature, it is verified where the provider signed it, on the assertion element of the
+   received response or of the decrypted plaintext, and the document of its octets replaces the assertion. The copy in
+   the response's canonical octets is not verified: exclusive canonicalization drops a namespace declaration that no
+   name uses, such as one for `xs` that only an `xsi:type` value needs and a `PrefixList` names, so the digest would not
+   match. The response's signature covers that same element, its only assertion.
 5. The assertion is accepted only when step 1 or step 4 verified a signature. A signature that is present and does not
    verify refuses the whole, also when the other one verified.
 
@@ -146,8 +151,9 @@ is what makes them true.
 ### 6. The seams
 
 - `ISamlAssertionReader`, registered with `TryAddSingleton`, is sections 1 to 5: it takes the octets, the trusted keys
-  and the decryption keys, and returns a `SamlAssertion`, a plain record with no XML type in it, or a refusal. A
-  deployment that must run a certified library replaces this one service.
+  and the decryption keys, and returns a `SamlAssertion`, a plain record with no XML type in it, or a refusal. For a
+  response, the record also carries the response's status, issuer, destination and `InResponseTo`, and which of the two
+  was signed. A deployment that must run a certified library replaces this one service.
 - The checks of the profile
   ([ADR-1574](1574-a-saml-sign-in-takes-one-solicited-signed-assertion-and-one-name-identifier-format.md)) are pure
   functions over `SamlAssertion`, tested without XML and without a server.
@@ -192,9 +198,10 @@ cannot shape, on the path that decides who a user is.
 ## Consequences
 
 - The family owns a security-critical parser. It owes it the attacks that broke others, as tests: the eight wrapping
-  forms of the 2012 paper on the response and on the assertion, a duplicated `ID`, a comment inside each value, an
-  `Object`, a foreign transform, a canonicalization that yields nothing, a document type declaration, each bound of the
-  reader, SHA-1, and a CBC ciphertext outside a signed response.
+  forms of the 2012 paper on the response and on the assertion, both signed with a `PrefixList` that names a prefix the
+  response declares, a duplicated `ID`, a comment inside each value, an `Object`, a foreign transform, a
+  canonicalization that yields nothing, a document type declaration, each bound of the reader, SHA-1, and a CBC
+  ciphertext outside a signed response.
 - Fixtures signed by the family's own code prove little, so the fixtures come from other implementations: recorded
   responses of each provider the documentation names, and an end-to-end suite that signs in through a provider in a
   container.

@@ -5,6 +5,7 @@
         <Nullable>enable</Nullable>
         <ImplicitUsings>enable</ImplicitUsings>
         <RootNamespace>NCode.Identity.OpenId.Host.Database.EndToEnd.Tests</RootNamespace>
+        <EndToEndContainers>true</EndToEndContainers>
     </PropertyGroup>
 
     <ItemGroup>
@@ -20,7 +21,9 @@
     </ItemGroup>
 
     <ItemGroup>
+        <ProjectReference Include="..\..\src\NCode.Identity.Cryptography\NCode.Identity.Cryptography.csproj" />
         <ProjectReference Include="..\..\src\NCode.Identity.Dispatch\NCode.Identity.Dispatch.csproj" />
+        <ProjectReference Include="..\..\src\NCode.Identity.OpenId.Authentication\NCode.Identity.OpenId.Authentication.csproj" />
         <ProjectReference Include="..\..\hosts\NCode.Identity.OpenId.Host.Database\NCode.Identity.OpenId.Host.Database.csproj" />
     </ItemGroup>
 </Project>

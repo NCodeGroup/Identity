@@ -10,9 +10,9 @@ using NCode.Identity.Persistence;
 namespace NCode.Identity.OpenId.Accounts.Stores;
 
 /// <summary>
-/// Contains one local-account credential as an <see cref="ILocalAccountTransferStore"/> reads and writes it as a
-/// whole: the credential and its secret exactly as the store holds it. It carries the protected secret, so it is
-/// sensitive and is handled only inside an encrypted transfer.
+/// Contains one local-account credential as an <see cref="ILocalAccountTransferStore"/> reads and writes it as a whole:
+/// the credential and its secret exactly as the store holds it. It carries the protected secret, so it is sensitive and
+/// is handled only inside an encrypted transfer.
 /// </summary>
 [PublicAPI]
 [ExcludeFromCodeCoverage]

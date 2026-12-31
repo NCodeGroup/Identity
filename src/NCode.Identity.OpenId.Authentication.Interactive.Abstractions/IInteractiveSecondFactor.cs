@@ -48,7 +48,8 @@ public interface IInteractiveSecondFactor
     /// <param name="openIdContext">The resolved <see cref="OpenIdContext"/> whose tenant scopes the account
     /// lookup.</param>
     /// <param name="connection">The <see cref="ResolvedConnection"/> that signs the end user in.</param>
-    /// <param name="principal">The <see cref="ClaimsPrincipal"/> of the end user whose first factor is verified.</param>
+    /// <param name="principal">The <see cref="ClaimsPrincipal"/> of the end user whose first factor is
+    /// verified.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous
     /// operation.</param>
     /// <returns>The <see cref="InteractiveSecondFactorState"/> of the kind for the account.</returns>
@@ -65,7 +66,8 @@ public interface IInteractiveSecondFactor
     /// <param name="openIdContext">The resolved <see cref="OpenIdContext"/> whose tenant scopes the account
     /// lookup.</param>
     /// <param name="connection">The <see cref="ResolvedConnection"/> that signs the end user in.</param>
-    /// <param name="principal">The <see cref="ClaimsPrincipal"/> of the end user whose first factor is verified.</param>
+    /// <param name="principal">The <see cref="ClaimsPrincipal"/> of the end user whose first factor is
+    /// verified.</param>
     /// <param name="locale">The <see cref="InteractiveLocale"/> whose messages word anything the kind sends.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous
     /// operation.</param>
@@ -87,7 +89,8 @@ public interface IInteractiveSecondFactor
     /// <param name="openIdContext">The resolved <see cref="OpenIdContext"/> whose tenant scopes the account
     /// lookup.</param>
     /// <param name="connection">The <see cref="ResolvedConnection"/> that signs the end user in.</param>
-    /// <param name="principal">The <see cref="ClaimsPrincipal"/> of the end user whose first factor is verified.</param>
+    /// <param name="principal">The <see cref="ClaimsPrincipal"/> of the end user whose first factor is
+    /// verified.</param>
     /// <param name="flowId">The handle that <see cref="BeginAsync"/> reported.</param>
     /// <param name="response">The response of the end user, such as the code. The caller owns and disposes it.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous

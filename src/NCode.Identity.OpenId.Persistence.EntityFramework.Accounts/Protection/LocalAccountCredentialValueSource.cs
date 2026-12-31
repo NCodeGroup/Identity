@@ -129,7 +129,9 @@ internal sealed class LocalAccountCredentialValueSource(
     {
         var query = dbContext
             .Set<LocalAccountCredentialEntity>()
-            .Where(entity => entity.ProtectedSecret != null && entity.ProtectedSecret.StartsWith(prefix));
+            .Where(entity =>
+                entity.ProtectedSecret != null && entity.ProtectedSecret.StartsWith(prefix)
+            );
 
         if (cursor is { } after)
             query = query.Where(entity => entity.Id.CompareTo(after) > 0);
@@ -171,7 +173,9 @@ internal sealed class LocalAccountCredentialValueSource(
             try
             {
                 // One protector per page, which loads the retired key that the secrets name.
-                var envelopes = matching.Select(row => row.ProtectedSecret ?? string.Empty).ToList();
+                var envelopes = matching
+                    .Select(row => row.ProtectedSecret ?? string.Empty)
+                    .ToList();
                 var protector = await ProtectorProvider.GetProtectorAsync(
                     owner,
                     envelopes,
@@ -183,7 +187,9 @@ internal sealed class LocalAccountCredentialValueSource(
                     try
                     {
                         var envelope = row.ProtectedSecret ?? string.Empty;
-                        var context = SecretProtectionContext.ForAccountCredential(row.CredentialId);
+                        var context = SecretProtectionContext.ForAccountCredential(
+                            row.CredentialId
+                        );
                         row.ProtectedSecret = protector.RewrapToString(envelope, context);
                         rewrapped++;
                     }

@@ -132,7 +132,8 @@ internal class LocalAccountTenantTransferContributor(
             // See ADR-1566.
             if (
                 records.Any(record => record.Credentials.Count > 0)
-                && LocalAccountStoreCatalog.GetCredentialStoreOrDefault(storeManager, connection) is null
+                && LocalAccountStoreCatalog.GetCredentialStoreOrDefault(storeManager, connection)
+                    is null
             )
             {
                 throw new InvalidOperationException(

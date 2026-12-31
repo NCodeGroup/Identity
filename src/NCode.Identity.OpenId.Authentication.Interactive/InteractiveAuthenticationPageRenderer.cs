@@ -282,10 +282,10 @@ internal static class InteractiveAuthenticationPageRenderer
     /// <param name="writer">The buffer the page is written to.</param>
     /// <param name="frame">The document the page is written into.</param>
     /// <param name="form">The form the page posts.</param>
-    /// <param name="isDelivered">Whether the second factor delivered the code, which the page words as a mailed code and
-    /// lets the end user resend; otherwise the page asks for the code the end user holds.</param>
-    /// <param name="hasOtherKinds">Whether the end user can complete the sign-in with another kind, which the page links
-    /// the chooser for.</param>
+    /// <param name="isDelivered">Whether the second factor delivered the code, which the page words as a mailed code
+    /// and lets the end user resend; otherwise the page asks for the code the end user holds.</param>
+    /// <param name="hasOtherKinds">Whether the end user can complete the sign-in with another kind, which the page
+    /// links the chooser for.</param>
     public static void RenderSignInCodePage(
         IBufferWriter<char> writer,
         InteractivePageFrame frame,
@@ -390,10 +390,7 @@ internal static class InteractiveAuthenticationPageRenderer
         Write(writer, "</p>");
         foreach (var kind in kinds)
         {
-            Write(
-                writer,
-                "<p><button name=\"" + KindFieldName + "\" type=\"submit\" value=\""
-            );
+            Write(writer, "<p><button name=\"" + KindFieldName + "\" type=\"submit\" value=\"");
             WriteEncoded(writer, kind);
             Write(writer, "\">");
             var label = DescribeKind(kind, messages);

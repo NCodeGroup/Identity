@@ -93,7 +93,9 @@ public class LocalAccountSecondFactorTests
         await storeManager.SaveChangesAsync(cancellationToken);
     }
 
-    private static async ValueTask<IReadOnlyList<PersistedLocalAccountCredential>> GetCredentialsAsync(
+    private static async ValueTask<
+        IReadOnlyList<PersistedLocalAccountCredential>
+    > GetCredentialsAsync(
         HostApplicationFactory factory,
         string localAccountId,
         CancellationToken cancellationToken

@@ -2546,7 +2546,8 @@ internal sealed class InteractiveAuthenticationEndpointHandler(
         CancellationToken cancellationToken
     )
     {
-        var states = new List<(IInteractiveSecondFactor Factor, InteractiveSecondFactorState State)>();
+        var states =
+            new List<(IInteractiveSecondFactor Factor, InteractiveSecondFactorState State)>();
         foreach (var factor in SecondFactorCatalog.Factors)
         {
             var state = await factor.GetStateAsync(

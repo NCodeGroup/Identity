@@ -78,10 +78,15 @@ public class ClaimShapingApiTests
 
     public static TheoryData<bool> WithSubjectClaims => new() { true, false };
 
-    private static (ClaimShapingApi Api, Dictionary<string, object> Payload) CreateApi(bool withSubjectClaims)
+    private static (ClaimShapingApi Api, Dictionary<string, object> Payload) CreateApi(
+        bool withSubjectClaims
+    )
     {
         var payload = new Dictionary<string, object>();
-        return (new ClaimShapingApi(payload, withSubjectClaims ? new List<Claim>() : null), payload);
+        return (
+            new ClaimShapingApi(payload, withSubjectClaims ? new List<Claim>() : null),
+            payload
+        );
     }
 
     private static JsonElement Parse(string json) => JsonElement.Parse(json);
@@ -91,7 +96,9 @@ public class ClaimShapingApiTests
     public void FlattenNamespaced_EachJsonKind_WritesTypedClaims(bool withSubjectClaims)
     {
         var (api, payload) = CreateApi(withSubjectClaims);
-        var bag = Parse("""{"s":"text","i":42,"d":1.5,"t":true,"f":false,"n":null,"a":[1,2],"o":{"x":1}}""");
+        var bag = Parse(
+            """{"s":"text","i":42,"d":1.5,"t":true,"f":false,"n":null,"a":[1,2],"o":{"x":1}}"""
+        );
 
         var result = api.FlattenNamespaced(Namespace, bag);
 
@@ -102,8 +109,14 @@ public class ClaimShapingApiTests
         Assert.Equal(true, payload[Namespace + "t"]);
         Assert.Equal(false, payload[Namespace + "f"]);
         Assert.False(payload.ContainsKey(Namespace + "n"));
-        Assert.Equal(JsonValueKind.Array, Assert.IsType<JsonElement>(payload[Namespace + "a"]).ValueKind);
-        Assert.Equal(JsonValueKind.Object, Assert.IsType<JsonElement>(payload[Namespace + "o"]).ValueKind);
+        Assert.Equal(
+            JsonValueKind.Array,
+            Assert.IsType<JsonElement>(payload[Namespace + "a"]).ValueKind
+        );
+        Assert.Equal(
+            JsonValueKind.Object,
+            Assert.IsType<JsonElement>(payload[Namespace + "o"]).ValueKind
+        );
     }
 
     [Theory]
@@ -112,7 +125,9 @@ public class ClaimShapingApiTests
     {
         var (api, _) = CreateApi(withSubjectClaims);
 
-        Assert.Throws<ArgumentException>(() => api.FlattenNamespaced("http://claims.example.com/", Parse("{}")));
+        Assert.Throws<ArgumentException>(() =>
+            api.FlattenNamespaced("http://claims.example.com/", Parse("{}"))
+        );
     }
 
     [Theory]
@@ -121,7 +136,9 @@ public class ClaimShapingApiTests
     {
         var (api, _) = CreateApi(withSubjectClaims);
 
-        Assert.Throws<ArgumentException>(() => api.FlattenNamespaced("https://claims.example.com", Parse("{}")));
+        Assert.Throws<ArgumentException>(() =>
+            api.FlattenNamespaced("https://claims.example.com", Parse("{}"))
+        );
     }
 
     [Theory]
@@ -129,7 +146,9 @@ public class ClaimShapingApiTests
     public void FlattenNamespaced_BagOverTheBound_AddsNothing(bool withSubjectClaims)
     {
         var (api, payload) = CreateApi(withSubjectClaims);
-        var tooManyKeys = Parse("{" + string.Join(",", Enumerable.Range(0, 33).Select(i => $"\"k{i}\":1")) + "}");
+        var tooManyKeys = Parse(
+            "{" + string.Join(",", Enumerable.Range(0, 33).Select(i => $"\"k{i}\":1")) + "}"
+        );
         var tooLong = Parse("{\"k\":\"" + new string('x', 4100) + "\"}");
         var notAnObject = Parse("[1]");
 
@@ -154,11 +173,16 @@ public class ClaimShapingApiTests
 
     [Theory]
     [MemberData(nameof(WithSubjectClaims))]
-    public void FlattenNamespaced_ProfileBagWithRoleAndEmailVerified_AddsNoTopLevelClaim(bool withSubjectClaims)
+    public void FlattenNamespaced_ProfileBagWithRoleAndEmailVerified_AddsNoTopLevelClaim(
+        bool withSubjectClaims
+    )
     {
         var (api, payload) = CreateApi(withSubjectClaims);
 
-        var result = api.FlattenNamespaced(Namespace, Parse("""{"role":"admin","email_verified":true}"""));
+        var result = api.FlattenNamespaced(
+            Namespace,
+            Parse("""{"role":"admin","email_verified":true}""")
+        );
 
         Assert.True(result);
         Assert.False(payload.ContainsKey("role"));

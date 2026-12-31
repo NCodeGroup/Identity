@@ -380,7 +380,10 @@ public sealed class LocalAccountTenantTransferContributorTests : IDisposable
         {
             Name = "local-accounts",
             Json = JsonSerializer.SerializeToElement(
-                new Dictionary<string, LocalAccountTransferRecord[]> { [FirstConnectionId] = [record] },
+                new Dictionary<string, LocalAccountTransferRecord[]>
+                {
+                    [FirstConnectionId] = [record],
+                },
                 new JsonSerializerOptions(JsonSerializerDefaults.Web)
             ),
         };

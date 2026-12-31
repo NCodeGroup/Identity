@@ -42,8 +42,8 @@ type and no subject. `GetMetadataAsync` reads the principal's metadata only when
 audiences. It refuses to set, add or remove a claim type that binds a token to its issuer, subject, client, lifetime,
 confirmation or session, such as `iss`, `sub`, `aud`, `exp`, `scope`, `acr` and `cnf`: the call throws
 `ArgumentException`. The set is `ClaimShapingReservedClaimTypes.All`. Any other name may be set, so a shaper can write a
-standard claim such as `email`. A claim that a shaper sets lands in the payload, which `claims_supported` doesn't
-filter ([ADR-1570](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1570-claim-shapers-shape-a-stages-claims-through-a-guarded-context.md)).
+standard claim such as `email`. A claim that a shaper sets lands in the payload, which `claims_supported` doesn't filter
+([ADR-1570](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1570-claim-shapers-shape-a-stages-claims-through-a-guarded-context.md)).
 
 ## Flatten a bag
 
@@ -58,9 +58,9 @@ ends in `/`. A bag that isn't an object, holds more than 32 keys, holds a key ou
 
 ## Order shapers
 
-A registration names the shapers it runs `Before` and `After`. The `configure` overload states them. The host refuses
-to start for a duplicate name, a relation to a shaper that isn't registered, or a cycle. Ties break by registration
-order, and a tenant never changes the order
+A registration names the shapers it runs `Before` and `After`. The `configure` overload states them. The host refuses to
+start for a duplicate name, a relation to a shaper that isn't registered, or a cycle. Ties break by registration order,
+and a tenant never changes the order
 ([ADR-1570](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1570-claim-shapers-shape-a-stages-claims-through-a-guarded-context.md)).
 
 ```cs snippet=ShapeClaimsOrder

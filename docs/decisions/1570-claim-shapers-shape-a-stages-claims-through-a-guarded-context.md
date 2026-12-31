@@ -34,9 +34,9 @@ host that wants a claim of its own registers a handler on them, as Auth0 custome
 
 ## Decision
 
-**A claim shaper is code a host registers by name for the stages it serves. After every default handler, the server
-runs the shapers that apply to the client, in the order their relations declare, each through a context whose `Event`
-is read-only and whose `Api` sets, adds and removes only the claims that bind no token. A shaper that fails refuses the
+**A claim shaper is code a host registers by name for the stages it serves. After every default handler, the server runs
+the shapers that apply to the client, in the order their relations declare, each through a context whose `Event` is
+read-only and whose `Api` sets, adds and removes only the claims that bind no token. A shaper that fails refuses the
 request.**
 
 1. **The seam.** `IClaimShaper.ShapeAsync(ClaimShapingContext context, CancellationToken cancellationToken)` is a
@@ -67,10 +67,10 @@ request.**
    `client_id`, `cnf`, `sid`, `scope`, `tid`, `auth_time`, `acr`, `amr`, `nonce`, `azp`, `at_hash`, `c_hash` and
    `s_hash`, the claims that bind a token to its issuer, subject, client, lifetime, confirmation and session. The api
    refuses to set, add or remove one with `ArgumentException`. The set is closed: the server writes each of them itself.
-7. **Where a shaped claim lands.** Any other name may be set, so a shaper can write a standard claim such as `email`.
-   A claim the api sets or adds lands in the payload dictionary, which the api hides, so `claims_supported` doesn't
-   filter it: it describes what a client may request, and a host's own code is deliberate. A removal removes the type
-   from both collections.
+7. **Where a shaped claim lands.** Any other name may be set, so a shaper can write a standard claim such as `email`. A
+   claim the api sets or adds lands in the payload dictionary, which the api hides, so `claims_supported` doesn't filter
+   it: it describes what a client may request, and a host's own code is deliberate. A removal removes the type from both
+   collections.
 8. **Namespaced flattening.** `FlattenNamespaced(string @namespace, JsonElement bag)` writes each key of an object as
    the claim `namespace + key`.
    - The namespace is an absolute `https` URI without a query or fragment, ending in `/`, of at most 128 characters, so
@@ -85,14 +85,14 @@ request.**
 9. **Ordering.** A registration names the shapers it runs `Before` and `After`. `ClaimShaperCatalog` validates the set
    when the host starts: a duplicate name, a relation to a shaper that isn't registered, and a cycle each fail with
    `InvalidOperationException` naming the shapers. It derives one order per stage from the relations, breaking ties by
-   registration order, so the same registrations give the same order on every run. A tenant chooses which shapers
-   apply, never their order.
+   registration order, so the same registrations give the same order on every run. A tenant chooses which shapers apply,
+   never their order.
 10. **Failure and cost.** A shaper that throws, or that hasn't finished within 5 seconds, fails the request closed:
     `ClaimShaperFailed` is logged with the shaper, the stage and the client, never a claim value, and the request is
     answered `server_error` with `500`, so no token is issued and no UserInfo claim is disclosed or audited. The bound
     is fixed, not a setting. Each run is measured by the histogram `ncode.identity.claim_shaping.duration`, in seconds,
-    tagged with the shaper's name, the stage and the outcome `applied` or `failed`; the names are bounded because a
-    host registers its shapers
+    tagged with the shaper's name, the stage and the outcome `applied` or `failed`; the names are bounded because a host
+    registers its shapers
     ([ADR-1197](1197-telemetry-has-one-owner-per-signal-bounded-attributes-and-spans-that-mirror-their-histograms.md)).
 11. **Who controls a shaper.** A host registers code; the setting `claim_shapers`, a list of names that applies to
     tenants and clients and merges by `Intersect`, chooses which registered shapers apply. An unset selection applies
@@ -120,8 +120,8 @@ request.**
 - **Shaped claims subject to `claims_supported`.** Rejected: a host's registered code would be silently filtered.
 - **The mediator's integer priority, registration order alone, or a per-tenant order.** Rejected: priorities collide
   across packages, registration order hides dependencies, and an order as tenant data can break a host's own invariant.
-- **Skipping a shaper that fails.** Rejected: a claim a resource server relies on to refuse access would be missing
-  from a valid token.
+- **Skipping a shaper that fails.** Rejected: a claim a resource server relies on to refuse access would be missing from
+  a valid token.
 - **Declarative rules a tenant stores, or code a tenant uploads.** Rejected: running a tenant's code in a cell shared
   with other tenants is a security boundary no story here takes on.
 - **A strategy collection driven after the defaults, with relations, a selection setting and a guarded context.**

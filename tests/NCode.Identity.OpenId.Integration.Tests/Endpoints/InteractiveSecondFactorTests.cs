@@ -281,8 +281,7 @@ public class InteractiveSecondFactorTests
         using var scope = factory.CreateTenantScope();
         var resolver =
             scope.ServiceProvider.GetRequiredService<IAuthenticationContextReferenceResolver>();
-        var settingsFactory =
-            scope.ServiceProvider.GetRequiredService<ISettingCollectionFactory>();
+        var settingsFactory = scope.ServiceProvider.GetRequiredService<ISettingCollectionFactory>();
         var request = new AuthenticationContextReferenceRequest
         {
             AuthenticationMethods = ["pwd", "otp", "mfa"],

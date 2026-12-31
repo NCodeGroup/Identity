@@ -30,8 +30,8 @@ public sealed record PasswordResetRequestAuditEvent : AuditEvent, ISupportAuditD
 
     /// <summary>
     /// Gets the unverified identifier a refused request presented, a user name or an email address, or
-    /// <see langword="null"/> when the request names an account. It is kept out of
-    /// <see cref="IAuditEvent.SubjectId"/>, which holds only verified subject identifiers.
+    /// <see langword="null"/> when the request names an account. It is kept out of <see cref="IAuditEvent.SubjectId"/>,
+    /// which holds only verified subject identifiers.
     /// </summary>
     public string? AttemptedUsername { get; init; }
 

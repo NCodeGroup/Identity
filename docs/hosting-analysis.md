@@ -1263,10 +1263,9 @@ Docker on a GitHub-hosted runner.
 decides: a `workflow_dispatch` or scheduled GitHub Actions job authenticates with **GitHub OIDC federation** (no stored
 secret), applies the run's OpenTofu root (azurerm) with its state under a key of its own in the S3 backend, into one
 resource group named for the run, installs the published chart through an API that admits only the runner's address,
-runs the suite or load test, uploads the results and destroys the group in an `if: always()` step. A subscription
-budget alerts at 50% and 80% of actual and 100% of forecast spend, and an hourly janitor deletes any run's resource
-group older than six hours, judged by its creation time rather than a tag, which also keeps every VM far under the
-120-hour limit.
+runs the suite or load test, uploads the results and destroys the group in an `if: always()` step. A subscription budget
+alerts at 50% and 80% of actual and 100% of forecast spend, and an hourly janitor deletes any run's resource group older
+than six hours, judged by its creation time rather than a tag, which also keeps every VM far under the 120-hour limit.
 
 ## 9. IaC and delivery
 

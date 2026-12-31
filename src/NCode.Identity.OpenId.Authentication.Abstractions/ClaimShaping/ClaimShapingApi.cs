@@ -32,7 +32,10 @@ public sealed partial class ClaimShapingApi
     /// </summary>
     /// <param name="payloadClaims">The claims of the token payload or response.</param>
     /// <param name="subjectClaims">The claims of the subject, when there are any.</param>
-    public ClaimShapingApi(IDictionary<string, object> payloadClaims, ICollection<Claim>? subjectClaims = null)
+    public ClaimShapingApi(
+        IDictionary<string, object> payloadClaims,
+        ICollection<Claim>? subjectClaims = null
+    )
     {
         ArgumentNullException.ThrowIfNull(payloadClaims);
 
@@ -96,7 +99,8 @@ public sealed partial class ClaimShapingApi
     /// </summary>
     /// <param name="claimType">The claim type.</param>
     /// <param name="value">The value.</param>
-    /// <exception cref="ArgumentException">The type is one of the <see cref="ClaimShapingReservedClaimTypes.All"/>.</exception>
+    /// <exception cref="ArgumentException">The type is one of the
+    /// <see cref="ClaimShapingReservedClaimTypes.All"/>.</exception>
     public void Set(string claimType, object value)
     {
         ArgumentNullException.ThrowIfNull(claimType);
@@ -112,7 +116,8 @@ public sealed partial class ClaimShapingApi
     /// </summary>
     /// <param name="claimType">The claim type.</param>
     /// <param name="value">The value.</param>
-    /// <exception cref="ArgumentException">The type is one of the <see cref="ClaimShapingReservedClaimTypes.All"/>.</exception>
+    /// <exception cref="ArgumentException">The type is one of the
+    /// <see cref="ClaimShapingReservedClaimTypes.All"/>.</exception>
     public void Add(string claimType, object value)
     {
         ArgumentNullException.ThrowIfNull(claimType);
@@ -139,7 +144,8 @@ public sealed partial class ClaimShapingApi
     /// </summary>
     /// <param name="claimType">The claim type.</param>
     /// <returns><see langword="true"/> when either held the type; otherwise, <see langword="false"/>.</returns>
-    /// <exception cref="ArgumentException">The type is one of the <see cref="ClaimShapingReservedClaimTypes.All"/>.</exception>
+    /// <exception cref="ArgumentException">The type is one of the
+    /// <see cref="ClaimShapingReservedClaimTypes.All"/>.</exception>
     public bool Remove(string claimType)
     {
         ArgumentNullException.ThrowIfNull(claimType);
@@ -149,16 +155,16 @@ public sealed partial class ClaimShapingApi
     }
 
     /// <summary>
-    /// Writes each key of a JSON object as the claim <paramref name="namespace"/> followed by the key. A string becomes a
-    /// string, an integral number a <see cref="long"/>, another number a <see cref="double"/>, a boolean a
+    /// Writes each key of a JSON object as the claim <paramref name="namespace"/> followed by the key. A string becomes
+    /// a string, an integral number a <see cref="long"/>, another number a <see cref="double"/>, a boolean a
     /// <see cref="bool"/>, and an array or an object the <see cref="JsonElement"/> itself; <c>null</c> writes nothing.
     /// </summary>
     /// <param name="namespace">An absolute <c>https</c> URI without a query or fragment that ends in <c>/</c>.</param>
     /// <param name="bag">The JSON object to flatten.</param>
     /// <returns>
-    /// <see langword="true"/> when the bag was written; <see langword="false"/> when it isn't an object, holds more than
-    /// 32 keys, holds a key outside the allowed characters, or is longer than 4,096 UTF-8 bytes, in which case nothing
-    /// is added.
+    /// <see langword="true"/> when the bag was written; <see langword="false"/> when it isn't an object, holds more
+    /// than 32 keys, holds a key outside the allowed characters, or is longer than 4,096 UTF-8 bytes, in which case
+    /// nothing is added.
     /// </returns>
     /// <exception cref="ArgumentException">The namespace is not valid.</exception>
     public bool FlattenNamespaced(string @namespace, JsonElement bag)
@@ -199,7 +205,9 @@ public sealed partial class ClaimShapingApi
             object? claimValue = value.ValueKind switch
             {
                 JsonValueKind.String => value.GetString(),
-                JsonValueKind.Number => value.TryGetInt64(out var integer) ? (object)integer : value.GetDouble(),
+                JsonValueKind.Number => value.TryGetInt64(out var integer)
+                    ? (object)integer
+                    : value.GetDouble(),
                 JsonValueKind.True => true,
                 JsonValueKind.False => false,
                 JsonValueKind.Array or JsonValueKind.Object => value,

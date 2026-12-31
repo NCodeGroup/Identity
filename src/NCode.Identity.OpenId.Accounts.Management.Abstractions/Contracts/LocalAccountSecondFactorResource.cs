@@ -7,8 +7,8 @@ using JetBrains.Annotations;
 namespace NCode.Identity.OpenId.Accounts.Management.Contracts;
 
 /// <summary>
-/// Represents the REST resource for one second factor of a local account. It carries metadata only, never a secret or
-/// a credential's data.
+/// Represents the REST resource for one second factor of a local account. It carries metadata only, never a secret or a
+/// credential's data.
 /// </summary>
 [PublicAPI]
 [ExcludeFromCodeCoverage]

@@ -8,8 +8,8 @@ using NCode.Mediator;
 namespace NCode.Identity.OpenId.Management.Endpoints.Capabilities;
 
 /// <summary>
-/// Contributes the <c>claimShapers</c> section to the management capabilities document, projecting each registration
-/// of the <see cref="IClaimShaperCatalog"/> so clients can discover which claim shapers a client may select.
+/// Contributes the <c>claimShapers</c> section to the management capabilities document, projecting each registration of
+/// the <see cref="IClaimShaperCatalog"/> so clients can discover which claim shapers a client may select.
 /// </summary>
 internal sealed class ClaimShaperCapabilitiesProvider(IClaimShaperCatalog claimShaperCatalog)
     : ICommandHandler<DiscoverManagementCapabilitiesCommand>

@@ -37,7 +37,10 @@ internal sealed class ClaimShapingUserInfoHandler(
         var principal = subjectAuthentication.Subject;
         var subjectId = subjectAuthentication.PrincipalId;
         var acr = principal.FindFirst(JoseClaimNames.Payload.Acr)?.Value;
-        var amr = principal.FindAll(JoseClaimNames.Payload.Amr).Select(claim => claim.Value).ToList();
+        var amr = principal
+            .FindAll(JoseClaimNames.Payload.Amr)
+            .Select(claim => claim.Value)
+            .ToList();
         var idp = principal.FindFirst(JoseClaimNames.Payload.Idp)?.Value;
 
         DateTimeOffset? authTime = null;
@@ -48,7 +51,9 @@ internal sealed class ClaimShapingUserInfoHandler(
         }
 
         // RFC 9068 §2.2.3 carries the granted scopes on the access token as one space-delimited 'scope' claim.
-        var scopes = (principal.FindFirst(JoseClaimNames.Payload.Scope)?.Value ?? string.Empty).Split(
+        var scopes = (
+            principal.FindFirst(JoseClaimNames.Payload.Scope)?.Value ?? string.Empty
+        ).Split(
             OpenIdProtocol.ParameterSeparatorChar,
             StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries
         );

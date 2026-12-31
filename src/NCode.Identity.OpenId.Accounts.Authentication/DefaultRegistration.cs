@@ -106,8 +106,8 @@ public static class DefaultRegistration
         /// disabled or no longer exists, the <see cref="IInteractivePasswordChanger"/> that lets an end user change the
         /// password of their local account on the self-service surface, and the
         /// <see cref="IInteractivePasswordResetter"/>, <see cref="IInteractiveEmailVerifier"/> and
-        /// <see cref="IInteractiveSecondFactor"/> that let an end user reset a forgotten password, verify an
-        /// email address and complete a sign-in with a code mailed to the account's address.
+        /// <see cref="IInteractiveSecondFactor"/> that let an end user reset a forgotten password, verify an email
+        /// address and complete a sign-in with a code mailed to the account's address.
         /// </summary>
         /// <param name="localAccountStore">The local-account store builder — the compile-time proof that a
         /// <c>ILocalAccountStore</c> is registered, so this capability cannot be added without one.</param>

@@ -14,10 +14,10 @@ using NCode.Identity.Persistence;
 namespace NCode.Identity.OpenId.Persistence.EntityFramework.Accounts.Entities;
 
 /// <summary>
-/// Entity framework data contract for a credential, such as a second factor, owned by a <see cref="LocalAccountEntity"/>.
-/// The complimentary DTO is <c>PersistedLocalAccountCredential</c>. The kind's own data is never a secret; the secret, if
-/// any, is held protected in <see cref="ProtectedSecret"/>. The unique index on the external identifier is filtered in
-/// the model contributor, so a credential without one takes no part in it.
+/// Entity framework data contract for a credential, such as a second factor, owned by a
+/// <see cref="LocalAccountEntity"/>. The complimentary DTO is <c>PersistedLocalAccountCredential</c>. The kind's own
+/// data is never a secret; the secret, if any, is held protected in <see cref="ProtectedSecret"/>. The unique index on
+/// the external identifier is filtered in the model contributor, so a credential without one takes no part in it.
 /// </summary>
 [Index(nameof(NormalizedTenantId), nameof(NormalizedCredentialId), IsUnique = true)]
 [Index(nameof(NormalizedTenantId), nameof(LocalAccountId))]
@@ -62,7 +62,8 @@ internal sealed class LocalAccountCredentialEntity : ISupportTenantEntity, ISupp
     public int FailureCount { get; set; }
 
     /// <summary>
-    /// Gets or sets the kind's own data as JSON, converted to a string column by the shared JsonElement value converter.
+    /// Gets or sets the kind's own data as JSON, converted to a string column by the shared JsonElement value
+    /// converter.
     /// </summary>
     public required JsonElement DataJson { get; set; }
 

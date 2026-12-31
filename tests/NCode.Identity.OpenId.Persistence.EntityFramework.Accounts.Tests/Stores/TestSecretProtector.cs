@@ -11,8 +11,8 @@ namespace NCode.Identity.OpenId.Persistence.EntityFramework.Accounts.Stores;
 
 /// <summary>
 /// A reversible stand-in for <see cref="ISecretProtector"/> that writes <c>enc:</c>, a fixed-length tag of the context
-/// it protected under and the Base64 of each plaintext byte XOR <c>0x5A</c>, and refuses to unprotect a value under
-/// any other context.
+/// it protected under and the Base64 of each plaintext byte XOR <c>0x5A</c>, and refuses to unprotect a value under any
+/// other context.
 /// </summary>
 internal sealed class TestSecretProtector(SecretOwner owner) : ISecretProtector
 {

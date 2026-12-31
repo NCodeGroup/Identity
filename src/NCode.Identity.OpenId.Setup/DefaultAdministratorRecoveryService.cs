@@ -42,9 +42,9 @@ namespace NCode.Identity.OpenId.Setup;
 /// assignment is added when the principal lacks it. The password of an existing account is judged against the
 /// connection's password policy before anything is staged. The changes are staged on one store manager and saved once,
 /// then the sessions of an existing account end and its failed password attempts are cleared through
-/// <see cref="IPostCommitSecurityEffects"/>, and each change is audited. An existing account also loses every second-factor credential it holds, so the restored
-/// administrator signs in with the new password alone, and the audit names the kind and identifier of each removed
-/// credential, never a name or a secret.
+/// <see cref="IPostCommitSecurityEffects"/>, and each change is audited. An existing account also loses every
+/// second-factor credential it holds, so the restored administrator signs in with the new password alone, and the audit
+/// names the kind and identifier of each removed credential, never a name or a secret.
 /// </summary>
 // See ADR-1536.
 internal sealed class DefaultAdministratorRecoveryService(

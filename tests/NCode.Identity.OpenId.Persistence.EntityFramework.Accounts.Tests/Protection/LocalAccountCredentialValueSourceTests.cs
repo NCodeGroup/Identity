@@ -58,7 +58,9 @@ public sealed class LocalAccountCredentialValueSourceTests : IAsyncLifetime
         );
 
         var storeManager = new Mock<IStoreManager>(MockBehavior.Strict);
-        storeManager.Setup(manager => manager.GetService(typeof(OpenIdDbContext))).Returns(DbContext);
+        storeManager
+            .Setup(manager => manager.GetService(typeof(OpenIdDbContext)))
+            .Returns(DbContext);
         storeManager
             .Setup(manager => manager.SaveChangesAsync(It.IsAny<CancellationToken>()))
             .Returns(async (CancellationToken token) => await DbContext.SaveChangesAsync(token));
@@ -189,7 +191,8 @@ public sealed class LocalAccountCredentialValueSourceTests : IAsyncLifetime
         public void EvictAll() { }
     }
 
-    private sealed class FakeProtector(FakeProtectorProvider provider, SecretOwner owner) : ISecretProtector
+    private sealed class FakeProtector(FakeProtectorProvider provider, SecretOwner owner)
+        : ISecretProtector
     {
         private const int KeyLength = 34;
 
@@ -267,7 +270,11 @@ public sealed class LocalAccountCredentialValueSourceTests : IAsyncLifetime
         var after = await GetEnvelopesAsync(TenantA);
         var envelope = Assert.Single(after);
         Assert.NotEqual(before[0], envelope);
-        Assert.StartsWith(ProtectorProvider.GetMasterKeyIdPrefix(NewKey), envelope, StringComparison.Ordinal);
+        Assert.StartsWith(
+            ProtectorProvider.GetMasterKeyIdPrefix(NewKey),
+            envelope,
+            StringComparison.Ordinal
+        );
         Assert.Equal(otherBefore, await GetEnvelopesAsync(TenantB));
     }
 

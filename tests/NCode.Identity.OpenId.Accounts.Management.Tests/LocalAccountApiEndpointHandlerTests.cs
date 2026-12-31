@@ -2271,9 +2271,9 @@ public sealed class LocalAccountApiEndpointHandlerTests : IDisposable
             CancellationToken.None
         );
 
-        var json = Assert.IsType<JsonHttpResult<CollectionResource<LocalAccountSecondFactorResource>>>(
-            result
-        );
+        var json = Assert.IsType<
+            JsonHttpResult<CollectionResource<LocalAccountSecondFactorResource>>
+        >(result);
         Assert.NotNull(json.Value);
         var item = Assert.Single(json.Value.Items);
         Assert.Equal("credential-1", item.CredentialId);

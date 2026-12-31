@@ -11,17 +11,17 @@ created and destroyed per run
 ([ADR-1521](1521-the-hosted-platform-runs-production-on-akamai-lke-in-washington-dc-and-its-lab-on-oci-oke-basic-in-phoenix.md)
 decision 4). This record says how. Forces:
 
-- **The credit is small and bounded.** It is $50 a month, a spending cap stops services when it is used, and any VM
-  that runs for more than 120 hours may be suspended ([hosting analysis](../hosting-analysis.md) §8).
+- **The credit is small and bounded.** It is $50 a month, a spending cap stops services when it is used, and any VM that
+  runs for more than 120 hours may be suspended ([hosting analysis](../hosting-analysis.md) §8).
 - **A run can stop at any step.** A lost runner runs no cleanup, so whatever a run creates must be found and removed
   without it, and the state of a run holds connection strings and keys.
 - **Tags are stable.** A tag holds no timestamp, run id or commit, and `environment` is `ci` for every run
   ([ADR-1135](1135-platform-resources-carry-one-stable-tag-set-and-provenance-comes-from-attestations-and-audit-logs.md)
   decision 6).
 - **The run is production-shaped.** The platform runs only the published chart and images
-  ([ADR-1133](1133-the-hosted-platform-runs-only-the-published-artifacts-it-offers-self-hosters.md)), and the
-  Kubernetes layer is the one production runs (ADR-1521). The chart's `azure-key-vault` provider reaches Key Vault
-  through workload identity federation, which needs a service-account issuer that Microsoft Entra can read.
+  ([ADR-1133](1133-the-hosted-platform-runs-only-the-published-artifacts-it-offers-self-hosters.md)), and the Kubernetes
+  layer is the one production runs (ADR-1521). The chart's `azure-key-vault` provider reaches Key Vault through workload
+  identity federation, which needs a service-account issuer that Microsoft Entra can read.
 - **The runners have no fixed address**, and the lab and production keep their APIs closed
   ([ADR-1559](1559-the-pipeline-reaches-the-lab-clusters-api-through-an-oci-bastion-session.md),
   [ADR-1561](1561-the-pipeline-reaches-productions-lke-api-only-to-bootstrap-flux.md)).
@@ -74,12 +74,12 @@ older than six hours.**
    dispatches in one concurrency group, so CI takes a small share of the weekly limit.
 6. **Secrets.** The run's root generates the database password and the seed's client secrets as ephemeral values and
    writes them into the run's Key Vault through `value_wo`, so they are in neither plan nor state. External Secrets
-   Operator in the cluster reads them through workload identity with its Azure Key Vault provider and writes the
-   Secrets the chart reads. The hosted suite's API token is a vendor token in Parameter Store that only the pipeline
-   step which calls the suite reads; it never enters the cluster.
+   Operator in the cluster reads them through workload identity with its Azure Key Vault provider and writes the Secrets
+   the chart reads. The hosted suite's API token is a vendor token in Parameter Store that only the pipeline step which
+   calls the suite reads; it never enters the cluster.
 7. **The root key.** The host's root key is an RSA key in the run's Key Vault, named by the chart's `azure-key-vault`
-   provider and reached through workload identity. The vault has purge protection off, and the destroy purges it, so
-   its name is free for the next run.
+   provider and reached through workload identity. The vault has purge protection off, and the destroy purges it, so its
+   name is free for the next run.
 
 ## Options considered
 
@@ -90,13 +90,13 @@ older than six hours.**
   resource group's name and creation time already say everything.
 - **k3s on VMs.** Rejected: it serves no issuer Microsoft Entra can read unless set up to, and it is not the managed
   Kubernetes layer the chart is proven on.
-- **Azure Database for PostgreSQL Flexible Server.** Rejected: it adds minutes to each run and a cost the credit
-  barely covers, while the lab already proves the chart against PostgreSQL in the cluster.
+- **Azure Database for PostgreSQL Flexible Server.** Rejected: it adds minutes to each run and a cost the credit barely
+  covers, while the lab already proves the chart against PostgreSQL in the cluster.
 - **Arm nodes.** Rejected: the lab runs the arm64 images, so Azure covers x64.
-- **A private API behind a bastion, or no API with a Job in the cluster.** Rejected: a cluster that lives one run
-  needs no more than an allow list of one address.
-- **A delegated `ci` zone the run may edit.** Rejected: it gives the run a token that edits a zone, which ADR-1495
-  keeps from CI.
+- **A private API behind a bastion, or no API with a Job in the cluster.** Rejected: a cluster that lives one run needs
+  no more than an allow list of one address.
+- **A delegated `ci` zone the run may edit.** Rejected: it gives the run a token that edits a zone, which ADR-1495 keeps
+  from CI.
 - **DNS-01 certificates.** Rejected: cert-manager in the cluster would need a zone token.
 - **Secrets kept in the encrypted state.** Rejected: ADR-1526 keeps generated values out of state.
 - **Parameter Store through External Secrets Operator.** Rejected: each run would have to federate its cluster's issuer

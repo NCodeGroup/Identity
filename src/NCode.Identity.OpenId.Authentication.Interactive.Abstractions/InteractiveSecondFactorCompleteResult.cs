@@ -7,8 +7,8 @@ using JetBrains.Annotations;
 namespace NCode.Identity.OpenId.Authentication.Interactive;
 
 /// <summary>
-/// Describes the outcome of the completion of a second factor: the response is accepted with the authentication
-/// methods it proves, or it is refused with the error code the page shows.
+/// Describes the outcome of the completion of a second factor: the response is accepted with the authentication methods
+/// it proves, or it is refused with the error code the page shows.
 /// </summary>
 // See ADR-1566.
 [PublicAPI]
@@ -19,7 +19,9 @@ public sealed class InteractiveSecondFactorCompleteResult
     /// </summary>
     /// <param name="authenticationMethods">The authentication methods the response proves.</param>
     /// <returns>The <see cref="InteractiveSecondFactorCompleteResult"/> that carries the methods.</returns>
-    public static InteractiveSecondFactorCompleteResult Accepted(IReadOnlyList<string> authenticationMethods)
+    public static InteractiveSecondFactorCompleteResult Accepted(
+        IReadOnlyList<string> authenticationMethods
+    )
     {
         ArgumentNullException.ThrowIfNull(authenticationMethods);
         return new InteractiveSecondFactorCompleteResult(authenticationMethods, null);
@@ -38,7 +40,10 @@ public sealed class InteractiveSecondFactorCompleteResult
         return new InteractiveSecondFactorCompleteResult([], error);
     }
 
-    private InteractiveSecondFactorCompleteResult(IReadOnlyList<string> authenticationMethods, string? error)
+    private InteractiveSecondFactorCompleteResult(
+        IReadOnlyList<string> authenticationMethods,
+        string? error
+    )
     {
         AuthenticationMethods = authenticationMethods;
         Error = error;

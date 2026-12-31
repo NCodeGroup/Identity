@@ -51,7 +51,10 @@ internal static class ClaimShapingTokenHandlers
             var principal = subjectAuthentication.Value.Subject;
             subjectId = subjectAuthentication.Value.PrincipalId;
             acr = principal.FindFirst(JoseClaimNames.Payload.Acr)?.Value;
-            amr = principal.FindAll(JoseClaimNames.Payload.Amr).Select(claim => claim.Value).ToList();
+            amr = principal
+                .FindAll(JoseClaimNames.Payload.Amr)
+                .Select(claim => claim.Value)
+                .ToList();
             idp = principal.FindFirst(JoseClaimNames.Payload.Idp)?.Value;
 
             var authTimeValue = principal.FindFirst(JoseClaimNames.Payload.AuthTime)?.Value;
@@ -74,9 +77,10 @@ internal static class ClaimShapingTokenHandlers
             amr,
             authTime,
             idp,
-            async ct => subjectId is null
-                ? null
-                : await metadataProvider.GetMetadataAsync(openIdContext, subjectId, ct)
+            async ct =>
+                subjectId is null
+                    ? null
+                    : await metadataProvider.GetMetadataAsync(openIdContext, subjectId, ct)
         );
 
         var api = new ClaimShapingApi(payloadClaims, subjectClaims);

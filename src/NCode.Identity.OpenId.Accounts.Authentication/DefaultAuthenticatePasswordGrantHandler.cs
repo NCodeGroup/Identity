@@ -254,9 +254,7 @@ internal class DefaultAuthenticatePasswordGrantHandler(
         );
         foreach (var credential in credentials)
         {
-            if (
-                SecondFactorCatalog.TryGet(credential.Kind, out var factor) && factor.IsStandalone
-            )
+            if (SecondFactorCatalog.TryGet(credential.Kind, out var factor) && factor.IsStandalone)
             {
                 return true;
             }

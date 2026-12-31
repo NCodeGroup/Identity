@@ -18,9 +18,9 @@ namespace NCode.Identity.OpenId.Accounts.Authentication;
 /// Provides the local-account implementation of the <see cref="IInteractiveSecondFactor"/> seam for the
 /// <see cref="SecondFactorKinds.EmailCode"/> kind, backed by the configured <see cref="ILocalAccountStore"/>. It
 /// resolves the end user's single enabled local account from the pending sign-in's principal, mails a one-time code to
-/// the account's address, verified or not, and completes the second factor when the end user presents the code. A
-/// right code marks an unverified address verified, and a code that belongs to another account completes nothing. It
-/// audits each attempt to complete the second factor and each refused send.
+/// the account's address, verified or not, and completes the second factor when the end user presents the code. A right
+/// code marks an unverified address verified, and a code that belongs to another account completes nothing. It audits
+/// each attempt to complete the second factor and each refused send.
 /// </summary>
 // See ADR-1533.
 internal sealed class LocalAccountEmailCodeSecondFactor(
@@ -68,7 +68,8 @@ internal sealed class LocalAccountEmailCodeSecondFactor(
         );
 
         var canComplete =
-            found is { Account: { IsEnabled: true } account } && !string.IsNullOrEmpty(account.Email);
+            found is { Account: { IsEnabled: true } account }
+            && !string.IsNullOrEmpty(account.Email);
         return InteractiveSecondFactorState.Create(holdsCredential: false, canComplete);
     }
 
@@ -179,7 +180,9 @@ internal sealed class LocalAccountEmailCodeSecondFactor(
             principal,
             cancellationToken
         );
-        if (found is not { Account: { IsEnabled: true } account, Connection: var accountConnection })
+        if (
+            found is not { Account: { IsEnabled: true } account, Connection: var accountConnection }
+        )
         {
             return InteractiveSecondFactorCompleteResult.Refused(
                 InteractiveSecondFactorErrors.Unavailable

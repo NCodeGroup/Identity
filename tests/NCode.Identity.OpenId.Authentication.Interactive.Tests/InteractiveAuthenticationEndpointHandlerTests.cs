@@ -1790,7 +1790,11 @@ public sealed class InteractiveAuthenticationEndpointHandlerTests : IDisposable
     public async Task PostSignInCodeAsync_EmailCodeAccepted_KeepsTheAcr()
     {
         var connection = CreateConnection();
-        var emailCode = CreateFactor(SecondFactorKinds.EmailCode, isStandalone: false, raises: false);
+        var emailCode = CreateFactor(
+            SecondFactorKinds.EmailCode,
+            isStandalone: false,
+            raises: false
+        );
         SetupComplete(emailCode, InteractiveSecondFactorCompleteResult.Accepted(["otp", "mfa"]));
         ClaimsPrincipal? signedIn = null;
         var mockAuthentication = SetupPendingAuthentication(
@@ -1825,7 +1829,10 @@ public sealed class InteractiveAuthenticationEndpointHandlerTests : IDisposable
         Assert.IsType<RedirectHttpResult>(result);
         Assert.NotNull(signedIn);
         Assert.Equal("urn:acr:first", signedIn.FindFirst(JoseClaimNames.Payload.Acr)?.Value);
-        Assert.Contains(signedIn.Claims, claim => claim.Type == JoseClaimNames.Payload.Amr && claim.Value == "mfa");
+        Assert.Contains(
+            signedIn.Claims,
+            claim => claim.Type == JoseClaimNames.Payload.Amr && claim.Value == "mfa"
+        );
     }
 
     [Fact]
@@ -1992,7 +1999,9 @@ public sealed class InteractiveAuthenticationEndpointHandlerTests : IDisposable
                     It.IsAny<CancellationToken>()
                 )
             )
-            .ReturnsAsync(InteractiveSecondFactorBeginResult.Accepted("flow-9", isDelivered: false));
+            .ReturnsAsync(
+                InteractiveSecondFactorBeginResult.Accepted("flow-9", isDelivered: false)
+            );
         return mockFactor;
     }
 
@@ -2072,9 +2081,7 @@ public sealed class InteractiveAuthenticationEndpointHandlerTests : IDisposable
 
         var mockConnections = MockRepository.Create<ISignInConnectionService>();
         mockConnections
-            .Setup(x =>
-                x.SelectAsync(mockContext.Object, "/", "", It.IsAny<CancellationToken>())
-            )
+            .Setup(x => x.SelectAsync(mockContext.Object, "/", "", It.IsAny<CancellationToken>()))
             .ReturnsAsync(new ConnectionSelection { Connection = connection });
         var mockRefusal = MockRepository.Create<IContinueRefusalService>();
         mockRefusal
@@ -2144,8 +2151,8 @@ public sealed class InteractiveAuthenticationEndpointHandlerTests : IDisposable
             .ReturnsAsync(completeResult)
             .Verifiable();
 
-    // The pending sign-in cookie of a principal whose password and first factor are verified, which the
-    // authentication service mock answers for the pending scheme and signs out.
+    // The pending sign-in cookie of a principal whose password and first factor are verified, which the authentication
+    // service mock answers for the pending scheme and signs out.
     private Mock<IAuthenticationService> SetupPendingAuthentication(
         string kind,
         bool delivered,

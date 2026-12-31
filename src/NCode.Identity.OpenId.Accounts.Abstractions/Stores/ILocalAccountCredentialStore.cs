@@ -61,8 +61,8 @@ public interface ILocalAccountCredentialStore : IStore
     );
 
     /// <summary>
-    /// Stages the name, the last use, the failure count and the data of a credential under its concurrency token, so
-    /// a save that loses fails as every store's concurrent save does.
+    /// Stages the name, the last use, the failure count and the data of a credential under its concurrency token, so a
+    /// save that loses fails as every store's concurrent save does.
     /// </summary>
     /// <param name="credential">The credential to update.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
@@ -94,8 +94,8 @@ public interface ILocalAccountCredentialStore : IStore
     /// <param name="localAccountId">The identifier of the local account.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
     /// <returns>
-    /// The <see cref="ValueTask"/> that represents the asynchronous operation, containing the credentials it staged
-    /// for removal.
+    /// The <see cref="ValueTask"/> that represents the asynchronous operation, containing the credentials it staged for
+    /// removal.
     /// </returns>
     ValueTask<IReadOnlyList<PersistedLocalAccountCredential>> RemoveAllAsync(
         string localAccountId,

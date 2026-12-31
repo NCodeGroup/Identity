@@ -61,15 +61,23 @@ applies it; OpenTofu state, vendor tokens and off-vendor backups live in a dedic
    bucket with Object Lock in compliance mode, through write-only credentials. Each copy is kept for 14 days, the bound
    on every backup of the hosted platform ([ADR-1557](1557-the-hosted-platform-keeps-backups-for-at-most-14-days.md)),
    and a lifecycle rule deletes it once its retention ends. Restores are drilled before launch and quarterly.
-6. **AWS account.** A dedicated member account under AWS Organizations, isolated from any other workload, holds root MFA
-   and no IAM users for automation.
-7. **Bootstrap.** A one-time OpenTofu stack, run by the owner with short-lived credentials, creates the state and backup
-   buckets, the OIDC provider and roles, every DNS zone
+6. **AWS account.** The platform's account is `ncode-identity`, a member account of NCode Group's AWS organization,
+   isolated from any other workload. NCode Group's landing zone runs the organization, its accounts, their service
+   control policies, IAM Identity Center and the organization's budget
+   ([NCodeGroup/landing-zone ADR-1006](https://github.com/NCodeGroup/landing-zone/blob/main/docs/decisions/1006-aws-accounts-and-service-control-policies.md)).
+   Its policies deny the account's root user every action and refuse every IAM user and access key, so people sign in
+   through IAM Identity Center and CI through OIDC.
+7. **Bootstrap.** A one-time OpenTofu stack, run by the owner with short-lived credentials, creates the platform's own
+   resources inside the accounts the landing zone provides: the state and backup buckets, the KMS keys, the OIDC
+   provider and roles, every DNS zone
    [ADR-1495](1495-the-hosted-platform-runs-customer-environments-as-tenants-on-production-under-the-ncodeid-net-platform-domain.md)
    names with DNSSEC, the scoped vendor tokens (written to SSM), the Grafana Cloud stack with one access policy and
    token per cluster that can only write telemetry
    ([ADR-1525](1525-each-clusters-collector-sends-telemetry-to-grafana-cloud-within-series-budgets.md)), and the
-   repository's environments and rulesets. Its local state then moves into the bucket it created.
+   repository's environments and rulesets. Its local state then moves into the bucket it created. The landing zone's own
+   roots hold what governs an account: the AWS organization and its policies, IAM Identity Center, the organization's
+   trail and every budget
+   ([NCodeGroup/landing-zone ADR-1008](https://github.com/NCodeGroup/landing-zone/blob/main/docs/decisions/1008-split-with-identity-platform.md)).
 
 ## Options considered
 
@@ -108,6 +116,10 @@ applies it; OpenTofu state, vendor tokens and off-vendor backups live in a dedic
   repository placement.
 - [ADR-1525](1525-each-clusters-collector-sends-telemetry-to-grafana-cloud-within-series-budgets.md): the Grafana Cloud
   stack and the collectors' tokens.
+- [NCodeGroup/landing-zone ADR-1006](https://github.com/NCodeGroup/landing-zone/blob/main/docs/decisions/1006-aws-accounts-and-service-control-policies.md):
+  NCode Group's AWS accounts and their service control policies.
+- [NCodeGroup/landing-zone ADR-1008](https://github.com/NCodeGroup/landing-zone/blob/main/docs/decisions/1008-split-with-identity-platform.md):
+  what the landing zone takes from the bootstrap root and what the platform keeps.
 - [project-template ADR-0001](project-template/0001-conventions-and-lessons-live-in-the-repository.md): knowledge lives
   in the repository.
 - GitHub:

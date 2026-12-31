@@ -29,7 +29,8 @@ internal static class ClaimShapingTokenHandlers
     /// applies.
     /// </summary>
     /// <param name="runner">The runner of the claim shapers.</param>
-    /// <param name="metadataProvider">The provider that loads the metadata of the subject's principal on demand.</param>
+    /// <param name="metadataProvider">The provider that loads the metadata of the subject's principal on
+    /// demand.</param>
     /// <param name="stage">The stage, from the claim shaping stages.</param>
     /// <param name="openIdContext">The context of the request.</param>
     /// <param name="openIdClient">The client that the token is for.</param>

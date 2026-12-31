@@ -54,7 +54,8 @@ public static class ClaimShapingRegistration
         /// <param name="name">The name that identifies the shaper.</param>
         /// <param name="configure">The callback that states the shaper's stages and relations.</param>
         /// <returns>The <see cref="IServiceBuilder{T}"/> instance for method chaining.</returns>
-        /// <exception cref="ArgumentException">The name is empty or white space, or the callback states no stage.</exception>
+        /// <exception cref="ArgumentException">The name is empty or white space, or the callback states no
+        /// stage.</exception>
         public IServiceBuilder<OpenIdAuthenticationLibrary> AddClaimShaper<TShaper>(
             string name,
             Action<ClaimShaperOptions> configure

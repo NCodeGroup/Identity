@@ -22,8 +22,8 @@ internal sealed class DefaultClaimShaperCatalog : IClaimShaperCatalog
     /// Initializes a new instance of the <see cref="DefaultClaimShaperCatalog"/> class.
     /// </summary>
     /// <param name="registrations">The registered claim shapers, in registration order.</param>
-    /// <exception cref="InvalidOperationException">A shaper has no name, two shapers have the same name, a relation names a shaper that isn't
-    /// registered, or the relations form a cycle.</exception>
+    /// <exception cref="InvalidOperationException">A shaper has no name, two shapers have the same name, a relation
+    /// names a shaper that isn't registered, or the relations form a cycle.</exception>
     public DefaultClaimShaperCatalog(IEnumerable<ClaimShaperRegistration> registrations)
     {
         var registered = registrations.ToList();
@@ -188,7 +188,8 @@ internal sealed class DefaultClaimShaperCatalog : IClaimShaperCatalog
     /// </summary>
     /// <param name="inDegree">The count of unordered predecessors of each shaper, by position.</param>
     /// <param name="successors">The positions of the shapers that run after each shaper, by position.</param>
-    /// <returns>The positions of the shapers of one cycle, in run order, starting at the one registered first.</returns>
+    /// <returns>The positions of the shapers of one cycle, in run order, starting at the one registered
+    /// first.</returns>
     // Every shaper left with an in-degree above zero has a predecessor that is also left, so walking predecessors from
     // the first one left reaches a shaper twice; the walk between the two visits, reversed, is a cycle in run order,
     // which is returned starting at the shaper registered first.

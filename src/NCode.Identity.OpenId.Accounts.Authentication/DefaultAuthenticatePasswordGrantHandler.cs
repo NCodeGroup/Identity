@@ -259,7 +259,8 @@ internal class DefaultAuthenticatePasswordGrantHandler(
 
     /// <summary>
     /// Determines whether the account holds a credential that is a second factor of its own, such as an authenticator.
-    /// A credential whose kind no registered factor names counts as held, so a host that registers no kind fails closed.
+    /// A credential whose kind no registered factor names counts as held, so a host that registers no kind fails
+    /// closed.
     /// </summary>
     private async ValueTask<bool> HoldsStandaloneSecondFactorAsync(
         IStoreManager storeManager,

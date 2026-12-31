@@ -4,6 +4,7 @@
 - **Date:** 2026-12-31
 - **Deciders:** NCode Group
 - **Refines:** [project-template ADR-0129](project-template/0129-browser-facing-requests-are-safe-by-construction.md)
+- **Supersedes:** [project-template ADR-0129](project-template/0129-browser-facing-requests-are-safe-by-construction.md), decision 2, for the connection callback and for the login page that begins a redirect sign-in
 
 ## Context
 
@@ -76,7 +77,8 @@ issuer ([ADR-1165](1165-a-tenants-stored-issuer-is-its-single-origin-and-its-mtl
 [ADR-1365](1365-no-url-the-server-publishes-or-compares-takes-its-origin-from-the-requests-host.md)), so it never
 depends on the request's `Host`. The name is chosen by the operator and immutable, so the address can be registered at
 the provider before the connection exists. Each connection has an address of its own, which is the mix-up defense of RFC
-9700 §4.4.2.2, and an `oidc` connection also checks the response's `iss` (RFC 9207) when its provider sends one.
+9700 §4.4.2.2, and an `oidc` connection also checks the response's `iss` (RFC 9207 §2.4): a response whose `iss` differs
+from the connection's issuer is refused, and so is one without `iss` from a provider whose metadata says it sends it.
 
 Both routes belong to the interactive surface's endpoint group: they resolve the tenant first, count on the
 `interactive-authentication` rate-limit surface
@@ -84,6 +86,13 @@ Both routes belong to the interactive surface's endpoint group: they resolve the
 front-channel marker
 ([ADR-1256](1256-every-page-the-server-writes-has-a-strict-content-security-policy-and-is-framed-only-by-design.md)) and
 are never cached.
+
+Two `GET` requests of the surface change state, which
+[project-template ADR-0129](project-template/0129-browser-facing-requests-are-safe-by-construction.md) decision 2
+refuses elsewhere: the callback, which RFC 6749 §4.1.2 reaches by a redirect, and the login page that begins a sign-in
+(section 3), which the authorization endpoint's login challenge reaches by a redirect. The callback changes nothing
+without a pending transaction that only the browser that started it can open, and the login page's `GET` creates a
+transaction and its cookie alone.
 
 ### 3. How a request selects a redirect connection
 

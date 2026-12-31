@@ -6,6 +6,7 @@ using Microsoft.Extensions.Hosting;
 using NCode.Identity.OpenId.Authentication.Clients;
 using NCode.Identity.OpenId.Authentication.Clients.Coherence;
 using NCode.Identity.OpenId.Authentication.Endpoints.UserInfo.Commands;
+using NCode.Identity.OpenId.Authentication.Metrics;
 using NCode.Identity.OpenId.Authentication.Tokens.Commands;
 using NCode.Identity.OpenId.Exceptions;
 using NCode.Identity.Settings;
@@ -34,6 +35,7 @@ internal static class DefaultRegistration
 
             serviceCollection.TryAddSingleton<IClaimShaperCatalog, ClaimShaperCatalog>();
             serviceCollection.TryAddEnumerableSingleton<IHostedService, ClaimShaperCatalogWarmup>();
+            serviceCollection.TryAddSingleton<AuthenticationMetrics>();
             serviceCollection.TryAddSingleton<ClaimShapingRunner>();
             serviceCollection.TryAddEnumerableSingleton<
                 ICollectionDataSource<SettingDescriptor>,

@@ -5,6 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using NCode.Identity.OpenId.Authentication.Clients;
 using NCode.Identity.OpenId.Authentication.Logging;
+using NCode.Identity.OpenId.Authentication.Metrics;
 using NCode.Identity.OpenId.Contexts;
 using NCode.Identity.OpenId.Settings;
 
@@ -17,6 +18,7 @@ namespace NCode.Identity.OpenId.Authentication.ClaimShaping;
 internal sealed class ClaimShapingRunner(
     IClaimShaperCatalog catalog,
     TimeProvider timeProvider,
+    AuthenticationMetrics metrics,
     ILogger<ClaimShapingRunner> logger
 )
 {
@@ -27,6 +29,7 @@ internal sealed class ClaimShapingRunner(
 
     private IClaimShaperCatalog Catalog { get; } = catalog;
     private TimeProvider TimeProvider { get; } = timeProvider;
+    private AuthenticationMetrics Metrics { get; } = metrics;
     private ILogger<ClaimShapingRunner> Logger { get; } = logger;
 
     /// <summary>
@@ -63,15 +66,20 @@ internal sealed class ClaimShapingRunner(
                 timeoutSource.Token
             );
 
+            var startTimestamp = TimeProvider.GetTimestamp();
             try
             {
                 await shaper.ShapeAsync(context, linkedSource.Token);
+                var elapsed = TimeProvider.GetElapsedTime(startTimestamp);
+                Metrics.RecordClaimShaping(registration.Name, stage, applied: true, elapsed);
             }
             catch (Exception exception)
                 when (exception is not OperationCanceledException
                     || !cancellationToken.IsCancellationRequested
                 )
             {
+                var elapsed = TimeProvider.GetElapsedTime(startTimestamp);
+                Metrics.RecordClaimShaping(registration.Name, stage, applied: false, elapsed);
                 Logger.ClaimShaperFailed(
                     exception,
                     registration.Name,

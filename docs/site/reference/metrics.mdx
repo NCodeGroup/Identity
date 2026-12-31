@@ -109,6 +109,17 @@ the server posts to an audit stream's endpoint
 Counter, unit `{record}`, meter `NCode.Identity.OpenId.Authentication`. Recorded for each audit record an audit stream's
 endpoint accepts, when the batch that carries it is delivered. It has no attributes.
 
+### `ncode.identity.claim_shaping.duration`
+
+Histogram, unit `s`, meter `NCode.Identity.OpenId.Authentication`. Recorded once for each claim shaper that runs, with
+the time it took, whether it applied or failed.
+
+| Attribute                              | Values                                                                     |
+| -------------------------------------- | -------------------------------------------------------------------------- |
+| `ncode.identity.claim_shaper.name`     | The registered name of the shaper                                          |
+| `ncode.identity.claim_shaping.stage`   | The stage the shaper ran for: `access_token`, `id_token` or `user_info`    |
+| `ncode.identity.claim_shaping.outcome` | `applied` (the shaper finished), `failed` (it threw or ran past its bound) |
+
 ### `ncode.identity.events.published`
 
 Counter, unit `{event}`, meter `NCode.Identity.Events`. Recorded once for each event published through the event seam

@@ -1,6 +1,7 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: Apache-2.0
 
+using System.Diagnostics.Metrics;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Http;
@@ -11,6 +12,7 @@ using Moq;
 using NCode.Identity.OpenId.Authentication.ClaimShaping;
 using NCode.Identity.OpenId.Authentication.Clients;
 using NCode.Identity.OpenId.Authentication.Endpoints.UserInfo.Commands;
+using NCode.Identity.OpenId.Authentication.Metrics;
 using NCode.Identity.OpenId.Authentication.Subject;
 using NCode.Identity.OpenId.Contexts;
 using NCode.Identity.OpenId.Principals;
@@ -20,17 +22,26 @@ using Xunit;
 
 namespace NCode.Identity.OpenId.Core.Tests.ClaimShaping;
 
-public class ClaimShapingUserInfoHandlerTests : BaseTests
+public class ClaimShapingUserInfoHandlerTests : BaseTests, IAsyncLifetime
 {
     private const string TenantId = "tenant-1";
     private const string ClientId = "client-1";
 
     private Mock<IPrincipalMetadataProvider> MockMetadataProvider { get; }
     private FakeTimeProvider TimeProvider { get; } = new();
+    private ServiceProvider MetricsProvider { get; } =
+        new ServiceCollection().AddMetrics().BuildServiceProvider();
 
     public ClaimShapingUserInfoHandlerTests()
     {
         MockMetadataProvider = CreateStrictMock<IPrincipalMetadataProvider>();
+    }
+
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    public async Task DisposeAsync()
+    {
+        await MetricsProvider.DisposeAsync();
     }
 
     #region Scaffolding
@@ -136,6 +147,7 @@ public class ClaimShapingUserInfoHandlerTests : BaseTests
         var runner = new ClaimShapingRunner(
             new ClaimShaperCatalog([registration]),
             TimeProvider,
+            new AuthenticationMetrics(MetricsProvider.GetRequiredService<IMeterFactory>()),
             NullLogger<ClaimShapingRunner>.Instance
         );
         var handler = new ClaimShapingUserInfoHandler(runner, MockMetadataProvider.Object);

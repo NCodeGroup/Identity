@@ -216,12 +216,12 @@ calls of any C# file, and a call it names in test code needs no fix.
   `Microsoft.Extensions.TimeProvider.Testing` in its own `.csproj`, as it references `Moq`. Start the clock at a fixed
   instant and move it with `Advance`, or with `SetUtcNow` to an exact later instant; it never moves back, so a test that
   needs an earlier time starts there; `DefaultOpenIdClientResolverTests` and `CoordinationReplayCacheTests` show it.
-  Never write a `TimeProvider` subclass or mock `GetUtcNow`. A strict `TimeProvider` mock stays only where a test drives
-  a timer loop through the captured `CreateTimer` callback, below, whose setup pins the period, or lets armed delays
-  elapse, as the next bullet says, whose mock forwards `GetUtcNow` to the `FakeTimeProvider` where the code under test
-  reads the time. Any other test that moves the clock under a running service moves it from a collaborator call that the
-  service's loop makes, never from the test thread: the service may have read the clock and not yet armed the timer it
-  computed from it, which then wakes too late
+  Never write a `TimeProvider` subclass, or mock `GetUtcNow` to answer a time of its own. A strict `TimeProvider` mock
+  stays only where a test drives a timer loop through the captured `CreateTimer` callback, below, whose setup pins the
+  period, or lets armed delays elapse, as the next bullet says, whose mock forwards `GetUtcNow` to the
+  `FakeTimeProvider` where the code under test reads the time. Any other test that moves the clock under a running
+  service moves it from a collaborator call that the service's loop makes, never from the test thread: the service may
+  have read the clock and not yet armed the timer it computed from it, which then wakes too late
   (`ExecuteAsync_WhenTriggersKeepComing_RetriesAnUnsettledTeamAtItsDeadline`). Rolling out: the strict `GetUtcNow` mocks
   still in other test classes move to it ([#509](https://github.com/NCodeGroup/Identity/issues/509)).
 - 👁 **Let a delay elapse only once its timer is armed, and by exactly that delay.** A test of code that polls with

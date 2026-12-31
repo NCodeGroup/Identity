@@ -44,8 +44,9 @@ trail and the end of sessions follow what the factor proves.**
    | `email_code`    | A code mailed to the account          | No       | No                                         | ADR-1533   |
    | `recovery_code` | A saved code, used once               | Yes      | Yes, look-up secret                        | ADR-1563   |
 
-   An **authenticator**, in this record, is a TOTP authenticator or a passkey: a credential that protects an account by
-   itself. A recovery code only stands in for one.
+   An **authenticator**, in this record, is a credential of a standalone kind, one whose `IsStandalone` is `true`
+   because the credential protects an account by itself: a TOTP authenticator, a passkey, or a credential of a
+   registered kind that declares the same. A recovery code only stands in for one.
 2. **One seam asks for a factor.** `IInteractiveSecondFactor`, in
    `NCode.Identity.OpenId.Authentication.Interactive.Abstractions`, is a strategy collection
    ([ADR-1001](1001-behavior-is-a-service-a-strategy-collection-or-a-mediator-seam-chosen-by-one-ladder.md)) with one
@@ -57,6 +58,7 @@ trail and the end of sessions follow what the factor proves.**
    | `Kind`                        | The registered name                                                                                                                              |
    | `Order`                       | The kind's place on the challenge page: the order of the table above                                                                             |
    | `RequiresScript`              | Whether only the bundle's page can offer it                                                                                                      |
+   | `IsStandalone`                | Whether a credential of the kind protects an account by itself: `true` for `passkey` and `totp`                                                  |
    | `RaisesAuthenticationContext` | Whether NIST accepts it at AAL2 beside a password: `false` for `email_code`, `true` for the other three                                          |
    | `GetStateAsync`               | Whether the account holds a credential of the kind, and whether it can complete the kind at this moment                                          |
    | `BeginAsync`                  | Starts a challenge: mails a code, creates a WebAuthn challenge or does nothing; returns the flow's handle, the script's options or an error code |
@@ -67,14 +69,14 @@ trail and the end of sessions follow what the factor proves.**
    are. The surface owns what every kind shares: the pending sign-in cookie, antiforgery, the standing check, the limit
    of item 9 and the session. A surface whose backend registers no kind asks for none.
 3. **Enrollment is a second seam.** `IInteractiveSecondFactorEnroller` has one implementation per kind that an end user
-   enrolls, with `Kind`, `IsStandalone` (`true` for the two authenticators), `RequiresScript`, `CanEnrollAsync`,
-   `BeginAsync` and `ConfirmAsync`. A mailed code has none, because there is nothing to enroll. A pending enrollment is
-   a coordination record in the tenant's keyspace
+   enrolls, with `Kind`, `RequiresScript`, `CanEnrollAsync`, `BeginAsync` and `ConfirmAsync`. A mailed code has none,
+   because there is nothing to enroll. A pending enrollment is a coordination record in the tenant's keyspace
    ([ADR-1554](1554-the-hosts-compose-ncode-coordination-through-one-package-that-binds-the-configured-provider-and-requires-each-needs-guarantees.md)):
    a 256-bit handle names it, it is bound to the account and to the session or the pending sign-in that began it, its
-   value is protected as a stored secret is, and it lives 10 minutes. So a store holds only confirmed credentials, and
-   an abandoned enrollment leaves nothing behind. `IInteractiveSecondFactorManager` lists, renames and removes the
-   signed-in end user's credentials, and its default reports that none are supported.
+   value is protected as a stored secret is, and it lives 10 minutes. So a store holds no unconfirmed authenticator, and
+   an abandoned enrollment leaves nothing behind. A set of recovery codes has nothing to prove: its `BeginAsync` stores
+   the set and returns the codes, with no pending enrollment and nothing to confirm. `IInteractiveSecondFactorManager`
+   lists, renames and removes the signed-in end user's credentials, and its default reports that none are supported.
 4. **Where the code lives.** The three seams and `SecondFactorKinds` are in
    `NCode.Identity.OpenId.Authentication.Interactive.Abstractions`. The credential contracts are in
    `NCode.Identity.OpenId.Accounts.Abstractions`. The four kinds are implemented for local accounts in
@@ -88,7 +90,9 @@ trail and the end of sessions follow what the factor proves.**
      end user chooses, the instants it was created and last used, a count of consecutive failures (ADR-1563), the kind's
      data as a payload of the one persisted-payload serializer
      ([ADR-1543](1543-ncode-identity-json-keeps-the-persisted-payload-serializer-and-ncode-identity-time-the-periods-over-ncode-jose-json-and-ncode-jose-time.md)),
-     and a concurrency token.
+     and a concurrency token. A credential can also carry an external identifier, unique for its kind among the accounts
+     that the store holds in the tenant, and the store refuses to add one that is taken; a passkey's is its WebAuthn
+     credential identifier (ADR-1564).
    - A secret inside the data is an envelope under the tenant's master key, with the purpose `account-credential` and
      the credential's identifier as the item
      ([ADR-1235](1235-stored-secrets-and-grant-payloads-are-protected-by-a-key-hierarchy-under-an-external-root-key.md)).
@@ -135,18 +139,21 @@ trail and the end of sessions follow what the factor proves.**
 8. **A sign-in can enroll.** An account that must enroll is sent to an enrollment page for that sign-in, which offers
    each standalone kind that is on. The pending sign-in cookie authorizes an enrollment for its own principal and
    nothing else, within its 15 minutes from the password check (ADR-1533). A confirmed enrollment completes the second
-   factor. The sign-in is refused with `access_denied` when no standalone kind can be enrolled, because every one is off
-   or the connection's store holds no credentials.
+   factor. It is confirmed only while the account holds no authenticator, so a pending sign-in that began before another
+   enrollment adds no factor. The sign-in is refused with `access_denied` when no standalone kind can be enrolled,
+   because every one is off or the connection's store holds no credentials.
 9. **Failed attempts are counted per account.** The surface counts each attempt before it is judged, in a coordination
-   counter of its own per `(tenant, connection, account)` that `passkey`, `totp` and `recovery_code` share, and
-   `password_failed_attempts_limit` and `password_failed_attempts_window` bound it as they bound failed passwords
+   counter of its own per `(tenant, connection, account)` that every kind whose `RaisesAuthenticationContext` is `true`
+   shares, and `password_failed_attempts_limit` and `password_failed_attempts_window` bound it as they bound failed
+   passwords
    ([ADR-1237](1237-failed-password-attempts-are-limited-per-account-and-a-refusal-costs-what-a-wrong-password-costs.md)).
-   At the limit the pending sign-in ends and the login page says that there were too many attempts. A completed factor
-   and an administrator's removal clear the count; a verified password doesn't, because whoever guesses the factor knows
-   the password. A mailed code keeps its own limits (ADR-1533). A failure of the counter store fails the sign-in.
+   At the limit the pending sign-in ends and the login page says that there were too many attempts, and a confirmation
+   of item 10 is refused. A completed factor and an administrator's removal clear the count; a verified password
+   doesn't, because whoever guesses the factor knows the password. A mailed code keeps its own limits (ADR-1533). A
+   failure of the counter store fails the sign-in.
 10. **A change of factors needs a proof no older than 5 minutes.** Enrolling, removing or renaming a credential and
     generating recovery codes each need a recent proof of the end user: a verified password and, when the account holds
-    an authenticator, a completed `passkey`, `totp` or `recovery_code`.
+    an authenticator, a completed factor of a kind whose `RaisesAuthenticationContext` is `true`.
     - The proof is a coordination record keyed by the session's `sid`, with its instant and whether a factor completed
       it, that expires after 5 minutes. A sign-in writes it as it creates the session. Otherwise a confirmation page
       asks for the password, under the limit on failed passwords, and then for a factor through the seam of item 2.

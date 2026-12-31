@@ -129,6 +129,17 @@ internal class LocalAccountTenantTransferContributor(
                     $"The '{SectionName}' section names the connection '{property.Name}', which the tenant does not have."
                 );
 
+            // See ADR-1566.
+            if (
+                records.Any(record => record.Credentials.Count > 0)
+                && LocalAccountStoreCatalog.GetCredentialStoreOrDefault(storeManager, connection) is null
+            )
+            {
+                throw new InvalidOperationException(
+                    $"The local-account store of the connection '{property.Name}' holds no second-factor credentials, so its accounts' credentials cannot be imported."
+                );
+            }
+
             var transferStore = LocalAccountStoreCatalog.GetTransferStore(storeManager, connection);
             await transferStore.ImportAsync(connection.ConnectionId, records, cancellationToken);
         }

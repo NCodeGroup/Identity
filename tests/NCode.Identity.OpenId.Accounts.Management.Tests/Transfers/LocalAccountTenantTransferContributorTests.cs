@@ -340,6 +340,59 @@ public sealed class LocalAccountTenantTransferContributorTests : IDisposable
         Assert.Empty(result.RemoteKeys);
     }
 
+    [Fact]
+    public async Task ImportAsync_CredentialsIntoAStoreWithoutThem_ThrowsBeforeImporting()
+    {
+        SetupStoreManager();
+        SetupConnection(CreateConnection(FirstConnectionId));
+
+        var record = new LocalAccountTransferRecord
+        {
+            LocalAccountId = "account-1",
+            UserName = "alice",
+            DisplayName = "alice",
+            NormalizedUserName = "ALICE",
+            Email = null,
+            NormalizedEmail = null,
+            EmailVerified = false,
+            PasswordHash = null,
+            SecurityStamp = "stamp-account-1",
+            IsEnabled = true,
+            LockoutEnabled = true,
+            LockoutEnd = null,
+            AccessFailedCount = 0,
+            Claims = [],
+            Credentials =
+            [
+                new LocalAccountCredentialTransferRecord
+                {
+                    LocalAccountId = "account-1",
+                    CredentialId = "credential-1",
+                    Kind = "totp",
+                    Name = "Phone",
+                    CreatedWhen = new DateTimeOffset(2030, 1, 2, 3, 4, 5, TimeSpan.Zero),
+                    Data = JsonElement.Parse("{}"),
+                    ConcurrencyToken = "token-1",
+                },
+            ],
+        };
+        var section = new TenantTransferSection
+        {
+            Name = "local-accounts",
+            Json = JsonSerializer.SerializeToElement(
+                new Dictionary<string, LocalAccountTransferRecord[]> { [FirstConnectionId] = [record] },
+                new JsonSerializerOptions(JsonSerializerDefaults.Web)
+            ),
+        };
+
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(async () =>
+            await CreateContributor().ImportAsync(TenantId, section, CancellationToken.None)
+        );
+
+        Assert.Contains(FirstConnectionId, exception.Message);
+        Assert.Contains("second-factor credentials", exception.Message);
+    }
+
     #endregion
 
     #region Round trip Tests

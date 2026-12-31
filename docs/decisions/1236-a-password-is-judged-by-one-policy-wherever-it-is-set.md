@@ -24,7 +24,8 @@ NIST SP 800-63B-4 §3.1.1.2 sets what a verifier requires of a password:
   gives the reason when it refuses one;
 - the verifier offers guidance for choosing a password.
 
-The server has no second factor, so a password is the only factor and the 15-character requirement applies.
+No connection requires a second factor by default, so a password can be an account's only factor and the 15-character
+requirement applies.
 
 The rules for setting a password belong to the verifier, not to one store: the Entity Framework store, the ASP.NET Core
 Identity adapter and a consumer's own store each hold a password, and each differs in what it refuses.

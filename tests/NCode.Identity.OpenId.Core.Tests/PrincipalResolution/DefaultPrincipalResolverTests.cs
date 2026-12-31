@@ -451,13 +451,15 @@ public sealed class DefaultPrincipalResolverTests : BaseTests
     {
         var resolver = CreateIdentityResolver();
 
-        await Assert.ThrowsAsync<ArgumentException>(async () =>
+        var exception = await Assert.ThrowsAsync<ArgumentException>(async () =>
             await resolver.ResolvePrincipalIdAsync(
                 CreateStrictMock<OpenIdContext>().Object,
                 CreateConnectionIdentity(subject: string.Empty),
                 CancellationToken.None
             )
         );
+
+        Assert.Equal("identity.Subject", exception.ParamName);
     }
 
     #endregion

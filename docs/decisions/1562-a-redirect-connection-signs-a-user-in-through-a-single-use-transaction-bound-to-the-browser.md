@@ -20,9 +20,9 @@ form does not have.
 
 The forces:
 
-- **Three protocols, one round trip.** OpenID Connect, SAML 2.0 and WS-Federation each send the browser out with a value
-  that must come back (`state`, `RelayState`, `wctx`) and return a response to an address registered at the provider.
-  What differs is how the request is built and how the response is judged.
+- **Two protocols, one round trip.** OpenID Connect and SAML 2.0 each send the browser out with a value that must come
+  back (`state`, `RelayState`) and return a response to an address registered at the provider. What differs is how the
+  request is built and how the response is judged.
 - **The response arrives from outside.** Anyone can make a browser open the callback address. A response must belong to
   a sign-in this server started, in this browser, through this connection, and must count once on every replica (RFC
   6749 §10.12, RFC 9700 §4.7).
@@ -48,15 +48,15 @@ once and that only the browser that started it can open, and the finalization ev
 
 ### 1. The seam
 
-`ConnectionSignInMethods.Redirect`, `redirect`, is the sign-in method of `oidc`, `saml` and `wsfed` alike, so the pages
-and `IConnectionResolver.GetAllowedAsync` find their connections without naming a protocol. A strategy that declares it
+`ConnectionSignInMethods.Redirect`, `redirect`, is the sign-in method of `oidc` and `saml` alike, so the pages and
+`IConnectionResolver.GetAllowedAsync` find their connections without naming a protocol. A strategy that declares it
 implements `IRedirectConnectionStrategy`, which extends `IConnectionStrategy` and lives beside it in
 `NCode.Identity.OpenId.Abstractions`, namespace `NCode.Identity.OpenId.Connections`. The host refuses to start when a
 strategy declares the method without the interface.
 
 | Member | Contract |
 | --- | --- |
-| `StateParameterName` | The callback parameter that carries the surface's state back: `state`, `RelayState` or `wctx` |
+| `StateParameterName` | The callback parameter that carries the surface's state back: `state` or `RelayState` |
 | `AcceptsFormPost` | Whether the provider posts its response, as SAML 2.0's HTTP-POST binding does |
 | `BeginAsync` | Takes the resolved connection, the callback address, the state and the freshness the parked request asks for (`prompt=login`, `max_age`); returns the address to redirect the browser to and one JSON object to keep, such as a nonce and a PKCE verifier |
 | `CompleteAsync` | Takes the resolved connection, the callback address, the kept object and the callback's parameters; returns an `UpstreamIdentity` ([ADR-1564](1564-a-connection-maps-only-listed-claims-and-vouches-for-emails-only-in-its-trusted-domains.md)) or a failure reason |
@@ -171,6 +171,8 @@ session cookie and the redirect to the return address, which must still be local
 - `auth_time` is the time the provider asserts, never later than the callback, and otherwise the callback's time. The
   provider is asked to authenticate afresh when the parked request asks for it, and a response older than `max_age`
   fails.
+- A provider can say when the user's session with it ends, as SAML 2.0's `SessionNotOnOrAfter` does. The session created
+  here then ends no later, whatever `session_absolute_lifetime` allows.
 
 ### 7. Failures
 
@@ -188,9 +190,9 @@ connection and a reason of its own vocabulary, and records the outcome as the au
   host that registers no redirect strategy has no connection that reaches them.
 - Each protocol is one opt-in implementation package named for its technology
   ([ADR-1500](1500-every-package-names-one-capability-under-the-ncode-identity-prefix-as-an-abstractions-and-implementation-pair.md)
-  decision 2): `NCode.Identity.OpenId.Connections.OpenIdConnect`, `NCode.Identity.OpenId.Connections.Saml` and
-  `NCode.Identity.OpenId.Connections.WsFederation`. It references abstractions alone, so a host without the interactive
-  surface can still register a strategy to accept its provider's tokens
+  decision 2): `NCode.Identity.OpenId.Connections.OpenIdConnect` and `NCode.Identity.OpenId.Connections.Saml`. It
+  references abstractions alone, so a host without the interactive surface can still register a strategy to accept its
+  provider's tokens
   ([ADR-1565](1565-an-upstream-token-selects-its-connection-by-issuer-and-counts-only-for-opted-in-uses.md)).
 
 ## Options considered

@@ -43,16 +43,17 @@ connection.**
 
 `UpstreamIdentity`, in `NCode.Identity.OpenId.Abstractions`, namespace `NCode.Identity.OpenId.Connections`, is what a
 strategy returns for a validated response, token or assertion: the `Subject`, the `Issuer`, the time and the methods of
-the authentication when the provider asserts them, the upstream claims, and the connection's `ConnectionClaimMapping`,
-which the strategy reads from its options.
+the authentication and the end of the user's session with the provider when the provider asserts them, the upstream
+claims, and the connection's `ConnectionClaimMapping`, which the strategy reads from its options.
 
 `IUpstreamPrincipalFactory`, with its default in `NCode.Identity.OpenId.Core`, turns it into a `ClaimsPrincipal`. The
 callback of a redirect sign-in
 ([ADR-1562](1562-a-redirect-connection-signs-a-user-in-through-a-single-use-transaction-bound-to-the-browser.md)), token
-exchange and the JWT bearer grant
-([ADR-1565](1565-an-upstream-token-selects-its-connection-by-issuer-and-counts-only-for-opted-in-uses.md)) all build
-their principal through it. The mapping itself is a pure function of the upstream claims and the mapping document, so
-each rule is tested without a server.
+exchange and the bearer assertion grants
+([ADR-1565](1565-an-upstream-token-selects-its-connection-by-issuer-and-counts-only-for-opted-in-uses.md),
+[ADR-1576](1576-a-saml-assertion-is-a-presented-token-that-the-saml-bearer-grant-spends-once.md)) all build their
+principal through it. The mapping itself is a pure function of the upstream claims and the mapping document, so each
+rule is tested without a server.
 
 ### 2. The mapping
 
@@ -78,7 +79,9 @@ Every strategy of an upstream provider embeds the same object in its options, as
   tenant.
 - Without `claims`, the strategy's default mapping applies. For `oidc` it copies `name`, `given_name`, `family_name`,
   `middle_name`, `nickname`, `preferred_username`, `profile`, `picture`, `website`, `gender`, `birthdate`, `zoneinfo`,
-  `locale`, `email` and `phone_number` under their own names.
+  `locale`, `email` and `phone_number` under their own names. For `saml` it reads the attribute names that
+  [ADR-1574](1574-a-saml-sign-in-takes-one-solicited-signed-assertion-and-one-name-identifier-format.md) section 6
+  lists.
 - A mapping holds no template, expression or constant. A deployment that must compute a claim replaces the factory or
   registers a handler in the claims pipeline
   ([ADR-1055](1055-subject-metadata-lives-on-the-principal-and-projects-into-tokens-as-nested-claims-at-issuance.md)).
@@ -120,8 +123,10 @@ the connection's name and settings. The provider's authentication methods reach 
 
 ### 5. The subject
 
-The identity's subject is the provider's subject, unchanged: the `sub` of an OpenID provider. No option selects another
-claim, because every other claim can be reassigned to another person.
+The identity's subject is the provider's subject, unchanged: the `sub` of an OpenID provider, or the value of a SAML
+provider's `NameID` in the one format the connection accepts
+([ADR-1574](1574-a-saml-sign-in-takes-one-solicited-signed-assertion-and-one-name-identifier-format.md) section 5). No
+option selects another claim, because every other claim can be reassigned to another person.
 
 An upstream subject means something only inside its connection. A path that has authenticated an `UpstreamIdentity`
 hands `IPrincipalResolver.ResolvePrincipalIdAsync` a `ConnectionIdentity`: the connection, the provider's subject and

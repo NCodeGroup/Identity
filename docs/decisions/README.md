@@ -266,6 +266,7 @@ The records are grouped by area; within an area they are in number order.
 | [1401](./1401-userinfo-authenticates-an-access-token-returns-enricher-built-claims-and-audits-disclosures-on-opt-in.md) | UserInfo authenticates an access token, returns enricher-built claims, and audits disclosures on opt-in | Accepted |
 | [1498](./1498-protocol-endpoints-answer-the-x-fapi-interaction-id-header.md) | Protocol endpoints answer the x-fapi-interaction-id header | Accepted |
 | [1565](./1565-an-upstream-token-selects-its-connection-by-issuer-and-counts-only-for-opted-in-uses.md) | An upstream token selects its connection by issuer and counts only for opted-in uses | Accepted |
+| [1576](./1576-a-saml-assertion-is-a-presented-token-that-the-saml-bearer-grant-spends-once.md) | A SAML assertion is a presented token that the SAML bearer grant spends once | Accepted |
 
 ### Client authentication and outbound calls
 
@@ -362,6 +363,10 @@ The records are grouped by area; within an area they are in number order.
 | [1566](./1566-a-second-factor-is-a-registered-kind-that-a-sign-in-asks-for-through-one-seam.md) | A second factor is a registered kind that a sign-in asks for through one seam | Accepted |
 | [1567](./1567-a-totp-code-and-a-recovery-code-are-each-accepted-once-and-limited-per-account.md) | A TOTP code and a recovery code are each accepted once and limited per account | Accepted |
 | [1568](./1568-a-passkey-is-a-second-factor-scoped-to-its-tenants-issuer-host.md) | A passkey is a second factor scoped to its tenant's issuer host | Accepted |
+| [1572](./1572-a-tenant-federates-over-openid-connect-or-saml-and-not-over-ws-federation.md) | A tenant federates over OpenID Connect or SAML and not over WS-Federation | Accepted |
+| [1573](./1573-the-saml-strategy-reads-only-the-octets-a-verified-signature-covers.md) | The SAML strategy reads only the octets a verified signature covers | Accepted |
+| [1574](./1574-a-saml-sign-in-takes-one-solicited-signed-assertion-and-one-name-identifier-format.md) | A SAML sign-in takes one solicited, signed assertion and one name identifier format | Accepted |
+| [1575](./1575-a-saml-connection-trusts-its-providers-metadata-and-publishes-its-own.md) | A SAML connection trusts its provider's metadata and publishes its own | Accepted |
 
 ### Frontend, BFF and browser security
 

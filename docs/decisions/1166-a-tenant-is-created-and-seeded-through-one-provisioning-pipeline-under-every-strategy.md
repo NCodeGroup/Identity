@@ -78,7 +78,9 @@ and the open-ended set of contributors is the fan-out.
    that follow see the change before the commit.
 4. Steps registered through `TenantSeedContext.RunAfterCommit` run in order after the seed commits, each on its own
    bounded token (`PostCommitWork`). A seed that loses its commit to a concurrent seed runs again with a fresh context,
-   and the discarded attempt's steps never run.
+   and the discarded attempt's steps never run. Steps registered through `TenantSeedContext.RunAfterFailure` run in
+   order once a contributor or the commit fails, each on its own bounded token, before the seed runs again or its
+   failure surfaces, so the remote keys a discarded attempt generated are destroyed (ADR-1471 decision 8).
 
 ### The row the seed committed
 

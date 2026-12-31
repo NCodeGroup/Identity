@@ -249,7 +249,7 @@ public sealed class FederatedIdentityStoreTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task GetByConnectionSubjectsAsync_WhenTheSubjectsDifferInCase_MatchesThem()
+    public async Task GetByConnectionSubjectsAsync_WhenTheSubjectsDifferInCase_ReturnsNone()
     {
         await SeedPrincipalAsync(PrincipalId, CancellationToken.None);
         await Store.AddAsync(
@@ -264,8 +264,40 @@ public sealed class FederatedIdentityStoreTests : IAsyncLifetime
             CancellationToken.None
         );
 
-        var identity = Assert.Single(loaded);
-        Assert.Equal(PrincipalId, identity.PrincipalId);
+        Assert.Empty(loaded);
+    }
+
+    // A subject is a case-sensitive string (OpenID Connect Core 1.0 §2).
+    [Fact]
+    public async Task GetByConnectionSubjectAsync_WhenTwoSubjectsDifferInCase_ReadsEachItsOwnIdentity()
+    {
+        const string secondPrincipalId = "principal-2";
+        var secondSubject = Subject.ToUpperInvariant();
+        await SeedPrincipalAsync(PrincipalId, CancellationToken.None);
+        await SeedPrincipalAsync(secondPrincipalId, CancellationToken.None);
+        await Store.AddAsync(
+            CreateIdentity("identity-1", PrincipalId, ConnectionId, Subject),
+            CancellationToken.None
+        );
+        await Store.AddAsync(
+            CreateIdentity("identity-2", secondPrincipalId, ConnectionId, secondSubject),
+            CancellationToken.None
+        );
+        await DbContext.SaveChangesAsync();
+
+        var first = await Store.GetByConnectionSubjectAsync(
+            ConnectionId,
+            Subject,
+            CancellationToken.None
+        );
+        var second = await Store.GetByConnectionSubjectAsync(
+            ConnectionId,
+            secondSubject,
+            CancellationToken.None
+        );
+
+        Assert.Equal(PrincipalId, first?.PrincipalId);
+        Assert.Equal(secondPrincipalId, second?.PrincipalId);
     }
 
     [Fact]

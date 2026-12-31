@@ -37,10 +37,11 @@ public interface IFederatedIdentityStore : IStore
 
     /// <summary>
     /// Attempts to get a federated identity from the store by its <c>(connection, subject)</c> natural key (the lookup
-    /// used to resolve an authenticated caller to a principal).
+    /// used to resolve an authenticated identity to a principal).
     /// </summary>
     /// <param name="connectionId">The identifier of the connection that authenticated the identity.</param>
-    /// <param name="subject">The subject value issued by the connection.</param>
+    /// <param name="subject">The subject value issued by the connection, which is compared verbatim: a subject is a
+    /// case-sensitive string.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
     /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing the
     /// <see cref="PersistedFederatedIdentity"/> if found; otherwise <c>null</c>.</returns>
@@ -55,7 +56,7 @@ public interface IFederatedIdentityStore : IStore
     /// call; a subject with no identity contributes none.
     /// </summary>
     /// <param name="connectionId">The identifier of the connection that authenticated the identities.</param>
-    /// <param name="subjects">The subject values issued by the connection.</param>
+    /// <param name="subjects">The subject values issued by the connection, each compared verbatim.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
     /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing the identities that
     /// match the connection and any of the <paramref name="subjects"/>.</returns>

@@ -141,7 +141,6 @@ internal class FederatedIdentityStore(
             ConnectionId = connectionEntity.Id,
             Issuer = identity.Issuer,
             Subject = identity.Subject,
-            NormalizedSubject = Normalize(identity.Subject),
             JoinKeyKind = identity.JoinKey?.Kind,
             JoinKey = identity.JoinKey?.Value,
             NormalizedJoinKey = Normalize(identity.JoinKey?.Value),
@@ -176,11 +175,10 @@ internal class FederatedIdentityStore(
     )
     {
         var normalizedConnectionId = Normalize(connectionId);
-        var normalizedSubject = Normalize(subject);
         var entity = await GetEntityOrDefaultAsync(
             identity =>
                 identity.Connection.NormalizedConnectionId == normalizedConnectionId
-                && identity.NormalizedSubject == normalizedSubject,
+                && identity.Subject == subject,
             cancellationToken
         );
         return entity is null ? null : await MapFromEntityAsync(entity, cancellationToken);
@@ -199,20 +197,13 @@ internal class FederatedIdentityStore(
         }
 
         var normalizedConnectionId = Normalize(connectionId);
-        var normalizedSubjects = new List<string>(subjects.Count);
-        foreach (var subject in subjects)
-        {
-            var normalizedSubject = Normalize(subject);
-            normalizedSubjects.Add(normalizedSubject);
-        }
-
         var entities = await DbContext
             .FederatedIdentities.Include(entity => entity.FederatedPrincipal)
             .Include(entity => entity.Connection)
             .Include(entity => entity.Tenant)
             .Where(entity =>
                 entity.Connection.NormalizedConnectionId == normalizedConnectionId
-                && normalizedSubjects.Contains(entity.NormalizedSubject)
+                && subjects.Contains(entity.Subject)
             )
             .ToListAsync(cancellationToken);
 

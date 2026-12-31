@@ -385,8 +385,8 @@ public interface IAuditEventRecorder
     /// </summary>
     /// <param name="openIdContext">The <see cref="OpenIdContext"/> associated with the current request.</param>
     /// <param name="errorCode">The machine-readable error code the request was refused with.</param>
-    /// <param name="attemptedUsername">The unverified user name the request presented. It is recorded as
-    /// <c>details.attempted_username</c>, never as the subject id.</param>
+    /// <param name="attemptedUsername">The unverified identifier the request presented, a user name or an email
+    /// address. It is recorded as <c>details.attempted_username</c>, never as the subject id.</param>
     /// <param name="cancellationToken">
     /// The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.
     /// </param>

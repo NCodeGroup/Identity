@@ -4,11 +4,15 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using NCode.Identity.Dispatch;
 using NCode.Identity.OpenId.Integration.Tests.Infrastructure;
 using NCode.Identity.OpenId.SecretProtection;
+using NCode.Identity.OpenId.Settings;
+using NCode.Identity.OpenId.Tenants;
 using NCode.Identity.Secrets.Persistence.Auditing;
+using NCode.Mediator;
 using NCode.Secrets.RemoteKeys;
 using Xunit;
 
@@ -137,6 +141,46 @@ public class KeyVaultDestructionTests : IAsyncLifetime
 
     #endregion
 
+    #region SeedTenant Tests
+
+    [Fact]
+    public async Task SeedTenant_WhenAContributorFailsAfterTheKeyIsGenerated_DeletesTheKey()
+    {
+        // The tenant's seed generates its one key in the vault, then a later contributor fails the seed.
+        await using var host = Factory.WithWebHostBuilder(builder =>
+        {
+            builder.UseSetting(
+                $"OpenId:Platform:Settings:{OpenIdSettingNames.TenantKeyProvider}",
+                RemoteKeyProviderNames.AzureKeyVault
+            );
+            builder.UseSetting("OpenId:Tenant:KeyProvisioning:Keys:0:Algorithm", "ES256");
+            builder.ConfigureTestServices(serviceCollection =>
+                serviceCollection.AddSingleton<
+                    ICommandHandler<SeedTenantCommand>,
+                    FailingSeedContributor
+                >()
+            );
+        });
+        await using var scope = host.Services.CreateAsyncScope();
+        var provisioner = scope.ServiceProvider.GetRequiredService<ITenantProvisioner>();
+        await provisioner.EnsureCreatedAsync(
+            HostApplicationFactory.TeamId,
+            HostApplicationFactory.TenantId,
+            HostApplicationFactory.TenantId,
+            CancellationToken.None
+        );
+
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(async () =>
+            await provisioner.SeedAsync(HostApplicationFactory.TenantId, CancellationToken.None)
+        );
+
+        Assert.Equal(FailingSeedContributor.Message, exception.Message);
+        Assert.Empty(Vault.KeyNames);
+        Assert.Single(Vault.DeletedKeyNames);
+    }
+
+    #endregion
+
     // Creates a signing key of the tenant in the vault through the management API and returns its secret's identifier.
     // The tenant's successive keys for one algorithm share one group, so they are versions of one key of the vault.
     private async ValueTask<string> CreateSecretAsync(
@@ -223,5 +267,21 @@ public class KeyVaultDestructionTests : IAsyncLifetime
             },
             cancellationToken
         );
+    }
+
+    // A seed contributor that runs after every other one, the contributor that generates the tenant's keys among them,
+    // and fails the seed.
+    private sealed class FailingSeedContributor
+        : ICommandHandler<SeedTenantCommand>,
+            ISupportMediatorPriority
+    {
+        public const string Message = "The seed fails after its keys are generated.";
+
+        public int MediatorPriority => DefaultMediatorPriorities.Low - 1;
+
+        public ValueTask HandleAsync(
+            SeedTenantCommand command,
+            CancellationToken cancellationToken
+        ) => ValueTask.FromException(new InvalidOperationException(Message));
     }
 }

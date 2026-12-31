@@ -22,7 +22,7 @@ internal static class DefaultRegistration
     extension(IServiceBuilder<OpenIdCoreLibrary> builder)
     {
         /// <summary>
-        /// Registers the sources of the protected values the family stores (stored secrets, grant payloads and
+        /// Registers the sources of the protected values the family stores (stored secrets, grant and job payloads and
         /// audit-stream signing secrets), the announcement of master key and owner root key changes, the job that
         /// rewraps the values of retired keys, the policy that keeps the control-plane tenant under the deployment's
         /// root key, the resolver that names a tenant's team chain as the ancestors whose root keys can wrap its master
@@ -47,6 +47,10 @@ internal static class DefaultRegistration
             serviceCollection.TryAddEnumerableSingleton<
                 IProtectedValueSource,
                 AuditStreamSigningSecretValueSource
+            >();
+            serviceCollection.TryAddEnumerableSingleton<
+                IProtectedValueSource,
+                DispatchPayloadValueSource
             >();
 
             serviceCollection.TryAddEnumerableSingleton<

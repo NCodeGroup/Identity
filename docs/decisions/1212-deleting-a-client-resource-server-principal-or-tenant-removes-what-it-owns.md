@@ -39,9 +39,11 @@ that leaves a dependent behind (issue [#250](https://github.com/NCodeGroup/Ident
    identifier and the issuer of the tenant are retired
    ([ADR-1160](1160-a-tenant-is-named-by-its-creator-validated-by-its-strategy-and-never-reissued.md)).
 3. **The tenant store erases every tenant-owned entity.** The Entity Framework `TenantStore` removes every row of every
-   model entity that implements `ISupportTenantEntity` whose `NormalizedTenantId` is the tenant's, and the
-   `SecretEntity` rows that those rows reference through `ISupportSecretEntity`. The set of entities is read from the
-   model, as the tenant query filter reads it
+   model entity that implements `ISupportTenantEntity` whose `NormalizedTenantId` is the tenant's, every row of an
+   entity that implements `ISupportOptionalTenantEntity` whose `TenantId` is the tenant's, such as a dispatched job
+   ([ADR-1558](1558-a-dispatched-job-commits-with-its-change-to-a-database-outbox-that-the-cells-replicas-drain-under-claims.md)),
+   and the `SecretEntity` rows that those rows reference through `ISupportSecretEntity`. The set of entities is read
+   from the model, as the tenant query filter reads it
    ([ADR-1018](1018-tenant-selection-is-shared-and-tenant-bound-rows-are-scoped-at-the-persistence-layer.md)), so an
    entity that another package contributes, such as a local account, is erased with its tenant without a change to the
    store.

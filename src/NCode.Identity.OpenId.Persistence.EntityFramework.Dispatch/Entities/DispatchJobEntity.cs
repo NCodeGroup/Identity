@@ -4,6 +4,7 @@
 using System.ComponentModel.DataAnnotations;
 using Microsoft.EntityFrameworkCore;
 using NCode.Identity.Dispatch;
+using NCode.Identity.OpenId.Persistence.EntityFramework.Entities;
 using NCode.Identity.Persistence;
 
 namespace NCode.Identity.OpenId.Persistence.EntityFramework.Dispatch.Entities;
@@ -14,13 +15,14 @@ namespace NCode.Identity.OpenId.Persistence.EntityFramework.Dispatch.Entities;
 /// </summary>
 /// <remarks>
 /// This entity is intentionally not tenant-scoped: platform jobs have no tenant, and only the drainer reads across
-/// owners. The payload is an envelope that the dispatch payload protector produced.
+/// owners. It is an <see cref="ISupportOptionalTenantEntity"/>, so removing a tenant removes its jobs. The payload is
+/// an envelope that the dispatch payload protector produced.
 /// </remarks>
 // See ADR-1558.
 [Index(nameof(State), nameof(DueWhen))]
 [Index(nameof(State), nameof(CompletedWhen))]
 [Index(nameof(State), nameof(CreatedWhen))]
-internal sealed class DispatchJobEntity
+internal sealed class DispatchJobEntity : ISupportOptionalTenantEntity
 {
     /// <summary>
     /// Gets the identifier of the job, which is the primary key.

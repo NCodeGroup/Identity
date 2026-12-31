@@ -59,8 +59,9 @@ NCode.Identity's rules for Entity Framework Core models, stores, migrations and 
   ([ADR-1199](../../docs/decisions/1199-tenant-usage-is-a-daily-ledger-that-replicas-add-to-once-and-prune-in-batches.md)).
 - 👁 **Deleting an owner removes what it owns, in the same unit of work, through the change tracker.** A client's
   removal takes its secrets, client grants, consents and grants; a client's or a resource server's removal also takes
-  the role assignments at its node, ownership included; a tenant's takes every `ISupportTenantEntity` row of the model,
-  so an entity a package contributes is erased with its tenant. Foreign keys stay `Restrict`. See
+  the role assignments at its node, ownership included; a tenant's takes every `ISupportTenantEntity` row of the model
+  and every `ISupportOptionalTenantEntity` row that names it, so an entity a package contributes is erased with its
+  tenant. Foreign keys stay `Restrict`. See
   [ADR-1212](../../docs/decisions/1212-deleting-a-client-resource-server-principal-or-tenant-removes-what-it-owns.md).
 - 👁 **An Entity Framework store issues no `ExecuteUpdate`/`ExecuteDelete`.** EF InMemory, the hermetic host's provider,
   does not support them, and they bypass the concurrency-token interceptor; a bulk removal stages a bounded batch and

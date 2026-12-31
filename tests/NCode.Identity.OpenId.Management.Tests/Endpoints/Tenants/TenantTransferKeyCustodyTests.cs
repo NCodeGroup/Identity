@@ -6,6 +6,7 @@ using System.Text.Json;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using NCode.Identity.Cryptography;
+using NCode.Identity.Dispatch;
 using NCode.Identity.OpenId.Authentication.Clients;
 using NCode.Identity.OpenId.Contexts;
 using NCode.Identity.OpenId.GlobalDirectory;
@@ -39,6 +40,7 @@ public sealed class TenantTransferKeyCustodyTests
     private Mock<IStoreManagerFactory> MockStoreManagerFactory { get; } = new();
     private Mock<IStoreManager> MockStoreManager { get; } = new();
     private Mock<ITenantStore> MockTenantStore { get; } = new();
+    private Mock<IDispatchJobStore> MockDispatchJobStore { get; } = new();
     private Mock<IAuthorizationService> MockAuthorizationService { get; } = new();
     private Mock<IClientKeyImporter> MockClientKeyImporter { get; } = new();
     private Mock<ISecretSerializer> MockSecretSerializer { get; } = new();
@@ -54,6 +56,9 @@ public sealed class TenantTransferKeyCustodyTests
             .Setup(x => x.CreateAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync(MockStoreManager.Object);
         MockStoreManager.Setup(x => x.GetStore<ITenantStore>()).Returns(MockTenantStore.Object);
+        MockStoreManager
+            .Setup(x => x.GetStore<IDispatchJobStore>())
+            .Returns(MockDispatchJobStore.Object);
         MockStoreManager
             .Setup(x => x.SaveChangesAsync(It.IsAny<CancellationToken>()))
             .Returns(ValueTask.CompletedTask);

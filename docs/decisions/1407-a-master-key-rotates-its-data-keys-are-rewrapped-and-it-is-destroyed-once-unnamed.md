@@ -49,10 +49,12 @@ a retired key is destroyed once a scan finds no value that still names it. The p
 5. **Protected values are found through an open strategy collection.** `IProtectedValueSource` has two members:
    `RewrapAsync(owner, masterKeyIds)` rewraps every value of the source that names one of the keys, and
    `FindReferencedAsync(owner, masterKeyIds)` answers the subset that a value still names. Every source is asked once
-   per owner, and a source ignores an owner it holds nothing for. The family registers four: the stored secrets of a
+   per owner, and a source ignores an owner it holds nothing for. The family registers five: the stored secrets of a
    tenant (its tenant record, clients and resource servers), the grant payloads of a tenant, the signing secrets of a
    tenant's audit streams
    ([ADR-1534](1534-a-tenants-audit-records-stream-to-its-endpoints-read-forward-from-the-audit-store-and-signed-as-standard-webhooks.md)),
+   the payloads of the pending and parked jobs of a tenant or the platform
+   ([ADR-1558](1558-a-dispatched-job-commits-with-its-change-to-a-database-outbox-that-the-cells-replicas-drain-under-claims.md)),
    and the platform's Data Protection key ring. A package that protects its own values registers a source for them
    ([ADR-1150](1150-vocabularies-are-open-unless-provably-closed.md)); a value that no source reports is not rewrapped
    and becomes unreadable once its key is destroyed.

@@ -12,6 +12,7 @@ using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Options;
 using NCode.Buffers;
 using NCode.Identity.Cryptography;
+using NCode.Identity.Dispatch;
 using NCode.Identity.Events.Audit;
 using NCode.Identity.OpenId.Authentication.Clients;
 using NCode.Identity.OpenId.GlobalDirectory;
@@ -119,6 +120,19 @@ internal class TenantTransferApiEndpointHandler(
             statusCode: StatusCodes.Status409Conflict
         );
 
+    /// <summary>
+    /// Gets the problem that refuses to move a tenant that owns pending dispatched jobs, which are delivered or parked
+    /// in this cell before the tenant leaves it, because the release removes them with the tenant's master keys.
+    /// </summary>
+    /// <param name="refusedAction">The refused action as a past participle, such as <c>exported</c>.</param>
+    /// <returns>The <c>409</c> <see cref="ProblemHttpResult"/>.</returns>
+    // See ADR-1558.
+    private static ProblemHttpResult PendingJobsProblem(string refusedAction) =>
+        TypedResults.Problem(
+            detail: $"The tenant owns dispatched jobs that are still pending in this cell, and cannot be {refusedAction} until each is delivered or parked.",
+            statusCode: StatusCodes.Status409Conflict
+        );
+
     /// <inheritdoc />
     public void Map(IEndpointRouteBuilder endpoints)
     {
@@ -159,7 +173,7 @@ internal class TenantTransferApiEndpointHandler(
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
     /// <response code="204">The tenant is released from this cell.</response>
     /// <response code="404">The tenant does not exist in this cell.</response>
-    /// <response code="409">The tenant is required by the deployment, or the global directory does not place the tenant in another cell.</response>
+    /// <response code="409">The tenant is required by the deployment, the global directory does not place the tenant in another cell, or the tenant owns dispatched jobs that are still pending in this cell.</response>
     /// <response code="503">The global directory is unavailable; nothing is released.</response>
     [EndpointName("api/tenants/release-moved/create")]
     internal virtual async ValueTask<IResult> ReleaseMovedTenantAsync(
@@ -219,6 +233,14 @@ internal class TenantTransferApiEndpointHandler(
             );
         }
 
+        // The release removes the tenant's jobs with its master keys, so each pending job settles here first
+        // (ADR-1558).
+        var dispatchJobStore = storeManager.GetStore<IDispatchJobStore>();
+        if (await dispatchJobStore.HasPendingAsync(tenant.TenantId, cancellationToken))
+        {
+            return PendingJobsProblem("released");
+        }
+
         for (var index = TenantTransferContributors.Count - 1; index >= 0; index--)
         {
             await TenantTransferContributors[index].RemoveAsync(tenantId, cancellationToken);
@@ -251,7 +273,7 @@ internal class TenantTransferApiEndpointHandler(
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
     /// <response code="200">The export, a compact <c>JWE</c> to the recipient key, which names the target cell.</response>
     /// <response code="404">The tenant does not exist.</response>
-    /// <response code="409">The tenant is required by the deployment or is not disabled, or the directory refuses to record the offer of the tenant to the target cell; when the directory places the tenant in another cell, the problem's <c>placedCell</c> names that cell.</response>
+    /// <response code="409">The tenant is required by the deployment, is not disabled or owns dispatched jobs that are still pending in this cell, or the directory refuses to record the offer of the tenant to the target cell; when the directory places the tenant in another cell, the problem's <c>placedCell</c> names that cell.</response>
     /// <response code="422">The target cell is not a valid cell name, the recipient key is refused, it is not an elliptic curve key on <c>P-256</c> for encryption, or the tenant's package is over the 64 MiB ceiling of a tenant move.</response>
     /// <response code="503">The global directory is unavailable; nothing is exported.</response>
     [EndpointName("api/tenants/export/create")]
@@ -312,6 +334,14 @@ internal class TenantTransferApiEndpointHandler(
                 detail: "A tenant must be disabled before it is exported, so that nothing changes while it moves.",
                 statusCode: StatusCodes.Status409Conflict
             );
+        }
+
+        // A tenant's pending jobs settle in this cell before it leaves it, because only this cell delivers them
+        // (ADR-1558).
+        var dispatchJobStore = storeManager.GetStore<IDispatchJobStore>();
+        if (await dispatchJobStore.HasPendingAsync(tenant.TenantId, cancellationToken))
+        {
+            return PendingJobsProblem("exported");
         }
 
         // The tenant's keys are fenced before the directory is asked, so no key operation of this cell runs while the

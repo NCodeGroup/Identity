@@ -8,6 +8,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
 using NCode.Identity.Cryptography;
+using NCode.Identity.Dispatch;
 using NCode.Identity.OpenId.Authentication.Clients;
 using NCode.Identity.OpenId.Contexts;
 using NCode.Identity.OpenId.GlobalDirectory;
@@ -46,6 +47,7 @@ public sealed class TenantTransferApiEndpointHandlerTests : IDisposable
     private Mock<IStoreManagerFactory> MockStoreManagerFactory { get; }
     private Mock<IStoreManager> MockStoreManager { get; }
     private Mock<ITenantStore> MockTenantStore { get; }
+    private Mock<IDispatchJobStore> MockDispatchJobStore { get; }
     private Mock<IAuthorizationService> MockAuthorizationService { get; }
     private Mock<ICryptoService> MockCryptoService { get; }
     private Mock<IClientKeyImporter> MockClientKeyImporter { get; }
@@ -70,6 +72,7 @@ public sealed class TenantTransferApiEndpointHandlerTests : IDisposable
         MockStoreManagerFactory = MockRepository.Create<IStoreManagerFactory>();
         MockStoreManager = MockRepository.Create<IStoreManager>();
         MockTenantStore = MockRepository.Create<ITenantStore>();
+        MockDispatchJobStore = MockRepository.Create<IDispatchJobStore>();
         MockAuthorizationService = MockRepository.Create<IAuthorizationService>();
         MockCryptoService = MockRepository.Create<ICryptoService>();
         MockClientKeyImporter = MockRepository.Create<IClientKeyImporter>();
@@ -438,6 +441,20 @@ public sealed class TenantTransferApiEndpointHandlerTests : IDisposable
             .Verifiable();
     }
 
+    // A move past the tenant's other checks reads whether the tenant owns a pending job, which it refuses to leave
+    // behind.
+    private void SetupPendingJobs(bool hasPending)
+    {
+        MockStoreManager
+            .Setup(x => x.GetStore<IDispatchJobStore>())
+            .Returns(MockDispatchJobStore.Object)
+            .Verifiable();
+        MockDispatchJobStore
+            .Setup(x => x.HasPendingAsync(TenantId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(hasPending)
+            .Verifiable();
+    }
+
     private void SetupPlacement(string? cell) =>
         MockTenantDirectory
             .Setup(x => x.GetPlacementOrDefaultAsync(TenantId, It.IsAny<CancellationToken>()))
@@ -582,6 +599,7 @@ public sealed class TenantTransferApiEndpointHandlerTests : IDisposable
         SetupImportAccepted();
         var recipient = SetupRecipientKey();
         SetupStore(CreateTenant(isDisabled: true));
+        SetupPendingJobs(hasPending: false);
         SetupOffer(MoveOfferResult.Offered());
         var calls = SetupContributors();
         SetupMasterKeys(recipient);
@@ -624,6 +642,7 @@ public sealed class TenantTransferApiEndpointHandlerTests : IDisposable
         SetupImportAccepted();
         var recipient = SetupRecipientKey();
         SetupStore(CreateTenant(isDisabled: true));
+        SetupPendingJobs(hasPending: false);
         SetupOffer(MoveOfferResult.Offered());
         SetupContributors();
         SetupMasterKeys(recipient);
@@ -652,6 +671,7 @@ public sealed class TenantTransferApiEndpointHandlerTests : IDisposable
         SetupImportAccepted();
         SetupRecipientKey();
         SetupStore(CreateTenant(isDisabled: true));
+        SetupPendingJobs(hasPending: false);
         SetupOffer(MoveOfferResult.Conflict("The cells are in different regions."));
         SetupPlacement(CellName);
 
@@ -677,6 +697,7 @@ public sealed class TenantTransferApiEndpointHandlerTests : IDisposable
         SetupImportAccepted();
         SetupRecipientKey();
         SetupStore(CreateTenant(isDisabled: true));
+        SetupPendingJobs(hasPending: false);
         SetupOffer(
             MoveOfferResult.Conflict("The tenant 'tenant-1' is not placed in the cell 'cell-a'.")
         );
@@ -708,6 +729,7 @@ public sealed class TenantTransferApiEndpointHandlerTests : IDisposable
         SetupImportAccepted();
         SetupRecipientKey();
         SetupStore(CreateTenant(isDisabled: true));
+        SetupPendingJobs(hasPending: false);
         SetupOffer(MoveOfferResult.Conflict("The cells are in different regions."));
         MockTenantDirectory
             .Setup(x => x.GetPlacementOrDefaultAsync(TenantId, It.IsAny<CancellationToken>()))
@@ -736,6 +758,7 @@ public sealed class TenantTransferApiEndpointHandlerTests : IDisposable
         SetupImportAccepted();
         SetupRecipientKey();
         SetupStore(CreateTenant(isDisabled: true));
+        SetupPendingJobs(hasPending: false);
         SetupFence();
         SetupFenceSaves();
         MockTenantDirectory
@@ -796,6 +819,30 @@ public sealed class TenantTransferApiEndpointHandlerTests : IDisposable
 
         var problem = Assert.IsType<ProblemHttpResult>(result);
         Assert.Equal(StatusCodes.Status409Conflict, problem.StatusCode);
+    }
+
+    [Fact]
+    public async Task ExportTenantAsync_WhenTheTenantOwnsPendingJobs_ReturnsConflictAndExportsNothing()
+    {
+        SetupAuthorization(AuthorizationResult.Success());
+        SetupImportAccepted();
+        SetupRecipientKey();
+        SetupStore(CreateTenant(isDisabled: true));
+        SetupPendingJobs(hasPending: true);
+
+        var result = await Handler.ExportTenantAsync(
+            CreateHttpContext(),
+            TenantId,
+            CreateRequest(),
+            CancellationToken.None
+        );
+
+        var problem = Assert.IsType<ProblemHttpResult>(result);
+        Assert.Equal(StatusCodes.Status409Conflict, problem.StatusCode);
+        Assert.Equal(
+            "The tenant owns dispatched jobs that are still pending in this cell, and cannot be exported until each is delivered or parked.",
+            problem.ProblemDetails.Detail
+        );
     }
 
     [Fact]
@@ -970,6 +1017,7 @@ public sealed class TenantTransferApiEndpointHandlerTests : IDisposable
         SetupAuthorization(AuthorizationResult.Success());
         SetupStore(CreateTenant(isDisabled: true));
         SetupPlacement(TargetCell);
+        SetupPendingJobs(hasPending: false);
         var calls = SetupReleaseRemovals();
         SetupReleasedAudit();
 
@@ -981,6 +1029,28 @@ public sealed class TenantTransferApiEndpointHandlerTests : IDisposable
 
         Assert.IsType<NoContent>(result);
         Assert.Equal(["remove-accounts", "remove-core", "remove-tenant", "save"], calls);
+    }
+
+    [Fact]
+    public async Task ReleaseMovedTenantAsync_WhenTheTenantOwnsPendingJobs_ReturnsConflictAndReleasesNothing()
+    {
+        SetupAuthorization(AuthorizationResult.Success());
+        SetupStore(CreateTenant(isDisabled: true));
+        SetupPlacement(TargetCell);
+        SetupPendingJobs(hasPending: true);
+
+        var result = await Handler.ReleaseMovedTenantAsync(
+            CreateHttpContext(),
+            TenantId,
+            CancellationToken.None
+        );
+
+        var problem = Assert.IsType<ProblemHttpResult>(result);
+        Assert.Equal(StatusCodes.Status409Conflict, problem.StatusCode);
+        Assert.Equal(
+            "The tenant owns dispatched jobs that are still pending in this cell, and cannot be released until each is delivered or parked.",
+            problem.ProblemDetails.Detail
+        );
     }
 
     [Fact]
@@ -1081,6 +1151,7 @@ public sealed class TenantTransferApiEndpointHandlerTests : IDisposable
         SetupAuthorization(AuthorizationResult.Success());
         SetupStore(CreateTenant(isDisabled: true));
         SetupPlacement(TargetCell);
+        SetupPendingJobs(hasPending: false);
         SetupReleaseRemovals();
         SetupReleasedAudit();
 

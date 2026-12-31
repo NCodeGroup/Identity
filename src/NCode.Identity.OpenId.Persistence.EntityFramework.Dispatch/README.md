@@ -13,7 +13,10 @@ claim is one PostgreSQL `UPDATE … FROM (SELECT … FOR UPDATE SKIP LOCKED) …
 a drainer takes pending, due rows whose claim is absent or expired, oldest due first, and counts the attempt each claim
 starts. Completing, retrying and parking a job match the row's claim token, so a drainer whose claim expired changes
 nothing. Parked rows are listed in keyset pages without their payloads, returned to pending with their attempts reset,
-or deleted with their payloads, each by the row's identifier and only while it is parked.
+or deleted with their payloads, each by the row's identifier and only while it is parked. A row names its tenant, or no
+tenant for a job of the platform, and removing a tenant removes its rows. The master key rotation reads the payloads of
+an owner's pending and parked rows in keyset pages, and replaces each one only while the row still holds the payload it
+read, so a row delivered meanwhile keeps no payload.
 
 ## Related Packages
 

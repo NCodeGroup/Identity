@@ -47,7 +47,10 @@ tenant is created there instead.**
    leaves its cell, because it is part of its cell's deployment, which creates it on demand. The control-plane cell's
    root tenant is also the tenant the directory places in that cell from its own configuration
    (`DirectoryServer:ControlPlane:TenantId`), and that cell creates, judges and keys it without the directory, so the
-   directory refuses to offer or move it as well.
+   directory refuses to offer or move it as well. The export and the release also answer `409` while the tenant owns
+   dispatched jobs that are still pending in the source cell, so each is delivered or parked there before the tenant
+   leaves it: only the source cell runs them, and the release removes them with the tenant's master keys
+   ([ADR-1558](1558-a-dispatched-job-commits-with-its-change-to-a-database-outbox-that-the-cells-replicas-drain-under-claims.md)).
 2. **The target publishes a transfer key.** `ITenantTransferKeyService` makes an EC P-256 key with a random `kid`, `use`
    `enc` and `alg` `ECDH-ES+A256KW`, keeps its private half protected by Data Protection in a coordination record that
    expires after one hour, and returns the public JWK. `POST api/tenant-imports/transfer-keys` serves it. Taking the key

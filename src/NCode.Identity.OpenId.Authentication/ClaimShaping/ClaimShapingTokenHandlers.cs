@@ -3,7 +3,6 @@
 
 using System.Security.Claims;
 using NCode.Identity.OpenId.Authentication.Clients;
-using NCode.Identity.OpenId.Authentication.Tokens.Commands;
 using NCode.Identity.OpenId.Authentication.Tokens.Models;
 using NCode.Identity.OpenId.Contexts;
 using NCode.Identity.OpenId.Principals;
@@ -91,62 +90,4 @@ internal static class ClaimShapingTokenHandlers
 
         await runner.RunAsync(stage, applying, openIdContext, @event, api, cancellationToken);
     }
-}
-
-/// <summary>
-/// Runs the claim shapers of the <see cref="ClaimShapingStages.AccessToken"/> stage.
-/// </summary>
-internal sealed class ShapeAccessTokenClaimsHandler(
-    ClaimShapingRunner runner,
-    IPrincipalMetadataProvider metadataProvider
-) : ICommandHandler<GetAccessTokenPayloadClaimsCommand>, ISupportMediatorPriority
-{
-    /// <inheritdoc />
-    public int MediatorPriority => ClaimShapingTokenHandlers.Priority;
-
-    /// <inheritdoc />
-    public ValueTask HandleAsync(
-        GetAccessTokenPayloadClaimsCommand command,
-        CancellationToken cancellationToken
-    ) =>
-        ClaimShapingTokenHandlers.ShapeAsync(
-            runner,
-            metadataProvider,
-            ClaimShapingStages.AccessToken,
-            command.OpenIdContext,
-            command.OpenIdClient,
-            command.TokenContext,
-            command.SubjectClaims,
-            command.PayloadClaims,
-            cancellationToken
-        );
-}
-
-/// <summary>
-/// Runs the claim shapers of the <see cref="ClaimShapingStages.IdToken"/> stage.
-/// </summary>
-internal sealed class ShapeIdTokenClaimsHandler(
-    ClaimShapingRunner runner,
-    IPrincipalMetadataProvider metadataProvider
-) : ICommandHandler<GetIdTokenPayloadClaimsCommand>, ISupportMediatorPriority
-{
-    /// <inheritdoc />
-    public int MediatorPriority => ClaimShapingTokenHandlers.Priority;
-
-    /// <inheritdoc />
-    public ValueTask HandleAsync(
-        GetIdTokenPayloadClaimsCommand command,
-        CancellationToken cancellationToken
-    ) =>
-        ClaimShapingTokenHandlers.ShapeAsync(
-            runner,
-            metadataProvider,
-            ClaimShapingStages.IdToken,
-            command.OpenIdContext,
-            command.OpenIdClient,
-            command.TokenContext,
-            command.SubjectClaims,
-            command.PayloadClaims,
-            cancellationToken
-        );
 }

@@ -26,6 +26,7 @@ public sealed class LocalAccountCredentialValueSourceTests : IAsyncLifetime
 
     private static Guid NewKey { get; } = Guid.Parse("22222222-2222-2222-2222-222222222222");
 
+    private MockRepository MockRepository { get; } = new(MockBehavior.Strict);
     private ServiceProvider Provider { get; }
     private OpenIdDbContext DbContext { get; }
     private TestAmbientTenantAccessor Accessor { get; }
@@ -33,6 +34,8 @@ public sealed class LocalAccountCredentialValueSourceTests : IAsyncLifetime
     private LocalAccountStore Store { get; }
     private ILocalAccountCredentialStore Credentials => Store;
     private LocalAccountCredentialValueSource Source { get; }
+    private Mock<IStoreManager> StoreManager { get; }
+    private Mock<IStoreManagerFactory> StoreManagerFactory { get; }
 
     public LocalAccountCredentialValueSourceTests()
     {
@@ -49,7 +52,7 @@ public sealed class LocalAccountCredentialValueSourceTests : IAsyncLifetime
         DbContext.SeedTenant(keyGenerator, TenantB);
 
         Store = new LocalAccountStore(
-            new Mock<IStoreProvider>(MockBehavior.Strict).Object,
+            MockRepository.Create<IStoreProvider>().Object,
             keyGenerator,
             TestPageCursorProtector.Instance,
             new PlainPasswordHasher(),
@@ -57,22 +60,11 @@ public sealed class LocalAccountCredentialValueSourceTests : IAsyncLifetime
             DbContext
         );
 
-        var storeManager = new Mock<IStoreManager>(MockBehavior.Strict);
-        storeManager
-            .Setup(manager => manager.GetService(typeof(OpenIdDbContext)))
-            .Returns(DbContext);
-        storeManager
-            .Setup(manager => manager.SaveChangesAsync(It.IsAny<CancellationToken>()))
-            .Returns(async (CancellationToken token) => await DbContext.SaveChangesAsync(token));
-        storeManager.Setup(manager => manager.DisposeAsync()).Returns(ValueTask.CompletedTask);
-
-        var storeManagerFactory = new Mock<IStoreManagerFactory>(MockBehavior.Strict);
-        storeManagerFactory
-            .Setup(factory => factory.CreateAsync(It.IsAny<CancellationToken>()))
-            .ReturnsAsync(storeManager.Object);
+        StoreManager = MockRepository.Create<IStoreManager>();
+        StoreManagerFactory = MockRepository.Create<IStoreManagerFactory>();
 
         Source = new LocalAccountCredentialValueSource(
-            storeManagerFactory.Object,
+            StoreManagerFactory.Object,
             Accessor,
             ProtectorProvider
         );
@@ -82,11 +74,31 @@ public sealed class LocalAccountCredentialValueSourceTests : IAsyncLifetime
 
     public async Task DisposeAsync()
     {
+        MockRepository.Verify();
         await DbContext.DisposeAsync();
         await Provider.DisposeAsync();
     }
 
     #region Helpers
+
+    private void SetupStoreManagerFactory()
+    {
+        StoreManagerFactory
+            .Setup(x => x.CreateAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(StoreManager.Object)
+            .Verifiable();
+        StoreManager
+            .Setup(x => x.GetService(typeof(OpenIdDbContext)))
+            .Returns(DbContext)
+            .Verifiable();
+        StoreManager.Setup(x => x.DisposeAsync()).Returns(ValueTask.CompletedTask).Verifiable();
+    }
+
+    private void SetupSaveChanges() =>
+        StoreManager
+            .Setup(x => x.SaveChangesAsync(It.IsAny<CancellationToken>()))
+            .Returns(async (CancellationToken token) => await DbContext.SaveChangesAsync(token))
+            .Verifiable();
 
     private async ValueTask AddCredentialAsync(
         string tenantId,
@@ -254,6 +266,8 @@ public sealed class LocalAccountCredentialValueSourceTests : IAsyncLifetime
     [Fact]
     public async Task RewrapAsync_RowsOfTheKey_ChangesTheirEnvelopesAndCountsThem()
     {
+        SetupStoreManagerFactory();
+        SetupSaveChanges();
         await AddCredentialAsync(TenantA, AccountA, "one", OldKey);
         await AddCredentialAsync(TenantB, AccountB, "two", OldKey);
         var before = await GetEnvelopesAsync(TenantA);
@@ -281,6 +295,7 @@ public sealed class LocalAccountCredentialValueSourceTests : IAsyncLifetime
     [Fact]
     public async Task RewrapAsync_TenantWithoutRows_AnswersNone()
     {
+        SetupStoreManagerFactory();
         await AddCredentialAsync(TenantB, AccountB, "two", OldKey);
 
         var result = await Source.RewrapAsync(
@@ -313,6 +328,7 @@ public sealed class LocalAccountCredentialValueSourceTests : IAsyncLifetime
     [Fact]
     public async Task FindReferencedAsync_TwoKeysAsked_FindsOnlyTheKeyARowNames()
     {
+        SetupStoreManagerFactory();
         await AddCredentialAsync(TenantA, AccountA, "one", OldKey);
 
         var found = await Source.FindReferencedAsync(

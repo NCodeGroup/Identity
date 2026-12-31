@@ -34,6 +34,8 @@ public sealed class LocalAccountCredentialStoreTests : IAsyncLifetime
 
     private static DateTimeOffset CreatedWhen { get; } = new(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
 
+    private MockRepository MockRepository { get; } = new(MockBehavior.Strict);
+    private Mock<ISecretProtectorProvider> ProtectorProvider { get; }
     private ServiceProvider Provider { get; }
     private OpenIdDbContext DbContext { get; }
     private TestAmbientTenantAccessor Accessor { get; }
@@ -55,6 +57,7 @@ public sealed class LocalAccountCredentialStoreTests : IAsyncLifetime
         DbContext.SeedTenant(keyGenerator, TenantA);
         DbContext.SeedTenant(keyGenerator, TenantB);
 
+        ProtectorProvider = MockRepository.Create<ISecretProtectorProvider>();
         Store = CreateStore(keyGenerator, DbContext);
     }
 
@@ -62,35 +65,39 @@ public sealed class LocalAccountCredentialStoreTests : IAsyncLifetime
 
     public async Task DisposeAsync()
     {
+        MockRepository.Verify();
         await DbContext.DisposeAsync();
         await Provider.DisposeAsync();
     }
 
     #region Helpers
 
-    private static LocalAccountStore CreateStore(
-        ISurrogateKeyGenerator keyGenerator,
-        OpenIdDbContext dbContext
-    )
+    private void SetupProtector()
     {
         var protector = new TestSecretProtector(SecretOwner.Platform);
-        var protectorProvider = new Mock<ISecretProtectorProvider>(MockBehavior.Strict);
-        protectorProvider
-            .Setup(provider =>
-                provider.GetProtectorAsync(
+        ProtectorProvider
+            .Setup(x =>
+                x.GetProtectorAsync(
                     It.IsAny<SecretOwner>(),
                     It.IsAny<IReadOnlyCollection<string>>(),
                     It.IsAny<CancellationToken>()
                 )
             )
-            .ReturnsAsync(protector);
+            .ReturnsAsync(protector)
+            .Verifiable();
+    }
 
+    private LocalAccountStore CreateStore(
+        ISurrogateKeyGenerator keyGenerator,
+        OpenIdDbContext dbContext
+    )
+    {
         return new LocalAccountStore(
-            new Mock<IStoreProvider>(MockBehavior.Strict).Object,
+            MockRepository.Create<IStoreProvider>().Object,
             keyGenerator,
             TestPageCursorProtector.Instance,
             new PlainPasswordHasher(),
-            protectorProvider.Object,
+            ProtectorProvider.Object,
             dbContext
         );
     }
@@ -198,6 +205,7 @@ public sealed class LocalAccountCredentialStoreTests : IAsyncLifetime
     [Fact]
     public async Task AddAsync_TwoKindsForTwoTenants_ListsEachTenantsOwnOnly()
     {
+        SetupProtector();
         await AddAccountAsync(TenantA, AccountA, "alice");
         await AddAccountAsync(TenantB, AccountB, "bob");
 
@@ -224,6 +232,7 @@ public sealed class LocalAccountCredentialStoreTests : IAsyncLifetime
     [Fact]
     public async Task AddAsync_Secret_StoresOnlyTheEnvelope()
     {
+        SetupProtector();
         await AddAccountAsync(TenantA, AccountA, "alice");
         Accessor.TenantId = TenantA;
         await AddCredentialAsync(CreateCredential(AccountA, Totp, "phone"), Secret);
@@ -381,6 +390,7 @@ public sealed class LocalAccountCredentialStoreTests : IAsyncLifetime
     [Fact]
     public async Task RevealSecretAsync_CredentialMovedToAnotherAccount_Throws()
     {
+        SetupProtector();
         await AddAccountAsync(TenantA, AccountA, "alice");
         await AddAccountAsync(TenantA, AccountB, "bob");
         Accessor.TenantId = TenantA;
@@ -412,6 +422,7 @@ public sealed class LocalAccountCredentialStoreTests : IAsyncLifetime
     [Fact]
     public async Task RevealSecretAsync_CredentialOfAnotherKind_Throws()
     {
+        SetupProtector();
         await AddAccountAsync(TenantA, AccountA, "alice");
         Accessor.TenantId = TenantA;
         await AddCredentialAsync(CreateCredential(AccountA, Totp, "phone"), Secret);
@@ -442,6 +453,7 @@ public sealed class LocalAccountCredentialStoreTests : IAsyncLifetime
     [Fact]
     public async Task ExportAsync_ThenImportAsync_CarriesTheCredentials()
     {
+        SetupProtector();
         await AddAccountAsync(TenantA, AccountA, "alice");
         Accessor.TenantId = TenantA;
         await AddCredentialAsync(

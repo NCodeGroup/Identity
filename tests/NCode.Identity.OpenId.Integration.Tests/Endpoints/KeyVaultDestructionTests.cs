@@ -26,7 +26,7 @@ public class KeyVaultDestructionTests : IAsyncLifetime
 
     private const int MaxKeyVersions = 2;
 
-    // Every key is older than the sweep's grace period, so only the vault's state keeps a sweep from destroying it.
+    // Every key is older than the sweep's grace period, so the grace period keeps none of them from a sweep.
     private KeyVaultHttpMessageHandler Vault { get; } = new(DateTimeOffset.UtcNow.AddDays(-2));
 
     private RecordingAuditEventHandler Recorder { get; } = new();

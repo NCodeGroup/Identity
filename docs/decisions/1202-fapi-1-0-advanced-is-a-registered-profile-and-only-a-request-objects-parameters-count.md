@@ -100,6 +100,12 @@ all require using only the request object's parameters.
    access token is bound to its thumbprint. It is not a library registration, because `ConfigureHttpsDefaults` keeps
    only its last action, so a package that called it would silently replace, or be replaced by, the host's own HTTPS
    defaults.
+9. **An unsigned request object is refused with `invalid_request_object`.** The server verifies every request object as
+   a signed JWT and does not list `none` in `request_object_signing_alg_values_supported`, so a request object whose
+   `alg` is `none`, passed by value or by reference, is invalid (RFC 9101 §6.2).
+   `DefaultLoadAuthorizationRequestHandler` refuses it before any key is resolved, with `invalid_request_object`, at the
+   authorization endpoint and at the PAR endpoint. `request_not_supported` answers only a client that may not send a
+   request object at all, which is what OpenID Connect Core §6.1 defines it for.
 
 ## Options considered
 
@@ -108,6 +114,9 @@ all require using only the request object's parameters.
 - **Merging the outer query into the request object, as OpenID Connect Core §6.1 does.** Rejected: an unsigned outer
   parameter could change a signed request, and FAPI 1.0 Advanced, FAPI 2.0 Message Signing and RFC 9101 §6.3 forbid it.
 - **DPoP as the sender constraint.** Rejected: FAPI 1.0 names mutual TLS, so a client that wants DPoP selects `fapi2`.
+- **Answer an unsigned request object with `request_not_supported`.** Rejected: that code says the server takes no
+  request object, while this one takes signed ones, and RFC 9101 §6.2 and the FAPI 1.0 Advanced conformance suite answer
+  an invalid request object with `invalid_request_object`.
 - **A registered profile with request-object-only parameters**, chosen: it needs no new mechanism and applies the same
   rule to every request object.
 

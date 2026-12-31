@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 using JetBrains.Annotations;
+using NCode.Identity.OpenId.Persistence.DataContracts;
 
 namespace NCode.Identity.OpenId.PrincipalResolution;
 
@@ -19,8 +20,8 @@ public sealed class FederatedIdentityLinkDecision
     public string? LinkedPrincipalId { get; init; }
 
     /// <summary>
-    /// Gets the join key to persist on the new identity (such as a verified email address), or <c>null</c> when no
-    /// usable join key is recorded.
+    /// Gets the join key to persist on the new identity (such as a verified email address, under the kind
+    /// <c>email</c>), or <c>null</c> when no usable join key is recorded.
     /// </summary>
-    public string? JoinKey { get; init; }
+    public FederatedIdentityJoinKey? JoinKey { get; init; }
 }

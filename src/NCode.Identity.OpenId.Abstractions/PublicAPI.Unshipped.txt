@@ -546,7 +546,7 @@ NCode.Identity.OpenId.OpenIdCoreLibrary
 NCode.Identity.OpenId.OpenIdCoreLibrary.OpenIdCoreLibrary() -> void
 NCode.Identity.OpenId.PrincipalResolution.FederatedIdentityLinkDecision
 NCode.Identity.OpenId.PrincipalResolution.FederatedIdentityLinkDecision.FederatedIdentityLinkDecision() -> void
-NCode.Identity.OpenId.PrincipalResolution.FederatedIdentityLinkDecision.JoinKey.get -> string?
+NCode.Identity.OpenId.PrincipalResolution.FederatedIdentityLinkDecision.JoinKey.get -> NCode.Identity.OpenId.Persistence.DataContracts.FederatedIdentityJoinKey?
 NCode.Identity.OpenId.PrincipalResolution.FederatedIdentityLinkDecision.JoinKey.init -> void
 NCode.Identity.OpenId.PrincipalResolution.FederatedIdentityLinkDecision.LinkedPrincipalId.get -> string?
 NCode.Identity.OpenId.PrincipalResolution.FederatedIdentityLinkDecision.LinkedPrincipalId.init -> void

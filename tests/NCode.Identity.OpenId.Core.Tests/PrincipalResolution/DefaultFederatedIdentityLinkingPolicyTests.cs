@@ -19,10 +19,12 @@ namespace NCode.Identity.OpenId.Core.PrincipalResolution;
 
 public sealed class DefaultFederatedIdentityLinkingPolicyTests : BaseTests
 {
-    private const string JoinKey = "user@example.com";
+    private const string Email = "user@example.com";
     private const string TenantId = "tenant-1";
     private const string ConnectionId = "connection-1";
     private const string MatchedPrincipalId = "principal-9";
+
+    private static FederatedIdentityJoinKey JoinKey { get; } = new("email", Email);
 
     // The policy reads its settings from the connection in order and stops at the first one that settles the decision:
     // a subject without a join claim reads no verification setting, and an unverified one never reads whether linking
@@ -88,7 +90,7 @@ public sealed class DefaultFederatedIdentityLinkingPolicyTests : BaseTests
     private static ClaimsPrincipal CreateUser(params Claim[] claims) =>
         new(new ClaimsIdentity(claims, "test"));
 
-    private static ClaimsPrincipal VerifiedUser(string email = JoinKey) =>
+    private static ClaimsPrincipal VerifiedUser(string email = Email) =>
         CreateUser(new Claim("email", email), new Claim("email_verified", "true"));
 
     private static PersistedFederatedIdentity Identity(string principalId) =>
@@ -137,7 +139,7 @@ public sealed class DefaultFederatedIdentityLinkingPolicyTests : BaseTests
         var decision = await policy.ResolveLinkAsync(
             openIdContext,
             connection,
-            CreateUser(new Claim("email", JoinKey), new Claim("email_verified", "false")),
+            CreateUser(new Claim("email", Email), new Claim("email_verified", "false")),
             manager.Object,
             CancellationToken.None
         );

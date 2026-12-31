@@ -383,7 +383,7 @@ public sealed class DefaultPrincipalResolverTests : BaseTests
                 new FederatedIdentityLinkDecision
                 {
                     LinkedPrincipalId = PrincipalId,
-                    JoinKey = "user@example.com",
+                    JoinKey = new FederatedIdentityJoinKey("email", "user@example.com"),
                 }
             )
             .Verifiable();
@@ -421,7 +421,7 @@ public sealed class DefaultPrincipalResolverTests : BaseTests
         Assert.Equal(PrincipalId, result);
         Assert.NotNull(captured);
         Assert.Equal(PrincipalId, captured.PrincipalId);
-        Assert.Equal("user@example.com", captured.JoinKey);
+        Assert.Equal(new FederatedIdentityJoinKey("email", "user@example.com"), captured.JoinKey);
         Assert.Equal(ConnectionId, captured.ConnectionId);
         // A linked identity never provisions a new principal.
         principalStore.Verify(

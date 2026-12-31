@@ -101,15 +101,16 @@ public interface IFederatedIdentityStore : IStore
     );
 
     /// <summary>
-    /// Gets every federated identity that asserts the specified join key (such as a verified email address). The
-    /// linking policy uses this to deterministically attach a new identity to an existing principal.
+    /// Gets every federated identity that asserts the specified join key (such as a verified email address). A key
+    /// matches only a key of the same kind, whose name is compared ordinally, with the same value, which is compared
+    /// without regard to case. The linking policy uses this to attach a new identity to an existing principal.
     /// </summary>
-    /// <param name="joinKey">The join key to match.</param>
+    /// <param name="joinKey">The join key to match: its kind and its value.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
     /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing the identities that
-    /// assert the join key.</returns>
+    /// assert the join key, in no particular order. They can belong to several principals.</returns>
     ValueTask<IReadOnlyList<PersistedFederatedIdentity>> GetByJoinKeyAsync(
-        string joinKey,
+        FederatedIdentityJoinKey joinKey,
         CancellationToken cancellationToken
     );
 

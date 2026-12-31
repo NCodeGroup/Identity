@@ -68,7 +68,7 @@ public sealed class FederatedIdentityStoreTests : IAsyncLifetime
         string principalId,
         string connectionId,
         string subject,
-        string? joinKey = null
+        FederatedIdentityJoinKey? joinKey = null
     ) =>
         new()
         {
@@ -393,11 +393,12 @@ public sealed class FederatedIdentityStoreTests : IAsyncLifetime
     #endregion
 
     [Fact]
-    public async Task GetByJoinKeyAsync_WhenMatch_ReturnsIdentitiesWithThatJoinKey()
+    public async Task GetByJoinKeyAsync_WhenTheValuesDifferInCase_ReturnsIdentitiesWithThatJoinKey()
     {
+        var joinKey = new FederatedIdentityJoinKey("email", "user@example.com");
         await SeedPrincipalAsync(PrincipalId, CancellationToken.None);
         await Store.AddAsync(
-            CreateIdentity("identity-1", PrincipalId, ConnectionId, Subject, "user@example.com"),
+            CreateIdentity("identity-1", PrincipalId, ConnectionId, Subject, joinKey),
             CancellationToken.None
         );
         await Store.AddAsync(
@@ -406,17 +407,66 @@ public sealed class FederatedIdentityStoreTests : IAsyncLifetime
                 PrincipalId,
                 OtherConnectionId,
                 "subject-2",
-                "other@example.com"
+                new FederatedIdentityJoinKey("email", "other@example.com")
             ),
             CancellationToken.None
         );
         await DbContext.SaveChangesAsync();
 
-        var loaded = await Store.GetByJoinKeyAsync("USER@example.com", CancellationToken.None);
+        var loaded = await Store.GetByJoinKeyAsync(
+            new FederatedIdentityJoinKey("email", "USER@example.com"),
+            CancellationToken.None
+        );
 
-        Assert.Single(loaded);
-        Assert.Equal("identity-1", loaded[0].FederatedIdentityId);
-        Assert.Equal("user@example.com", loaded[0].JoinKey);
+        var identity = Assert.Single(loaded);
+        Assert.Equal("identity-1", identity.FederatedIdentityId);
+        Assert.Equal(joinKey, identity.JoinKey);
+    }
+
+    [Theory]
+    [InlineData("employee_id")]
+    [InlineData("EMAIL")]
+    public async Task GetByJoinKeyAsync_WhenTheKindsDiffer_ReturnsNone(string kind)
+    {
+        await SeedPrincipalAsync(PrincipalId, CancellationToken.None);
+        await Store.AddAsync(
+            CreateIdentity(
+                "identity-1",
+                PrincipalId,
+                ConnectionId,
+                Subject,
+                new FederatedIdentityJoinKey("email", "user@example.com")
+            ),
+            CancellationToken.None
+        );
+        await DbContext.SaveChangesAsync();
+
+        var loaded = await Store.GetByJoinKeyAsync(
+            new FederatedIdentityJoinKey(kind, "user@example.com"),
+            CancellationToken.None
+        );
+
+        Assert.Empty(loaded);
+    }
+
+    [Fact]
+    public async Task GetByConnectionSubjectAsync_WhenTheIdentityHasNoJoinKey_ReadsNone()
+    {
+        await SeedPrincipalAsync(PrincipalId, CancellationToken.None);
+        await Store.AddAsync(
+            CreateIdentity("identity-1", PrincipalId, ConnectionId, Subject),
+            CancellationToken.None
+        );
+        await DbContext.SaveChangesAsync();
+
+        var loaded = await Store.GetByConnectionSubjectAsync(
+            ConnectionId,
+            Subject,
+            CancellationToken.None
+        );
+
+        Assert.NotNull(loaded);
+        Assert.Null(loaded.JoinKey);
     }
 
     [Fact]

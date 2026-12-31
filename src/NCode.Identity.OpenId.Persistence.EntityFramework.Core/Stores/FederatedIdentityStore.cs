@@ -22,6 +22,11 @@ internal class FederatedIdentityStore(
     OpenIdDbContext openIdDbContext
 ) : CoreBaseStore<PersistedFederatedIdentity, FederatedIdentityEntity>, IFederatedIdentityStore
 {
+    private static FederatedIdentityJoinKey? GetJoinKeyOrDefault(FederatedIdentityEntity entity) =>
+        entity is { JoinKeyKind: { } kind, JoinKey: { } value }
+            ? new FederatedIdentityJoinKey(kind, value)
+            : null;
+
     /// <inheritdoc />
     protected override IStoreProvider StoreProvider { get; } = storeProvider;
 
@@ -48,7 +53,7 @@ internal class FederatedIdentityStore(
             ConnectionId = entity.Connection.ConnectionId,
             Issuer = entity.Issuer,
             Subject = entity.Subject,
-            JoinKey = entity.JoinKey,
+            JoinKey = GetJoinKeyOrDefault(entity),
             ConcurrencyToken = entity.ConcurrencyToken,
         };
         return ValueTask.FromResult(persistedFederatedIdentity);
@@ -137,8 +142,9 @@ internal class FederatedIdentityStore(
             Issuer = identity.Issuer,
             Subject = identity.Subject,
             NormalizedSubject = Normalize(identity.Subject),
-            JoinKey = identity.JoinKey,
-            NormalizedJoinKey = Normalize(identity.JoinKey),
+            JoinKeyKind = identity.JoinKey?.Kind,
+            JoinKey = identity.JoinKey?.Value,
+            NormalizedJoinKey = Normalize(identity.JoinKey?.Value),
             ConcurrencyToken = identity.ConcurrencyToken,
             FederatedPrincipal = principalEntity,
             Connection = connectionEntity,
@@ -295,16 +301,19 @@ internal class FederatedIdentityStore(
 
     /// <inheritdoc />
     public async ValueTask<IReadOnlyList<PersistedFederatedIdentity>> GetByJoinKeyAsync(
-        string joinKey,
+        FederatedIdentityJoinKey joinKey,
         CancellationToken cancellationToken
     )
     {
-        var normalizedJoinKey = Normalize(joinKey);
+        var (joinKeyKind, joinKeyValue) = joinKey;
+        var normalizedJoinKey = Normalize(joinKeyValue);
         var entities = await DbContext
             .FederatedIdentities.Include(entity => entity.FederatedPrincipal)
             .Include(entity => entity.Connection)
             .Include(entity => entity.Tenant)
-            .Where(entity => entity.NormalizedJoinKey == normalizedJoinKey)
+            .Where(entity =>
+                entity.JoinKeyKind == joinKeyKind && entity.NormalizedJoinKey == normalizedJoinKey
+            )
             .ToListAsync(cancellationToken);
 
         var result = new List<PersistedFederatedIdentity>(entities.Count);

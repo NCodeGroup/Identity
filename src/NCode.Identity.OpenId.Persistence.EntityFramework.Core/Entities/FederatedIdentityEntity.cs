@@ -17,7 +17,7 @@ namespace NCode.Identity.OpenId.Persistence.EntityFramework.Core.Entities;
 /// </summary>
 [Index(nameof(TenantId), nameof(NormalizedFederatedIdentityId), IsUnique = true)]
 [Index(nameof(TenantId), nameof(ConnectionId), nameof(NormalizedSubject), IsUnique = true)]
-[Index(nameof(TenantId), nameof(NormalizedJoinKey))]
+[Index(nameof(TenantId), nameof(JoinKeyKind), nameof(NormalizedJoinKey))]
 public sealed class FederatedIdentityEntity : ISupportTenantEntity, ISupportConcurrencyToken
 {
     /// <summary>
@@ -92,9 +92,17 @@ public sealed class FederatedIdentityEntity : ISupportTenantEntity, ISupportConc
     public required string NormalizedSubject { get; init; }
 
     /// <summary>
-    /// Gets the optional join key (such as a verified email address) asserted by this connection identity, used by the
-    /// linking policy to deterministically attach a new identity to an existing principal. This value is <c>null</c>
-    /// when the connection asserts no usable join key.
+    /// Gets the kind of <see cref="JoinKey"/>, such as the name of the claim its value was read from. Kinds are
+    /// compared verbatim. This value is <c>null</c> when the connection asserts no usable join key.
+    /// </summary>
+    [Unicode(false)]
+    [MaxLength(OpenIdMaxLengths.JoinKeyKind)]
+    public required string? JoinKeyKind { get; init; }
+
+    /// <summary>
+    /// Gets the value of the optional join key (such as a verified email address) asserted by this connection identity,
+    /// used by the linking policy to attach a new identity to an existing principal. This value is <c>null</c> when the
+    /// connection asserts no usable join key.
     /// </summary>
     [Unicode(false)]
     [MaxLength(OpenIdMaxLengths.JoinKey)]

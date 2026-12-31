@@ -1534,6 +1534,44 @@ public sealed class InteractiveAuthenticationEndpointHandlerTests : IDisposable
         Assert.Equal("/", redirect.Url);
     }
 
+    [Fact]
+    public async Task PostLoginAsync_NothingRequiredAndNoAuthenticator_DoesNotReadTheMailedFactor()
+    {
+        var authenticator = CreateFactor(
+            SecondFactorKinds.Totp,
+            isStandalone: true,
+            raises: true,
+            holdsCredential: false,
+            canComplete: false
+        );
+        var mockMailed = MockRepository.Create<IInteractiveSecondFactor>();
+        mockMailed.SetupGet(x => x.Kind).Returns(SecondFactorKinds.EmailCode);
+        mockMailed.SetupGet(x => x.IsStandalone).Returns(false);
+        mockMailed.SetupGet(x => x.RaisesAuthenticationContext).Returns(false);
+        var mockAuthentication = MockRepository.Create<IAuthenticationService>();
+        mockAuthentication
+            .Setup(x =>
+                x.SignInAsync(
+                    It.IsAny<HttpContext>(),
+                    InteractiveAuthenticationDefaults.CookieSchemeName,
+                    It.IsAny<ClaimsPrincipal>(),
+                    It.IsAny<AuthenticationProperties?>()
+                )
+            )
+            .Returns(Task.CompletedTask)
+            .Verifiable();
+
+        var result = await PostLoginWithFactorsAsync(
+            CreateConnection(),
+            [authenticator.Object, mockMailed.Object],
+            mockAuthentication,
+            CancellationToken.None
+        );
+
+        var redirect = Assert.IsType<RedirectHttpResult>(result);
+        Assert.Equal("/", redirect.Url);
+    }
+
     #endregion
 
     #region DescribeSignInCodeError Tests

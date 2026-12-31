@@ -2546,28 +2546,54 @@ internal sealed class InteractiveAuthenticationEndpointHandler(
         CancellationToken cancellationToken
     )
     {
-        var states =
-            new List<(IInteractiveSecondFactor Factor, InteractiveSecondFactorState State)>();
+        var states = new Dictionary<IInteractiveSecondFactor, InteractiveSecondFactorState>();
+
+        var holdsStandalone = false;
         foreach (var factor in SecondFactorCatalog.Factors)
         {
-            var state = await factor.GetStateAsync(
+            if (!factor.IsStandalone)
+            {
+                continue;
+            }
+
+            var state = await ReadSecondFactorStateAsync(
+                states,
+                factor,
                 openIdContext,
                 connection,
                 principal,
                 cancellationToken
             );
-            states.Add((factor, state));
+            if (state.HoldsCredential)
+            {
+                holdsStandalone = true;
+            }
         }
 
-        var holdsStandalone = states.Any(entry =>
-            entry.Factor.IsStandalone && entry.State.HoldsCredential
-        );
         if (holdsStandalone)
         {
-            var standalone = states
-                .Where(entry => entry.State.CanComplete && entry.Factor.RaisesAuthenticationContext)
-                .Select(entry => entry.Factor)
-                .ToList();
+            var standalone = new List<IInteractiveSecondFactor>();
+            foreach (var factor in SecondFactorCatalog.Factors)
+            {
+                if (!factor.RaisesAuthenticationContext)
+                {
+                    continue;
+                }
+
+                var state = await ReadSecondFactorStateAsync(
+                    states,
+                    factor,
+                    openIdContext,
+                    connection,
+                    principal,
+                    cancellationToken
+                );
+                if (state.CanComplete)
+                {
+                    standalone.Add(factor);
+                }
+            }
+
             return standalone.Count == 0 ? null : standalone;
         }
 
@@ -2580,18 +2606,56 @@ internal sealed class InteractiveAuthenticationEndpointHandler(
 
         if (settings.GetValue(OpenIdSettingKeys.EmailMfaRequired))
         {
-            var mailed = states
-                .Where(entry =>
-                    entry.State.CanComplete
-                    && !entry.Factor.IsStandalone
-                    && !entry.Factor.RaisesAuthenticationContext
-                )
-                .Select(entry => entry.Factor)
-                .ToList();
+            var mailed = new List<IInteractiveSecondFactor>();
+            foreach (var factor in SecondFactorCatalog.Factors)
+            {
+                if (factor.IsStandalone || factor.RaisesAuthenticationContext)
+                {
+                    continue;
+                }
+
+                var state = await ReadSecondFactorStateAsync(
+                    states,
+                    factor,
+                    openIdContext,
+                    connection,
+                    principal,
+                    cancellationToken
+                );
+                if (state.CanComplete)
+                {
+                    mailed.Add(factor);
+                }
+            }
+
             return mailed.Count == 0 ? null : mailed;
         }
 
         return [];
+    }
+
+    private static async ValueTask<InteractiveSecondFactorState> ReadSecondFactorStateAsync(
+        Dictionary<IInteractiveSecondFactor, InteractiveSecondFactorState> states,
+        IInteractiveSecondFactor factor,
+        OpenIdContext openIdContext,
+        ResolvedConnection connection,
+        ClaimsPrincipal principal,
+        CancellationToken cancellationToken
+    )
+    {
+        if (states.TryGetValue(factor, out var cached))
+        {
+            return cached;
+        }
+
+        var state = await factor.GetStateAsync(
+            openIdContext,
+            connection,
+            principal,
+            cancellationToken
+        );
+        states[factor] = state;
+        return state;
     }
 
     /// <summary>

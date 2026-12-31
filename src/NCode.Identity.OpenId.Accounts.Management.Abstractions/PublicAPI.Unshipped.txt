@@ -93,6 +93,20 @@ NCode.Identity.OpenId.Accounts.Management.Contracts.ResetLocalAccountPasswordReq
 NCode.Identity.OpenId.Accounts.Management.Contracts.ResetLocalAccountPasswordRequest.Password.get -> string!
 NCode.Identity.OpenId.Accounts.Management.Contracts.ResetLocalAccountPasswordRequest.Password.init -> void
 NCode.Identity.OpenId.Accounts.Management.Contracts.ResetLocalAccountPasswordRequest.ResetLocalAccountPasswordRequest() -> void
+NCode.Identity.OpenId.Accounts.Management.Contracts.LocalAccountSecondFactorResource
+NCode.Identity.OpenId.Accounts.Management.Contracts.LocalAccountSecondFactorResource.CreatedAt.get -> System.DateTimeOffset
+NCode.Identity.OpenId.Accounts.Management.Contracts.LocalAccountSecondFactorResource.CreatedAt.init -> void
+NCode.Identity.OpenId.Accounts.Management.Contracts.LocalAccountSecondFactorResource.CredentialId.get -> string!
+NCode.Identity.OpenId.Accounts.Management.Contracts.LocalAccountSecondFactorResource.CredentialId.init -> void
+NCode.Identity.OpenId.Accounts.Management.Contracts.LocalAccountSecondFactorResource.IsSuspended.get -> bool
+NCode.Identity.OpenId.Accounts.Management.Contracts.LocalAccountSecondFactorResource.IsSuspended.init -> void
+NCode.Identity.OpenId.Accounts.Management.Contracts.LocalAccountSecondFactorResource.Kind.get -> string!
+NCode.Identity.OpenId.Accounts.Management.Contracts.LocalAccountSecondFactorResource.Kind.init -> void
+NCode.Identity.OpenId.Accounts.Management.Contracts.LocalAccountSecondFactorResource.LastUsedAt.get -> System.DateTimeOffset?
+NCode.Identity.OpenId.Accounts.Management.Contracts.LocalAccountSecondFactorResource.LastUsedAt.init -> void
+NCode.Identity.OpenId.Accounts.Management.Contracts.LocalAccountSecondFactorResource.LocalAccountSecondFactorResource() -> void
+NCode.Identity.OpenId.Accounts.Management.Contracts.LocalAccountSecondFactorResource.Name.get -> string!
+NCode.Identity.OpenId.Accounts.Management.Contracts.LocalAccountSecondFactorResource.Name.init -> void
 NCode.Identity.OpenId.Accounts.Management.Contracts.SetLocalAccountClaimsRequest
 NCode.Identity.OpenId.Accounts.Management.Contracts.SetLocalAccountClaimsRequest.Claims.get -> System.Collections.Generic.IReadOnlyList<NCode.Identity.OpenId.Accounts.Management.Contracts.LocalAccountClaim!>!
 NCode.Identity.OpenId.Accounts.Management.Contracts.SetLocalAccountClaimsRequest.Claims.init -> void

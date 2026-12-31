@@ -11,6 +11,7 @@ const NCode.Identity.OpenId.Authentication.Sessions.SessionTerminationReasons.Id
 const NCode.Identity.OpenId.Authentication.Sessions.SessionTerminationReasons.Logout = "logout" -> string!
 const NCode.Identity.OpenId.Authentication.Sessions.SessionTerminationReasons.PasswordChanged = "password_changed" -> string!
 const NCode.Identity.OpenId.Authentication.Sessions.SessionTerminationReasons.PasswordReset = "password_reset" -> string!
+const NCode.Identity.OpenId.Authentication.Sessions.SessionTerminationReasons.SecondFactorRemoved = "second_factor_removed" -> string!
 const NCode.Identity.OpenId.Authentication.Sessions.SessionTerminationReasons.UserBlocked = "user_blocked" -> string!
 const NCode.Identity.OpenId.Authentication.Sessions.SessionTerminationReasons.UserInitiated = "user_initiated" -> string!
 NCode.Identity.OpenId.Authentication.Admission.IRequestAdmissionGate

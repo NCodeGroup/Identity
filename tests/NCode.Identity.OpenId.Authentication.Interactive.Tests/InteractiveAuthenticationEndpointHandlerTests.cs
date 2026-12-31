@@ -1694,6 +1694,225 @@ public sealed class InteractiveAuthenticationEndpointHandlerTests : IDisposable
 
     #endregion
 
+    #region PostSignInCodeAsync Tests
+
+    [Fact]
+    public async Task PostSignInCodeAsync_RaisingKindAccepted_AddsItsMethodsAndResolvesTheAcrAgain()
+    {
+        var connection = CreateConnection();
+        var totp = CreateFactor(SecondFactorKinds.Totp, isStandalone: true, raises: true);
+        SetupComplete(totp, InteractiveSecondFactorCompleteResult.Accepted(["otp", "mfa"]));
+        var mockLimiter = MockRepository.Create<IPasswordAttemptLimiter>();
+        mockLimiter
+            .Setup(x =>
+                x.IsLimitReachedAsync(
+                    It.IsAny<OpenIdContext>(),
+                    connection,
+                    "second-factor:subject-1",
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .ReturnsAsync(false)
+            .Verifiable();
+        mockLimiter
+            .Setup(x =>
+                x.RecordFailureAsync(
+                    It.IsAny<OpenIdContext>(),
+                    connection,
+                    "second-factor:subject-1",
+                    CancellationToken.None
+                )
+            )
+            .Returns(ValueTask.CompletedTask)
+            .Verifiable();
+        mockLimiter
+            .Setup(x =>
+                x.ResetAsync(
+                    "acme",
+                    "connection-1",
+                    "second-factor:subject-1",
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .Returns(ValueTask.CompletedTask)
+            .Verifiable();
+        var mockAcr = MockRepository.Create<IAuthenticationContextReferenceResolver>();
+        mockAcr
+            .Setup(x =>
+                x.ResolveAsync(
+                    It.Is<AuthenticationContextReferenceRequest>(request =>
+                        request.AuthenticationMethods.SequenceEqual(new[] { "pwd", "otp", "mfa" })
+                        && request.IdentityProvider == "local"
+                        && ReferenceEquals(request.Settings, connection.Settings)
+                    ),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .ReturnsAsync("urn:acr:mfa")
+            .Verifiable();
+        ClaimsPrincipal? signedIn = null;
+        var mockAuthentication = SetupPendingAuthentication(totp.Object.Kind, delivered: true);
+        mockAuthentication
+            .Setup(x =>
+                x.SignInAsync(
+                    It.IsAny<HttpContext>(),
+                    InteractiveAuthenticationDefaults.CookieSchemeName,
+                    It.IsAny<ClaimsPrincipal>(),
+                    It.IsAny<AuthenticationProperties?>()
+                )
+            )
+            .Callback<HttpContext, string?, ClaimsPrincipal, AuthenticationProperties?>(
+                (_, _, principal, _) => signedIn = principal
+            )
+            .Returns(Task.CompletedTask)
+            .Verifiable();
+
+        var result = await PostSignInCodeAsync(
+            connection,
+            totp,
+            mockLimiter.Object,
+            mockAcr.Object,
+            mockAuthentication,
+            "000000",
+            CancellationToken.None
+        );
+
+        Assert.IsType<RedirectHttpResult>(result);
+        Assert.NotNull(signedIn);
+        Assert.Equal("urn:acr:mfa", signedIn.FindFirst(JoseClaimNames.Payload.Acr)?.Value);
+        Assert.Equal(
+            ["pwd", "otp", "mfa"],
+            signedIn.FindAll(JoseClaimNames.Payload.Amr).Select(claim => claim.Value)
+        );
+    }
+
+    [Fact]
+    public async Task PostSignInCodeAsync_EmailCodeAccepted_KeepsTheAcr()
+    {
+        var connection = CreateConnection();
+        var emailCode = CreateFactor(SecondFactorKinds.EmailCode, isStandalone: false, raises: false);
+        SetupComplete(emailCode, InteractiveSecondFactorCompleteResult.Accepted(["otp", "mfa"]));
+        ClaimsPrincipal? signedIn = null;
+        var mockAuthentication = SetupPendingAuthentication(
+            SecondFactorKinds.EmailCode,
+            delivered: true
+        );
+        mockAuthentication
+            .Setup(x =>
+                x.SignInAsync(
+                    It.IsAny<HttpContext>(),
+                    InteractiveAuthenticationDefaults.CookieSchemeName,
+                    It.IsAny<ClaimsPrincipal>(),
+                    It.IsAny<AuthenticationProperties?>()
+                )
+            )
+            .Callback<HttpContext, string?, ClaimsPrincipal, AuthenticationProperties?>(
+                (_, _, principal, _) => signedIn = principal
+            )
+            .Returns(Task.CompletedTask)
+            .Verifiable();
+
+        var result = await PostSignInCodeAsync(
+            connection,
+            emailCode,
+            MockRepository.Create<IPasswordAttemptLimiter>().Object,
+            MockRepository.Create<IAuthenticationContextReferenceResolver>().Object,
+            mockAuthentication,
+            "123456",
+            CancellationToken.None
+        );
+
+        Assert.IsType<RedirectHttpResult>(result);
+        Assert.NotNull(signedIn);
+        Assert.Equal("urn:acr:first", signedIn.FindFirst(JoseClaimNames.Payload.Acr)?.Value);
+        Assert.Contains(signedIn.Claims, claim => claim.Type == JoseClaimNames.Payload.Amr && claim.Value == "mfa");
+    }
+
+    [Fact]
+    public async Task PostSignInCodeAsync_AttemptLimitReached_EndsThePendingSignIn()
+    {
+        var connection = CreateConnection();
+        var totp = CreateFactor(SecondFactorKinds.Totp, isStandalone: true, raises: true);
+        var mockLimiter = MockRepository.Create<IPasswordAttemptLimiter>();
+        mockLimiter
+            .Setup(x =>
+                x.IsLimitReachedAsync(
+                    It.IsAny<OpenIdContext>(),
+                    connection,
+                    "second-factor:subject-1",
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .ReturnsAsync(true)
+            .Verifiable();
+        var mockAuthentication = SetupPendingAuthentication(totp.Object.Kind, delivered: true);
+
+        var result = await PostSignInCodeAsync(
+            connection,
+            totp,
+            mockLimiter.Object,
+            MockRepository.Create<IAuthenticationContextReferenceResolver>().Object,
+            mockAuthentication,
+            "000000",
+            CancellationToken.None
+        );
+
+        var redirect = Assert.IsType<RedirectHttpResult>(result);
+        Assert.Contains("error=too_many_attempts", redirect.Url, StringComparison.Ordinal);
+        Assert.Contains("/account/login", redirect.Url, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task PostSignInCodeAsync_RaisingKindRefused_CountsTheAttempt()
+    {
+        var connection = CreateConnection();
+        var totp = CreateFactor(SecondFactorKinds.Totp, isStandalone: true, raises: true);
+        SetupComplete(totp, InteractiveSecondFactorCompleteResult.Refused("invalid_code"));
+        var mockLimiter = MockRepository.Create<IPasswordAttemptLimiter>();
+        mockLimiter
+            .Setup(x =>
+                x.IsLimitReachedAsync(
+                    It.IsAny<OpenIdContext>(),
+                    connection,
+                    "second-factor:subject-1",
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .ReturnsAsync(false)
+            .Verifiable();
+        mockLimiter
+            .Setup(x =>
+                x.RecordFailureAsync(
+                    It.IsAny<OpenIdContext>(),
+                    connection,
+                    "second-factor:subject-1",
+                    CancellationToken.None
+                )
+            )
+            .Returns(ValueTask.CompletedTask)
+            .Verifiable();
+        var mockAuthentication = SetupPendingAuthentication(
+            totp.Object.Kind,
+            delivered: true,
+            signsOut: false
+        );
+
+        var result = await PostSignInCodeAsync(
+            connection,
+            totp,
+            mockLimiter.Object,
+            MockRepository.Create<IAuthenticationContextReferenceResolver>().Object,
+            mockAuthentication,
+            "000000",
+            CancellationToken.None
+        );
+
+        var redirect = Assert.IsType<RedirectHttpResult>(result);
+        Assert.Contains("error=invalid_code", redirect.Url, StringComparison.Ordinal);
+    }
+
+    #endregion
+
     #region Helpers
 
     private ResolvedConnection CreateConnection(
@@ -1893,11 +2112,7 @@ public sealed class InteractiveAuthenticationEndpointHandlerTests : IDisposable
             secondFactorCatalog: mockSecondFactors.Object
         );
 
-        var httpContext = new DefaultHttpContext
-        {
-            RequestServices = serviceProvider,
-            RequestAborted = cancellationToken,
-        };
+        var httpContext = new DefaultHttpContext { RequestServices = serviceProvider };
         httpContext.Features.Set(mockFeature.Object);
         httpContext.Request.RouteValues["tenantId"] = "acme";
 
@@ -1909,6 +2124,167 @@ public sealed class InteractiveAuthenticationEndpointHandlerTests : IDisposable
             returnUrl: null,
             uiLocales: null
         );
+    }
+
+    private static void SetupComplete(
+        Mock<IInteractiveSecondFactor> factor,
+        InteractiveSecondFactorCompleteResult completeResult
+    ) =>
+        factor
+            .Setup(x =>
+                x.CompleteAsync(
+                    It.IsAny<OpenIdContext>(),
+                    It.IsAny<ResolvedConnection>(),
+                    It.IsAny<ClaimsPrincipal>(),
+                    "flow-9",
+                    It.Is<Secret<char>>(secret => secret.Length > 0),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .ReturnsAsync(completeResult)
+            .Verifiable();
+
+    // The pending sign-in cookie of a principal whose password and first factor are verified, which the
+    // authentication service mock answers for the pending scheme and signs out.
+    private Mock<IAuthenticationService> SetupPendingAuthentication(
+        string kind,
+        bool delivered,
+        bool signsOut = true
+    )
+    {
+        var principal = new ClaimsPrincipal(
+            new ClaimsIdentity(
+                [
+                    new Claim(JoseClaimNames.Payload.Sid, "session-1"),
+                    new Claim(ConnectionClaimTypes.Connection, "connection-1"),
+                    new Claim(JoseClaimNames.Payload.Amr, "pwd"),
+                    new Claim(JoseClaimNames.Payload.Acr, "urn:acr:first"),
+                    new Claim(JoseClaimNames.Payload.Idp, "local"),
+                ],
+                authenticationType: "password"
+            )
+        );
+        var properties = InteractiveAuthenticationEndpointHandler.CreatePendingSignInProperties(
+            kind,
+            "flow-9",
+            delivered,
+            [kind],
+            "/",
+            languageTag: null,
+            pending: null
+        );
+        var ticket = new AuthenticationTicket(
+            principal,
+            properties,
+            InteractiveAuthenticationDefaults.PendingSignInSchemeName
+        );
+        var mockAuthentication = MockRepository.Create<IAuthenticationService>();
+        mockAuthentication
+            .Setup(x =>
+                x.AuthenticateAsync(
+                    It.IsAny<HttpContext>(),
+                    InteractiveAuthenticationDefaults.PendingSignInSchemeName
+                )
+            )
+            .ReturnsAsync(AuthenticateResult.Success(ticket))
+            .Verifiable();
+        if (signsOut)
+        {
+            mockAuthentication
+                .Setup(x =>
+                    x.SignOutAsync(
+                        It.IsAny<HttpContext>(),
+                        InteractiveAuthenticationDefaults.PendingSignInSchemeName,
+                        It.IsAny<AuthenticationProperties?>()
+                    )
+                )
+                .Returns(Task.CompletedTask)
+                .Verifiable();
+        }
+
+        return mockAuthentication;
+    }
+
+    private async ValueTask<IResult> PostSignInCodeAsync(
+        ResolvedConnection connection,
+        Mock<IInteractiveSecondFactor> factor,
+        IPasswordAttemptLimiter limiter,
+        IAuthenticationContextReferenceResolver acrResolver,
+        Mock<IAuthenticationService> mockAuthentication,
+        string code,
+        CancellationToken cancellationToken
+    )
+    {
+        factor.SetupGet(x => x.Order).Returns(0);
+        var catalog = new DefaultInteractiveSecondFactorCatalog([factor.Object]);
+
+        var mockCatalog = MockRepository.Create<IUiLocaleCatalog>();
+        mockCatalog.SetupGet(x => x.Locales).Returns([TestLocales.Xx]);
+        var mockSettings = MockRepository.Create<IReadOnlySettingCollection>();
+        var mockProvider = MockRepository.Create<IReadOnlySettingCollectionProvider>();
+        mockProvider.SetupGet(x => x.Collection).Returns(mockSettings.Object);
+        var mockTenant = MockRepository.Create<OpenIdTenant>();
+        mockTenant.SetupGet(x => x.SettingsProvider).Returns(mockProvider.Object);
+        mockTenant.SetupGet(x => x.TenantId).Returns("acme");
+
+        var mockMediator = MockRepository.Create<IMediator>();
+        mockMediator
+            .Setup(x =>
+                x.SendAsync(
+                    It.IsAny<ValidateSubjectStandingCommand>(),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .Returns(ValueTask.CompletedTask);
+
+        var mockContext = MockRepository.Create<OpenIdContext>();
+        mockContext.SetupGet(x => x.Tenant).Returns(mockTenant.Object);
+        mockContext.SetupGet(x => x.Mediator).Returns(mockMediator.Object);
+        mockContext.Setup(x => x.GetSubjectId(It.IsAny<ClaimsPrincipal>())).Returns("subject-1");
+        var mockFeature = MockRepository.Create<IOpenIdContextFeature>();
+        mockFeature.SetupGet(x => x.OpenIdContext).Returns(mockContext.Object);
+
+        var mockConnectionResolver = MockRepository.Create<IConnectionResolver>();
+        mockConnectionResolver
+            .Setup(x =>
+                x.GetByIdOrDefaultAsync(
+                    mockContext.Object,
+                    "connection-1",
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .ReturnsAsync(connection);
+
+        var mockTenantResolver = MockRepository.Create<ITenantResolver>();
+        mockTenantResolver
+            .Setup(x => x.GetTenantRoute())
+            .Returns(RoutePatternFactory.Parse("/{tenantId}"));
+
+        await using var serviceProvider = new ServiceCollection()
+            .AddRouting()
+            .AddSingleton(mockAuthentication.Object)
+            .BuildServiceProvider();
+        using var bundle = new SinglePageBundle<InteractiveBundleShell>(null, _ => null);
+        var handler = CreateHandler(
+            mockCatalog.Object,
+            mockTenantResolver.Object,
+            serviceProvider,
+            bundle,
+            connectionResolver: mockConnectionResolver.Object,
+            secondFactorCatalog: catalog,
+            passwordAttemptLimiter: limiter,
+            authenticationContextReferenceResolver: acrResolver
+        );
+
+        var httpContext = new DefaultHttpContext
+        {
+            RequestServices = serviceProvider,
+            RequestAborted = cancellationToken,
+        };
+        httpContext.Features.Set(mockFeature.Object);
+        httpContext.Request.RouteValues["tenantId"] = "acme";
+
+        return await handler.PostSignInCodeAsync(httpContext, code, action: null);
     }
 
     private InteractiveAuthenticationEndpointHandler CreateHandler(
@@ -1924,7 +2300,9 @@ public sealed class InteractiveAuthenticationEndpointHandlerTests : IDisposable
         IInteractiveCredentialVerifier? credentialVerifier = null,
         IPrincipalResolver? principalResolver = null,
         IContinueRefusalService? continueRefusalService = null,
-        IInteractiveSecondFactorCatalog? secondFactorCatalog = null
+        IInteractiveSecondFactorCatalog? secondFactorCatalog = null,
+        IPasswordAttemptLimiter? passwordAttemptLimiter = null,
+        IAuthenticationContextReferenceResolver? authenticationContextReferenceResolver = null
     ) =>
         new(
             credentialVerifier ?? MockRepository.Create<IInteractiveCredentialVerifier>().Object,
@@ -1937,8 +2315,9 @@ public sealed class InteractiveAuthenticationEndpointHandlerTests : IDisposable
             passwordResetter ?? MockRepository.Create<IInteractivePasswordResetter>().Object,
             emailVerifier ?? MockRepository.Create<IInteractiveEmailVerifier>().Object,
             secondFactorCatalog ?? MockRepository.Create<IInteractiveSecondFactorCatalog>().Object,
-            MockRepository.Create<IPasswordAttemptLimiter>().Object,
-            MockRepository.Create<IAuthenticationContextReferenceResolver>().Object,
+            passwordAttemptLimiter ?? MockRepository.Create<IPasswordAttemptLimiter>().Object,
+            authenticationContextReferenceResolver
+                ?? MockRepository.Create<IAuthenticationContextReferenceResolver>().Object,
             sessionService ?? MockRepository.Create<ISessionService>().Object,
             MockRepository.Create<IPostCommitSecurityEffects>().Object,
             TimeProvider.System,

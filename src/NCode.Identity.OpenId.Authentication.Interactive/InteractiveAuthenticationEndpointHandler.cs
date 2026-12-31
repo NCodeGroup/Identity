@@ -101,6 +101,9 @@ internal sealed class InteractiveAuthenticationEndpointHandler(
     // The `status` query value the email page reads back to tell the end user that the address is verified.
     private const string EmailVerifiedStatus = "verified";
 
+    // The prefix of the account key under which the attempts of the kinds that raise the authentication context count.
+    private const string SecondFactorAttemptKeyPrefix = "second-factor:";
+
     // The items the pending sign-in cookie carries beside the principal: the kind of the second factor, the handle of
     // its flow, whether it delivered a code, the kinds offered to the end user, the local URL the sign-in returns to
     // and the language tag of the page the end user signed in on.
@@ -2621,6 +2624,8 @@ internal sealed class InteractiveAuthenticationEndpointHandler(
         var properties = pending.Properties;
         var kind = ReadPendingItem(properties, SecondFactorKindItem);
         var flowId = ReadPendingItem(properties, SecondFactorFlowItem);
+        var deliveredItem = ReadPendingItem(properties, SecondFactorDeliveredItem);
+        var offered = ReadOfferedKinds(properties);
         var storedReturnUrl = ReadPendingItem(properties, ReturnUrlItem);
         var returnUrl = ResolveSafeReturnUrl(httpContext, storedReturnUrl);
         var storedUiLocales = ReadPendingItem(properties, UiLocalesItem);
@@ -2631,6 +2636,8 @@ internal sealed class InteractiveAuthenticationEndpointHandler(
         if (
             string.IsNullOrEmpty(kind)
             || string.IsNullOrEmpty(flowId)
+            || string.IsNullOrEmpty(deliveredItem)
+            || offered.Count == 0
             || identity is null
             || !SecondFactorCatalog.TryGet(kind, out factor)
         )
@@ -2662,7 +2669,9 @@ internal sealed class InteractiveAuthenticationEndpointHandler(
             );
         }
 
-        if (string.Equals(action, ResendAction, StringComparison.Ordinal))
+        var isDelivered = string.Equals(deliveredItem, "true", StringComparison.Ordinal);
+        var isResend = string.Equals(action, ResendAction, StringComparison.Ordinal);
+        if (isResend && isDelivered)
         {
             var locale = SelectLocale(httpContext, languageTag);
             var sent = await factor.BeginAsync(
@@ -2682,7 +2691,6 @@ internal sealed class InteractiveAuthenticationEndpointHandler(
                 );
             }
 
-            var offered = ReadOfferedKinds(properties);
             var renewedProperties = CreatePendingSignInProperties(
                 kind,
                 sent.FlowId,
@@ -2715,6 +2723,40 @@ internal sealed class InteractiveAuthenticationEndpointHandler(
             );
         }
 
+        // A kind that raises the authentication context counts its attempts per account, so a guessed response is
+        // limited as a guessed password is. See ADR-1566.
+        var subjectId = openIdContext.GetSubjectId(principal) ?? string.Empty;
+        var attemptKey = SecondFactorAttemptKeyPrefix + subjectId;
+        if (factor.RaisesAuthenticationContext)
+        {
+            var isLimitReached = await PasswordAttemptLimiter.IsLimitReachedAsync(
+                openIdContext,
+                connection,
+                attemptKey,
+                httpContext.RequestAborted
+            );
+            if (isLimitReached)
+            {
+                await httpContext.SignOutAsync(
+                    InteractiveAuthenticationDefaults.PendingSignInSchemeName
+                );
+                var tooManyRedirect = BuildLoginRedirect(
+                    httpContext,
+                    returnUrl,
+                    InteractiveSecondFactorErrors.TooManyAttempts,
+                    languageTag
+                );
+                return TypedResults.Redirect(tooManyRedirect);
+            }
+
+            await PasswordAttemptLimiter.RecordFailureAsync(
+                openIdContext,
+                connection,
+                attemptKey,
+                CancellationToken.None
+            );
+        }
+
         var signInCodeChars = code.AsSpan();
         using var codeSecret = Secret.Create(signInCodeChars);
         var verified = await factor.CompleteAsync(
@@ -2738,6 +2780,42 @@ internal sealed class InteractiveAuthenticationEndpointHandler(
         foreach (var method in verified.AuthenticationMethods)
         {
             AddAuthenticationMethod(identity, method);
+        }
+
+        if (factor.RaisesAuthenticationContext)
+        {
+            await PasswordAttemptLimiter.ResetAsync(
+                openIdContext.Tenant.TenantId,
+                connection.ConnectionId,
+                attemptKey,
+                httpContext.RequestAborted
+            );
+
+            var authenticationMethods = identity
+                .FindAll(JoseClaimNames.Payload.Amr)
+                .Select(claim => claim.Value)
+                .ToList();
+            var acrRequest = new AuthenticationContextReferenceRequest
+            {
+                AuthenticationMethods = authenticationMethods,
+                IdentityProvider = identity.FindFirst(JoseClaimNames.Payload.Idp)?.Value,
+                Settings = connection.Settings,
+            };
+            var acr = await AuthenticationContextReferenceResolver.ResolveAsync(
+                acrRequest,
+                httpContext.RequestAborted
+            );
+            var staleAcrClaims = identity.FindAll(JoseClaimNames.Payload.Acr).ToList();
+            foreach (var staleClaim in staleAcrClaims)
+            {
+                identity.RemoveClaim(staleClaim);
+            }
+
+            if (!string.IsNullOrEmpty(acr))
+            {
+                var acrClaim = new Claim(JoseClaimNames.Payload.Acr, acr);
+                identity.AddClaim(acrClaim);
+            }
         }
 
         // The end user's standing is validated again, since it may have changed while the code was on its way.

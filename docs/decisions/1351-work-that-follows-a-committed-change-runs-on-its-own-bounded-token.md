@@ -52,8 +52,9 @@ Work that wholly follows a committed change runs on its own bounded token, never
    recording, takes a `CancellationToken`. A failure is logged as `AuditPublishFailed` and never thrown, so a caller
    that records several events records the rest. A custom recorder substitutes `DefaultManagementAuditRecorder` and owns
    its own bound. The protocol plane's records of a committed self-service change (the `password.change`,
-   `password.reset`, `email.verification` and `subject.second_factor` successes) are each one bounded step of
-   `IAuditEventRecorder`, which takes no token for them and logs a failure as `AuditRecordPublishFailed`.
+   `password.reset`, `email.verification`, `subject.second_factor`, `second_factor.enrollment` and
+   `second_factor.removal` successes) are each one bounded step of `IAuditEventRecorder`, which takes no token for them
+   and logs a failure as `AuditRecordPublishFailed`.
 5. **Security effects.** Every security effect that follows a committed change to an end user runs through
    `IPostCommitSecurityEffects`, declared in `NCode.Identity.OpenId.Authentication.Abstractions`, with the singleton
    default `DefaultPostCommitSecurityEffects` in `NCode.Identity.OpenId.Authentication`:
@@ -76,7 +77,10 @@ Work that wholly follows a committed change runs on its own bounded token, never
    - an administrator's removal of an account's second factors (`SecondFactorRemoved`);
    - a self-service password reset (`PasswordReset`, plus clearing failed attempts);
    - a self-service password change (`PasswordChanged`, other sessions);
-   - a completed second factor of the interactive sign-in (clearing its failed attempts);
+   - an end user's removal of a second factor (`SecondFactorRemoved`, other sessions);
+   - a completed second factor of the interactive sign-in or of the confirmation page (clearing its failed attempts);
+   - the mail that notifies an end user of a second factor's enrollment or removal;
+   - the withdrawal of an authenticator that a confirmation stores past the limit;
    - the recovery of an administrator, `recover-admin` (`PasswordReset` for an account that exists, plus clearing failed
      attempts).
 9. **Pre-commit steps keep the request's token.** The termination before an account deletion, and the session and grant

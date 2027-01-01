@@ -25,7 +25,7 @@ sidebar:
 | 3   | The app's secret is 160 random bits. It is shown only while the enrollment is pending and is stored encrypted under the tenant's master key. |
 | 4   | An enrollment is inactive until a current code confirms it, and it ends after 10 minutes or five wrong codes. |
 | 5   | Adding or removing a second factor needs a proof no older than five minutes: the password and, when the account holds an authenticator, a code. |
-| 6   | Removing a second factor ends the end user's other sessions. Each change is audited, without a code, a secret or the name the end user gave, and mailed to the account's address when it has one and the host sends mail. |
+| 6   | Removing a second factor ends the end user's other sessions. Each change is audited, without a code, a secret or the name the end user gave. An enrollment and the end user's own removal are mailed to the account's address when it has one and the host sends mail. |
 
 ## Why this matters
 
@@ -82,7 +82,8 @@ same, with the key and the address as text. No response of the security pages is
 secret. The code that confirms the enrollment can't sign in as well.
 
 `totp_enabled` (`And`, on by default) turns the kind off for a tenant or a connection: nobody can add an authenticator
-app then, and the ones that accounts hold aren't asked for until it is on again.
+app then, and the ones that accounts hold aren't asked for until it is on again. The password grant doesn't count them
+either.
 
 > [!TIP]
 > [ADR-1567](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1567-a-totp-code-and-a-recovery-code-are-each-accepted-once-and-limited-per-account.md),

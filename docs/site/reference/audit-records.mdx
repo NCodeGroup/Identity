@@ -252,7 +252,8 @@ One row for each event the library publishes. In a cell, `none` means the member
   only: `invalid_code`; *`details`:* none
 - `subject.second_factor`: *Category:* `authentication`; *Source:* `openid`; *Outcomes:* `success`, `failure`;
   *Severity:* `info` on success, `warning` on failure; *Actor:* `end_user`; *Resources:* `local_account`, when known;
-  *`error.code`:* Failure only: `invalid_code`, `no_email` or `too_many_codes`; *`details`:* `factor`
+  *`error.code`:* Failure only: `invalid_code`, `no_email`, `too_many_codes` or `second_factor_unavailable`;
+  *`details`:* `factor`
 - `subject.reauthentication`: *Category:* `authentication`; *Source:* `openid`; *Outcomes:* `success`, `failure`;
   *Severity:* `info` on success, `warning` on failure; *Actor:* `end_user`; *Resources:* `local_account`;
   *`error.code`:* Failure only: `invalid_credentials`; *`details`:* none

@@ -48,6 +48,7 @@ public sealed class ConnectionSecretApiEndpointHandlerTests : IDisposable
         "A connection's key pair must name its use and its algorithm.";
     private const string IdentifierTakenDetail =
         "A secret with the specified identifier already exists.";
+    private const string ForbiddenDetail = "The caller is not authorized for this operation.";
     private const string NotFoundDetail = "The resource does not exist.";
     private const string StaleDetail =
         "The supplied If-Match entity tag does not match the current secret.";
@@ -361,9 +362,6 @@ public sealed class ConnectionSecretApiEndpointHandlerTests : IDisposable
             AutomaticRollover = automaticRollover,
         };
 
-    private static int? StatusCodeOf(IResult result) =>
-        Assert.IsType<ProblemHttpResult>(result).StatusCode;
-
     private static void AssertProblem(int statusCode, string detail, IResult result)
     {
         var problem = Assert.IsType<ProblemHttpResult>(result);
@@ -390,7 +388,7 @@ public sealed class ConnectionSecretApiEndpointHandlerTests : IDisposable
             CancellationToken.None
         );
 
-        Assert.Equal(StatusCodes.Status403Forbidden, StatusCodeOf(result));
+        AssertProblem(StatusCodes.Status403Forbidden, ForbiddenDetail, result);
     }
 
     [Fact]
@@ -410,7 +408,7 @@ public sealed class ConnectionSecretApiEndpointHandlerTests : IDisposable
             CancellationToken.None
         );
 
-        Assert.Equal(StatusCodes.Status404NotFound, StatusCodeOf(result));
+        AssertProblem(StatusCodes.Status404NotFound, NotFoundDetail, result);
     }
 
     [Fact]
@@ -495,7 +493,7 @@ public sealed class ConnectionSecretApiEndpointHandlerTests : IDisposable
             CancellationToken.None
         );
 
-        Assert.Equal(StatusCodes.Status404NotFound, StatusCodeOf(result));
+        AssertProblem(StatusCodes.Status404NotFound, NotFoundDetail, result);
     }
 
     [Fact]
@@ -511,7 +509,7 @@ public sealed class ConnectionSecretApiEndpointHandlerTests : IDisposable
             CancellationToken.None
         );
 
-        Assert.Equal(StatusCodes.Status403Forbidden, StatusCodeOf(result));
+        AssertProblem(StatusCodes.Status403Forbidden, ForbiddenDetail, result);
     }
 
     #endregion
@@ -552,7 +550,7 @@ public sealed class ConnectionSecretApiEndpointHandlerTests : IDisposable
 
         var result = await GetPublicKeyAsync(CancellationToken.None);
 
-        Assert.Equal(StatusCodes.Status403Forbidden, StatusCodeOf(result));
+        AssertProblem(StatusCodes.Status403Forbidden, ForbiddenDetail, result);
     }
 
     [Fact]
@@ -588,7 +586,7 @@ public sealed class ConnectionSecretApiEndpointHandlerTests : IDisposable
 
         var result = await GetPublicKeyAsync(CancellationToken.None);
 
-        Assert.Equal(StatusCodes.Status404NotFound, StatusCodeOf(result));
+        AssertProblem(StatusCodes.Status404NotFound, NotFoundDetail, result);
     }
 
     #endregion
@@ -626,7 +624,7 @@ public sealed class ConnectionSecretApiEndpointHandlerTests : IDisposable
         );
         await feature.CompleteAsync(CancellationToken.None);
 
-        Assert.Equal(StatusCodes.Status403Forbidden, StatusCodeOf(result));
+        AssertProblem(StatusCodes.Status403Forbidden, ForbiddenDetail, result);
         Assert.Throws<ObjectDisposedException>(() => value.Reveal().Length);
     }
 
@@ -644,7 +642,7 @@ public sealed class ConnectionSecretApiEndpointHandlerTests : IDisposable
             CancellationToken.None
         );
 
-        Assert.Equal(StatusCodes.Status404NotFound, StatusCodeOf(result));
+        AssertProblem(StatusCodes.Status404NotFound, NotFoundDetail, result);
     }
 
     [Theory]
@@ -792,7 +790,7 @@ public sealed class ConnectionSecretApiEndpointHandlerTests : IDisposable
             CancellationToken.None
         );
 
-        Assert.Equal(StatusCodes.Status403Forbidden, StatusCodeOf(result));
+        AssertProblem(StatusCodes.Status403Forbidden, ForbiddenDetail, result);
     }
 
     [Fact]
@@ -827,7 +825,7 @@ public sealed class ConnectionSecretApiEndpointHandlerTests : IDisposable
             CancellationToken.None
         );
 
-        Assert.Equal(StatusCodes.Status404NotFound, StatusCodeOf(result));
+        AssertProblem(StatusCodes.Status404NotFound, NotFoundDetail, result);
     }
 
     [Fact]
@@ -1030,7 +1028,7 @@ public sealed class ConnectionSecretApiEndpointHandlerTests : IDisposable
             CancellationToken.None
         );
 
-        Assert.Equal(StatusCodes.Status403Forbidden, StatusCodeOf(result));
+        AssertProblem(StatusCodes.Status403Forbidden, ForbiddenDetail, result);
     }
 
     [Fact]
@@ -1053,7 +1051,7 @@ public sealed class ConnectionSecretApiEndpointHandlerTests : IDisposable
         );
         await feature.CompleteAsync(CancellationToken.None);
 
-        Assert.Equal(StatusCodes.Status403Forbidden, StatusCodeOf(result));
+        AssertProblem(StatusCodes.Status403Forbidden, ForbiddenDetail, result);
         Assert.Throws<ObjectDisposedException>(() => value.Reveal().Length);
     }
 
@@ -1069,7 +1067,7 @@ public sealed class ConnectionSecretApiEndpointHandlerTests : IDisposable
             CancellationToken.None
         );
 
-        Assert.Equal(StatusCodes.Status404NotFound, StatusCodeOf(result));
+        AssertProblem(StatusCodes.Status404NotFound, NotFoundDetail, result);
     }
 
     [Fact]
@@ -1101,7 +1099,7 @@ public sealed class ConnectionSecretApiEndpointHandlerTests : IDisposable
             CancellationToken.None
         );
 
-        Assert.Equal(StatusCodes.Status404NotFound, StatusCodeOf(result));
+        AssertProblem(StatusCodes.Status404NotFound, NotFoundDetail, result);
     }
 
     [Fact]
@@ -1360,7 +1358,7 @@ public sealed class ConnectionSecretApiEndpointHandlerTests : IDisposable
             CancellationToken.None
         );
 
-        Assert.Equal(StatusCodes.Status403Forbidden, StatusCodeOf(result));
+        AssertProblem(StatusCodes.Status403Forbidden, ForbiddenDetail, result);
     }
 
     [Fact]
@@ -1375,7 +1373,7 @@ public sealed class ConnectionSecretApiEndpointHandlerTests : IDisposable
             CancellationToken.None
         );
 
-        Assert.Equal(StatusCodes.Status404NotFound, StatusCodeOf(result));
+        AssertProblem(StatusCodes.Status404NotFound, NotFoundDetail, result);
     }
 
     [Fact]
@@ -1391,7 +1389,7 @@ public sealed class ConnectionSecretApiEndpointHandlerTests : IDisposable
             CancellationToken.None
         );
 
-        Assert.Equal(StatusCodes.Status404NotFound, StatusCodeOf(result));
+        AssertProblem(StatusCodes.Status404NotFound, NotFoundDetail, result);
     }
 
     [Fact]
@@ -1577,7 +1575,7 @@ public sealed class ConnectionSecretApiEndpointHandlerTests : IDisposable
 
         var result = await DeleteAsync(CancellationToken.None);
 
-        Assert.Equal(StatusCodes.Status403Forbidden, StatusCodeOf(result));
+        AssertProblem(StatusCodes.Status403Forbidden, ForbiddenDetail, result);
     }
 
     [Fact]
@@ -1588,7 +1586,7 @@ public sealed class ConnectionSecretApiEndpointHandlerTests : IDisposable
 
         var result = await DeleteAsync(CancellationToken.None);
 
-        Assert.Equal(StatusCodes.Status404NotFound, StatusCodeOf(result));
+        AssertProblem(StatusCodes.Status404NotFound, NotFoundDetail, result);
     }
 
     [Fact]

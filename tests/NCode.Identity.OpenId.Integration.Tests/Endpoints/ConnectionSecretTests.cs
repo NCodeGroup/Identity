@@ -36,6 +36,9 @@ public class ConnectionSecretTests
     private const string SecondValue = "second-value-the-provider-issued";
     private const string SourceIssuer = "https://dev.idp.example.test";
     private const string TargetIssuer = "https://prod.idp.example.test";
+    private const string NoCredentialDetail =
+        "The connection's strategy presents no credential or is not registered.";
+    private const string NotFoundDetail = "The resource does not exist.";
 
     #region Shared Secret Tests
 
@@ -108,7 +111,7 @@ public class ConnectionSecretTests
             bodies,
             CancellationToken.None
         );
-        await SendAsync(
+        var noPublicKey = await SendAsync(
             administrator,
             HttpMethod.Get,
             $"{path}/{secondId}/public-key",
@@ -117,6 +120,7 @@ public class ConnectionSecretTests
             bodies,
             CancellationToken.None
         );
+        AssertRefusal(NotFoundDetail, noPublicKey);
 
         // A secret outside its window is presented no more, from the next use on.
         await SendAsync(
@@ -165,10 +169,14 @@ public class ConnectionSecretTests
     }
 
     [Theory]
-    [InlineData("")]
-    [InlineData("caf\u00e9")]
+    [InlineData("", "The shared secret must have 1 to 4096 characters.")]
+    [InlineData(
+        "caf\u00e9",
+        "The shared secret must hold only printable ASCII characters and spaces."
+    )]
     public async Task PostSharedSecret_WhenTheValueIsRefused_AnswersBadRequestWithoutIt(
-        string value
+        string value,
+        string detail
     )
     {
         await using var factory = new UpstreamConnectionApplicationFactory();
@@ -181,7 +189,7 @@ public class ConnectionSecretTests
         );
         var bodies = new List<string>();
 
-        await SendAsync(
+        var problem = await SendAsync(
             administrator,
             HttpMethod.Post,
             $"{SecretsPath(TenantId, connectionId)}/shared",
@@ -191,6 +199,7 @@ public class ConnectionSecretTests
             CancellationToken.None
         );
 
+        AssertRefusal(detail, problem);
         Assert.All(bodies, body => Assert.DoesNotContain("caf", body));
     }
 
@@ -300,7 +309,7 @@ public class ConnectionSecretTests
         var path = SecretsPath(TenantId, localConnectionId);
         var expiresWhen = DateTimeOffset.UtcNow.AddDays(30);
 
-        await SendAsync(
+        var sharedProblem = await SendAsync(
             administrator,
             HttpMethod.Post,
             $"{path}/shared",
@@ -309,7 +318,8 @@ public class ConnectionSecretTests
             bodies: null,
             CancellationToken.None
         );
-        await SendAsync(
+        AssertRefusal(NoCredentialDetail, sharedProblem);
+        var keyPairProblem = await SendAsync(
             administrator,
             HttpMethod.Post,
             path,
@@ -326,6 +336,7 @@ public class ConnectionSecretTests
             bodies: null,
             CancellationToken.None
         );
+        AssertRefusal(NoCredentialDetail, keyPairProblem);
         var list = await SendAsync(
             administrator,
             HttpMethod.Get,
@@ -357,12 +368,16 @@ public class ConnectionSecretTests
             CancellationToken.None
         );
 
-        await PatchOptionsAsync(
+        var problem = await PatchOptionsAsync(
             administrator,
             connectionId,
             new { issuer = TargetIssuer, client_id = "client-1" },
             HttpStatusCode.Conflict,
             CancellationToken.None
+        );
+        AssertRefusal(
+            "The connection's 'issuer' cannot change while the connection holds a shared secret, which goes only to the provider that issued it. Delete the shared secret first.",
+            problem
         );
         await PatchOptionsAsync(
             administrator,
@@ -466,7 +481,7 @@ public class ConnectionSecretTests
             CancellationToken.None
         );
 
-        await SendAsync(
+        var problem = await SendAsync(
             administrator,
             HttpMethod.Get,
             SecretsPath(TenantId, connectionId),
@@ -475,6 +490,7 @@ public class ConnectionSecretTests
             bodies: null,
             CancellationToken.None
         );
+        AssertRefusal(NotFoundDetail, problem);
         using var scope = factory.CreateTenantScope(TenantId);
         var dbContext = scope.ServiceProvider.GetRequiredService<OpenIdDbContext>();
         var rows = await dbContext
@@ -610,6 +626,13 @@ public class ConnectionSecretTests
         Assert.DoesNotContain(SecondValue, text);
     }
 
+    // The detail tells which check refused the request, and no part of the answer holds a value.
+    private static void AssertRefusal(string detail, JsonElement problem)
+    {
+        Assert.Equal(detail, problem.GetProperty("detail").GetString());
+        AssertRevealsNoValue(problem.GetRawText());
+    }
+
     private static async ValueTask<HttpClient> ArrangeAsync(
         UpstreamConnectionApplicationFactory factory,
         CancellationToken cancellationToken
@@ -649,7 +672,7 @@ public class ConnectionSecretTests
         return text.Length == 0 ? default : JsonElement.Parse(text);
     }
 
-    private static async ValueTask PatchAsync(
+    private static async ValueTask<JsonElement> PatchAsync(
         HttpClient administrator,
         string tenantId,
         string connectionId,
@@ -670,9 +693,10 @@ public class ConnectionSecretTests
         );
         var text = await response.Content.ReadAsStringAsync(cancellationToken);
         Assert.True(response.StatusCode == expected, text);
+        return JsonElement.Parse(text);
     }
 
-    private static ValueTask PatchOptionsAsync(
+    private static ValueTask<JsonElement> PatchOptionsAsync(
         HttpClient administrator,
         string connectionId,
         object options,

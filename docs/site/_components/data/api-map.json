@@ -8556,7 +8556,7 @@
       "signatures": [
         "public interface IOutboundHttpForgeryGuard"
       ],
-      "summary": "Provides the shared server-side request forgery (SSRF) network floor for every server-initiated outbound fetch of a client-supplied URL (for example `sector_identifier_uri`, `jwks_uri`, and the JAR `request_uri`). An implementation is wired as the `ConnectCallback` of the named HTTP client each fetch uses, so every connection attempt — including one reached through a DNS answer or a redirect — is pinned to a resolved IP address and rejected when that address is not a public, globally-routable unicast address. Every HTTP client of the `upstream` transport connects through it (ADR-1315, ADR-1563).",
+      "summary": "Provides the shared server-side request forgery (SSRF) network floor for every server-initiated outbound fetch of a client-supplied URL (for example `sector_identifier_uri`, `jwks_uri`, and the JAR `request_uri`). An implementation is wired as the `ConnectCallback` of the named HTTP client each fetch uses, so every connection attempt — including one reached through a DNS answer or a redirect — is pinned to a resolved IP address and rejected when that address is not a public, globally-routable unicast address. Every HTTP client of the `upstream` transport connects through it.",
       "page": "/packages/openid/",
       "package": "NCode.Identity.OpenId.Authentication.Abstractions"
     },

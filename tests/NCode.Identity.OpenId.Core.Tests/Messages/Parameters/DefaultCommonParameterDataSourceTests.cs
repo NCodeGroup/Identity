@@ -24,9 +24,9 @@ public class DefaultCommonParameterDataSourceTests : BaseTests
     }
 
     [Fact]
-    public void Collection_Accessed_Returns57Parameters()
+    public void Collection_Accessed_Returns58Parameters()
     {
         var results = DataSource.Collection;
-        Assert.Equal(57, results.Count());
+        Assert.Equal(58, results.Count());
     }
 }

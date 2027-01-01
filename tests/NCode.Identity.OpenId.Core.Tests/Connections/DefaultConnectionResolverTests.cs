@@ -21,6 +21,42 @@ public class DefaultConnectionResolverTests : BaseTests
 {
     private const string TenantId = "tenant-1";
 
+    private sealed class TestRedirectStrategy(string name) : IRedirectConnectionStrategy
+    {
+        public string Name { get; } = name;
+
+        public string SignInMethod => ConnectionSignInMethods.Redirect;
+
+        public IReadOnlyCollection<string> CredentialOptions => [];
+
+        public string? IssuerOption => null;
+
+        public string StateParameterName => "state";
+
+        public bool AcceptsFormPost => false;
+
+        public string? ValidateOptions(
+            JsonElement options,
+            IReadOnlySettingCollection tenantSettings
+        ) => null;
+
+        public string? ValidateOptionsChange(
+            JsonElement current,
+            JsonElement proposed,
+            bool hasDependents
+        ) => null;
+
+        public ValueTask<RedirectSignInStart> BeginAsync(
+            RedirectSignInBeginContext context,
+            CancellationToken cancellationToken
+        ) => throw new NotSupportedException();
+
+        public ValueTask<RedirectSignInResult> CompleteAsync(
+            RedirectSignInCompleteContext context,
+            CancellationToken cancellationToken
+        ) => throw new NotSupportedException();
+    }
+
     private sealed class TestStrategy(
         string name,
         string signInMethod = ConnectionSignInMethods.Password
@@ -99,7 +135,7 @@ public class DefaultConnectionResolverTests : BaseTests
             MockAmbientTenantAccessor.Object,
             new DefaultConnectionStrategyCatalog([
                 new TestStrategy("local"),
-                new TestStrategy("federated", "redirect"),
+                new TestRedirectStrategy("federated"),
             ]),
             MockSettingsResolver.Object
         );

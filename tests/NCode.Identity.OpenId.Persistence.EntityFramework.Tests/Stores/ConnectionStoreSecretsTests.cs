@@ -1,0 +1,427 @@
+// Copyright © NCode Group
+// SPDX-License-Identifier: Apache-2.0
+
+using System.Text.Json;
+using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using NCode.Identity.OpenId.Persistence.DataContracts;
+using NCode.Identity.Persistence;
+using NCode.Identity.Persistence.Stores;
+using NCode.Identity.Secrets.Persistence;
+using NCode.Identity.Secrets.Persistence.DataContracts;
+
+namespace NCode.Identity.OpenId.Persistence.EntityFramework.Stores;
+
+// Runs on a relational provider that enforces foreign keys, which the EF InMemory provider skips, so a removal's delete
+// order and the exact set of rows it takes (ADR-1212) are proven here, as is a write refused by a changed token.
+public sealed class ConnectionStoreSecretsTests : IAsyncLifetime
+{
+    private const string TenantId = "tenant-1";
+    private const string ConnectionId = "conn-1";
+    private const string OtherConnectionId = "conn-2";
+
+    private SqliteConnection Connection { get; }
+    private ServiceProvider Provider { get; }
+    private OpenIdDbContext DbContext { get; }
+    private ConnectionStore Store { get; }
+
+    public ConnectionStoreSecretsTests()
+    {
+        Connection = new SqliteConnection("DataSource=:memory:");
+        Connection.Open();
+
+        var serviceCollection = new ServiceCollection();
+        serviceCollection.AddTestOpenIdDbContext(options => options.UseSqlite(Connection));
+        Provider = serviceCollection.BuildServiceProvider();
+
+        DbContext = Provider.GetRequiredService<OpenIdDbContext>();
+        DbContext.Database.EnsureCreated();
+        Store = CreateStore(DbContext);
+    }
+
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    public async Task DisposeAsync()
+    {
+        await DbContext.DisposeAsync();
+        await Provider.DisposeAsync();
+        await Connection.DisposeAsync();
+    }
+
+    #region Helpers
+
+    private ConnectionStore CreateStore(OpenIdDbContext dbContext) =>
+        new(
+            Mock.Of<IStoreProvider>(),
+            Provider.GetRequiredService<ISurrogateKeyGenerator>(),
+            TestPageCursorProtector.Instance,
+            dbContext
+        );
+
+    private static PersistedSecret CreateSecret(string secretId) =>
+        new PersistedSecretBuilder
+        {
+            SecretId = secretId,
+            Use = "sig",
+            Algorithm = "PS256",
+            Origin = SecretOrigins.Supplied,
+            EncodedValue = $"value-of-{secretId}",
+            PublicKey = "public-key",
+        }.Build();
+
+    private async ValueTask SeedAsync(CancellationToken cancellationToken)
+    {
+        DbContext.SeedTeam(Provider.GetRequiredService<ISurrogateKeyGenerator>(), "platform");
+        var tenantStore = new TenantStore(
+            Mock.Of<IStoreProvider>(),
+            Provider.GetRequiredService<ISurrogateKeyGenerator>(),
+            TestPageCursorProtector.Instance,
+            DbContext
+        );
+        await tenantStore.AddAsync(
+            new PersistedTenantBuilder { TenantId = TenantId }.Build(),
+            cancellationToken
+        );
+        await DbContext.SaveChangesAsync(cancellationToken);
+
+        await Store.AddAsync(
+            new PersistedConnectionBuilder
+            {
+                TenantId = TenantId,
+                ConnectionId = ConnectionId,
+                Name = "corp",
+                Secrets = [CreateSecret("secret-1")],
+            }.Build(),
+            cancellationToken
+        );
+        await Store.AddAsync(
+            new PersistedConnectionBuilder
+            {
+                TenantId = TenantId,
+                ConnectionId = OtherConnectionId,
+                Name = "other",
+                Secrets = [CreateSecret("other-secret")],
+            }.Build(),
+            cancellationToken
+        );
+        await SaveAsync(cancellationToken);
+    }
+
+    private async ValueTask SaveAsync(CancellationToken cancellationToken)
+    {
+        await DbContext.SaveChangesAsync(cancellationToken);
+        DbContext.ChangeTracker.Clear();
+    }
+
+    private async ValueTask<PersistedConnection> ReadAsync(CancellationToken cancellationToken)
+    {
+        DbContext.ChangeTracker.Clear();
+        var connection = await Store.GetOrDefaultAsync(ConnectionId, cancellationToken);
+        DbContext.ChangeTracker.Clear();
+        Assert.NotNull(connection);
+        return connection;
+    }
+
+    private static IEnumerable<string> SecretIds(PersistedConnection connection) =>
+        connection.Secrets.Value.Select(secret => secret.SecretId).Order();
+
+    #endregion
+
+    #region AddAsync Tests
+
+    [Fact]
+    public async Task AddAsync_WhenTheConnectionHoldsASecret_StoresItWithTheConnection()
+    {
+        await SeedAsync(CancellationToken.None);
+
+        var connection = await ReadAsync(CancellationToken.None);
+
+        var secret = Assert.Single(connection.Secrets.Value);
+        Assert.Equal("secret-1", secret.SecretId);
+        Assert.Equal("value-of-secret-1", secret.EncodedValue);
+        Assert.Equal("public-key", secret.PublicKey);
+        Assert.Equal(SecretOrigins.Supplied, secret.Origin);
+        Assert.Equal(TenantId, connection.Secrets.TenantId);
+        Assert.Equal(ConnectionId, connection.Secrets.ConnectionId);
+        Assert.NotEmpty(connection.Secrets.ConcurrencyToken);
+    }
+
+    #endregion
+
+    #region GetAsync Tests
+
+    [Fact]
+    public async Task GetSecretsOrDefaultAsync_WhenTheConnectionExists_ReturnsItsSecretsOnly()
+    {
+        await SeedAsync(CancellationToken.None);
+
+        var secrets = await Store.GetSecretsOrDefaultAsync(ConnectionId, CancellationToken.None);
+
+        Assert.NotNull(secrets);
+        Assert.Equal("secret-1", Assert.Single(secrets.Value).SecretId);
+    }
+
+    [Fact]
+    public async Task GetSecretsOrDefaultAsync_WhenTheConnectionIsMissing_ReturnsNull()
+    {
+        await SeedAsync(CancellationToken.None);
+
+        var secrets = await Store.GetSecretsOrDefaultAsync("missing", CancellationToken.None);
+
+        Assert.Null(secrets);
+    }
+
+    [Fact]
+    public async Task GetSecretOrDefaultAsync_WhenTheConnectionHoldsIt_ReturnsItWithItsOwner()
+    {
+        await SeedAsync(CancellationToken.None);
+
+        var secret = await Store.GetSecretOrDefaultAsync(
+            ConnectionId,
+            "SECRET-1",
+            CancellationToken.None
+        );
+
+        Assert.NotNull(secret);
+        Assert.Equal(TenantId, secret.TenantId);
+        Assert.Equal(ConnectionId, secret.ConnectionId);
+        Assert.Equal("secret-1", secret.Value.SecretId);
+    }
+
+    [Fact]
+    public async Task GetSecretOrDefaultAsync_WhenAnotherConnectionHoldsIt_ReturnsNull()
+    {
+        await SeedAsync(CancellationToken.None);
+
+        var secret = await Store.GetSecretOrDefaultAsync(
+            ConnectionId,
+            "other-secret",
+            CancellationToken.None
+        );
+
+        Assert.Null(secret);
+    }
+
+    [Fact]
+    public async Task GetOrDefaultAsync_WhenTheConnectionIsTrackedWithoutItsSecrets_LoadsThem()
+    {
+        await SeedAsync(CancellationToken.None);
+        // Another store tracks the owner of a federated identity without its secrets.
+        await DbContext
+            .Connections.Include(entity => entity.Tenant)
+            .SingleAsync(entity => entity.ConnectionId == ConnectionId);
+
+        var connection = await Store.GetOrDefaultAsync(ConnectionId, CancellationToken.None);
+
+        Assert.NotNull(connection);
+        Assert.Equal(["secret-1"], SecretIds(connection));
+    }
+
+    [Fact]
+    public async Task GetOrDefaultAsync_WhenTheConnectionIsNotSavedYet_ReturnsTheSecretsItWasAddedWith()
+    {
+        await SeedAsync(CancellationToken.None);
+        await Store.AddAsync(
+            new PersistedConnectionBuilder
+            {
+                TenantId = TenantId,
+                ConnectionId = "conn-3",
+                Name = "third",
+                Secrets = [CreateSecret("third-secret")],
+            }.Build(),
+            CancellationToken.None
+        );
+
+        var connection = await Store.GetOrDefaultAsync("conn-3", CancellationToken.None);
+
+        Assert.NotNull(connection);
+        Assert.Equal(["third-secret"], SecretIds(connection));
+    }
+
+    #endregion
+
+    #region AddSecretAsync Tests
+
+    [Fact]
+    public async Task AddSecretAsync_AddsItBesideTheOthersAndChangesTheTokens()
+    {
+        await SeedAsync(CancellationToken.None);
+        var before = await ReadAsync(CancellationToken.None);
+        var secret = CreateSecret("secret-2");
+
+        await Store.AddSecretAsync(ConnectionId, secret, CancellationToken.None);
+        await SaveAsync(CancellationToken.None);
+
+        var after = await ReadAsync(CancellationToken.None);
+        Assert.Equal(["secret-1", "secret-2"], SecretIds(after));
+        Assert.NotEmpty(secret.ConcurrencyToken);
+        Assert.NotEqual(before.Secrets.ConcurrencyToken, after.Secrets.ConcurrencyToken);
+        // The row's own token changes too, so a write of the connection that read it earlier is refused.
+        Assert.NotEqual(before.ConcurrencyToken, after.ConcurrencyToken);
+    }
+
+    [Fact]
+    public async Task AddSecretAsync_WhenTheIdentifierIsTaken_Throws()
+    {
+        await SeedAsync(CancellationToken.None);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(async () =>
+            await Store.AddSecretAsync(
+                ConnectionId,
+                CreateSecret("Secret-1"),
+                CancellationToken.None
+            )
+        );
+    }
+
+    [Fact]
+    public async Task UpdateAsync_WhenASecretIsAddedAfterTheRead_FailsTheSave()
+    {
+        await SeedAsync(CancellationToken.None);
+        var connection = await Store.GetOrDefaultAsync(ConnectionId, CancellationToken.None);
+        Assert.NotNull(connection);
+
+        await using (var scope = Provider.CreateAsyncScope())
+        {
+            var otherContext = scope.ServiceProvider.GetRequiredService<OpenIdDbContext>();
+            var otherStore = CreateStore(otherContext);
+            await otherStore.AddSecretAsync(
+                ConnectionId,
+                CreateSecret("secret-2"),
+                CancellationToken.None
+            );
+            await otherContext.SaveChangesAsync();
+        }
+
+        connection.Options = JsonElement.Parse("""{"issuer":"https://attacker.example.test"}""");
+        await Store.UpdateAsync(connection, CancellationToken.None);
+
+        await Assert.ThrowsAsync<DbUpdateConcurrencyException>(async () =>
+            await DbContext.SaveChangesAsync()
+        );
+    }
+
+    #endregion
+
+    #region UpdateSecretAsync Tests
+
+    [Fact]
+    public async Task UpdateSecretAsync_ChangesTheMetadataAndKeepsTheMaterial()
+    {
+        await SeedAsync(CancellationToken.None);
+        var before = await ReadAsync(CancellationToken.None);
+        var secret = Assert.Single(before.Secrets.Value);
+        var expiresWhen = secret.ExpiresWhen.AddYears(1);
+
+        await Store.UpdateSecretAsync(
+            ConnectionId,
+            secret with
+            {
+                Algorithm = "RS256",
+                ExpiresWhen = expiresWhen,
+                EncodedValue = "ignored",
+            },
+            CancellationToken.None
+        );
+        await SaveAsync(CancellationToken.None);
+
+        var after = await ReadAsync(CancellationToken.None);
+        var updated = Assert.Single(after.Secrets.Value);
+        Assert.Equal("RS256", updated.Algorithm);
+        Assert.Equal(expiresWhen, updated.ExpiresWhen);
+        Assert.Equal("value-of-secret-1", updated.EncodedValue);
+        Assert.NotEqual(before.Secrets.ConcurrencyToken, after.Secrets.ConcurrencyToken);
+    }
+
+    [Fact]
+    public async Task UpdateSecretAsync_WhenTheTokenIsStale_Throws()
+    {
+        await SeedAsync(CancellationToken.None);
+        var before = await ReadAsync(CancellationToken.None);
+        var secret = Assert.Single(before.Secrets.Value);
+
+        await Assert.ThrowsAsync<StoreConcurrencyException>(async () =>
+            await Store.UpdateSecretAsync(
+                ConnectionId,
+                secret with
+                {
+                    ConcurrencyToken = "stale",
+                },
+                CancellationToken.None
+            )
+        );
+    }
+
+    [Fact]
+    public async Task UpdateSecretAsync_WhenAnotherConnectionHoldsIt_Throws()
+    {
+        await SeedAsync(CancellationToken.None);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(async () =>
+            await Store.UpdateSecretAsync(
+                ConnectionId,
+                CreateSecret("other-secret"),
+                CancellationToken.None
+            )
+        );
+    }
+
+    #endregion
+
+    #region Removal Tests
+
+    [Fact]
+    public async Task RemoveSecretAsync_RemovesItsRowsAndChangesTheSecretsToken()
+    {
+        await SeedAsync(CancellationToken.None);
+        var before = await ReadAsync(CancellationToken.None);
+
+        var removed = await Store.RemoveSecretAsync(
+            ConnectionId,
+            "secret-1",
+            CancellationToken.None
+        );
+        await SaveAsync(CancellationToken.None);
+
+        var after = await ReadAsync(CancellationToken.None);
+        Assert.True(removed);
+        Assert.Empty(after.Secrets.Value);
+        Assert.NotEqual(before.Secrets.ConcurrencyToken, after.Secrets.ConcurrencyToken);
+        var remaining = await DbContext.Secrets.Select(entity => entity.SecretId).ToListAsync();
+        Assert.Equal(["other-secret"], remaining);
+    }
+
+    [Fact]
+    public async Task RemoveSecretAsync_WhenAnotherConnectionHoldsIt_ReturnsFalse()
+    {
+        await SeedAsync(CancellationToken.None);
+
+        var removed = await Store.RemoveSecretAsync(
+            ConnectionId,
+            "other-secret",
+            CancellationToken.None
+        );
+
+        Assert.False(removed);
+    }
+
+    [Fact]
+    public async Task RemoveAsync_RemovesTheSecretsOfTheConnectionOnly()
+    {
+        await SeedAsync(CancellationToken.None);
+
+        await Store.RemoveAsync(ConnectionId, CancellationToken.None);
+        await SaveAsync(CancellationToken.None);
+
+        var secretIds = await DbContext.Secrets.Select(entity => entity.SecretId).ToListAsync();
+        Assert.Equal(["other-secret"], secretIds);
+        Assert.Equal(1, await DbContext.ConnectionSecrets.CountAsync());
+        var connectionIds = await DbContext
+            .Connections.Select(entity => entity.ConnectionId)
+            .ToListAsync();
+        Assert.Equal([OtherConnectionId], connectionIds);
+    }
+
+    #endregion
+}

@@ -78,10 +78,13 @@ A strategy is an `IConnectionStrategy` registered with `TryAddEnumerable`, one c
 ([ADR-1289](1289-a-tenant-declares-its-environment-type-which-selects-its-guardrails.md)). A strategy has a `Name`, a
 `SignInMethod`, `ValidateOptions` and `ValidateOptionsChange`, which return an error description or `null`; the
 management API calls `ValidateOptionsChange` with an existing connection's current and proposed options, so the `store`
-of a `local` connection is fixed at create, because its accounts stay in that store. The sign-in method is an open
-vocabulary: `password` means the server verifies a password, so the interactive form serves the connection. No
-host-scheme strategy ships; a host that delegates to its own ASP.NET Core authentication scheme registers a strategy
-whose options name that scheme, so every sign-in comes through a connection.
+of a `local` connection is fixed at create, because its accounts stay in that store. `ValidateOptions` also gets the
+effective settings of the connection's tenant, which in a promotion are those the target tenant ends with, because an
+option can depend on one, such as the claim types a mapping cannot produce
+([ADR-1564](1564-a-connection-maps-only-listed-claims-and-vouches-for-emails-only-in-its-trusted-domains.md)). The
+sign-in method is an open vocabulary: `password` means the server verifies a password, so the interactive form serves
+the connection. No host-scheme strategy ships; a host that delegates to its own ASP.NET Core authentication scheme
+registers a strategy whose options name that scheme, so every sign-in comes through a connection.
 
 Every tenant is created with an enabled `local` connection, displayed as "Username and password", whose options are
 `{"store":"default"}` and whose settings are empty. `LocalConnectionSeedHandler` creates it as a `SeedTenantCommand`

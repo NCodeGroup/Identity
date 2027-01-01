@@ -127,8 +127,8 @@ public sealed class LocalAccountCredentialRemovalTests : IAsyncLifetime
             .OrderBy(name => name)
             .ToListAsync(cancellationToken);
 
-    // Reads a credential as the store's callers hold it. GetByAccountAsync orders by CreatedWhen, a DateTimeOffset
-    // that SQLite can't order, so the tests read the row straight from the context.
+    // Reads a credential as the store's callers hold it. GetByAccountAsync orders by CreatedWhen, a DateTimeOffset that
+    // SQLite can't order, so the tests read the row straight from the context.
     private async ValueTask<PersistedLocalAccountCredential> ReadCredentialAsync(
         string name,
         CancellationToken cancellationToken = default

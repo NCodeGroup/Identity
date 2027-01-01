@@ -180,8 +180,8 @@ internal sealed class LocalAccountCredentialValueSource(
         && keyId == masterKeyId;
 
     /// <summary>
-    /// Reads one page of credentials that name a master key, rewraps their secrets and saves the page, reading it
-    /// again when another writer changed a row of it.
+    /// Reads one page of credentials that name a master key, rewraps their secrets and saves the page, reading it again
+    /// when another writer changed a row of it.
     /// </summary>
     /// <param name="owner">The owner of the secrets.</param>
     /// <param name="tenantId">The identifier of the tenant whose credentials are rewrapped.</param>

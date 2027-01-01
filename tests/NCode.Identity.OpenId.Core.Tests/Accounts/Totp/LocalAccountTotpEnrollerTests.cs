@@ -1,0 +1,505 @@
+// Copyright © NCode Group
+// SPDX-License-Identifier: Apache-2.0
+
+using System.Buffers;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Time.Testing;
+using Moq;
+using NCode.Buffers;
+using NCode.Identity.Mail;
+using NCode.Identity.OpenId.Accounts.Authentication.Enrollments;
+using NCode.Identity.OpenId.Accounts.Authentication.SecondFactorNotices;
+using NCode.Identity.OpenId.Accounts.Authentication.Totp;
+using NCode.Identity.OpenId.Accounts.DataContracts;
+using NCode.Identity.OpenId.Accounts.Stores;
+using NCode.Identity.OpenId.Authentication.Interactive;
+using NCode.Identity.OpenId.Contexts;
+using NCode.Identity.OpenId.Settings;
+using NCode.Identity.Settings;
+using Xunit;
+
+namespace NCode.Identity.OpenId.Core.Tests.Accounts.Totp;
+
+public sealed class LocalAccountTotpEnrollerTests : BaseSignedInAccountTests
+{
+    private const string EnrollmentId = "enrollment-1";
+
+    private static InteractiveLocale Locale { get; } = LocalAccountMailComposerTests.CreateLocale();
+    private static PendingEnrollmentOwner Owner { get; } = new("totp", LocalAccountId, "session-1");
+
+    private Mock<IPendingEnrollments> MockPendingEnrollments { get; }
+    private Mock<IMailTransport> MockMailTransport { get; }
+    private LocalAccountTotpEnroller Enroller { get; }
+    private InteractiveSecondFactorEnrollmentContext Context { get; }
+
+    public LocalAccountTotpEnrollerTests()
+    {
+        MockPendingEnrollments = CreateStrictMock<IPendingEnrollments>();
+        MockMailTransport = CreateStrictMock<IMailTransport>();
+        Enroller = CreateEnroller(Catalog);
+        Context = new InteractiveSecondFactorEnrollmentContext
+        {
+            OpenIdContext = MockContext.Object,
+            Connection = Connection,
+            Principal = Principal,
+            BindingId = "session-1",
+            Locale = Locale,
+        };
+    }
+
+    private LocalAccountTotpEnroller CreateEnroller(LocalAccountStoreCatalog catalog) =>
+        new(
+            MockStoreManagerFactory.Object,
+            AccountFinder,
+            catalog,
+            MockPendingEnrollments.Object,
+            TotpTestData.CreateSerializer(),
+            new LocalAccountSecondFactorNotifier(
+                CreateStrictMock<IMailSender>().Object,
+                MockMailTransport.Object,
+                TimeProvider.System,
+                CreateLooseMock<ILogger<LocalAccountSecondFactorNotifier>>().Object
+            ),
+            MockAuditEventRecorder.Object,
+            new FakeTimeProvider(TotpTestData.Now)
+        );
+
+    private void SetupEnabled(bool isEnabled = true) =>
+        MockSettings
+            .Setup(x => x.GetValue(OpenIdSettingKeys.TotpEnabled))
+            .Returns(isEnabled)
+            .Verifiable();
+
+    private void SetupHeld(int count, PersistedLocalAccount? account = null)
+    {
+        SetupEnabled();
+        SetupAccount(account ?? CreateAccount());
+        var held = Enumerable
+            .Range(0, count)
+            .Select(index => TotpTestData.CreateCredential($"credential-{index}"))
+            .Append(TotpTestData.CreateCredential("other", kind: "recovery_code"))
+            .ToList();
+        MockCredentialStore.SetupCredentials(() => held);
+    }
+
+    private void SetupCount(int? remaining) =>
+        MockPendingEnrollments
+            .Setup(x =>
+                x.CountAttemptAsync(
+                    MockContext.Object,
+                    Owner,
+                    EnrollmentId,
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .ReturnsAsync(remaining)
+            .Verifiable();
+
+    private void SetupReveal(bool isRevealed = true) =>
+        MockPendingEnrollments
+            .Setup(x =>
+                x.TryRevealAsync(
+                    MockContext.Object,
+                    Owner,
+                    EnrollmentId,
+                    It.IsAny<IBufferWriter<byte>>(),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .ReturnsAsync(
+                (
+                    OpenIdContext _,
+                    PendingEnrollmentOwner _,
+                    string _,
+                    IBufferWriter<byte> destination,
+                    CancellationToken _
+                ) =>
+                {
+                    if (isRevealed)
+                        destination.Write(TotpTestData.Secret);
+                    return isRevealed;
+                }
+            )
+            .Verifiable();
+
+    private void SetupTake(bool isTaken) =>
+        MockPendingEnrollments
+            .Setup(x =>
+                x.TakeAsync(MockContext.Object, Owner, EnrollmentId, It.IsAny<CancellationToken>())
+            )
+            .ReturnsAsync(isTaken)
+            .Verifiable();
+
+    private async ValueTask<InteractiveSecondFactorEnrollmentResult> ConfirmAsync(
+        string code,
+        string name,
+        CancellationToken cancellationToken
+    )
+    {
+        using var response = Secret.Create(code.AsSpan());
+        return await Enroller.ConfirmAsync(
+            Context,
+            EnrollmentId,
+            response,
+            name,
+            cancellationToken
+        );
+    }
+
+    #region Properties Tests
+
+    [Fact]
+    public void Properties_Always_DescribeTheTotpKind()
+    {
+        Assert.Equal(SecondFactorKinds.Totp, Enroller.Kind);
+        Assert.False(Enroller.RequiresScript);
+        Assert.Equal("AuthenticatorAppName", Enroller.GetDisplayName(Locale));
+    }
+
+    #endregion
+
+    #region CanEnrollAsync Tests
+
+    [Theory]
+    [InlineData(0, true)]
+    [InlineData(4, true)]
+    [InlineData(5, false)]
+    public async Task CanEnrollAsync_Account_EnrollsUpToFive(int held, bool expected)
+    {
+        SetupHeld(held);
+
+        Assert.Equal(expected, await Enroller.CanEnrollAsync(Context, CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task CanEnrollAsync_KindIsOff_ReturnsFalse()
+    {
+        SetupEnabled(isEnabled: false);
+        SetupStoreManager();
+
+        Assert.False(await Enroller.CanEnrollAsync(Context, CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task CanEnrollAsync_DisabledAccount_ReturnsFalse()
+    {
+        SetupEnabled();
+        SetupAccount(CreateAccount(isEnabled: false));
+
+        Assert.False(await Enroller.CanEnrollAsync(Context, CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task CanEnrollAsync_StoreWithoutCredentials_ReturnsFalse()
+    {
+        SetupEnabled();
+        SetupAccount(CreateAccount());
+        var enroller = CreateEnroller(LocalAccountStoreSetup.CreateCatalog(MockLocalAccountStore));
+
+        Assert.False(await enroller.CanEnrollAsync(Context, CancellationToken.None));
+    }
+
+    #endregion
+
+    #region BeginAsync Tests
+
+    [Fact]
+    public async Task BeginAsync_Account_KeepsARandomSecretPending()
+    {
+        SetupHeld(0);
+        var secrets = new List<byte[]>();
+        MockPendingEnrollments
+            .Setup(x =>
+                x.CreateAsync(
+                    MockContext.Object,
+                    Owner,
+                    It.IsAny<ReadOnlyMemory<byte>>(),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .Callback(
+                (
+                    OpenIdContext _,
+                    PendingEnrollmentOwner _,
+                    ReadOnlyMemory<byte> secret,
+                    CancellationToken _
+                ) => secrets.Add(secret.ToArray())
+            )
+            .ReturnsAsync(EnrollmentId)
+            .Verifiable();
+
+        var first = await Enroller.BeginAsync(Context, CancellationToken.None);
+        await Enroller.BeginAsync(Context, CancellationToken.None);
+
+        Assert.Equal(EnrollmentId, first.EnrollmentId);
+        Assert.Collection(
+            secrets,
+            secret => Assert.Equal(20, secret.Length),
+            secret => Assert.Equal(20, secret.Length)
+        );
+        Assert.NotEqual(secrets[0], secrets[1]);
+    }
+
+    [Fact]
+    public async Task BeginAsync_FiveAuthenticators_IsRefused()
+    {
+        SetupHeld(5);
+
+        var result = await Enroller.BeginAsync(Context, CancellationToken.None);
+
+        Assert.Equal(InteractiveSecondFactorErrors.TooManyCredentials, result.Error);
+    }
+
+    [Fact]
+    public async Task BeginAsync_NoAccount_IsRefused()
+    {
+        SetupEnabled();
+        SetupAccount(account: null);
+
+        var result = await Enroller.BeginAsync(Context, CancellationToken.None);
+
+        Assert.Equal(InteractiveSecondFactorErrors.Unavailable, result.Error);
+    }
+
+    #endregion
+
+    #region GetSetupOrDefaultAsync Tests
+
+    private void SetupTenantNames(string displayName)
+    {
+        var mockProvider = CreateStrictMock<IReadOnlySettingCollectionProvider>();
+        mockProvider.SetupGet(x => x.Collection).Returns(MockSettings.Object).Verifiable();
+        MockTenant.SetupGet(x => x.SettingsProvider).Returns(mockProvider.Object).Verifiable();
+        MockContext.SetupGet(x => x.Tenant).Returns(MockTenant.Object).Verifiable();
+        MockSettings
+            .Setup(x => x.GetValue(InteractiveSettingKeys.BrandingDisplayName))
+            .Returns(displayName)
+            .Verifiable();
+    }
+
+    [Theory]
+    [InlineData("Acme", UserName, Email, "otpauth://totp/Acme:user?")]
+    [InlineData("", null, Email, "otpauth://totp/op.example:user%40example.com?")]
+    [InlineData("Acme", null, null, "otpauth://totp/Acme:account-1?")]
+    public async Task GetSetupOrDefaultAsync_PendingEnrollment_NamesTheTenantAndTheAccount(
+        string displayName,
+        string? userName,
+        string? email,
+        string expectedStart
+    )
+    {
+        SetupEnabled();
+        SetupAccount(CreateAccount(email: email, userName: userName));
+        SetupReveal();
+        SetupTenantNames(displayName);
+        if (displayName.Length == 0)
+            MockTenant.SetupGet(x => x.Issuer).Returns("https://op.example/acme").Verifiable();
+
+        using var setup = await Enroller.GetSetupOrDefaultAsync(
+            Context,
+            EnrollmentId,
+            CancellationToken.None
+        );
+
+        Assert.NotNull(setup);
+        Assert.StartsWith(expectedStart, setup.SetupUri.Reveal().ToString());
+    }
+
+    [Fact]
+    public async Task GetSetupOrDefaultAsync_EnrollmentEnded_ReturnsNull()
+    {
+        SetupEnabled();
+        SetupAccount(CreateAccount());
+        SetupReveal(isRevealed: false);
+
+        Assert.Null(
+            await Enroller.GetSetupOrDefaultAsync(Context, EnrollmentId, CancellationToken.None)
+        );
+    }
+
+    [Fact]
+    public async Task GetSetupOrDefaultAsync_NoAccount_ReturnsNull()
+    {
+        SetupEnabled();
+        SetupAccount(account: null);
+
+        Assert.Null(
+            await Enroller.GetSetupOrDefaultAsync(Context, EnrollmentId, CancellationToken.None)
+        );
+    }
+
+    #endregion
+
+    #region ConfirmAsync Tests
+
+    [Fact]
+    public async Task ConfirmAsync_RightCode_StoresAuditsAndMailsTheAuthenticator()
+    {
+        SetupHeld(1);
+        SetupCount(remaining: 4);
+        SetupReveal();
+        SetupTake(isTaken: true);
+        PersistedLocalAccountCredential? stored = null;
+        byte[]? storedSecret = null;
+        MockCredentialStore
+            .Setup(x =>
+                x.AddAsync(
+                    It.IsAny<PersistedLocalAccountCredential>(),
+                    It.IsAny<ReadOnlyMemory<byte>>(),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .Callback(
+                (
+                    PersistedLocalAccountCredential credential,
+                    ReadOnlyMemory<byte> secret,
+                    CancellationToken _
+                ) => (stored, storedSecret) = (credential, secret.ToArray())
+            )
+            .ReturnsAsync(true)
+            .Verifiable();
+        SetupSaveChanges();
+        string? auditedId = null;
+        MockAuditEventRecorder
+            .Setup(x =>
+                x.RecordSecondFactorEnrolledAsync(
+                    MockContext.Object,
+                    PrincipalId,
+                    LocalAccountId,
+                    SecondFactorKinds.Totp,
+                    It.IsAny<string>()
+                )
+            )
+            .Callback(
+                (OpenIdContext _, string _, string _, string _, string credentialId) =>
+                    auditedId = credentialId
+            )
+            .Returns(ValueTask.CompletedTask)
+            .Verifiable();
+        MockMailTransport.SetupGet(x => x.IsConfigured).Returns(false).Verifiable();
+
+        var result = await ConfirmAsync(
+            TotpTestData.GetCode(TotpTestData.CurrentStep),
+            "  My phone ",
+            CancellationToken.None
+        );
+
+        Assert.True(result.IsAccepted);
+        Assert.NotNull(stored);
+        Assert.Equal(stored.CredentialId, result.CredentialId);
+        Assert.Equal(stored.CredentialId, auditedId);
+        Assert.Equal(TenantId, stored.TenantId);
+        Assert.Equal(LocalAccountId, stored.LocalAccountId);
+        Assert.Equal(SecondFactorKinds.Totp, stored.Kind);
+        Assert.Equal("My phone", stored.Name);
+        Assert.Equal(TotpTestData.Now, stored.CreatedWhen);
+        Assert.Equal(TotpTestData.CurrentStep, TotpTestData.ReadLastAcceptedStep(stored));
+        Assert.Equal(TotpTestData.Secret, storedSecret);
+    }
+
+    [Theory]
+    [InlineData(1, InteractiveSecondFactorErrors.InvalidCode)]
+    [InlineData(0, InteractiveSecondFactorErrors.EnrollmentEnded)]
+    public async Task ConfirmAsync_WrongCode_StoresNothingAndEndsAtTheLastAttempt(
+        int remaining,
+        string expectedError
+    )
+    {
+        SetupEnabled();
+        SetupAccount(CreateAccount());
+        SetupCount(remaining);
+        SetupReveal();
+        if (remaining == 0)
+            SetupTake(isTaken: true);
+
+        var result = await ConfirmAsync("not a code", "Phone", CancellationToken.None);
+
+        Assert.Equal(expectedError, result.Error);
+    }
+
+    [Fact]
+    public async Task ConfirmAsync_CodeOutsideTheWindow_IsRefused()
+    {
+        SetupEnabled();
+        SetupAccount(CreateAccount());
+        SetupCount(remaining: 4);
+        SetupReveal();
+
+        var result = await ConfirmAsync(
+            TotpTestData.GetCode(TotpTestData.CurrentStep - 2),
+            "Phone",
+            CancellationToken.None
+        );
+
+        Assert.Equal(InteractiveSecondFactorErrors.InvalidCode, result.Error);
+    }
+
+    [Fact]
+    public async Task ConfirmAsync_EnrollmentEnded_IsRefused()
+    {
+        SetupEnabled();
+        SetupAccount(CreateAccount());
+        SetupCount(remaining: null);
+
+        var result = await ConfirmAsync("123456", "Phone", CancellationToken.None);
+
+        Assert.Equal(InteractiveSecondFactorErrors.EnrollmentEnded, result.Error);
+    }
+
+    [Fact]
+    public async Task ConfirmAsync_AnotherRequestConfirmedItFirst_IsRefused()
+    {
+        SetupHeld(0);
+        SetupCount(remaining: 4);
+        SetupReveal();
+        SetupTake(isTaken: false);
+
+        var result = await ConfirmAsync(
+            TotpTestData.GetCode(TotpTestData.CurrentStep),
+            "Phone",
+            CancellationToken.None
+        );
+
+        Assert.Equal(InteractiveSecondFactorErrors.EnrollmentEnded, result.Error);
+    }
+
+    [Fact]
+    public async Task ConfirmAsync_FiveAuthenticators_IsRefused()
+    {
+        SetupHeld(5);
+        SetupCount(remaining: 4);
+        SetupReveal();
+
+        var result = await ConfirmAsync(
+            TotpTestData.GetCode(TotpTestData.CurrentStep),
+            "Phone",
+            CancellationToken.None
+        );
+
+        Assert.Equal(InteractiveSecondFactorErrors.TooManyCredentials, result.Error);
+    }
+
+    [Fact]
+    public async Task ConfirmAsync_NoAccount_IsRefused()
+    {
+        SetupEnabled();
+        SetupAccount(account: null);
+
+        var result = await ConfirmAsync("123456", "Phone", CancellationToken.None);
+
+        Assert.Equal(InteractiveSecondFactorErrors.Unavailable, result.Error);
+    }
+
+    [Theory]
+    [InlineData("  ")]
+    [InlineData("line\nbreak")]
+    [InlineData("a name of more than sixty-four characters is refused before its code")]
+    public async Task ConfirmAsync_InvalidName_CostsNoAttempt(string name)
+    {
+        var result = await ConfirmAsync("123456", name, CancellationToken.None);
+
+        Assert.Equal(InteractiveSecondFactorErrors.InvalidName, result.Error);
+    }
+
+    #endregion
+}

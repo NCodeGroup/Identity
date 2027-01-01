@@ -1,0 +1,398 @@
+// Copyright © NCode Group
+// SPDX-License-Identifier: Apache-2.0
+
+using NCode.Buffers;
+using NCode.Identity.Json;
+using NCode.Identity.OpenId.Accounts.Authentication.Enrollments;
+using NCode.Identity.OpenId.Accounts.Authentication.SecondFactorNotices;
+using NCode.Identity.OpenId.Accounts.DataContracts;
+using NCode.Identity.OpenId.Accounts.Stores;
+using NCode.Identity.OpenId.Authentication.Auditing;
+using NCode.Identity.OpenId.Authentication.Interactive;
+using NCode.Identity.OpenId.Settings;
+using NCode.Identity.Persistence.Stores;
+
+namespace NCode.Identity.OpenId.Accounts.Authentication.Totp;
+
+/// <summary>
+/// Provides the local-account implementation of the <see cref="IInteractiveSecondFactorEnroller"/> seam for the
+/// <see cref="SecondFactorKinds.Totp"/> kind, backed by the configured <see cref="ILocalAccountCredentialStore"/>. The
+/// secret waits in a pending enrollment and is shown only while it is pending, and the account holds the authenticator
+/// once a current code of it confirms the enrollment. It audits each stored authenticator and mails the account's
+/// address about it.
+/// </summary>
+// See ADR-1566 and ADR-1567.
+internal sealed class LocalAccountTotpEnroller(
+    IStoreManagerFactory storeManagerFactory,
+    LocalAccountSignedInAccountFinder signedInAccountFinder,
+    LocalAccountStoreCatalog localAccountStoreCatalog,
+    IPendingEnrollments pendingEnrollments,
+    IPersistedPayloadSerializer payloadSerializer,
+    LocalAccountSecondFactorNotifier notifier,
+    IAuditEventRecorder auditEventRecorder,
+    TimeProvider timeProvider
+) : IInteractiveSecondFactorEnroller
+{
+    /// <summary>
+    /// The number of authenticators an account holds at most.
+    /// </summary>
+    internal const int MaxAuthenticators = 5;
+
+    /// <summary>
+    /// The number of random bytes of a secret, which are 160 bits.
+    /// </summary>
+    internal const int SecretLength = 20;
+
+    private IStoreManagerFactory StoreManagerFactory { get; } = storeManagerFactory;
+    private LocalAccountSignedInAccountFinder SignedInAccountFinder { get; } =
+        signedInAccountFinder;
+    private LocalAccountStoreCatalog LocalAccountStoreCatalog { get; } = localAccountStoreCatalog;
+    private IPendingEnrollments PendingEnrollments { get; } = pendingEnrollments;
+    private IPersistedPayloadSerializer PayloadSerializer { get; } = payloadSerializer;
+    private LocalAccountSecondFactorNotifier Notifier { get; } = notifier;
+    private IAuditEventRecorder AuditEventRecorder { get; } = auditEventRecorder;
+    private TimeProvider TimeProvider { get; } = timeProvider;
+
+    /// <inheritdoc />
+    public string Kind => SecondFactorKinds.Totp;
+
+    /// <inheritdoc />
+    public bool RequiresScript => false;
+
+    /// <inheritdoc />
+    public string GetDisplayName(InteractiveLocale locale) => locale.Messages.AuthenticatorAppName;
+
+    /// <summary>
+    /// Normalizes the name the end user gives an authenticator.
+    /// </summary>
+    /// <param name="name">The name as the end user typed it.</param>
+    /// <returns>The name without the white space around it, or <see langword="null"/> when it is empty, too long or
+    /// holds a control character.</returns>
+    private static string? NormalizeNameOrDefault(string name)
+    {
+        var trimmed = name.Trim();
+        if (trimmed.Length is 0 or > AccountMaxLengths.CredentialName)
+            return null;
+
+        foreach (var character in trimmed)
+        {
+            if (char.IsControl(character))
+                return null;
+        }
+
+        return trimmed;
+    }
+
+    /// <summary>
+    /// Creates the owner of the request's pending enrollments.
+    /// </summary>
+    /// <param name="context">The context of the request.</param>
+    /// <param name="account">The account that enrolls.</param>
+    /// <returns>The owner.</returns>
+    private PendingEnrollmentOwner CreateOwner(
+        InteractiveSecondFactorEnrollmentContext context,
+        PersistedLocalAccount account
+    ) => new(Kind, account.LocalAccountId, context.BindingId);
+
+    /// <summary>
+    /// Finds the enabled local account of the end user and the store that holds its credentials.
+    /// </summary>
+    /// <param name="storeManager">The unit of work that reads the account.</param>
+    /// <param name="context">The context of the request.</param>
+    /// <param name="cancellationToken">The token to monitor for cancellation requests.</param>
+    /// <returns>The account and its credential store, or <see langword="null"/> when the kind is off, there is no such
+    /// account or its store holds no credentials.</returns>
+    private async ValueTask<(
+        PersistedLocalAccount Account,
+        ILocalAccountCredentialStore Store
+    )?> FindAccountAsync(
+        IStoreManager storeManager,
+        InteractiveSecondFactorEnrollmentContext context,
+        CancellationToken cancellationToken
+    )
+    {
+        if (!context.Connection.Settings.GetValue(OpenIdSettingKeys.TotpEnabled))
+        {
+            return null;
+        }
+
+        var found = await SignedInAccountFinder.FindAsync(
+            storeManager,
+            context.OpenIdContext,
+            context.Principal,
+            cancellationToken
+        );
+        if (
+            found is not { Account: { IsEnabled: true } account, Connection: var accountConnection }
+        )
+        {
+            return null;
+        }
+
+        var store = LocalAccountStoreCatalog.GetCredentialStoreOrDefault(
+            storeManager,
+            accountConnection.Connection
+        );
+        return store is null ? null : (account, store);
+    }
+
+    /// <summary>
+    /// Determines whether an account holds as many authenticators as it can. A suspended one still counts.
+    /// </summary>
+    /// <param name="store">The store that holds the credentials.</param>
+    /// <param name="account">The account.</param>
+    /// <param name="cancellationToken">The token to monitor for cancellation requests.</param>
+    /// <returns><see langword="true"/> when the account can hold no further authenticator.</returns>
+    private static async ValueTask<bool> IsFullAsync(
+        ILocalAccountCredentialStore store,
+        PersistedLocalAccount account,
+        CancellationToken cancellationToken
+    )
+    {
+        var credentials = await store.GetByAccountAsync(account.LocalAccountId, cancellationToken);
+        var count = 0;
+        foreach (var credential in credentials)
+        {
+            if (LocalAccountTotpSecondFactor.IsAuthenticator(credential))
+                count++;
+        }
+
+        return count >= MaxAuthenticators;
+    }
+
+    /// <inheritdoc />
+    public async ValueTask<bool> CanEnrollAsync(
+        InteractiveSecondFactorEnrollmentContext context,
+        CancellationToken cancellationToken
+    )
+    {
+        await using var storeManager = await StoreManagerFactory.CreateAsync(cancellationToken);
+        var found = await FindAccountAsync(storeManager, context, cancellationToken);
+        return found is { Account: var account, Store: var store }
+            && !await IsFullAsync(store, account, cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public async ValueTask<InteractiveSecondFactorEnrollmentResult> BeginAsync(
+        InteractiveSecondFactorEnrollmentContext context,
+        CancellationToken cancellationToken
+    )
+    {
+        await using var storeManager = await StoreManagerFactory.CreateAsync(cancellationToken);
+        var found = await FindAccountAsync(storeManager, context, cancellationToken);
+        if (found is not { Account: var account, Store: var store })
+        {
+            return InteractiveSecondFactorEnrollmentResult.Refused(
+                InteractiveSecondFactorErrors.Unavailable
+            );
+        }
+
+        if (await IsFullAsync(store, account, cancellationToken))
+        {
+            return InteractiveSecondFactorEnrollmentResult.Refused(
+                InteractiveSecondFactorErrors.TooManyCredentials
+            );
+        }
+
+        using var secretOwner = BufferFactory.RentRandom(
+            SecretLength,
+            isSensitive: true,
+            out Memory<byte> secret
+        );
+        var owner = CreateOwner(context, account);
+        var enrollmentId = await PendingEnrollments.CreateAsync(
+            context.OpenIdContext,
+            owner,
+            secret,
+            cancellationToken
+        );
+        return InteractiveSecondFactorEnrollmentResult.Pending(enrollmentId);
+    }
+
+    /// <inheritdoc />
+    public async ValueTask<InteractiveSecondFactorSetup?> GetSetupOrDefaultAsync(
+        InteractiveSecondFactorEnrollmentContext context,
+        string enrollmentId,
+        CancellationToken cancellationToken
+    )
+    {
+        await using var storeManager = await StoreManagerFactory.CreateAsync(cancellationToken);
+        var found = await FindAccountAsync(storeManager, context, cancellationToken);
+        if (found is not { Account: var account })
+        {
+            return null;
+        }
+
+        using var secretBuffer = BufferFactory.CreateContiguousBufferWriter(isSensitive: true);
+        var owner = CreateOwner(context, account);
+        var isRevealed = await PendingEnrollments.TryRevealAsync(
+            context.OpenIdContext,
+            owner,
+            enrollmentId,
+            secretBuffer,
+            cancellationToken
+        );
+        if (!isRevealed)
+        {
+            return null;
+        }
+
+        // The app lists the code under the tenant's name and the name the end user signs in with.
+        var tenant = context.OpenIdContext.Tenant;
+        var displayName = tenant.SettingsProvider.Collection.GetValue(
+            InteractiveSettingKeys.BrandingDisplayName
+        );
+        var issuer = string.IsNullOrEmpty(displayName)
+            ? new Uri(tenant.Issuer, UriKind.Absolute).Host
+            : displayName;
+        var accountName = account.UserName ?? account.Email ?? account.LocalAccountId;
+        return TotpSetups.Create(secretBuffer.WrittenSpan, issuer, accountName);
+    }
+
+    /// <inheritdoc />
+    public async ValueTask<InteractiveSecondFactorEnrollmentResult> ConfirmAsync(
+        InteractiveSecondFactorEnrollmentContext context,
+        string enrollmentId,
+        Secret<char> response,
+        string name,
+        CancellationToken cancellationToken
+    )
+    {
+        // The name is judged first, so a name that is refused costs no attempt.
+        if (NormalizeNameOrDefault(name) is not { } credentialName)
+        {
+            return InteractiveSecondFactorEnrollmentResult.Refused(
+                InteractiveSecondFactorErrors.InvalidName
+            );
+        }
+
+        await using var storeManager = await StoreManagerFactory.CreateAsync(cancellationToken);
+        var found = await FindAccountAsync(storeManager, context, cancellationToken);
+        if (found is not { Account: var account, Store: var store })
+        {
+            return InteractiveSecondFactorEnrollmentResult.Refused(
+                InteractiveSecondFactorErrors.Unavailable
+            );
+        }
+
+        // Each response is counted before it is judged, so concurrent guesses can't outrun the limit.
+        var openIdContext = context.OpenIdContext;
+        var owner = CreateOwner(context, account);
+        using var secretBuffer = BufferFactory.CreateContiguousBufferWriter(isSensitive: true);
+        var remaining = await PendingEnrollments.CountAttemptAsync(
+            openIdContext,
+            owner,
+            enrollmentId,
+            cancellationToken
+        );
+        if (
+            remaining is null
+            || !await PendingEnrollments.TryRevealAsync(
+                openIdContext,
+                owner,
+                enrollmentId,
+                secretBuffer,
+                cancellationToken
+            )
+        )
+        {
+            return InteractiveSecondFactorEnrollmentResult.Refused(
+                InteractiveSecondFactorErrors.EnrollmentEnded
+            );
+        }
+
+        var now = TimeProvider.GetUtcNow();
+        if (FindStep(secretBuffer.WrittenSpan, response, now) is not { } step)
+        {
+            if (remaining > 0)
+            {
+                return InteractiveSecondFactorEnrollmentResult.Refused(
+                    InteractiveSecondFactorErrors.InvalidCode
+                );
+            }
+
+            await PendingEnrollments.TakeAsync(
+                openIdContext,
+                owner,
+                enrollmentId,
+                cancellationToken
+            );
+            return InteractiveSecondFactorEnrollmentResult.Refused(
+                InteractiveSecondFactorErrors.EnrollmentEnded
+            );
+        }
+
+        if (await IsFullAsync(store, account, cancellationToken))
+        {
+            return InteractiveSecondFactorEnrollmentResult.Refused(
+                InteractiveSecondFactorErrors.TooManyCredentials
+            );
+        }
+
+        // The enrollment is taken once every check has passed and before its effect, so one request alone stores it.
+        if (
+            !await PendingEnrollments.TakeAsync(
+                openIdContext,
+                owner,
+                enrollmentId,
+                cancellationToken
+            )
+        )
+        {
+            return InteractiveSecondFactorEnrollmentResult.Refused(
+                InteractiveSecondFactorErrors.EnrollmentEnded
+            );
+        }
+
+        // The step of the confirming code is stored as accepted, so that code can't sign in as well.
+        var data = TotpCredentialData.CreateEnrolled(step);
+        var credential = new PersistedLocalAccountCredential
+        {
+            TenantId = account.TenantId,
+            LocalAccountId = account.LocalAccountId,
+            CredentialId = Guid.CreateVersion7(now).ToString("N"),
+            Kind = Kind,
+            Name = credentialName,
+            CreatedWhen = now,
+            Data = PayloadSerializer.Serialize(data, TotpJsonContext.Default.Options),
+            ConcurrencyToken = string.Empty,
+        };
+        await store.AddAsync(credential, secretBuffer.WrittenMemory, cancellationToken);
+        await storeManager.SaveChangesAsync(cancellationToken);
+
+        var subjectId = openIdContext.GetSubjectId(context.Principal);
+        ArgumentException.ThrowIfNullOrEmpty(subjectId);
+        await AuditEventRecorder.RecordSecondFactorEnrolledAsync(
+            openIdContext,
+            subjectId,
+            account.LocalAccountId,
+            Kind,
+            credential.CredentialId
+        );
+        var kindName = GetDisplayName(context.Locale);
+        await Notifier.NotifyAddedAsync(openIdContext, account, context.Locale, kindName);
+
+        return InteractiveSecondFactorEnrollmentResult.Enrolled(credential.CredentialId);
+    }
+
+    /// <summary>
+    /// Finds the time step of the code that confirms an enrollment.
+    /// </summary>
+    /// <param name="secret">The secret of the enrollment.</param>
+    /// <param name="response">The code the end user presented.</param>
+    /// <param name="now">The current time.</param>
+    /// <returns>The time step, or <see langword="null"/> when the code is wrong.</returns>
+    private static long? FindStep(
+        ReadOnlySpan<byte> secret,
+        Secret<char> response,
+        DateTimeOffset now
+    )
+    {
+        var responseChars = response.Reveal();
+        if (!TotpCodes.TryParse(responseChars, TotpCredentialData.EnrolledDigits, out var code))
+            return null;
+
+        var data = TotpCredentialData.CreateEnrolled(lastAcceptedStep: 0);
+        return TotpCodes.FindStep(data, secret, code, now);
+    }
+}

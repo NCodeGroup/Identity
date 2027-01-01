@@ -62,7 +62,10 @@ a cursor that is malformed, tampered with, from another collection or undecrypta
 protected cursor holds the event time and `Id` of the last record
 ([ADR-1303](1303-audit-records-are-kept-in-an-indexed-store-that-each-replica-writes-in-batches.md)). The local account
 store over ASP.NET Core Identity orders by the user's identifier, its only key, and its protected cursor holds that
-identifier ([ADR-1051](1051-a-local-account-belongs-to-one-local-connection-behind-a-named-pluggable-store-seam.md)).
+identifier ([ADR-1051](1051-a-local-account-belongs-to-one-local-connection-behind-a-named-pluggable-store-seam.md)). A
+listing of the global directory takes a continuation and a limit: it orders by the normalized tenant or team identifier,
+which is its continuation, and the management API protects that continuation into the cursor
+([ADR-1537](1537-the-platform-console-reads-the-global-directorys-placements-moves-retired-names-and-feed-reads-through-the-control-plane-cell.md)).
 
 A list is authorized once per request, at its node or tenant scope, with `Operations.List`, never per item. Tenant-bound
 lists are confined by the persistence query filter under the route's tenant. The authority itself is the caller's role
@@ -104,7 +107,7 @@ no general query protocol.
 - A caller who needs a specific subset needs an explicit filter and store method added for it; the absence of a general
   query protocol is deliberate.
 - Smell: a create request that accepts an identifier outside the exceptions above, a list that authorizes per item, or a
-  store, other than the two that Pages names, that orders by anything but the surrogate `Id` has drifted from this
+  paged list, other than those that Pages names, that orders by anything but the surrogate `Id` has drifted from this
   record.
 
 ## References

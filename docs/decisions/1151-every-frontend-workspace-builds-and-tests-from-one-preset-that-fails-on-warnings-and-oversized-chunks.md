@@ -65,7 +65,9 @@ warning, and the build fails on any oversized chunk.**
    and the preset needs the console guard for its own tests. Every workspace keeps its own `vitest.setup.ts`, so the
    console guard registers its hooks on the Vitest copy that runs the suite. The setup passes Vitest's `beforeEach` and
    `afterEach` to `failOnConsole`, so `@ncodegroup/identity-test-support` has no runtime dependency on `vitest`, and its
-   message formatter has no dependency, so a browser-typed workspace without Node's `util` type-checks the setup.
+   message formatter has no dependency, so a browser-typed workspace without Node's `util` type-checks the setup. It
+   type-checks with no DOM library, as the workspaces that run on Node and compile its source do, so a helper that reads
+   the DOM declares the slice it reads as a type of its own.
 
 ### Test and lint gates
 

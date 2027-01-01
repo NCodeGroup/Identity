@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { render, screen } from '@testing-library/react';
+import { fieldsOf } from '@ncodegroup/identity-test-support';
 import { AppThemeProvider } from '@ncodegroup/identity-ui';
 import { SecurityEnrollPage, type SecurityEnrollPageProps } from './SecurityEnrollPage.js';
-import { fieldsOf } from './formFields.js';
 import { LocaleProvider } from './i18n/LocaleContext.js';
 import { en } from './i18n/en.js';
 

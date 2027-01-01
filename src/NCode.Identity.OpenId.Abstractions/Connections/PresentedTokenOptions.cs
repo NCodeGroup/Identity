@@ -22,14 +22,17 @@ public sealed class PresentedTokenOptions
     /// <summary>
     /// Gets the options of a connection that lists no use, which accepts no presented token.
     /// </summary>
-    public static PresentedTokenOptions Empty { get; } =
-        new()
+    public static PresentedTokenOptions Empty { get; } = CreateEmpty();
+
+    private static PresentedTokenOptions CreateEmpty()
+    {
+        var audiences = new Dictionary<string, ImmutableArray<string>>(StringComparer.Ordinal);
+        return new PresentedTokenOptions
         {
             Uses = [],
-            Audiences = new ReadOnlyDictionary<string, ImmutableArray<string>>(
-                new Dictionary<string, ImmutableArray<string>>(StringComparer.Ordinal)
-            ),
+            Audiences = new ReadOnlyDictionary<string, ImmutableArray<string>>(audiences),
         };
+    }
 
     /// <summary>
     /// Gets the uses a token of the connection's provider counts for, such as the <see cref="PresentedTokenUses"/>

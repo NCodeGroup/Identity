@@ -1217,6 +1217,12 @@ public static class OpenIdSettingNames
     public const string MfaRequired = "mfa_required";
 
     /// <summary>
+    /// Contains the name of the <c>totp_enabled</c> setting: whether a local account's end user can enroll an
+    /// authenticator app and sign in with its codes. Defaults to <see langword="true"/>.
+    /// </summary>
+    public const string TotpEnabled = "totp_enabled";
+
+    /// <summary>
     /// Contains the name of the <c>email_verification_enabled</c> setting: whether a local account may verify its email
     /// address with a one-time code. Defaults to <see langword="false"/>.
     /// </summary>

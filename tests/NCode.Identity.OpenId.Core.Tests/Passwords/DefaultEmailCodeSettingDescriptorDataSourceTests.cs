@@ -24,13 +24,13 @@ public sealed class DefaultEmailCodeSettingDescriptorDataSourceTests : BaseTests
     #region Collection Property Tests
 
     [Fact]
-    public void Collection_Always_DescribesTheSixEmailCodeSettings()
+    public void Collection_Always_DescribesTheEmailCodeAndSecondFactorSettings()
     {
         var dataSource = CreateDataSource();
 
         var descriptors = dataSource.Collection.ToList();
 
-        Assert.Equal(6, descriptors.Count);
+        Assert.Equal(7, descriptors.Count);
         Assert.Equal(
             [
                 OpenIdSettingNames.EmailCodeLifetime,
@@ -39,6 +39,7 @@ public sealed class DefaultEmailCodeSettingDescriptorDataSourceTests : BaseTests
                 OpenIdSettingNames.EmailVerificationEnabled,
                 OpenIdSettingNames.MfaRequired,
                 OpenIdSettingNames.PasswordResetEnabled,
+                OpenIdSettingNames.TotpEnabled,
             ],
             descriptors.Select(descriptor => descriptor.Name).Order(StringComparer.Ordinal)
         );
@@ -111,6 +112,21 @@ public sealed class DefaultEmailCodeSettingDescriptorDataSourceTests : BaseTests
 
         Assert.True(required);
         Assert.True(notLifted);
+    }
+
+    [Fact]
+    public void Collection_Always_MergesTheAuthenticatorAppKindAsACeiling()
+    {
+        var dataSource = CreateDataSource();
+        var descriptor = GetDescriptor<bool>(dataSource, OpenIdSettingNames.TotpEnabled);
+
+        var turnedOff = descriptor.OnMerge(true, false);
+        var notTurnedBackOn = descriptor.OnMerge(false, true);
+
+        Assert.True(descriptor.Default);
+        Assert.False(descriptor.IsSignInCritical);
+        Assert.False(turnedOff);
+        Assert.False(notTurnedBackOn);
     }
 
     #endregion

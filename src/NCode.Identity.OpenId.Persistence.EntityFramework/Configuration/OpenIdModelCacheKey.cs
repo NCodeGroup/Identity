@@ -1,6 +1,7 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: Apache-2.0
 
+using System.Collections.Immutable;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 
 namespace NCode.Identity.OpenId.Persistence.EntityFramework.Configuration;
@@ -15,7 +16,7 @@ namespace NCode.Identity.OpenId.Persistence.EntityFramework.Configuration;
 internal sealed class OpenIdModelCacheKey(OpenIdDbContext context, bool designTime)
     : ModelCacheKey(context, designTime)
 {
-    private Type[] ContributorTypes { get; } =
+    private ImmutableArray<Type> ContributorTypes { get; } =
     [.. context.ModelContributors.Select(contributor => contributor.GetType())];
 
     /// <inheritdoc />

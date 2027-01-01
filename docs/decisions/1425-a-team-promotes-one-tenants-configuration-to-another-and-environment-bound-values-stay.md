@@ -57,7 +57,7 @@ principals and environment-bound values stay with their environment.**
    resource server (its name, `isDisabled`, settings and non-system scopes), every client no `IHostManagedClientPolicy`
    names in the source tenant (`isDisabled`, settings and the resource server it acts for), and every client grant of a
    promoted client are copied. A connection of a strategy that presents a credential keeps the target's values of the
-   options members the credential belongs to, and is never enabled without one
+   options members the credential belongs to, and a promotion never enables it while it holds none
    ([ADR-1563](1563-a-connection-owns-its-upstream-credentials-as-secrets-and-fetches-provider-documents-on-use.md)).
    The secrets and keys of any owner (each environment holds its own credentials, ADR-1050), master and root keys, user
    grants, consents, sessions, principals, local accounts, role assignments and ownership (`Owner`, `TeamAdmin`,

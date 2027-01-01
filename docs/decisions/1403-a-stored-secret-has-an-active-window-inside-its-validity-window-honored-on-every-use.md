@@ -72,8 +72,9 @@ of a key applies the windows.**
    management console's `SecretTable` shows the three instants, derives the same state from them
    (`getSecretLifecycleState`) and flags a key that is upcoming, retired or expired.
 
-The rule applies to every owner's secrets: a tenant's keys, a client's keys and shared secrets, a server's keys and a
-resource server's keys. Only the keys the server provisions for a tenant move through the windows on their own
+The rule applies to every owner's secrets: a tenant's keys, a client's keys and shared secrets, a server's keys, a
+resource server's keys and a connection's credentials and keys. Only the keys the server provisions for a tenant move
+through the windows on their own
 ([ADR-1404](1404-a-tenants-provisioned-keys-roll-over-ahead-of-retirement-and-expire-after-a-grace.md)); every other
 secret keeps the instants its creator gave it.
 

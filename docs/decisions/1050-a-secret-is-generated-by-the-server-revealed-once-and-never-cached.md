@@ -11,7 +11,7 @@ A tenant, a client, a resource server and a connection own secrets: signing and 
 secret, a resource server's introspection credential, the credential a connection presents to its provider. The platform
 and a team hold none
 ([ADR-1411](1411-a-platform-is-a-global-directory-over-independent-cells-and-a-cells-tenants-share-one-database.md)).
-The management API mints and maintains them, and three forces pull against each other:
+The management API mints and maintains them, and four forces pull against each other:
 
 - A tenant's private key is the server's own. No party outside the server ever needs it, so it must never cross the API.
 - A client's shared secret is the one secret whose value a party outside the server must possess: a confidential client
@@ -50,12 +50,12 @@ too, under `api/tenants/{tenantId}/connections/{connectionId}/secrets`, with rou
 `CreateSecretRequest` carries metadata only: `SecretType`, `KeySizeBits`, `Curve`, `Use`, `Algorithm`, a required
 `ExpiresWhen` and an optional `ActivatesWhen` and `RetiresWhen`. The server assigns the id and generates the material
 through `ISecretGenerator` (`NCode.Identity.Secrets.Persistence` and its `.Abstractions`), so the management package
-never touches cryptography. The one value a caller supplies is a shared secret that a connection's provider issued, at
-`POST …/connections/{connectionId}/secrets/shared` and in the rotation of one. It binds to a `Secret<char>`, which is
-zeroed when the response ends, and is stored through `ISecretGenerator.ImportReversibleSharedSecret`.
+never touches cryptography. The one secret value a caller supplies is a shared secret that a connection's provider
+issued, at `POST …/connections/{connectionId}/secrets/shared` and in the rotation of one. It binds to a `Secret<char>`,
+which is zeroed when the response ends, and is stored through `ISecretGenerator.ImportReversibleSharedSecret`.
 
 `PUT` (`UpdateSecretRequest`) changes metadata only. Material is immutable, so a secret is replaced by creating another
-and deleting the old one, and a client's shared secret by the rotate endpoint
+and deleting the old one, and a client's secret, a tenant's key or a connection's credential by its rotate endpoint
 ([ADR-1320](1320-a-rotated-client-secret-overlaps-its-replacement-until-it-expires-or-is-deleted.md)).
 
 The per-secret store methods (`GetSecretOrDefaultAsync`, `AddSecretAsync`, `UpdateSecretAsync` and `RemoveSecretAsync`

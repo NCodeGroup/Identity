@@ -46,7 +46,8 @@ A connection is an owner of stored secrets, as a tenant, a client and a resource
 `PersistedSecret`, an envelope under the tenant's master key with the purpose `persisted-secret`
 ([ADR-1235](1235-stored-secrets-and-grant-payloads-are-protected-by-a-key-hierarchy-under-an-external-root-key.md)),
 reached from the connection through a row that implements `ISupportSecretEntity`. The connection carries a secrets
-concurrency token, which every write to its secrets changes.
+concurrency token, which every write to its secrets changes. Every such write changes the connection's own concurrency
+token too, so an update of its options that read no secret fails with `412` when another request stores one meanwhile.
 
 `Options` never holds a credential or names one. A strategy validates its options as a closed object, so a member such
 as `client_secret` is refused, not stored in the clear.
@@ -156,9 +157,9 @@ not when the host starts.
 - A promotion that creates a connection of such a strategy copies them, creates the connection disabled and notes
   `credential_required`, as it does for a client without a secret. The operator sets the environment's own registration
   and credential, then enables it.
-- A promotion never enables a connection of such a strategy that holds no credential, and leaves one that the target
-  already enabled as it is. It notes `credential_required` until the connection holds a credential. Promoting twice
-  therefore changes nothing the second time.
+- A promotion never enables a connection of such a strategy that holds no credential, and never disables, for want of a
+  credential, one that the target already enabled. It notes `credential_required` until the connection holds a
+  credential. Promoting twice therefore changes nothing the second time.
 
 ### 6. Documents are fetched on use
 

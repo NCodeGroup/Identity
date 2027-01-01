@@ -8,16 +8,16 @@
 ## Context
 
 The server stores private and symmetric key material in its own database: tenant and platform signing and encryption
-keys, client secrets and resource-server keys. ASP.NET Core Data Protection keeps its key ring in the same database, and
-every persisted grant (authorization codes, refresh tokens, sessions, device, CIBA and pushed authorization requests,
-DCR tokens and continue envelopes) keeps a payload that carries issued tokens, personal data and request parameters.
-Protecting all of it with a key ring that sits beside it only moves the problem: whoever holds a database dump or backup
-holds the keys. A certificate-wrapped key ring puts one long-lived, hand-rotated secret outside the database, gives
-every tenant the same keys, and relies on an API that Microsoft documents as not primarily intended for indefinite
-persistence. The project template decides that the Data Protection key ring is encrypted at rest under a master key
-whose root is outside the store
-([project-template ADR-0127](project-template/0127-the-data-protection-key-ring-is-shared-and-encrypted-at-rest.md));
-this record decides what that hierarchy is, and that it covers grant payloads as well as secrets.
+keys, client secrets, resource-server keys and connection credentials. ASP.NET Core Data Protection keeps its key ring
+in the same database, and every persisted grant (authorization codes, refresh tokens, sessions, device, CIBA and pushed
+authorization requests, DCR tokens and continue envelopes) keeps a payload that carries issued tokens, personal data and
+request parameters. Protecting all of it with a key ring that sits beside it only moves the problem: whoever holds a
+database dump or backup holds the keys. A certificate-wrapped key ring puts one long-lived, hand-rotated secret outside
+the database, gives every tenant the same keys, and relies on an API that Microsoft documents as not primarily intended
+for indefinite persistence. The project template decides that the Data Protection key ring is encrypted at rest under a
+master key whose root is outside the store ([project-template
+ADR-0127](project-template/0127-the-data-protection-key-ring-is-shared-and-encrypted-at-rest.md)); this record decides
+what that hierarchy is, and that it covers grant payloads as well as secrets.
 
 A secrets-manager service would duplicate the store the server already has. What the server needs from outside is a root
 of trust: a key that never leaves a key management service or HSM, is used rarely, and is reached through credentials

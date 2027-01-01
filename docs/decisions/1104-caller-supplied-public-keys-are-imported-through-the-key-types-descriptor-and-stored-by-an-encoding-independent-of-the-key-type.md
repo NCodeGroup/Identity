@@ -53,10 +53,13 @@ is independent of the key type.**
    symmetric material are refused. Private import is another threat model, and a symmetric secret leaves the server only
    by its one-time reveal.
 
-4. **Every secret owner can import.** `POST .../secrets/import` takes `ImportSecretRequest { SecretType, Format,
-   KeyMaterial, ... }` on every owner, answers the material-free `SecretResource` and records the owner's secret-changed
-   audit event. A client's and a dynamically registered client's keys are imported under the client-key policy
-   ([ADR-1161](1161-every-owners-public-keys-have-one-source-and-are-imported-under-one-key-policy.md)).
+4. **A tenant, a client and a resource server can import.** `POST .../secrets/import` takes `ImportSecretRequest {
+   SecretType, Format, KeyMaterial, ... }` on each of the three, answers the material-free `SecretResource` and records
+   the owner's secret-changed audit event. A client's and a dynamically registered client's keys are imported under the
+   client-key policy
+   ([ADR-1161](1161-every-owners-public-keys-have-one-source-and-are-imported-under-one-key-policy.md)). A connection
+   has no import route
+   ([ADR-1563](1563-a-connection-owns-its-upstream-credentials-as-secrets-and-fetches-provider-documents-on-use.md)).
 
 ## Options considered
 

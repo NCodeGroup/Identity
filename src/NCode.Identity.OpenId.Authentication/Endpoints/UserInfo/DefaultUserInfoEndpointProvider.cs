@@ -165,7 +165,12 @@ internal class DefaultUserInfoEndpointProvider(
 
         var result = new UserInfoResult();
 
-        var claimsCommand = new GetUserInfoClaimsCommand(openIdContext, ticket, result.Claims);
+        var claimsCommand = new GetUserInfoClaimsCommand(
+            openIdContext,
+            openIdClient,
+            ticket,
+            result.Claims
+        );
         await mediator.SendAsync(claimsCommand, cancellationToken);
 
         var credentials = await ClientJwtCredentialSelector.SelectCredentialsAsync(

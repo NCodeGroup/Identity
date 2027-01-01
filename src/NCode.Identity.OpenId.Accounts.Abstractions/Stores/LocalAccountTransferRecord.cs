@@ -98,4 +98,9 @@ public sealed class LocalAccountTransferRecord
     /// Gets the account's profile claims.
     /// </summary>
     public required IReadOnlyList<PersistedLocalAccountClaim> Claims { get; init; }
+
+    /// <summary>
+    /// Gets the account's credentials, such as second factors, with their secrets exactly as the store holds them.
+    /// </summary>
+    public IReadOnlyList<LocalAccountCredentialTransferRecord> Credentials { get; init; } = [];
 }

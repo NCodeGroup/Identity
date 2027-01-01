@@ -401,13 +401,15 @@ settings below off. `Tls=None` sends in clear and exists for the local stack's M
 queues each mail's model through the job dispatcher and composes the message at each delivery attempt, so the in-process
 dispatcher loses the models a stopping replica holds ([#25](https://github.com/NCodeGroup/Identity/issues/25)).
 
-A tenant turns the flows on with these tenant settings, each under `OpenId:Platform:Settings`:
+A tenant turns the flows on, and requires a second factor, with these tenant settings, each under
+`OpenId:Platform:Settings`:
 
 | Setting                      | Default    | Merge     | Meaning                                                                              |
 |------------------------------|------------|-----------|--------------------------------------------------------------------------------------|
 | `password_reset_enabled`     | `false`    | `Replace` | The login page links "Forgot your password?" and a local account resets by email code |
 | `email_verification_enabled` | `false`    | `Replace` | The account page links the email page, which verifies the account's address           |
 | `email_mfa_required`         | `false`    | `Or`      | A local account's sign-in is completed with an email code; a tenant can't lift a team's |
+| `mfa_required`               | `false`    | `Or`      | A local account's sign-in needs a factor that raises the authentication context, such as an authenticator; an account without one is refused |
 | `email_code_lifetime`        | 10 minutes | `Min`     | How long a code is accepted, between 1 minute and 1 hour                              |
 | `email_code_sends_per_hour`  | `5`        | `Min`     | The most codes one account receives in an hour for one purpose, between 1 and 20      |
 

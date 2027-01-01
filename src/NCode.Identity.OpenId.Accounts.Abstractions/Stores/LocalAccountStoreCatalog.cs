@@ -93,6 +93,23 @@ public sealed class LocalAccountStoreCatalog
     }
 
     /// <summary>
+    /// Gets the <see cref="ILocalAccountCredentialStore"/> that holds the credentials of a local connection's accounts.
+    /// </summary>
+    /// <param name="storeManager">The unit of work that the store works in.</param>
+    /// <param name="connection">The local connection.</param>
+    /// <returns>The credential store of the connection, or <c>null</c> when its store supports no credential.</returns>
+    /// <exception cref="InvalidOperationException">The connection is not a local connection, or its store is not
+    /// registered.</exception>
+    public ILocalAccountCredentialStore? GetCredentialStoreOrDefault(
+        IStoreManager storeManager,
+        ISupportConnectionStrategy connection
+    )
+    {
+        var registration = GetRegistration(connection);
+        return registration.CreateCredentialStore?.Invoke(storeManager);
+    }
+
+    /// <summary>
     /// Gets the registration of the store that a local connection's options select.
     /// </summary>
     /// <param name="connection">The local connection.</param>

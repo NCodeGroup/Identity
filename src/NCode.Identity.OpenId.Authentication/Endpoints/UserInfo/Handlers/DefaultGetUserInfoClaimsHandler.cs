@@ -26,7 +26,7 @@ internal class DefaultGetUserInfoClaimsHandler
         CancellationToken cancellationToken
     )
     {
-        var (_, subjectAuthentication, claims) = command;
+        var (_, _, subjectAuthentication, claims) = command;
 
         // The 'sub' claim is authoritative and always sourced from the authenticated subject.
         claims[JoseClaimNames.Payload.Sub] = subjectAuthentication.PrincipalId;

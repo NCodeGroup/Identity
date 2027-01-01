@@ -83,7 +83,7 @@ The surface is the leaf package pair `NCode.Identity.OpenId.Authentication.Inter
   `VerifyCredentialAsync(OpenIdContext, ResolvedConnection, string username, Secret<char> password, CancellationToken)`
   returns a `ClaimsPrincipal?`, and the seams of the pages that change a password or use a mailed code,
   `IInteractivePasswordChanger`, `IInteractivePasswordResetter`, `IInteractiveEmailVerifier` and
-  `IInteractiveSignInCodeChallenge`.
+  `IInteractiveSecondFactor`.
 - The implementation package holds the registration, the endpoint groups, the handler and the renderer. It references no
   account store and no persistence.
 - `NCode.Identity.Server` only composes the capability.
@@ -116,7 +116,7 @@ The surface is the leaf package pair `NCode.Identity.OpenId.Authentication.Inter
   and issues a principal that carries the connection claim, `LocalAccountInteractivePasswordChanger`
   ([ADR-1230](1230-an-end-user-changes-their-password-through-an-optional-seam-and-keeps-only-the-current-session.md)),
   and `LocalAccountInteractivePasswordResetter`, `LocalAccountInteractiveEmailVerifier` and
-  `LocalAccountInteractiveSignInCodeChallenge`
+  `LocalAccountEmailCodeSecondFactor`
   ([ADR-1533](1533-an-end-user-verifies-an-email-address-resets-a-password-and-signs-in-with-a-second-factor-through-one-time-email-codes.md)).
 - An LDAP, external-IdP or passwordless backend registers its own `IInteractiveCredentialVerifier`.
 

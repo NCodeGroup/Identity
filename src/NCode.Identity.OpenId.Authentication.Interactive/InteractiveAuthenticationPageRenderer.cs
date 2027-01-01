@@ -77,6 +77,11 @@ internal static class InteractiveAuthenticationPageRenderer
     public const string ConnectionFieldName = "connection";
 
     /// <summary>
+    /// The name of the form field that carries the second-factor kind the end user chose.
+    /// </summary>
+    public const string KindFieldName = "kind";
+
+    /// <summary>
     /// The path of the forgot-password page, relative to the surface the page's base names.
     /// </summary>
     public const string ForgotPasswordFormAction = "password/forgot";
@@ -90,6 +95,11 @@ internal static class InteractiveAuthenticationPageRenderer
     /// The path of the sign-in code page, relative to the surface the page's base names.
     /// </summary>
     public const string SignInCodeFormAction = "login/code";
+
+    /// <summary>
+    /// The path of the second-factor chooser page, relative to the surface the page's base names.
+    /// </summary>
+    public const string SecondFactorFormAction = "login/second-factor";
 
     private const string ConsentPromptPlaceholder = "{0}";
 
@@ -287,22 +297,28 @@ internal static class InteractiveAuthenticationPageRenderer
     /// <param name="writer">The buffer the page is written to.</param>
     /// <param name="frame">The document the page is written into.</param>
     /// <param name="form">The form the page posts.</param>
+    /// <param name="view">The traits of the page the second-factor kind in use decides: whether it delivered the code,
+    /// which the page words as a mailed code and lets the end user resend, and whether the page links the
+    /// chooser.</param>
     public static void RenderSignInCodePage(
         IBufferWriter<char> writer,
         InteractivePageFrame frame,
-        InteractivePageForm form
+        InteractivePageForm form,
+        InteractiveSignInCodeView view
     )
     {
         var locale = frame.Locale;
         var messages = locale.Messages;
-        WriteHead(writer, frame, messages.SignInCodeTitle);
+        var title = view.IsDelivered ? messages.SignInCodeTitle : messages.SecondFactorTitle;
+        var prompt = view.IsDelivered ? messages.SignInCodePrompt : messages.SecondFactorCodePrompt;
+        WriteHead(writer, frame, title);
         Write(
             writer,
             "<main class=\"auth-card\"><form method=\"post\" action=\""
                 + SignInCodeFormAction
                 + "\"><h1>"
         );
-        WriteEncoded(writer, messages.SignInCodeTitle);
+        WriteEncoded(writer, title);
         Write(writer, "</h1>");
         WriteError(writer, form.ErrorMessage);
         WriteStatus(writer, form.StatusMessage);
@@ -310,30 +326,91 @@ internal static class InteractiveAuthenticationPageRenderer
         Write(writer, "<input type=\"hidden\" name=\"" + UiLocalesFieldName + "\" value=\"");
         WriteEncoded(writer, locale.LanguageTag);
         Write(writer, "\" /><p>");
-        WriteEncoded(writer, messages.SignInCodePrompt);
+        WriteEncoded(writer, prompt);
         Write(writer, "</p><p><label for=\"code\">");
         WriteEncoded(writer, messages.CodeLabel);
+        var pattern = view.IsDelivered ? " pattern=\"[0-9]{6}\" maxlength=\"6\"" : string.Empty;
         Write(
             writer,
             "</label><br />"
                 + "<input id=\"code\" name=\""
                 + CodeFieldName
-                + "\" type=\"text\" inputmode=\"numeric\" autocomplete=\"one-time-code\" pattern=\"[0-9]{6}\" maxlength=\"6\" autofocus required /></p>"
+                + "\" type=\"text\" inputmode=\"numeric\" autocomplete=\"one-time-code\""
+                + pattern
+                + " autofocus required /></p>"
                 + "<button id=\"verify\" name=\""
                 + ActionFieldName
                 + "\" value=\"verify\" type=\"submit\">"
         );
         WriteEncoded(writer, messages.VerifyCodeButton);
+        if (view.IsDelivered)
+        {
+            Write(
+                writer,
+                "</button><button id=\"resend\" name=\""
+                    + ActionFieldName
+                    + "\" value=\""
+                    + ResendActionValue
+                    + "\" type=\"submit\" formnovalidate>"
+            );
+            WriteEncoded(writer, messages.ResendCodeButton);
+        }
+
+        Write(writer, "</button></form>");
+        if (view.OffersOtherKinds)
+        {
+            Write(writer, "<p><a id=\"other-kinds\" href=\"" + SecondFactorFormAction + "\">");
+            WriteEncoded(writer, messages.SecondFactorChooserPrompt);
+            Write(writer, "</a></p>");
+        }
+
+        Write(writer, "</main>");
+        WriteTail(writer, frame);
+    }
+
+    /// <summary>
+    /// Renders the second-factor chooser page: a native form POST to the chooser endpoint with a button per offered
+    /// kind, each carrying the kind as the <c>kind</c> field and the antiforgery token.
+    /// </summary>
+    /// <param name="writer">The buffer the page is written to.</param>
+    /// <param name="frame">The document the page is written into.</param>
+    /// <param name="form">The form the page posts.</param>
+    /// <param name="options">The kinds the end user can choose from, each with its label.</param>
+    public static void RenderSecondFactorChooserPage(
+        IBufferWriter<char> writer,
+        InteractivePageFrame frame,
+        InteractivePageForm form,
+        IReadOnlyList<InteractiveSecondFactorOption> options
+    )
+    {
+        var locale = frame.Locale;
+        var messages = locale.Messages;
+        WriteHead(writer, frame, messages.SecondFactorTitle);
         Write(
             writer,
-            "</button><button id=\"resend\" name=\""
-                + ActionFieldName
-                + "\" value=\""
-                + ResendActionValue
-                + "\" type=\"submit\" formnovalidate>"
+            "<main class=\"auth-card\"><form method=\"post\" action=\""
+                + SecondFactorFormAction
+                + "\"><h1>"
         );
-        WriteEncoded(writer, messages.ResendCodeButton);
-        Write(writer, "</button></form></main>");
+        WriteEncoded(writer, messages.SecondFactorTitle);
+        Write(writer, "</h1>");
+        WriteError(writer, form.ErrorMessage);
+        WriteAntiforgeryField(writer, form);
+        Write(writer, "<input type=\"hidden\" name=\"" + UiLocalesFieldName + "\" value=\"");
+        WriteEncoded(writer, locale.LanguageTag);
+        Write(writer, "\" /><p>");
+        WriteEncoded(writer, messages.SecondFactorChooserPrompt);
+        Write(writer, "</p>");
+        foreach (var option in options)
+        {
+            Write(writer, "<p><button name=\"" + KindFieldName + "\" type=\"submit\" value=\"");
+            WriteEncoded(writer, option.Kind);
+            Write(writer, "\">");
+            WriteEncoded(writer, option.DisplayName);
+            Write(writer, "</button></p>");
+        }
+
+        Write(writer, "</form></main>");
         WriteTail(writer, frame);
     }
 

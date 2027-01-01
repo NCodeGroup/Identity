@@ -106,13 +106,13 @@ settings of the account's connection set, imposes no composition rules, and refu
    - The self-service reset judges the new password before it spends the mailed code, so a refused password leaves the
      code for another try, and it reports the same result. `LocalAccountInteractivePasswordResetter` does so.
    - Instance setup and `recover-admin` create an account through `ILocalAccountCreator`, which judges the password as
-     the management API's create does, and they report the description in their error.
+     the management API's create does, and they report the description in their error. `recover-admin` judges the
+     password it gives an account that exists through `ILocalAccountValidator.ValidatePasswordAsync`, which asks the
+     same policy, and reports the description the same way.
    - A seeder asks `SeededLocalAccountValidator` before it adds the account, which throws an `InvalidOperationException`
      that names the kind of account, its user name and the description.
 
    A refused password is never hashed, and a store need not repeat the rules.
-8. **`recover-admin` departs from the decision for an account that exists.** The command requires at least 15 characters
-   of the password it gives such an account and does not ask the policy.
 
 ## Options considered
 

@@ -3,6 +3,7 @@
 
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authentication;
+using NCode.Identity.OpenId.Authentication.Clients;
 using NCode.Identity.OpenId.Authentication.Endpoints.UserInfo.Commands;
 using NCode.Identity.OpenId.Authentication.Endpoints.UserInfo.Handlers;
 using NCode.Identity.OpenId.Authentication.Subject;
@@ -28,6 +29,7 @@ public class DefaultGetUserInfoClaimsHandlerTests : BaseTests
         var claims = new Dictionary<string, object>();
         var command = new GetUserInfoClaimsCommand(
             mockContext.Object,
+            CreateStrictMock<OpenIdClient>().Object,
             subjectAuthentication,
             claims
         );

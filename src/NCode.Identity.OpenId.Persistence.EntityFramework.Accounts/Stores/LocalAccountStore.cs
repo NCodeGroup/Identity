@@ -1,6 +1,7 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: Apache-2.0
 
+using System.Buffers;
 using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
 using NCode.Identity.OpenId.Accounts.Credentials;
@@ -11,6 +12,7 @@ using NCode.Identity.OpenId.Persistence.EntityFramework.Core.Entities;
 using NCode.Identity.OpenId.Persistence.EntityFramework.Stores;
 using NCode.Identity.Persistence;
 using NCode.Identity.Persistence.Stores;
+using NCode.Identity.Secrets.Persistence.Protection;
 
 namespace NCode.Identity.OpenId.Persistence.EntityFramework.Accounts.Stores;
 
@@ -28,16 +30,27 @@ internal sealed class LocalAccountStore(
     ISurrogateKeyGenerator keyGenerator,
     IPageCursorProtector cursorProtector,
     IPasswordHasher passwordHasher,
+    ISecretProtectorProvider protectorProvider,
     OpenIdDbContext openIdDbContext
 )
     : BaseStore<PersistedLocalAccount, LocalAccountEntity>,
         ILocalAccountStore,
-        ILocalAccountTransferStore
+        ILocalAccountTransferStore,
+        ILocalAccountCredentialStore
 {
     private static string NextSecurityStamp() => Guid.NewGuid().ToString("N");
 
+    /// <summary>
+    /// Maps an account entity and its credentials to a transfer record.
+    /// </summary>
+    /// <param name="entity">The account entity, with its claims loaded.</param>
+    /// <param name="credentials">The transfer records of the account's credentials.</param>
+    /// <returns>The transfer record.</returns>
     // The store keeps no lockout counter, so a disabled account is the account locked out for good.
-    private static LocalAccountTransferRecord MapToTransferRecord(LocalAccountEntity entity) =>
+    private static LocalAccountTransferRecord MapToTransferRecord(
+        LocalAccountEntity entity,
+        IReadOnlyList<LocalAccountCredentialTransferRecord> credentials
+    ) =>
         new()
         {
             LocalAccountId = entity.LocalAccountId,
@@ -60,6 +73,7 @@ internal sealed class LocalAccountStore(
                     Value = claim.Value,
                 })
                 .ToList(),
+            Credentials = credentials,
         };
 
     private static PersistedLocalAccount MapFromEntity(LocalAccountEntity entity) =>
@@ -97,6 +111,11 @@ internal sealed class LocalAccountStore(
     protected override OpenIdDbContext DbContext { get; } = openIdDbContext;
 
     private IPasswordHasher PasswordHasher { get; } = passwordHasher;
+
+    /// <summary>
+    /// Gets the provider of the protectors that protect the secrets of credentials.
+    /// </summary>
+    private ISecretProtectorProvider ProtectorProvider { get; } = protectorProvider;
 
     private DbSet<LocalAccountEntity> Accounts => DbContext.Set<LocalAccountEntity>();
 
@@ -462,6 +481,12 @@ internal sealed class LocalAccountStore(
             return;
         }
 
+        var accountKey = entity.Id;
+        var credentials = await Credentials
+            .Where(credential => credential.LocalAccountId == accountKey)
+            .ToListAsync(cancellationToken);
+
+        Credentials.RemoveRange(credentials);
         DbContext.Set<LocalAccountClaimEntity>().RemoveRange(entity.Claims);
         Accounts.Remove(entity);
     }
@@ -515,7 +540,24 @@ internal sealed class LocalAccountStore(
             .OrderBy(entity => entity.Id)
             .ToListAsync(cancellationToken);
 
-        return entities.Select(MapToTransferRecord).ToList();
+        var credentialEntities = await Credentials
+            .Where(entity => entity.Account.ConnectionId == connectionKey)
+            .OrderBy(entity => entity.CreatedWhen)
+            .ThenBy(entity => entity.CredentialId)
+            .ToListAsync(cancellationToken);
+        var credentialsByAccount = credentialEntities.ToLookup(entity => entity.LocalAccountId);
+
+        return entities
+            .Select(entity =>
+            {
+                var accountCredentials = credentialsByAccount[entity.Id]
+                    .Select(credential =>
+                        MapToCredentialTransferRecord(credential, entity.LocalAccountId)
+                    )
+                    .ToList();
+                return MapToTransferRecord(entity, accountCredentials);
+            })
+            .ToList();
     }
 
     /// <inheritdoc />
@@ -585,6 +627,31 @@ internal sealed class LocalAccountStore(
             }
 
             await Accounts.AddAsync(entity, cancellationToken);
+
+            foreach (var credential in record.Credentials)
+            {
+                var credentialEntity = new LocalAccountCredentialEntity
+                {
+                    Id = NextId(),
+                    TenantId = tenantEntity.Id,
+                    NormalizedTenantId = tenantEntity.NormalizedTenantId,
+                    Tenant = tenantEntity,
+                    LocalAccountId = entity.Id,
+                    Account = entity,
+                    CredentialId = credential.CredentialId,
+                    NormalizedCredentialId = Normalize(credential.CredentialId),
+                    Kind = credential.Kind,
+                    Name = credential.Name,
+                    ExternalId = credential.ExternalId,
+                    CreatedWhen = credential.CreatedWhen,
+                    LastUsedWhen = credential.LastUsedWhen,
+                    FailureCount = credential.FailureCount,
+                    DataJson = credential.Data,
+                    ProtectedSecret = credential.ProtectedSecret,
+                    ConcurrencyToken = NextConcurrencyToken(),
+                };
+                await Credentials.AddAsync(credentialEntity, cancellationToken);
+            }
         }
     }
 
@@ -603,12 +670,360 @@ internal sealed class LocalAccountStore(
             .Where(entity => entity.ConnectionId == connectionKey)
             .ToListAsync(cancellationToken);
 
+        var accountKeys = entities.Select(entity => entity.Id).ToList();
+        var credentials = await Credentials
+            .Where(credential => accountKeys.Contains(credential.LocalAccountId))
+            .ToListAsync(cancellationToken);
+
+        Credentials.RemoveRange(credentials);
         foreach (var entity in entities)
         {
             DbContext.Set<LocalAccountClaimEntity>().RemoveRange(entity.Claims);
         }
 
         Accounts.RemoveRange(entities);
+    }
+
+    /// <summary>
+    /// Gets the set of credential entities.
+    /// </summary>
+    private DbSet<LocalAccountCredentialEntity> Credentials =>
+        DbContext.Set<LocalAccountCredentialEntity>();
+
+    /// <summary>
+    /// Maps a credential entity to its persisted form. The entity needs its <c>Tenant</c> and <c>Account</c>
+    /// navigations loaded.
+    /// </summary>
+    /// <param name="entity">The credential entity.</param>
+    /// <returns>The persisted credential.</returns>
+    private static PersistedLocalAccountCredential MapFromCredentialEntity(
+        LocalAccountCredentialEntity entity
+    ) => CompiledCredentialMetadata(entity);
+
+    /// <summary>
+    /// Gets the projection that reads a credential's metadata, leaving the protected secret's envelope unread.
+    /// </summary>
+    private static Expression<
+        Func<LocalAccountCredentialEntity, PersistedLocalAccountCredential>
+    > CredentialMetadata =>
+        entity => new PersistedLocalAccountCredential
+        {
+            TenantId = entity.Tenant.TenantId,
+            LocalAccountId = entity.Account.LocalAccountId,
+            CredentialId = entity.CredentialId,
+            Kind = entity.Kind,
+            Name = entity.Name,
+            ExternalId = entity.ExternalId,
+            CreatedWhen = entity.CreatedWhen,
+            LastUsedWhen = entity.LastUsedWhen,
+            FailureCount = entity.FailureCount,
+            Data = entity.DataJson,
+            HasSecret = entity.ProtectedSecret != null,
+            ConcurrencyToken = entity.ConcurrencyToken,
+        };
+
+    /// <summary>
+    /// Gets <see cref="CredentialMetadata"/> compiled, to map a loaded credential entity without a query.
+    /// </summary>
+    private static Func<
+        LocalAccountCredentialEntity,
+        PersistedLocalAccountCredential
+    > CompiledCredentialMetadata { get; } = CredentialMetadata.Compile();
+
+    /// <summary>
+    /// Maps a credential entity to a transfer record, which carries the protected secret. The entity needs its
+    /// <c>Tenant</c> and <c>Account</c> navigations loaded.
+    /// </summary>
+    /// <param name="entity">The credential entity.</param>
+    /// <param name="localAccountId">The identifier of the account that holds the credential.</param>
+    /// <returns>The transfer record.</returns>
+    private static LocalAccountCredentialTransferRecord MapToCredentialTransferRecord(
+        LocalAccountCredentialEntity entity,
+        string localAccountId
+    ) =>
+        new()
+        {
+            LocalAccountId = localAccountId,
+            CredentialId = entity.CredentialId,
+            Kind = entity.Kind,
+            Name = entity.Name,
+            ExternalId = entity.ExternalId,
+            CreatedWhen = entity.CreatedWhen,
+            LastUsedWhen = entity.LastUsedWhen,
+            FailureCount = entity.FailureCount,
+            Data = entity.DataJson,
+            ConcurrencyToken = entity.ConcurrencyToken,
+            ProtectedSecret = entity.ProtectedSecret,
+        };
+
+    /// <summary>
+    /// Gets the entity of a credential of an account, with its <c>Tenant</c> and <c>Account</c> loaded.
+    /// </summary>
+    /// <param name="account">The account entity that holds the credential.</param>
+    /// <param name="credentialId">The identifier of the credential.</param>
+    /// <param name="cancellationToken">The token to monitor for cancellation requests.</param>
+    /// <returns>The credential entity, or <see langword="null"/> when the account has no such credential.</returns>
+    private async ValueTask<LocalAccountCredentialEntity?> GetCredentialEntityOrDefaultAsync(
+        LocalAccountEntity account,
+        string credentialId,
+        CancellationToken cancellationToken
+    )
+    {
+        var normalizedCredentialId = Normalize(credentialId);
+        var accountKey = account.Id;
+        return await Credentials
+            .Include(entity => entity.Tenant)
+            .Include(entity => entity.Account)
+            .FirstOrDefaultAsync(
+                entity =>
+                    entity.LocalAccountId == accountKey
+                    && entity.NormalizedCredentialId == normalizedCredentialId,
+                cancellationToken
+            );
+    }
+
+    /// <inheritdoc />
+    async ValueTask<
+        IReadOnlyList<PersistedLocalAccountCredential>
+    > ILocalAccountCredentialStore.GetByAccountAsync(
+        string localAccountId,
+        CancellationToken cancellationToken
+    )
+    {
+        var account = await GetEntityByIdOrDefaultAsync(localAccountId, cancellationToken);
+        if (account is null)
+        {
+            return [];
+        }
+
+        var accountKey = account.Id;
+        return await Credentials
+            .Where(entity => entity.LocalAccountId == accountKey)
+            .OrderBy(entity => entity.CreatedWhen)
+            .ThenBy(entity => entity.CredentialId)
+            .Select(CredentialMetadata)
+            .ToListAsync(cancellationToken);
+    }
+
+    /// <inheritdoc />
+    async ValueTask<PersistedLocalAccountCredential?> ILocalAccountCredentialStore.GetByExternalIdOrDefaultAsync(
+        string kind,
+        string externalId,
+        CancellationToken cancellationToken
+    )
+    {
+        return await Credentials
+            .Where(credential => credential.Kind == kind && credential.ExternalId == externalId)
+            .Select(CredentialMetadata)
+            .FirstOrDefaultAsync(cancellationToken);
+    }
+
+    /// <inheritdoc />
+    async ValueTask<bool> ILocalAccountCredentialStore.AddAsync(
+        PersistedLocalAccountCredential credential,
+        ReadOnlyMemory<byte> secret,
+        CancellationToken cancellationToken
+    )
+    {
+        var account = await GetEntityByIdAsync(credential.LocalAccountId, cancellationToken);
+        var tenantEntity = account.Tenant;
+
+        if (credential.ExternalId is { } externalId)
+        {
+            var normalizedTenantId = tenantEntity.NormalizedTenantId;
+            var kind = credential.Kind;
+            var isTaken =
+                Credentials.Local.Any(entity =>
+                    entity.NormalizedTenantId == normalizedTenantId
+                    && entity.Kind == kind
+                    && entity.ExternalId == externalId
+                )
+                || await Credentials
+                    // Cross-tenant: the credential's account names its tenant, which need not be the ambient tenant.
+                    .IgnoreQueryFilters()
+                    .AnyAsync(
+                        entity =>
+                            entity.NormalizedTenantId == normalizedTenantId
+                            && entity.Kind == kind
+                            && entity.ExternalId == externalId,
+                        cancellationToken
+                    );
+            if (isTaken)
+            {
+                return false;
+            }
+        }
+
+        var credentialId = string.IsNullOrEmpty(credential.CredentialId)
+            ? NextId().ToString("N")
+            : credential.CredentialId;
+
+        string? protectedSecret = null;
+        if (!secret.IsEmpty)
+        {
+            var owner = SecretOwner.ForTenant(tenantEntity.TenantId);
+            var protector = await ProtectorProvider.GetProtectorAsync(owner, [], cancellationToken);
+            var context = SecretProtectionContext.ForAccountCredential(
+                account.LocalAccountId,
+                credential.Kind,
+                credentialId
+            );
+            protectedSecret = protector.ProtectToString(secret.Span, context);
+        }
+
+        var entity = new LocalAccountCredentialEntity
+        {
+            Id = NextId(),
+            TenantId = tenantEntity.Id,
+            NormalizedTenantId = tenantEntity.NormalizedTenantId,
+            Tenant = tenantEntity,
+            LocalAccountId = account.Id,
+            Account = account,
+            CredentialId = credentialId,
+            NormalizedCredentialId = Normalize(credentialId),
+            Kind = credential.Kind,
+            Name = credential.Name,
+            ExternalId = credential.ExternalId,
+            CreatedWhen = credential.CreatedWhen,
+            LastUsedWhen = credential.LastUsedWhen,
+            FailureCount = credential.FailureCount,
+            DataJson = credential.Data,
+            ProtectedSecret = protectedSecret,
+            ConcurrencyToken = NextConcurrencyToken(),
+        };
+
+        await Credentials.AddAsync(entity, cancellationToken);
+        return true;
+    }
+
+    /// <inheritdoc />
+    async ValueTask ILocalAccountCredentialStore.UpdateAsync(
+        PersistedLocalAccountCredential credential,
+        CancellationToken cancellationToken
+    )
+    {
+        var account = await GetEntityByIdAsync(credential.LocalAccountId, cancellationToken);
+        var entity =
+            await GetCredentialEntityOrDefaultAsync(
+                account,
+                credential.CredentialId,
+                cancellationToken
+            )
+            ?? throw new InvalidOperationException(
+                $"A credential with '{credential.CredentialId}' was not found."
+            );
+
+        // The save fails when another save changed the row since the caller read it.
+        DbContext.Entry(entity).Property(e => e.ConcurrencyToken).OriginalValue =
+            credential.ConcurrencyToken;
+
+        entity.Name = credential.Name;
+        entity.LastUsedWhen = credential.LastUsedWhen;
+        entity.FailureCount = credential.FailureCount;
+        entity.DataJson = credential.Data;
+    }
+
+    /// <inheritdoc />
+    async ValueTask ILocalAccountCredentialStore.RemoveAsync(
+        PersistedLocalAccountCredential credential,
+        CancellationToken cancellationToken
+    )
+    {
+        var account = await GetEntityByIdOrDefaultAsync(
+            credential.LocalAccountId,
+            cancellationToken
+        );
+        var entity = account is null
+            ? null
+            : await GetCredentialEntityOrDefaultAsync(
+                account,
+                credential.CredentialId,
+                cancellationToken
+            );
+        if (entity is null)
+        {
+            throw new StoreConcurrencyException("The credential was removed by another request.");
+        }
+
+        // The save fails when another save changed the row since the caller read it.
+        DbContext.Entry(entity).Property(e => e.ConcurrencyToken).OriginalValue =
+            credential.ConcurrencyToken;
+
+        Credentials.Remove(entity);
+    }
+
+    /// <inheritdoc />
+    async ValueTask<
+        IReadOnlyList<PersistedLocalAccountCredential>
+    > ILocalAccountCredentialStore.RemoveAllAsync(
+        string localAccountId,
+        CancellationToken cancellationToken
+    )
+    {
+        var account = await GetEntityByIdOrDefaultAsync(localAccountId, cancellationToken);
+        if (account is null)
+        {
+            return [];
+        }
+
+        var accountKey = account.Id;
+        var entities = await Credentials
+            .Include(entity => entity.Tenant)
+            .Include(entity => entity.Account)
+            .Where(entity => entity.LocalAccountId == accountKey)
+            .OrderBy(entity => entity.CreatedWhen)
+            .ThenBy(entity => entity.CredentialId)
+            .ToListAsync(cancellationToken);
+
+        var removed = new List<PersistedLocalAccountCredential>(entities.Count);
+        foreach (var entity in entities)
+        {
+            var mapped = MapFromCredentialEntity(entity);
+            removed.Add(mapped);
+        }
+
+        Credentials.RemoveRange(entities);
+        return removed;
+    }
+
+    /// <inheritdoc />
+    async ValueTask<bool> ILocalAccountCredentialStore.RevealSecretAsync(
+        string localAccountId,
+        string credentialId,
+        IBufferWriter<byte> destination,
+        CancellationToken cancellationToken
+    )
+    {
+        var account = await GetEntityByIdOrDefaultAsync(localAccountId, cancellationToken);
+        if (account is null)
+        {
+            return false;
+        }
+
+        var entity = await GetCredentialEntityOrDefaultAsync(
+            account,
+            credentialId,
+            cancellationToken
+        );
+        if (entity?.ProtectedSecret is not { Length: > 0 } envelope)
+        {
+            return false;
+        }
+
+        var owner = SecretOwner.ForTenant(entity.Tenant.TenantId);
+        var protector = await ProtectorProvider.GetProtectorAsync(
+            owner,
+            [envelope],
+            cancellationToken
+        );
+        var context = SecretProtectionContext.ForAccountCredential(
+            entity.Account.LocalAccountId,
+            entity.Kind,
+            entity.CredentialId
+        );
+        var writer = destination;
+        protector.Unprotect(envelope, context, ref writer);
+        return true;
     }
 
     private async ValueTask<TenantEntity> GetTenantEntityAsync(

@@ -231,14 +231,6 @@ internal class DefaultTokenService(
         );
         await mediator.SendAsync(accessTokenSubjectClaimsCommand, cancellationToken);
 
-        var accessTokenPayloadClaimsCommand = new GetAccessTokenPayloadClaimsCommand(
-            openIdContext,
-            openIdClient,
-            tokenContext,
-            payloadClaims
-        );
-        await mediator.SendAsync(accessTokenPayloadClaimsCommand, cancellationToken);
-
         if (
             settings.TryGetValue(
                 OpenIdSettingKeys.SendIdClaimsInAccessToken,
@@ -254,6 +246,15 @@ internal class DefaultTokenService(
             );
             await mediator.SendAsync(idTokenSubjectClaimsCommand, cancellationToken);
         }
+
+        var accessTokenPayloadClaimsCommand = new GetAccessTokenPayloadClaimsCommand(
+            openIdContext,
+            openIdClient,
+            tokenContext,
+            subjectClaims,
+            payloadClaims
+        );
+        await mediator.SendAsync(accessTokenPayloadClaimsCommand, cancellationToken);
 
         var lifetime = settings.GetValue(OpenIdSettingKeys.AccessTokenLifetime);
         var createdWhen = tokenRequest.CreatedWhen;
@@ -463,6 +464,7 @@ internal class DefaultTokenService(
             openIdContext,
             openIdClient,
             tokenContext,
+            subjectClaims,
             payloadClaims
         );
         await mediator.SendAsync(idTokenPayloadClaimsCommand, cancellationToken);

@@ -2,8 +2,9 @@
 
 The contracts of NCode.Identity's protocol endpoints and grant handling: client definitions and authentication (client
 JWT credentials, key importers, mutual-TLS client certificates and their revocation sources), request admission, the
-audit events of authorization, client authentication, token issuance and sessions, and the commands and handlers each
-endpoint runs, with the `OpenIdAuthenticationLibrary` marker.
+audit events of authorization, client authentication, token issuance and sessions, the commands and handlers each
+endpoint runs, and the claim shapers that shape the claims of tokens and UserInfo (`IClaimShaper`,
+`ClaimShapingContext`, `AddClaimShaper`), with the `OpenIdAuthenticationLibrary` marker.
 
 ## Registration
 

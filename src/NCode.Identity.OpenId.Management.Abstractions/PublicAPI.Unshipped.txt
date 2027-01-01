@@ -146,6 +146,16 @@ NCode.Identity.OpenId.Management.Contracts.Capabilities.AlgorithmKeyTypeCapabili
 NCode.Identity.OpenId.Management.Contracts.Capabilities.AlgorithmKeyTypeCapabilityResource.KeyBitSizes.init -> void
 NCode.Identity.OpenId.Management.Contracts.Capabilities.AlgorithmKeyTypeCapabilityResource.SecretType.get -> string!
 NCode.Identity.OpenId.Management.Contracts.Capabilities.AlgorithmKeyTypeCapabilityResource.SecretType.init -> void
+NCode.Identity.OpenId.Management.Contracts.Capabilities.ClaimShaperCapabilityResource
+NCode.Identity.OpenId.Management.Contracts.Capabilities.ClaimShaperCapabilityResource.ClaimShaperCapabilityResource() -> void
+NCode.Identity.OpenId.Management.Contracts.Capabilities.ClaimShaperCapabilityResource.IsRequired.get -> bool
+NCode.Identity.OpenId.Management.Contracts.Capabilities.ClaimShaperCapabilityResource.IsRequired.init -> void
+NCode.Identity.OpenId.Management.Contracts.Capabilities.ClaimShaperCapabilityResource.Name.get -> string!
+NCode.Identity.OpenId.Management.Contracts.Capabilities.ClaimShaperCapabilityResource.Name.init -> void
+NCode.Identity.OpenId.Management.Contracts.Capabilities.ClaimShaperCapabilityResource.Order.get -> System.Collections.Generic.IReadOnlyDictionary<string!, int>!
+NCode.Identity.OpenId.Management.Contracts.Capabilities.ClaimShaperCapabilityResource.Order.init -> void
+NCode.Identity.OpenId.Management.Contracts.Capabilities.ClaimShaperCapabilityResource.Stages.get -> System.Collections.Generic.IReadOnlyList<string!>!
+NCode.Identity.OpenId.Management.Contracts.Capabilities.ClaimShaperCapabilityResource.Stages.init -> void
 NCode.Identity.OpenId.Management.Contracts.Capabilities.CellCapabilityResource
 NCode.Identity.OpenId.Management.Contracts.Capabilities.CellCapabilityResource.CellCapabilityResource() -> void
 NCode.Identity.OpenId.Management.Contracts.Capabilities.CellCapabilityResource.IsControlPlane.get -> bool
@@ -508,6 +518,10 @@ NCode.Identity.OpenId.Management.Contracts.Clients.ClientSecretsResource.Secrets
 NCode.Identity.OpenId.Management.Contracts.Clients.ClientSecretsResource.Secrets.init -> void
 NCode.Identity.OpenId.Management.Contracts.Clients.ClientSecretsResource.TenantId.get -> string!
 NCode.Identity.OpenId.Management.Contracts.Clients.ClientSecretsResource.TenantId.init -> void
+NCode.Identity.OpenId.Management.Contracts.Clients.ClientClaimShapersResource
+NCode.Identity.OpenId.Management.Contracts.Clients.ClientClaimShapersResource.ClientClaimShapersResource() -> void
+NCode.Identity.OpenId.Management.Contracts.Clients.ClientClaimShapersResource.Stages.get -> System.Collections.Generic.IReadOnlyDictionary<string!, System.Collections.Generic.IReadOnlyList<string!>!>!
+NCode.Identity.OpenId.Management.Contracts.Clients.ClientClaimShapersResource.Stages.init -> void
 NCode.Identity.OpenId.Management.Contracts.Clients.ClientCoherenceViolationResource
 NCode.Identity.OpenId.Management.Contracts.Clients.ClientCoherenceViolationResource.ClientCoherenceViolationResource() -> void
 NCode.Identity.OpenId.Management.Contracts.Clients.ClientCoherenceViolationResource.Description.get -> string!

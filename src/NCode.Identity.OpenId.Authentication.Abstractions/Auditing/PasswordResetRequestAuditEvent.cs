@@ -9,8 +9,8 @@ namespace NCode.Identity.OpenId.Authentication.Auditing;
 
 /// <summary>
 /// An audit event raised when an end user asks for a password reset code. The <see cref="IAuditEvent.Outcome"/>
-/// distinguishes a code that was sent from a request that was refused; neither the code nor the account's address is
-/// ever recorded.
+/// distinguishes a code that was sent from a request that was refused. The code is never recorded. A refused request
+/// records the identifier the end user submitted, which can be the account's email address, and names no account.
 /// </summary>
 // See ADR-1533.
 [PublicAPI]
@@ -23,14 +23,15 @@ public sealed record PasswordResetRequestAuditEvent : AuditEvent, ISupportAuditD
     public override string EventCategory => AuditEventCategories.Authentication;
 
     /// <summary>
-    /// Gets the identifier of the local account the code was requested for, or <see langword="null"/> when the user
-    /// name named no account.
+    /// Gets the identifier of the local account the code was requested for, or <see langword="null"/> when the request
+    /// was refused, since a refused request names no account.
     /// </summary>
     public string? LocalAccountId { get; init; }
 
     /// <summary>
-    /// Gets the unverified user name a refused request presented, or <see langword="null"/> when the request names an
-    /// account. It is kept out of <see cref="IAuditEvent.SubjectId"/>, which holds only verified subject identifiers.
+    /// Gets the unverified identifier a refused request presented, a user name or an email address, or
+    /// <see langword="null"/> when the request names an account. It is kept out of <see cref="IAuditEvent.SubjectId"/>,
+    /// which holds only verified subject identifiers.
     /// </summary>
     public string? AttemptedUsername { get; init; }
 

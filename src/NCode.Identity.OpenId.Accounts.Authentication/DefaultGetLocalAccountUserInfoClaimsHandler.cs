@@ -51,7 +51,7 @@ internal sealed class DefaultGetLocalAccountUserInfoClaimsHandler(
         CancellationToken cancellationToken
     )
     {
-        var (openIdContext, subjectAuthentication, claims) = command;
+        var (openIdContext, _, subjectAuthentication, claims) = command;
 
         var scopes = GetGrantedScopes(subjectAuthentication.Subject);
         var wantsEmail = scopes.Contains(OpenIdProtocol.ScopeTypes.Email);

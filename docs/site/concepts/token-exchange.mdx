@@ -1,0 +1,57 @@
+---
+title: 'Token exchange'
+description: 'A client trades a token for one with another audience or scope, and a token an upstream provider issued counts only through a connection that opts in.'
+sidebar:
+  label: 'Token exchange'
+  order: 9
+---
+
+> **A client presents a token at the token endpoint and receives a token for another audience or scope, as a delegation
+> or an impersonation.** A token of the tenant's own issuer is judged by the tenant's policy, and a token of another
+> issuer counts only through a connection whose operator opted in.
+
+## Which tokens are accepted
+
+- A `subject_token` of the tenant's own issuer is judged by the issued-token policy alone: an `access_token` under the
+  access-token policy, an `id_token` under the ID-token policy, and a `jwt` only when it validates as one of those.
+- A `subject_token` of any other issuer selects one enabled connection of the tenant whose options name that issuer and
+  whose `presented_tokens` list the `subject_token` use. That connection's keys verify it. A connection that requires a
+  second factor accepts no such token, and a token whose issuer no connection names causes no outbound call.
+- An `actor_token` is always the tenant's own, judged by the issued-token policy alone. A provider's token is never an
+  actor.
+
+## Who may present it
+
+The client must be confidential. A token of the tenant's own issuer must be issued to the client or name it in `aud`. A
+token of another issuer must carry the tenant's issuer in `aud`, or an audience that the connection's `audiences` maps
+to a list naming the client. The provider's `client_id` and `azp` entitle nobody.
+
+## What the issued token carries
+
+- The subject is resolved, linked or provisioned through the connection's claim mapping, and passes the validation every
+  grant runs.
+- A token issued from a presented token carries `urn:ncode:identity:presented` and gets no refresh token. An exchange of
+  such a token issues one that keeps the claim, gets no refresh token and expires no later than the token it was
+  exchanged for.
+- The `act` chain an upstream token carries is not copied, and its `may_act` authorizes an actor only when it names the
+  tenant's issuer as `iss`.
+- The authentication time is the time the provider asserts, otherwise the token's `iat`, never later than the request.
+- Only the scopes the request names and the client is allowed are issued.
+
+## Refusals
+
+Each refusal is answered `invalid_request` with status `400`, and one description covers every reason a presented token
+fails, so a client learns nothing about the tenant's connections:
+
+| Refusal                                                                         | Description                                                               |
+| ------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| The token is invalid, expired, revoked, of an issuer no connection accepts, or of several | The presented token is invalid, expired, or revoked.                      |
+| The subject's token does not authorize the actor                                | The subject_token does not authorize the presented actor.                 |
+| A refresh token is requested for a presented token                              | Issuing a refresh token via token exchange is not allowed for a presented token. |
+
+## Decisions
+
+- [ADR-1101](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1101-token-exchange-issues-delegation-and-impersonation-tokens-from-tokens-the-tenant-issued.md)
+  decides the grant, the delegation rules and the validator seam.
+- [ADR-1565](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1565-an-upstream-token-selects-its-connection-by-issuer-and-counts-only-for-opted-in-uses.md)
+  decides how a connection opts in and what a presented token must be.

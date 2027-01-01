@@ -287,6 +287,10 @@ internal sealed class DefaultPendingEnrollments(
     {
         var key = CreateKey(openIdContext, owner, enrollmentId);
 
+        // The count is a member of the record, not a counter of its own, so it ends with the enrollment, and a guess at
+        // an enrollment that has ended or never began counts nowhere. The swap names the revision that was read, so no
+        // response goes uncounted. See ADR-1566.
+        //
         // Only a written swap counts a response. A swap is lost when another response was counted or the enrollment
         // ended in between, and the record is then read again. When every round is lost, the other responses have used
         // up the attempts, so the result is null and the caller refuses this response.

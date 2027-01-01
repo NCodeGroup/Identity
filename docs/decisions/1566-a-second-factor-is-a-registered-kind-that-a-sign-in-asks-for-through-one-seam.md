@@ -97,12 +97,16 @@ The product does the rest of this record, and these parts are decided and pendin
    ([ADR-1554](1554-the-hosts-compose-ncode-coordination-through-one-package-that-binds-the-configured-provider-and-requires-each-needs-guarantees.md)):
    a 256-bit handle names it, its key names the kind, the account and the session or the pending sign-in that began it
    too, its secret is an envelope under the tenant's master key with the purpose of item 5, bound to the account, the
-   kind and the handle, and it lives 10 minutes. So a store holds no unconfirmed authenticator, and an abandoned
-   enrollment leaves nothing behind. A record that can't be read, because it is malformed or the master key of its
-   secret is gone, ends the enrollment and is logged as `PendingEnrollmentNotRead` at `Warning`. A set of recovery codes
-   has nothing to prove: its `BeginAsync` stores the set and returns the codes, with no pending enrollment and nothing
-   to confirm. `IInteractiveSecondFactorManager` lists and removes the signed-in end user's credentials, and its default
-   reports that none are supported, so the surface serves no security page.
+   kind and the handle, and it lives 10 minutes. The record also counts the responses to the enrollment, each by a write
+   that names the revision it read, before the response is judged, so the count needs no counter of its own and ends
+   with the enrollment. So a store holds no unconfirmed authenticator, and an abandoned enrollment leaves nothing
+   behind. A record that can't be read, because it is malformed or the master key of its secret is gone, ends the
+   enrollment and is logged as `PendingEnrollmentNotRead` at `Warning`. A set of recovery codes has nothing to prove:
+   its `BeginAsync` stores the set and returns the codes, with no pending enrollment and nothing to confirm.
+   `IInteractiveSecondFactorManager` lists and removes the signed-in end user's credentials, and `CanHoldAsync` tells
+   whether their account can hold any without reading one, which is all that `/account/me` and every request of the
+   security pages but the list itself need. Its default reports that none are supported, so the surface serves no
+   security page.
 4. **Where the code lives.** The three seams, `IInteractivePasswordConfirmer` of item 10 and `SecondFactorKinds` are in
    `NCode.Identity.OpenId.Authentication.Interactive.Abstractions`. The credential contracts are in
    `NCode.Identity.OpenId.Accounts.Abstractions`. The four kinds are implemented for local accounts in

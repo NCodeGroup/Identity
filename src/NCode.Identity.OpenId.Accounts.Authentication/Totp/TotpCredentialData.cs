@@ -11,12 +11,12 @@ namespace NCode.Identity.OpenId.Accounts.Authentication.Totp;
 internal sealed record TotpCredentialData
 {
     /// <summary>
-    /// The number of digits of the codes of a credential that is enrolled now.
+    /// The number of digits of a code that <see cref="CreateEnrolled"/> gives a credential.
     /// </summary>
     public const int EnrolledDigits = 6;
 
     /// <summary>
-    /// The number of seconds of the time step of a credential that is enrolled now.
+    /// The number of seconds of a time step that <see cref="CreateEnrolled"/> gives a credential.
     /// </summary>
     public const int EnrolledPeriod = 30;
 

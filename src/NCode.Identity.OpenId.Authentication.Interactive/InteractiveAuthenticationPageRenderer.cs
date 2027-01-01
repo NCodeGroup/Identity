@@ -139,6 +139,26 @@ internal static class InteractiveAuthenticationPageRenderer
     public const string FactorNameFieldName = "name";
 
     /// <summary>
+    /// The <c>data-moment</c> of the moment a second factor was added, by which the bundle finds it.
+    /// </summary>
+    private const string AddedMomentName = "added";
+
+    /// <summary>
+    /// The <c>data-moment</c> of the moment a second factor was last used, by which the bundle finds it.
+    /// </summary>
+    private const string LastUsedMomentName = "last-used";
+
+    /// <summary>
+    /// The format of the UTC instant of a <c>time</c> element's <c>datetime</c>, an ISO 8601 text to the second.
+    /// </summary>
+    private const string MomentInstantFormat = "yyyy-MM-dd'T'HH:mm:ss'Z'";
+
+    /// <summary>
+    /// The format of the UTC date that a <c>time</c> element shows, which reads the same in every locale.
+    /// </summary>
+    private const string MomentDateFormat = "yyyy-MM-dd";
+
+    /// <summary>
     /// The name of the form field that carries the end user's password.
     /// </summary>
     public const string PasswordFieldName = "password";
@@ -548,12 +568,12 @@ internal static class InteractiveAuthenticationPageRenderer
         WriteEncoded(writer, factor.KindName);
         Write(writer, "</span><br />");
         WriteEncoded(writer, messages.SecurityAddedLabel);
-        WriteMoment(writer, "added", credential.CreatedWhen);
+        WriteMoment(writer, AddedMomentName, credential.CreatedWhen);
         Write(writer, "<br />");
         WriteEncoded(writer, messages.SecurityLastUsedLabel);
         if (credential.LastUsedWhen is { } lastUsedWhen)
         {
-            WriteMoment(writer, "last-used", lastUsedWhen);
+            WriteMoment(writer, LastUsedMomentName, lastUsedWhen);
         }
         else
         {
@@ -587,10 +607,10 @@ internal static class InteractiveAuthenticationPageRenderer
     {
         var utc = moment.UtcDateTime;
         Write(writer, ": <time data-moment=\"" + name + "\" datetime=\"");
-        var instant = utc.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture);
+        var instant = utc.ToString(MomentInstantFormat, CultureInfo.InvariantCulture);
         Write(writer, instant);
         Write(writer, "\">");
-        var date = utc.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+        var date = utc.ToString(MomentDateFormat, CultureInfo.InvariantCulture);
         Write(writer, date);
         Write(writer, "</time>");
     }

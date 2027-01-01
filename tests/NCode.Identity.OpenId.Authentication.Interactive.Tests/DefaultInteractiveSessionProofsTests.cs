@@ -3,6 +3,8 @@
 
 using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Testing;
 using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Time.Testing;
 using Moq;
@@ -23,6 +25,7 @@ public sealed class DefaultInteractiveSessionProofsTests : IAsyncLifetime
 
     private MockRepository MockRepository { get; } = new(MockBehavior.Strict);
     private FakeTimeProvider TimeProvider { get; } = new(Now);
+    private FakeLogger<DefaultInteractiveSessionProofs> Logger { get; } = new();
     private ServiceProvider CoordinationServices { get; }
     private DefaultInteractiveSessionProofs Proofs { get; }
 
@@ -54,7 +57,8 @@ public sealed class DefaultInteractiveSessionProofsTests : IAsyncLifetime
         return new DefaultInteractiveSessionProofs(
             recordService,
             Options.Create(hostOptions),
-            TimeProvider
+            TimeProvider,
+            Logger
         );
     }
 
@@ -261,13 +265,16 @@ public sealed class DefaultInteractiveSessionProofsTests : IAsyncLifetime
     [InlineData("null")]
     [InlineData("{}")]
     [InlineData("not JSON")]
-    public async Task GetOrDefaultAsync_MalformedRecord_ReturnsNull(string text)
+    public async Task GetOrDefaultAsync_MalformedRecord_LogsItAndReturnsNull(string text)
     {
         var proofs = CreateProofsOverRecord(text);
 
         Assert.Null(
             await proofs.GetOrDefaultAsync(CreateContext(), SessionId, CancellationToken.None)
         );
+        var record = Assert.Single(Logger.Collector.GetSnapshot());
+        Assert.Equal(41002, record.Id.Id);
+        Assert.Equal(LogLevel.Warning, record.Level);
     }
 
     #endregion

@@ -143,6 +143,7 @@ internal sealed class InteractiveSecondFactorVerifier(
                 );
             }
 
+            // An attempt is counted even when the client disconnects, so leaving early hides no guess. See ADR-1237.
             await PasswordAttemptLimiter.RecordFailureAsync(
                 openIdContext,
                 connection,

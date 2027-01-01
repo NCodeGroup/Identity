@@ -3,10 +3,12 @@
 
 using System.Buffers;
 using System.Text.Json;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using NCode.Buffers;
 using NCode.Coordination;
 using NCode.Identity.Coordination;
+using NCode.Identity.OpenId.Authentication.Interactive.Logging;
 using NCode.Identity.OpenId.Contexts;
 
 namespace NCode.Identity.OpenId.Authentication.Interactive;
@@ -21,7 +23,8 @@ namespace NCode.Identity.OpenId.Authentication.Interactive;
 internal sealed class DefaultInteractiveSessionProofs(
     IRecordService recordService,
     IOptions<CoordinationHostOptions> hostOptions,
-    TimeProvider timeProvider
+    TimeProvider timeProvider,
+    ILogger<DefaultInteractiveSessionProofs> logger
 ) : IInteractiveSessionProofs
 {
     /// <summary>
@@ -54,6 +57,11 @@ internal sealed class DefaultInteractiveSessionProofs(
     /// Gets the clock that dates a proof and its end.
     /// </summary>
     private TimeProvider TimeProvider { get; } = timeProvider;
+
+    /// <summary>
+    /// Gets the logger of the records that can't be read.
+    /// </summary>
+    private ILogger<DefaultInteractiveSessionProofs> Logger { get; } = logger;
 
     /// <summary>
     /// Creates the exception of a write that lost each of its attempts to other requests.
@@ -95,6 +103,7 @@ internal sealed class DefaultInteractiveSessionProofs(
     /// <summary>
     /// Reads the record of a proof that hasn't ended.
     /// </summary>
+    /// <param name="openIdContext">The context whose tenant holds the session.</param>
     /// <param name="key">The key of the proof.</param>
     /// <param name="cancellationToken">The token to monitor for cancellation requests.</param>
     /// <returns>The proof, its revision and the time it still has, or <see langword="null"/> when there is none or its
@@ -103,12 +112,18 @@ internal sealed class DefaultInteractiveSessionProofs(
         InteractiveSessionProof Proof,
         Revision Revision,
         TimeToLive TimeToLive
-    )?> ReadOrDefaultAsync(CoordinationKey key, CancellationToken cancellationToken)
+    )?> ReadOrDefaultAsync(
+        OpenIdContext openIdContext,
+        CoordinationKey key,
+        CancellationToken cancellationToken
+    )
     {
         var stored = await RecordService.ReadAsync(key, options: null, cancellationToken);
         if (stored is not { } value)
             return null;
 
+        // A malformed record proves nothing, so it reads as no proof, the log says why and the end user confirms
+        // themselves again.
         InteractiveSessionProof? proof;
         try
         {
@@ -117,17 +132,20 @@ internal sealed class DefaultInteractiveSessionProofs(
                 InteractiveSessionProofJsonContext.Default.InteractiveSessionProof
             );
         }
-        catch (JsonException)
+        catch (JsonException exception)
         {
-            // A malformed record proves nothing, so it reads as no proof and the end user confirms themselves again.
+            Logger.SessionProofNotRead(exception, openIdContext.Tenant.TenantId);
+            return null;
+        }
+
+        if (proof is null)
+        {
+            Logger.SessionProofNotRead(exception: null, openIdContext.Tenant.TenantId);
             return null;
         }
 
         var now = TimeProvider.GetUtcNow();
-        if (
-            proof is null
-            || !TimeToLive.TryCreateUntil(proof.ExpiresWhen, now, TimeSpan.Zero, out var timeToLive)
-        )
+        if (!TimeToLive.TryCreateUntil(proof.ExpiresWhen, now, TimeSpan.Zero, out var timeToLive))
         {
             return null;
         }
@@ -178,7 +196,7 @@ internal sealed class DefaultInteractiveSessionProofs(
     )
     {
         var key = CreateKey(openIdContext, sessionId);
-        var stored = await ReadOrDefaultAsync(key, cancellationToken);
+        var stored = await ReadOrDefaultAsync(openIdContext, key, cancellationToken);
         return stored?.Proof;
     }
 
@@ -193,7 +211,7 @@ internal sealed class DefaultInteractiveSessionProofs(
         var key = CreateKey(openIdContext, sessionId);
         for (var attempt = 1; attempt <= MaxWriteAttempts; attempt++)
         {
-            var stored = await ReadOrDefaultAsync(key, cancellationToken);
+            var stored = await ReadOrDefaultAsync(openIdContext, key, cancellationToken);
             if (
                 stored
                 is not { Proof: var proof, Revision: var revision, TimeToLive: var timeToLive }

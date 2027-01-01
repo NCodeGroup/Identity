@@ -18,7 +18,13 @@ internal static class EventIds
     private const int Base = 41000;
 
     /// <summary>
-    /// Identifies the error that a sign-in or a completed factor could not be recorded in a session's proof.
+    /// Identifies the error that a sign-in, a confirmed password or a completed factor could not be recorded in a
+    /// session's proof.
     /// </summary>
     public const int SessionProofNotRecorded = Base + 1;
+
+    /// <summary>
+    /// Identifies the warning that the record of a session's proof could not be read.
+    /// </summary>
+    public const int SessionProofNotRead = Base + 2;
 }

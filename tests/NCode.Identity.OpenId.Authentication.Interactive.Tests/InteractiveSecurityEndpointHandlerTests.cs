@@ -42,6 +42,7 @@ public sealed class InteractiveSecurityEndpointHandlerTests : IAsyncLifetime
         + "?ReturnUrl=%2Facme%2Faccount%2Fsecurity%2Fenroll%3Fkind%3Dtotp%26flow%3Dflow-1";
     private const string AttemptKey = "second-factor:subject-1";
 
+    private static DateTimeOffset CreatedWhen { get; } = new(2026, 12, 31, 9, 30, 0, TimeSpan.Zero);
     private static DateTimeOffset ExpiresWhen { get; } = new(2027, 1, 1, 12, 5, 0, TimeSpan.Zero);
 
     private MockRepository MockRepository { get; } = new(MockBehavior.Strict);
@@ -207,7 +208,7 @@ public sealed class InteractiveSecurityEndpointHandlerTests : IAsyncLifetime
             CredentialId = "credential-1",
             Kind = kind,
             Name = "Phone",
-            CreatedWhen = ExpiresWhen,
+            CreatedWhen = CreatedWhen,
             IsSuspended = false,
         };
 
@@ -824,6 +825,26 @@ public sealed class InteractiveSecurityEndpointHandlerTests : IAsyncLifetime
 
         AssertRedirects(ConfirmForSecurity, result);
         Assert.Equal(CreateProof(), Proof);
+    }
+
+    [Fact]
+    public async Task PostConfirmAsync_TheProofCannotBeStarted_LogsItAndAsksAgain()
+    {
+        MockProofs
+            .Setup(x =>
+                x.StartAsync(MockContext.Object, "session-1", false, It.IsAny<CancellationToken>())
+            )
+            .Throws(new InvalidOperationException("The coordination store is down."))
+            .Verifiable();
+        MockContext.SetupGet(x => x.Tenant).Returns(MockTenant.Object).Verifiable();
+        MockTenant.SetupGet(x => x.TenantId).Returns("tenant-1").Verifiable();
+        SetupCredentials([]);
+        SetupPassword(isConfirmed: true);
+
+        var result = await CallAsync(PostConfirm(password: "password"), CreateFactor("totp"));
+
+        AssertRedirects(ConfirmForSecurity, result);
+        Assert.Equal(41001, Logger.LatestRecord.Id.Id);
     }
 
     [Fact]

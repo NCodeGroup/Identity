@@ -107,7 +107,8 @@ internal sealed class InteractiveSecurityEndpointHandler(
     private IInteractiveSessionProofs SessionProofs { get; } = sessionProofs;
 
     /// <summary>
-    /// Gets the recorder that notes a completed second factor in the recent proof of a session's end user.
+    /// Gets the recorder that starts the recent proof of a session's end user and notes a completed second factor in
+    /// it.
     /// </summary>
     private InteractiveSessionProofRecorder SessionProofRecorder { get; } = sessionProofRecorder;
 
@@ -653,15 +654,18 @@ internal sealed class InteractiveSecurityEndpointHandler(
             return confirm;
 
         var locale = SelectLocale(httpContext, languageTag);
-        var isRemoved =
-            !string.IsNullOrEmpty(credentialId)
-            && await SecondFactorManager.RemoveAsync(
+        var isRemoved = false;
+        if (!string.IsNullOrEmpty(credentialId))
+        {
+            isRemoved = await SecondFactorManager.RemoveAsync(
                 session.OpenIdContext,
                 session.Principal,
                 credentialId,
                 locale,
                 httpContext.RequestAborted
             );
+        }
+
         if (isRemoved)
         {
             // The removal keeps the current session and ends every other one. The second factor is gone, so the
@@ -711,11 +715,12 @@ internal sealed class InteractiveSecurityEndpointHandler(
         if (!isConfirmed)
             return InvalidPasswordCode;
 
-        await SessionProofs.StartAsync(
+        // The password is verified and audited by then, so the proof is recorded as a sign-in's is.
+        await SessionProofRecorder.RecordStartAsync(
             session.OpenIdContext,
+            session.Principal,
             session.SessionId,
-            hasFactor: false,
-            cancellationToken
+            hasFactor: false
         );
         var held = await GetHeldAsync(session, cancellationToken);
         return held.Completable.Count == 1

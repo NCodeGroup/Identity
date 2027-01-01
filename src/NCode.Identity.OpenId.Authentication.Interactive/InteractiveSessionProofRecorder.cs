@@ -11,10 +11,10 @@ using NCode.Identity.Persistence;
 namespace NCode.Identity.OpenId.Authentication.Interactive;
 
 /// <summary>
-/// Records in a session's proof what a committed change proved of its end user: a completed sign-in or a completed
-/// second factor. The session is stored, or the factor is stored or its code is spent, by then, so each write runs on
-/// its own bounded token, and a failure is logged, never thrown: without the record, the next change of second factors
-/// asks the end user to confirm themselves.
+/// Records in a session's proof what a committed change proved of its end user: a completed sign-in, a confirmed
+/// password or a completed second factor. The session is stored, the password's failed attempts are cleared, or the
+/// factor is stored or its code is spent, by then, so each write runs on its own bounded token, and a failure is
+/// logged, never thrown: without the record, the next change of second factors asks the end user to confirm themselves.
 /// </summary>
 // See ADR-1351 and ADR-1566.
 [SuppressMessage(
@@ -44,15 +44,15 @@ internal sealed class InteractiveSessionProofRecorder(
     private ILogger<InteractiveSessionProofRecorder> Logger { get; } = logger;
 
     /// <summary>
-    /// Starts the proof of a session that a sign-in created.
+    /// Starts the proof of a session that a sign-in created, or whose end user confirmed their password.
     /// </summary>
     /// <param name="openIdContext">The context of the request, whose tenant holds the session.</param>
-    /// <param name="principal">The principal whose sign-in is complete.</param>
+    /// <param name="principal">The principal of the end user.</param>
     /// <param name="sessionId">The identifier of the session.</param>
     /// <param name="hasFactor">Whether a second factor that raises the authentication context completed the
     /// sign-in.</param>
     /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation.</returns>
-    public async ValueTask RecordSignInAsync(
+    public async ValueTask RecordStartAsync(
         OpenIdContext openIdContext,
         ClaimsPrincipal principal,
         string sessionId,

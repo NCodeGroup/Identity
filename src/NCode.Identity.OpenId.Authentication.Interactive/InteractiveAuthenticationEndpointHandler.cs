@@ -1169,7 +1169,7 @@ internal sealed class InteractiveAuthenticationEndpointHandler(
         var sessionId = principal.FindFirst(JoseClaimNames.Payload.Sid)?.Value;
         if (!string.IsNullOrEmpty(sessionId))
         {
-            await SessionProofRecorder.RecordSignInAsync(
+            await SessionProofRecorder.RecordStartAsync(
                 openIdContext,
                 principal,
                 sessionId,

@@ -79,6 +79,7 @@ public sealed class TenantStoreCellRemovalTests : IAsyncLifetime
         int ResourceServers,
         int Scopes,
         int ResourceServerSecrets,
+        int ConnectionSecrets,
         int RoleAssignments,
         int Grants,
         int FederatedPrincipals,
@@ -245,6 +246,7 @@ public sealed class TenantStoreCellRemovalTests : IAsyncLifetime
             {
                 TenantId = tenantId,
                 ConnectionId = $"{tenantId}-connection",
+                Secrets = [CreateSecret($"{tenantId}-connection-secret")],
             }.Build(),
             cancellationToken
         );
@@ -363,6 +365,10 @@ public sealed class TenantStoreCellRemovalTests : IAsyncLifetime
                 .Set<ResourceServerSecretEntity>()
                 .IgnoreQueryFilters()
                 .CountAsync(cancellationToken),
+            ConnectionSecrets: await DbContext
+                .Set<ConnectionSecretEntity>()
+                .IgnoreQueryFilters()
+                .CountAsync(cancellationToken),
             RoleAssignments: await DbContext
                 .Set<RoleAssignmentEntity>()
                 .IgnoreQueryFilters()
@@ -395,7 +401,7 @@ public sealed class TenantStoreCellRemovalTests : IAsyncLifetime
         await SeedFullTenantAsync(TenantTwoId, CancellationToken.None);
 
         Assert.Equal(
-            new RowCounts(2, 4, 6, 2, 4, 2, 2, 2, 2, 2, 2, 2),
+            new RowCounts(2, 4, 8, 2, 4, 2, 2, 2, 2, 2, 2, 2, 2),
             await CountRowsAsync(CancellationToken.None)
         );
 
@@ -405,7 +411,7 @@ public sealed class TenantStoreCellRemovalTests : IAsyncLifetime
 
         Assert.True(removed);
         Assert.Equal(
-            new RowCounts(1, 2, 3, 1, 2, 1, 1, 1, 1, 1, 1, 1),
+            new RowCounts(1, 2, 4, 1, 2, 1, 1, 1, 1, 1, 1, 1, 1),
             await CountRowsAsync(CancellationToken.None)
         );
 

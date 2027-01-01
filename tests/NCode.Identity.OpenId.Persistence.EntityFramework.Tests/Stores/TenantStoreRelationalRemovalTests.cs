@@ -249,6 +249,7 @@ public sealed class TenantStoreRelationalRemovalTests : IAsyncLifetime
             {
                 TenantId = tenantId,
                 ConnectionId = $"{tenantId}-connection",
+                Secrets = [CreateSecret($"{tenantId}-connection-secret")],
             }.Build(),
             cancellationToken
         );
@@ -398,6 +399,15 @@ public sealed class TenantStoreRelationalRemovalTests : IAsyncLifetime
             await DbContext.FederatedIdentities.IgnoreQueryFilters().ToListAsync()
         );
         Assert.Equal(TenantTwoId, identity.NormalizedTenantId);
+
+        var connectionSecret = Assert.Single(
+            await DbContext.ConnectionSecrets.IgnoreQueryFilters().ToListAsync()
+        );
+        Assert.Equal(TenantTwoId, connectionSecret.NormalizedTenantId);
+        Assert.All(
+            await DbContext.Secrets.ToListAsync(),
+            entity => Assert.Contains(TenantTwoId, entity.SecretId)
+        );
     }
 
     [Fact]

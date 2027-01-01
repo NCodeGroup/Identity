@@ -136,7 +136,12 @@ public sealed class ClaimShapingEvent
     public string? IdentityProvider { get; }
 
     /// <summary>
-    /// Loads the metadata of the subject's principal.
+    /// Gets the load that the first call to <see cref="GetMetadataAsync"/> started, which every later call shares.
+    /// </summary>
+    private Task<PrincipalMetadata?>? MetadataTask { get; set; }
+
+    /// <summary>
+    /// Loads the metadata of the subject's principal once and shares it with every later call.
     /// </summary>
     /// <param name="cancellationToken">The token to monitor for cancellation requests.</param>
     /// <returns>The metadata, or <see langword="null"/> when the event has no subject.</returns>
@@ -145,6 +150,8 @@ public sealed class ClaimShapingEvent
         if (SubjectId is null)
             return ValueTask.FromResult<PrincipalMetadata?>(null);
 
-        return MetadataFactory(cancellationToken);
+        // The shapers of one event run one after another, so the load needs no lock.
+        MetadataTask ??= MetadataFactory(cancellationToken).AsTask();
+        return new ValueTask<PrincipalMetadata?>(MetadataTask);
     }
 }

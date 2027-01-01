@@ -64,8 +64,8 @@ public interface IClaimShapingApi
     /// <param name="bag">The JSON object to flatten.</param>
     /// <returns>
     /// <see langword="true"/> when the bag was written; <see langword="false"/> when it isn't an object, holds more
-    /// than 32 keys, holds a key outside the allowed characters, or is longer than 4,096 UTF-8 bytes, in which case
-    /// nothing is added.
+    /// than 32 keys, holds a key outside the allowed characters, holds a number that is neither an integer nor a finite
+    /// double, or is longer than 4,096 UTF-8 bytes, in which case nothing is added.
     /// </returns>
     /// <exception cref="ArgumentException">The namespace is not valid.</exception>
     bool FlattenNamespaced(string @namespace, JsonElement bag);

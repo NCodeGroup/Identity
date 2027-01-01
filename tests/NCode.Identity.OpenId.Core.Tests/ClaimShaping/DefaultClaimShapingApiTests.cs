@@ -174,6 +174,17 @@ public class DefaultClaimShapingApiTests
 
     [Theory]
     [MemberData(nameof(WithSubjectClaims))]
+    public void FlattenNamespaced_NumberOutOfRange_AddsNothing(bool withSubjectClaims)
+    {
+        var (api, payload) = CreateApi(withSubjectClaims);
+        var bag = Parse("""{"a":"x","n":1e400}""");
+
+        Assert.False(api.FlattenNamespaced(Namespace, bag));
+        Assert.Empty(payload);
+    }
+
+    [Theory]
+    [MemberData(nameof(WithSubjectClaims))]
     public void FlattenNamespaced_BagAtTheKeyLimit_AddsEveryKey(bool withSubjectClaims)
     {
         var (api, payload) = CreateApi(withSubjectClaims);

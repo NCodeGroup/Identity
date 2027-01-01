@@ -185,6 +185,14 @@ internal sealed partial class DefaultClaimShapingApi : IClaimShapingApi
         {
             if (++count > MaxBagKeys || !BagKeyRegex().IsMatch(property.Name))
                 return false;
+
+            var candidate = property.Value;
+            if (
+                candidate.ValueKind == JsonValueKind.Number
+                && !candidate.TryGetInt64(out _)
+                && !(candidate.TryGetDouble(out var real) && double.IsFinite(real))
+            )
+                return false;
         }
 
         foreach (var property in bag.EnumerateObject())

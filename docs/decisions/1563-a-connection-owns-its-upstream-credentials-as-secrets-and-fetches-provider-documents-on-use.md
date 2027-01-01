@@ -70,28 +70,34 @@ Under `/tenants/{tenantId}/connections/{connectionId}`, authorized at the tenant
 
 | Route | Effect |
 | --- | --- |
-| `GET /secrets`, `GET /secrets/{id}` | Metadata: identifier, type, use, algorithm, the four instants and the lifecycle state |
+| `GET /secrets`, `GET /secrets/{id}` | Metadata: identifier, type, use, algorithm and the four instants, from which the lifecycle state follows |
 | `POST /secrets/shared` | Stores a shared secret the provider issued: its `value` and a required `expiresWhen` |
-| `POST /secrets` | Generates a key pair: type, size or curve, `use`, `alg`, `expiresWhen` and an optional activation |
+| `POST /secrets` | Generates a key pair: type, size or curve, `use`, `alg`, `expiresWhen` and an optional activation and retirement |
 | `GET /secrets/{id}/public-key` | The public half of a key pair; `404` for a shared secret |
 | `POST /secrets/{id}/rotate` | Adds a replacement beside the secret and can bound the secret's expiry |
 | `PUT /secrets/{id}` | Changes metadata, never material |
 | `DELETE /secrets/{id}` | Removes the secret |
 
-- Every route answers the material-free `SecretResource`. No route of a connection returns a value, not even once: the
-  caller supplied the shared secret and never holds the private key.
+- Every route that answers a secret answers the material-free `SecretResource`. No route of a connection returns a
+  value, not even once: the caller supplied the shared secret and never holds the private key.
+- A key pair names its `use` and its `alg`, on create and after every metadata change, because they decide whether the
+  connection signs or decrypts with it. It never rolls over by itself, because its public half has to be registered at
+  the provider first.
 - A supplied value is bound to a `Secret<char>`, zeroed when the request ends, and appears in no response, log line,
   trace or audit record. The routes are uncacheable and carry the confidential-bodies mark
   ([ADR-1503](1503-http-logging-writes-a-body-only-for-an-endpoint-that-opts-in-and-never-for-one-that-carries-credentials.md)).
-- A connection whose strategy presents no credential, such as `local`, answers `409` to a write.
+- A connection whose strategy presents no credential, one whose `CredentialOptions` (section 5) is empty, such as
+  `local`, answers `409` to a write, and so does one whose strategy is not registered. A secret that such a connection
+  holds, because its strategy changed or was removed, can still be deleted.
 - A connection has no import route
   ([ADR-1104](1104-caller-supplied-public-keys-are-imported-through-the-key-types-descriptor-and-stored-by-an-encoding-independent-of-the-key-type.md)):
   it judges a response by the keys its provider publishes, and no public key of anyone else's is a secret of its own. A
   SAML provider that publishes its certificates in a file alone has them in the connection's `Options`, where they are
   configuration ([ADR-1575](1575-a-saml-connection-trusts-its-providers-metadata-and-publishes-its-own.md) section 1).
-- A shared secret goes only to the provider that issued it. A write that changes the `issuer` of a connection is refused
-  with `409` while the connection holds a shared secret, because an administrator who cannot read the secret could
-  otherwise have the server send it to an address of their own.
+- A shared secret goes only to the provider that issued it. A strategy names the options member that identifies the
+  provider, its `IssuerOption`: `issuer` for `oidc`, `entity_id` for `saml`, and none for `local`. A write that changes
+  that member is refused with `409` while the connection holds a shared secret, an expired one included, because an
+  administrator who cannot read the secret could otherwise have the server send it to an address of their own.
 - A connection keeps its issuer while it has a federated identity: a write that changes it is refused with `409`. A
   subject is unique only within its issuer (OpenID Connect Core 1.0 §5.7), and the identity is keyed by the connection
   and the subject, so another provider's user with the same subject would sign in as the earlier user.
@@ -113,11 +119,12 @@ the replacement and the connection presents the earlier one again.
 `NCode.Identity.OpenId.Core`, gives a strategy the credentials of a `ResolvedConnection` for one use, as a collection
 the caller disposes.
 
-- To present or to sign, it returns the credentials in their active window
+- To present or to sign, it returns the shared secrets and the key pairs whose `use` is not `enc` that are in their
+  active window
   ([ADR-1403](1403-a-stored-secret-has-an-active-window-inside-its-validity-window-honored-on-every-use.md)), the one
   that activated last first, and the strategy takes the first that fits the connection's authentication method. A
   rotation therefore takes effect whatever the two expiries are.
-- To decrypt, it returns every key in its validity window.
+- To decrypt, it returns every key pair whose `use` is `enc` that is in its validity window, in the same order.
 - It reads the store on each use and caches nothing, as the connection itself is read, so a rotation, an expiry or a
   deletion holds on the next request of every replica.
 - A connection without a usable credential fails the sign-in with the reason `credential_unavailable`.
@@ -138,12 +145,17 @@ key ring is registered when the host starts and a connection is created at run t
 A promotion must not point a target's credential at another registration. A strategy therefore names the members of its
 options that a credential belongs to, its `CredentialOptions`: `issuer`, `client_id` and `client_authentication_method`
 for `oidc`, `entity_id`, `metadata_url`, `single_sign_on_url` and `signing_certificates` for `saml`, and none for
-`local`.
+`local`. A strategy with credential options lists its `IssuerOption` among them, and the catalog refuses one that does
+not when the host starts.
 
-- A promotion that updates a connection keeps the target's values of those members and copies the rest.
+- A promotion that updates a connection keeps the target's values of those members, leaves out one the target lacks and
+  copies the rest.
 - A promotion that creates a connection of such a strategy copies them, creates the connection disabled and notes
   `credential_required`, as it does for a client without a secret. The operator sets the environment's own registration
   and credential, then enables it.
+- A promotion never enables a connection of such a strategy that holds no credential, and leaves one that the target
+  already enabled as it is. It notes `credential_required` until the connection holds a credential. Promoting twice
+  therefore changes nothing the second time.
 
 ### 6. Documents are fetched on use
 

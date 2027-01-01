@@ -1,0 +1,111 @@
+// Copyright © NCode Group
+// SPDX-License-Identifier: Apache-2.0
+
+using System.Diagnostics.CodeAnalysis;
+using System.Text.Json;
+using NCode.Jose.Json;
+
+namespace NCode.Identity.OpenId.Persistence.DataContracts;
+
+/// <summary>
+/// Builds a <see cref="PersistedConnection"/> for tests. Each property holds a value a test may care about and defaults
+/// to the most common fixture value; <see cref="Build"/> copies the tenant and connection identifiers into the nested
+/// settings document, whose concurrency token comes from <see cref="SettingsConcurrencyToken"/>.
+/// <see cref="BuildSettings"/> builds that document alone.
+/// </summary>
+[ExcludeFromCodeCoverage]
+public sealed record PersistedConnectionBuilder
+{
+    /// <summary>
+    /// Gets the identifier of the tenant that owns the connection. Defaults to <c>tenant-1</c>.
+    /// </summary>
+    public string TenantId { get; init; } = "tenant-1";
+
+    /// <summary>
+    /// Gets the connection's identifier. Defaults to <c>connection-1</c>.
+    /// </summary>
+    public string ConnectionId { get; init; } = "connection-1";
+
+    /// <summary>
+    /// Gets the name of the connection. Defaults to <c>local</c>.
+    /// </summary>
+    public string Name { get; init; } = "local";
+
+    /// <summary>
+    /// Gets the name of the connection's strategy. Defaults to <c>local</c>.
+    /// </summary>
+    public string Strategy { get; init; } = "local";
+
+    /// <summary>
+    /// Gets the name that the sign-in picker shows. Defaults to <c>Username and password</c>.
+    /// </summary>
+    public string DisplayName { get; init; } = "Username and password";
+
+    /// <summary>
+    /// Gets a value indicating whether the connection is system-owned. Defaults to <see langword="false"/>.
+    /// </summary>
+    public bool IsSystem { get; init; }
+
+    /// <summary>
+    /// Gets a value indicating whether the connection is enabled. Defaults to <see langword="true"/>.
+    /// </summary>
+    public bool IsEnabled { get; init; } = true;
+
+    /// <summary>
+    /// Gets the options document of the connection. Defaults to the options of a <c>local</c> connection of the
+    /// <c>default</c> store.
+    /// </summary>
+    public JsonElement Options { get; init; } = JsonElement.Parse("""{"store":"default"}""");
+
+    /// <summary>
+    /// Gets the concurrency token of the connection. Defaults to an empty string.
+    /// </summary>
+    public string ConcurrencyToken { get; init; } = string.Empty;
+
+    /// <summary>
+    /// Gets the concurrency token of the connection's settings document. Defaults to an empty string.
+    /// </summary>
+    public string SettingsConcurrencyToken { get; init; } = string.Empty;
+
+    /// <summary>
+    /// Gets the value of the connection's settings document. Defaults to an empty JSON object.
+    /// </summary>
+    public JsonElement Settings { get; init; } = JsonElements.EmptyObject;
+
+    /// <summary>
+    /// Builds the connection's <see cref="PersistedConnectionSettings"/> alone.
+    /// </summary>
+    /// <returns>
+    /// A new <see cref="PersistedConnectionSettings"/> that carries the tenant and connection identifiers,
+    /// <see cref="SettingsConcurrencyToken"/> and <see cref="Settings"/>.
+    /// </returns>
+    public PersistedConnectionSettings BuildSettings() =>
+        new()
+        {
+            TenantId = TenantId,
+            ConnectionId = ConnectionId,
+            ConcurrencyToken = SettingsConcurrencyToken,
+            Value = Settings,
+        };
+
+    /// <summary>
+    /// Builds the <see cref="PersistedConnection"/>.
+    /// </summary>
+    /// <returns>
+    /// A new <see cref="PersistedConnection"/> whose settings come from <see cref="BuildSettings"/>.
+    /// </returns>
+    public PersistedConnection Build() =>
+        new()
+        {
+            TenantId = TenantId,
+            ConnectionId = ConnectionId,
+            ConcurrencyToken = ConcurrencyToken,
+            Name = Name,
+            Strategy = Strategy,
+            DisplayName = DisplayName,
+            IsSystem = IsSystem,
+            IsEnabled = IsEnabled,
+            Options = Options,
+            Settings = BuildSettings(),
+        };
+}

@@ -51,8 +51,8 @@ public interface IAuditStreamStore : IStore
     );
 
     /// <summary>
-    /// Gets one page of the ambient tenant's streams, ordered by their identifier, using keyset (cursor) pagination,
-    /// with each stream's signing secrets and delivery state.
+    /// Gets one page of the ambient tenant's streams, ordered by their surrogate identifier, using keyset (cursor)
+    /// pagination, with each stream's signing secrets and delivery state.
     /// </summary>
     /// <param name="page">The <see cref="PageRequest"/> describing the pagination window (cursor and limit).</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
@@ -125,9 +125,9 @@ public interface IAuditStreamStore : IStore
     );
 
     /// <summary>
-    /// Gets a single page of the protected signing secrets of the streams of a tenant, ordered by their identifier,
-    /// using keyset (cursor) pagination. It reads in the ambient tenant scope, which the caller opens for the tenant.
-    /// Each value's <see cref="PersistedProtectedValue.RecordId"/> is the stream and its
+    /// Gets a single page of the protected signing secrets of the streams of a tenant, ordered by their surrogate
+    /// identifier, using keyset (cursor) pagination. It reads in the ambient tenant scope, which the caller opens for
+    /// the tenant. Each value's <see cref="PersistedProtectedValue.RecordId"/> is the stream and its
     /// <see cref="PersistedProtectedValue.ItemId"/> is the secret.
     /// </summary>
     /// <param name="tenantId">The identifier of the tenant whose streams are read. An unknown tenant has none.</param>

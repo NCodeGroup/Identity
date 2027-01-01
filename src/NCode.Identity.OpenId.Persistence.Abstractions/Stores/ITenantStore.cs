@@ -17,7 +17,7 @@ public interface ITenantStore : IStore<PersistedTenant>
 {
     /// <summary>
     /// Gets a single page of every tenant's <see cref="PersistedTenantSettings"/> document ordered by the tenant's
-    /// identifier, using keyset (cursor) pagination.
+    /// surrogate identifier, using keyset (cursor) pagination.
     /// </summary>
     /// <remarks>
     /// The settings are read without the tenant's secrets and without change tracking, for a pass over every tenant's
@@ -34,7 +34,7 @@ public interface ITenantStore : IStore<PersistedTenant>
 
     /// <summary>
     /// Gets a single page of the <see cref="PersistedTenantSettings"/> documents of the tenants that belong to a team,
-    /// ordered by the tenant's identifier, using keyset (cursor) pagination.
+    /// ordered by the tenant's surrogate identifier, using keyset (cursor) pagination.
     /// </summary>
     /// <remarks>
     /// The settings are read without the tenant's secrets and without change tracking, for a pass over the team's
@@ -53,9 +53,9 @@ public interface ITenantStore : IStore<PersistedTenant>
     );
 
     /// <summary>
-    /// Gets a single page of the summary projections of every tenant, ordered by the tenant's identifier, using keyset
-    /// (cursor) pagination. The result reads no secret, and it reads the database, so it omits a tenant added earlier
-    /// in the same unit of work.
+    /// Gets a single page of the summary projections of every tenant, ordered by the tenant's surrogate identifier,
+    /// using keyset (cursor) pagination. The result reads no secret, and it reads the database, so it omits a tenant
+    /// added earlier in the same unit of work.
     /// </summary>
     /// <param name="page">The <see cref="PageRequest"/> describing the pagination window (cursor and limit).</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
@@ -68,8 +68,8 @@ public interface ITenantStore : IStore<PersistedTenant>
 
     /// <summary>
     /// Gets a single page of the summary projections of the tenants that belong to a team, ordered by the tenant's
-    /// identifier, using keyset (cursor) pagination. The result reads no secret, and it reads the database, so it omits
-    /// a tenant added earlier in the same unit of work.
+    /// surrogate identifier, using keyset (cursor) pagination. The result reads no secret, and it reads the database,
+    /// so it omits a tenant added earlier in the same unit of work.
     /// </summary>
     /// <param name="teamId">The identifier of the team whose tenants to get.</param>
     /// <param name="page">The <see cref="PageRequest"/> describing the pagination window (cursor and limit).</param>
@@ -85,8 +85,8 @@ public interface ITenantStore : IStore<PersistedTenant>
 
     /// <summary>
     /// Gets the summary projections of the tenants with the specified identifiers in one read, ordered by the tenant's
-    /// identifier; an identifier that has no tenant is skipped. The result reads no secret, and it reads the database,
-    /// so it omits a tenant added earlier in the same unit of work.
+    /// surrogate identifier; an identifier that has no tenant is skipped. The result reads no secret, and it reads the
+    /// database, so it omits a tenant added earlier in the same unit of work.
     /// </summary>
     /// <param name="tenantIds">The identifiers of the tenants to get.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>

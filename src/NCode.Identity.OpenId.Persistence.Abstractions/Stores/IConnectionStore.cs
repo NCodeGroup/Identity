@@ -17,8 +17,8 @@ public interface IConnectionStore : IStore<PersistedConnection>
 {
     /// <summary>
     /// Gets a single page of the summary projections of the tenant's connections, enabled or not, ordered by their
-    /// identifier, using keyset (cursor) pagination. The result reads no settings document and no secret, and it reads
-    /// the database, so it omits a connection added earlier in the same unit of work.
+    /// surrogate identifier, using keyset (cursor) pagination. The result reads no settings document and no secret, and
+    /// it reads the database, so it omits a connection added earlier in the same unit of work.
     /// </summary>
     /// <param name="page">The <see cref="PageRequest"/> describing the pagination window (cursor and limit).</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>

@@ -16,9 +16,9 @@ namespace NCode.Identity.OpenId.Persistence.Stores;
 public interface IResourceServerStore : IStore<PersistedResourceServer>
 {
     /// <summary>
-    /// Gets a single page of <see cref="PersistedResourceServer"/> instances ordered by their identifier, using keyset
-    /// (cursor) pagination. Each resource server carries its secrets, so a reader that uses none reads a page of
-    /// projections instead.
+    /// Gets a single page of <see cref="PersistedResourceServer"/> instances ordered by their surrogate identifier,
+    /// using keyset (cursor) pagination. Each resource server carries its secrets, so a reader that uses none reads a
+    /// page of projections instead.
     /// </summary>
     /// <param name="page">The <see cref="PageRequest"/> describing the pagination window (cursor and limit).</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
@@ -31,8 +31,8 @@ public interface IResourceServerStore : IStore<PersistedResourceServer>
 
     /// <summary>
     /// Gets a single page of the summary projections of the tenant's resource servers, enabled or not, ordered by the
-    /// resource server's identifier, using keyset (cursor) pagination. The result reads no settings document and no
-    /// secret, and it reads the database, so it omits a resource server added earlier in the same unit of work.
+    /// resource server's surrogate identifier, using keyset (cursor) pagination. The result reads no settings document
+    /// and no secret, and it reads the database, so it omits a resource server added earlier in the same unit of work.
     /// </summary>
     /// <param name="page">The <see cref="PageRequest"/> describing the pagination window (cursor and limit).</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
@@ -45,8 +45,8 @@ public interface IResourceServerStore : IStore<PersistedResourceServer>
 
     /// <summary>
     /// Gets a single page of the configuration projections of the tenant's resource servers, enabled or not, ordered by
-    /// the resource server's identifier, using keyset (cursor) pagination. The result reads no secret, and it reads the
-    /// database, so it omits a resource server added earlier in the same unit of work.
+    /// the resource server's surrogate identifier, using keyset (cursor) pagination. The result reads no secret, and it
+    /// reads the database, so it omits a resource server added earlier in the same unit of work.
     /// </summary>
     /// <param name="page">The <see cref="PageRequest"/> describing the pagination window (cursor and limit).</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>

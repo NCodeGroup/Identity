@@ -16,7 +16,7 @@ public interface ILocalAccountTransferStore : IStore
 {
     /// <summary>
     /// Gets every local account of a connection of the ambient tenant as a <see cref="LocalAccountTransferRecord"/>,
-    /// ordered by identifier.
+    /// ordered by the store's own key.
     /// </summary>
     /// <param name="connectionId">The identifier of the local connection whose accounts are read.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>

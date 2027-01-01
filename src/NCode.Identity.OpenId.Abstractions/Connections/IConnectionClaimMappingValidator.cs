@@ -16,8 +16,9 @@ namespace NCode.Identity.OpenId.Connections;
 public interface IConnectionClaimMappingValidator
 {
     /// <summary>
-    /// Validates a claim mapping document. A mapping is refused when it has an unknown member, maps a claim type the
-    /// server owns, maps a claim type from no source, lists a malformed domain or has a member of the wrong type.
+    /// Validates a claim mapping document. A mapping is refused when it has an unknown member or a member of the wrong
+    /// type, maps a claim type that the server owns, that is empty or holds white space, that differs from another only
+    /// in case or that has no source, or lists a malformed domain.
     /// </summary>
     /// <param name="claimMapping">The value of the <see cref="ConnectionClaimMappingMembers.ClaimMapping"/> member of
     /// the connection's options.</param>

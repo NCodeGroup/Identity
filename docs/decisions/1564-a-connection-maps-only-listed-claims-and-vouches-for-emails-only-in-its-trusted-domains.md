@@ -92,8 +92,8 @@ Every strategy of an upstream provider embeds the same object in its options, as
   ([ADR-1055](1055-subject-metadata-lives-on-the-principal-and-projects-into-tokens-as-nested-claims-at-issuance.md)).
 - `IConnectionClaimMappingValidator` validates the document when the connection is written, against the effective
   settings of the connection's tenant, which `IConnectionStrategy.ValidateOptions` receives: a target that the server
-  owns, two targets that differ only in case, an empty source list, an unknown member and a malformed domain are each
-  refused with the member's name.
+  owns, a target that is empty or holds white space, two targets that differ only in case, an empty source list, an
+  unknown member, a member of the wrong type and a malformed domain are each refused with the member's name.
 
 ### 3. The claims no mapping may produce
 

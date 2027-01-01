@@ -100,8 +100,8 @@ request.**
 11. **Who controls a shaper.** A host registers code; the setting `claim_shapers`, a list of names that applies to
     tenants and clients and merges by `Intersect`, chooses which registered shapers apply. An unset selection applies
     every registered shaper, a narrower scope never adds back a shaper a broader one left out, and a registration marked
-    required always applies. `ClaimShaperSelectionCoherenceRule` refuses a name that no shaper registers wherever a
-    client's settings are written or bounded
+    required always applies. The setting's rule refuses a name that no shaper registers at every entry point, and
+    `ClaimShaperSelectionCoherenceRule` refuses one wherever a client's settings are written or bounded
     ([ADR-1206](1206-a-clients-settings-are-checked-by-registered-coherence-rules-wherever-they-are-written-or-bounded.md)).
 12. **Who sees them.** The management capabilities document lists each registered shaper with its stages, its place in
     each stage's order and whether it is required

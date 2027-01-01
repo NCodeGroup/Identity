@@ -30,8 +30,8 @@ namespace NCode.Identity.OpenId.Accounts.Authentication;
 /// password for an account that reached its limit of failed attempts is verified against the store's dummy hash and
 /// refused, as a wrong one is. A connection that requires a second factor refuses the grant before any password is
 /// verified, because the grant carries no second factor. An enabled account that holds a credential of a standalone
-/// second-factor kind, or of a kind no registered factor names, is refused after its password is verified, for the same
-/// reason.
+/// second-factor kind that is on, or of a kind no registered factor names, is refused after its password is verified,
+/// for the same reason.
 /// </summary>
 internal class DefaultAuthenticatePasswordGrantHandler(
     IStoreManagerFactory storeManagerFactory,
@@ -278,8 +278,8 @@ internal class DefaultAuthenticatePasswordGrantHandler(
 
     /// <summary>
     /// Determines whether the account holds a credential that is a second factor of its own, such as an authenticator.
-    /// A credential whose kind no registered factor names counts as held, so a host that registers no kind fails
-    /// closed.
+    /// A credential of a kind that the connection's settings turn off doesn't count. A credential whose kind no
+    /// registered factor names counts as held, so a host that registers no kind fails closed.
     /// </summary>
     /// <param name="storeManager">The store manager of the unit of work that verified the password.</param>
     /// <param name="connection">The connection that holds the account.</param>
@@ -314,7 +314,7 @@ internal class DefaultAuthenticatePasswordGrantHandler(
             // which registers no kind, fails closed.
             if (
                 !SecondFactorsByKind.TryGetValue(credential.Kind, out var factor)
-                || factor.IsStandalone
+                || (factor.IsStandalone && factor.IsEnabled(connection))
             )
             {
                 return true;

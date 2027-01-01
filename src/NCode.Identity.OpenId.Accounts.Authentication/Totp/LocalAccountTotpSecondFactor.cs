@@ -62,6 +62,10 @@ internal sealed class LocalAccountTotpSecondFactor(
     public bool RaisesAuthenticationContext => true;
 
     /// <inheritdoc />
+    public bool IsEnabled(ResolvedConnection connection) =>
+        connection.Settings.GetValue(OpenIdSettingKeys.TotpEnabled);
+
+    /// <inheritdoc />
     public string GetDisplayName(InteractiveLocale locale) =>
         locale.Messages.AuthenticatorAppOption;
 
@@ -90,7 +94,7 @@ internal sealed class LocalAccountTotpSecondFactor(
     )
     {
         // An authenticator of a kind that is off is kept, and counts as not held until the kind is on again.
-        if (!connection.Settings.GetValue(OpenIdSettingKeys.TotpEnabled))
+        if (!IsEnabled(connection))
         {
             return InteractiveSecondFactorState.None;
         }

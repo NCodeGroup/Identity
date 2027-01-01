@@ -12,8 +12,9 @@ namespace NCode.Identity.OpenId.Authentication.OutboundHttp;
 /// implementation is wired as the <see cref="SocketsHttpHandler.ConnectCallback"/> of the named HTTP client each fetch
 /// uses, so every connection attempt — including one reached through a DNS answer or a redirect — is pinned to a
 /// resolved IP address and rejected when that address is not a public, globally-routable unicast address. Every HTTP
-/// client of the <c>upstream</c> transport connects through it (ADR-1315, ADR-1563).
+/// client of the <c>upstream</c> transport connects through it.
 /// </summary>
+// See ADR-1315 and ADR-1563.
 [PublicAPI]
 public interface IOutboundHttpForgeryGuard
 {

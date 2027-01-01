@@ -1086,10 +1086,9 @@ internal sealed partial class InteractiveAuthenticationEndpointHandler(
     }
 
     /// <summary>
-    /// Finalizes a sign-in whose credential is verified: every sign-in runs it once its credential is verified
-    /// (ADR-1562 section 6). It normalizes the subject to the stable principal, validates the end user's standing,
-    /// selects and begins a second factor when the account needs one, and otherwise creates the session and redirects
-    /// to the return URL.
+    /// Finalizes a sign-in whose credential is verified; every sign-in runs it once its credential is verified.
+    /// It normalizes the subject to the stable principal, validates the end user's standing, selects and begins a
+    /// second factor when the account needs one, and otherwise creates the session and redirects to the return URL.
     /// </summary>
     /// <param name="httpContext">The current request.</param>
     /// <param name="openIdContext">The <see cref="OpenIdContext"/> associated with the current request.</param>
@@ -1099,6 +1098,7 @@ internal sealed partial class InteractiveAuthenticationEndpointHandler(
     /// <param name="languageTag">The language tag the page carries, or <see langword="null"/>.</param>
     /// <param name="cancellationToken">The token to monitor for cancellation requests.</param>
     /// <returns>The response that continues or refuses the sign-in.</returns>
+    // See ADR-1562 section 6.
     private async ValueTask<IResult> FinalizeSignInAsync(
         HttpContext httpContext,
         OpenIdContext openIdContext,

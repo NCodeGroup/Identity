@@ -5629,6 +5629,18 @@
       "package": "NCode.Identity.OpenId.Accounts.Abstractions"
     },
     {
+      "id": "ncode-identity-openid-accounts-stores-localaccountprincipals",
+      "group": "ncode-identity-openid-accounts-abstractions",
+      "type": "LocalAccountPrincipals",
+      "member": null,
+      "signatures": [
+        "public static class LocalAccountPrincipals"
+      ],
+      "summary": "Stages the principal that owns a local account with the account's federated identity, under which a sign-in with the account resolves that principal: the account's connection, with the account's identifier as its subject and no issuer or join key.",
+      "page": "/packages/accounts/",
+      "package": "NCode.Identity.OpenId.Accounts.Abstractions"
+    },
+    {
       "id": "ncode-identity-openid-accounts-stores-localaccountsigninidentifier",
       "group": "ncode-identity-openid-accounts-abstractions",
       "type": "LocalAccountSignInIdentifier",

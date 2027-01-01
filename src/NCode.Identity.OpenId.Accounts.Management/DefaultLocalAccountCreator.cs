@@ -6,7 +6,6 @@ using NCode.Identity.OpenId.Accounts.DataContracts;
 using NCode.Identity.OpenId.Accounts.Management.Contracts;
 using NCode.Identity.OpenId.Accounts.Stores;
 using NCode.Identity.OpenId.Persistence.DataContracts;
-using NCode.Identity.OpenId.Persistence.Stores;
 using NCode.Identity.Persistence.Stores;
 
 namespace NCode.Identity.OpenId.Accounts.Management;
@@ -109,24 +108,14 @@ internal sealed class DefaultLocalAccountCreator(
             principal.SystemMetadata = systemMetadata;
         }
 
-        await storeManager
-            .GetStore<IFederatedPrincipalStore>()
-            .AddAsync(principal, cancellationToken);
-
-        var identity = new PersistedFederatedIdentity
-        {
-            TenantId = connection.TenantId,
-            FederatedIdentityId = CryptoService.GenerateResourceId(),
-            PrincipalId = principalId,
-            ConnectionId = connection.ConnectionId,
-            Issuer = null,
-            Subject = localAccountId,
-            JoinKey = null,
-            ConcurrencyToken = string.Empty,
-        };
-        await storeManager
-            .GetStore<IFederatedIdentityStore>()
-            .AddAsync(identity, cancellationToken);
+        var federatedIdentityId = CryptoService.GenerateResourceId();
+        await LocalAccountPrincipals.StageAsync(
+            storeManager,
+            account,
+            principal,
+            federatedIdentityId,
+            cancellationToken
+        );
 
         var localAccountStore = LocalAccountStoreCatalog.GetStore(storeManager, connection);
         await LocalAccountPasswords.WithPasswordBytesAsync(

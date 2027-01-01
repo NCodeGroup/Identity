@@ -468,21 +468,14 @@ internal sealed class DeveloperInteractiveSeedHandler(
             PrincipalId = CryptoService.GenerateResourceId(),
             ConcurrencyToken = string.Empty,
         };
-        var principalStore = context.StoreManager.GetStore<IFederatedPrincipalStore>();
-        await principalStore.AddAsync(principal, cancellationToken);
-
-        var identity = new PersistedFederatedIdentity
-        {
-            TenantId = context.TenantId,
-            FederatedIdentityId = CryptoService.GenerateResourceId(),
-            PrincipalId = principal.PrincipalId,
-            ConnectionId = account.ConnectionId,
-            Issuer = null,
-            Subject = account.LocalAccountId,
-            JoinKey = null,
-            ConcurrencyToken = string.Empty,
-        };
-        await identityStore.AddAsync(identity, cancellationToken);
+        var federatedIdentityId = CryptoService.GenerateResourceId();
+        await LocalAccountPrincipals.StageAsync(
+            context.StoreManager,
+            account,
+            principal,
+            federatedIdentityId,
+            cancellationToken
+        );
 
         return principal.PrincipalId;
     }

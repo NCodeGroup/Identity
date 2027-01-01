@@ -23,17 +23,20 @@ import {
   type ClientResource,
   type CollectionResource,
   type ConnectionResource,
+  type ConnectionSecretsResource,
   type ConnectionSettingsResource,
   type CreatedInitialAccessTokenResource,
   type CreatedSecretResource,
   type CreateClientRequest,
   type CreateConnectionRequest,
+  type CreateConnectionSharedSecretRequest,
   type CreateInitialAccessTokenRequest,
   type CreateLocalAccountRequest,
   type CreateRemoteSecretRequest,
   type CreateResourceServerRequest,
   type CreateScopeRequest,
   type CreateSecretRequest,
+  type RotateConnectionSecretRequest,
   type RotateSecretRequest,
   type RotateTenantKeyRequest,
   type CreateTeamRequest,
@@ -351,6 +354,7 @@ export const managementApi = createApi({
     'Client',
     'LocalAccount',
     'Connection',
+    'ConnectionSecrets',
     'ResourceServer',
     'Grant',
     'Secret',
@@ -1231,6 +1235,98 @@ export const managementApi = createApi({
         { type: 'SettingLimits', id: connectionLimitsTag(tenantId, connectionId) },
       ],
     }),
+    listConnectionSecrets: build.query<
+      ConnectionSecretsResource,
+      WithCell<{ tenantId: string; connectionId: string }>
+    >({
+      query: ({ tenantId, connectionId, cell }) =>
+        inCell(cell, connectionsPath(tenantId, connectionId, '/secrets')),
+      providesTags: (_result, _error, { tenantId, connectionId }) => [
+        { type: 'ConnectionSecrets' as const, id: tenantTag(tenantId, connectionId) },
+      ],
+    }),
+    createConnectionSharedSecret: build.mutation<
+      SecretResource,
+      WithCell<{
+        tenantId: string;
+        connectionId: string;
+        body: CreateConnectionSharedSecretRequest;
+      }>
+    >({
+      query: ({ tenantId, connectionId, body, cell }) =>
+        inCell(cell, {
+          url: connectionsPath(tenantId, connectionId, '/secrets/shared'),
+          method: 'POST',
+          body,
+        }),
+      invalidatesTags: (_result, _error, { tenantId, connectionId }) => [
+        { type: 'ConnectionSecrets', id: tenantTag(tenantId, connectionId) },
+      ],
+    }),
+    createConnectionKeyPair: build.mutation<
+      SecretResource,
+      WithCell<{ tenantId: string; connectionId: string; body: CreateSecretRequest }>
+    >({
+      query: ({ tenantId, connectionId, body, cell }) =>
+        inCell(cell, {
+          url: connectionsPath(tenantId, connectionId, '/secrets'),
+          method: 'POST',
+          body,
+        }),
+      invalidatesTags: (_result, _error, { tenantId, connectionId }) => [
+        { type: 'ConnectionSecrets', id: tenantTag(tenantId, connectionId) },
+      ],
+    }),
+    rotateConnectionSecret: build.mutation<
+      SecretResource,
+      WithCell<{
+        tenantId: string;
+        connectionId: string;
+        secretId: string;
+        body: RotateConnectionSecretRequest;
+      }>
+    >({
+      query: ({ tenantId, connectionId, secretId, body, cell }) =>
+        inCell(cell, {
+          url: connectionsPath(
+            tenantId,
+            connectionId,
+            `/secrets/${encodeURIComponent(secretId)}/rotate`,
+          ),
+          method: 'POST',
+          body,
+        }),
+      invalidatesTags: (_result, _error, { tenantId, connectionId }) => [
+        { type: 'ConnectionSecrets', id: tenantTag(tenantId, connectionId) },
+      ],
+    }),
+    deleteConnectionSecret: build.mutation<
+      void,
+      WithCell<{ tenantId: string; connectionId: string; secretId: string }>
+    >({
+      query: ({ tenantId, connectionId, secretId, cell }) =>
+        inCell(cell, {
+          url: connectionsPath(tenantId, connectionId, `/secrets/${encodeURIComponent(secretId)}`),
+          method: 'DELETE',
+        }),
+      invalidatesTags: (_result, _error, { tenantId, connectionId }) => [
+        { type: 'ConnectionSecrets', id: tenantTag(tenantId, connectionId) },
+      ],
+    }),
+    getConnectionSecretPublicKey: build.query<
+      PublicKeyResource,
+      WithCell<{ tenantId: string; connectionId: string; secretId: string }>
+    >({
+      query: ({ tenantId, connectionId, secretId, cell }) =>
+        inCell(
+          cell,
+          connectionsPath(
+            tenantId,
+            connectionId,
+            `/secrets/${encodeURIComponent(secretId)}/public-key`,
+          ),
+        ),
+    }),
     listResourceServers: build.infiniteQuery<
       CollectionResource<ResourceServerResource>,
       WithCell<{ tenantId: string }>,
@@ -1804,6 +1900,12 @@ export const {
   useGetConnectionEffectiveSettingsQuery,
   useGetConnectionSettingLimitsQuery,
   useUpdateConnectionSettingsMutation,
+  useListConnectionSecretsQuery,
+  useCreateConnectionSharedSecretMutation,
+  useCreateConnectionKeyPairMutation,
+  useRotateConnectionSecretMutation,
+  useDeleteConnectionSecretMutation,
+  useLazyGetConnectionSecretPublicKeyQuery,
   useCreateResourceServerMutation,
   useUpdateResourceServerMutation,
   useDeleteResourceServerMutation,

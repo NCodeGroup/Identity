@@ -22,6 +22,7 @@ const connection: ConnectionResource = {
   strategy: 'local',
   isSystem: false,
   isEnabled: true,
+  hasDependents: false,
   options: { store: 'default' },
 };
 

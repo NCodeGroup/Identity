@@ -4309,6 +4309,7 @@ describe('managementApi connections', () => {
     displayName: 'Username and password',
     strategy: 'local',
     isEnabled: true,
+    hasDependents: false,
     options: { store: 'default' },
   };
   const itemPath = '/api/tenants/acme/connections/c%2F1';
@@ -4659,6 +4660,150 @@ describe('managementApi connections', () => {
       'useGetConnectionEffectiveSettingsQuery',
       'useGetConnectionSettingLimitsQuery',
       'useUpdateConnectionSettingsMutation',
+    ] as const) {
+      expect(hooks[name]).toBeTypeOf('function');
+    }
+  });
+});
+
+describe('managementApi ConnectionSecrets', () => {
+  const secretsPath = '/api/tenants/acme/connections/c%2F1/secrets';
+  const secret = { secretId: 's/1', keyId: 's/1', concurrencyToken: 'x' };
+  const args = { tenantId: 'acme', connectionId: 'c/1', cell: undefined };
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  it('listConnectionSecrets GETs the secrets of the connection, in its cell when given', async () => {
+    const captured = mockFetch(
+      jsonResponse({ tenantId: 'acme', connectionId: 'c/1', concurrencyToken: 'k', secrets: [] }),
+    );
+    const store = createStore();
+
+    await store.dispatch(managementApi.endpoints.listConnectionSecrets.initiate(args));
+    await store.dispatch(
+      managementApi.endpoints.listConnectionSecrets.initiate({ ...args, cell: 'eu-1' }),
+    );
+
+    expect(captured.map((c) => c.url)).toEqual([
+      `https://api.test${secretsPath}`,
+      `https://api.test/cells/eu-1${secretsPath}`,
+    ]);
+    expect(captured[0]?.method).toBe('GET');
+  });
+
+  it('createConnectionSharedSecret POSTs the body under the shared path', async () => {
+    const captured = mockFetch(jsonResponse(secret, 201));
+    const store = createStore();
+    const body = { value: 'v', expiresWhen: '2030-01-01T00:00:00Z' };
+
+    await store.dispatch(
+      managementApi.endpoints.createConnectionSharedSecret.initiate({ ...args, body }),
+    );
+
+    expect(captured[0]?.url).toBe(`https://api.test${secretsPath}/shared`);
+    expect(captured[0]?.method).toBe('POST');
+    expect(captured[0]?.ifMatch).toBeNull();
+    expect(JSON.parse(captured[0]?.body ?? '{}')).toEqual(body);
+  });
+
+  it('createConnectionKeyPair POSTs the body under the secrets path', async () => {
+    const captured = mockFetch(jsonResponse(secret, 201));
+    const store = createStore();
+    const body = {
+      secretType: 'rsa',
+      keySizeBits: 2048,
+      use: 'sig',
+      algorithm: 'PS256',
+      expiresWhen: '2030-01-01T00:00:00Z',
+    };
+
+    await store.dispatch(
+      managementApi.endpoints.createConnectionKeyPair.initiate({ ...args, body }),
+    );
+
+    expect(captured[0]?.url).toBe(`https://api.test${secretsPath}`);
+    expect(captured[0]?.method).toBe('POST');
+    expect(captured[0]?.ifMatch).toBeNull();
+    expect(JSON.parse(captured[0]?.body ?? '{}')).toEqual(body);
+  });
+
+  it('rotateConnectionSecret POSTs the body to the encoded secret rotate path', async () => {
+    const captured = mockFetch(jsonResponse(secret, 201));
+    const store = createStore();
+    const body = { value: 'v2', expiresWhen: '2030-01-01T00:00:00Z' };
+
+    await store.dispatch(
+      managementApi.endpoints.rotateConnectionSecret.initiate({ ...args, secretId: 's/1', body }),
+    );
+
+    expect(captured[0]?.url).toBe(`https://api.test${secretsPath}/s%2F1/rotate`);
+    expect(captured[0]?.method).toBe('POST');
+    expect(captured[0]?.ifMatch).toBeNull();
+    expect(JSON.parse(captured[0]?.body ?? '{}')).toEqual(body);
+  });
+
+  it('deleteConnectionSecret DELETEs the encoded secret', async () => {
+    const captured = mockFetch(new Response(null, { status: 204 }));
+    const store = createStore();
+
+    await store.dispatch(
+      managementApi.endpoints.deleteConnectionSecret.initiate({ ...args, secretId: 's/1' }),
+    );
+
+    expect(captured[0]?.url).toBe(`https://api.test${secretsPath}/s%2F1`);
+    expect(captured[0]?.method).toBe('DELETE');
+    expect(captured[0]?.ifMatch).toBeNull();
+  });
+
+  it('getConnectionSecretPublicKey GETs the public key of the encoded secret', async () => {
+    const captured = mockFetch(jsonResponse({ jwk: {}, pem: '' }));
+    const store = createStore();
+
+    await store.dispatch(
+      managementApi.endpoints.getConnectionSecretPublicKey.initiate({ ...args, secretId: 's/1' }),
+    );
+
+    expect(captured[0]?.url).toBe(`https://api.test${secretsPath}/s%2F1/public-key`);
+    expect(captured[0]?.method).toBe('GET');
+  });
+
+  it('a mutation refetches the secrets of its connection and not another connection', async () => {
+    const fetches = routeFetch((method) =>
+      method === 'GET'
+        ? jsonResponse({ tenantId: 'acme', connectionId: 'c', concurrencyToken: 'k', secrets: [] })
+        : jsonResponse(secret, 201),
+    );
+    const store = createStore();
+    await store.dispatch(managementApi.endpoints.listConnectionSecrets.initiate(args));
+    await store.dispatch(
+      managementApi.endpoints.listConnectionSecrets.initiate({ ...args, connectionId: 'c2' }),
+    );
+
+    await store.dispatch(
+      managementApi.endpoints.createConnectionSharedSecret.initiate({
+        ...args,
+        body: { value: 'v', expiresWhen: '2030-01-01T00:00:00Z' },
+      }),
+    );
+    await settle(store);
+
+    expect(fetches.count('GET', secretsPath)).toBe(2);
+    expect(fetches.count('GET', '/api/tenants/acme/connections/c2/secrets')).toBe(1);
+  });
+
+  it('exports every connection secret hook as a function', async () => {
+    const hooks = await import('./managementApi.js');
+
+    for (const name of [
+      'useListConnectionSecretsQuery',
+      'useCreateConnectionSharedSecretMutation',
+      'useCreateConnectionKeyPairMutation',
+      'useRotateConnectionSecretMutation',
+      'useDeleteConnectionSecretMutation',
+      'useLazyGetConnectionSecretPublicKeyQuery',
     ] as const) {
       expect(hooks[name]).toBeTypeOf('function');
     }

@@ -30,6 +30,7 @@ const local = {
   strategy: 'local',
   isSystem: false,
   isEnabled: true,
+  hasDependents: false,
   options: { store: 'default', extra: 1 },
 };
 

@@ -7,6 +7,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using NCode.Identity.Mail;
 using NCode.Identity.OpenId.Accounts.Authentication.EmailCodes;
+using NCode.Identity.OpenId.Accounts.Authentication.SecondFactorNotices;
 using NCode.Identity.OpenId.Authentication;
 using NCode.Identity.OpenId.Authentication.Endpoints.Token.Commands;
 using NCode.Identity.OpenId.Authentication.Endpoints.UserInfo.Commands;
@@ -136,6 +137,13 @@ public static class DefaultRegistration
 
             // The queued mail of a code is composed at each delivery attempt. See ADR-1533.
             serviceCollection.TryAddEnumerableSingleton<IMailComposer, LocalAccountMailComposer>();
+
+            // The notice of a changed second factor is queued once the change commits. See ADR-1566.
+            serviceCollection.TryAddEnumerableSingleton<
+                IMailComposer,
+                LocalAccountNoticeMailComposer
+            >();
+            serviceCollection.TryAddSingleton<LocalAccountSecondFactorNotifier>();
 
             // Replace (not TryAdd) so this capability wins over the surface's default changer, which reports that no
             // change is supported, whatever the order the two registrations run in.

@@ -38,7 +38,8 @@ internal static class TotpTestData
         string credentialId = "credential-1",
         long lastAcceptedStep = 0,
         int failureCount = 0,
-        string kind = "totp"
+        string kind = "totp",
+        DateTimeOffset? createdWhen = null
     ) =>
         new()
         {
@@ -47,7 +48,7 @@ internal static class TotpTestData
             CredentialId = credentialId,
             Kind = kind,
             Name = "Phone",
-            CreatedWhen = Now.AddDays(-1),
+            CreatedWhen = createdWhen ?? Now.AddDays(-1),
             FailureCount = failureCount,
             Data = CreateSerializer()
                 .Serialize(

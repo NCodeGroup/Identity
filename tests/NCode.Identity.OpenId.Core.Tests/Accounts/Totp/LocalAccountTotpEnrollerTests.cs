@@ -17,6 +17,7 @@ using NCode.Identity.OpenId.Accounts.DataContracts;
 using NCode.Identity.OpenId.Authentication.Interactive;
 using NCode.Identity.OpenId.Contexts;
 using NCode.Identity.OpenId.Settings;
+using NCode.Identity.Persistence.Stores;
 using Xunit;
 
 namespace NCode.Identity.OpenId.Core.Tests.Accounts.Totp;
@@ -340,13 +341,16 @@ public sealed class LocalAccountTotpEnrollerTests : BaseSignedInAccountTests
     [Fact]
     public async Task ConfirmAsync_RightCode_StoresAuditsAndMailsTheAuthenticator()
     {
-        SetupHeld(1);
+        SetupEnabled();
+        SetupAccount(CreateAccount());
         SetupCount(remaining: 4);
         SetupReveal();
         SetupTake(isTaken: true);
         SetupCredentialId();
         PersistedLocalAccountCredential? stored = null;
         byte[]? storedSecret = null;
+        var held = TotpTestData.CreateCredential("credential-0");
+        MockCredentialStore.SetupCredentials(() => stored is null ? [held] : [held, stored]);
         MockCredentialStore
             .Setup(x =>
                 x.AddAsync(
@@ -486,8 +490,12 @@ public sealed class LocalAccountTotpEnrollerTests : BaseSignedInAccountTests
         Assert.Equal(InteractiveSecondFactorErrors.TooManyCredentials, result.Error);
     }
 
-    [Fact]
-    public async Task ConfirmAsync_AnotherEnrollmentStoredAtOnce_RemovesItsOwn()
+    // Confirms an enrollment beside another confirmation that stores an authenticator at once. The store lists what it
+    // is given by its creation moment and then its identifier, as it does in a database.
+    private async ValueTask<InteractiveSecondFactorEnrollmentResult> ConfirmBesideAnotherAsync(
+        Func<PersistedLocalAccountCredential, IReadOnlyList<PersistedLocalAccountCredential>> read,
+        CancellationToken cancellationToken
+    )
     {
         SetupEnabled();
         SetupAccount(CreateAccount());
@@ -496,21 +504,14 @@ public sealed class LocalAccountTotpEnrollerTests : BaseSignedInAccountTests
         SetupTake(isTaken: true);
         SetupCredentialId();
         PersistedLocalAccountCredential? added = null;
-        PersistedLocalAccountCredential? read = null;
         MockCredentialStore.SetupCredentials(() =>
-        {
-            var held = Enumerable
-                .Range(0, added is null ? 4 : 5)
-                .Select(index => TotpTestData.CreateCredential($"credential-{index}"))
-                .ToList();
-            if (added is not null)
-            {
-                read = TotpTestData.CreateCredential(added.CredentialId);
-                held.Add(read);
-            }
-
-            return held;
-        });
+            added is null
+                ? CreateHeld(4)
+                : read(added)
+                    .OrderBy(credential => credential.CreatedWhen)
+                    .ThenBy(credential => credential.CredentialId, StringComparer.Ordinal)
+                    .ToList()
+        );
         MockCredentialStore
             .Setup(x =>
                 x.AddAsync(
@@ -528,34 +529,177 @@ public sealed class LocalAccountTotpEnrollerTests : BaseSignedInAccountTests
             )
             .ReturnsAsync(true)
             .Verifiable();
-        PersistedLocalAccountCredential? removed = null;
+        return await ConfirmAsync(
+            TotpTestData.GetCode(TotpTestData.CurrentStep),
+            "Phone",
+            cancellationToken
+        );
+    }
+
+    private static List<PersistedLocalAccountCredential> CreateHeld(int count) =>
+        Enumerable
+            .Range(0, count)
+            .Select(index => TotpTestData.CreateCredential($"credential-{index}"))
+            .ToList();
+
+    private void SetupRemove(string credentialId, Times times) =>
         MockCredentialStore
             .Setup(x =>
                 x.RemoveAsync(
-                    It.IsAny<PersistedLocalAccountCredential>(),
+                    It.Is<PersistedLocalAccountCredential>(credential =>
+                        credential.CredentialId == credentialId
+                    ),
                     It.IsAny<CancellationToken>()
                 )
             )
-            .Callback(
-                (PersistedLocalAccountCredential credential, CancellationToken _) =>
-                    removed = credential
+            .Returns(ValueTask.CompletedTask)
+            .Verifiable(times);
+
+    private void SetupEnrolledRecorded() =>
+        MockAuditEventRecorder
+            .Setup(x =>
+                x.RecordSecondFactorEnrolledAsync(
+                    MockContext.Object,
+                    PrincipalId,
+                    LocalAccountId,
+                    SecondFactorKinds.Totp,
+                    CredentialId
+                )
             )
             .Returns(ValueTask.CompletedTask)
             .Verifiable();
+
+    // The identifiers sort around the confirmation's own, which decides between two created at the same moment.
+    [Theory]
+    [InlineData("credential-another", 0)]
+    [InlineData("credential-other", -1)]
+    public async Task ConfirmAsync_AnotherStoredBeforeItsOwn_RemovesItsOwn(
+        string otherId,
+        int otherOffsetSeconds
+    )
+    {
+        var otherCreatedWhen = TotpTestData.Now.AddSeconds(otherOffsetSeconds);
+        var other = TotpTestData.CreateCredential(otherId, createdWhen: otherCreatedWhen);
+        SetupRemove(CredentialId, Times.Once());
         MockStoreManager
             .Setup(x => x.SaveChangesAsync(It.IsAny<CancellationToken>()))
             .Returns(ValueTask.CompletedTask)
             .Verifiable(Times.Exactly(2));
 
-        var result = await ConfirmAsync(
-            TotpTestData.GetCode(TotpTestData.CurrentStep),
-            "Phone",
+        var result = await ConfirmBesideAnotherAsync(
+            added => [.. CreateHeld(4), other, added],
             CancellationToken.None
         );
 
         Assert.Equal(InteractiveSecondFactorErrors.TooManyCredentials, result.Error);
-        Assert.NotNull(removed);
-        Assert.Same(read, removed);
+    }
+
+    [Theory]
+    [InlineData("credential-other", 0)]
+    [InlineData("credential-another", 1)]
+    public async Task ConfirmAsync_AnotherStoredAfterItsOwn_RemovesAndAuditsTheOther(
+        string otherId,
+        int otherOffsetSeconds
+    )
+    {
+        var otherCreatedWhen = TotpTestData.Now.AddSeconds(otherOffsetSeconds);
+        var other = TotpTestData.CreateCredential(otherId, createdWhen: otherCreatedWhen);
+        SetupRemove(otherId, Times.Once());
+        MockStoreManager
+            .Setup(x => x.SaveChangesAsync(It.IsAny<CancellationToken>()))
+            .Returns(ValueTask.CompletedTask)
+            .Verifiable(Times.Exactly(2));
+        MockAuditEventRecorder
+            .Setup(x =>
+                x.RecordSecondFactorRemovedAsync(
+                    MockContext.Object,
+                    PrincipalId,
+                    LocalAccountId,
+                    SecondFactorKinds.Totp,
+                    otherId
+                )
+            )
+            .Returns(ValueTask.CompletedTask)
+            .Verifiable();
+        SetupEnrolledRecorded();
+        MockMailTransport.SetupGet(x => x.IsConfigured).Returns(false).Verifiable(Times.Exactly(2));
+
+        var result = await ConfirmBesideAnotherAsync(
+            added => [.. CreateHeld(4), other, added],
+            CancellationToken.None
+        );
+
+        Assert.Equal(CredentialId, result.CredentialId);
+    }
+
+    [Fact]
+    public async Task ConfirmAsync_AnotherConfirmationRemovedItsOwnFirst_IsRefused()
+    {
+        SetupSaveChanges();
+
+        var result = await ConfirmBesideAnotherAsync(_ => CreateHeld(5), CancellationToken.None);
+
+        Assert.Equal(InteractiveSecondFactorErrors.TooManyCredentials, result.Error);
+    }
+
+    [Fact]
+    public async Task ConfirmAsync_TheRemovalLosesItsRace_ReadsTheAuthenticatorsAgain()
+    {
+        var other = TotpTestData.CreateCredential(
+            "credential-other",
+            createdWhen: TotpTestData.Now
+        );
+        SetupRemove("credential-other", Times.Once());
+        var saves = 0;
+        MockStoreManager
+            .Setup(x => x.SaveChangesAsync(It.IsAny<CancellationToken>()))
+            .Returns(() =>
+                ++saves == 2
+                    ? ValueTask.FromException(new StoreConcurrencyException())
+                    : ValueTask.CompletedTask
+            )
+            .Verifiable(Times.Exactly(2));
+        SetupEnrolledRecorded();
+        MockMailTransport.SetupGet(x => x.IsConfigured).Returns(false).Verifiable();
+
+        // The other confirmation removes its own authenticator between the two reads.
+        var reads = 0;
+        var result = await ConfirmBesideAnotherAsync(
+            added => ++reads == 1 ? [.. CreateHeld(4), other, added] : [.. CreateHeld(4), added],
+            CancellationToken.None
+        );
+
+        Assert.Equal(CredentialId, result.CredentialId);
+        Assert.Empty(Logger.Collector.GetSnapshot());
+    }
+
+    [Fact]
+    public async Task ConfirmAsync_EachRemovalLosesItsRace_KeepsAndAuditsTheAuthenticator()
+    {
+        var other = TotpTestData.CreateCredential(
+            "credential-other",
+            createdWhen: TotpTestData.Now
+        );
+        SetupRemove("credential-other", Times.Exactly(3));
+        var saves = 0;
+        MockStoreManager
+            .Setup(x => x.SaveChangesAsync(It.IsAny<CancellationToken>()))
+            .Returns(() =>
+                ++saves == 1
+                    ? ValueTask.CompletedTask
+                    : ValueTask.FromException(new StoreConcurrencyException())
+            )
+            .Verifiable(Times.Exactly(4));
+        SetupEnrolledRecorded();
+        MockMailTransport.SetupGet(x => x.IsConfigured).Returns(false).Verifiable();
+
+        var result = await ConfirmBesideAnotherAsync(
+            added => [.. CreateHeld(4), other, added],
+            CancellationToken.None
+        );
+
+        Assert.Equal(CredentialId, result.CredentialId);
+        Assert.Equal(40002, Logger.LatestRecord.Id.Id);
     }
 
     [Fact]

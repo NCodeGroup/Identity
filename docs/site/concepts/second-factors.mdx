@@ -124,7 +124,9 @@ A backend that stores the credentials registers the `IInteractiveSecondFactorMan
 
 `second_factor.enrollment` and `second_factor.removal` record each change with the kind and the second factor's
 identifier, `subject.reauthentication` the password confirmed before one, and `subject.second_factor` each code, whose
-`details.factor` is `totp`. See the [audit records](/reference/audit-records/) for the fields.
+`details.factor` is `totp`. When confirmations at once take an account past five authenticator apps, the ones after the
+fifth are removed, and each removal of one that another request stored is recorded. See the
+[audit records](/reference/audit-records/) for the fields.
 
 ## Limits and roadmap
 

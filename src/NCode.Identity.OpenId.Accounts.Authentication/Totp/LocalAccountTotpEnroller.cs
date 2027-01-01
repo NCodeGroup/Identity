@@ -202,49 +202,42 @@ internal sealed class LocalAccountTotpEnroller(
     }
 
     /// <summary>
-    /// Removes a stored authenticator when its account holds more authenticators than it can. A failure is logged,
-    /// never thrown, and the authenticator is kept.
+    /// Removes the authenticators past the limit after a confirmation stored one. A failure is logged, never thrown,
+    /// and every authenticator is kept.
     /// </summary>
-    /// <param name="storeManager">The unit of work that stored the authenticator.</param>
-    /// <param name="store">The store that holds the credentials.</param>
+    /// <param name="context">The context of the request.</param>
     /// <param name="account">The account.</param>
-    /// <param name="credentialId">The identifier of the stored authenticator.</param>
-    /// <returns><see langword="true"/> when the authenticator is removed.</returns>
+    /// <param name="credentialId">The identifier of the authenticator the confirmation stored.</param>
+    /// <param name="withdrawnOthers">The list that receives the removed authenticators of other confirmations.</param>
+    /// <returns><see langword="true"/> when the account holds the stored authenticator.</returns>
+    // See ADR-1567.
     [SuppressMessage(
         "Design",
         "NCID0003",
         Justification = "The work follows a committed change and runs on its own bounded token, so no caller can pass a token that drops it (ADR-1351)."
     )]
-    private async ValueTask<bool> TryWithdrawExcessAsync(
-        IStoreManager storeManager,
-        ILocalAccountCredentialStore store,
+    private async ValueTask<bool> WithdrawExcessAsync(
+        InteractiveSecondFactorEnrollmentContext context,
         PersistedLocalAccount account,
-        string credentialId
+        string credentialId,
+        List<PersistedLocalAccountCredential> withdrawnOthers
     )
     {
-        // Confirmations at once each pass the check before the add, so the one that finds too many after its own save
-        // withdraws. The authenticator is committed by then, so the caller's cancellation doesn't stop this.
-        var isWithdrawn = new StrongBox<bool>();
+        // Confirmations at once each pass the check before the add, so each one checks again after its own save. The
+        // authenticator is committed by then, so the caller's cancellation doesn't stop this.
+        var isHeld = new StrongBox<bool>(true);
         try
         {
             await PostCommitWork.RunAsync(
                 TimeProvider,
                 static async (state, cancellationToken) =>
-                {
-                    var credentials = await state.store.GetByAccountAsync(
-                        state.account.LocalAccountId,
+                    state.isHeld.Value = await state.Enroller.RemoveExcessAsync(
+                        state.context,
+                        state.credentialId,
+                        state.withdrawnOthers,
                         cancellationToken
-                    );
-                    if (CountAuthenticators(credentials) <= MaxAuthenticators)
-                        return;
-
-                    // The instance that was read carries the stored concurrency token.
-                    var stored = credentials.Single(x => x.CredentialId == state.credentialId);
-                    await state.store.RemoveAsync(stored, cancellationToken);
-                    await state.storeManager.SaveChangesAsync(cancellationToken);
-                    state.isWithdrawn.Value = true;
-                },
-                (storeManager, store, account, credentialId, isWithdrawn)
+                    ),
+                (Enroller: this, context, credentialId, withdrawnOthers, isHeld)
             );
         }
         catch (Exception exception)
@@ -255,8 +248,96 @@ internal sealed class LocalAccountTotpEnroller(
             Logger.AuthenticatorLimitCheckFailed(exception, tenantId, account.LocalAccountId);
         }
 
-        return isWithdrawn.Value;
+        return isHeld.Value;
     }
+
+    /// <summary>
+    /// Removes the authenticators past the limit in one save. The store lists the credentials by their creation moment
+    /// and then their identifier, so every confirmation at once agrees on which ones are past it.
+    /// </summary>
+    /// <param name="context">The context of the request.</param>
+    /// <param name="credentialId">The identifier of the authenticator the confirmation stored.</param>
+    /// <param name="withdrawnOthers">The list that receives the removed authenticators of other confirmations.</param>
+    /// <param name="cancellationToken">The token to monitor for cancellation requests.</param>
+    /// <returns><see langword="true"/> when the account holds the stored authenticator.</returns>
+    private async ValueTask<bool> RemoveExcessAsync(
+        InteractiveSecondFactorEnrollmentContext context,
+        string credentialId,
+        List<PersistedLocalAccountCredential> withdrawnOthers,
+        CancellationToken cancellationToken
+    )
+    {
+        for (var attempt = 1; ; attempt++)
+        {
+            await using var storeManager = await StoreManagerFactory.CreateAsync(cancellationToken);
+            var found = await FindAccountAsync(storeManager, context, cancellationToken);
+            if (found is not { Account: var account, Store: var store })
+            {
+                // The account was disabled or the kind turned off since the save, which removes no authenticator.
+                return true;
+            }
+
+            var credentials = await store.GetByAccountAsync(
+                account.LocalAccountId,
+                cancellationToken
+            );
+            var isHeld = false;
+            var heldCount = 0;
+            var excess = new List<PersistedLocalAccountCredential>();
+            foreach (var credential in credentials)
+            {
+                if (!LocalAccountTotpSecondFactor.IsAuthenticator(credential))
+                    continue;
+
+                if (heldCount == MaxAuthenticators)
+                {
+                    excess.Add(credential);
+                    continue;
+                }
+
+                heldCount++;
+                isHeld |= IsCredential(credential, credentialId);
+            }
+
+            if (excess.Count == 0)
+            {
+                return isHeld;
+            }
+
+            try
+            {
+                foreach (var credential in excess)
+                    await store.RemoveAsync(credential, cancellationToken);
+
+                await storeManager.SaveChangesAsync(cancellationToken);
+            }
+            catch (StoreConcurrencyException)
+                when (attempt < LocalAccountCredentialSaves.MaxAttempts)
+            {
+                // Another confirmation removed one of them, or a code was judged against one, so they are read again.
+                continue;
+            }
+
+            foreach (var credential in excess)
+            {
+                if (!IsCredential(credential, credentialId))
+                    withdrawnOthers.Add(credential);
+            }
+
+            return isHeld;
+        }
+    }
+
+    /// <summary>
+    /// Determines whether a credential has an identifier.
+    /// </summary>
+    /// <param name="credential">The credential.</param>
+    /// <param name="credentialId">The identifier.</param>
+    /// <returns><see langword="true"/> when the credential has the identifier.</returns>
+    private static bool IsCredential(
+        PersistedLocalAccountCredential credential,
+        string credentialId
+    ) => string.Equals(credential.CredentialId, credentialId, StringComparison.Ordinal);
 
     /// <inheritdoc />
     public async ValueTask<bool> CanEnrollAsync(
@@ -373,8 +454,12 @@ internal sealed class LocalAccountTotpEnroller(
             );
         }
 
-        // Each response is counted before it is judged, so concurrent guesses can't outrun the limit.
+        // The identifier is read before the change, so nothing between the commit and its audit record can fail.
         var openIdContext = context.OpenIdContext;
+        var subjectId = openIdContext.GetSubjectId(context.Principal);
+        ArgumentException.ThrowIfNullOrEmpty(subjectId);
+
+        // Each response is counted before it is judged, so concurrent guesses can't outrun the limit.
         var owner = CreateOwner(context, account);
         using var secretBuffer = BufferFactory.CreateContiguousBufferWriter(isSensitive: true);
         var remaining = await PendingEnrollments.CountAttemptAsync(
@@ -458,15 +543,33 @@ internal sealed class LocalAccountTotpEnroller(
         await store.AddAsync(credential, secretBuffer.WrittenMemory, cancellationToken);
         await storeManager.SaveChangesAsync(cancellationToken);
 
-        if (await TryWithdrawExcessAsync(storeManager, store, account, credential.CredentialId))
+        var kindName = GetDisplayName(context.Locale);
+        var withdrawnOthers = new List<PersistedLocalAccountCredential>();
+        var isHeld = await WithdrawExcessAsync(
+            context,
+            account,
+            credential.CredentialId,
+            withdrawnOthers
+        );
+        foreach (var withdrawn in withdrawnOthers)
+        {
+            await AuditEventRecorder.RecordSecondFactorRemovedAsync(
+                openIdContext,
+                subjectId,
+                account.LocalAccountId,
+                Kind,
+                withdrawn.CredentialId
+            );
+            await Notifier.NotifyRemovedAsync(openIdContext, account, context.Locale, kindName);
+        }
+
+        if (!isHeld)
         {
             return InteractiveSecondFactorEnrollmentResult.Refused(
                 InteractiveSecondFactorErrors.TooManyCredentials
             );
         }
 
-        var subjectId = openIdContext.GetSubjectId(context.Principal);
-        ArgumentException.ThrowIfNullOrEmpty(subjectId);
         await AuditEventRecorder.RecordSecondFactorEnrolledAsync(
             openIdContext,
             subjectId,
@@ -474,7 +577,6 @@ internal sealed class LocalAccountTotpEnroller(
             Kind,
             credential.CredentialId
         );
-        var kindName = GetDisplayName(context.Locale);
         await Notifier.NotifyAddedAsync(openIdContext, account, context.Locale, kindName);
 
         return InteractiveSecondFactorEnrollmentResult.Enrolled(credential.CredentialId);

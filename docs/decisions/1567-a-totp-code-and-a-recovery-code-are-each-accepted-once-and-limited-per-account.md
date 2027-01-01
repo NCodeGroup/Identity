@@ -49,6 +49,11 @@ A code of either kind is accepted once, and 100 consecutive failures suspend the
    pending until its 10 minutes end, and five wrong codes end it. The step of the confirming code is stored as accepted,
    so that code can't sign in as well.
 6. **An account holds at most five TOTP authenticators.** A code is judged against each that isn't suspended.
+   Confirmations at once can each find room and store one, so each reads the account again after its save and removes
+   every authenticator after the first five, in the order of their creation and then of their identifiers. All of them
+   agree on which ones those are, whichever checks first, so five stay. A confirmation whose own authenticator is
+   removed is refused with `too_many_credentials`. One that removes an authenticator another confirmation stored audits
+   it as a `second_factor.removal` and mails the account, since the other may have answered that it was added.
 7. **The secret is shown while the enrollment is pending, and never after.**
    - The URI is `otpauth://totp/<issuer>:<account>?secret=<secret>&issuer=<issuer>&algorithm=SHA1&digits=6&period=30`.
      The issuer is the tenant's `branding_display_name`, else its issuer's host; the account is the user name, else the
@@ -114,6 +119,10 @@ A code of either kind is accepted once, and 100 consecutive failures suspend the
   costs up to ten slow hashes.
 - **One recovery code instead of a set.** Rejected: using it would leave the account without one until the end user
   saves the next.
+- **Each confirmation that finds too many removes its own authenticator.** Rejected: two at once on an account with four
+  would both withdraw and leave four.
+- **A confirmation removes its own authenticator only when it is past the fifth.** Rejected: one that checks before an
+  earlier-dated one is saved finds five and keeps its own, and the earlier-dated one keeps its own too, so six stay.
 - **Codes generated at the first enrollment.** Rejected: they would interrupt a sign-in, and an end user who closes the
   page has a set they never saw.
 - **No recovery codes, an administrator's removal alone.** Rejected: the only administrator of an instance would have no

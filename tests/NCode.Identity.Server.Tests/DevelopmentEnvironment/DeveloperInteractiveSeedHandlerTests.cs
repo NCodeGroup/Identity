@@ -783,7 +783,7 @@ public class DeveloperInteractiveSeedHandlerTests : BaseTests
     }
 
     [Fact]
-    public async Task HandleAsync_WhenTheAdministratorIsNotStored_StoresItWithItsPrincipalAndGlobalAdminAssignment()
+    public async Task HandleAsync_WhenTheAdministratorIsNotStored_StoresItAsAGlobalAdmin()
     {
         var platform = CreateLooseMock<ISettingCollection>().Object;
         var tenantSettings = CreateLooseMock<ISettingCollection>().Object;

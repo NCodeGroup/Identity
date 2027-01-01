@@ -341,6 +341,14 @@ internal sealed class DeveloperInteractiveSeedHandler(
         await store.AddAsync(persistedClient, cancellationToken);
     }
 
+    /// <summary>
+    /// Stores the configured administrator in the tenant's local connection unless an account already holds its user
+    /// name, and gives the account its principal and the <c>GlobalAdmin</c> role assignment at the platform node when
+    /// it lacks them.
+    /// </summary>
+    /// <param name="context">The context of the tenant being seeded.</param>
+    /// <param name="cancellationToken">The token to monitor for cancellation requests.</param>
+    /// <returns>A <see cref="ValueTask"/> that completes once the administrator's records are staged.</returns>
     private async ValueTask SeedAdminUserAsync(
         TenantSeedContext context,
         CancellationToken cancellationToken
@@ -393,6 +401,16 @@ internal sealed class DeveloperInteractiveSeedHandler(
         );
     }
 
+    /// <summary>
+    /// Stages the administrator's local account, once its password meets the tenant's password policy.
+    /// </summary>
+    /// <param name="context">The context of the tenant being seeded.</param>
+    /// <param name="connection">The tenant's local connection, which holds the account.</param>
+    /// <param name="store">The store of the connection's local accounts.</param>
+    /// <param name="username">The administrator's user name.</param>
+    /// <param name="password">The administrator's password.</param>
+    /// <param name="cancellationToken">The token to monitor for cancellation requests.</param>
+    /// <returns>The staged account.</returns>
     private async ValueTask<PersistedLocalAccount> AddAdminAccountAsync(
         TenantSeedContext context,
         PersistedConnection connection,
@@ -443,8 +461,18 @@ internal sealed class DeveloperInteractiveSeedHandler(
         return account;
     }
 
-    // A role assignment names a principal, and the first sign-in is what otherwise provisions an account's principal,
-    // so the seed provisions it, under the identity that the sign-in then resolves.
+    /// <summary>
+    /// Finds the principal that a sign-in with a local account resolves, through the account's federated identity, or
+    /// stages one with that identity through <see cref="LocalAccountPrincipals"/>.
+    /// </summary>
+    /// <remarks>
+    /// A role assignment names a principal, which a first sign-in otherwise provisions, so the seed provisions it to
+    /// assign the role, for a stored account that has none as well as for an account the seed stores.
+    /// </remarks>
+    /// <param name="context">The context of the tenant being seeded.</param>
+    /// <param name="account">The administrator's local account.</param>
+    /// <param name="cancellationToken">The token to monitor for cancellation requests.</param>
+    /// <returns>The identifier of the account's principal.</returns>
     private async ValueTask<string> EnsurePrincipalAsync(
         TenantSeedContext context,
         PersistedLocalAccount account,
@@ -481,7 +509,8 @@ internal sealed class DeveloperInteractiveSeedHandler(
     }
 
     private bool TargetsTenant(TenantSeedContext context) =>
-        // The registration requires the tenant whenever there is something to seed (ADR-1166): a tenant created at
-        // runtime must not inherit a well-known administrator.
+        // DeveloperInteractiveSeedOptionsValidator requires the tenant as the host starts whenever there is something
+        // to seed (ADR-1166), and the control-plane tenant when an administrator is seeded: a tenant created at runtime
+        // must not inherit a well-known administrator.
         string.Equals(context.TenantId, Options.TenantId, StringComparison.Ordinal);
 }

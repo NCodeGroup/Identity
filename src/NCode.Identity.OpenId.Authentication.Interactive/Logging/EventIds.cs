@@ -15,7 +15,7 @@ internal static class EventIds
     private const int Base = 41000;
 
     /// <summary>
-    /// Identifies the error that a completed factor could not be recorded in a session's proof.
+    /// Identifies the error that a sign-in or a completed factor could not be recorded in a session's proof.
     /// </summary>
     public const int SessionProofNotRecorded = Base + 1;
 }

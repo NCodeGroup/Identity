@@ -9,6 +9,7 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Routing.Patterns;
 using Microsoft.AspNetCore.Routing.Template;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Testing;
 using Moq;
 using NCode.Buffers;
 using NCode.Identity.AspNetCore;
@@ -40,6 +41,7 @@ public sealed class InteractiveAuthenticationEndpointHandlerTests : IDisposable
     private const string Origin = "https://op.example";
 
     private MockRepository MockRepository { get; } = new(MockBehavior.Strict);
+    private FakeLogger<InteractiveAuthenticationEndpointHandler> Logger { get; } = new();
 
     public void Dispose() => MockRepository.Verify();
 
@@ -1981,6 +1983,49 @@ public sealed class InteractiveAuthenticationEndpointHandlerTests : IDisposable
     }
 
     [Fact]
+    public async Task PostSignInCodeAsync_TheProofCannotBeRecorded_SignsInAndLogsIt()
+    {
+        var connection = CreateConnection();
+        var emailCode = CreateFactor(
+            SecondFactorKinds.EmailCode,
+            isStandalone: false,
+            raises: false
+        );
+        SetupComplete(emailCode, InteractiveSecondFactorCompleteResult.Accepted(["otp", "mfa"]));
+        var mockAuthentication = SetupPendingAuthentication(
+            SecondFactorKinds.EmailCode,
+            delivered: true
+        );
+        mockAuthentication
+            .Setup(x =>
+                x.SignInAsync(
+                    It.IsAny<HttpContext>(),
+                    InteractiveAuthenticationDefaults.CookieSchemeName,
+                    It.IsAny<ClaimsPrincipal>(),
+                    It.IsAny<AuthenticationProperties?>()
+                )
+            )
+            .Returns(Task.CompletedTask)
+            .Verifiable();
+
+        var result = await PostSignInCodeAsync(
+            connection,
+            emailCode,
+            MockRepository.Create<IPasswordAttemptLimiter>().Object,
+            MockRepository.Create<IAuthenticationContextReferenceResolver>().Object,
+            mockAuthentication,
+            "123456",
+            null,
+            completes: true,
+            proofFailure: new InvalidOperationException("The coordination store is down."),
+            cancellationToken: CancellationToken.None
+        );
+
+        Assert.IsType<RedirectHttpResult>(result);
+        Assert.Equal(41001, Logger.LatestRecord.Id.Id);
+    }
+
+    [Fact]
     public async Task PostSignInCodeAsync_AttemptLimitReached_EndsThePendingSignIn()
     {
         var connection = CreateConnection();
@@ -2761,6 +2806,7 @@ public sealed class InteractiveAuthenticationEndpointHandlerTests : IDisposable
         IPostCommitSecurityEffects? postCommitSecurityEffects,
         bool completes,
         string? subjectId = "subject-1",
+        Exception? proofFailure = null,
         CancellationToken cancellationToken = default
     )
     {
@@ -2789,7 +2835,7 @@ public sealed class InteractiveAuthenticationEndpointHandlerTests : IDisposable
             mockContext.SetupGet(x => x.Mediator).Returns(mockMediator.Object).Verifiable();
         }
 
-        if (postCommitSecurityEffects is not null)
+        if (postCommitSecurityEffects is not null || proofFailure is not null)
         {
             var mockTenant = MockRepository.Create<OpenIdTenant>();
             mockTenant.SetupGet(x => x.TenantId).Returns("acme").Verifiable();
@@ -2842,7 +2888,8 @@ public sealed class InteractiveAuthenticationEndpointHandlerTests : IDisposable
             sessionProofs: CreateSessionProofs(
                 mockContext.Object,
                 starts: completes,
-                hasFactor: postCommitSecurityEffects is not null
+                hasFactor: postCommitSecurityEffects is not null,
+                failure: proofFailure
             )
         );
 
@@ -2858,11 +2905,13 @@ public sealed class InteractiveAuthenticationEndpointHandlerTests : IDisposable
     }
 
     // The proofs a completed sign-in starts for its session, with whether a second factor that raises the
-    // authentication context completed it; a sign-in that doesn't complete starts none.
+    // authentication context completed it, on a token of its own while the request's can't be canceled; a sign-in that
+    // doesn't complete starts none.
     private IInteractiveSessionProofs CreateSessionProofs(
         OpenIdContext openIdContext,
         bool starts,
-        bool hasFactor
+        bool hasFactor,
+        Exception? failure = null
     )
     {
         var mockProofs = MockRepository.Create<IInteractiveSessionProofs>();
@@ -2874,10 +2923,12 @@ public sealed class InteractiveAuthenticationEndpointHandlerTests : IDisposable
                         openIdContext,
                         "session-1",
                         hasFactor,
-                        It.IsAny<CancellationToken>()
+                        It.Is<CancellationToken>(token => token.CanBeCanceled)
                     )
                 )
-                .Returns(ValueTask.CompletedTask)
+                .Returns(() =>
+                    failure is null ? ValueTask.CompletedTask : ValueTask.FromException(failure)
+                )
                 .Verifiable();
         }
 
@@ -3160,6 +3211,7 @@ public sealed class InteractiveAuthenticationEndpointHandlerTests : IDisposable
             sessionService ?? MockRepository.Create<ISessionService>().Object,
             securityEffects,
             TimeProvider.System,
+            Logger,
             antiforgery ?? MockRepository.Create<IAntiforgery>().Object,
             bundle,
             new InteractiveSurfacePaths(

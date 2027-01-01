@@ -20,6 +20,8 @@ internal interface IInteractiveSessionProofs
     /// proof.</param>
     /// <param name="cancellationToken">The token to monitor for cancellation requests.</param>
     /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation.</returns>
+    /// <exception cref="InvalidOperationException">Other requests kept changing the proof, so it is not
+    /// written.</exception>
     ValueTask StartAsync(
         OpenIdContext openIdContext,
         string sessionId,
@@ -49,6 +51,8 @@ internal interface IInteractiveSessionProofs
     /// request changed the proof at the same time.</param>
     /// <param name="cancellationToken">The token to monitor for cancellation requests.</param>
     /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation.</returns>
+    /// <exception cref="InvalidOperationException">Other requests kept changing the proof, so it is not
+    /// written.</exception>
     ValueTask UpdateAsync(
         OpenIdContext openIdContext,
         string sessionId,

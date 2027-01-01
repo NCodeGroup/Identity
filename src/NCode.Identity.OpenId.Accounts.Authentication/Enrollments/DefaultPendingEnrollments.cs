@@ -241,7 +241,10 @@ internal sealed class DefaultPendingEnrollments(
     )
     {
         var key = CreateKey(openIdContext, owner, enrollmentId);
-        while (true)
+
+        // Each lost swap is another counted response or the end of the enrollment, so an enrollment whose swaps are all
+        // lost has taken its last response.
+        for (var round = 1; round <= MaxAttempts; round++)
         {
             var stored = await ReadOrDefaultAsync(key, cancellationToken);
             if (
@@ -273,6 +276,8 @@ internal sealed class DefaultPendingEnrollments(
 
             // Another response changed or ended the enrollment, so it is read again.
         }
+
+        return null;
     }
 
     /// <inheritdoc />

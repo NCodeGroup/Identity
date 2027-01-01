@@ -101,6 +101,40 @@ public sealed class DefaultInteractiveSessionProofsTests : IAsyncLifetime
         Assert.Equal(new InteractiveSessionProof(Now.AddMinutes(9), HasFactor: false), proof);
     }
 
+    [Fact]
+    public async Task StartAsync_EachWriteLost_ThrowsAfterThreeAttempts()
+    {
+        var mockRecordService = MockRepository.Create<IRecordService>();
+        mockRecordService
+            .Setup(x =>
+                x.CreateAsync(
+                    It.IsAny<CoordinationKey>(),
+                    It.IsAny<ReadOnlyMemory<byte>>(),
+                    It.IsAny<RecordLifetime>(),
+                    null,
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .ReturnsAsync(RecordWriteResult.Conflict)
+            .Verifiable(Times.Exactly(3));
+        mockRecordService
+            .Setup(x =>
+                x.TakeAsync(It.IsAny<CoordinationKey>(), null, It.IsAny<CancellationToken>())
+            )
+            .ReturnsAsync((StoredRecord?)null)
+            .Verifiable(Times.Exactly(3));
+        var proofs = CreateProofs(mockRecordService.Object);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(async () =>
+            await proofs.StartAsync(
+                CreateContext(),
+                SessionId,
+                hasFactor: true,
+                CancellationToken.None
+            )
+        );
+    }
+
     #endregion
 
     #region GetOrDefaultAsync Tests
@@ -272,6 +306,48 @@ public sealed class DefaultInteractiveSessionProofsTests : IAsyncLifetime
             JsonSerializer.Deserialize(
                 written,
                 InteractiveSessionProofJsonContext.Default.InteractiveSessionProof
+            )
+        );
+    }
+
+    [Fact]
+    public async Task UpdateAsync_EachSwapLost_ThrowsAfterThreeAttempts()
+    {
+        var value = JsonSerializer.SerializeToUtf8Bytes(
+            new InteractiveSessionProof(Now.AddMinutes(5), HasFactor: false),
+            InteractiveSessionProofJsonContext.Default.InteractiveSessionProof
+        );
+        var mockRecordService = MockRepository.Create<IRecordService>();
+        mockRecordService
+            .Setup(x =>
+                x.ReadAsync(It.IsAny<CoordinationKey>(), null, It.IsAny<CancellationToken>())
+            )
+            .ReturnsAsync(
+                (CoordinationKey key, OperationOptions? _, CancellationToken _) =>
+                    new StoredRecord(key, value, new Revision(1))
+            )
+            .Verifiable(Times.Exactly(3));
+        mockRecordService
+            .Setup(x =>
+                x.CompareAndSwapAsync(
+                    It.IsAny<CoordinationKey>(),
+                    It.IsAny<Revision>(),
+                    It.IsAny<ReadOnlyMemory<byte>>(),
+                    It.IsAny<RecordLifetime>(),
+                    null,
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .ReturnsAsync(RecordWriteResult.Conflict)
+            .Verifiable(Times.Exactly(3));
+        var proofs = CreateProofs(mockRecordService.Object);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(async () =>
+            await proofs.UpdateAsync(
+                CreateContext(),
+                SessionId,
+                proof => proof with { HasFactor = true },
+                CancellationToken.None
             )
         );
     }

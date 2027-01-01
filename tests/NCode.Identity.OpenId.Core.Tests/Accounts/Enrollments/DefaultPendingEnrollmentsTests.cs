@@ -293,6 +293,49 @@ public sealed class DefaultPendingEnrollmentsTests : BaseSignedInAccountTests, I
         Assert.Equal(4, remaining);
     }
 
+    [Fact]
+    public async Task CountAttemptAsync_EachSwapLost_ReturnsNullAfterFiveReads()
+    {
+        var state = new PendingEnrollmentState("envelope", 0, Now + TimeSpan.FromMinutes(1));
+        var value = JsonSerializer.SerializeToUtf8Bytes(
+            state,
+            PendingEnrollmentJsonContext.Default.PendingEnrollmentState
+        );
+        var mockRecordService = CreateStrictMock<IRecordService>();
+        mockRecordService
+            .Setup(x =>
+                x.ReadAsync(It.IsAny<CoordinationKey>(), null, It.IsAny<CancellationToken>())
+            )
+            .ReturnsAsync(
+                (CoordinationKey key, OperationOptions? _, CancellationToken _) =>
+                    new StoredRecord(key, value, new Revision(1))
+            )
+            .Verifiable(Times.Exactly(5));
+        mockRecordService
+            .Setup(x =>
+                x.CompareAndSwapAsync(
+                    It.IsAny<CoordinationKey>(),
+                    It.IsAny<Revision>(),
+                    It.IsAny<ReadOnlyMemory<byte>>(),
+                    It.IsAny<RecordLifetime>(),
+                    null,
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .ReturnsAsync(RecordWriteResult.Conflict)
+            .Verifiable(Times.Exactly(5));
+        var enrollments = CreateEnrollments(mockRecordService.Object, EnrollmentId);
+
+        var remaining = await enrollments.CountAttemptAsync(
+            MockContext.Object,
+            Owner,
+            EnrollmentId,
+            CancellationToken.None
+        );
+
+        Assert.Null(remaining);
+    }
+
     #endregion
 
     #region TakeAsync Tests

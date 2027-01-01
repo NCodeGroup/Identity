@@ -16,7 +16,7 @@ internal static partial class Log
     [LoggerMessage(
         EventId = EventIds.SessionProofNotRecorded,
         Level = LogLevel.Error,
-        Message = "The completed factor could not be recorded in the session's proof for subject '{SubjectId}' in tenant '{TenantId}', so the next change asks for it again."
+        Message = "The recent proof of subject '{SubjectId}' in tenant '{TenantId}' could not be recorded for their session, so the next change of second factors asks for it again."
     )]
     internal static partial void SessionProofNotRecorded(
         this ILogger logger,

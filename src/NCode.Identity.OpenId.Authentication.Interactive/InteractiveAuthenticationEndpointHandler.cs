@@ -1,6 +1,7 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: Apache-2.0
 
+using System.Diagnostics.CodeAnalysis;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Authentication;
@@ -8,6 +9,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.Logging;
 using NCode.Buffers;
 using NCode.Identity.AspNetCore;
 using NCode.Identity.OpenId.Authentication.Connections;
@@ -16,6 +18,7 @@ using NCode.Identity.OpenId.Authentication.Endpoints.Continue;
 using NCode.Identity.OpenId.Authentication.Endpoints.EndSession.Commands;
 using NCode.Identity.OpenId.Authentication.Endpoints.EndSession.Messages;
 using NCode.Identity.OpenId.Authentication.Endpoints.EndSession.Models;
+using NCode.Identity.OpenId.Authentication.Interactive.Logging;
 using NCode.Identity.OpenId.Authentication.Sessions;
 using NCode.Identity.OpenId.Authentication.Subject;
 using NCode.Identity.OpenId.Connections;
@@ -25,6 +28,7 @@ using NCode.Identity.OpenId.Messages;
 using NCode.Identity.OpenId.PrincipalResolution;
 using NCode.Identity.OpenId.Settings;
 using NCode.Identity.OpenId.Tenants;
+using NCode.Identity.Persistence;
 using NCode.Identity.Registration.AspNetCore;
 using NCode.Jose;
 using NCode.Jose.Json;
@@ -57,6 +61,7 @@ internal sealed class InteractiveAuthenticationEndpointHandler(
     ISessionService sessionService,
     IPostCommitSecurityEffects postCommitSecurityEffects,
     TimeProvider timeProvider,
+    ILogger<InteractiveAuthenticationEndpointHandler> logger,
     IAntiforgery antiforgery,
     SinglePageBundle<InteractiveBundleShell> bundle,
     InteractiveSurfacePaths surfacePaths,
@@ -663,6 +668,7 @@ internal sealed class InteractiveAuthenticationEndpointHandler(
     private IPostCommitSecurityEffects PostCommitSecurityEffects { get; } =
         postCommitSecurityEffects;
     private TimeProvider TimeProvider { get; } = timeProvider;
+    private ILogger<InteractiveAuthenticationEndpointHandler> Logger { get; } = logger;
 
     /// <inheritdoc />
     public void Map(IEndpointRouteBuilder endpoints)
@@ -1156,7 +1162,7 @@ internal sealed class InteractiveAuthenticationEndpointHandler(
         var sessionId = principal.FindFirst(JoseClaimNames.Payload.Sid)?.Value;
         if (!string.IsNullOrEmpty(sessionId))
         {
-            await SessionProofs.StartAsync(openIdContext, sessionId, hasFactor, cancellationToken);
+            await StartSessionProofAsync(openIdContext, principal, sessionId, hasFactor);
         }
 
         await httpContext.SignInAsync(
@@ -1165,6 +1171,52 @@ internal sealed class InteractiveAuthenticationEndpointHandler(
         );
 
         return TypedResults.Redirect(safeReturnUrl);
+    }
+
+    /// <summary>
+    /// Starts the recent proof of a session that a sign-in created. The session is stored and the second factor's code
+    /// is spent by then, so the write runs on its own bounded token, and a failure is logged, never thrown: without a
+    /// proof, the next change of second factors asks the end user to confirm themselves.
+    /// </summary>
+    /// <param name="openIdContext">The context of the request, whose tenant holds the session.</param>
+    /// <param name="principal">The principal whose sign-in is complete.</param>
+    /// <param name="sessionId">The identifier of the session.</param>
+    /// <param name="hasFactor">Whether a second factor that raises the authentication context completed the
+    /// sign-in.</param>
+    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation.</returns>
+    // See ADR-1351.
+    [SuppressMessage(
+        "Design",
+        "NCID0003",
+        Justification = "The work follows a committed change and runs on its own bounded token, so no caller can pass a token that drops it (ADR-1351)."
+    )]
+    private async ValueTask StartSessionProofAsync(
+        OpenIdContext openIdContext,
+        ClaimsPrincipal principal,
+        string sessionId,
+        bool hasFactor
+    )
+    {
+        try
+        {
+            await PostCommitWork.RunAsync(
+                TimeProvider,
+                static (state, cancellationToken) =>
+                    state.SessionProofs.StartAsync(
+                        state.openIdContext,
+                        state.sessionId,
+                        state.hasFactor,
+                        cancellationToken
+                    ),
+                (SessionProofs, openIdContext, sessionId, hasFactor)
+            );
+        }
+        catch (Exception exception)
+        {
+            var tenantId = openIdContext.Tenant.TenantId;
+            var subjectId = openIdContext.GetSubjectId(principal) ?? string.Empty;
+            Logger.SessionProofNotRecorded(exception, tenantId, subjectId);
+        }
     }
 
     private async ValueTask<IResult> RefuseSignInAsync(

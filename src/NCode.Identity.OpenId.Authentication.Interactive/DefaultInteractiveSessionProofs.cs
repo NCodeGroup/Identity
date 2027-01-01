@@ -14,7 +14,8 @@ namespace NCode.Identity.OpenId.Authentication.Interactive;
 /// <summary>
 /// Provides the default <see cref="IInteractiveSessionProofs"/>. It keeps each proof in an <see cref="IRecordService"/>
 /// record of the tenant's keyspace that expires with the proof, so any node of the cell reads a proof another node
-/// wrote. A coordination call that throws propagates the exception, so a change that needs a proof fails closed.
+/// wrote. A coordination call that throws propagates the exception, and a write that loses each of its attempts to
+/// other requests throws, so a change that needs a proof fails closed.
 /// </summary>
 // See ADR-1566.
 internal sealed class DefaultInteractiveSessionProofs(
@@ -29,6 +30,12 @@ internal sealed class DefaultInteractiveSessionProofs(
     internal const string KeyPurpose = "session-proof";
 
     /// <summary>
+    /// The number of times a proof is written before a write that other requests keep winning fails.
+    /// </summary>
+    // See ADR-1222.
+    internal const int MaxWriteAttempts = 3;
+
+    /// <summary>
     /// Gets how long a proof lasts.
     /// </summary>
     internal static TimeSpan Lifetime { get; } = TimeSpan.FromMinutes(5);
@@ -36,6 +43,13 @@ internal sealed class DefaultInteractiveSessionProofs(
     private IRecordService RecordService { get; } = recordService;
     private IOptions<CoordinationHostOptions> HostOptions { get; } = hostOptions;
     private TimeProvider TimeProvider { get; } = timeProvider;
+
+    /// <summary>
+    /// Creates the exception of a write that lost each of its attempts to other requests.
+    /// </summary>
+    /// <returns>The exception.</returns>
+    private static InvalidOperationException CreateLostWriteException() =>
+        new("Other requests kept changing the session's proof, so it could not be written.");
 
     /// <summary>
     /// Creates the key a session's proof is stored under.
@@ -126,7 +140,7 @@ internal sealed class DefaultInteractiveSessionProofs(
         var recordLifetime = RecordLifetime.ForTimeToLive(timeToLive);
 
         // A session has one proof, so a new one takes the place of the one it has, and a lost race tries again.
-        while (true)
+        for (var attempt = 1; attempt <= MaxWriteAttempts; attempt++)
         {
             var created = await RecordService.CreateAsync(
                 key,
@@ -140,6 +154,8 @@ internal sealed class DefaultInteractiveSessionProofs(
 
             await RecordService.TakeAsync(key, options: null, cancellationToken);
         }
+
+        throw CreateLostWriteException();
     }
 
     /// <inheritdoc />
@@ -163,7 +179,7 @@ internal sealed class DefaultInteractiveSessionProofs(
     )
     {
         var key = CreateKey(openIdContext, sessionId);
-        while (true)
+        for (var attempt = 1; attempt <= MaxWriteAttempts; attempt++)
         {
             var stored = await ReadOrDefaultAsync(key, cancellationToken);
             if (
@@ -189,5 +205,7 @@ internal sealed class DefaultInteractiveSessionProofs(
             if (swapped.IsWritten)
                 return;
         }
+
+        throw CreateLostWriteException();
     }
 }

@@ -57,7 +57,7 @@ public class ClaimShaperManagementTests
                 {
                     Name = name,
                     Stages = [ClaimShapingStages.AccessToken],
-                    After = after,
+                    After = [.. after],
                     IsRequired = isRequired,
                     ShaperType = typeof(NoopShaper),
                 }

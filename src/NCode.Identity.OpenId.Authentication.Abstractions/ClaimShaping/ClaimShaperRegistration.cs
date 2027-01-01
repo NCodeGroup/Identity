@@ -1,6 +1,7 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: Apache-2.0
 
+using System.Collections.Immutable;
 using JetBrains.Annotations;
 
 namespace NCode.Identity.OpenId.Authentication.ClaimShaping;
@@ -21,17 +22,17 @@ public sealed class ClaimShaperRegistration
     /// <summary>
     /// Gets the names of the stages the shaper runs at, from <see cref="ClaimShapingStages"/>.
     /// </summary>
-    public required IReadOnlyList<string> Stages { get; init; }
+    public required ImmutableArray<string> Stages { get; init; }
 
     /// <summary>
     /// Gets the names of the registered shapers this shaper runs before, at every stage they share.
     /// </summary>
-    public IReadOnlyList<string> Before { get; init; } = [];
+    public ImmutableArray<string> Before { get; init; } = [];
 
     /// <summary>
     /// Gets the names of the registered shapers this shaper runs after, at every stage they share.
     /// </summary>
-    public IReadOnlyList<string> After { get; init; } = [];
+    public ImmutableArray<string> After { get; init; } = [];
 
     /// <summary>
     /// Gets a value that indicates whether the shaper applies even when the <c>claim_shapers</c> setting leaves it out.

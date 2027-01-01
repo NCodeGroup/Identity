@@ -57,7 +57,7 @@ public class ClaimShapingRegistrationTests
 
         var registration = SingleRegistration(services);
         Assert.Equal("team", registration.Name);
-        Assert.Equal(
+        Assert.Equal<IEnumerable<string>>(
             [ClaimShapingStages.AccessToken, ClaimShapingStages.IdToken],
             registration.Stages
         );
@@ -83,9 +83,9 @@ public class ClaimShapingRegistrationTests
         );
 
         var registration = SingleRegistration(services);
-        Assert.Equal([ClaimShapingStages.AccessToken], registration.Stages);
-        Assert.Equal(["audit"], registration.Before);
-        Assert.Equal(["tier"], registration.After);
+        Assert.Equal<IEnumerable<string>>([ClaimShapingStages.AccessToken], registration.Stages);
+        Assert.Equal<IEnumerable<string>>(["audit"], registration.Before);
+        Assert.Equal<IEnumerable<string>>(["tier"], registration.After);
     }
 
     [Fact]

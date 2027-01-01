@@ -64,7 +64,7 @@ public class ClaimShapingOrderTests
             {
                 Name = name,
                 Stages = [ClaimShapingStages.AccessToken],
-                After = after,
+                After = [.. after],
                 ShaperType = typeof(TShaper),
             }
         );

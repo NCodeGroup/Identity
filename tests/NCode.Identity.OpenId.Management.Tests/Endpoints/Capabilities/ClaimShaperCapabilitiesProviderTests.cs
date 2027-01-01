@@ -23,7 +23,7 @@ public sealed class ClaimShaperCapabilitiesProviderTests : IDisposable
         new()
         {
             Name = name,
-            Stages = stages,
+            Stages = [.. stages],
             IsRequired = isRequired,
             ShaperType = typeof(object),
         };

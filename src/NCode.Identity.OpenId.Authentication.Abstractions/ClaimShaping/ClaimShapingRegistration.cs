@@ -30,7 +30,7 @@ public static class ClaimShapingRegistration
         /// <exception cref="ArgumentException">The name is empty or there is no stage.</exception>
         public IServiceBuilder<OpenIdAuthenticationLibrary> AddClaimShaper<TShaper>(
             string name,
-            params string[] stages
+            params IEnumerable<string> stages
         )
             where TShaper : class, IClaimShaper
         {
@@ -79,9 +79,9 @@ public static class ClaimShapingRegistration
             var registration = new ClaimShaperRegistration
             {
                 Name = name,
-                Stages = options.Stages.ToArray(),
-                Before = options.Before.ToArray(),
-                After = options.After.ToArray(),
+                Stages = [.. options.Stages],
+                Before = [.. options.Before],
+                After = [.. options.After],
                 IsRequired = options.IsRequired,
                 ShaperType = typeof(TShaper),
             };

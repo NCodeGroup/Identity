@@ -16,17 +16,17 @@ public sealed class ClaimShaperOptions
     /// <summary>
     /// Gets the names of the stages the shaper runs at, from <see cref="ClaimShapingStages"/>.
     /// </summary>
-    public ICollection<string> Stages { get; } = new List<string>();
+    public List<string> Stages { get; } = [];
 
     /// <summary>
     /// Gets the names of the registered shapers this shaper runs before, at every stage they share.
     /// </summary>
-    public ICollection<string> Before { get; } = new List<string>();
+    public List<string> Before { get; } = [];
 
     /// <summary>
     /// Gets the names of the registered shapers this shaper runs after, at every stage they share.
     /// </summary>
-    public ICollection<string> After { get; } = new List<string>();
+    public List<string> After { get; } = [];
 
     /// <summary>
     /// Gets or sets a value that indicates whether the shaper applies even when the <c>claim_shapers</c> setting leaves

@@ -115,7 +115,7 @@ public class ShapeClaimsSamples
         var team = Assert.IsType<ClaimShaperRegistration>(
             registration.ImplementationInstance
         );
-        Assert.Equal(
+        Assert.Equal<IEnumerable<string>>(
             [ClaimShapingStages.AccessToken, ClaimShapingStages.IdToken],
             team.Stages
         );
@@ -179,7 +179,7 @@ public class ShapeClaimsSamples
         var badge = Assert.IsType<ClaimShaperRegistration>(
             registration.ImplementationInstance
         );
-        Assert.Equal(["team"], badge.After);
-        Assert.Equal([ClaimShapingStages.AccessToken], badge.Stages);
+        Assert.Equal<IEnumerable<string>>(["team"], badge.After);
+        Assert.Equal<IEnumerable<string>>([ClaimShapingStages.AccessToken], badge.Stages);
     }
 }

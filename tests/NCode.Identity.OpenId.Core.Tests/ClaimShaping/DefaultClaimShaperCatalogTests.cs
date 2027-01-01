@@ -27,9 +27,9 @@ public class DefaultClaimShaperCatalogTests
         new()
         {
             Name = name,
-            Stages = stages.Length == 0 ? [ClaimShapingStages.AccessToken] : stages,
-            Before = before ?? [],
-            After = after ?? [],
+            Stages = stages.Length == 0 ? [ClaimShapingStages.AccessToken] : [.. stages],
+            Before = [.. before ?? []],
+            After = [.. after ?? []],
             ShaperType = typeof(NoOpShaper),
         };
 

@@ -113,7 +113,7 @@ public class ClaimShapingTokenHandlersTests : BaseTests, IAsyncLifetime
         new()
         {
             Name = name,
-            Stages = stages,
+            Stages = [.. stages],
             ShaperType = typeof(TShaper),
         };
 

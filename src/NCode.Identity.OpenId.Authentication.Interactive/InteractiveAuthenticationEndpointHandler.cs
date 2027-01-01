@@ -2858,6 +2858,7 @@ internal sealed class InteractiveAuthenticationEndpointHandler(
         var languageTag = LocaleSelector.GetCarriedLanguageTag(storedUiLocales);
         var identity = principal.Identities.FirstOrDefault(candidate => candidate.IsAuthenticated);
         var openIdContext = httpContext.GetOpenIdContext();
+        var subjectId = openIdContext.GetSubjectId(principal);
         IInteractiveSecondFactor? factor = null;
         if (
             string.IsNullOrEmpty(kind)
@@ -2865,6 +2866,7 @@ internal sealed class InteractiveAuthenticationEndpointHandler(
             || string.IsNullOrEmpty(deliveredItem)
             || offered.Count == 0
             || identity is null
+            || string.IsNullOrEmpty(subjectId)
             || !SecondFactorCatalog.TryGet(kind, out factor)
         )
         {
@@ -2952,7 +2954,6 @@ internal sealed class InteractiveAuthenticationEndpointHandler(
         // A kind that raises the authentication context counts each attempt before it is judged, in a counter per
         // account, so concurrent guesses can't outrun the limit and a guessed response is limited as a guessed password
         // is; a completed factor clears the count. See ADR-1566 decision 9.
-        var subjectId = openIdContext.GetSubjectId(principal) ?? string.Empty;
         var attemptKey = SecondFactorAttemptKeyPrefix + subjectId;
         if (factor.RaisesAuthenticationContext)
         {

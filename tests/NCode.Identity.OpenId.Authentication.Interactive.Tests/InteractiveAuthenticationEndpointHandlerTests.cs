@@ -1910,7 +1910,7 @@ public sealed class InteractiveAuthenticationEndpointHandlerTests : IDisposable
             "000000",
             mockEffects.Object,
             completes: true,
-            CancellationToken.None
+            cancellationToken: CancellationToken.None
         );
 
         Assert.IsType<RedirectHttpResult>(result);
@@ -1961,7 +1961,7 @@ public sealed class InteractiveAuthenticationEndpointHandlerTests : IDisposable
             "123456",
             null,
             completes: true,
-            CancellationToken.None
+            cancellationToken: CancellationToken.None
         );
 
         Assert.IsType<RedirectHttpResult>(result);
@@ -2001,7 +2001,7 @@ public sealed class InteractiveAuthenticationEndpointHandlerTests : IDisposable
             "000000",
             null,
             completes: false,
-            CancellationToken.None
+            cancellationToken: CancellationToken.None
         );
 
         var redirect = Assert.IsType<RedirectHttpResult>(result);
@@ -2053,11 +2053,35 @@ public sealed class InteractiveAuthenticationEndpointHandlerTests : IDisposable
             "000000",
             null,
             completes: false,
-            CancellationToken.None
+            cancellationToken: CancellationToken.None
         );
 
         var redirect = Assert.IsType<RedirectHttpResult>(result);
         Assert.Contains("error=invalid_code", redirect.Url, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task PostSignInCodeAsync_PrincipalWithoutASubject_EndsThePendingSignIn()
+    {
+        var connection = CreateConnection();
+        var totp = CreateFactor(SecondFactorKinds.Totp, isStandalone: true, raises: true);
+        var mockAuthentication = SetupPendingAuthentication(totp.Object.Kind, delivered: true);
+
+        var result = await PostSignInCodeAsync(
+            connection,
+            totp,
+            MockRepository.Create<IPasswordAttemptLimiter>().Object,
+            MockRepository.Create<IAuthenticationContextReferenceResolver>().Object,
+            mockAuthentication,
+            "000000",
+            null,
+            completes: false,
+            subjectId: null,
+            cancellationToken: CancellationToken.None
+        );
+
+        var redirect = Assert.IsType<RedirectHttpResult>(result);
+        Assert.Contains("/account/login", redirect.Url, StringComparison.Ordinal);
     }
 
     #endregion
@@ -2735,7 +2759,8 @@ public sealed class InteractiveAuthenticationEndpointHandlerTests : IDisposable
         string code,
         IPostCommitSecurityEffects? postCommitSecurityEffects,
         bool completes,
-        CancellationToken cancellationToken
+        string? subjectId = "subject-1",
+        CancellationToken cancellationToken = default
     )
     {
         var catalog = new DefaultInteractiveSecondFactorCatalog([factor.Object]);
@@ -2746,7 +2771,7 @@ public sealed class InteractiveAuthenticationEndpointHandlerTests : IDisposable
         var mockContext = MockRepository.Create<OpenIdContext>();
         mockContext
             .Setup(x => x.GetSubjectId(It.IsAny<ClaimsPrincipal>()))
-            .Returns("subject-1")
+            .Returns(subjectId)
             .Verifiable();
         if (completes)
         {
@@ -2773,17 +2798,21 @@ public sealed class InteractiveAuthenticationEndpointHandlerTests : IDisposable
         var mockFeature = MockRepository.Create<IOpenIdContextFeature>();
         mockFeature.SetupGet(x => x.OpenIdContext).Returns(mockContext.Object).Verifiable();
 
+        // A principal without a subject ends the pending sign-in before its connection is resolved.
         var mockConnectionResolver = MockRepository.Create<IConnectionResolver>();
-        mockConnectionResolver
-            .Setup(x =>
-                x.GetByIdOrDefaultAsync(
-                    mockContext.Object,
-                    "connection-1",
-                    It.IsAny<CancellationToken>()
+        if (subjectId is not null)
+        {
+            mockConnectionResolver
+                .Setup(x =>
+                    x.GetByIdOrDefaultAsync(
+                        mockContext.Object,
+                        "connection-1",
+                        It.IsAny<CancellationToken>()
+                    )
                 )
-            )
-            .ReturnsAsync(connection)
-            .Verifiable();
+                .ReturnsAsync(connection)
+                .Verifiable();
+        }
 
         var mockTenantResolver = MockRepository.Create<ITenantResolver>();
         if (!completes)

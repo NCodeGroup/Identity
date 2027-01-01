@@ -1050,6 +1050,23 @@ public class DefaultSecretGeneratorTests : BaseTests, IAsyncLifetime
     }
 
     [Fact]
+    public void ImportReversibleSharedSecret_WhenGivenNullText_Throws()
+    {
+        var protector = CreateProtector();
+        Secret<char> secretValue = null!;
+
+        Assert.Throws<ArgumentNullException>(
+            "secretValue",
+            () =>
+                Generator.ImportReversibleSharedSecret(
+                    protector,
+                    CreateImportRequest("import-null"),
+                    secretValue
+                )
+        );
+    }
+
+    [Fact]
     public void ImportReversibleSharedSecret_StoresTheGivenUtf8BytesVerbatim()
     {
         var protector = CreateProtector();

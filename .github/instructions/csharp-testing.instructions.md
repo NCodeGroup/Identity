@@ -20,8 +20,10 @@ change that a line below describes, read that file, whichever file the change is
 
 - [`csharp-testing-end-to-end.instructions.md`](csharp-testing-end-to-end.instructions.md), when the change adds or
   edits an end-to-end suite.
-- [`csharp-testing-host.instructions.md`](csharp-testing-host.instructions.md), when the change reads or writes through
-  a store, starts a host or drives a protocol flow.
+- [`csharp-testing-host.instructions.md`](csharp-testing-host.instructions.md), when the change starts a host or drives
+  a protocol flow.
+- [`csharp-testing-persistence.instructions.md`](csharp-testing-persistence.instructions.md), when the change reads or
+  writes through a store, seeds a settings document, or sets or verifies a password.
 
 Put a new rule in the topic file whose code it governs, and here only when it governs every test file. Give a topic that
 fits none of them a file of its own, with a `.claude/rules/` file of the same name and paths and a line above, which

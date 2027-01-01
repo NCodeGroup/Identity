@@ -382,6 +382,10 @@ public sealed class LocalAccountCredentialStoreTests : IAsyncLifetime
         );
     }
 
+    #endregion
+
+    #region RemoveAllAsync Tests
+
     [Fact]
     public async Task RemoveAllAsync_Account_ReturnsAndRemovesEveryCredential()
     {

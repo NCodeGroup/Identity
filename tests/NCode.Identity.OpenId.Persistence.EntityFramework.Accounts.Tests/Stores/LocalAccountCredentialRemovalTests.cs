@@ -15,7 +15,8 @@ using NCode.Identity.Secrets.Persistence.Protection;
 namespace NCode.Identity.OpenId.Persistence.EntityFramework.Accounts.Stores;
 
 // An account's credentials belong to it through a Restrict foreign key, so the store removes them with the account in
-// the same unit of work (ADR-1212). SQLite enforces the foreign key, which a credential row left behind would violate.
+// the same unit of work (ADR-1212). SQLite enforces the foreign key, which a credential row left behind would violate,
+// and the concurrency token that a credential's update or removal stages from the caller's read.
 public sealed class LocalAccountCredentialRemovalTests : IAsyncLifetime
 {
     private const string TenantId = "tenant-1";
@@ -126,6 +127,56 @@ public sealed class LocalAccountCredentialRemovalTests : IAsyncLifetime
             .OrderBy(name => name)
             .ToListAsync(cancellationToken);
 
+    // Reads a credential as the store's callers hold it. GetByAccountAsync orders by CreatedWhen, a DateTimeOffset
+    // that SQLite can't order, so the tests read the row straight from the context.
+    private async ValueTask<PersistedLocalAccountCredential> ReadCredentialAsync(
+        string name,
+        CancellationToken cancellationToken = default
+    ) =>
+        await DbContext
+            .Set<LocalAccountCredentialEntity>()
+            .IgnoreQueryFilters()
+            .AsNoTracking()
+            .Where(entity => entity.Name == name)
+            .Select(entity => new PersistedLocalAccountCredential
+            {
+                TenantId = TenantId,
+                LocalAccountId = entity.Account.LocalAccountId,
+                CredentialId = entity.CredentialId,
+                Kind = entity.Kind,
+                Name = entity.Name,
+                ExternalId = entity.ExternalId,
+                CreatedWhen = entity.CreatedWhen,
+                LastUsedWhen = entity.LastUsedWhen,
+                FailureCount = entity.FailureCount,
+                Data = entity.DataJson,
+                HasSecret = entity.ProtectedSecret != null,
+                ConcurrencyToken = entity.ConcurrencyToken,
+            })
+            .SingleAsync(cancellationToken);
+
+    #endregion
+
+    #region UpdateAsync Tests
+
+    [Fact]
+    public async Task UpdateAsync_CredentialChangedSinceTheRead_FailsTheSave()
+    {
+        await AddAccountWithCredentialsAsync("account-1", "alice");
+        var staleRead = await ReadCredentialAsync("alice-totp");
+        var freshRead = await ReadCredentialAsync("alice-totp");
+        freshRead.FailureCount = 1;
+        await Credentials.UpdateAsync(freshRead, CancellationToken.None);
+        await SaveAndDetachAsync();
+
+        staleRead.FailureCount = 2;
+        await Credentials.UpdateAsync(staleRead, CancellationToken.None);
+
+        await Assert.ThrowsAsync<DbUpdateConcurrencyException>(async () =>
+            await DbContext.SaveChangesAsync()
+        );
+    }
+
     #endregion
 
     #region RemoveAsync Tests
@@ -141,6 +192,23 @@ public sealed class LocalAccountCredentialRemovalTests : IAsyncLifetime
 
         var names = await ListCredentialNamesAsync();
         Assert.Equal(["bob-recovery_code", "bob-totp"], names);
+    }
+
+    [Fact]
+    public async Task RemoveAsync_CredentialChangedSinceTheRead_FailsTheSave()
+    {
+        await AddAccountWithCredentialsAsync("account-1", "alice");
+        var staleRead = await ReadCredentialAsync("alice-totp");
+        var freshRead = await ReadCredentialAsync("alice-totp");
+        freshRead.FailureCount = 1;
+        await Credentials.UpdateAsync(freshRead, CancellationToken.None);
+        await SaveAndDetachAsync();
+
+        await Credentials.RemoveAsync(staleRead, CancellationToken.None);
+
+        await Assert.ThrowsAsync<DbUpdateConcurrencyException>(async () =>
+            await DbContext.SaveChangesAsync()
+        );
     }
 
     #endregion

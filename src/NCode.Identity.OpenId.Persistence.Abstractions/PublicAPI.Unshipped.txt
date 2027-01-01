@@ -751,6 +751,8 @@ const NCode.Identity.OpenId.Persistence.DataContracts.BasePersistedConnectionRes
 abstract NCode.Identity.OpenId.Persistence.DataContracts.BasePersistedConnectionResource.ResourceType.get -> string!
 virtual NCode.Identity.OpenId.Persistence.DataContracts.BasePersistedConnectionResource.ResourceId.get -> string!
 override NCode.Identity.OpenId.Persistence.DataContracts.PersistedConnection.ResourceType.get -> string!
+override NCode.Identity.OpenId.Persistence.DataContracts.PersistedConnectionSecret.ResourceType.get -> string!
+override NCode.Identity.OpenId.Persistence.DataContracts.PersistedConnectionSecrets.ResourceType.get -> string!
 override NCode.Identity.OpenId.Persistence.DataContracts.PersistedConnectionSettings.ResourceType.get -> string!
 NCode.Identity.OpenId.Persistence.DataContracts.BasePersistedConnectionResource
 NCode.Identity.OpenId.Persistence.DataContracts.BasePersistedConnectionResource.BasePersistedConnectionResource() -> void
@@ -781,6 +783,10 @@ NCode.Identity.OpenId.Persistence.DataContracts.PersistedConnectionResource<TVal
 NCode.Identity.OpenId.Persistence.DataContracts.PersistedConnectionResource<TValue>.PersistedConnectionResource() -> void
 NCode.Identity.OpenId.Persistence.DataContracts.PersistedConnectionResource<TValue>.Value.get -> TValue
 NCode.Identity.OpenId.Persistence.DataContracts.PersistedConnectionResource<TValue>.Value.set -> void
+NCode.Identity.OpenId.Persistence.DataContracts.PersistedConnectionSecret
+NCode.Identity.OpenId.Persistence.DataContracts.PersistedConnectionSecret.PersistedConnectionSecret() -> void
+NCode.Identity.OpenId.Persistence.DataContracts.PersistedConnectionSecrets
+NCode.Identity.OpenId.Persistence.DataContracts.PersistedConnectionSecrets.PersistedConnectionSecrets() -> void
 NCode.Identity.OpenId.Persistence.DataContracts.PersistedConnectionSettings
 NCode.Identity.OpenId.Persistence.DataContracts.PersistedConnectionSettings.PersistedConnectionSettings() -> void
 NCode.Identity.OpenId.Persistence.ISupportConnectionId

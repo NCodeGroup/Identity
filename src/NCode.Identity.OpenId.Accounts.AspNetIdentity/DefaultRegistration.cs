@@ -125,7 +125,8 @@ public static class DefaultRegistration
         );
 
     /// <param name="builder">The builder proving the store-manager framework (the Entity Framework persistence) is
-    /// registered — the adapter registers a factory the store manager resolves.</param>
+    /// registered — the adapter registers a factory the store manager resolves, and protects its cursors through the
+    /// framework's <see cref="IPageCursorProtector"/>.</param>
     extension(IServiceBuilder<StoreManagerLibrary> builder)
     {
         /// <summary>

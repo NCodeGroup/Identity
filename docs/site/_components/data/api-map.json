@@ -16892,7 +16892,7 @@
       "signatures": [
         "public static class PageCursorProtectorExtensions"
       ],
-      "summary": "Provides extension methods for `IPageCursorProtector`. The extensions are the form rule of a surrogate key's cursor position: the key as 16 big-endian bytes, and no key for anything else.",
+      "summary": "Provides extension methods for `IPageCursorProtector`. The extensions are the form rules of a cursor position: a surrogate key is its 16 big-endian bytes, a text key is its UTF-8 bytes, and anything else holds no key.",
       "page": "/packages/persistence/",
       "package": "NCode.Identity.Persistence.Abstractions"
     },

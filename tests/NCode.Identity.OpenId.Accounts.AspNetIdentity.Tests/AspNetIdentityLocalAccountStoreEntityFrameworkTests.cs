@@ -7,6 +7,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using NCode.Identity.OpenId.Accounts.DataContracts;
 using NCode.Identity.OpenId.Accounts.Stores;
+using NCode.Identity.OpenId.Persistence;
 using NCode.Identity.OpenId.Persistence.Tenants;
 using NCode.Identity.Persistence;
 using NCode.Identity.Persistence.Stores;
@@ -61,6 +62,7 @@ public sealed class AspNetIdentityLocalAccountStoreEntityFrameworkTests : IAsync
 
         var serviceCollection = new ServiceCollection();
         serviceCollection.AddSingleton<IAmbientTenantAccessor>(accessor);
+        serviceCollection.AddSingleton<IPageCursorProtector>(TestPageCursorProtector.Instance);
         var databaseName = Guid.NewGuid().ToString("N");
         serviceCollection.AddDbContext<IdentityDbContext<TestTenantUser>>(options =>
             options.UseInMemoryDatabase(databaseName)
@@ -112,6 +114,29 @@ public sealed class AspNetIdentityLocalAccountStoreEntityFrameworkTests : IAsync
                 .ToList(),
             ConcurrencyToken = string.Empty,
         };
+
+    // Adds three accounts, which fill one page of two and start a second one.
+    private async ValueTask AddAccountsAsync(CancellationToken cancellationToken = default)
+    {
+        for (var number = 1; number <= 3; number++)
+        {
+            await Store.AddAsync(
+                CreateConnectionAccount(ConnectionId, $"user-{number}", $"name-{number}", null),
+                password: null,
+                cancellationToken
+            );
+        }
+    }
+
+    private async ValueTask<PagedResult<PersistedLocalAccount>> GetPageAsync(
+        string? cursor,
+        CancellationToken cancellationToken = default
+    ) =>
+        await Store.GetPageAsync(
+            ConnectionId,
+            new PageRequest { Cursor = cursor, Limit = 2 },
+            cancellationToken
+        );
 
     private static PersistedLocalAccount CreateConnectionAccount(
         string connectionId,
@@ -345,6 +370,42 @@ public sealed class AspNetIdentityLocalAccountStoreEntityFrameworkTests : IAsync
 
         var item = Assert.Single(page.Items);
         Assert.Equal("user-2", item.LocalAccountId);
+    }
+
+    [Fact]
+    public async Task GetPageAsync_WhenTheCursorIsPassedBack_ContinuesAfterTheLastAccount()
+    {
+        await AddAccountsAsync();
+
+        var first = await GetPageAsync(cursor: null);
+        var second = await GetPageAsync(first.NextCursor);
+
+        Assert.Equal(["user-1", "user-2"], first.Items.Select(item => item.LocalAccountId));
+        Assert.NotNull(first.NextCursor);
+        Assert.DoesNotContain("user-2", first.NextCursor, StringComparison.Ordinal);
+        Assert.Equal(["user-3"], second.Items.Select(item => item.LocalAccountId));
+        Assert.Null(second.NextCursor);
+    }
+
+    [Fact]
+    public async Task GetPageAsync_WhenTheCursorIsAnAccountsIdentifier_StartsTheList()
+    {
+        await AddAccountsAsync();
+
+        var page = await GetPageAsync("user-2");
+
+        Assert.Equal(["user-1", "user-2"], page.Items.Select(item => item.LocalAccountId));
+    }
+
+    [Fact]
+    public async Task GetPageAsync_WhenTheCursorPagesAnotherCollection_StartsTheList()
+    {
+        await AddAccountsAsync();
+        var cursor = TestPageCursorProtector.Instance.ProtectText("another-collection", "user-2");
+
+        var page = await GetPageAsync(cursor);
+
+        Assert.Equal(["user-1", "user-2"], page.Items.Select(item => item.LocalAccountId));
     }
 
     #endregion

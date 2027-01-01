@@ -93,11 +93,11 @@ public partial class InteractiveSecurityTests
         "CA5350:Do Not Use Weak Cryptographic Algorithms",
         Justification = "RFC 6238 computes a code with HMAC-SHA-1, which every authenticator app supports."
     )]
-    private static string ComputeCode(string setupKey, int stepOffset)
+    private static string ComputeCode(TimeProvider clock, string setupKey, int stepOffset)
     {
         var base32 = setupKey.Replace(" ", string.Empty, StringComparison.Ordinal);
         var secret = BinaryTextEncoding.DecodeToArray(base32, BinaryTextFormat.Base32);
-        var step = DateTimeOffset.UtcNow.ToUnixTimeSeconds() / 30 + stepOffset;
+        var step = clock.GetUtcNow().ToUnixTimeSeconds() / 30 + stepOffset;
         var counter = BitConverter.GetBytes(step);
         if (BitConverter.IsLittleEndian)
             Array.Reverse(counter);
@@ -110,15 +110,6 @@ public partial class InteractiveSecurityTests
             | hash[offset + 2] << 8
             | hash[offset + 3];
         return (number % 1_000_000).ToString("D6", CultureInfo.InvariantCulture);
-    }
-
-    // Waits for the next time step when the current one is about to end, so a code is judged in the step it was
-    // computed in.
-    private static async ValueTask WaitForTimeStepAsync(CancellationToken cancellationToken)
-    {
-        var elapsed = DateTimeOffset.UtcNow.ToUnixTimeSeconds() % 30;
-        if (elapsed >= 25)
-            await Task.Delay(TimeSpan.FromSeconds(30 - elapsed), cancellationToken);
     }
 
     private static async ValueTask<string> GetPageAsync(
@@ -214,11 +205,11 @@ public partial class InteractiveSecurityTests
     // completes a sign-in, and returns its key.
     private static async ValueTask<string> EnrollAsync(
         HttpClient client,
+        TimeProvider clock,
         string sessionCookie,
         CancellationToken cancellationToken
     )
     {
-        await WaitForTimeStepAsync(cancellationToken);
         var (location, setupKey) = await BeginEnrollmentAsync(
             client,
             sessionCookie,
@@ -228,7 +219,7 @@ public partial class InteractiveSecurityTests
             client,
             location,
             sessionCookie,
-            ComputeCode(setupKey, stepOffset: -1),
+            ComputeCode(clock, setupKey, stepOffset: -1),
             cancellationToken
         );
         Assert.Equal(SecurityPath + "?status=enrolled", enrolled.PathAndQuery);
@@ -381,7 +372,7 @@ public partial class InteractiveSecurityTests
     {
         var recorder = new RecordingAuditEventHandler();
         var transport = new CapturingMailTransport();
-        await using var factory = new HostApplicationFactory();
+        await using var factory = new StandingClockApplicationFactory();
         var localAccountId = await factory.SeedLocalAccountAsync(
             UserName,
             Password,
@@ -393,7 +384,12 @@ public partial class InteractiveSecurityTests
         var client = CreateClient(host);
         var sessionCookie = await SignInAsync(client, CancellationToken.None);
 
-        var setupKey = await EnrollAsync(client, sessionCookie, CancellationToken.None);
+        var setupKey = await EnrollAsync(
+            client,
+            factory.Clock,
+            sessionCookie,
+            CancellationToken.None
+        );
 
         var credentials = await GetCredentialsAsync(
             factory,
@@ -436,7 +432,7 @@ public partial class InteractiveSecurityTests
     [Fact]
     public async Task Enrollment_WrongCodes_StoreNothingAndEndTheEnrollment()
     {
-        await using var factory = new HostApplicationFactory();
+        await using var factory = new StandingClockApplicationFactory();
         var localAccountId = await factory.SeedLocalAccountAsync(
             UserName,
             Password,
@@ -469,7 +465,7 @@ public partial class InteractiveSecurityTests
             client,
             location,
             sessionCookie,
-            ComputeCode(setupKey, stepOffset: 0),
+            ComputeCode(factory.Clock, setupKey, stepOffset: 0),
             CancellationToken.None
         );
         Assert.Equal(SecurityPath + "?error=enrollment_ended", late.PathAndQuery);
@@ -482,7 +478,7 @@ public partial class InteractiveSecurityTests
     [Fact]
     public async Task Enrollment_FromAnotherSession_EndsWithoutShowingTheKey()
     {
-        await using var factory = new HostApplicationFactory();
+        await using var factory = new StandingClockApplicationFactory();
         await factory.SeedLocalAccountAsync(UserName, Password, CancellationToken.None);
         var client = CreateClient(factory);
         var sessionCookie = await SignInAsync(client, CancellationToken.None);
@@ -503,7 +499,7 @@ public partial class InteractiveSecurityTests
     [Fact]
     public async Task Enrollment_KindIsOff_IsNotOffered()
     {
-        await using var factory = new HostApplicationFactory();
+        await using var factory = new StandingClockApplicationFactory();
         await factory.SeedTenantSettingsAsync(
             new Dictionary<string, object> { [OpenIdSettingNames.TotpEnabled] = false },
             CancellationToken.None
@@ -532,7 +528,7 @@ public partial class InteractiveSecurityTests
     [InlineData(RemovePath)]
     public async Task Post_WithoutTheAntiforgeryToken_IsRefused(string path)
     {
-        await using var factory = new HostApplicationFactory();
+        await using var factory = new StandingClockApplicationFactory();
         await factory.SeedLocalAccountAsync(UserName, Password, CancellationToken.None);
         var client = CreateClient(factory);
         var sessionCookie = await SignInAsync(client, CancellationToken.None);
@@ -556,7 +552,7 @@ public partial class InteractiveSecurityTests
     {
         var recorder = new RecordingAuditEventHandler();
         var transport = new CapturingMailTransport();
-        await using var factory = new HostApplicationFactory();
+        await using var factory = new StandingClockApplicationFactory();
         var localAccountId = await factory.SeedLocalAccountAsync(
             UserName,
             Password,
@@ -566,7 +562,12 @@ public partial class InteractiveSecurityTests
         var client = CreateClient(host);
         var otherCookie = await SignInAsync(client, CancellationToken.None);
         var sessionCookie = await SignInAsync(client, CancellationToken.None);
-        var setupKey = await EnrollAsync(client, sessionCookie, CancellationToken.None);
+        var setupKey = await EnrollAsync(
+            client,
+            factory.Clock,
+            sessionCookie,
+            CancellationToken.None
+        );
         var credential = Assert.Single(
             await GetCredentialsAsync(factory, localAccountId, CancellationToken.None)
         );
@@ -602,14 +603,13 @@ public partial class InteractiveSecurityTests
         Assert.Equal(confirmPage, asked.PathAndQuery);
         var codePage = await GetPageAsync(client, confirmPage, otherCookie, CancellationToken.None);
         Assert.Contains("id=\"confirm-code\"", codePage, StringComparison.Ordinal);
-        await WaitForTimeStepAsync(CancellationToken.None);
         var confirmed = await PostAsync(
             client,
             ConfirmPath,
             otherCookie,
             new Dictionary<string, string>
             {
-                ["code"] = ComputeCode(setupKey, stepOffset: 0),
+                ["code"] = ComputeCode(factory.Clock, setupKey, stepOffset: 0),
                 ["ReturnUrl"] = SecurityPath,
             },
             CancellationToken.None
@@ -654,23 +654,27 @@ public partial class InteractiveSecurityTests
     {
         var recorder = new RecordingAuditEventHandler();
         var transport = new CapturingMailTransport();
-        await using var factory = new HostApplicationFactory();
+        await using var factory = new StandingClockApplicationFactory();
         await factory.SeedLocalAccountAsync(UserName, Password, CancellationToken.None);
         await factory.SeedPublicClientAsync(ClientId, [RedirectUri], CancellationToken.None);
         await using var host = factory.WithWebHostBuilder(UseServices(recorder, transport));
         var client = CreateClient(host);
         var firstCookie = await SignInAsync(client, CancellationToken.None);
-        var setupKey = await EnrollAsync(client, firstCookie, CancellationToken.None);
+        var setupKey = await EnrollAsync(
+            client,
+            factory.Clock,
+            firstCookie,
+            CancellationToken.None
+        );
 
         var pendingCookie = await SubmitPasswordAsync(client, CancellationToken.None);
-        await WaitForTimeStepAsync(CancellationToken.None);
         var (staleLocation, staleCookie) = await PostSignInCodeAsync(
             client,
             pendingCookie,
-            ComputeCode(setupKey, stepOffset: -3),
+            ComputeCode(factory.Clock, setupKey, stepOffset: -3),
             CancellationToken.None
         );
-        var code = ComputeCode(setupKey, stepOffset: 0);
+        var code = ComputeCode(factory.Clock, setupKey, stepOffset: 0);
         var (location, sessionCookie) = await PostSignInCodeAsync(
             client,
             pendingCookie,
@@ -716,7 +720,7 @@ public partial class InteractiveSecurityTests
     [Fact]
     public async Task SignIn_TooManyWrongCodes_EndsThePendingSignIn()
     {
-        await using var factory = new HostApplicationFactory();
+        await using var factory = new StandingClockApplicationFactory();
         await factory.SeedTenantSettingsAsync(
             new Dictionary<string, object> { [OpenIdSettingNames.PasswordFailedAttemptsLimit] = 2 },
             CancellationToken.None
@@ -724,7 +728,12 @@ public partial class InteractiveSecurityTests
         await factory.SeedLocalAccountAsync(UserName, Password, CancellationToken.None);
         var client = CreateClient(factory);
         var firstCookie = await SignInAsync(client, CancellationToken.None);
-        var setupKey = await EnrollAsync(client, firstCookie, CancellationToken.None);
+        var setupKey = await EnrollAsync(
+            client,
+            factory.Clock,
+            firstCookie,
+            CancellationToken.None
+        );
         var pendingCookie = await SubmitPasswordAsync(client, CancellationToken.None);
         for (var attempt = 0; attempt < 2; attempt++)
         {
@@ -740,7 +749,7 @@ public partial class InteractiveSecurityTests
         var (location, sessionCookie) = await PostSignInCodeAsync(
             client,
             pendingCookie,
-            ComputeCode(setupKey, stepOffset: 0),
+            ComputeCode(factory.Clock, setupKey, stepOffset: 0),
             CancellationToken.None
         );
 
@@ -751,4 +760,21 @@ public partial class InteractiveSecurityTests
     }
 
     #endregion
+
+    // A host whose clock stands still, so a code is judged in the time step it was computed in and the attempts fall in
+    // one window. Every host made from it with WithWebHostBuilder shares the clock, so the tenant keys that one host
+    // creates are never dated after the time of another.
+    private sealed class StandingClockApplicationFactory : HostApplicationFactory
+    {
+        public ShiftedTimeProvider Clock { get; } = new();
+
+        protected override void ConfigureWebHost(IWebHostBuilder builder)
+        {
+            base.ConfigureWebHost(builder);
+
+            builder.ConfigureTestServices(serviceCollection =>
+                serviceCollection.Replace(ServiceDescriptor.Singleton<TimeProvider>(Clock))
+            );
+        }
+    }
 }

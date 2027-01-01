@@ -136,26 +136,17 @@ internal sealed class ConnectionStore(
         CancellationToken cancellationToken
     )
     {
-        var local = GetLocalOrDefault(predicate);
-        if (local is null)
+        var tracked = GetLocalOrDefault(predicate);
+        if (tracked is null)
         {
             return await QueryConnections().FirstOrDefaultAsync(predicate, cancellationToken);
         }
 
-        // A connection another store tracked, such as the owner of a federated identity, carries no secrets; the
-        // mapping and the removal need them. A connection added in this unit of work has only the secrets it holds.
-        var entry = DbContext.Entry(local);
-        var secretsCollection = entry.Collection(entity => entity.Secrets);
-        if (entry.State != EntityState.Added && !secretsCollection.IsLoaded)
-        {
-            await secretsCollection
-                .Query()
-                .Include(connectionSecret => connectionSecret.Secret)
-                .LoadAsync(cancellationToken);
-            secretsCollection.IsLoaded = true;
-        }
-
-        return local;
+        // A connection that another store tracked, such as the owner of a federated identity, lacks what
+        // QueryConnections includes.
+        await LoadReferenceAsync(tracked, entity => entity.Tenant, cancellationToken);
+        await LoadSecretsAsync(tracked, entity => entity.Secrets, cancellationToken);
+        return tracked;
     }
 
     /// <inheritdoc />

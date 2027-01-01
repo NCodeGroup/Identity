@@ -125,42 +125,29 @@ internal class TenantStore(
         };
     }
 
+    // Every read of a whole tenant loads what MapFromEntityAsync maps.
+    private IQueryable<TenantEntity> QueryTenants() =>
+        DbContext
+            .Tenants.Include(tenant => tenant.Team)
+            .Include(tenant => tenant.Secrets)
+                .ThenInclude(tenantSecret => tenantSecret.Secret);
+
     /// <inheritdoc />
     protected override async ValueTask<TenantEntity?> GetEntityOrDefaultAsync(
         Expression<Func<TenantEntity, bool>> predicate,
         CancellationToken cancellationToken
     )
     {
-        var local = GetLocalOrDefault(predicate);
-        if (local is not null)
+        var tracked = GetLocalOrDefault(predicate);
+        if (tracked is null)
         {
-            // A tenant another store tracked for scoping carries neither its team nor its secrets; the mapping needs
-            // both.
-            var entry = DbContext.Entry(local);
-            var teamReference = entry.Reference(tenant => tenant.Team);
-            if (!teamReference.IsLoaded)
-            {
-                await teamReference.LoadAsync(cancellationToken);
-            }
-
-            var secretsCollection = entry.Collection(tenant => tenant.Secrets);
-            if (!secretsCollection.IsLoaded)
-            {
-                await secretsCollection
-                    .Query()
-                    .Include(tenantSecret => tenantSecret.Secret)
-                    .LoadAsync(cancellationToken);
-                secretsCollection.IsLoaded = true;
-            }
-
-            return local;
+            return await QueryTenants().SingleOrDefaultAsync(predicate, cancellationToken);
         }
 
-        return await DbContext
-            .Tenants.Include(tenant => tenant.Team)
-            .Include(tenant => tenant.Secrets)
-                .ThenInclude(tenantSecret => tenantSecret.Secret)
-            .SingleOrDefaultAsync(predicate, cancellationToken);
+        // A tenant that another store tracked for scoping lacks what QueryTenants includes.
+        await LoadReferenceAsync(tracked, tenant => tenant.Team, cancellationToken);
+        await LoadSecretsAsync(tracked, tenant => tenant.Secrets, cancellationToken);
+        return tracked;
     }
 
     /// <inheritdoc />
@@ -183,11 +170,7 @@ internal class TenantStore(
         CancellationToken cancellationToken
     )
     {
-        var query = DbContext
-            .Tenants.Include(tenant => tenant.Team)
-            .Include(tenant => tenant.Secrets)
-                .ThenInclude(tenantSecret => tenantSecret.Secret)
-            .AsQueryable();
+        var query = QueryTenants();
 
         if (afterId is { } id)
         {

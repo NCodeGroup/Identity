@@ -201,7 +201,27 @@ public class TokenExchangeEndpointTests
             connection: "local",
             CancellationToken.None
         );
-        var (otherStatusCode, otherBody) = await ExchangeAsync(
+
+        Assert.True(statusCode == HttpStatusCode.OK, body.GetRawText());
+    }
+
+    // The client lists both connections, so the request alone rules out the one the subject signed in through.
+    [Fact]
+    public async Task PostToken_WhenTheRequestNamesAnotherConnection_ReturnsInvalidRequest()
+    {
+        await using var factory = new ConfiguredHostApplicationFactory(Configuration);
+        await SeedExchangingClientAsync(
+            factory,
+            ClientId,
+            "https://api.integration.test",
+            ["local", "other"],
+            CancellationToken.None
+        );
+        await factory.SeedLocalAccountAsync(UserName, Password, CancellationToken.None);
+        using var client = factory.CreateClient();
+        var userToken = await GetUserTokenAsync(client, CancellationToken.None);
+
+        var (statusCode, body) = await ExchangeAsync(
             client,
             ClientId,
             userToken,
@@ -210,10 +230,9 @@ public class TokenExchangeEndpointTests
             CancellationToken.None
         );
 
-        Assert.True(statusCode == HttpStatusCode.OK, body.GetRawText());
         AssertRefused(
-            otherStatusCode,
-            otherBody,
+            statusCode,
+            body,
             "invalid_request",
             "The end-user's connection does not match the requested connection."
         );

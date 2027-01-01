@@ -543,10 +543,6 @@ public sealed class ConnectionPromotionContributorTests : IDisposable
         Assert.Equal("Corp", note.ResourceId);
     }
 
-    #endregion
-
-    #region Credential Tests
-
     [Fact]
     public async Task PlanAsync_WhenACreatedConnectionNeedsACredential_NotesIt()
     {
@@ -565,29 +561,6 @@ public sealed class ConnectionPromotionContributorTests : IDisposable
     }
 
     [Fact]
-    public async Task ApplyAsync_WhenACreatedConnectionNeedsACredential_AddsItDisabledWithoutOne()
-    {
-        var context = SetupCredentialPromotion(
-            CreateSource(optionsJson: SourceOptions),
-            target: null
-        );
-        SetupMint();
-        PersistedConnection? added = null;
-        MockConnectionStore
-            .Setup(x => x.AddAsync(It.IsAny<PersistedConnection>(), CancellationToken.None))
-            .Callback<PersistedConnection, CancellationToken>((item, _) => added = item)
-            .Returns(ValueTask.CompletedTask)
-            .Verifiable();
-
-        await CreateContributor().ApplyAsync(context, CancellationToken.None);
-
-        Assert.NotNull(added);
-        Assert.False(added.IsEnabled);
-        Assert.Empty(added.Secrets.Value);
-        Assert.True(JsonElement.DeepEquals(JsonElement.Parse(SourceOptions), added.Options));
-    }
-
-    [Fact]
     public async Task PlanAsync_WhenTheCreatedConnectionAwaitsItsCredential_IsUnchangedAndNotedAgain()
     {
         var context = SetupCredentialPromotion(
@@ -602,54 +575,6 @@ public sealed class ConnectionPromotionContributorTests : IDisposable
             TenantPromotionNoteCodes.CredentialRequired,
             Assert.Single(context.Notes).Code
         );
-    }
-
-    [Theory]
-    [InlineData(false, true)]
-    [InlineData(true, true)]
-    [InlineData(true, false)]
-    public async Task ApplyAsync_WhenTheTargetHoldsACredential_KeepsItsRegistrationAndCopiesTheRest(
-        bool isTargetEnabled,
-        bool isSourceEnabled
-    )
-    {
-        var target = CreateTarget(
-            isEnabled: isTargetEnabled,
-            optionsJson: TargetOptions,
-            secrets: [CreateCredential()]
-        );
-        var context = SetupCredentialPromotion(
-            CreateSource(isEnabled: isSourceEnabled, optionsJson: SourceOptions),
-            target
-        );
-        PersistedConnection? updated = null;
-        MockConnectionStore
-            .Setup(x => x.UpdateAsync(It.IsAny<PersistedConnection>(), CancellationToken.None))
-            .Callback<PersistedConnection, CancellationToken>((item, _) => updated = item)
-            .Returns(ValueTask.CompletedTask)
-            .Verifiable();
-
-        await CreateContributor().ApplyAsync(context, CancellationToken.None);
-
-        Assert.NotNull(updated);
-        Assert.True(JsonElement.DeepEquals(JsonElement.Parse(PromotedOptions), updated.Options));
-        Assert.Equal(isSourceEnabled, updated.IsEnabled);
-        Assert.Equal("credential-1", Assert.Single(updated.Secrets.Value).SecretId);
-    }
-
-    [Fact]
-    public async Task ApplyAsync_WhenTheEnabledTargetHoldsNoCredential_LeavesItEnabled()
-    {
-        var target = CreateTarget(isEnabled: true, optionsJson: TargetOptions);
-        var context = SetupCredentialPromotion(CreateSource(optionsJson: SourceOptions), target);
-        MockConnectionStore
-            .Setup(x => x.UpdateAsync(target, CancellationToken.None))
-            .Returns(ValueTask.CompletedTask)
-            .Verifiable();
-
-        await CreateContributor().ApplyAsync(context, CancellationToken.None);
-
-        Assert.True(target.IsEnabled);
     }
 
     [Fact]
@@ -680,24 +605,6 @@ public sealed class ConnectionPromotionContributorTests : IDisposable
 
         Assert.Equal(TenantPromotionActions.Unchanged, Assert.Single(context.Changes).Action);
         Assert.Empty(context.Notes);
-    }
-
-    [Fact]
-    public async Task ApplyAsync_WhenTheTargetLacksAMemberOfTheRegistration_LeavesItOut()
-    {
-        var target = CreateTarget(
-            optionsJson: """{"issuer":"https://prod.example.test"}""",
-            secrets: [CreateCredential()]
-        );
-        var context = SetupCredentialPromotion(CreateSource(optionsJson: SourceOptions), target);
-        MockConnectionStore
-            .Setup(x => x.UpdateAsync(target, CancellationToken.None))
-            .Returns(ValueTask.CompletedTask)
-            .Verifiable();
-
-        await CreateContributor().ApplyAsync(context, CancellationToken.None);
-
-        Assert.False(target.Options.TryGetProperty("client_id", out _));
     }
 
     #endregion
@@ -819,6 +726,95 @@ public sealed class ConnectionPromotionContributorTests : IDisposable
         await CreateContributor().ApplyAsync(context, CancellationToken.None);
 
         Assert.Empty(context.AuditEvents);
+    }
+
+    [Fact]
+    public async Task ApplyAsync_WhenACreatedConnectionNeedsACredential_AddsItDisabledWithoutOne()
+    {
+        var context = SetupCredentialPromotion(
+            CreateSource(optionsJson: SourceOptions),
+            target: null
+        );
+        SetupMint();
+        PersistedConnection? added = null;
+        MockConnectionStore
+            .Setup(x => x.AddAsync(It.IsAny<PersistedConnection>(), CancellationToken.None))
+            .Callback<PersistedConnection, CancellationToken>((item, _) => added = item)
+            .Returns(ValueTask.CompletedTask)
+            .Verifiable();
+
+        await CreateContributor().ApplyAsync(context, CancellationToken.None);
+
+        Assert.NotNull(added);
+        Assert.False(added.IsEnabled);
+        Assert.Empty(added.Secrets.Value);
+        Assert.True(JsonElement.DeepEquals(JsonElement.Parse(SourceOptions), added.Options));
+    }
+
+    [Theory]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    [InlineData(true, false)]
+    public async Task ApplyAsync_WhenTheTargetHoldsACredential_KeepsItsRegistrationAndCopiesTheRest(
+        bool isTargetEnabled,
+        bool isSourceEnabled
+    )
+    {
+        var target = CreateTarget(
+            isEnabled: isTargetEnabled,
+            optionsJson: TargetOptions,
+            secrets: [CreateCredential()]
+        );
+        var context = SetupCredentialPromotion(
+            CreateSource(isEnabled: isSourceEnabled, optionsJson: SourceOptions),
+            target
+        );
+        PersistedConnection? updated = null;
+        MockConnectionStore
+            .Setup(x => x.UpdateAsync(It.IsAny<PersistedConnection>(), CancellationToken.None))
+            .Callback<PersistedConnection, CancellationToken>((item, _) => updated = item)
+            .Returns(ValueTask.CompletedTask)
+            .Verifiable();
+
+        await CreateContributor().ApplyAsync(context, CancellationToken.None);
+
+        Assert.NotNull(updated);
+        Assert.True(JsonElement.DeepEquals(JsonElement.Parse(PromotedOptions), updated.Options));
+        Assert.Equal(isSourceEnabled, updated.IsEnabled);
+        Assert.Equal("credential-1", Assert.Single(updated.Secrets.Value).SecretId);
+    }
+
+    [Fact]
+    public async Task ApplyAsync_WhenTheEnabledTargetHoldsNoCredential_LeavesItEnabled()
+    {
+        var target = CreateTarget(isEnabled: true, optionsJson: TargetOptions);
+        var context = SetupCredentialPromotion(CreateSource(optionsJson: SourceOptions), target);
+        MockConnectionStore
+            .Setup(x => x.UpdateAsync(target, CancellationToken.None))
+            .Returns(ValueTask.CompletedTask)
+            .Verifiable();
+
+        await CreateContributor().ApplyAsync(context, CancellationToken.None);
+
+        Assert.True(target.IsEnabled);
+    }
+
+    [Fact]
+    public async Task ApplyAsync_WhenTheTargetLacksAMemberOfTheRegistration_LeavesItOut()
+    {
+        var target = CreateTarget(
+            optionsJson: """{"issuer":"https://prod.example.test"}""",
+            secrets: [CreateCredential()]
+        );
+        var context = SetupCredentialPromotion(CreateSource(optionsJson: SourceOptions), target);
+        MockConnectionStore
+            .Setup(x => x.UpdateAsync(target, CancellationToken.None))
+            .Returns(ValueTask.CompletedTask)
+            .Verifiable();
+
+        await CreateContributor().ApplyAsync(context, CancellationToken.None);
+
+        Assert.False(target.Options.TryGetProperty("client_id", out _));
     }
 
     #endregion

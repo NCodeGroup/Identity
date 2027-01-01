@@ -18,6 +18,8 @@ public sealed class DefaultConnectionValidatorTests : IDisposable
 {
     private const string TenantId = "tenant-1";
     private const string StrategyName = "test";
+    private const string CurrentOptions =
+        """{"issuer":"https://idp.example.test","client_id":"client-1"}""";
 
     private MockRepository MockRepository { get; }
     private Mock<IConnectionStrategyCatalog> MockCatalog { get; }
@@ -90,7 +92,48 @@ public sealed class DefaultConnectionValidatorTests : IDisposable
             .Returns(changeError);
     }
 
+    private async ValueTask<ManagementError?> ValidateIssuerChangeAsync(
+        string proposedOptions,
+        PersistedSecret[] secrets,
+        string? issuerOption,
+        CancellationToken cancellationToken
+    )
+    {
+        SetupStrategy(null);
+        // The validator reads the member only for a connection that holds a shared secret.
+        if (secrets.Any(secret => secret.SecretType == SecretTypes.Symmetric))
+        {
+            MockStrategy.Setup(x => x.IssuerOption).Returns(issuerOption).Verifiable();
+        }
+        var connection = new PersistedConnectionBuilder
+        {
+            TenantId = TenantId,
+            Strategy = StrategyName,
+            Options = JsonElement.Parse(proposedOptions),
+            Secrets = secrets,
+        }.Build();
+
+        return await Validator.ValidateUpdateAsync(
+            connection,
+            JsonElement.Parse(CurrentOptions),
+            MockStoreManager.Object,
+            cancellationToken
+        );
+    }
+
+    private static PersistedSecret CreateSharedSecret() => new PersistedSecretBuilder().Build();
+
+    private static PersistedSecret CreateKeyPair() =>
+        new PersistedSecretBuilder
+        {
+            SecretType = "ecc",
+            SecretEncoding = SecretEncodings.Pkcs8,
+            PublicKey = "public-key",
+        }.Build();
+
     #endregion
+
+    #region ValidateCreateAsync Tests
 
     [Fact]
     public async Task ValidateCreateAsync_InvalidName_ReturnsBadRequest()
@@ -238,6 +281,10 @@ public sealed class DefaultConnectionValidatorTests : IDisposable
         Assert.Null(result);
     }
 
+    #endregion
+
+    #region ValidateUpdateAsync Tests
+
     [Fact]
     public async Task ValidateUpdateAsync_InvalidOptions_ReturnsStrategyError()
     {
@@ -285,50 +332,6 @@ public sealed class DefaultConnectionValidatorTests : IDisposable
 
         Assert.Null(result);
     }
-
-    #region Issuer Change Tests
-
-    private const string CurrentOptions =
-        """{"issuer":"https://idp.example.test","client_id":"client-1"}""";
-
-    private async ValueTask<ManagementError?> ValidateIssuerChangeAsync(
-        string proposedOptions,
-        PersistedSecret[] secrets,
-        string? issuerOption,
-        CancellationToken cancellationToken
-    )
-    {
-        SetupStrategy(null);
-        // The validator reads the member only for a connection that holds a shared secret.
-        if (secrets.Any(secret => secret.SecretType == SecretTypes.Symmetric))
-        {
-            MockStrategy.Setup(x => x.IssuerOption).Returns(issuerOption).Verifiable();
-        }
-        var connection = new PersistedConnectionBuilder
-        {
-            TenantId = TenantId,
-            Strategy = StrategyName,
-            Options = JsonElement.Parse(proposedOptions),
-            Secrets = secrets,
-        }.Build();
-
-        return await Validator.ValidateUpdateAsync(
-            connection,
-            JsonElement.Parse(CurrentOptions),
-            MockStoreManager.Object,
-            cancellationToken
-        );
-    }
-
-    private static PersistedSecret CreateSharedSecret() => new PersistedSecretBuilder().Build();
-
-    private static PersistedSecret CreateKeyPair() =>
-        new PersistedSecretBuilder
-        {
-            SecretType = "ecc",
-            SecretEncoding = SecretEncodings.Pkcs8,
-            PublicKey = "public-key",
-        }.Build();
 
     [Theory]
     [InlineData("""{"issuer":"https://attacker.example.test","client_id":"client-1"}""")]

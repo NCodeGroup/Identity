@@ -420,12 +420,17 @@ public sealed class ConnectionStoreSecretsTests : IAsyncLifetime
     {
         await SeedAsync(CancellationToken.None);
 
-        await Assert.ThrowsAsync<InvalidOperationException>(async () =>
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(async () =>
             await Store.AddSecretAsync(
                 ConnectionId,
                 CreateSharedSecret("Secret-1"),
                 CancellationToken.None
             )
+        );
+
+        Assert.Equal(
+            "A secret with SecretId='Secret-1' already exists for the connection with ConnectionId='conn-1'.",
+            exception.Message
         );
     }
 

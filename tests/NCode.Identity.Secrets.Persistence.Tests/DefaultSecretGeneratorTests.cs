@@ -1038,12 +1038,14 @@ public class DefaultSecretGeneratorTests : BaseTests, IAsyncLifetime
         var protector = CreateProtector();
         using var secretValue = Secret.Create<char>([]);
 
-        Assert.Throws<ArgumentException>(() =>
-            Generator.ImportReversibleSharedSecret(
-                protector,
-                CreateImportRequest("import-empty"),
-                secretValue
-            )
+        Assert.Throws<ArgumentException>(
+            "secretValue",
+            () =>
+                Generator.ImportReversibleSharedSecret(
+                    protector,
+                    CreateImportRequest("import-empty"),
+                    secretValue
+                )
         );
     }
 

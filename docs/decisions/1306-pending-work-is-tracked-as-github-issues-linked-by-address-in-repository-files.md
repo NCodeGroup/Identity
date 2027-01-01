@@ -39,8 +39,8 @@ an issue.
    files each one as an issue labeled `follow-up` (the `follow-up-label` of `AGENTS.md`'s Landing section) unless the
    person drops it; the issue takes its area label when it is triaged.
 3. **A plan names its issues on its `Issue:` line**, up to three. The planning command posts the plan to each one once,
-   and the pull request ends with one `Closes #123` line per issue, so the merge closes them. An issue the plan only
-   refers to goes on a `Refs:` line and stays open.
+   and the pull request has one `Closes #123` line per issue right after its summary, before any list, so the merge
+   closes them. An issue the plan only refers to goes on a `Refs:` line and stays open.
 4. **A Markdown file in the repository links an issue by its address:**
    `[#123](https://github.com/NCodeGroup/Identity/issues/123)`, or
    `[owner/repo#123](https://github.com/owner/repo/issues/123)` for another repository.

@@ -119,6 +119,7 @@ internal sealed class DefaultInteractiveSessionProofs(
         }
         catch (JsonException)
         {
+            // A malformed record proves nothing, so it reads as no proof and the end user confirms themselves again.
             return null;
         }
 

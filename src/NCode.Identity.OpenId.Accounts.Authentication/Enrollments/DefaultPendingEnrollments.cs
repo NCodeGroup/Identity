@@ -157,6 +157,8 @@ internal sealed class DefaultPendingEnrollments(
         }
         catch (JsonException)
         {
+            // A malformed record holds no secret to confirm, so the enrollment has ended and the end user begins
+            // another.
             return null;
         }
 
@@ -261,8 +263,9 @@ internal sealed class DefaultPendingEnrollments(
     {
         var key = CreateKey(openIdContext, owner, enrollmentId);
 
-        // Each lost swap is another counted response or the end of the enrollment, so an enrollment whose swaps are all
-        // lost has taken its last response.
+        // Only a written swap counts a response. A swap is lost when another response was counted or the enrollment
+        // ended in between, and the record is then read again. When every round is lost, the other responses have used
+        // up the attempts, so the result is null and the caller refuses this response.
         for (var round = 1; round <= MaxAttempts; round++)
         {
             var stored = await ReadOrDefaultAsync(key, cancellationToken);
@@ -292,8 +295,6 @@ internal sealed class DefaultPendingEnrollments(
             {
                 return MaxAttempts - attempts;
             }
-
-            // Another response changed or ended the enrollment, so it is read again.
         }
 
         return null;

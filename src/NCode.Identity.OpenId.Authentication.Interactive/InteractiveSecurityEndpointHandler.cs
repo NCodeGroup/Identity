@@ -343,8 +343,8 @@ internal sealed class InteractiveSecurityEndpointHandler(
     /// <summary>
     /// Confirms the end user from what the confirmation page posts: the password, which starts a proof; the kind of a
     /// second factor, which asks for it; or the code of the second factor the end user was asked for, which completes
-    /// the proof. It redirects to the return URL once the proof is complete, and otherwise back to the page, with
-    /// <c>?error=</c> when what was posted is refused.
+    /// the proof. It always redirects to the confirmation page, with <c>?error=</c> when what was posted is refused,
+    /// and that page redirects on to the return URL once the proof is complete.
     /// </summary>
     public async ValueTask<IResult> PostConfirmAsync(
         HttpContext httpContext,
@@ -471,7 +471,7 @@ internal sealed class InteractiveSecurityEndpointHandler(
             return RedirectToConfirm(httpContext, enrollUrl, languageTag, error: null);
         }
 
-        var locale = SelectLocale(httpContext);
+        var locale = SelectLocale(httpContext, languageTag);
         var enrollmentContext = CreateEnrollmentContext(session, locale);
         using var setup = await enroller.GetSetupOrDefaultAsync(
             enrollmentContext,

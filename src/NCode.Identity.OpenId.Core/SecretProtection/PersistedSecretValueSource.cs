@@ -11,8 +11,8 @@ using NCode.Identity.Secrets.Persistence.Protection;
 namespace NCode.Identity.OpenId.SecretProtection;
 
 /// <summary>
-/// Finds the stored secrets that master keys protect: for a tenant owner, the secrets of the tenant, of its clients and
-/// of its resource servers. Any other owner, the platform included, holds none.
+/// Finds the stored secrets that master keys protect: for a tenant owner, the secrets of the tenant, of its clients, of
+/// its resource servers and of its connections. Any other owner, the platform included, holds none.
 /// </summary>
 // See ADR-1407.
 internal sealed class PersistedSecretValueSource(

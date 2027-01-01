@@ -13,7 +13,7 @@ namespace NCode.Identity.OpenId.Persistence.EntityFramework.Configuration;
 /// the entities of that host's slices.
 /// </summary>
 // See ADR-1052.
-internal sealed class OpenIdModelCacheKeyFactory : IModelCacheKeyFactory
+internal class OpenIdModelCacheKeyFactory : IModelCacheKeyFactory
 {
     /// <inheritdoc />
     public object Create(DbContext context, bool designTime)

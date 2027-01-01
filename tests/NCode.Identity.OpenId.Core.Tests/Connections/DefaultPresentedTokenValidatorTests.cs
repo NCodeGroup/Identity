@@ -1,6 +1,7 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: Apache-2.0
 
+using System.Collections.Frozen;
 using System.Collections.Immutable;
 using System.Security.Claims;
 using System.Text.Json;
@@ -140,12 +141,14 @@ public class DefaultPresentedTokenValidatorTests : BaseTests
 
     private static PresentedTokenOptions Options(
         string[] uses,
-        Dictionary<string, ImmutableArray<string>>? audiences
+        IReadOnlyDictionary<string, ImmutableArray<string>>? audiences
     ) =>
         new()
         {
             Uses = [.. uses],
-            Audiences = audiences ?? new Dictionary<string, ImmutableArray<string>>(),
+            Audiences =
+                audiences?.ToFrozenDictionary(StringComparer.Ordinal)
+                ?? FrozenDictionary<string, ImmutableArray<string>>.Empty,
         };
 
     private static PresentedTokenOptions OptionsWithAudience(string audience)

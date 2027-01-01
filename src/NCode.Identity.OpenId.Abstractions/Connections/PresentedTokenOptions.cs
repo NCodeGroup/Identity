@@ -1,8 +1,8 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: Apache-2.0
 
+using System.Collections.Frozen;
 using System.Collections.Immutable;
-using System.Collections.ObjectModel;
 using System.Diagnostics.CodeAnalysis;
 using System.Text.Json;
 using JetBrains.Annotations;
@@ -24,15 +24,8 @@ public sealed class PresentedTokenOptions
     /// </summary>
     public static PresentedTokenOptions Empty { get; } = CreateEmpty();
 
-    private static PresentedTokenOptions CreateEmpty()
-    {
-        var audiences = new Dictionary<string, ImmutableArray<string>>(StringComparer.Ordinal);
-        return new PresentedTokenOptions
-        {
-            Uses = [],
-            Audiences = new ReadOnlyDictionary<string, ImmutableArray<string>>(audiences),
-        };
-    }
+    private static PresentedTokenOptions CreateEmpty() =>
+        new() { Uses = [], Audiences = FrozenDictionary<string, ImmutableArray<string>>.Empty };
 
     /// <summary>
     /// Gets the uses a token of the connection's provider counts for, such as the <see cref="PresentedTokenUses"/>
@@ -44,7 +37,7 @@ public sealed class PresentedTokenOptions
     /// Gets, for an audience a provider writes into its tokens, the identifiers of the clients that may present a token
     /// carrying it. An audience without an entry entitles no client.
     /// </summary>
-    public required IReadOnlyDictionary<string, ImmutableArray<string>> Audiences { get; init; }
+    public required FrozenDictionary<string, ImmutableArray<string>> Audiences { get; init; }
 
     /// <summary>
     /// Determines whether a use is listed.
@@ -126,7 +119,7 @@ public sealed class PresentedTokenOptions
         options = new PresentedTokenOptions
         {
             Uses = uses,
-            Audiences = new ReadOnlyDictionary<string, ImmutableArray<string>>(audiences),
+            Audiences = audiences.ToFrozenDictionary(StringComparer.Ordinal),
         };
         error = null;
         return true;

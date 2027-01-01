@@ -40,13 +40,6 @@ internal class DefaultPresentedTokenValidator(
     private const string ClientMismatch = "client_mismatch";
     private const string UnsupportedUse = "unsupported_use";
 
-    private const string ApplicationTypePrefix = "application/";
-    private const string JwtType = "JWT";
-    private const string AccessTokenType = "at+jwt";
-
-    private const string TypeHeader = "typ";
-    private const string ClientIdClaim = "client_id";
-    private const string AuthorizedPartyClaim = "azp";
     private const string AuthenticationType = "presented";
 
     // A compact JWS has a header, a payload and a signature.
@@ -394,7 +387,7 @@ internal class DefaultPresentedTokenValidator(
 
         // A token addressed to this tenant alone, typed 'JWT' or untyped, is an assertion that the JWT bearer grant
         // spends once, when a connection of the issuer lists that use.
-        var isJwtOrUntyped = type is null || IsType(type, JwtType);
+        var isJwtOrUntyped = type is null || IsType(type, JoseTokenTypes.Jwt);
         if (assertionListed && isJwtOrUntyped && NamesOnlyTenant(openIdContext, audiences))
             return AssertionToken;
 
@@ -402,10 +395,10 @@ internal class DefaultPresentedTokenValidator(
         if (TryReadString(payload, JoseClaimNames.Payload.Sub, out var subject))
         {
             var isClientId =
-                TryReadString(payload, ClientIdClaim, out var clientId)
+                TryReadString(payload, JoseClaimNames.Payload.ClientId, out var clientId)
                 && string.Equals(subject, clientId, StringComparison.Ordinal);
             var isAuthorizedParty =
-                TryReadString(payload, AuthorizedPartyClaim, out var authorizedParty)
+                TryReadString(payload, JoseClaimNames.Payload.Azp, out var authorizedParty)
                 && string.Equals(subject, authorizedParty, StringComparison.Ordinal);
             if (isClientId || isAuthorizedParty)
                 return ClientToken;
@@ -425,7 +418,10 @@ internal class DefaultPresentedTokenValidator(
         var header = validation.Header;
         var payload = validation.Payload;
 
-        if (!TryReadType(header, out var type) || (type is not null && !IsType(type, JwtType)))
+        if (
+            !TryReadType(header, out var type)
+            || (type is not null && !IsType(type, JoseTokenTypes.Jwt))
+        )
             return InvalidType;
 
         if (
@@ -435,10 +431,10 @@ internal class DefaultPresentedTokenValidator(
             return AudienceMismatch;
 
         // The assertion names a client of this server only when it carries client_id.
-        if (HasClaim(payload, ClientIdClaim))
+        if (HasClaim(payload, JoseClaimNames.Payload.ClientId))
         {
             var isSameClient =
-                TryReadString(payload, ClientIdClaim, out var clientId)
+                TryReadString(payload, JoseClaimNames.Payload.ClientId, out var clientId)
                 && string.Equals(clientId, openIdClient.ClientId, StringComparison.Ordinal);
             if (!isSameClient)
                 return ClientMismatch;
@@ -509,7 +505,7 @@ internal class DefaultPresentedTokenValidator(
                 StringComparison.Ordinal
             )
         )
-            return type is null || IsType(type, JwtType);
+            return type is null || IsType(type, JoseTokenTypes.Jwt);
 
         if (
             string.Equals(
@@ -518,7 +514,7 @@ internal class DefaultPresentedTokenValidator(
                 StringComparison.Ordinal
             )
         )
-            return type is not null && IsType(type, AccessTokenType);
+            return type is not null && IsType(type, JoseTokenTypes.AccessTokenJwt);
 
         if (
             string.Equals(
@@ -527,19 +523,16 @@ internal class DefaultPresentedTokenValidator(
                 StringComparison.Ordinal
             )
         )
-            return type is null || IsType(type, JwtType) || IsType(type, AccessTokenType);
+            return type is null
+                || IsType(type, JoseTokenTypes.Jwt)
+                || IsType(type, JoseTokenTypes.AccessTokenJwt);
 
         return false;
     }
 
     // The optional 'application/' prefix of a media type is ignored, and media types compare without case.
-    private static bool IsType(string type, string expected)
-    {
-        var bare = type.StartsWith(ApplicationTypePrefix, StringComparison.OrdinalIgnoreCase)
-            ? type[ApplicationTypePrefix.Length..]
-            : type;
-        return string.Equals(bare, expected, StringComparison.OrdinalIgnoreCase);
-    }
+    private static bool IsType(string type, string expected) =>
+        JoseTokenTypes.AreSame(type, expected);
 
     // Reads the 'typ' header, where an absent one reads as null and a malformed one fails.
     private static bool TryReadType(JsonElement header, out string? type)
@@ -548,7 +541,7 @@ internal class DefaultPresentedTokenValidator(
         if (header.ValueKind != JsonValueKind.Object)
             return false;
 
-        if (!header.TryGetProperty(TypeHeader, out var element))
+        if (!header.TryGetProperty(JoseClaimNames.Header.Typ, out var element))
             return true;
 
         if (element.ValueKind != JsonValueKind.String)

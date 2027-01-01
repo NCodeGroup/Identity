@@ -7,6 +7,7 @@ using NCode.Identity.OpenId.Connections;
 using NCode.Identity.OpenId.Management.Endpoints.Clients;
 using NCode.Identity.OpenId.Persistence.DataContracts;
 using NCode.Identity.OpenId.Persistence.Stores;
+using NCode.Identity.OpenId.Settings;
 using NCode.Identity.Persistence.Stores;
 using NCode.Identity.Settings;
 using NCode.Jose.Json;
@@ -280,6 +281,37 @@ public sealed class DefaultConnectionValidatorTests : IDisposable
 
         Assert.NotNull(result);
         Assert.Equal(StatusCodes.Status404NotFound, result.StatusCode);
+    }
+
+    // The management route group's filter answers the exception with 409, so the validator lets it through.
+    [Fact]
+    public async Task ValidateCreateAsync_UnreadableTenantSettings_LetsTheFailureThrough()
+    {
+        var failure = new UnreadableSettingsException(
+            OpenIdSettingScopes.Tenant,
+            TenantId,
+            new JsonException("The document is unreadable.")
+        );
+        MockSettingsEvaluator
+            .Setup(x =>
+                x.MergeTenantSettingsAsync(
+                    TenantId,
+                    MockStoreManager.Object,
+                    CancellationToken.None
+                )
+            )
+            .ThrowsAsync(failure)
+            .Verifiable();
+
+        var exception = await Assert.ThrowsAsync<UnreadableSettingsException>(async () =>
+            await Validator.ValidateCreateAsync(
+                CreateConnection(),
+                MockStoreManager.Object,
+                CancellationToken.None
+            )
+        );
+
+        Assert.Same(failure, exception);
     }
 
     [Fact]

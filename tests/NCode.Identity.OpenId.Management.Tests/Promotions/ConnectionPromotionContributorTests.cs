@@ -82,7 +82,7 @@ public sealed class ConnectionPromotionContributorTests : IDisposable
                     MockTeamSettings.Object,
                     OpenIdSettingScopes.Tenant,
                     It.Is<JsonElement>(document =>
-                        JsonElement.DeepEquals(document, JsonElements.EmptyObject)
+                        JsonElement.DeepEquals(document, PromotedTenantSettings)
                     )
                 )
             )
@@ -113,6 +113,10 @@ public sealed class ConnectionPromotionContributorTests : IDisposable
             MockCryptoService.Object
         );
 
+    // Differs from the target tenant's stored settings, so a test tells which of the two judged the options.
+    private static JsonElement PromotedTenantSettings { get; } =
+        JsonElement.Parse("""{"promoted":true}""");
+
     private static PersistedTenant CreateTenant(string tenantId) =>
         new PersistedTenantBuilder { TenantId = tenantId, TeamId = TeamId }.Build();
 
@@ -127,7 +131,7 @@ public sealed class ConnectionPromotionContributorTests : IDisposable
             AmbientTenantAccessor = MockAmbientTenantAccessor.Object,
             JsonSerializerOptions = new JsonSerializerOptions(),
             EnvironmentSettings = [],
-            TargetTenantSettings = JsonElements.EmptyObject,
+            TargetTenantSettings = PromotedTenantSettings,
         };
 
     private static TenantConfigurationDocument CreateDocument() =>
@@ -413,6 +417,30 @@ public sealed class ConnectionPromotionContributorTests : IDisposable
         var error = Assert.Single(context.Errors);
         Assert.Equal("Corp", error.ResourceId);
         Assert.Contains("The document is unreadable.", error.Detail);
+    }
+
+    // The management route group's filter answers the exception with 409, so the contributor lets it through.
+    [Fact]
+    public async Task PlanAsync_WhenTheTeamSettingsCannotBeRead_LetsTheFailureThrough()
+    {
+        var failure = new UnreadableSettingsException(
+            OpenIdSettingScopes.Team,
+            TeamId,
+            new JsonException("The document is unreadable.")
+        );
+        MockEffectiveSettingsResolver
+            .Setup(x => x.ResolveTeamAsync(TeamId, CancellationToken.None))
+            .ThrowsAsync(failure)
+            .Verifiable();
+        SetupStores();
+        SourceDocument.Connections.Add(CreateSource());
+        var context = CreateContext();
+
+        var exception = await Assert.ThrowsAsync<UnreadableSettingsException>(async () =>
+            await CreateContributor().PlanAsync(context, CancellationToken.None)
+        );
+
+        Assert.Same(failure, exception);
     }
 
     [Fact]

@@ -228,9 +228,12 @@ internal sealed partial class DefaultClaimShapingApi : IClaimShapingApi
 
         if (SubjectClaims is not null)
         {
-            var matches = SubjectClaims
-                .Where(claim => string.Equals(claim.Type, claimType, StringComparison.Ordinal))
-                .ToList();
+            var matches = new List<Claim>();
+            foreach (var claim in SubjectClaims)
+            {
+                if (string.Equals(claim.Type, claimType, StringComparison.Ordinal))
+                    matches.Add(claim);
+            }
 
             foreach (var claim in matches)
                 SubjectClaims.Remove(claim);

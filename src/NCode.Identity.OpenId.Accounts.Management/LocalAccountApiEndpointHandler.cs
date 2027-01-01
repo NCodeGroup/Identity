@@ -1475,7 +1475,14 @@ internal class LocalAccountApiEndpointHandler(
                 }
 
                 var credentials = await credentialStore.GetByAccountAsync(localAccountId, token);
-                return credentials.Select(ToSecondFactorResource).ToList();
+                var resources = new List<LocalAccountSecondFactorResource>(credentials.Count);
+                foreach (var credential in credentials)
+                {
+                    var resource = ToSecondFactorResource(credential);
+                    resources.Add(resource);
+                }
+
+                return resources;
             },
             items => new CollectionResource<LocalAccountSecondFactorResource> { Items = items },
             cancellationToken
@@ -1603,9 +1610,16 @@ internal class LocalAccountApiEndpointHandler(
                 localAccountId,
                 cancellationToken
             );
-            var target = existing.FirstOrDefault(credential =>
-                string.Equals(credential.CredentialId, credentialId, StringComparison.Ordinal)
-            );
+            PersistedLocalAccountCredential? target = null;
+            foreach (var credential in existing)
+            {
+                if (string.Equals(credential.CredentialId, credentialId, StringComparison.Ordinal))
+                {
+                    target = credential;
+                    break;
+                }
+            }
+
             if (target is null)
             {
                 return ManagementProblems.ResourceNotFound();
@@ -1629,13 +1643,12 @@ internal class LocalAccountApiEndpointHandler(
         }
 
         // The audit names the kind and the identifier of each removed credential, never a name, secret or data.
-        var removedSecondFactors = removed
-            .Select(credential => new
-            {
-                kind = credential.Kind,
-                credentialId = credential.CredentialId,
-            })
-            .ToList();
+        var removedSecondFactors = new List<object>(removed.Count);
+        foreach (var credential in removed)
+        {
+            var entry = new { kind = credential.Kind, credentialId = credential.CredentialId };
+            removedSecondFactors.Add(entry);
+        }
         var auditValues = new { removedSecondFactors };
         var resourceValues = ToResourceValues(auditValues);
         await ManagementAuditRecorder.RecordLocalAccountChangedAsync(

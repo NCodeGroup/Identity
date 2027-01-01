@@ -4,7 +4,6 @@
 using NCode.Identity.OpenId.Authentication.Endpoints.UserInfo.Commands;
 using NCode.Identity.OpenId.Principals;
 using NCode.Jose;
-using NCode.Jose.Json;
 using NCode.Mediator;
 
 namespace NCode.Identity.OpenId.Authentication.ClaimShaping;
@@ -40,19 +39,7 @@ internal sealed class ClaimShapingUserInfoHandler(
 
         var principal = subjectAuthentication.Subject;
         var subjectId = subjectAuthentication.PrincipalId;
-        var acr = principal.FindFirst(JoseClaimNames.Payload.Acr)?.Value;
-        var amr = principal
-            .FindAll(JoseClaimNames.Payload.Amr)
-            .Select(claim => claim.Value)
-            .ToList();
-        var idp = principal.FindFirst(JoseClaimNames.Payload.Idp)?.Value;
-
-        DateTimeOffset? authTime = null;
-        var authTimeValue = principal.FindFirst(JoseClaimNames.Payload.AuthTime)?.Value;
-        if (DateCoercion.TryParseNumericDate(authTimeValue, out var parsedAuthTime))
-        {
-            authTime = parsedAuthTime;
-        }
+        var facts = ClaimShapingSubjectFacts.Read(principal);
 
         // RFC 9068 §2.2.3 carries the granted scopes on the access token as one space-delimited 'scope' claim.
         var scopes = (
@@ -71,10 +58,10 @@ internal sealed class ClaimShapingUserInfoHandler(
             resources: [],
             requestClaims: null,
             subjectId,
-            acr,
-            amr,
-            authTime,
-            idp,
+            facts.Acr,
+            facts.AuthenticationMethods,
+            facts.AuthTime,
+            facts.IdentityProvider,
             async ct => await MetadataProvider.GetMetadataAsync(openIdContext, subjectId, ct)
         );
 

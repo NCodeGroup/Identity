@@ -6,8 +6,6 @@ using NCode.Identity.OpenId.Authentication.Clients;
 using NCode.Identity.OpenId.Authentication.Tokens.Models;
 using NCode.Identity.OpenId.Contexts;
 using NCode.Identity.OpenId.Principals;
-using NCode.Jose;
-using NCode.Jose.Json;
 using NCode.Mediator;
 
 namespace NCode.Identity.OpenId.Authentication.ClaimShaping;
@@ -59,27 +57,13 @@ internal static class ClaimShapingTokenHandlers
         var subjectAuthentication = tokenRequest.SubjectAuthentication;
 
         string? subjectId = null;
-        string? acr = null;
-        IReadOnlyList<string> amr = [];
-        DateTimeOffset? authTime = null;
-        string? idp = null;
+        var facts = new ClaimShapingSubjectFacts(null, [], null, null);
 
         if (subjectAuthentication.HasValue)
         {
             var principal = subjectAuthentication.Value.Subject;
             subjectId = subjectAuthentication.Value.PrincipalId;
-            acr = principal.FindFirst(JoseClaimNames.Payload.Acr)?.Value;
-            amr = principal
-                .FindAll(JoseClaimNames.Payload.Amr)
-                .Select(claim => claim.Value)
-                .ToList();
-            idp = principal.FindFirst(JoseClaimNames.Payload.Idp)?.Value;
-
-            var authTimeValue = principal.FindFirst(JoseClaimNames.Payload.AuthTime)?.Value;
-            if (DateCoercion.TryParseNumericDate(authTimeValue, out var parsedAuthTime))
-            {
-                authTime = parsedAuthTime;
-            }
+            facts = ClaimShapingSubjectFacts.Read(principal);
         }
 
         var @event = new ClaimShapingEvent(
@@ -91,10 +75,10 @@ internal static class ClaimShapingTokenHandlers
             tokenRequest.Resources ?? [],
             tokenRequest.RequestClaims,
             subjectId,
-            acr,
-            amr,
-            authTime,
-            idp,
+            facts.Acr,
+            facts.AuthenticationMethods,
+            facts.AuthTime,
+            facts.IdentityProvider,
             async ct =>
                 subjectId is null
                     ? null

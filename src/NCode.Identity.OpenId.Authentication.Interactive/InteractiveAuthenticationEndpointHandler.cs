@@ -1022,7 +1022,10 @@ internal sealed class InteractiveAuthenticationEndpointHandler(
 
         if (offeredFactors.Count > 1)
         {
-            var offeredKinds = offeredFactors.Select(factor => factor.Kind).ToList();
+            var offeredKinds = new List<string>(offeredFactors.Count);
+            foreach (var factor in offeredFactors)
+                offeredKinds.Add(factor.Kind);
+
             var chooserProperties = CreatePendingSignInProperties(
                 kind: null,
                 flowId: null,
@@ -2432,13 +2435,17 @@ internal sealed class InteractiveAuthenticationEndpointHandler(
         );
         var html = InteractiveHtmlResult.CreateBuffer();
         var form = new InteractivePageForm(tokens);
-        var options = factors
-            .Select(factor => new InteractiveSecondFactorOption
+        var options = new List<InteractiveSecondFactorOption>(factors.Count);
+        foreach (var factor in factors)
+        {
+            var option = new InteractiveSecondFactorOption
             {
                 Kind = factor.Kind,
                 DisplayName = factor.GetDisplayName(frame.Locale),
-            })
-            .ToList();
+            };
+            options.Add(option);
+        }
+
         InteractiveAuthenticationPageRenderer.RenderSecondFactorChooserPage(
             html,
             frame,
@@ -2479,7 +2486,7 @@ internal sealed class InteractiveAuthenticationEndpointHandler(
         var offeredKinds = ReadOfferedKinds(properties);
         if (
             string.IsNullOrEmpty(kind)
-            || !offeredKinds.Contains(kind, StringComparer.Ordinal)
+            || !ContainsOrdinal(offeredKinds, kind)
             || !SecondFactorCatalog.TryGet(kind, out var factor)
         )
         {
@@ -2523,6 +2530,23 @@ internal sealed class InteractiveAuthenticationEndpointHandler(
             properties,
             httpContext.RequestAborted
         );
+    }
+
+    /// <summary>
+    /// Determines whether a list of kinds holds a kind, comparing ordinally.
+    /// </summary>
+    /// <param name="kinds">The kinds to search.</param>
+    /// <param name="kind">The kind to find.</param>
+    /// <returns><see langword="true"/> when the list holds the kind; otherwise, <see langword="false"/>.</returns>
+    private static bool ContainsOrdinal(IReadOnlyList<string> kinds, string kind)
+    {
+        foreach (var candidate in kinds)
+        {
+            if (string.Equals(candidate, kind, StringComparison.Ordinal))
+                return true;
+        }
+
+        return false;
     }
 
     /// <summary>
@@ -2904,10 +2928,10 @@ internal sealed class InteractiveAuthenticationEndpointHandler(
                 attemptKey
             );
 
-            var authenticationMethods = identity
-                .FindAll(JoseClaimNames.Payload.Amr)
-                .Select(claim => claim.Value)
-                .ToList();
+            var authenticationMethods = new List<string>();
+            foreach (var amrClaim in identity.FindAll(JoseClaimNames.Payload.Amr))
+                authenticationMethods.Add(amrClaim.Value);
+
             var acrRequest = new AuthenticationContextReferenceRequest
             {
                 AuthenticationMethods = authenticationMethods,
@@ -2918,7 +2942,10 @@ internal sealed class InteractiveAuthenticationEndpointHandler(
                 acrRequest,
                 httpContext.RequestAborted
             );
-            var staleAcrClaims = identity.FindAll(JoseClaimNames.Payload.Acr).ToList();
+            var staleAcrClaims = new List<Claim>();
+            foreach (var acrClaim in identity.FindAll(JoseClaimNames.Payload.Acr))
+                staleAcrClaims.Add(acrClaim);
+
             foreach (var staleClaim in staleAcrClaims)
             {
                 identity.RemoveClaim(staleClaim);

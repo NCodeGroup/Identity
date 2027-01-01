@@ -1459,17 +1459,24 @@ internal class ClientApiEndpointHandler(
                 effectiveSettings.TryGetValue(OpenIdSettingKeys.ClaimShapers, out var selection);
 
                 var stages = new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal);
-                foreach (var stage in ClaimShaperCatalog.Registrations.SelectMany(x => x.Stages))
+                foreach (var registration in ClaimShaperCatalog.Registrations)
                 {
-                    if (stages.ContainsKey(stage))
+                    foreach (var stage in registration.Stages)
                     {
-                        continue;
-                    }
+                        if (!stages.TryAdd(stage, []))
+                        {
+                            continue;
+                        }
 
-                    stages[stage] = ClaimShaperCatalog
-                        .GetApplying(stage, selection)
-                        .Select(x => x.Name)
-                        .ToList();
+                        var applying = ClaimShaperCatalog.GetApplying(stage, selection);
+                        var names = new List<string>(applying.Count);
+                        foreach (var shaper in applying)
+                        {
+                            names.Add(shaper.Name);
+                        }
+
+                        stages[stage] = names;
+                    }
                 }
 
                 return new ClientClaimShapersResource { Stages = stages };

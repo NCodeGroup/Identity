@@ -215,16 +215,7 @@ internal class ClientStore(
     )
     {
         var query = QueryClients();
-        return await GetEntityPageAsync(query, afterId, take, cancellationToken);
-    }
 
-    private static async ValueTask<IReadOnlyList<ClientEntity>> GetEntityPageAsync(
-        IQueryable<ClientEntity> query,
-        Guid? afterId,
-        int take,
-        CancellationToken cancellationToken
-    )
-    {
         if (afterId is { } id)
         {
             query = query.Where(client => client.Id > id);
@@ -299,49 +290,6 @@ internal class ClientStore(
     {
         var rows = DbContext.Clients.Select(ConfigurationRow);
         return await GetProjectionPageAsync(rows, page, cancellationToken);
-    }
-
-    /// <inheritdoc />
-    public async ValueTask<PagedResult<PersistedClient>> GetPageByResourceServerAsync(
-        string resourceServerId,
-        PageRequest page,
-        CancellationToken cancellationToken
-    )
-    {
-        var normalizedResourceServerId = Normalize(resourceServerId);
-        var query = QueryClients()
-            .Where(client =>
-                client.ResourceServer != null
-                && client.ResourceServer.NormalizedResourceServerId == normalizedResourceServerId
-            );
-
-        // Fetch one extra row so a full page signals that another page exists.
-        var afterId = DecodeCursor(page.Cursor);
-        var entities = await GetEntityPageAsync(query, afterId, page.Limit + 1, cancellationToken);
-
-        return await BuildPageAsync(entities, page.Limit, cancellationToken);
-    }
-
-    /// <inheritdoc />
-    public async ValueTask<PagedResult<PersistedClient>> GetPageByOwningNodeAsync(
-        string owningNodeType,
-        string owningNodeId,
-        PageRequest page,
-        CancellationToken cancellationToken
-    )
-    {
-        var normalizedOwningNodeId = Normalize(owningNodeId);
-        var query = QueryClients()
-            .Where(client =>
-                client.OwningNodeType == owningNodeType
-                && client.NormalizedOwningNodeId == normalizedOwningNodeId
-            );
-
-        // Fetch one extra row so a full page signals that another page exists.
-        var afterId = DecodeCursor(page.Cursor);
-        var entities = await GetEntityPageAsync(query, afterId, page.Limit + 1, cancellationToken);
-
-        return await BuildPageAsync(entities, page.Limit, cancellationToken);
     }
 
     /// <inheritdoc />

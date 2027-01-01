@@ -255,54 +255,6 @@ public sealed class ClientStorePagingTests : IAsyncLifetime
 
     #endregion
 
-    #region GetPageByOwningNodeAsync Tests
-
-    [Fact]
-    public async Task GetPageByOwningNodeAsync_ListsOnlyTheClientsTheNodeOwns()
-    {
-        await SeedAsync(1, CancellationToken.None);
-        await Store.AddAsync(
-            CreateClient("team-client-1", owningNodeType: "team", owningNodeId: "team-1"),
-            CancellationToken.None
-        );
-        await Store.AddAsync(
-            CreateClient("team-client-2", owningNodeType: "team", owningNodeId: "TEAM-1"),
-            CancellationToken.None
-        );
-        await Store.AddAsync(
-            CreateClient("other-team-client", owningNodeType: "team", owningNodeId: "team-2"),
-            CancellationToken.None
-        );
-        await Store.AddAsync(
-            CreateClient("platform-client", owningNodeType: "platform", owningNodeId: "platform"),
-            CancellationToken.None
-        );
-        await DbContext.SaveChangesAsync();
-        DbContext.ChangeTracker.Clear();
-
-        using var scope = Ambient.BeginScope(TenantId);
-        var teamPage = await Store.GetPageByOwningNodeAsync(
-            "team",
-            "team-1",
-            new PageRequest { Limit = 10 },
-            CancellationToken.None
-        );
-        var platformPage = await Store.GetPageByOwningNodeAsync(
-            "platform",
-            "platform",
-            new PageRequest { Limit = 10 },
-            CancellationToken.None
-        );
-
-        var teamClientIds = teamPage.Items.Select(client => client.ClientId).ToList();
-        Assert.Equal(["team-client-1", "team-client-2"], teamClientIds);
-        Assert.Null(teamPage.NextCursor);
-        var platformClient = Assert.Single(platformPage.Items);
-        Assert.Equal("platform-client", platformClient.ClientId);
-    }
-
-    #endregion
-
     #region GetByPrincipalOrDefaultAsync Tests
 
     [Fact]

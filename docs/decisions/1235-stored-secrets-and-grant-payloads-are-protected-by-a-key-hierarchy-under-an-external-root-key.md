@@ -37,8 +37,9 @@ root lives outside the database.
    where the service supports it. Each cell holds its own, in its own region
    ([ADR-1411](1411-a-platform-is-a-global-directory-over-independent-cells-and-a-cells-tenants-share-one-database.md)).
 2. **Master keys.** One 256-bit, versioned key per owner, where the owners are the platform (`SecretOwner.Platform`),
-   each team (the `Team` owner type) and each tenant (`SecretOwner.ForTenant`). Clients and resource servers use their
-   tenant's key. The platform's key protects only the Data Protection key ring and the host's own data
+   each team (the `Team` owner type) and each tenant (`SecretOwner.ForTenant`). Clients, resource servers and
+   connections use their tenant's key. The platform's key protects only the Data Protection key ring and the host's own
+   data
    ([ADR-1247](1247-the-platform-master-key-protects-the-data-protection-ring-and-an-unreadable-key-stops-the-host.md)).
    Each master key is stored wrapped in `MasterKeys`, bound to its owner and version by an HMAC key-check value, and,
    when configured, wrapped a second time under an offline recovery RSA public key. A partial unique index on an owner's

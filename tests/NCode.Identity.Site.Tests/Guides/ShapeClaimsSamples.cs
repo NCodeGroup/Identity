@@ -59,7 +59,7 @@ public class ShapeClaimsSamples
 
     // end-snippet
 
-    public sealed class BadgeShaper : IClaimShaper
+    private sealed class BadgeShaper : IClaimShaper
     {
         public ValueTask ShapeAsync(
             ClaimShapingContext context,

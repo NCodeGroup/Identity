@@ -55,7 +55,7 @@ public sealed class ClaimShaperCapabilitiesProviderTests : IDisposable
         );
 
         var section = Assert.IsType<List<ClaimShaperCapabilityResource>>(
-            capabilities[ClaimShaperCapabilitiesProvider.SectionName]
+            capabilities["claimShapers"]
         );
         Assert.Equal(2, section.Count);
 

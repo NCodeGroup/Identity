@@ -353,7 +353,8 @@ public sealed class DefaultSignInRecoveryServiceTests
         }.BuildSettings();
         MockTenantStore
             .Setup(x => x.GetSettingsOrDefaultAsync(TenantId, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(tenantSettings);
+            .ReturnsAsync(tenantSettings)
+            .Verifiable();
         var service = CreateService(isControlPlaneCell: false);
 
         var result = await service.RepairAsync(CancellationToken.None);

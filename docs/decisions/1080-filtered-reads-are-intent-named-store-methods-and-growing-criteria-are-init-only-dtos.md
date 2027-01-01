@@ -41,8 +41,8 @@ The family applies project-template ADR-0107 to every store:
   non-EF backend writes the query by hand. No `IQueryable` or `Expression` crosses the abstraction.
 - **Projection for a few-column reader.** A reader that needs a few columns gets a lightweight projection type, so the
   query never joins or materializes unneeded child collections. Only a reader that needs the full entity loads it.
-- **`GetPageAsync` is for unfiltered pagination.** It serves genuine pagination such as the management lists, never a
-  filtering mechanism.
+- **`GetPageAsync` is for unfiltered pagination.** It serves genuine pagination such as the management list of teams,
+  never a filtering mechanism.
 - **A normalization-backed filter is a widening pre-filter.** A domain value compared case-sensitively, such as scope
   values and resource identifiers under RFC 6749 and RFC 8707, is stored with a case-folded `Normalized*` column for
   uniqueness and sargability. The pushed-down filter matches on the normalized column, which never drops a true match,
@@ -71,10 +71,30 @@ loads the full `PersistedResourceServer`.
 `ConnectionSignInProjection` has no member for the connection's secrets, so those queries never join them
 ([ADR-1563](1563-a-connection-owns-its-upstream-credentials-as-secrets-and-fetches-provider-documents-on-use.md)).
 
-The management list of connections and the local accounts' tenant transfer read a connection through
-`GetSummaryProjectionPageAsync` and `GetSummaryProjectionsByStrategyAsync`. `ConnectionSummaryProjection` has no member
-for the settings document or the secrets, so neither query reads them. `GetAllAsync` answers the full
-`PersistedConnection`, because the tenant transfer exports the secrets it returns.
+### List reads
+
+A secret is a row of its own table, so a list that reads its items whole joins and transfers the key material of every
+item on the page. A reader that uses no secret therefore reads a projection that has no member for the secrets. Its
+query never joins them, and a holder can't mistake it for an item that owns none:
+
+| Projection                              | Reader                                                                                                              |
+| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `TenantSummaryProjection`               | The management lists of every tenant, a team's tenants, a cell's tenants and the tenants the caller holds a role at |
+| `ClientSummaryProjection`               | The management lists of a tenant's clients, a resource server's clients and a node's machine clients                |
+| `ResourceServerSummaryProjection`       | The management list of resource servers                                                                             |
+| `ConnectionSummaryProjection`           | The management list of connections and the local accounts' tenant transfer                                          |
+| `ClientConfigurationProjection`         | `DefaultTenantConfigurationExporter`, whose document carries no secret                                              |
+| `ResourceServerConfigurationProjection` | `DefaultTenantConfigurationExporter`                                                                                |
+| `ConnectionConfigurationProjection`     | `DefaultTenantConfigurationExporter`                                                                                |
+
+A store answers them from `GetSummaryProjectionPageAsync` and its siblings, and from
+`GetConfigurationProjectionPageAsync` or `GetConfigurationProjectionsAsync`. A summary projection leaves out the
+settings document too, except a tenant's, from which a list resolves the tenant's environment
+([ADR-1289](1289-a-tenant-declares-its-environment-type-which-selects-its-guardrails.md)).
+
+`IClientStore.GetPageAsync`, `IResourceServerStore.GetPageAsync` and `IConnectionStore.GetAllAsync` answer the full
+DTOs, because the tenant transfer exports the secrets they return. `ITenantStore` has no list read that answers a full
+`PersistedTenant`, since no reader uses one.
 
 ### Evolving criteria
 
@@ -88,8 +108,8 @@ for the settings document or the secrets, so neither query reads them. `GetAllAs
   positional, such as the client id a client-grant query is scoped to. The rule is "optional and growing: init-only DTO;
   required key: positional", and the production coding conventions carry it.
 - **Pagination is `PageRequest`.** The shared `PageRequest { Cursor, Limit }` (`Limit` required) sits beside
-  `PagedResult<T>` in `NCode.Identity.Persistence.Stores` and every store's `GetPageAsync` takes it, so pagination can
-  grow, for example with a sort direction, the same way. `IGrantStore.GetPageAsync(GrantFilter, PageRequest, ct)` and
+  `PagedResult<T>` in `NCode.Identity.Persistence.Stores` and every store's paged read takes it, so pagination can grow,
+  for example with a sort direction, the same way. `IGrantStore.GetPageAsync(GrantFilter, PageRequest, ct)` and
   `RevokeWhereAsync(GrantFilter, revokedWhen, ct)` show both shapes.
 - **Request and command inputs follow the same shape.** `CreateSessionRequest`, `CreateSecurityTokenRequest` and the
   mediator `*Command` records are init-only records.
@@ -115,6 +135,7 @@ for the settings document or the secrets, so neither query reads them. `GetAllAs
 ## Consequences
 
 - A new filtered read adds a discrete store method by default, and `GetPageAsync` stays for unfiltered pagination.
+- A list's cost doesn't grow with the secrets its items own, and key material is read only where it is used.
 - A resource-server runtime read transfers only the enabled servers and columns it needs, and discovery, the client
   scope service and the scope description service all ignore disabled resource servers.
 - A store interface gains a criterion without breaking implementers or callers once the family ships, because the

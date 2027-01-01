@@ -13,9 +13,9 @@ namespace NCode.Identity.OpenId.Persistence.EntityFramework;
 /// </summary>
 /// <remarks>
 /// Implementations must be registered as <b>stateless singletons</b>: the model is built once, cached and shared by
-/// every context the context factory creates, so a contributor must hold no per-instance or per-request state, must
-/// configure the model deterministically, and reads the ambient tenant only through the context's query filter
-/// expression.
+/// every context of the process whose contributors have the same types in the same order, whichever host created it. So
+/// a contributor must hold no per-instance or per-request state, must configure the model deterministically from its
+/// type alone, and reads the ambient tenant only through the context's query filter expression.
 /// </remarks>
 [PublicAPI]
 public interface IOpenIdModelContributor

@@ -1,6 +1,7 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: Apache-2.0
 
+using System.ComponentModel.DataAnnotations;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
@@ -10,6 +11,7 @@ using NCode.Identity.OpenId.Persistence.EntityFramework.Stores;
 using NCode.Identity.OpenId.Persistence.Tenants;
 using NCode.Identity.Persistence;
 using NCode.Identity.Persistence.Stores;
+using NCode.Registration;
 
 namespace NCode.Identity.OpenId.Persistence.EntityFramework;
 
@@ -91,6 +93,70 @@ public sealed class OpenIdDbContextTests : IAsyncLifetime
 
         return dbContext;
     }
+
+    private sealed class SliceRow
+    {
+        [Key]
+        public required Guid Id { get; init; }
+    }
+
+    private sealed class SliceModelContributor : IOpenIdModelContributor
+    {
+        public void Configure(ModelBuilder modelBuilder)
+        {
+            modelBuilder.Entity<SliceRow>();
+        }
+    }
+
+    // Each provider stands for a host of its own, which the process's other hosts share Entity Framework's caches with.
+    private static ServiceProvider CreateHostProvider(bool registersSlice)
+    {
+        var serviceCollection = new ServiceCollection();
+        if (registersSlice)
+        {
+            serviceCollection.TryAddEnumerableSingleton<
+                IOpenIdModelContributor,
+                SliceModelContributor
+            >();
+        }
+
+        serviceCollection.AddTestOpenIdDbContext(options =>
+            options.UseInMemoryDatabase("model-cache")
+        );
+        return serviceCollection.BuildServiceProvider();
+    }
+
+    #region Model Tests
+
+    // See ADR-1052.
+    [Fact]
+    public async Task Model_WhenHostsRegisterDifferentSlices_HoldsTheEntitiesOfItsOwnHostsSlices()
+    {
+        await using var hostWithoutSlice = CreateHostProvider(registersSlice: false);
+        await using var hostWithSlice = CreateHostProvider(registersSlice: true);
+        await using var contextWithoutSlice =
+            hostWithoutSlice.GetRequiredService<OpenIdDbContext>();
+        await using var contextWithSlice = hostWithSlice.GetRequiredService<OpenIdDbContext>();
+
+        var rowWithoutSlice = contextWithoutSlice.Model.FindEntityType(typeof(SliceRow));
+        var rowWithSlice = contextWithSlice.Model.FindEntityType(typeof(SliceRow));
+
+        Assert.Null(rowWithoutSlice);
+        Assert.NotNull(rowWithSlice);
+    }
+
+    [Fact]
+    public async Task Model_WhenHostsRegisterTheSameSlices_IsShared()
+    {
+        await using var firstHost = CreateHostProvider(registersSlice: true);
+        await using var secondHost = CreateHostProvider(registersSlice: true);
+        await using var firstContext = firstHost.GetRequiredService<OpenIdDbContext>();
+        await using var secondContext = secondHost.GetRequiredService<OpenIdDbContext>();
+
+        Assert.Same(firstContext.Model, secondContext.Model);
+    }
+
+    #endregion
 
     #region OnConfiguring Tests
 

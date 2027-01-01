@@ -120,7 +120,7 @@ public class AuthorizationEndpointSeededClientTests(HostApplicationFactory facto
     }
 
     [Fact]
-    public async Task GetAuthorize_WithUnregisteredRedirectUri_ReturnsBadRequest()
+    public async Task GetAuthorize_WithUnregisteredRedirectUri_ReturnsInvalidRequestWithoutRedirecting()
     {
         await Factory.SeedPublicClientAsync(ClientId, [RedirectUri], CancellationToken.None);
 
@@ -139,11 +139,14 @@ public class AuthorizationEndpointSeededClientTests(HostApplicationFactory facto
         // An unregistered redirect_uri is not safe to redirect to: the request must fail with a standard OpenID error
         // response rather than open-redirect to the attacker-controlled URI.
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Null(response.Headers.Location);
 
         var body = await response.Content.ReadAsStringAsync();
         var jsonElement = JsonElement.Parse(body);
-        Assert.True(jsonElement.TryGetProperty("error", out var error));
-        Assert.False(string.IsNullOrEmpty(error.GetString()));
+        Assert.Equal(
+            OpenIdProtocol.ErrorCodes.InvalidRequest,
+            jsonElement.GetProperty("error").GetString()
+        );
     }
 
     [Fact]

@@ -7,11 +7,11 @@
   },
   "client": {
     "client_id": "{{client_id}}",
-    "scope": "openid"
+    "scope": "openid profile"
   },
   "client2": {
     "client_id": "{{client2_id}}",
-    "scope": "openid"
+    "scope": "openid profile"
   },
   "resource": {
     "resourceUrl": "{{issuer}}/oauth2/userinfo"
@@ -72,8 +72,19 @@
     }
   ],
   "override": {
-    "fapi1-advanced-final-user-rejects-authentication": {
+    "fapi1-advanced-final-par-ensure-reused-request-uri-prior-to-auth-completion-succeeds": {
       "browser": [
+        {
+          "match": "{{issuer}}/oauth2/authorize*",
+          "match-limit": 1,
+          "tasks": [
+            {
+              "task": "Leave the login page",
+              "match": "{{issuer}}/account/login*",
+              "commands": [["wait", "id", "username", 10]]
+            }
+          ]
+        },
         {
           "match": "{{issuer}}/oauth2/authorize*",
           "tasks": [
@@ -88,9 +99,98 @@
               ]
             },
             {
-              "task": "Deny consent",
+              "task": "Consent",
               "match": "{{issuer}}/account/consent*",
-              "commands": [["click", "id", "consent-deny"]]
+              "optional": true,
+              "commands": [["click", "id", "consent-allow"]]
+            },
+            {
+              "task": "Verify Complete",
+              "match": "https://*/test/*/callback*",
+              "commands": [["wait", "id", "submission_complete", 10]]
+            }
+          ]
+        }
+      ]
+    },
+    "fapi1-advanced-final-ensure-authorization-request-without-request-object-fails": {
+      "browser": [
+        {
+          "match": "{{issuer}}/oauth2/authorize*",
+          "tasks": [
+            {
+              "task": "Verify error page",
+              "match": "{{issuer}}/oauth2/authorize*",
+              "commands": [["wait", "id", "authorization-error", 10, "^\\s*invalid_request\\s*$", "update-image-placeholder-optional"]]
+            }
+          ]
+        }
+      ]
+    },
+    "fapi1-advanced-final-par-attempt-reuse-request_uri": {
+      "browser": [
+        {
+          "match": "{{issuer}}/oauth2/authorize*",
+          "match-limit": 1,
+          "tasks": [
+            {
+              "task": "Login",
+              "match": "{{issuer}}/account/login*",
+              "optional": true,
+              "commands": [
+                ["text", "id", "username", "{{test_user_name}}"],
+                ["text", "id", "password", "{{test_user_password}}"],
+                ["click", "id", "login"]
+              ]
+            },
+            {
+              "task": "Consent",
+              "match": "{{issuer}}/account/consent*",
+              "optional": true,
+              "commands": [["click", "id", "consent-allow"]]
+            },
+            {
+              "task": "Verify Complete",
+              "match": "https://*/test/*/callback*",
+              "commands": [["wait", "id", "submission_complete", 10]]
+            }
+          ]
+        },
+        {
+          "match": "{{issuer}}/oauth2/authorize*",
+          "tasks": [
+            {
+              "task": "Verify error page",
+              "match": "{{issuer}}/oauth2/authorize*",
+              "commands": [["wait", "id", "authorization-error", 10, "^\\s*invalid_request_uri\\s*$", "update-image-placeholder-optional"]]
+            }
+          ]
+        }
+      ]
+    },
+    "fapi1-advanced-final-par-attempt-to-use-expired-request_uri": {
+      "browser": [
+        {
+          "match": "{{issuer}}/oauth2/authorize*",
+          "tasks": [
+            {
+              "task": "Verify error page",
+              "match": "{{issuer}}/oauth2/authorize*",
+              "commands": [["wait", "id", "authorization-error", 10, "^\\s*invalid_request_uri\\s*$", "update-image-placeholder-optional"]]
+            }
+          ]
+        }
+      ]
+    },
+    "fapi1-advanced-final-user-rejects-authentication": {
+      "browser": [
+        {
+          "match": "{{issuer}}/oauth2/authorize*",
+          "tasks": [
+            {
+              "task": "Cancel the sign-in",
+              "match": "{{issuer}}/account/login*",
+              "commands": [["click", "id", "login-cancel"]]
             },
             {
               "task": "Verify Complete",

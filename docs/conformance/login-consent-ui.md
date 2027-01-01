@@ -36,8 +36,8 @@ POSTs, so the browser, and Selenium with it, follows the `Set-Cookie` and the re
   app on the family's shared frontend platform
   ([ADR-1064](../decisions/1064-one-frontend-platform-of-shared-packages-and-thin-app-shells-serves-every-web-surface.md))
   and the real end-user login surface, not a conformance-only one. It is served same-origin under `/account/*` and
-  exposes the Appendix B locators (`username`, `password`, `login`, `consent-allow`, `consent-deny`) as explicit ids,
-  since MUI's generated ids are not stable selectors.
+  exposes the Appendix B locators (`username`, `password`, `login`, `login-cancel`, `consent-allow`, `consent-deny`) as
+  explicit ids, since MUI's generated ids are not stable selectors.
 - **Progressive enhancement.** `InteractiveAuthenticationEndpointHandler` server-renders a working no-JavaScript
   `<form>` with the same locators through
   [`InteractiveAuthenticationPageRenderer`](../../src/NCode.Identity.OpenId.Authentication.Interactive/InteractiveAuthenticationPageRenderer.cs),
@@ -45,7 +45,9 @@ POSTs, so the browser, and Selenium with it, follows the `Set-Cookie` and the re
   therefore drives the surface without user-agent sniffing.
 - **Login** (`GET/POST /account/login`) carries the ASP.NET Core antiforgery token, verifies the credentials, signs in
   to `Identity.Application` with the subject claim the OP expects, and redirects to the validated `ReturnUrl`; a
-  `ReturnUrl` that leaves the OP is rejected (open-redirect guard).
+  `ReturnUrl` that leaves the OP is rejected (open-redirect guard). Its `login-cancel` control posts `action=cancel` and
+  declines the parked authorization request with `access_denied` before any credential is read; the FAPI plan's
+  `user-rejects-authentication` module clicks it.
 - **Consent** (`GET/POST /account/consent`, `consent-allow` / `consent-deny`) is durable and granular, enforced through
   this same surface
   ([ADR-1081](../decisions/1081-consent-is-a-durable-record-of-decided-and-granted-scopes-enforced-at-the-authorization-endpoint.md)).

@@ -84,8 +84,9 @@ export function ConnectionField({
 
 /**
  * The stateless login form. It submits as a native HTML form POST so the browser follows the cookie session and the
- * server-validated return-URL redirect; the stable element ids (`username`, `password`, `login`) are the automation
- * contract and are set explicitly.
+ * server-validated return-URL redirect; the stable element ids (`username`, `password`, `login`, `login-cancel`) are
+ * the automation contract and are set explicitly. The cancel button posts `action=cancel` without the browser's
+ * validation, and the host declines the authorization request the sign-in serves (ADR-1062).
  */
 export function LoginForm({
   returnUrl,
@@ -177,6 +178,18 @@ export function LoginForm({
               fullWidth
             >
               {messages.login.submit}
+            </Button>
+
+            <Button
+              id="login-cancel"
+              name="action"
+              value="cancel"
+              type="submit"
+              formNoValidate
+              variant="outlined"
+              fullWidth
+            >
+              {messages.login.cancel}
             </Button>
 
             {forgotPasswordHref ? (

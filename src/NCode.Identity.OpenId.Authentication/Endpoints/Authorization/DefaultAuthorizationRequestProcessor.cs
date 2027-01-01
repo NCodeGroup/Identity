@@ -2,12 +2,15 @@
 // SPDX-License-Identifier: Apache-2.0
 
 using Microsoft.AspNetCore.Authentication;
+using Microsoft.Extensions.Logging;
 using NCode.Identity.AspNetCore;
 using NCode.Identity.OpenId.Authentication.Clients;
 using NCode.Identity.OpenId.Authentication.Endpoints.Authorization.Commands;
 using NCode.Identity.OpenId.Authentication.Endpoints.Authorization.Messages;
 using NCode.Identity.OpenId.Authentication.Endpoints.Authorization.Results;
 using NCode.Identity.OpenId.Authentication.Endpoints.Continue;
+using NCode.Identity.OpenId.Authentication.Endpoints.PushedAuthorization;
+using NCode.Identity.OpenId.Authentication.Logging;
 using NCode.Identity.OpenId.Authentication.Subject;
 using NCode.Identity.OpenId.Contexts;
 using NCode.Identity.OpenId.Errors;
@@ -23,12 +26,19 @@ namespace NCode.Identity.OpenId.Authentication.Endpoints.Authorization;
 /// </summary>
 internal class DefaultAuthorizationRequestProcessor(
     IContinueService continueService,
-    IEnumerable<IOpenIdExceptionTranslator> exceptionTranslators
+    IPushedAuthorizationRequestService pushedAuthorizationRequestService,
+    IEnumerable<IOpenIdExceptionTranslator> exceptionTranslators,
+    ILogger<DefaultAuthorizationRequestProcessor> logger
 ) : IAuthorizationRequestProcessor
 {
     private IContinueService ContinueService { get; } = continueService;
 
+    private IPushedAuthorizationRequestService PushedAuthorizationRequestService { get; } =
+        pushedAuthorizationRequestService;
+
     private IOpenIdExceptionTranslator[] ExceptionTranslators { get; } = [.. exceptionTranslators];
+
+    private ILogger<DefaultAuthorizationRequestProcessor> Logger { get; } = logger;
 
     /// <inheritdoc />
     public async ValueTask<ReadOnlyEndpointDisposition> ProcessRequestAsync(
@@ -223,6 +233,35 @@ internal class DefaultAuthorizationRequestProcessor(
                 interactionRequiredError
             );
             return ReadOnlyEndpointDisposition.Handled(interactionRequiredResult);
+        }
+
+        // A pushed request authorizes once: the authorization issued from it revokes it, and a second one, such as from
+        // another visit parked before the first one completed, is refused (RFC 9126 §4). See ADR-1089.
+        if (
+            authorizationRequest.PushedRequestUri is { } pushedRequestUri
+            && !await PushedAuthorizationRequestService.CompleteAsync(
+                openIdContext,
+                pushedRequestUri,
+                cancellationToken
+            )
+        )
+        {
+            Logger.PushedAuthorizationRequestReused(
+                openIdClient.ClientId,
+                openIdContext.Tenant.TenantId
+            );
+            var usedError = openIdContext
+                .ErrorFactory.InvalidRequestUri(
+                    "The specified 'request_uri' has already been used."
+                )
+                .WithState(state);
+            var usedResult = new AuthorizationResult(
+                openIdContext,
+                openIdClient,
+                delivery,
+                usedError
+            );
+            return ReadOnlyEndpointDisposition.Handled(usedResult);
         }
 
         var createTicketCommand = new CreateAuthorizationTicketCommand(

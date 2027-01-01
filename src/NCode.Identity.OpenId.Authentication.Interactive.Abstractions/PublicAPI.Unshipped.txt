@@ -166,6 +166,8 @@ NCode.Identity.OpenId.Authentication.Interactive.InteractiveMessages.SendCodeBut
 NCode.Identity.OpenId.Authentication.Interactive.InteractiveMessages.SendCodeButton.init -> void
 NCode.Identity.OpenId.Authentication.Interactive.InteractiveMessages.SignInButton.get -> string!
 NCode.Identity.OpenId.Authentication.Interactive.InteractiveMessages.SignInButton.init -> void
+NCode.Identity.OpenId.Authentication.Interactive.InteractiveMessages.CancelSignInButton.get -> string!
+NCode.Identity.OpenId.Authentication.Interactive.InteractiveMessages.CancelSignInButton.init -> void
 NCode.Identity.OpenId.Authentication.Interactive.InteractiveMessages.SignInCodePrompt.get -> string!
 NCode.Identity.OpenId.Authentication.Interactive.InteractiveMessages.SignInCodePrompt.init -> void
 NCode.Identity.OpenId.Authentication.Interactive.InteractiveMessages.SignInCodeTitle.get -> string!

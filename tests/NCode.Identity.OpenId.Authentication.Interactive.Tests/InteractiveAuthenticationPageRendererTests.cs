@@ -74,6 +74,24 @@ public class InteractiveAuthenticationPageRendererTests
     }
 
     [Fact]
+    public void RenderLoginPage_Always_RendersTheCancelControl()
+    {
+        var writer = new ArrayBufferWriter<char>();
+        InteractiveAuthenticationPageRenderer.RenderLoginPage(
+            writer,
+            CreateFrame(),
+            CreateForm("__RequestVerificationToken", "token-123")
+        );
+        var html = writer.WrittenSpan.ToString();
+
+        Assert.Contains(
+            "<button id=\"login-cancel\" name=\"action\" value=\"cancel\" type=\"submit\" formnovalidate>",
+            html,
+            StringComparison.Ordinal
+        );
+    }
+
+    [Fact]
     public void RenderLoginPage_WhenErrorMessage_RendersIt()
     {
         var writer = new ArrayBufferWriter<char>();

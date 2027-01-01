@@ -68,6 +68,8 @@ requested scopes narrowed to the granted subset.**
   again and never trusts posted scopes. Allow records the decision for the subject the cookie names and resumes the
   continuation. Deny answers the parked authorization request with `access_denied` at the client's redirect URI
   ([ADR-1229](1229-a-blocked-disabled-or-deleted-end-user-loses-its-sessions-and-is-refused-with-access-denied.md)).
+- **A cancelled sign-in is a denial too.** The sign-in page's cancel control answers the parked authorization request
+  with `access_denied` the same way, so an end user can decline before consent is asked, or when it is not asked.
 - **The consent subsystem owns presentation.** The consent screen shows the client's `client_name` and each scope's
   description from `IScopeDescriptionService`, with a checkbox per scope that is pre-checked for the granted scopes and
   the `consent-allow` and `consent-deny` locators. It lives in the `apps/auth` bundle.

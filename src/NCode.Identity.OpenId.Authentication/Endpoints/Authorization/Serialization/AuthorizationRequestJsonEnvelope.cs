@@ -23,6 +23,12 @@ public readonly record struct AuthorizationRequestJsonEnvelope
     public IReadOnlyList<string>? GrantedScopes { get; init; }
 
     /// <summary>
+    /// Gets the <c>request_uri</c> of the pushed authorization request the request was expanded from, or
+    /// <see langword="null"/> when the client did not push it.
+    /// </summary>
+    public string? PushedRequestUri { get; init; }
+
+    /// <summary>
     /// Gets the original request message.
     /// </summary>
     public required IAuthorizationRequestMessage? OriginalRequestMessage { get; init; }

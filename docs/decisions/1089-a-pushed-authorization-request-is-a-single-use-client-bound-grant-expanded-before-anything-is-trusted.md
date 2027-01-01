@@ -47,9 +47,21 @@ any of them.**
 - **Storage as a single-use grant.** The pushed parameters are stored through `IPersistedGrantService` under the
   `pushed_authorization_request` grant type, keyed by `CryptoService.GenerateUrlSafeKey()` and carrying the pushing
   client's `ClientId`. The issued `request_uri` is `urn:ietf:params:oauth:request_uri:` followed by that key. The
-  authorization endpoint consumes the grant with `ConsumeOnceOrDefault`, so a replayed `request_uri` is refused. The
   lifetime is the `pushed_authorization_request_lifetime` setting, which defaults to 90 seconds: long enough for the
   immediate redirect, short enough to bound exposure.
+- **Used once, at the point of authorization.** The authorization endpoint reads the grant without using it, so a
+  `request_uri` the user agent loads again before the end user has signed in, such as on a reload, is expanded again
+  (RFC 9126 §4; FAPI 2.0 Security Profile §5.3.2.2, note 3). The authorization request carries the `request_uri` it was
+  expanded from as `IAuthorizationRequest.PushedRequestUri`, through any parked continuation, and the server revokes the
+  grant with `SetRevokedOnceAsync` right before it creates the authorization ticket, so one pushed request yields one
+  authorization. A visit that presents the `request_uri` once its grant is revoked fails the lookup and is answered
+  `invalid_request_uri` directly as `400`, never redirected, as every failed lookup is (see the client binding below).
+  Two visits that both expanded the grant before either was authorized race at the revocation, and the one that loses is
+  answered `invalid_request_uri` at the client's redirect URI: its request was expanded from the grant and its
+  `redirect_uri` was checked against the client's registration before the authorization began, so the error goes only to
+  a redirect URI the client registered, as any other authorization error does. Revocation applies whether or not the
+  lifetime has passed, so an end user who signs in after the `request_uri` expires still completes the authorization the
+  endpoint accepted.
 - **Secrets are never stored.** `client_secret`, `client_assertion` and `client_assertion_type` are stripped from the
   parameters before storage. They authenticated the push and have no role at the authorization endpoint.
 - **Expansion before delivery is derived.** The authorization endpoint handler expands a PAR `request_uri` right after
@@ -67,6 +79,8 @@ any of them.**
 
 ## Options considered
 
+- **Use the grant at the first visit.** Rejected: a reload before the end user signs in would be refused, and RFC 9126
+  §4 and FAPI 2.0 place the one-time use at the point of authorization.
 - **Expand inside `LoadAuthorizationRequestCommand`.** Rejected: the response-delivery resolver runs on the raw request
   values and would see an empty request, so it could not decide whether an error may be redirected.
 - **Expand in the endpoint handler before delivery is derived.** Chosen: the stored parameters are in place when the
@@ -80,8 +94,8 @@ any of them.**
 - A pushed request is single-use and short-lived. A deployment that needs a longer window raises
   `pushed_authorization_request_lifetime`, and one that wants to force the flow sets
   `require_pushed_authorization_requests`.
-- The grant store holds one short-lived row per pushed request. Rows expire by their lifetime and are consumed on first
-  use, so they do not accumulate.
+- The grant store holds one short-lived row per pushed request. Rows expire by their lifetime, so they do not
+  accumulate.
 
 ## References
 

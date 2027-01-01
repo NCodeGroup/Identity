@@ -47,6 +47,7 @@ internal class AuthorizationRequestJsonConverter : JsonConverter<IAuthorizationR
         return new AuthorizationRequest(envelope.IsContinuation, requestMessage, requestObject)
         {
             GrantedScopes = envelope.GrantedScopes,
+            PushedRequestUri = envelope.PushedRequestUri,
         };
     }
 
@@ -61,6 +62,7 @@ internal class AuthorizationRequestJsonConverter : JsonConverter<IAuthorizationR
         {
             IsContinuation = value.IsContinuation,
             GrantedScopes = value.GrantedScopes,
+            PushedRequestUri = value.PushedRequestUri,
             OriginalRequestMessage = value.OriginalRequestMessage,
             OriginalRequestObject = value.OriginalRequestObject,
         };

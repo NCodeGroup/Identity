@@ -9,6 +9,7 @@ export const de: Messages = {
     password: 'Passwort',
     connection: 'Anmelden mit',
     submit: 'Anmelden',
+    cancel: 'Abbrechen',
     forgotPassword: 'Passwort vergessen?',
     passwordReset: 'Ihr Passwort wurde zurückgesetzt. Melden Sie sich mit Ihrem neuen Passwort an.',
   },

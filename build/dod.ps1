@@ -54,7 +54,9 @@
 
     The pinned node stage runs the fixture tests of ./build/Use-PinnedNode.ps1, which ./build/frontend-install.ps1
     dot-sources to put the Node.js release .node-version names on PATH: the newest NVS install of its major under the
-    nvs home, else .template/Use-Node.ps1's selection.
+    nvs home, else .template/Use-Node.ps1's selection. It also runs the fixture tests of ./build/frontend-install.ps1
+    against stub commands: a pnpm on PATH at the version frontend/package.json pins is used as it is, and any other is
+    replaced with that version through npm.
 
     The image checks stage runs the fixture tests of ./build/image-contract.ps1 and of each host Dockerfile's
     Dockerfile.test.ps1 against stand-in inspections, and checks that each Dockerfile sets the settings, port and
@@ -346,9 +348,11 @@ try {
     }
 
     # Pinned node gate: build/frontend-install.ps1 puts the .node-version release on PATH through
-    # build/Use-PinnedNode.ps1, whose fixture tests drive each NVS layout. Build-free.
+    # build/Use-PinnedNode.ps1, whose fixture tests drive each NVS layout, and selects the pinned pnpm, whose fixture
+    # tests drive a pnpm on PATH at the pinned version and at another one. Build-free.
     Invoke-Step 'pinned node' {
         & (Join-Path $PSScriptRoot 'tests\Use-PinnedNode.tests.ps1')
+        & (Join-Path $PSScriptRoot 'tests\frontend-install.tests.ps1')
         $global:LASTEXITCODE = 0
     }
 

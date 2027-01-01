@@ -15,7 +15,9 @@ namespace NCode.Identity.OpenId.Persistence.DataContracts;
 /// </summary>
 [PublicAPI]
 [ExcludeFromCodeCoverage]
-public sealed class PersistedConnection : BasePersistedConnectionResource
+public sealed class PersistedConnection
+    : BasePersistedConnectionResource,
+        ISupportConnectionStrategy
 {
     /// <inheritdoc/>
     [MaxLength(MaxLengths.ResourceType)]

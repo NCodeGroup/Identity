@@ -203,6 +203,22 @@ public sealed class LocalAccountStoreCatalogTests
     }
 
     [Fact]
+    public void GetStore_WhenGivenASignInProjection_ReturnsTheStoreItsOptionsName()
+    {
+        var store = new FakeStore();
+        var catalog = new LocalAccountStoreCatalog([
+            CreateRegistration("default", new FakeStore(), new FakeTransferStore()),
+            CreateRegistration("other", store, new FakeTransferStore()),
+        ]);
+        var connection = new PersistedConnectionBuilder
+        {
+            Options = JsonSerializer.Deserialize<JsonElement>("""{"store":"other"}"""),
+        }.BuildSignInProjection();
+
+        Assert.Same(store, catalog.GetStore(new FakeStoreManager(), connection));
+    }
+
+    [Fact]
     public void GetStore_WhenStrategyIsNotLocal_Throws()
     {
         var catalog = CreateCatalog();

@@ -72,7 +72,7 @@ public sealed class DefaultFederatedIdentityLinkingPolicyTests : BaseTests
                 Strategy = ConnectionStrategyNames.Local,
                 DisplayName = "Upstream",
                 Options = JsonElements.EmptyObject,
-            }.Build(),
+            }.BuildSignInProjection(),
             Strategy = CreateLooseMock<IConnectionStrategy>().Object,
             Settings = settings.Object,
         };

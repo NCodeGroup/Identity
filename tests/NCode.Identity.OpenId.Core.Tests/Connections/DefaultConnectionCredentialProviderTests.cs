@@ -76,7 +76,7 @@ public class DefaultConnectionCredentialProviderTests : BaseTests
             {
                 TenantId = TenantId,
                 ConnectionId = ConnectionId,
-            }.Build(),
+            }.BuildSignInProjection(),
             Strategy = CreateStrictMock<IConnectionStrategy>().Object,
             Settings = CreateStrictMock<IReadOnlySettingCollection>().Object,
         };

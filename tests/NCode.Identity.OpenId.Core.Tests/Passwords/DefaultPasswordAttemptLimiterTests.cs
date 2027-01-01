@@ -88,7 +88,7 @@ public sealed class DefaultPasswordAttemptLimiterTests : BaseTests, IAsyncLifeti
                 Strategy = ConnectionStrategyNames.Local,
                 DisplayName = "Local",
                 Options = JsonElements.EmptyObject,
-            }.Build(),
+            }.BuildSignInProjection(),
             Strategy = CreateLooseMock<IConnectionStrategy>().Object,
             Settings = mockSettings.Object,
         };

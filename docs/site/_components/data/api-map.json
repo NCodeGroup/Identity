@@ -3644,7 +3644,7 @@
       "signatures": [
         "public sealed class ResolvedConnection"
       ],
-      "summary": "Contains a connection of a tenant together with its registered strategy and its effective settings.",
+      "summary": "Contains a connection of a tenant together with its registered strategy and its effective settings. It carries none of the connection's credentials, which `IConnectionCredentialProvider` reads on each use.",
       "page": "/packages/openid/",
       "package": "NCode.Identity.OpenId.Abstractions"
     },
@@ -13729,6 +13729,18 @@
       "package": "NCode.Identity.OpenId.Persistence.Abstractions"
     },
     {
+      "id": "ncode-identity-openid-persistence-datacontracts-connectionsigninprojection",
+      "group": "ncode-identity-openid-persistence-abstractions",
+      "type": "ConnectionSignInProjection",
+      "member": null,
+      "signatures": [
+        "public sealed class ConnectionSignInProjection"
+      ],
+      "summary": "Contains a read projection of a connection for the paths that sign end users in and validate their subjects. It has no member for the connection's secrets, so a holder can't mistake it for a connection that owns none; a strategy reads the credentials of a connection at the moment it uses them.",
+      "page": "/packages/openid/",
+      "package": "NCode.Identity.OpenId.Persistence.Abstractions"
+    },
+    {
       "id": "ncode-identity-openid-persistence-datacontracts-federatedidentityjoinkey",
       "group": "ncode-identity-openid-persistence-abstractions",
       "type": "FederatedIdentityJoinKey",
@@ -14397,6 +14409,18 @@
         "public interface ISupportConnectionId"
       ],
       "summary": "Indicates that an instance supports the `ConnectionId` property.",
+      "page": "/packages/openid/",
+      "package": "NCode.Identity.OpenId.Persistence.Abstractions"
+    },
+    {
+      "id": "ncode-identity-openid-persistence-isupportconnectionstrategy",
+      "group": "ncode-identity-openid-persistence-abstractions",
+      "type": "ISupportConnectionStrategy",
+      "member": null,
+      "signatures": [
+        "public interface ISupportConnectionStrategy"
+      ],
+      "summary": "Represents a resource or a projection that names a connection, its strategy and the options that the strategy reads.",
       "page": "/packages/openid/",
       "package": "NCode.Identity.OpenId.Persistence.Abstractions"
     },

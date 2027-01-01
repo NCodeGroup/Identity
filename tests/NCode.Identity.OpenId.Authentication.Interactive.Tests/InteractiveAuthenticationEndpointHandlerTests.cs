@@ -1646,7 +1646,7 @@ public sealed class InteractiveAuthenticationEndpointHandlerTests : IDisposable
                 TenantId = "acme",
                 ConnectionId = "connection-1",
                 Name = name,
-            }.Build(),
+            }.BuildSignInProjection(),
             Strategy = MockRepository.Create<IConnectionStrategy>().Object,
             Settings = mockConnectionSettings.Object,
         };

@@ -1180,7 +1180,7 @@ NCode.Identity.OpenId.Connections.IConnectionResolver.GetByIdOrDefaultAsync(NCod
 NCode.Identity.OpenId.Connections.IConnectionResolver.GetByNameOrDefaultAsync(NCode.Identity.OpenId.Contexts.OpenIdContext! openIdContext, string! name, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<NCode.Identity.OpenId.Connections.ResolvedConnection?>
 NCode.Identity.OpenId.Connections.IConnectionResolver.SelectAsync(NCode.Identity.OpenId.Contexts.OpenIdContext! openIdContext, NCode.Identity.Settings.IReadOnlySettingCollection! clientSettings, string? requestedName, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<NCode.Identity.OpenId.Connections.ConnectionSelection!>
 NCode.Identity.OpenId.Connections.ResolvedConnection
-NCode.Identity.OpenId.Connections.ResolvedConnection.Connection.get -> NCode.Identity.OpenId.Persistence.DataContracts.PersistedConnection!
+NCode.Identity.OpenId.Connections.ResolvedConnection.Connection.get -> NCode.Identity.OpenId.Persistence.DataContracts.ConnectionSignInProjection!
 NCode.Identity.OpenId.Connections.ResolvedConnection.Connection.init -> void
 NCode.Identity.OpenId.Connections.ResolvedConnection.ConnectionId.get -> string!
 NCode.Identity.OpenId.Connections.ResolvedConnection.Name.get -> string!

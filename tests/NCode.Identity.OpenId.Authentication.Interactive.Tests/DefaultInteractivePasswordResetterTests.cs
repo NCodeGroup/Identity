@@ -33,7 +33,7 @@ public sealed class DefaultInteractivePasswordResetterTests : IDisposable
             {
                 TenantId = "acme",
                 ConnectionId = "connection-1",
-            }.Build(),
+            }.BuildSignInProjection(),
             Strategy = mockRepository.Create<IConnectionStrategy>().Object,
             Settings = mockRepository.Create<IReadOnlySettingCollection>().Object,
         };

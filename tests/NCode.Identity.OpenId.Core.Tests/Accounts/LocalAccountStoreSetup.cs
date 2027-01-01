@@ -25,7 +25,8 @@ internal static class LocalAccountStoreSetup
         IReadOnlySettingCollection settings,
         string strategy = ConnectionStrategyNames.Local,
         string connectionId = ConnectionId,
-        string name = ConnectionName
+        string name = ConnectionName,
+        bool isEnabled = true
     )
     {
         var mockStrategy = new Mock<IConnectionStrategy>();
@@ -40,8 +41,9 @@ internal static class LocalAccountStoreSetup
                 Name = name,
                 Strategy = strategy,
                 DisplayName = name,
+                IsEnabled = isEnabled,
                 Options = JsonSerializer.SerializeToElement(options),
-            }.Build(),
+            }.BuildSignInProjection(),
             Strategy = mockStrategy.Object,
             Settings = settings,
         };

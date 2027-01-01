@@ -154,8 +154,8 @@ NCode.Identity.OpenId.Accounts.SubjectMetadataExtensions.extension(System.Securi
 NCode.Identity.OpenId.Accounts.SubjectMetadataExtensions.extension(System.Security.Claims.ClaimsPrincipal!).TryGetMetadata(string! claimType, out System.Text.Json.JsonElement metadata) -> bool
 NCode.Identity.OpenId.Accounts.Stores.LocalAccountStoreCatalog
 NCode.Identity.OpenId.Accounts.Stores.LocalAccountStoreCatalog.Contains(string! name) -> bool
-NCode.Identity.OpenId.Accounts.Stores.LocalAccountStoreCatalog.GetStore(NCode.Identity.Persistence.Stores.IStoreManager! storeManager, NCode.Identity.OpenId.Persistence.DataContracts.PersistedConnection! connection) -> NCode.Identity.OpenId.Accounts.Stores.ILocalAccountStore!
-NCode.Identity.OpenId.Accounts.Stores.LocalAccountStoreCatalog.GetTransferStore(NCode.Identity.Persistence.Stores.IStoreManager! storeManager, NCode.Identity.OpenId.Persistence.DataContracts.PersistedConnection! connection) -> NCode.Identity.OpenId.Accounts.Stores.ILocalAccountTransferStore!
+NCode.Identity.OpenId.Accounts.Stores.LocalAccountStoreCatalog.GetStore(NCode.Identity.Persistence.Stores.IStoreManager! storeManager, NCode.Identity.OpenId.Persistence.ISupportConnectionStrategy! connection) -> NCode.Identity.OpenId.Accounts.Stores.ILocalAccountStore!
+NCode.Identity.OpenId.Accounts.Stores.LocalAccountStoreCatalog.GetTransferStore(NCode.Identity.Persistence.Stores.IStoreManager! storeManager, NCode.Identity.OpenId.Persistence.ISupportConnectionStrategy! connection) -> NCode.Identity.OpenId.Accounts.Stores.ILocalAccountTransferStore!
 NCode.Identity.OpenId.Accounts.Stores.LocalAccountStoreCatalog.LocalAccountStoreCatalog(System.Collections.Generic.IEnumerable<NCode.Identity.OpenId.Accounts.Stores.LocalAccountStoreRegistration!>! registrations) -> void
 NCode.Identity.OpenId.Accounts.Stores.LocalAccountStoreRegistration
 NCode.Identity.OpenId.Accounts.Stores.LocalAccountStoreRegistration.CreateStore.get -> System.Func<NCode.Identity.Persistence.Stores.IStoreManager!, NCode.Identity.OpenId.Accounts.Stores.ILocalAccountStore!>!

@@ -38,17 +38,45 @@ public interface IConnectionStore : IStore<PersistedConnection>
     ValueTask<IReadOnlyList<PersistedConnection>> GetAllAsync(CancellationToken cancellationToken);
 
     /// <summary>
-    /// Gets the enabled connections of the tenant, optionally limited to a set of names, ordered by
-    /// <see cref="PersistedConnection.Name"/> ordinally. Names are matched case-insensitively, as the connection store
-    /// compares them. The result reads the database, so it omits a connection added earlier in the same unit of work.
+    /// Gets the sign-in projections of the tenant's enabled connections, optionally limited to a set of names, ordered
+    /// by <see cref="ConnectionSignInProjection.Name"/> ordinally. Names are matched case-insensitively, as the
+    /// connection store compares them. The result reads no secret, and it reads the database, so it omits a connection
+    /// added earlier in the same unit of work.
     /// </summary>
     /// <param name="names">The names to limit the result to, or <see langword="null"/> for every enabled connection; an
     /// empty set matches no connection.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
     /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing the
-    /// connections.</returns>
-    ValueTask<IReadOnlyList<PersistedConnection>> GetEnabledAsync(
+    /// projections.</returns>
+    ValueTask<IReadOnlyList<ConnectionSignInProjection>> GetEnabledSignInProjectionsAsync(
         IReadOnlyCollection<string>? names,
+        CancellationToken cancellationToken
+    );
+
+    /// <summary>
+    /// Attempts to get the sign-in projection of a connection, enabled or not, by its opaque identifier. The result
+    /// reads no secret, and it reads the database, so it omits a connection added earlier in the same unit of work.
+    /// </summary>
+    /// <param name="connectionId">The opaque identifier of the connection.</param>
+    /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
+    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing the
+    /// <see cref="ConnectionSignInProjection"/> if the connection was found; otherwise <c>null</c>.</returns>
+    ValueTask<ConnectionSignInProjection?> GetSignInProjectionOrDefaultAsync(
+        string connectionId,
+        CancellationToken cancellationToken
+    );
+
+    /// <summary>
+    /// Attempts to get the sign-in projection of a connection, enabled or not, by its name, compared
+    /// case-insensitively. The result reads no secret, and it reads the database, so it omits a connection added
+    /// earlier in the same unit of work.
+    /// </summary>
+    /// <param name="name">The name of the connection.</param>
+    /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
+    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing the
+    /// <see cref="ConnectionSignInProjection"/> if the connection was found; otherwise <c>null</c>.</returns>
+    ValueTask<ConnectionSignInProjection?> GetSignInProjectionByNameOrDefaultAsync(
+        string name,
         CancellationToken cancellationToken
     );
 

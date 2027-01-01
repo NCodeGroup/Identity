@@ -131,6 +131,10 @@ the caller disposes.
 - To decrypt, it returns every key pair whose `use` is `enc` that is in its validity window, in the same order.
 - It reads the store on each use and caches nothing, as the connection itself is read, so a rotation, an expiry or a
   deletion holds on the next request of every replica.
+- A `ResolvedConnection` carries no credential. `IConnectionStore` answers the resolver with a
+  `ConnectionSignInProjection`, which has no member for the secrets, so a connection picker, a password check and a
+  subject validation query none of them, and no holder can take the projection for a connection that owns none. A
+  `PersistedConnection` always carries the secrets it owns, and no sign-in path reads one.
 - A connection without a usable credential fails the sign-in with the reason `credential_unavailable`.
 
 The protocol client takes these keys from its `ClientRegistration` for the call, not from a named key ring, because a
@@ -220,6 +224,9 @@ For the credential:
   [ADR-1104](1104-caller-supplied-public-keys-are-imported-through-the-key-types-descriptor-and-stored-by-an-encoding-independent-of-the-key-type.md)
   accepts public material only, and a generated key gives the same result with no private key in transit.
 - **A key ring in the host's configuration.** Rejected: a tenant's administrator has no access to it.
+- **A connection read whose secrets are empty or marked as not loaded.** Rejected: the promotion, the move and the
+  issuer refusal decide by the secrets a `PersistedConnection` holds, and a reader that misses the mark would enable,
+  move or repoint a connection as if it owned none. A projection without the member can't be misread.
 - **The latest expiry first, as a tenant's keys are ordered.** Rejected: a replacement that expires before the secret it
   replaces would never be presented.
 

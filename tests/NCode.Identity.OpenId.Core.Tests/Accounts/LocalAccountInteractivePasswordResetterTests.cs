@@ -449,9 +449,9 @@ public class LocalAccountInteractivePasswordResetterTests : BaseTests
         SetupHandle();
         var disabled = LocalAccountStoreSetup.CreateConnection(
             TenantId,
-            MockConnectionSettings.Object
+            MockConnectionSettings.Object,
+            isEnabled: false
         );
-        disabled.Connection.IsEnabled = false;
 
         var flowId = await Resetter.SendResetCodeAsync(
             mockContext.Object,
@@ -912,9 +912,9 @@ public class LocalAccountInteractivePasswordResetterTests : BaseTests
         SetupVerify(LocalAccountId);
         var disabled = LocalAccountStoreSetup.CreateConnection(
             TenantId,
-            MockConnectionSettings.Object
+            MockConnectionSettings.Object,
+            isEnabled: false
         );
-        disabled.Connection.IsEnabled = false;
         SetupResolvedConnection(disabled);
 
         var result = await ResetAsync(mockContext, CancellationToken.None);

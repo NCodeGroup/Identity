@@ -57,10 +57,11 @@ The vocabulary (`IConnectionStrategy`, `IConnectionStrategyCatalog`, `IConnectio
 `IConnectionDependentSource`, `IConnectionCredentialProvider`, `ResolvedConnection`, `ConnectionSelection`, the name
 rules, the claim type and the default names) lives in `NCode.Identity.OpenId.Abstractions`, namespace
 `NCode.Identity.OpenId.Connections`. Its persistence contracts (`PersistedConnection`, `PersistedConnectionSettings`,
-`PersistedConnectionSecrets`, `IConnectionStore`) live in `NCode.Identity.OpenId.Persistence.Abstractions` and their
-Entity Framework store in `NCode.Identity.OpenId.Persistence.EntityFramework.Core`. Its runtime
-(`DefaultConnectionStrategyCatalog`, `DefaultConnectionResolver` and the seed of the `local` connection) lives in
-`NCode.Identity.OpenId.Core`, and its management API in `NCode.Identity.OpenId.Management`.
+`PersistedConnectionSecrets`, `ConnectionSignInProjection`, `IConnectionStore`) live in
+`NCode.Identity.OpenId.Persistence.Abstractions` and their Entity Framework store in
+`NCode.Identity.OpenId.Persistence.EntityFramework.Core`. Its runtime (`DefaultConnectionStrategyCatalog`,
+`DefaultConnectionResolver` and the seed of the `local` connection) lives in `NCode.Identity.OpenId.Core`, and its
+management API in `NCode.Identity.OpenId.Management`.
 
 | Member         | Meaning                                                                                                                                                                                                                           |
 | -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

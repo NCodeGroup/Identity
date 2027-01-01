@@ -54,7 +54,7 @@ public sealed class DefaultPrincipalResolverTests : BaseTests
                 DisplayName = ConnectionId,
                 IsEnabled = isEnabled,
                 Options = JsonElements.EmptyObject,
-            }.Build(),
+            }.BuildSignInProjection(),
             Strategy = new Mock<IConnectionStrategy>().Object,
             Settings = new Mock<IReadOnlySettingCollection>().Object,
         };

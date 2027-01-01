@@ -224,7 +224,7 @@ public sealed class ConnectionStoreTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task GetEnabledAsync_WhenNoNames_ReturnsEnabledConnectionsOrderedByName()
+    public async Task GetEnabledSignInProjectionsAsync_WhenNoNames_ReturnsTheEnabledOnesOrderedByName()
     {
         await SeedTenantAsync(CancellationToken.None);
         await Store.AddAsync(CreateConnection("conn-b", "beta"), CancellationToken.None);
@@ -236,13 +236,13 @@ public sealed class ConnectionStoreTests : IAsyncLifetime
         await DbContext.SaveChangesAsync();
         DbContext.ChangeTracker.Clear();
 
-        var enabled = await Store.GetEnabledAsync(null, CancellationToken.None);
+        var enabled = await Store.GetEnabledSignInProjectionsAsync(null, CancellationToken.None);
 
         Assert.Equal(["alpha", "beta"], enabled.Select(connection => connection.Name));
     }
 
     [Fact]
-    public async Task GetEnabledAsync_WhenNamesDifferInCase_MatchesThemCaseInsensitively()
+    public async Task GetEnabledSignInProjectionsAsync_WhenNamesDifferInCase_MatchesThemCaseInsensitively()
     {
         await SeedTenantAsync(CancellationToken.None);
         await Store.AddAsync(CreateConnection("conn-a", "Alpha"), CancellationToken.None);
@@ -250,25 +250,28 @@ public sealed class ConnectionStoreTests : IAsyncLifetime
         await DbContext.SaveChangesAsync();
         DbContext.ChangeTracker.Clear();
 
-        var enabled = await Store.GetEnabledAsync(["ALPHA"], CancellationToken.None);
+        var enabled = await Store.GetEnabledSignInProjectionsAsync(
+            ["ALPHA"],
+            CancellationToken.None
+        );
 
         Assert.Equal(["Alpha"], enabled.Select(connection => connection.Name));
     }
 
     [Fact]
-    public async Task GetEnabledAsync_WhenNamesAreEmpty_ReturnsNothing()
+    public async Task GetEnabledSignInProjectionsAsync_WhenNamesAreEmpty_ReturnsNothing()
     {
         await SeedTenantAsync(CancellationToken.None);
         await AddAndSaveAsync(CreateConnection("conn-a", "alpha"), CancellationToken.None);
         DbContext.ChangeTracker.Clear();
 
-        var enabled = await Store.GetEnabledAsync([], CancellationToken.None);
+        var enabled = await Store.GetEnabledSignInProjectionsAsync([], CancellationToken.None);
 
         Assert.Empty(enabled);
     }
 
     [Fact]
-    public async Task GetEnabledAsync_WhenAListedConnectionIsDisabled_OmitsIt()
+    public async Task GetEnabledSignInProjectionsAsync_WhenAListedConnectionIsDisabled_OmitsIt()
     {
         await SeedTenantAsync(CancellationToken.None);
         await AddAndSaveAsync(
@@ -277,13 +280,16 @@ public sealed class ConnectionStoreTests : IAsyncLifetime
         );
         DbContext.ChangeTracker.Clear();
 
-        var enabled = await Store.GetEnabledAsync(["alpha"], CancellationToken.None);
+        var enabled = await Store.GetEnabledSignInProjectionsAsync(
+            ["alpha"],
+            CancellationToken.None
+        );
 
         Assert.Empty(enabled);
     }
 
     [Fact]
-    public async Task GetEnabledAsync_WhenAnotherTenantIsAmbient_OmitsTheTenantsConnections()
+    public async Task GetEnabledSignInProjectionsAsync_WhenAnotherTenantIsAmbient_OmitsTheTenantsConnections()
     {
         await SeedTenantAsync(CancellationToken.None);
         await AddAndSaveAsync(CreateConnection("conn-a", "alpha"), CancellationToken.None);
@@ -291,9 +297,99 @@ public sealed class ConnectionStoreTests : IAsyncLifetime
         AmbientIsUnscoped = false;
         AmbientTenantId = "tenant-2";
 
-        var enabled = await Store.GetEnabledAsync(null, CancellationToken.None);
+        var enabled = await Store.GetEnabledSignInProjectionsAsync(null, CancellationToken.None);
 
         Assert.Empty(enabled);
+    }
+
+    [Fact]
+    public async Task GetSignInProjectionOrDefaultAsync_ReturnsWhatASignInReads()
+    {
+        await SeedTenantAsync(CancellationToken.None);
+        var connection = new PersistedConnectionBuilder
+        {
+            TenantId = TenantId,
+            ConnectionId = ConnectionId,
+            Name = "Corp",
+            Strategy = "oidc",
+            DisplayName = "Corp sign-in",
+            IsEnabled = false,
+            Options = JsonElement.Parse("""{"issuer":"https://idp.example.test"}"""),
+            Settings = JsonElement.Parse("""{"password_min_length":12}"""),
+        }.Build();
+        await AddAndSaveAsync(connection, CancellationToken.None);
+
+        var projection = await Store.GetSignInProjectionOrDefaultAsync(
+            "CONN-1",
+            CancellationToken.None
+        );
+
+        Assert.NotNull(projection);
+        Assert.Equal(TenantId, projection.TenantId);
+        Assert.Equal(ConnectionId, projection.ConnectionId);
+        Assert.Equal("Corp", projection.Name);
+        Assert.Equal("oidc", projection.Strategy);
+        Assert.Equal("Corp sign-in", projection.DisplayName);
+        Assert.False(projection.IsEnabled);
+        Assert.True(JsonElement.DeepEquals(connection.Options, projection.Options));
+        Assert.True(JsonElement.DeepEquals(connection.Settings.Value, projection.Settings));
+    }
+
+    [Fact]
+    public async Task GetSignInProjectionOrDefaultAsync_WhenMissing_ReturnsNull()
+    {
+        await SeedTenantAsync(CancellationToken.None);
+
+        var projection = await Store.GetSignInProjectionOrDefaultAsync(
+            "missing",
+            CancellationToken.None
+        );
+
+        Assert.Null(projection);
+    }
+
+    [Fact]
+    public async Task GetSignInProjectionOrDefaultAsync_WhenAnotherTenantIsAmbient_ReturnsNull()
+    {
+        await SeedTenantAsync(CancellationToken.None);
+        await AddAndSaveAsync(CreateConnection(), CancellationToken.None);
+        AmbientIsUnscoped = false;
+        AmbientTenantId = "tenant-2";
+
+        var projection = await Store.GetSignInProjectionOrDefaultAsync(
+            ConnectionId,
+            CancellationToken.None
+        );
+
+        Assert.Null(projection);
+    }
+
+    [Fact]
+    public async Task GetSignInProjectionByNameOrDefaultAsync_IsCaseInsensitive()
+    {
+        await SeedTenantAsync(CancellationToken.None);
+        await AddAndSaveAsync(CreateConnection(), CancellationToken.None);
+
+        var projection = await Store.GetSignInProjectionByNameOrDefaultAsync(
+            "LOCAL",
+            CancellationToken.None
+        );
+
+        Assert.NotNull(projection);
+        Assert.Equal(ConnectionId, projection.ConnectionId);
+    }
+
+    [Fact]
+    public async Task GetSignInProjectionByNameOrDefaultAsync_WhenMissing_ReturnsNull()
+    {
+        await SeedTenantAsync(CancellationToken.None);
+
+        var projection = await Store.GetSignInProjectionByNameOrDefaultAsync(
+            "missing",
+            CancellationToken.None
+        );
+
+        Assert.Null(projection);
     }
 
     [Fact]

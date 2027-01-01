@@ -13,7 +13,7 @@ namespace NCode.Identity.OpenId.Persistence.DataContracts;
 /// to the most common fixture value; <see cref="Build"/> copies the tenant and connection identifiers into the nested
 /// settings and secrets documents, whose concurrency tokens come from <see cref="SettingsConcurrencyToken"/> and
 /// <see cref="SecretsConcurrencyToken"/>. <see cref="BuildSettings"/> and <see cref="BuildSecrets"/> build those
-/// documents alone.
+/// documents alone, and <see cref="BuildSignInProjection"/> builds the projection that a resolved connection carries.
 /// </summary>
 [ExcludeFromCodeCoverage]
 public sealed record PersistedConnectionBuilder
@@ -114,6 +114,26 @@ public sealed record PersistedConnectionBuilder
             ConnectionId = ConnectionId,
             ConcurrencyToken = SecretsConcurrencyToken,
             Value = [.. Secrets],
+        };
+
+    /// <summary>
+    /// Builds the connection's <see cref="ConnectionSignInProjection"/> alone.
+    /// </summary>
+    /// <returns>
+    /// A new <see cref="ConnectionSignInProjection"/> that carries the members a sign-in reads and none of the
+    /// connection's <see cref="Secrets"/>.
+    /// </returns>
+    public ConnectionSignInProjection BuildSignInProjection() =>
+        new()
+        {
+            TenantId = TenantId,
+            ConnectionId = ConnectionId,
+            Name = Name,
+            Strategy = Strategy,
+            DisplayName = DisplayName,
+            IsEnabled = IsEnabled,
+            Options = Options,
+            Settings = Settings,
         };
 
     /// <summary>

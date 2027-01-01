@@ -4,6 +4,7 @@
 using System.Text.Json;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using NCode.Identity.OpenId.Persistence.DataContracts;
 using NCode.Identity.Persistence;
@@ -24,6 +25,7 @@ public sealed class ConnectionStoreSecretsTests : IAsyncLifetime
     private SqliteConnection Connection { get; }
     private ServiceProvider Provider { get; }
     private OpenIdDbContext DbContext { get; }
+    private List<string> ExecutedCommands { get; } = [];
     private ConnectionStore Store { get; }
 
     public ConnectionStoreSecretsTests()
@@ -32,7 +34,11 @@ public sealed class ConnectionStoreSecretsTests : IAsyncLifetime
         Connection.Open();
 
         var serviceCollection = new ServiceCollection();
-        serviceCollection.AddTestOpenIdDbContext(options => options.UseSqlite(Connection));
+        serviceCollection.AddTestOpenIdDbContext(options =>
+            options
+                .UseSqlite(Connection)
+                .LogTo(ExecutedCommands.Add, [RelationalEventId.CommandExecuted])
+        );
         Provider = serviceCollection.BuildServiceProvider();
 
         DbContext = Provider.GetRequiredService<OpenIdDbContext>();
@@ -237,6 +243,63 @@ public sealed class ConnectionStoreSecretsTests : IAsyncLifetime
 
         Assert.NotNull(connection);
         Assert.Equal(["third-secret"], SecretIds(connection));
+    }
+
+    #endregion
+
+    #region GetEnabledSignInProjectionsAsync Tests
+
+    [Fact]
+    public async Task GetEnabledSignInProjectionsAsync_WhenTheConnectionsHoldSecrets_QueriesNone()
+    {
+        await SeedAsync(CancellationToken.None);
+        ExecutedCommands.Clear();
+
+        var projections = await Store.GetEnabledSignInProjectionsAsync(
+            null,
+            CancellationToken.None
+        );
+
+        Assert.Equal(["corp", "other"], projections.Select(projection => projection.Name));
+        Assert.DoesNotContain("ConnectionSecrets", Assert.Single(ExecutedCommands));
+    }
+
+    #endregion
+
+    #region GetSignInProjectionOrDefaultAsync Tests
+
+    [Fact]
+    public async Task GetSignInProjectionOrDefaultAsync_WhenTheConnectionHoldsASecret_QueriesNone()
+    {
+        await SeedAsync(CancellationToken.None);
+        ExecutedCommands.Clear();
+
+        var projection = await Store.GetSignInProjectionOrDefaultAsync(
+            ConnectionId,
+            CancellationToken.None
+        );
+
+        Assert.NotNull(projection);
+        Assert.DoesNotContain("ConnectionSecrets", Assert.Single(ExecutedCommands));
+    }
+
+    #endregion
+
+    #region GetSignInProjectionByNameOrDefaultAsync Tests
+
+    [Fact]
+    public async Task GetSignInProjectionByNameOrDefaultAsync_WhenTheConnectionHoldsASecret_QueriesNone()
+    {
+        await SeedAsync(CancellationToken.None);
+        ExecutedCommands.Clear();
+
+        var projection = await Store.GetSignInProjectionByNameOrDefaultAsync(
+            "corp",
+            CancellationToken.None
+        );
+
+        Assert.NotNull(projection);
+        Assert.DoesNotContain("ConnectionSecrets", Assert.Single(ExecutedCommands));
     }
 
     #endregion

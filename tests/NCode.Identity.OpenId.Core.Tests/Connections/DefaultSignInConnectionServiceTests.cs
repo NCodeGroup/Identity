@@ -81,7 +81,7 @@ public class DefaultSignInConnectionServiceTests : BaseTests
                 Name = name,
                 DisplayName = name,
                 Options = JsonElements.EmptyObject,
-            }.Build(),
+            }.BuildSignInProjection(),
             Strategy = new TestStrategy("local", signInMethod),
             Settings = Mock.Of<IReadOnlySettingCollection>(),
         };

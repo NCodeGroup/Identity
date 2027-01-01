@@ -36,6 +36,24 @@ internal sealed class ConnectionStore(
     protected override OpenIdDbContext DbContext { get; } = openIdDbContext;
 
     /// <summary>
+    /// Gets the columns that a sign-in reads of a connection. The query neither joins nor tracks the secrets.
+    /// </summary>
+    private static Expression<
+        Func<ConnectionEntity, ConnectionSignInProjection>
+    > SignInProjection { get; } =
+        entity => new ConnectionSignInProjection
+        {
+            TenantId = entity.Tenant.TenantId,
+            ConnectionId = entity.ConnectionId,
+            Name = entity.Name,
+            Strategy = entity.Strategy,
+            DisplayName = entity.DisplayName,
+            IsEnabled = entity.IsEnabled,
+            Options = entity.OptionsJson,
+            Settings = entity.SettingsJson,
+        };
+
+    /// <summary>
     /// Maps a <see cref="ConnectionEntity"/> to a <see cref="PersistedConnectionSecrets"/> instance.
     /// </summary>
     /// <param name="entity">The <see cref="ConnectionEntity"/> to map.</param>
@@ -187,12 +205,14 @@ internal sealed class ConnectionStore(
     }
 
     /// <inheritdoc />
-    public async ValueTask<IReadOnlyList<PersistedConnection>> GetEnabledAsync(
+    public async ValueTask<
+        IReadOnlyList<ConnectionSignInProjection>
+    > GetEnabledSignInProjectionsAsync(
         IReadOnlyCollection<string>? names,
         CancellationToken cancellationToken
     )
     {
-        var query = QueryConnections().Where(entity => entity.IsEnabled);
+        var query = DbContext.Connections.Where(entity => entity.IsEnabled);
 
         if (names is not null)
         {
@@ -200,8 +220,36 @@ internal sealed class ConnectionStore(
             query = query.Where(entity => normalizedNames.Contains(entity.NormalizedName));
         }
 
-        var entities = await query.ToListAsync(cancellationToken);
-        return await MapOrderedAsync(entities, cancellationToken);
+        var projections = await query.Select(SignInProjection).ToListAsync(cancellationToken);
+
+        // The database collation decides the order of names, so the ordinal order is fixed in memory.
+        return projections.OrderBy(projection => projection.Name, StringComparer.Ordinal).ToList();
+    }
+
+    /// <inheritdoc />
+    public async ValueTask<ConnectionSignInProjection?> GetSignInProjectionOrDefaultAsync(
+        string connectionId,
+        CancellationToken cancellationToken
+    )
+    {
+        var normalizedConnectionId = Normalize(connectionId);
+        return await DbContext
+            .Connections.Where(entity => entity.NormalizedConnectionId == normalizedConnectionId)
+            .Select(SignInProjection)
+            .SingleOrDefaultAsync(cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public async ValueTask<ConnectionSignInProjection?> GetSignInProjectionByNameOrDefaultAsync(
+        string name,
+        CancellationToken cancellationToken
+    )
+    {
+        var normalizedName = Normalize(name);
+        return await DbContext
+            .Connections.Where(entity => entity.NormalizedName == normalizedName)
+            .Select(SignInProjection)
+            .SingleOrDefaultAsync(cancellationToken);
     }
 
     /// <inheritdoc />

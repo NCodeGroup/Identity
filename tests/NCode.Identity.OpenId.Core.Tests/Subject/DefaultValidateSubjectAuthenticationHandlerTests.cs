@@ -222,7 +222,7 @@ public class DefaultValidateSubjectAuthenticationHandlerTests : BaseTests
                 DisplayName = name,
                 IsEnabled = isEnabled,
                 Options = JsonElements.EmptyObject,
-            }.Build(),
+            }.BuildSignInProjection(),
             Strategy = CreateLooseMock<IConnectionStrategy>().Object,
             Settings = CreateLooseMock<IReadOnlySettingCollection>().Object,
         };

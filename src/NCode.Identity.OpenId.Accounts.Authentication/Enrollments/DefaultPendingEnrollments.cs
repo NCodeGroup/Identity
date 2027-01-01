@@ -127,6 +127,8 @@ internal sealed class DefaultPendingEnrollments(
     /// </summary>
     /// <param name="state">The state to write.</param>
     /// <param name="destination">The buffer that receives the JSON.</param>
+    // The record ends within ten minutes, so none is ever migrated, and it is plain JSON instead of the versioned
+    // envelope of a payload stored at rest. See ADR-1566.
     private static void WriteState(PendingEnrollmentState state, IBufferWriter<byte> destination)
     {
         using var writer = new Utf8JsonWriter(destination);

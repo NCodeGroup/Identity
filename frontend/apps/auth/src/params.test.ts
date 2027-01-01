@@ -316,7 +316,7 @@ describe('describeSecurityError', () => {
 describe('describeEnrollError', () => {
   it.each([
     [null, null],
-    ['invalid_name', 'Enter a name of at most 40 characters.'],
+    ['invalid_name', en.securityErrors.invalidNameFor(40)],
     ['enrollment_ended', en.securityErrors.enrollmentEnded],
   ])('maps %s', (error, message) => {
     expect(describeEnrollError(error, en, 40)).toBe(message);

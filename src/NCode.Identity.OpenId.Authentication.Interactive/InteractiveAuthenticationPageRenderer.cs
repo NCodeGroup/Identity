@@ -159,6 +159,11 @@ internal static class InteractiveAuthenticationPageRenderer
     private const string MomentDateFormat = "yyyy-MM-dd";
 
     /// <summary>
+    /// The number of characters to ask the buffer for before a moment or a number is formatted into it.
+    /// </summary>
+    private const int MaxInvariantTextLength = 32;
+
+    /// <summary>
     /// The name of the form field that carries the end user's password.
     /// </summary>
     public const string PasswordFieldName = "password";
@@ -607,11 +612,9 @@ internal static class InteractiveAuthenticationPageRenderer
     {
         var utc = moment.UtcDateTime;
         Write(writer, ": <time data-moment=\"" + name + "\" datetime=\"");
-        var instant = utc.ToString(MomentInstantFormat, CultureInfo.InvariantCulture);
-        Write(writer, instant);
+        WriteInvariant(writer, utc, MomentInstantFormat);
         Write(writer, "\">");
-        var date = utc.ToString(MomentDateFormat, CultureInfo.InvariantCulture);
-        Write(writer, date);
+        WriteInvariant(writer, utc, MomentDateFormat);
         Write(writer, "</time>");
     }
 
@@ -781,8 +784,7 @@ internal static class InteractiveAuthenticationPageRenderer
                 + FactorNameFieldName
                 + "\" type=\"text\" autocomplete=\"off\" maxlength=\""
         );
-        var maxNameLength = view.MaxNameLength.ToString(CultureInfo.InvariantCulture);
-        Write(writer, maxNameLength);
+        WriteInvariant(writer, view.MaxNameLength, format: default);
         Write(writer, "\" value=\"");
         WriteEncoded(writer, view.KindName);
         Write(writer, "\" /></p><button id=\"enroll\" type=\"submit\">");
@@ -1275,6 +1277,29 @@ internal static class InteractiveAuthenticationPageRenderer
 
     private static void Write(IBufferWriter<char> writer, ReadOnlySpan<char> value) =>
         writer.Write(value);
+
+    /// <summary>
+    /// Formats a value in the invariant culture, straight into the buffer. The text isn't encoded, so the format must
+    /// yield no character that HTML escapes.
+    /// </summary>
+    /// <param name="writer">The buffer the text is written to.</param>
+    /// <param name="value">The value.</param>
+    /// <param name="format">The format of the text, or an empty one for the value's default format.</param>
+    /// <typeparam name="TValue">The type of the value.</typeparam>
+    /// <exception cref="InvalidOperationException">The text does not fit the buffer's next span.</exception>
+    private static void WriteInvariant<TValue>(
+        IBufferWriter<char> writer,
+        TValue value,
+        ReadOnlySpan<char> format
+    )
+        where TValue : ISpanFormattable
+    {
+        var destination = writer.GetSpan(MaxInvariantTextLength);
+        if (!value.TryFormat(destination, out var written, format, CultureInfo.InvariantCulture))
+            throw new InvalidOperationException("The value does not fit its buffer.");
+
+        writer.Advance(written);
+    }
 
     private static void WriteEncoded(IBufferWriter<char> writer, ReadOnlySpan<char> value)
     {

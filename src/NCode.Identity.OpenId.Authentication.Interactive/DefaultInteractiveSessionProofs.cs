@@ -111,6 +111,8 @@ internal sealed class DefaultInteractiveSessionProofs(
     /// </summary>
     /// <param name="proof">The proof to write.</param>
     /// <param name="destination">The buffer that receives the JSON.</param>
+    // The record ends within five minutes, so none is ever migrated, and it is plain JSON instead of the versioned
+    // envelope of a payload stored at rest. See ADR-1566.
     private static void Write(InteractiveSessionProof proof, IBufferWriter<byte> destination)
     {
         using var writer = new Utf8JsonWriter(destination);

@@ -205,6 +205,11 @@ The product does the rest of this record, and these parts are decided and pendin
       session, before it answers, so a change right after the sign-in asks for nothing again. Otherwise a confirmation
       page asks for the password through `IInteractivePasswordConfirmer`, under the limit on failed passwords, and then
       for a factor through the seam of item 2, whose challenge the record names while the end user answers it.
+    - The proof and a pending enrollment (item 3) are coordination records, not payloads stored at rest, so each is
+      plain JSON without the versioned envelope of
+      [ADR-1395](1395-grant-payloads-have-one-versioned-serializer-and-a-stored-record-missing-written-members-fails-closed.md).
+      A record ends within minutes, so none is ever migrated, and one that lacks a required member can't be read: it
+      costs the end user one more confirmation or one more enrollment.
     - An enrollment needs the proof when it begins, when its page shows the secret and when it is confirmed.
     - Confirming an enrollment counts as completing that factor in the current proof and doesn't extend it, so an end
       user can enroll a second authenticator right after the first.

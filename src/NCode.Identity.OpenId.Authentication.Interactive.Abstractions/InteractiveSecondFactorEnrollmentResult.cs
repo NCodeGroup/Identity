@@ -50,8 +50,8 @@ public sealed class InteractiveSecondFactorEnrollmentResult
     }
 
     /// <summary>
-    /// Initializes a new instance of the <see cref="InteractiveSecondFactorEnrollmentResult"/> class, of whose three
-    /// values the factory that calls it passes one.
+    /// Initializes a new instance of the <see cref="InteractiveSecondFactorEnrollmentResult"/> class. Each factory
+    /// passes exactly one of the three values and leaves the others <see langword="null"/>.
     /// </summary>
     /// <param name="enrollmentId">The handle of the pending enrollment, or <see langword="null"/>.</param>
     /// <param name="credentialId">The identifier of the stored credential, or <see langword="null"/>.</param>

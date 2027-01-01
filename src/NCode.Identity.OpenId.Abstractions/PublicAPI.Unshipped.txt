@@ -1125,6 +1125,8 @@ NCode.Identity.OpenId.Connections.ConnectionStrategyNames
 const NCode.Identity.OpenId.Connections.ConnectionStrategyNames.Local = "local" -> string!
 static NCode.Identity.OpenId.Connections.ConnectionStrategyNames.IsLocal(string? strategy) -> bool
 NCode.Identity.OpenId.Connections.IConnectionStrategy
+NCode.Identity.OpenId.Connections.IConnectionStrategy.CredentialOptions.get -> System.Collections.Generic.IReadOnlyCollection<string!>!
+NCode.Identity.OpenId.Connections.IConnectionStrategy.IssuerOption.get -> string?
 NCode.Identity.OpenId.Connections.IConnectionStrategy.Name.get -> string!
 NCode.Identity.OpenId.Connections.IConnectionStrategy.SignInMethod.get -> string!
 NCode.Identity.OpenId.Connections.IConnectionStrategy.ValidateOptions(System.Text.Json.JsonElement options) -> string?

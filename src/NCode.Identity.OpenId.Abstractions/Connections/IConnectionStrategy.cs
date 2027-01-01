@@ -32,7 +32,27 @@ public interface IConnectionStrategy
     string SignInMethod { get; }
 
     /// <summary>
-    /// Validates the options document of a connection of the strategy.
+    /// Gets the names of the options members that a connection's credential belongs to, such as <c>issuer</c> and
+    /// <c>client_id</c>: together they name the registration at the provider that issued the credential. A promotion
+    /// between tenants keeps the target's values of these members, so a credential is never presented for another
+    /// registration. An empty collection means that the strategy presents no credential, so a connection of it holds
+    /// none.
+    /// </summary>
+    // See ADR-1563.
+    IReadOnlyCollection<string> CredentialOptions { get; }
+
+    /// <summary>
+    /// Gets the name of the options member that identifies the provider a connection's shared secret is sent to, such
+    /// as <c>issuer</c>, or <see langword="null"/> when the options name no provider. The member cannot change while
+    /// the connection holds a shared secret, because the secret goes only to the provider that issued it. A strategy
+    /// that presents a credential lists this member in its <see cref="CredentialOptions"/>.
+    /// </summary>
+    // See ADR-1563.
+    string? IssuerOption { get; }
+
+    /// <summary>
+    /// Validates the options document of a connection of the strategy, which is closed: a member that the strategy does
+    /// not know is refused, so a credential such as <c>client_secret</c> is never stored in the options.
     /// </summary>
     /// <param name="options">The options document, a JSON object.</param>
     /// <returns>A description of why the options are invalid, or <see langword="null"/> when they are valid.</returns>

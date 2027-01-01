@@ -29,6 +29,10 @@ public class DefaultSignInConnectionServiceTests : BaseTests
 
         public string SignInMethod { get; } = signInMethod;
 
+        public IReadOnlyCollection<string> CredentialOptions => [];
+
+        public string? IssuerOption => null;
+
         public string? ValidateOptions(JsonElement options) => null;
 
         public string? ValidateOptionsChange(JsonElement current, JsonElement proposed) => null;

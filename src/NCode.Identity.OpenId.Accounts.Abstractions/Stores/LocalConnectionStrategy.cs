@@ -34,11 +34,25 @@ internal sealed class LocalConnectionStrategy(LocalAccountStoreCatalog catalog)
     public string SignInMethod => ConnectionSignInMethods.Password;
 
     /// <inheritdoc/>
+    public IReadOnlyCollection<string> CredentialOptions => [];
+
+    /// <inheritdoc/>
+    public string? IssuerOption => null;
+
+    /// <inheritdoc/>
     public string? ValidateOptions(JsonElement options)
     {
         if (options.ValueKind != JsonValueKind.Object)
         {
             return "The options of a local connection must be a JSON object.";
+        }
+
+        foreach (var property in options.EnumerateObject())
+        {
+            if (!string.Equals(property.Name, StoreProperty, StringComparison.Ordinal))
+            {
+                return $"The options of a local connection have no '{property.Name}' member.";
+            }
         }
 
         if (!options.TryGetPropertyValue<string>(StoreProperty, out var storeName))

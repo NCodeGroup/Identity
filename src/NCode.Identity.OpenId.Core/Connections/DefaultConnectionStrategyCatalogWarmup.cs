@@ -7,8 +7,9 @@ using Microsoft.Extensions.Hosting;
 namespace NCode.Identity.OpenId.Connections;
 
 /// <summary>
-/// Resolves the <see cref="IConnectionStrategyCatalog"/> as the host starts, so a connection strategy with a blank
-/// name, or two strategies of one name, stops the host rather than the first request that resolves the catalog.
+/// Resolves the <see cref="IConnectionStrategyCatalog"/> as the host starts, so a connection strategy with a blank name
+/// or credential options that are not valid, or two strategies of one name, stops the host rather than the first
+/// request that resolves the catalog.
 /// </summary>
 internal sealed class DefaultConnectionStrategyCatalogWarmup(IServiceProvider serviceProvider)
     : IHostedService
@@ -16,8 +17,8 @@ internal sealed class DefaultConnectionStrategyCatalogWarmup(IServiceProvider se
     private IServiceProvider ServiceProvider { get; } = serviceProvider;
 
     /// <inheritdoc />
-    /// <exception cref="InvalidOperationException">A registered strategy has a blank name, or two strategies have the
-    /// same name.</exception>
+    /// <exception cref="InvalidOperationException">A registered strategy has a blank name or credential options that
+    /// are not valid, or two strategies have the same name.</exception>
     public Task StartAsync(CancellationToken cancellationToken)
     {
         ServiceProvider.GetRequiredService<IConnectionStrategyCatalog>();

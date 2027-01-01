@@ -70,4 +70,43 @@ internal static partial class Log
         string tenantId,
         string localAccountId
     );
+
+    /// <summary>
+    /// Logs that the record of a pending enrollment could not be read, because it is malformed or its secret can't be
+    /// unprotected.
+    /// </summary>
+    /// <param name="logger">The logger.</param>
+    /// <param name="exception">The failure, or <see langword="null"/> when the record holds the JSON literal
+    /// <c>null</c>.</param>
+    /// <param name="tenantId">The identifier of the tenant.</param>
+    /// <param name="localAccountId">The identifier of the local account.</param>
+    [LoggerMessage(
+        EventId = EventIds.PendingEnrollmentNotRead,
+        Level = LogLevel.Warning,
+        Message = "The pending enrollment of a second factor of local account '{LocalAccountId}' in tenant '{TenantId}' could not be read, so it has ended."
+    )]
+    internal static partial void PendingEnrollmentNotRead(
+        this ILogger logger,
+        Exception? exception,
+        string tenantId,
+        string localAccountId
+    );
+
+    /// <summary>
+    /// Logs that the record of a mailed code could not be read, because it is malformed.
+    /// </summary>
+    /// <param name="logger">The logger.</param>
+    /// <param name="exception">The failure, or <see langword="null"/> when the record holds the JSON literal
+    /// <c>null</c>.</param>
+    /// <param name="tenantId">The identifier of the tenant.</param>
+    [LoggerMessage(
+        EventId = EventIds.EmailCodeNotRead,
+        Level = LogLevel.Warning,
+        Message = "The record of a mailed code in tenant '{TenantId}' could not be read, so the code is refused."
+    )]
+    internal static partial void EmailCodeNotRead(
+        this ILogger logger,
+        Exception? exception,
+        string tenantId
+    );
 }

@@ -108,6 +108,7 @@ internal sealed class LocalAccountInteractivePasswordChanger(
         );
         if (!isCurrent)
         {
+            // A refused password is audited even when the client disconnects.
             await AuditEventRecorder.RecordPasswordChangeFailedAsync(
                 openIdContext,
                 principalId,

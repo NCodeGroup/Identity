@@ -178,31 +178,14 @@ internal sealed class LocalAccountTotpEnroller(
     /// <param name="account">The account.</param>
     /// <param name="cancellationToken">The token to monitor for cancellation requests.</param>
     /// <returns><see langword="true"/> when the account can hold no further authenticator.</returns>
-    private static async ValueTask<bool> IsFullAsync(
+    private async ValueTask<bool> IsFullAsync(
         ILocalAccountCredentialStore store,
         PersistedLocalAccount account,
         CancellationToken cancellationToken
     )
     {
         var credentials = await store.GetByAccountAsync(account.LocalAccountId, cancellationToken);
-        return CountAuthenticators(credentials) >= MaxAuthenticators;
-    }
-
-    /// <summary>
-    /// Counts the authenticators among the credentials of an account.
-    /// </summary>
-    /// <param name="credentials">The credentials of the account.</param>
-    /// <returns>The number of authenticators.</returns>
-    private static int CountAuthenticators(IEnumerable<PersistedLocalAccountCredential> credentials)
-    {
-        var count = 0;
-        foreach (var credential in credentials)
-        {
-            if (LocalAccountTotpSecondFactor.IsAuthenticator(credential))
-                count++;
-        }
-
-        return count;
+        return credentials.OfKind(Kind).Count >= MaxAuthenticators;
     }
 
     /// <summary>
@@ -320,7 +303,7 @@ internal sealed class LocalAccountTotpEnroller(
         );
         foreach (var credential in removed)
         {
-            if (!IsCredential(credential, credentialId))
+            if (!credential.HasId(credentialId))
                 withdrawnOthers.Add(credential);
         }
 
@@ -352,24 +335,9 @@ internal sealed class LocalAccountTotpEnroller(
         }
 
         var credentials = await store.GetByAccountAsync(account.LocalAccountId, cancellationToken);
-        var isHeld = false;
-        var heldCount = 0;
-        var excess = new List<PersistedLocalAccountCredential>();
-        foreach (var credential in credentials)
-        {
-            if (!LocalAccountTotpSecondFactor.IsAuthenticator(credential))
-                continue;
-
-            if (heldCount == MaxAuthenticators)
-            {
-                excess.Add(credential);
-                continue;
-            }
-
-            heldCount++;
-            isHeld |= IsCredential(credential, credentialId);
-        }
-
+        var authenticators = credentials.OfKind(Kind);
+        var held = authenticators.Take(MaxAuthenticators).ToList();
+        var excess = authenticators.Skip(MaxAuthenticators).ToList();
         if (excess.Count > 0)
         {
             foreach (var credential in excess)
@@ -378,19 +346,9 @@ internal sealed class LocalAccountTotpEnroller(
             await storeManager.SaveChangesAsync(cancellationToken);
         }
 
+        var isHeld = held.FindOrDefault(credentialId) is not null;
         return (isHeld, excess);
     }
-
-    /// <summary>
-    /// Determines whether a credential has an identifier.
-    /// </summary>
-    /// <param name="credential">The credential.</param>
-    /// <param name="credentialId">The identifier.</param>
-    /// <returns><see langword="true"/> when the credential has the identifier.</returns>
-    private static bool IsCredential(
-        PersistedLocalAccountCredential credential,
-        string credentialId
-    ) => string.Equals(credential.CredentialId, credentialId, StringComparison.Ordinal);
 
     /// <inheritdoc />
     public async ValueTask<bool> CanEnrollAsync(
@@ -400,8 +358,13 @@ internal sealed class LocalAccountTotpEnroller(
     {
         await using var storeManager = await StoreManagerFactory.CreateAsync(cancellationToken);
         var found = await FindAccountAsync(storeManager, context, cancellationToken);
-        return found is { Account: var account, Store: var store }
-            && !await IsFullAsync(store, account, cancellationToken);
+        if (found is not { Account: var account, Store: var store })
+        {
+            return false;
+        }
+
+        var isFull = await IsFullAsync(store, account, cancellationToken);
+        return !isFull;
     }
 
     /// <inheritdoc />
@@ -471,12 +434,9 @@ internal sealed class LocalAccountTotpEnroller(
 
         // The app lists the code under the tenant's name and the name the end user signs in with.
         var tenant = context.OpenIdContext.Tenant;
-        var displayName = tenant.SettingsProvider.Collection.GetValue(
-            InteractiveSettingKeys.BrandingDisplayName
-        );
-        var issuer = string.IsNullOrEmpty(displayName)
-            ? new Uri(tenant.Issuer, UriKind.Absolute).Host
-            : displayName;
+        var issuer =
+            TenantDisplayNames.GetOrDefault(tenant.SettingsProvider.Collection)
+            ?? new Uri(tenant.Issuer, UriKind.Absolute).Host;
         var accountName = account.UserName ?? account.Email ?? account.LocalAccountId;
         return TotpSetups.Create(secretBuffer.WrittenSpan, issuer, accountName);
     }
@@ -521,16 +481,21 @@ internal sealed class LocalAccountTotpEnroller(
             enrollmentId,
             cancellationToken
         );
-        if (
-            remaining is null
-            || !await PendingEnrollments.TryRevealAsync(
-                openIdContext,
-                owner,
-                enrollmentId,
-                secretBuffer,
-                cancellationToken
-            )
-        )
+        if (remaining is null)
+        {
+            return InteractiveSecondFactorEnrollmentResult.Refused(
+                InteractiveSecondFactorErrors.EnrollmentEnded
+            );
+        }
+
+        var isRevealed = await PendingEnrollments.TryRevealAsync(
+            openIdContext,
+            owner,
+            enrollmentId,
+            secretBuffer,
+            cancellationToken
+        );
+        if (!isRevealed)
         {
             return InteractiveSecondFactorEnrollmentResult.Refused(
                 InteractiveSecondFactorErrors.EnrollmentEnded

@@ -120,8 +120,7 @@ internal sealed class LocalAccountSecondFactorNotifier(
         try
         {
             var settings = tenant.SettingsProvider.Collection;
-            var displayName = settings.GetValue(InteractiveSettingKeys.BrandingDisplayName);
-            var fromDisplayName = string.IsNullOrEmpty(displayName) ? null : displayName;
+            var fromDisplayName = TenantDisplayNames.GetOrDefault(settings);
             var body = string.Format(CultureInfo.InvariantCulture, bodyFormat, kindName);
             var mail = new LocalAccountNoticeMail(account.Email, fromDisplayName, subject, body);
             await PostCommitWork.RunAsync(

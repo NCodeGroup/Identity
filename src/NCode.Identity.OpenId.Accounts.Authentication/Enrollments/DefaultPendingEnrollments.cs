@@ -4,11 +4,13 @@
 using System.Buffers;
 using System.Security.Cryptography;
 using System.Text.Json;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using NCode.Buffers;
 using NCode.Coordination;
 using NCode.Identity.Coordination;
 using NCode.Identity.Cryptography;
+using NCode.Identity.OpenId.Accounts.Authentication.Logging;
 using NCode.Identity.OpenId.Contexts;
 using NCode.Identity.Secrets.Persistence.Protection;
 
@@ -18,7 +20,8 @@ namespace NCode.Identity.OpenId.Accounts.Authentication.Enrollments;
 /// Provides the default <see cref="IPendingEnrollments"/>. It keeps each enrollment in an <see cref="IRecordService"/>
 /// record of the tenant's keyspace for ten minutes, so any node of the cell can confirm an enrollment another node
 /// began and one caller confirms it. The secret inside the record is an envelope under the tenant's master key. A
-/// coordination call that throws propagates the exception, so an enrollment fails closed.
+/// coordination call that throws propagates the exception, so an enrollment fails closed, and a record that can't be
+/// read is logged and ends the enrollment.
 /// </summary>
 // See ADR-1566.
 internal sealed class DefaultPendingEnrollments(
@@ -26,7 +29,8 @@ internal sealed class DefaultPendingEnrollments(
     IOptions<CoordinationHostOptions> hostOptions,
     ISecretProtectorProvider secretProtectorProvider,
     ICryptoService cryptoService,
-    TimeProvider timeProvider
+    TimeProvider timeProvider,
+    ILogger<DefaultPendingEnrollments> logger
 ) : IPendingEnrollments
 {
     /// <summary>
@@ -68,6 +72,11 @@ internal sealed class DefaultPendingEnrollments(
     /// Gets the clock that dates an enrollment and its end.
     /// </summary>
     private TimeProvider TimeProvider { get; } = timeProvider;
+
+    /// <summary>
+    /// Gets the logger of the records that can't be read.
+    /// </summary>
+    private ILogger<DefaultPendingEnrollments> Logger { get; } = logger;
 
     /// <summary>
     /// Creates the key an enrollment is stored under, which names its owner and its handle in the tenant's keyspace.
@@ -131,6 +140,8 @@ internal sealed class DefaultPendingEnrollments(
     /// <summary>
     /// Reads the record of an enrollment that has not expired.
     /// </summary>
+    /// <param name="openIdContext">The <see cref="OpenIdContext"/> whose tenant holds the enrollment.</param>
+    /// <param name="owner">Who the enrollment belongs to.</param>
     /// <param name="key">The key of the enrollment.</param>
     /// <param name="cancellationToken">The token to monitor for cancellation requests.</param>
     /// <returns>The state, its revision and the time it still has, or <see langword="null"/> when there is no such
@@ -139,7 +150,12 @@ internal sealed class DefaultPendingEnrollments(
         PendingEnrollmentState State,
         Revision Revision,
         TimeToLive TimeToLive
-    )?> ReadOrDefaultAsync(CoordinationKey key, CancellationToken cancellationToken)
+    )?> ReadOrDefaultAsync(
+        OpenIdContext openIdContext,
+        PendingEnrollmentOwner owner,
+        CoordinationKey key,
+        CancellationToken cancellationToken
+    )
     {
         var stored = await RecordService.ReadAsync(key, options: null, cancellationToken);
         if (stored is not { } value)
@@ -147,6 +163,8 @@ internal sealed class DefaultPendingEnrollments(
             return null;
         }
 
+        // A malformed record holds no secret to confirm, so the enrollment has ended, the log says why and the end user
+        // begins another.
         PendingEnrollmentState? state;
         try
         {
@@ -155,19 +173,23 @@ internal sealed class DefaultPendingEnrollments(
                 PendingEnrollmentJsonContext.Default.PendingEnrollmentState
             );
         }
-        catch (JsonException)
+        catch (JsonException exception)
         {
-            // A malformed record holds no secret to confirm, so the enrollment has ended and the end user begins
-            // another.
+            var tenantId = openIdContext.Tenant.TenantId;
+            Logger.PendingEnrollmentNotRead(exception, tenantId, owner.LocalAccountId);
+            return null;
+        }
+
+        if (state is null)
+        {
+            var tenantId = openIdContext.Tenant.TenantId;
+            Logger.PendingEnrollmentNotRead(exception: null, tenantId, owner.LocalAccountId);
             return null;
         }
 
         // An enrollment whose expiry has passed by this node's clock is gone, whatever the provider still holds.
         var now = TimeProvider.GetUtcNow();
-        if (
-            state is null
-            || !TimeToLive.TryCreateUntil(state.ExpiresWhen, now, TimeSpan.Zero, out var timeToLive)
-        )
+        if (!TimeToLive.TryCreateUntil(state.ExpiresWhen, now, TimeSpan.Zero, out var timeToLive))
         {
             return null;
         }
@@ -227,7 +249,7 @@ internal sealed class DefaultPendingEnrollments(
     )
     {
         var key = CreateKey(openIdContext, owner, enrollmentId);
-        var stored = await ReadOrDefaultAsync(key, cancellationToken);
+        var stored = await ReadOrDefaultAsync(openIdContext, owner, key, cancellationToken);
         if (stored is not { State: var state })
         {
             return false;
@@ -245,10 +267,12 @@ internal sealed class DefaultPendingEnrollments(
             protector.Unprotect(state.ProtectedSecret, protectionContext, ref destination);
             return true;
         }
-        catch (CryptographicException)
+        catch (CryptographicException exception)
         {
-            // The master key that protects the secret is gone, or the record was altered, so the enrollment has ended
-            // and the end user begins another.
+            // The master key that protects the secret is gone, or the record was altered, so the enrollment has ended,
+            // the log says why and the end user begins another.
+            var tenantId = openIdContext.Tenant.TenantId;
+            Logger.PendingEnrollmentNotRead(exception, tenantId, owner.LocalAccountId);
             return false;
         }
     }
@@ -268,7 +292,7 @@ internal sealed class DefaultPendingEnrollments(
         // up the attempts, so the result is null and the caller refuses this response.
         for (var round = 1; round <= MaxAttempts; round++)
         {
-            var stored = await ReadOrDefaultAsync(key, cancellationToken);
+            var stored = await ReadOrDefaultAsync(openIdContext, owner, key, cancellationToken);
             if (
                 stored
                     is not { State: var state, Revision: var revision, TimeToLive: var timeToLive }

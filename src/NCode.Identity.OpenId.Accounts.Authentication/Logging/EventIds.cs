@@ -31,4 +31,14 @@ internal static class EventIds
     /// Identifies the warning that the result of a second-factor code could not be saved.
     /// </summary>
     public const int SecondFactorCodeNotSaved = Base + 3;
+
+    /// <summary>
+    /// Identifies the warning that the record of a pending enrollment could not be read.
+    /// </summary>
+    public const int PendingEnrollmentNotRead = Base + 4;
+
+    /// <summary>
+    /// Identifies the warning that the record of a mailed code could not be read.
+    /// </summary>
+    public const int EmailCodeNotRead = Base + 5;
 }

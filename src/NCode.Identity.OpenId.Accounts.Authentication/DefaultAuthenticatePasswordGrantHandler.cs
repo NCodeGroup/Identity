@@ -378,14 +378,16 @@ internal class DefaultAuthenticatePasswordGrantHandler(
         var result = gate.Enforce(storedResult);
 
         // An enabled account that holds a standalone second factor is read in this unit of work too.
-        var holdsSecondFactor =
-            result is { IsVerified: true, Account: { IsEnabled: true } account }
-            && await HoldsStandaloneSecondFactorAsync(
+        var holdsSecondFactor = false;
+        if (result is { IsVerified: true, Account: { IsEnabled: true } account })
+        {
+            holdsSecondFactor = await HoldsStandaloneSecondFactorAsync(
                 storeManager,
                 connection,
                 account.LocalAccountId,
                 cancellationToken
             );
+        }
 
         // Persist a transparent rehash-on-verify, when one occurred, within this unit of work.
         if (result.IsVerified)

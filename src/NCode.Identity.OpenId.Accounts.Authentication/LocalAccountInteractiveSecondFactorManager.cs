@@ -146,13 +146,7 @@ internal sealed class LocalAccountInteractiveSecondFactorManager(
         ArgumentException.ThrowIfNullOrEmpty(subjectId);
 
         var credentials = await store.GetByAccountAsync(account.LocalAccountId, cancellationToken);
-        PersistedLocalAccountCredential? target = null;
-        foreach (var credential in credentials)
-        {
-            if (string.Equals(credential.CredentialId, credentialId, StringComparison.Ordinal))
-                target = credential;
-        }
-
+        var target = credentials.FindOrDefault(credentialId);
         if (target is null)
         {
             return null;

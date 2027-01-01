@@ -5,12 +5,14 @@ using System.Buffers;
 using System.Globalization;
 using System.Security.Cryptography;
 using System.Text.Json;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using NCode.Buffers;
 using NCode.Coordination;
 using NCode.Identity.Coordination;
 using NCode.Identity.Cryptography;
 using NCode.Identity.Mail;
+using NCode.Identity.OpenId.Accounts.Authentication.Logging;
 using NCode.Identity.OpenId.Accounts.DataContracts;
 using NCode.Identity.OpenId.Authentication.Interactive;
 using NCode.Identity.OpenId.Contexts;
@@ -33,7 +35,8 @@ internal sealed class DefaultLocalAccountEmailCodes(
     IOptions<CoordinationHostOptions> hostOptions,
     IMailSender mailSender,
     ICryptoService cryptoService,
-    TimeProvider timeProvider
+    TimeProvider timeProvider,
+    ILogger<DefaultLocalAccountEmailCodes> logger
 ) : ILocalAccountEmailCodes
 {
     /// <summary>
@@ -253,6 +256,11 @@ internal sealed class DefaultLocalAccountEmailCodes(
     private TimeProvider TimeProvider { get; } = timeProvider;
 
     /// <summary>
+    /// Gets the logger of the stored flows that can't be read.
+    /// </summary>
+    private ILogger<DefaultLocalAccountEmailCodes> Logger { get; } = logger;
+
+    /// <summary>
     /// Gets the keyspace of a tenant: the host's cluster and keyspace segments, then the tenant's identifier.
     /// </summary>
     /// <param name="tenantId">The identifier of the tenant.</param>
@@ -327,8 +335,7 @@ internal sealed class DefaultLocalAccountEmailCodes(
             throw new InvalidOperationException(DuplicateFlowMessage);
         }
 
-        var displayName = settings.GetValue(InteractiveSettingKeys.BrandingDisplayName);
-        var fromDisplayName = string.IsNullOrEmpty(displayName) ? null : displayName;
+        var fromDisplayName = TenantDisplayNames.GetOrDefault(settings);
         var (subject, bodyFormat) = SelectMail(purpose, locale.Messages);
         var lifetimeMinutes = (int)Math.Ceiling(lifetime.TotalMinutes);
         var mail = new LocalAccountCodeMail(
@@ -444,6 +451,8 @@ internal sealed class DefaultLocalAccountEmailCodes(
                 return null;
             }
 
+            // A stored flow that lacks a member, or holds a null where none is written, is malformed, so it refuses
+            // every code, and the log says why. See ADR-1533.
             EmailCodeState? state;
             try
             {
@@ -452,15 +461,15 @@ internal sealed class DefaultLocalAccountEmailCodes(
                     EmailCodeJsonContext.Default.EmailCodeState
                 );
             }
-            catch (JsonException)
+            catch (JsonException exception)
             {
-                // A stored flow that lacks a member, or holds a null where none is written, is malformed, so it refuses
-                // every code. See ADR-1533.
+                Logger.EmailCodeNotRead(exception, openIdContext.Tenant.TenantId);
                 return null;
             }
 
             if (state is null)
             {
+                Logger.EmailCodeNotRead(exception: null, openIdContext.Tenant.TenantId);
                 return null;
             }
 

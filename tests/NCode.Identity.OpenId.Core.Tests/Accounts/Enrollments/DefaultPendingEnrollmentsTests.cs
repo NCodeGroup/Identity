@@ -5,6 +5,8 @@ using System.Buffers;
 using System.Security.Cryptography;
 using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Testing;
 using Microsoft.Extensions.Time.Testing;
 using Moq;
 using NCode.Buffers;
@@ -28,6 +30,7 @@ public sealed class DefaultPendingEnrollmentsTests : BaseSignedInAccountTests, I
     private static TimeSpan RaceTimeout { get; } = TimeSpan.FromSeconds(30);
 
     private FakeTimeProvider TimeProvider { get; } = new(Now);
+    private FakeLogger<DefaultPendingEnrollments> Logger { get; } = new();
     private FakeSecretProtector Protector { get; } = new(SecretOwner.ForTenant(TenantId));
     private ServiceProvider CoordinationServices { get; }
     private Mock<ISecretProtectorProvider> MockProtectorProvider { get; }
@@ -53,7 +56,8 @@ public sealed class DefaultPendingEnrollmentsTests : BaseSignedInAccountTests, I
             SingleNodeCoordination.CreateHostOptions(),
             MockProtectorProvider.Object,
             MockCryptoService.Object,
-            TimeProvider
+            TimeProvider,
+            Logger
         );
 
     private async ValueTask CreateEnrollmentAsync(CancellationToken cancellationToken)
@@ -101,6 +105,13 @@ public sealed class DefaultPendingEnrollmentsTests : BaseSignedInAccountTests, I
 
     private ValueTask<int?> CountAttemptAsync(CancellationToken cancellationToken) =>
         Enrollments.CountAttemptAsync(MockContext.Object, Owner, EnrollmentId, cancellationToken);
+
+    private void AssertLogsTheUnreadRecord()
+    {
+        var record = Assert.Single(Logger.Collector.GetSnapshot());
+        Assert.Equal(40004, record.Id.Id);
+        Assert.Equal(LogLevel.Warning, record.Level);
+    }
 
     // The records of the provider behind a gate: the first reads, one of each racing call, are held until each of them
     // has its record, so every racing call swaps the same revision and all but one lose.
@@ -231,7 +242,7 @@ public sealed class DefaultPendingEnrollmentsTests : BaseSignedInAccountTests, I
     }
 
     [Fact]
-    public async Task TryRevealAsync_MasterKeyGone_ReturnsFalse()
+    public async Task TryRevealAsync_MasterKeyGone_LogsItAndReturnsFalse()
     {
         await CreateEnrollmentAsync(CancellationToken.None);
         MockProtectorProvider
@@ -248,6 +259,7 @@ public sealed class DefaultPendingEnrollmentsTests : BaseSignedInAccountTests, I
         var secret = await RevealAsync(Owner, CancellationToken.None);
 
         Assert.Null(secret);
+        AssertLogsTheUnreadRecord();
     }
 
     // The first two texts hold no member, and each other text lacks one. A record without its attempts would restart
@@ -258,7 +270,7 @@ public sealed class DefaultPendingEnrollmentsTests : BaseSignedInAccountTests, I
     [InlineData("""{"attempts":1,"expires_when":"2027-01-01T12:01:00+00:00"}""")]
     [InlineData("""{"protected_secret":"envelope","expires_when":"2027-01-01T12:01:00+00:00"}""")]
     [InlineData("""{"protected_secret":"envelope","attempts":1}""")]
-    public async Task TryRevealAsync_RecordLacksAMember_ReturnsFalse(string text)
+    public async Task TryRevealAsync_RecordLacksAMember_LogsItAndReturnsFalse(string text)
     {
         var value = SecureEncoding.UTF8.GetBytes(text);
         var mockRecordService = CreateStrictMock<IRecordService>();
@@ -282,6 +294,7 @@ public sealed class DefaultPendingEnrollmentsTests : BaseSignedInAccountTests, I
         );
 
         Assert.False(isRevealed);
+        AssertLogsTheUnreadRecord();
     }
 
     #endregion

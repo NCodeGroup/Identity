@@ -90,14 +90,6 @@ internal sealed class LocalAccountTotpSecondFactor(
     public string GetDisplayName(InteractiveLocale locale) =>
         locale.Messages.AuthenticatorAppOption;
 
-    /// <summary>
-    /// Determines whether a credential is an authenticator of this kind.
-    /// </summary>
-    /// <param name="credential">The credential.</param>
-    /// <returns><see langword="true"/> when the credential is of this kind.</returns>
-    internal static bool IsAuthenticator(PersistedLocalAccountCredential credential) =>
-        string.Equals(credential.Kind, SecondFactorKinds.Totp, StringComparison.Ordinal);
-
     /// <inheritdoc />
     public async ValueTask<InteractiveSecondFactorState> GetStateAsync(
         OpenIdContext openIdContext,
@@ -331,14 +323,7 @@ internal sealed class LocalAccountTotpSecondFactor(
         }
 
         var credentials = await store.GetByAccountAsync(account.LocalAccountId, cancellationToken);
-        var authenticators = new List<PersistedLocalAccountCredential>(credentials.Count);
-        foreach (var credential in credentials)
-        {
-            if (IsAuthenticator(credential))
-                authenticators.Add(credential);
-        }
-
-        return (account, store, authenticators);
+        return (account, store, credentials.OfKind(Kind));
     }
 
     /// <summary>
@@ -396,6 +381,7 @@ internal sealed class LocalAccountTotpSecondFactor(
             return (judged.Count, true);
         }
 
+        // A failure is counted even when the client disconnects.
         foreach (var authenticator in judged)
         {
             authenticator.FailureCount++;

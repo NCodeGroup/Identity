@@ -539,7 +539,11 @@ public interface IAuditEventRecorder
     /// <returns>
     /// A <see cref="ValueTask"/> that represents the asynchronous operation.
     /// </returns>
-    // See ADR-1533.
+    /// <remarks>
+    /// A refusal follows no committed change, so the record runs on the caller's token and a failure is thrown. A
+    /// caller that audits a refusal even when the client disconnects passes <see cref="CancellationToken.None"/>.
+    /// </remarks>
+    // See ADR-1351 and ADR-1533.
     ValueTask RecordSecondFactorFailedAsync(
         OpenIdContext openIdContext,
         string subjectId,
@@ -646,7 +650,11 @@ public interface IAuditEventRecorder
     /// <returns>
     /// A <see cref="ValueTask"/> that represents the asynchronous operation.
     /// </returns>
-    // See ADR-1566.
+    /// <remarks>
+    /// A refusal follows no committed change, so the record runs on the caller's token and a failure is thrown. A
+    /// caller that audits a refusal even when the client disconnects passes <see cref="CancellationToken.None"/>.
+    /// </remarks>
+    // See ADR-1351 and ADR-1566.
     ValueTask RecordReauthenticationFailedAsync(
         OpenIdContext openIdContext,
         string subjectId,

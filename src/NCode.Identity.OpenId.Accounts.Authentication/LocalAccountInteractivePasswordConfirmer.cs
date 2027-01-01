@@ -82,6 +82,7 @@ internal sealed class LocalAccountInteractivePasswordConfirmer(
         );
         if (!isConfirmed)
         {
+            // A refused password is audited even when the client disconnects.
             await AuditEventRecorder.RecordReauthenticationFailedAsync(
                 openIdContext,
                 subjectId,

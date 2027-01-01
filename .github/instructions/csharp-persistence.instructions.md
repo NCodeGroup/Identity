@@ -83,8 +83,9 @@ NCode.Identity's rules for Entity Framework Core models, stores, migrations and 
   migration, designer file and model snapshot from its folder and scaffolds them again with
   `dotnet ef migrations add InitialCreate --project hosts/NCode.Identity.OpenId.Host.Database --startup-project hosts/NCode.Identity.OpenId.Host.Database --context OpenIdDbContext --output-dir Migrations/OpenId`
   (`--context DeveloperDataProtectionDbContext --output-dir Migrations/DeveloperDataProtection` for the other context);
-  the database project carries the design-time factories, so it is both the project and the startup project. The
-  directory's context is scaffolded with
+  the database project carries the design-time factories, so it is both the project and the startup project. Build the
+  project the scaffold command names before you delete the context's migration files, so a failed
+  `dotnet ef migrations add` doesn't leave the folder empty. The directory's context is scaffolded with
   `dotnet ef migrations add InitialCreate --project hosts/NCode.Identity.OpenId.GlobalDirectory.Host --startup-project hosts/NCode.Identity.OpenId.GlobalDirectory.Host --context DirectoryDbContext --output-dir Migrations/Directory`,
   because the directory host carries its own design-time factory. No migration carries raw SQL or seed-data changes:
   `InitialCreateTests` fails a cell context that holds any migration but `InitialCreate`, and a migration that changes

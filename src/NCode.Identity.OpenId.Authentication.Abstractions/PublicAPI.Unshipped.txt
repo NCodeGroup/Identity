@@ -24,7 +24,7 @@ const NCode.Identity.OpenId.Authentication.Sessions.SessionTerminationReasons.Us
 NCode.Identity.OpenId.Authentication.Admission.IRequestAdmissionGate
 NCode.Identity.OpenId.Authentication.Admission.IRequestAdmissionGate.Exit() -> void
 NCode.Identity.OpenId.Authentication.Admission.IRequestAdmissionGate.TryEnter(int capacityPercent) -> bool
-NCode.Identity.OpenId.Authentication.Auditing.IAuditEventRecorder.RecordReauthenticatedAsync(NCode.Identity.OpenId.Contexts.OpenIdContext! openIdContext, string! subjectId, string! localAccountId, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
+NCode.Identity.OpenId.Authentication.Auditing.IAuditEventRecorder.RecordReauthenticatedAsync(NCode.Identity.OpenId.Contexts.OpenIdContext! openIdContext, string! subjectId, string! localAccountId) -> System.Threading.Tasks.ValueTask
 NCode.Identity.OpenId.Authentication.Auditing.IAuditEventRecorder.RecordReauthenticationFailedAsync(NCode.Identity.OpenId.Contexts.OpenIdContext! openIdContext, string! subjectId, string! localAccountId, string! errorCode, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
 NCode.Identity.OpenId.Authentication.Auditing.IAuditEventRecorder.RecordSecondFactorEnrolledAsync(NCode.Identity.OpenId.Contexts.OpenIdContext! openIdContext, string! subjectId, string! localAccountId, string! kind, string! credentialId) -> System.Threading.Tasks.ValueTask
 NCode.Identity.OpenId.Authentication.Auditing.IAuditEventRecorder.RecordSecondFactorRemovedAsync(NCode.Identity.OpenId.Contexts.OpenIdContext! openIdContext, string! subjectId, string! localAccountId, string! kind, string! credentialId) -> System.Threading.Tasks.ValueTask

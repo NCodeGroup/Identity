@@ -98,8 +98,7 @@ internal sealed class LocalAccountInteractivePasswordConfirmer(
         await AuditEventRecorder.RecordReauthenticatedAsync(
             openIdContext,
             subjectId,
-            account.LocalAccountId,
-            cancellationToken
+            account.LocalAccountId
         );
         return true;
     }

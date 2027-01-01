@@ -613,18 +613,23 @@ public interface IAuditEventRecorder
     /// <param name="openIdContext">The <see cref="OpenIdContext"/> associated with the current request.</param>
     /// <param name="subjectId">The identifier of the signed-in subject.</param>
     /// <param name="localAccountId">The identifier of the local account whose password was presented.</param>
-    /// <param name="cancellationToken">
-    /// The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.
-    /// </param>
     /// <returns>
     /// A <see cref="ValueTask"/> that represents the asynchronous operation.
     /// </returns>
-    // See ADR-1566.
+    /// <remarks>
+    /// The password is verified and its rehash committed when this is called, so the record runs on its own bounded
+    /// token and a failure is logged, never thrown.
+    /// </remarks>
+    // See ADR-1351 and ADR-1566.
+    [SuppressMessage(
+        "Design",
+        "NCID0003",
+        Justification = "The work follows a committed change and runs on its own bounded token, so no caller can pass a token that drops it (ADR-1351)."
+    )]
     ValueTask RecordReauthenticatedAsync(
         OpenIdContext openIdContext,
         string subjectId,
-        string localAccountId,
-        CancellationToken cancellationToken
+        string localAccountId
     );
 
     /// <summary>

@@ -1196,12 +1196,7 @@ public sealed class DefaultAuditEventRecorderTests : IDisposable
     {
         var captured = await RecordAsync<ReauthenticationAuditEvent>(
             (recorder, openIdContext) =>
-                recorder.RecordReauthenticatedAsync(
-                    openIdContext,
-                    "subject-1",
-                    "account-1",
-                    CancellationToken.None
-                )
+                recorder.RecordReauthenticatedAsync(openIdContext, "subject-1", "account-1")
         );
 
         Assert.Equal("subject.reauthentication", captured.EventName);
@@ -1252,6 +1247,27 @@ public sealed class DefaultAuditEventRecorderTests : IDisposable
         var recorder = CreateRecorder(mockPublisher.Object);
 
         await recorder.RecordPasswordChangedAsync(openIdContext, "subject-1", "account-1");
+    }
+
+    [Fact]
+    public async Task RecordReauthenticatedAsync_Always_PublishesOnATokenOfItsOwn()
+    {
+        var openIdContext = CreateAuthorizeContext();
+        var mockPublisher = MockRepository.Create<IEventPublisher>();
+        mockPublisher
+            .Setup(x =>
+                x.PublishAsync(
+                    It.IsAny<ReauthenticationAuditEvent>(),
+                    It.Is<CancellationToken>(token =>
+                        token.CanBeCanceled && !token.IsCancellationRequested
+                    )
+                )
+            )
+            .Returns(ValueTask.CompletedTask)
+            .Verifiable();
+        var recorder = CreateRecorder(mockPublisher.Object);
+
+        await recorder.RecordReauthenticatedAsync(openIdContext, "subject-1", "account-1");
     }
 
     [Fact]

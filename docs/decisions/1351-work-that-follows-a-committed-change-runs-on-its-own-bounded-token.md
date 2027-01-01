@@ -52,9 +52,9 @@ Work that wholly follows a committed change runs on its own bounded token, never
    recording, takes a `CancellationToken`. A failure is logged as `AuditPublishFailed` and never thrown, so a caller
    that records several events records the rest. A custom recorder substitutes `DefaultManagementAuditRecorder` and owns
    its own bound. The protocol plane's records of a committed self-service change (the `password.change`,
-   `password.reset`, `email.verification`, `subject.second_factor`, `second_factor.enrollment` and
-   `second_factor.removal` successes) are each one bounded step of `IAuditEventRecorder`, which takes no token for them
-   and logs a failure as `AuditRecordPublishFailed`.
+   `password.reset`, `email.verification`, `subject.second_factor`, `subject.reauthentication`,
+   `second_factor.enrollment` and `second_factor.removal` successes) are each one bounded step of `IAuditEventRecorder`,
+   which takes no token for them and logs a failure as `AuditRecordPublishFailed`.
 5. **Security effects.** Every security effect that follows a committed change to an end user runs through
    `IPostCommitSecurityEffects`, declared in `NCode.Identity.OpenId.Authentication.Abstractions`, with the singleton
    default `DefaultPostCommitSecurityEffects` in `NCode.Identity.OpenId.Authentication`:

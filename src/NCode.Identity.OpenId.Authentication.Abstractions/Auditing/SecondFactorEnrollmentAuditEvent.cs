@@ -54,7 +54,6 @@ public sealed record SecondFactorEnrollmentAuditEvent : AuditEvent, ISupportAudi
     {
         ArgumentNullException.ThrowIfNull(writer);
 
-        writer.WriteString("kind", Kind);
-        writer.WriteString("credential_id", CredentialId);
+        SecondFactorCredentialDetails.Write(writer, Kind, CredentialId);
     }
 }

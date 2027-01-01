@@ -126,12 +126,7 @@ public sealed class LocalAccountInteractivePasswordConfirmerTests : BaseSignedIn
         SetupSaveChanges();
         MockAuditEventRecorder
             .Setup(x =>
-                x.RecordReauthenticatedAsync(
-                    MockContext.Object,
-                    PrincipalId,
-                    LocalAccountId,
-                    It.IsAny<CancellationToken>()
-                )
+                x.RecordReauthenticatedAsync(MockContext.Object, PrincipalId, LocalAccountId)
             )
             .Returns(ValueTask.CompletedTask)
             .Verifiable();

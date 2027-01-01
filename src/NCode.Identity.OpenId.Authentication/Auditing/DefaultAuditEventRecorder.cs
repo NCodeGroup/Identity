@@ -802,11 +802,16 @@ internal class DefaultAuditEventRecorder(
     }
 
     /// <inheritdoc />
+    // See ADR-1351 and ADR-1566.
+    [SuppressMessage(
+        "Design",
+        "NCID0003",
+        Justification = "The work follows a committed change and runs on its own bounded token, so no caller can pass a token that drops it (ADR-1351)."
+    )]
     public ValueTask RecordReauthenticatedAsync(
         OpenIdContext openIdContext,
         string subjectId,
-        string localAccountId,
-        CancellationToken cancellationToken
+        string localAccountId
     )
     {
         var now = TimeProvider.GetUtcNow();
@@ -824,7 +829,7 @@ internal class DefaultAuditEventRecorder(
             LocalAccountId = localAccountId,
         };
 
-        return EventPublisher.PublishAsync(auditEvent, cancellationToken);
+        return PublishAfterCommitAsync(auditEvent);
     }
 
     /// <inheritdoc />

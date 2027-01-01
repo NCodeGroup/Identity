@@ -9,6 +9,7 @@ using NCode.Identity.OpenId.Accounts.DataContracts;
 using NCode.Identity.OpenId.Accounts.Stores;
 using NCode.Identity.OpenId.Authentication.Clients;
 using NCode.Identity.OpenId.Authentication.Passwords;
+using NCode.Identity.OpenId.Connections;
 using NCode.Identity.OpenId.Environments;
 using NCode.Identity.OpenId.Persistence.DataContracts;
 using NCode.Identity.OpenId.Persistence.Stores;
@@ -19,6 +20,7 @@ using NCode.Identity.Secrets.Persistence.DataContracts;
 using NCode.Identity.Server.DevelopmentEnvironment;
 using NCode.Identity.Server.Logging;
 using NCode.Identity.Settings;
+using NCode.Jose;
 using Xunit;
 
 namespace NCode.Identity.Server.Tests;
@@ -267,8 +269,24 @@ public class DeveloperInteractiveSeedHandlerTests : BaseTests
     ) =>
         new(
             effectiveSettingsResolver ?? CreateStrictMock<IEffectiveSettingsResolver>().Object,
-            passwordPolicy ?? CreateStrictMock<IPasswordPolicy>().Object
+            passwordPolicy ?? CreateStrictMock<IPasswordPolicy>().Object,
+            CreateServerOwnedClaimTypeCatalog()
         );
+
+    // The seeded administrator's claims are all ones a local account may hold.
+    private IServerOwnedClaimTypeCatalog CreateServerOwnedClaimTypeCatalog()
+    {
+        var mockCatalog = CreateStrictMock<IServerOwnedClaimTypeCatalog>();
+        mockCatalog
+            .Setup(x =>
+                x.CanLocalAccountHold(
+                    JoseClaimNames.Payload.Role,
+                    It.IsAny<IReadOnlySettingCollection>()
+                )
+            )
+            .Returns(true);
+        return mockCatalog.Object;
+    }
 
     private SeedTenantCommand CreateCommand(string tenantId, TenantPlane plane) =>
         // Strict mock: the store manager is untouched on the guard paths under test.

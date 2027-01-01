@@ -353,7 +353,7 @@ internal class LocalAccountApiEndpointHandler(
     /// Creates a local account in a local connection, together with the principal and the identity that it resolves to.
     /// </summary>
     /// <response code="201">The created local account.</response>
-    /// <response code="400">The identifier the connection requires is missing or longer than allowed, the display name is longer than allowed, the claims include the reserved <c>name</c> claim, or the password does not meet the connection's password policy.</response>
+    /// <response code="400">The identifier the connection requires is missing or longer than allowed, the display name is longer than allowed, the claims include one a local account can't hold, or the password does not meet the connection's password policy.</response>
     /// <response code="404">The tenant does not exist, or the connection does not exist or is not a local connection.</response>
     /// <response code="409">A local account with the username or the email address already exists in the connection.</response>
     internal virtual ValueTask<IResult> CreateLocalAccountAsync(
@@ -564,7 +564,7 @@ internal class LocalAccountApiEndpointHandler(
     /// Creates a local account of the platform, in the control-plane tenant's default connection.
     /// </summary>
     /// <response code="201">The created local account.</response>
-    /// <response code="400">The identifier the connection requires is missing or longer than allowed, the display name is longer than allowed, the claims include the reserved <c>name</c> claim, or the password does not meet the connection's password policy.</response>
+    /// <response code="400">The identifier the connection requires is missing or longer than allowed, the display name is longer than allowed, the claims include one a local account can't hold, or the password does not meet the connection's password policy.</response>
     /// <response code="404">The control-plane tenant does not exist, or its default connection does not exist or is not a local connection.</response>
     /// <response code="409">A local account with the username or the email address already exists in the connection.</response>
     internal virtual async ValueTask<IResult> CreatePlatformLocalAccountAsync(
@@ -1202,7 +1202,7 @@ internal class LocalAccountApiEndpointHandler(
     /// Replaces the claims of a local account.
     /// </summary>
     /// <response code="204">The claims were replaced.</response>
-    /// <response code="400">The claims include the reserved <c>name</c> claim, which is the account's display name.</response>
+    /// <response code="400">The claims include one a local account can't hold: <c>name</c>, which is the account's display name, or a claim the server states itself, such as <c>sub</c>, <c>amr</c> or <c>email_verified</c>.</response>
     /// <response code="404">The connection or the local account does not exist, or the connection is not a local connection.</response>
     internal virtual async ValueTask<IResult> SetClaimsAsync(
         HttpContext httpContext,
@@ -1237,23 +1237,19 @@ internal class LocalAccountApiEndpointHandler(
             return ManagementProblems.ResourceNotFound();
         }
 
-        var store = found.Store;
+        var (connection, store, account) = found;
 
-        var preconditionError = ManagementEntityTags.GetIfMatchErrorOrDefault(
+        var error = await LocalAccountValidator.ValidateSetClaimsAsync(
+            connection,
+            account,
+            request,
             ifMatch,
-            found.Account.ConcurrencyToken,
-            "local account"
+            storeManager,
+            cancellationToken
         );
-        if (preconditionError is not null)
+        if (error is not null)
         {
-            return ToErrorResult(preconditionError);
-        }
-
-        var claimTypes = request.Claims.Select(claim => claim.Type);
-        var reservedClaimError = LocalAccountClaimRules.GetReservedClaimErrorOrDefault(claimTypes);
-        if (reservedClaimError is not null)
-        {
-            return ToErrorResult(reservedClaimError);
+            return ToErrorResult(error);
         }
 
         var claims = request

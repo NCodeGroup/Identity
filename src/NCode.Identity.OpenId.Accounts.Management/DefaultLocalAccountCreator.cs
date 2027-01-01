@@ -34,13 +34,6 @@ internal sealed class DefaultLocalAccountCreator(
         CancellationToken cancellationToken
     )
     {
-        var claimTypes = (request.Claims ?? []).Select(claim => claim.Type);
-        var reservedClaimError = LocalAccountClaimRules.GetReservedClaimErrorOrDefault(claimTypes);
-        if (reservedClaimError is not null)
-        {
-            return new LocalAccountCreation { Error = reservedClaimError };
-        }
-
         var userName = string.IsNullOrWhiteSpace(request.UserName) ? null : request.UserName;
         var email = string.IsNullOrWhiteSpace(request.Email) ? null : request.Email;
         var displayName = string.IsNullOrWhiteSpace(request.DisplayName)

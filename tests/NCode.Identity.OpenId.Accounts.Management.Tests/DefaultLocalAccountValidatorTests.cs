@@ -38,6 +38,7 @@ public sealed class DefaultLocalAccountValidatorTests : IDisposable
     private Mock<ILocalAccountStore> MockLocalAccountStore { get; }
     private Mock<ITenantStore> MockTenantStore { get; }
     private Mock<IEffectiveSettingsResolver> MockEffectiveSettingsResolver { get; }
+    private Mock<IServerOwnedClaimTypeCatalog> MockServerOwnedClaimTypeCatalog { get; }
     private PersistedConnection Connection { get; }
     private DefaultLocalAccountValidator Validator { get; }
 
@@ -49,6 +50,7 @@ public sealed class DefaultLocalAccountValidatorTests : IDisposable
         MockLocalAccountStore = MockRepository.Create<ILocalAccountStore>();
         MockTenantStore = MockRepository.Create<ITenantStore>();
         MockEffectiveSettingsResolver = MockRepository.Create<IEffectiveSettingsResolver>();
+        MockServerOwnedClaimTypeCatalog = MockRepository.Create<IServerOwnedClaimTypeCatalog>();
         var mockPasswordPolicy = MockRepository.Create<IPasswordPolicy>();
 
         // No account has a user name's value as its identifier unless a test says so.
@@ -74,7 +76,8 @@ public sealed class DefaultLocalAccountValidatorTests : IDisposable
                 mockPasswordPolicy.Object,
                 new StoredTenantSettingsReader(MockEffectiveSettingsResolver.Object)
             ),
-            catalog
+            catalog,
+            MockServerOwnedClaimTypeCatalog.Object
         );
     }
 
@@ -117,7 +120,8 @@ public sealed class DefaultLocalAccountValidatorTests : IDisposable
         string? userName = UserName,
         string? email = null,
         string displayName = DisplayName,
-        string connectionId = ConnectionId
+        string connectionId = ConnectionId,
+        params string[] claimTypes
     ) =>
         new()
         {
@@ -130,7 +134,9 @@ public sealed class DefaultLocalAccountValidatorTests : IDisposable
             EmailVerified = false,
             SecurityStamp = "stamp",
             IsEnabled = true,
-            Claims = [],
+            Claims = claimTypes
+                .Select(type => new PersistedLocalAccountClaim { Type = type, Value = "value" })
+                .ToList(),
             ConcurrencyToken = ConcurrencyToken,
         };
 
@@ -182,17 +188,46 @@ public sealed class DefaultLocalAccountValidatorTests : IDisposable
         return () => authorizedResource;
     }
 
-    private void SetupIdentifiers(string mode, PersistedConnection? connection = null)
+    private static SetLocalAccountClaimsRequest CreateClaimsModel(params string[] claimTypes) =>
+        new()
+        {
+            Claims = claimTypes
+                .Select(type => new LocalAccountClaim { Type = type, Value = "value" })
+                .ToList(),
+        };
+
+    private void SetupClaimType(
+        string claimType,
+        IReadOnlySettingCollection settings,
+        bool canLocalAccountHold
+    ) =>
+        MockServerOwnedClaimTypeCatalog
+            .Setup(x => x.CanLocalAccountHold(claimType, settings))
+            .Returns(canLocalAccountHold)
+            .Verifiable();
+
+    private IReadOnlySettingCollection SetupIdentifiers(
+        string mode,
+        PersistedConnection? connection = null
+    )
     {
-        connection ??= Connection;
-        var tenant = new PersistedTenantBuilder { TenantId = TenantId, TeamId = TeamId }.Build();
-        var teamSettings = Mock.Of<IReadOnlySettingCollection>();
-        var tenantSettings = Mock.Of<IReadOnlySettingCollection>();
         var connectionSettings = MockRepository.Create<IReadOnlySettingCollection>();
         connectionSettings
             .Setup(x => x.GetValue(OpenIdSettingKeys.LocalAccountIdentifier))
             .Returns(mode)
             .Verifiable();
+        SetupConnectionSettings(connectionSettings.Object, connection ?? Connection);
+        return connectionSettings.Object;
+    }
+
+    private void SetupConnectionSettings(
+        IReadOnlySettingCollection connectionSettings,
+        PersistedConnection connection
+    )
+    {
+        var tenant = new PersistedTenantBuilder { TenantId = TenantId, TeamId = TeamId }.Build();
+        var teamSettings = Mock.Of<IReadOnlySettingCollection>();
+        var tenantSettings = Mock.Of<IReadOnlySettingCollection>();
 
         MockStoreManager
             .Setup(x => x.GetStore<ITenantStore>())
@@ -226,7 +261,19 @@ public sealed class DefaultLocalAccountValidatorTests : IDisposable
                     It.IsAny<JsonElement>()
                 )
             )
-            .Returns(connectionSettings.Object)
+            .Returns(connectionSettings)
+            .Verifiable();
+    }
+
+    private void SetupMissingTenant()
+    {
+        MockStoreManager
+            .Setup(x => x.GetStore<ITenantStore>())
+            .Returns(MockTenantStore.Object)
+            .Verifiable();
+        MockTenantStore
+            .Setup(x => x.GetOrDefaultAsync(TenantId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync((PersistedTenant?)null)
             .Verifiable();
     }
 
@@ -803,6 +850,88 @@ public sealed class DefaultLocalAccountValidatorTests : IDisposable
         Assert.Null(error);
     }
 
+    [Theory]
+    [InlineData("name")]
+    [InlineData("Name")]
+    public async Task ValidateCreateAsync_WithANameClaim_Returns400NamingTheField(string claimType)
+    {
+        SetupIdentifiers(LocalAccountIdentifiers.EmailOrUserName);
+        var account = CreateAccount(claimTypes: claimType);
+
+        var error = await Validator.ValidateCreateAsync(
+            Connection,
+            account,
+            MockStoreManager.Object,
+            CancellationToken.None
+        );
+
+        Assert.NotNull(error);
+        Assert.Equal(StatusCodes.Status400BadRequest, error.StatusCode);
+        Assert.Equal(
+            "The 'name' claim is the account's display name; set displayName instead.",
+            error.Detail
+        );
+    }
+
+    [Theory]
+    [InlineData("amr", "The server states the 'amr' claim itself")]
+    [InlineData("email_verified", "set emailVerified instead")]
+    public async Task ValidateCreateAsync_WithAClaimTheAccountMayNotHold_Returns400(
+        string claimType,
+        string expected
+    )
+    {
+        var settings = SetupIdentifiers(LocalAccountIdentifiers.EmailOrUserName);
+        SetupClaimType("department", settings, canLocalAccountHold: true);
+        SetupClaimType(claimType, settings, canLocalAccountHold: false);
+        var account = CreateAccount(claimTypes: ["department", claimType]);
+
+        var error = await Validator.ValidateCreateAsync(
+            Connection,
+            account,
+            MockStoreManager.Object,
+            CancellationToken.None
+        );
+
+        Assert.NotNull(error);
+        Assert.Equal(StatusCodes.Status400BadRequest, error.StatusCode);
+        Assert.Contains(expected, error.Detail, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ValidateCreateAsync_WithAClaimTheAccountMayHold_ReturnsNull()
+    {
+        var settings = SetupIdentifiers(LocalAccountIdentifiers.EmailOrUserName);
+        SetupUserNameLookup(existing: null);
+        SetupClaimType("phone_number_verified", settings, canLocalAccountHold: true);
+        var account = CreateAccount(claimTypes: "phone_number_verified");
+
+        var error = await Validator.ValidateCreateAsync(
+            Connection,
+            account,
+            MockStoreManager.Object,
+            CancellationToken.None
+        );
+
+        Assert.Null(error);
+    }
+
+    [Fact]
+    public async Task ValidateCreateAsync_WhenTheTenantIsNotFound_Returns404()
+    {
+        SetupMissingTenant();
+
+        var error = await Validator.ValidateCreateAsync(
+            Connection,
+            CreateAccount(),
+            MockStoreManager.Object,
+            CancellationToken.None
+        );
+
+        Assert.NotNull(error);
+        Assert.Equal(StatusCodes.Status404NotFound, error.StatusCode);
+    }
+
     #endregion
 
     #region ValidateUpdateAsync Tests
@@ -1306,6 +1435,102 @@ public sealed class DefaultLocalAccountValidatorTests : IDisposable
         Assert.True(change.UserNameChanged);
         Assert.False(change.EmailChanged);
         Assert.Same(account, change.Current);
+    }
+
+    #endregion
+
+    #region ValidateSetClaimsAsync Tests
+
+    [Fact]
+    public async Task ValidateSetClaimsAsync_WhenIfMatchMismatch_Returns412()
+    {
+        var error = await Validator.ValidateSetClaimsAsync(
+            Connection,
+            CreateAccount(),
+            CreateClaimsModel("department"),
+            "stale-ct",
+            MockStoreManager.Object,
+            CancellationToken.None
+        );
+
+        Assert.NotNull(error);
+        Assert.Equal(StatusCodes.Status412PreconditionFailed, error.StatusCode);
+    }
+
+    [Fact]
+    public async Task ValidateSetClaimsAsync_WithoutClaims_ReturnsNullWithoutReadingTheSettings()
+    {
+        var error = await Validator.ValidateSetClaimsAsync(
+            Connection,
+            CreateAccount(),
+            CreateClaimsModel(),
+            ConcurrencyToken,
+            MockStoreManager.Object,
+            CancellationToken.None
+        );
+
+        Assert.Null(error);
+    }
+
+    [Fact]
+    public async Task ValidateSetClaimsAsync_WhenTheTenantIsNotFound_Returns404()
+    {
+        SetupMissingTenant();
+
+        var error = await Validator.ValidateSetClaimsAsync(
+            Connection,
+            CreateAccount(),
+            CreateClaimsModel("department"),
+            null,
+            MockStoreManager.Object,
+            CancellationToken.None
+        );
+
+        Assert.NotNull(error);
+        Assert.Equal(StatusCodes.Status404NotFound, error.StatusCode);
+    }
+
+    [Fact]
+    public async Task ValidateSetClaimsAsync_WithAClaimTheAccountMayNotHold_Returns400()
+    {
+        var settings = MockRepository.Create<IReadOnlySettingCollection>().Object;
+        SetupConnectionSettings(settings, Connection);
+        SetupClaimType("sid", settings, canLocalAccountHold: false);
+
+        var error = await Validator.ValidateSetClaimsAsync(
+            Connection,
+            CreateAccount(),
+            CreateClaimsModel("sid"),
+            null,
+            MockStoreManager.Object,
+            CancellationToken.None
+        );
+
+        Assert.NotNull(error);
+        Assert.Equal(StatusCodes.Status400BadRequest, error.StatusCode);
+        Assert.Equal(
+            "The server states the 'sid' claim itself, so a local account can't hold it.",
+            error.Detail
+        );
+    }
+
+    [Fact]
+    public async Task ValidateSetClaimsAsync_WithAClaimTheAccountMayHold_ReturnsNull()
+    {
+        var settings = MockRepository.Create<IReadOnlySettingCollection>().Object;
+        SetupConnectionSettings(settings, Connection);
+        SetupClaimType("department", settings, canLocalAccountHold: true);
+
+        var error = await Validator.ValidateSetClaimsAsync(
+            Connection,
+            CreateAccount(),
+            CreateClaimsModel("department"),
+            ConcurrencyToken,
+            MockStoreManager.Object,
+            CancellationToken.None
+        );
+
+        Assert.Null(error);
     }
 
     #endregion

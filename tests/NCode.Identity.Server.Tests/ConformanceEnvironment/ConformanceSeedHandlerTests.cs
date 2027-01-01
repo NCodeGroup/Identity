@@ -11,6 +11,7 @@ using NCode.Identity.OpenId.Accounts.DataContracts;
 using NCode.Identity.OpenId.Accounts.Stores;
 using NCode.Identity.OpenId.Authentication.Clients;
 using NCode.Identity.OpenId.Authentication.Passwords;
+using NCode.Identity.OpenId.Connections;
 using NCode.Identity.OpenId.Environments;
 using NCode.Identity.OpenId.Persistence.DataContracts;
 using NCode.Identity.OpenId.Persistence.Stores;
@@ -69,7 +70,8 @@ public class ConformanceSeedHandlerTests : SecretProtectionTestBase
         );
         seededLocalAccountValidator ??= new SeededLocalAccountValidator(
             CreateStrictMock<IEffectiveSettingsResolver>().Object,
-            CreateStrictMock<IPasswordPolicy>().Object
+            CreateStrictMock<IPasswordPolicy>().Object,
+            CreateStrictMock<IServerOwnedClaimTypeCatalog>().Object
         );
 
         return new ConformanceSeedHandler(
@@ -124,7 +126,8 @@ public class ConformanceSeedHandlerTests : SecretProtectionTestBase
             ),
             new SeededLocalAccountValidator(
                 CreateStrictMock<IEffectiveSettingsResolver>().Object,
-                CreateStrictMock<IPasswordPolicy>().Object
+                CreateStrictMock<IPasswordPolicy>().Object,
+                CreateStrictMock<IServerOwnedClaimTypeCatalog>().Object
             ),
             LocalConnectionTestData.CreateCatalog(),
             NullLogger<ConformanceSeedHandler>.Instance
@@ -210,7 +213,18 @@ public class ConformanceSeedHandlerTests : SecretProtectionTestBase
             .ReturnsAsync(result)
             .Verifiable();
 
-        return new SeededLocalAccountValidator(mockResolver.Object, mockPolicy.Object);
+        // The test user's claims are all ones a local account may hold.
+        var mockClaimTypeCatalog = CreateStrictMock<IServerOwnedClaimTypeCatalog>();
+        mockClaimTypeCatalog
+            .Setup(x => x.CanLocalAccountHold(It.IsAny<string>(), mockCollection.Object))
+            .Returns(true)
+            .Verifiable();
+
+        return new SeededLocalAccountValidator(
+            mockResolver.Object,
+            mockPolicy.Object,
+            mockClaimTypeCatalog.Object
+        );
     }
 
     private SeedTenantCommand CreateCommand(

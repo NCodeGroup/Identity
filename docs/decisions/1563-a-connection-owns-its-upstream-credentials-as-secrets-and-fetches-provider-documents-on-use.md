@@ -58,7 +58,9 @@ Two kinds of credential exist:
 - **A key pair the server generated.** Its private half never enters or leaves the server. The operator registers its
   public half, which the public-key route answers as a JSON Web Key and in PEM
   ([ADR-1268](1268-an-asymmetric-secrets-public-key-is-stored-beside-it-and-read-without-its-private-key.md)), at the
-  provider. Its `use` says whether it signs, as `private_key_jwt` and a signed SAML request need, or decrypts.
+  provider. Its `use` says whether it signs, as `private_key_jwt` and a signed SAML request need, or decrypts. A key
+  pair of a `saml` connection also has a self-signed certificate, public as its key is, because SAML providers take one
+  ([ADR-1575](1575-a-saml-connection-trusts-its-providers-metadata-and-publishes-its-own.md) section 5).
 
 ### 2. The routes
 
@@ -84,7 +86,9 @@ Under `/tenants/{tenantId}/connections/{connectionId}`, authorized at the tenant
 - A connection whose strategy presents no credential, such as `local`, answers `409` to a write.
 - A connection has no import route
   ([ADR-1104](1104-caller-supplied-public-keys-are-imported-through-the-key-types-descriptor-and-stored-by-an-encoding-independent-of-the-key-type.md)):
-  it judges a response by the keys its provider publishes and stores no public key of anyone else's.
+  it judges a response by the keys its provider publishes, and no public key of anyone else's is a secret of its own. A
+  SAML provider that publishes its certificates in a file alone has them in the connection's `Options`, where they are
+  configuration ([ADR-1575](1575-a-saml-connection-trusts-its-providers-metadata-and-publishes-its-own.md) section 1).
 - A shared secret goes only to the provider that issued it. A write that changes the `issuer` of a connection is refused
   with `409` while the connection holds a shared secret, because an administrator who cannot read the secret could
   otherwise have the server send it to an address of their own.
@@ -133,7 +137,8 @@ key ring is registered when the host starts and a connection is created at run t
 
 A promotion must not point a target's credential at another registration. A strategy therefore names the members of its
 options that a credential belongs to, its `CredentialOptions`: `issuer`, `client_id` and `client_authentication_method`
-for `oidc`, and none for `local`.
+for `oidc`, `entity_id`, `metadata_url`, `single_sign_on_url` and `signing_certificates` for `saml`, and none for
+`local`.
 
 - A promotion that updates a connection keeps the target's values of those members and copies the rest.
 - A promotion that creates a connection of such a strategy copies them, creates the connection disabled and notes
@@ -147,10 +152,12 @@ is fetched when a sign-in or a token first needs it, and the key set when a sign
 
 The fetches follow the protocol client's rules for discovery, import and refresh
 ([ADR-1285](1285-the-protocol-client-is-a-framework-free-library-over-the-familys-jose-stack-and-named-key-rings.md)
-decisions 6 to 8). The metadata's `issuer` must equal the connection's issuer ordinally. The host also calls providers
-its operator configured, which can lie on a private network, so the network a call may reach is a property of the call:
-a `ClientRegistration` names the transport its calls use, the host's own by default and `upstream` for a connection.
-Every HTTP client of the `upstream` transport connects through the forgery guard of
+decisions 6 to 8). The metadata's `issuer` must equal the connection's issuer ordinally. The metadata of a SAML provider
+is read by the rules of [ADR-1575](1575-a-saml-connection-trusts-its-providers-metadata-and-publishes-its-own.md)
+section 2, over the same transport and within the same bounds. The host also calls providers its operator configured,
+which can lie on a private network, so the network a call may reach is a property of the call: a `ClientRegistration`
+names the transport its calls use, the host's own by default and `upstream` for a connection. Every HTTP client of the
+`upstream` transport connects through the forgery guard of
 [ADR-1315](1315-calls-to-caller-supplied-urls-share-one-guarded-bounded-client-and-one-single-flight-helper.md), whose
 contract `NCode.Identity.OpenId.Authentication.Abstractions` publishes, follows no redirect and calls `https` alone.
 That covers the issuer, the `jwks_uri`, the token endpoint and any other address the metadata names. Where a bound below
@@ -231,9 +238,9 @@ Chosen: the stored-secret model for the credential, and the protocol client over
 - One model of stored secrets serves four owners, so the management console, the rewrap, the transfer and the erasure
   cover a connection by covering owners.
 - An operator can never read a credential back. A lost one is replaced at the provider.
-- A connection authenticates with `client_secret_basic`, `client_secret_post` or `private_key_jwt`. A method that needs
-  a certificate, mutual TLS or Entra ID's `private_key_jwt`, is not offered, because a generated key pair has none;
-  Entra ID is reached with a client secret.
+- An `oidc` connection authenticates with `client_secret_basic`, `client_secret_post` or `private_key_jwt`. A method
+  that needs a certificate, mutual TLS or Entra ID's `private_key_jwt`, is not offered, because the key pair of an
+  `oidc` connection has none; Entra ID is reached with a client secret.
 - The first sign-in after an hour without traffic waits for two fetches.
 - A connection to a provider on a private network fails with `blocked_address`, and no setting permits it.
 - A connection a promotion creates signs no one in until an operator completes it.

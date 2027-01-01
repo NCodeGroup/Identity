@@ -18,6 +18,7 @@ using NCode.Identity.OpenId.Management.Contracts;
 using NCode.Identity.OpenId.Management.Contracts.Cells;
 using NCode.Identity.OpenId.Persistence;
 using NCode.Identity.OpenId.Tenants;
+using NCode.Identity.Persistence.Stores;
 using NCode.Identity.Secrets.Persistence;
 
 namespace NCode.Identity.OpenId.Management.Endpoints.Cells;
@@ -560,8 +561,7 @@ public sealed class CellApiEndpointHandlerTests : IDisposable
         );
         var token = Assert.IsType<string>(collection.ContinuationToken);
         Assert.NotEqual("tenant-2", token);
-        var continuation = DirectoryPageCursor.UnprotectOrDefault(
-            TestPageCursorProtector.Instance,
+        var continuation = TestPageCursorProtector.Instance.UnprotectText(
             CellTenantsCollection,
             token
         );
@@ -594,8 +594,7 @@ public sealed class CellApiEndpointHandlerTests : IDisposable
     {
         SetupAuthorization(succeeds: true);
         SetupListCellTenants(continuation: "tenant-1", limit: 50, page: CreateEmptyPage());
-        var cursor = DirectoryPageCursor.Protect(
-            TestPageCursorProtector.Instance,
+        var cursor = TestPageCursorProtector.Instance.ProtectText(
             CellTenantsCollection,
             "tenant-1"
         );
@@ -635,8 +634,7 @@ public sealed class CellApiEndpointHandlerTests : IDisposable
     {
         SetupAuthorization(succeeds: true);
         SetupListCellTenants(continuation: null, limit: 50, page: CreateEmptyPage());
-        var cursor = DirectoryPageCursor.Protect(
-            TestPageCursorProtector.Instance,
+        var cursor = TestPageCursorProtector.Instance.ProtectText(
             "directory/cells/cell-c/tenants",
             "tenant-1"
         );

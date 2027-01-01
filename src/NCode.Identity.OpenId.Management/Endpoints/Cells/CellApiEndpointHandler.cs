@@ -281,11 +281,7 @@ internal class CellApiEndpointHandler(
 
         async ValueTask<PagedResult<CellTenant>?> FetchAsync()
         {
-            var continuation = DirectoryPageCursor.UnprotectOrDefault(
-                PageCursorProtector,
-                collection,
-                cursor
-            );
+            var continuation = PageCursorProtector.UnprotectText(collection, cursor);
             var page = await TenantDirectory.ListCellTenantsOrDefaultAsync(
                 name,
                 continuation,
@@ -297,11 +293,7 @@ internal class CellApiEndpointHandler(
 
             string? nextCursor = null;
             if (page.Continuation is not null)
-                nextCursor = DirectoryPageCursor.Protect(
-                    PageCursorProtector,
-                    collection,
-                    page.Continuation
-                );
+                nextCursor = PageCursorProtector.ProtectText(collection, page.Continuation);
 
             return new PagedResult<CellTenant> { Items = page.Items, NextCursor = nextCursor };
         }

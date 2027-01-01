@@ -3,6 +3,7 @@
 
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
+using NCode.LiveCollections;
 using NCode.Registration;
 
 namespace NCode.Identity.OpenId.Connections;
@@ -38,6 +39,21 @@ internal static class DefaultRegistration
             serviceCollection.TryAddEnumerableSingleton<
                 IConnectionDependentSource,
                 FederatedIdentityConnectionDependentSource
+            >();
+
+            // A claim type the server owns is registered data, so a package that stamps a claim of its own adds one
+            // more data source and no connection can map an upstream claim onto it (ADR-1564).
+            serviceCollection.TryAddEnumerableSingleton<
+                ICollectionDataSource<ServerOwnedClaimType>,
+                DefaultServerOwnedClaimTypeDataSource
+            >();
+            serviceCollection.TryAddSingleton<
+                IServerOwnedClaimTypeCatalog,
+                DefaultServerOwnedClaimTypeCatalog
+            >();
+            serviceCollection.TryAddEnumerableSingleton<
+                IHostedService,
+                DefaultServerOwnedClaimTypeCatalogWarmup
             >();
 
             return builder;

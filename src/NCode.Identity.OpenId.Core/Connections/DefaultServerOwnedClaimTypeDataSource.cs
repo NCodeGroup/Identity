@@ -15,8 +15,7 @@ namespace NCode.Identity.OpenId.Connections;
 /// an email address or a phone number, and the principal's metadata.
 /// </summary>
 // See ADR-1564.
-internal sealed class DefaultServerOwnedClaimTypeDataSource
-    : ICollectionDataSource<ServerOwnedClaimType>
+internal class DefaultServerOwnedClaimTypeDataSource : ICollectionDataSource<ServerOwnedClaimType>
 {
     private const string Events = "events";
 

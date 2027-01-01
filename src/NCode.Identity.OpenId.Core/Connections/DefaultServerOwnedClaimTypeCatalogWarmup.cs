@@ -10,7 +10,7 @@ namespace NCode.Identity.OpenId.Connections;
 /// Resolves the <see cref="IServerOwnedClaimTypeCatalog"/> as the host starts, so a server-owned claim type with a
 /// blank name, or two of one name, stops the host rather than the first sign-in through an upstream provider.
 /// </summary>
-internal sealed class DefaultServerOwnedClaimTypeCatalogWarmup(IServiceProvider serviceProvider)
+internal class DefaultServerOwnedClaimTypeCatalogWarmup(IServiceProvider serviceProvider)
     : IHostedService
 {
     private IServiceProvider ServiceProvider { get; } = serviceProvider;

@@ -470,6 +470,7 @@ public class ConnectionSecretTests
             FirstValue,
             CancellationToken.None
         );
+        Assert.Equal(1, await CountSecretRowsAsync(factory, CancellationToken.None));
 
         await SendAsync(
             administrator,
@@ -491,13 +492,7 @@ public class ConnectionSecretTests
             CancellationToken.None
         );
         AssertRefusal(NotFoundDetail, problem);
-        using var scope = factory.CreateTenantScope(TenantId);
-        var dbContext = scope.ServiceProvider.GetRequiredService<OpenIdDbContext>();
-        var rows = await dbContext
-            .Set<ConnectionSecretEntity>()
-            .IgnoreQueryFilters()
-            .CountAsync(CancellationToken.None);
-        Assert.Equal(0, rows);
+        Assert.Equal(0, await CountSecretRowsAsync(factory, CancellationToken.None));
     }
 
     #endregion
@@ -841,6 +836,20 @@ public class ConnectionSecretTests
             .GetStore<IConnectionStore>()
             .GetSecretsOrDefaultAsync(connectionId, cancellationToken);
         return secrets?.Value ?? [];
+    }
+
+    // Counts the rows that join a connection to a secret, whichever tenant owns them.
+    private static async ValueTask<int> CountSecretRowsAsync(
+        HostApplicationFactory factory,
+        CancellationToken cancellationToken
+    )
+    {
+        using var scope = factory.CreateTenantScope(TenantId);
+        var dbContext = scope.ServiceProvider.GetRequiredService<OpenIdDbContext>();
+        return await dbContext
+            .Set<ConnectionSecretEntity>()
+            .IgnoreQueryFilters()
+            .CountAsync(cancellationToken);
     }
 
     // Reads the credentials the way a strategy does when it calls the provider.

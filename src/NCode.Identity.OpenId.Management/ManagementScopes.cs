@@ -34,6 +34,8 @@ internal static class ManagementScopes
         internal const string TenantSettings = "tenant_settings";
         internal const string TenantSecrets = "tenant_secrets";
         internal const string EncryptionKeys = "encryption_keys";
+        internal const string Connections = "connections";
+        internal const string ConnectionSecrets = "connection_secrets";
         internal const string Clients = "clients";
         internal const string ClientSecrets = "client_secrets";
         internal const string ResourceServers = "resource_servers";

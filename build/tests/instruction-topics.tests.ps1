@@ -157,6 +157,13 @@ try {
         "${hostTopic}: it names the type in tests/My.Pages.Tests/PageTests.cs, which its applyTo doesn't cover"
     )
 
+    Assert-Problems 'a test type is read from anywhere in a code span, also one that wraps' @{
+        $hostTopic = Get-Instruction 'tests/*Host*/**/*.cs' "Read ``new PageTests()`` and ``Assert.Equal(`nBundleFactAttribute)``."
+    } @(
+        "${hostTopic}: it names the type in tests/My.Pages.Tests/BundleFactAttribute.cs, which its applyTo doesn't cover"
+        "${hostTopic}: it names the type in tests/My.Pages.Tests/PageTests.cs, which its applyTo doesn't cover"
+    )
+
     Assert-Problems 'a test type a topic names is covered by one file of its name, and a name outside tests/ is skipped' @{
         $hostTopic                          = Get-Instruction 'tests/*Host*/**/*.cs' 'Read `HostTests` and `UserStore`.'
         'tests/My.Pages.Tests/HostTests.cs' = ''

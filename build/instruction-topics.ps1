@@ -17,9 +17,9 @@
     AGENTS.md. A topic file whose name starts with csharp-testing- belongs to csharp-testing, and every other one to
     csharp-production.
 
-    The applyTo of a testing topic covers each test type the topic names, such as a test helper or an example test: a
-    type whose file, named for it, is under tests/, where an attribute's file can end in Attribute. A project that holds
-    such a type holds tests the topic's rules govern.
+    The applyTo of a testing topic covers each test type the topic names in a code span, such as a test helper or an
+    example test: a type whose file, named for it, is under tests/, where an attribute's file can end in Attribute. A
+    project that holds such a type holds tests the topic's rules govern.
 
     The files .template/template-owned.txt lists are the project template's, whose own tests check them, so the check
     skips them.
@@ -84,11 +84,14 @@ foreach ($path in $trackedFiles) {
     $testFiles[$type] = @($testFiles[$type] | Where-Object { $_ }) + $path
 }
 
-# The files under tests/ that hold a type a text names in a code span, such as `Name` or `[Name]`, where no file of
-# that type matches a pattern.
+# The files under tests/ that hold a type a text names anywhere in a code span, such as `[Name]` or `new Name()`,
+# where no file of that type matches a pattern. A code span may wrap within its paragraph.
 function Get-UncoveredTestFile([string]$Text, [string[]]$Patterns) {
-    $spans = [regex]::Matches($Text, '`\[?(?<name>[A-Za-z_][A-Za-z0-9_]*)[^`\n]*`')
-    foreach ($name in $spans | ForEach-Object { $_.Groups['name'].Value } | Sort-Object -Unique -CaseSensitive) {
+    $spans = [regex]::Matches($Text, '`(?<code>(?:[^`\n]|\n(?![ \t]*\n))+)`')
+    $names = @(foreach ($span in $spans) {
+            [regex]::Matches($span.Groups['code'].Value, '[A-Za-z_][A-Za-z0-9_]*') | ForEach-Object Value
+        })
+    foreach ($name in $names | Sort-Object -Unique -CaseSensitive) {
         $files = @(foreach ($type in $name, "${name}Attribute") { $testFiles[$type] | Where-Object { $_ } })
         $covered = @(foreach ($pattern in $Patterns) { $files -cmatch $pattern })
         if ($covered.Count -eq 0) { $files }

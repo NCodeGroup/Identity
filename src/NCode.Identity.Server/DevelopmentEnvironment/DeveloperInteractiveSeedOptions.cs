@@ -21,7 +21,8 @@ public sealed class DeveloperInteractiveSeedOptions
 
     /// <summary>
     /// Gets or sets the identifier of the one tenant to seed into. It is required whenever there is something to seed:
-    /// seeding every tenant would hand each tenant created at runtime a well-known administrator.
+    /// seeding every tenant would hand each tenant created at runtime a well-known administrator. It must name the
+    /// control-plane tenant when an administrator is seeded, because the administrator's platform role is read there.
     /// </summary>
     public string? TenantId { get; set; }
 
@@ -51,7 +52,8 @@ public sealed class DeveloperInteractiveSeedOptions
     public IList<DeveloperBffClientSeed> BffClients { get; set; } = [];
 
     /// <summary>
-    /// Gets or sets the administrator user name to seed. When empty, no user is seeded.
+    /// Gets or sets the administrator user name to seed. When empty, no user is seeded. The user holds the
+    /// <c>GlobalAdmin</c> role at the platform, as a persisted role assignment.
     /// </summary>
     public string? AdminUserName { get; set; } = "admin";
 

@@ -3,20 +3,20 @@
 
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 using NCode.Buffers;
+using NCode.Identity.Cryptography;
 using NCode.Identity.OpenId;
 using NCode.Identity.OpenId.Accounts.DataContracts;
 using NCode.Identity.OpenId.Accounts.Stores;
 using NCode.Identity.OpenId.Authentication.Clients;
 using NCode.Identity.OpenId.Connections;
-using NCode.Identity.OpenId.Management;
 using NCode.Identity.OpenId.Persistence.DataContracts;
 using NCode.Identity.OpenId.Persistence.Stores;
 using NCode.Identity.OpenId.Settings;
 using NCode.Identity.OpenId.Tenants;
 using NCode.Identity.Secrets.Persistence.DataContracts;
 using NCode.Identity.Server.Logging;
-using NCode.Jose;
 using NCode.Mediator;
 
 namespace NCode.Identity.Server.DevelopmentEnvironment;
@@ -37,12 +37,15 @@ namespace NCode.Identity.Server.DevelopmentEnvironment;
 /// match its configuration is left as it is, and one that differs is removed, with its grants, codes and tokens, and
 /// stored again from the configuration. A BFF client entry that names a client id but lacks its key set or its redirect
 /// URIs is skipped with a warning that names the missing configuration keys. The administrator's password must meet the
-/// tenant's password policy, and a refused one stops the seeding with an error naming the administrator.
+/// tenant's password policy, and a refused one stops the seeding with an error naming the administrator. The
+/// administrator's principal holds a persisted <c>GlobalAdmin</c> role assignment at the platform node, which the
+/// management API reads, and an existing administrator that lacks it gets it.
 /// </remarks>
-// See ADR-1140 and ADR-1206.
+// See ADR-1140, ADR-1206 and ADR-1417.
 internal sealed class DeveloperInteractiveSeedHandler(
-    DeveloperInteractiveSeedOptions options,
+    IOptions<DeveloperInteractiveSeedOptions> optionsAccessor,
     IClientKeyImporter clientKeyImporter,
+    ICryptoService cryptoService,
     TimeProvider timeProvider,
     SeededClientValidator seededClientValidator,
     SeededLocalAccountValidator seededLocalAccountValidator,
@@ -54,8 +57,9 @@ internal sealed class DeveloperInteractiveSeedHandler(
     private static string[] BffGrantTypes { get; } =
     [OpenIdProtocol.GrantTypes.AuthorizationCode, OpenIdProtocol.GrantTypes.RefreshToken];
 
-    private DeveloperInteractiveSeedOptions Options { get; } = options;
+    private DeveloperInteractiveSeedOptions Options { get; } = optionsAccessor.Value;
     private IClientKeyImporter ClientKeyImporter { get; } = clientKeyImporter;
+    private ICryptoService CryptoService { get; } = cryptoService;
     private TimeProvider TimeProvider { get; } = timeProvider;
     private SeededClientValidator SeededClientValidator { get; } = seededClientValidator;
     private SeededLocalAccountValidator SeededLocalAccountValidator { get; } =
@@ -337,6 +341,14 @@ internal sealed class DeveloperInteractiveSeedHandler(
         await store.AddAsync(persistedClient, cancellationToken);
     }
 
+    /// <summary>
+    /// Stores the configured administrator in the tenant's local connection unless an account already holds its user
+    /// name, and gives the account its principal and the <c>GlobalAdmin</c> role assignment at the platform node when
+    /// it lacks them.
+    /// </summary>
+    /// <param name="context">The context of the tenant being seeded.</param>
+    /// <param name="cancellationToken">The token to monitor for cancellation requests.</param>
+    /// <returns>A <see cref="ValueTask"/> that completes once the administrator's records are staged.</returns>
     private async ValueTask SeedAdminUserAsync(
         TenantSeedContext context,
         CancellationToken cancellationToken
@@ -366,11 +378,48 @@ internal sealed class DeveloperInteractiveSeedHandler(
             username,
             cancellationToken
         );
-        if (existing is not null)
-        {
-            return;
-        }
+        var account =
+            existing
+            ?? await AddAdminAccountAsync(
+                context,
+                connection,
+                store,
+                username,
+                password,
+                cancellationToken
+            );
 
+        var principalId = await EnsurePrincipalAsync(context, account, cancellationToken);
+
+        var roleAssignmentStore = context.StoreManager.GetStore<IRoleAssignmentStore>();
+        await GlobalAdminRoleAssignment.EnsureAsync(
+            roleAssignmentStore,
+            CryptoService,
+            context.TenantId,
+            principalId,
+            cancellationToken
+        );
+    }
+
+    /// <summary>
+    /// Stages the administrator's local account, once its password meets the tenant's password policy.
+    /// </summary>
+    /// <param name="context">The context of the tenant being seeded.</param>
+    /// <param name="connection">The tenant's local connection, which holds the account.</param>
+    /// <param name="store">The store of the connection's local accounts.</param>
+    /// <param name="username">The administrator's user name.</param>
+    /// <param name="password">The administrator's password.</param>
+    /// <param name="cancellationToken">The token to monitor for cancellation requests.</param>
+    /// <returns>The staged account.</returns>
+    private async ValueTask<PersistedLocalAccount> AddAdminAccountAsync(
+        TenantSeedContext context,
+        PersistedConnection connection,
+        ILocalAccountStore store,
+        string username,
+        string password,
+        CancellationToken cancellationToken
+    )
+    {
         var account = new PersistedLocalAccount
         {
             TenantId = context.TenantId,
@@ -381,14 +430,7 @@ internal sealed class DeveloperInteractiveSeedHandler(
             Email = Options.AdminEmail,
             EmailVerified = true,
             IsEnabled = true,
-            Claims =
-            [
-                new PersistedLocalAccountClaim
-                {
-                    Type = JoseClaimNames.Payload.Role,
-                    Value = BuiltInRoles.GlobalAdmin,
-                },
-            ],
+            Claims = [],
             ConcurrencyToken = string.Empty,
         };
 
@@ -415,10 +457,60 @@ internal sealed class DeveloperInteractiveSeedHandler(
         );
 
         await store.AddAsync(account, buffer, cancellationToken);
+
+        return account;
+    }
+
+    /// <summary>
+    /// Finds the principal that a sign-in with a local account resolves, through the account's federated identity, or
+    /// stages one with that identity through <see cref="LocalAccountPrincipals"/>.
+    /// </summary>
+    /// <remarks>
+    /// A role assignment names a principal, which a first sign-in otherwise provisions, so the seed provisions it to
+    /// assign the role, for a stored account that has none as well as for an account the seed stores.
+    /// </remarks>
+    /// <param name="context">The context of the tenant being seeded.</param>
+    /// <param name="account">The administrator's local account.</param>
+    /// <param name="cancellationToken">The token to monitor for cancellation requests.</param>
+    /// <returns>The identifier of the account's principal.</returns>
+    private async ValueTask<string> EnsurePrincipalAsync(
+        TenantSeedContext context,
+        PersistedLocalAccount account,
+        CancellationToken cancellationToken
+    )
+    {
+        var identityStore = context.StoreManager.GetStore<IFederatedIdentityStore>();
+        var existing = await identityStore.GetByConnectionSubjectAsync(
+            account.ConnectionId,
+            account.LocalAccountId,
+            cancellationToken
+        );
+        if (existing is not null)
+        {
+            return existing.PrincipalId;
+        }
+
+        var principal = new PersistedFederatedPrincipal
+        {
+            TenantId = context.TenantId,
+            PrincipalId = CryptoService.GenerateResourceId(),
+            ConcurrencyToken = string.Empty,
+        };
+        var federatedIdentityId = CryptoService.GenerateResourceId();
+        await LocalAccountPrincipals.StageAsync(
+            context.StoreManager,
+            account,
+            principal,
+            federatedIdentityId,
+            cancellationToken
+        );
+
+        return principal.PrincipalId;
     }
 
     private bool TargetsTenant(TenantSeedContext context) =>
-        // The registration requires the tenant whenever there is something to seed (ADR-1166): a tenant created at
-        // runtime must not inherit a well-known administrator.
+        // DeveloperInteractiveSeedOptionsValidator requires the tenant as the host starts whenever there is something
+        // to seed (ADR-1166), and the control-plane tenant when an administrator is seeded: a tenant created at runtime
+        // must not inherit a well-known administrator.
         string.Equals(context.TenantId, Options.TenantId, StringComparison.Ordinal);
 }

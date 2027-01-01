@@ -8,8 +8,6 @@ using NCode.Buffers;
 using NCode.Identity.Cryptography;
 using NCode.Identity.OpenId;
 using NCode.Identity.OpenId.Authentication.Clients;
-using NCode.Identity.OpenId.Management;
-using NCode.Identity.OpenId.Management.Authorization;
 using NCode.Identity.OpenId.Persistence.DataContracts;
 using NCode.Identity.OpenId.Persistence.Stores;
 using NCode.Identity.OpenId.Settings;
@@ -119,8 +117,9 @@ internal sealed class BootstrapAdminSeedHandler(
             );
             Logger.BootstrapAdminClientSecretRefreshed(clientId, tenantId);
             var firstRoleAssignmentStore = context.StoreManager.GetStore<IRoleAssignmentStore>();
-            await EnsureGlobalAdminAsync(
+            await GlobalAdminRoleAssignment.EnsureAsync(
                 firstRoleAssignmentStore,
+                CryptoService,
                 tenantId,
                 existing.PrincipalId,
                 cancellationToken
@@ -153,65 +152,15 @@ internal sealed class BootstrapAdminSeedHandler(
 
         // The store assigns the client's principal identifier when it adds the client.
         var roleAssignmentStore = context.StoreManager.GetStore<IRoleAssignmentStore>();
-        await EnsureGlobalAdminAsync(
+        await GlobalAdminRoleAssignment.EnsureAsync(
             roleAssignmentStore,
+            CryptoService,
             tenantId,
             persistedClient.PrincipalId,
             cancellationToken
         );
 
         Logger.BootstrapAdminClientSeeded(clientId, tenantId);
-    }
-
-    // The role that confers every management authority (ADR-1417) is held at the platform node, in the control-plane
-    // tenant, as a persisted assignment; it is added only when the client does not already hold it. The seed runs in
-    // the tenant's scope, so the assignments at the platform node are read there.
-    private async ValueTask EnsureGlobalAdminAsync(
-        IRoleAssignmentStore store,
-        string tenantId,
-        string principalId,
-        CancellationToken cancellationToken
-    )
-    {
-        var assignments = await store.GetByResourceAsync(
-            ResourceNodeTypes.Platform,
-            OpenIdConstants.PlatformResourceId,
-            cancellationToken
-        );
-        var isAssigned = assignments.Any(assignment =>
-            string.Equals(assignment.PrincipalId, principalId, StringComparison.Ordinal)
-            && string.Equals(
-                assignment.RoleName,
-                BuiltInRoles.GlobalAdmin,
-                StringComparison.Ordinal
-            )
-            && string.Equals(
-                assignment.ResourceType,
-                ResourceNodeTypes.Platform,
-                StringComparison.Ordinal
-            )
-            && string.Equals(
-                assignment.ResourceId,
-                OpenIdConstants.PlatformResourceId,
-                StringComparison.Ordinal
-            )
-        );
-        if (isAssigned)
-        {
-            return;
-        }
-
-        var assignment = new PersistedRoleAssignment
-        {
-            TenantId = tenantId,
-            AssignmentId = CryptoService.GenerateResourceId(),
-            PrincipalId = principalId,
-            RoleName = BuiltInRoles.GlobalAdmin,
-            ResourceType = ResourceNodeTypes.Platform,
-            ResourceId = OpenIdConstants.PlatformResourceId,
-            ConcurrencyToken = string.Empty,
-        };
-        await store.AddAsync(assignment, cancellationToken);
     }
 
     private ValueTask<ISecretProtector> GetProtectorAsync(

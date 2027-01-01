@@ -126,6 +126,7 @@ internal class ConnectionApiEndpointHandler(
             .ProducesProblem(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status403Forbidden)
             .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict)
             .ProducesProblem(StatusCodes.Status412PreconditionFailed)
             .ProducesProblem(StatusCodes.Status415UnsupportedMediaType);
         connections
@@ -400,6 +401,8 @@ internal class ConnectionApiEndpointHandler(
     /// <response code="400">The JSON Patch document cannot be applied, or the patched connection is invalid as for a
     /// create.</response>
     /// <response code="404">The connection does not exist.</response>
+    /// <response code="409">The patch changes the provider of a connection that holds a shared secret, which goes only to
+    /// the provider that issued it.</response>
     /// <response code="412">The supplied <c>If-Match</c> header does not match the current connection's entity tag, or
     /// is malformed.</response>
     [EndpointName("api/connections/update")]
@@ -503,7 +506,7 @@ internal class ConnectionApiEndpointHandler(
     }
 
     /// <summary>
-    /// Deletes a connection with its settings.
+    /// Deletes a connection with its settings and its credentials.
     /// </summary>
     /// <param name="httpContext">The <see cref="HttpContext"/> for the current request.</param>
     /// <param name="tenantId">The identifier of the OpenID Tenant.</param>

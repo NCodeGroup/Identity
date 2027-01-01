@@ -1223,7 +1223,11 @@ public sealed class ConnectionApiEndpointHandlerTests : IDisposable
     [InlineData("GET", "/connections", new[] { 400, 401, 403 })]
     [InlineData("POST", "/connections", new[] { 400, 401, 403, 404, 409, 412, 415 })]
     [InlineData("GET", "/connections/{connectionId}", new[] { 401, 403, 404 })]
-    [InlineData("PATCH", "/connections/{connectionId}", new[] { 400, 401, 403, 404, 412, 415 })]
+    [InlineData(
+        "PATCH",
+        "/connections/{connectionId}",
+        new[] { 400, 401, 403, 404, 409, 412, 415 }
+    )]
     [InlineData("DELETE", "/connections/{connectionId}", new[] { 401, 403, 404, 409, 412 })]
     [InlineData("GET", "/connections/{connectionId}/settings", new[] { 401, 403, 404 })]
     [InlineData("GET", "/connections/{connectionId}/settings/limits", new[] { 401, 403, 404 })]

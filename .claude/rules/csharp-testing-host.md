@@ -9,4 +9,4 @@ paths:
 # C# Conventions: testing host
 
 Before editing a file these paths name, read `.github/instructions/csharp-testing-host.instructions.md` and follow it.
-It holds this repository's rules for tests over a served host or a protocol flow, shared with GitHub Copilot.
+It holds this repository's rules for tests over a served host, shared with GitHub Copilot.

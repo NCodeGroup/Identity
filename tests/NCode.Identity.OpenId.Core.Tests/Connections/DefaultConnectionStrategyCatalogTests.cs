@@ -5,6 +5,7 @@ using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using NCode.Identity.OpenId.Connections;
+using NCode.Identity.Settings;
 using Xunit;
 
 namespace NCode.Identity.OpenId.Core.Tests.Connections;
@@ -17,7 +18,10 @@ public class DefaultConnectionStrategyCatalogTests
 
         public string SignInMethod => ConnectionSignInMethods.Password;
 
-        public string? ValidateOptions(JsonElement options) => null;
+        public string? ValidateOptions(
+            JsonElement options,
+            IReadOnlySettingCollection tenantSettings
+        ) => null;
 
         public string? ValidateOptionsChange(JsonElement current, JsonElement proposed) => null;
     }

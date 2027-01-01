@@ -4,8 +4,10 @@
 using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Moq;
 using NCode.Identity.OpenId.Connections;
 using NCode.Identity.Persistence;
+using NCode.Identity.Settings;
 using NCode.Registration;
 
 namespace NCode.Identity.OpenId.Accounts.Stores;
@@ -26,7 +28,8 @@ public sealed class LocalConnectionStrategyTests
     private static string? Validate(string optionsJson)
     {
         var options = JsonSerializer.Deserialize<JsonElement>(optionsJson);
-        return CreateStrategy().ValidateOptions(options);
+        var tenantSettings = new Mock<IReadOnlySettingCollection>(MockBehavior.Strict);
+        return CreateStrategy().ValidateOptions(options, tenantSettings.Object);
     }
 
     #region Properties Tests

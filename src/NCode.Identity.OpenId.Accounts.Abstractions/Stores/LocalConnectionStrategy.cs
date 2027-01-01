@@ -3,6 +3,7 @@
 
 using System.Text.Json;
 using NCode.Identity.OpenId.Connections;
+using NCode.Identity.Settings;
 using NCode.Jose.Json;
 
 namespace NCode.Identity.OpenId.Accounts.Stores;
@@ -34,7 +35,7 @@ internal sealed class LocalConnectionStrategy(LocalAccountStoreCatalog catalog)
     public string SignInMethod => ConnectionSignInMethods.Password;
 
     /// <inheritdoc/>
-    public string? ValidateOptions(JsonElement options)
+    public string? ValidateOptions(JsonElement options, IReadOnlySettingCollection tenantSettings)
     {
         if (options.ValueKind != JsonValueKind.Object)
         {

@@ -14,8 +14,8 @@ namespace NCode.Identity.OpenId.Management.Promotions;
 /// <summary>
 /// Provides a default implementation of <see cref="ITenantConfigurationExporter"/> that reads a tenant's settings,
 /// connections, resource servers, clients and client grants under the tenant's own scope. It leaves out machine
-/// clients, clients the host manages and the grants of those clients, as the promotion contributors do, and it reads no
-/// secret.
+/// clients, clients the host manages and the grants of those clients, as the promotion contributors do, and the
+/// document it returns carries no secret.
 /// </summary>
 // See ADR-1425.
 internal class DefaultTenantConfigurationExporter(
@@ -70,7 +70,7 @@ internal class DefaultTenantConfigurationExporter(
     )
     {
         var store = storeManager.GetStore<IConnectionStore>();
-        var connections = await store.GetAllAsync(cancellationToken);
+        var connections = await store.GetConfigurationProjectionsAsync(cancellationToken);
 
         return
         [
@@ -81,7 +81,7 @@ internal class DefaultTenantConfigurationExporter(
                 DisplayName = connection.DisplayName,
                 IsEnabled = connection.IsEnabled,
                 Options = connection.Options,
-                Settings = connection.Settings.Value,
+                Settings = connection.Settings,
             }),
         ];
     }
@@ -97,7 +97,10 @@ internal class DefaultTenantConfigurationExporter(
         do
         {
             var pageRequest = new PageRequest { Cursor = cursor, Limit = PageLimit };
-            var page = await store.GetPageAsync(pageRequest, cancellationToken);
+            var page = await store.GetConfigurationProjectionPageAsync(
+                pageRequest,
+                cancellationToken
+            );
 
             var configurationResourceServers = page.Items.Select(
                 resourceServer => new TenantConfigurationResourceServer
@@ -107,7 +110,7 @@ internal class DefaultTenantConfigurationExporter(
                     Name = resourceServer.Name,
                     IsSystem = resourceServer.IsSystem,
                     IsDisabled = resourceServer.IsDisabled,
-                    Settings = resourceServer.Settings.Value,
+                    Settings = resourceServer.Settings,
                     Scopes =
                     [
                         .. resourceServer.Scopes.Select(scope => new TenantConfigurationScope
@@ -188,7 +191,10 @@ internal class DefaultTenantConfigurationExporter(
         do
         {
             var clientPageRequest = new PageRequest { Cursor = clientCursor, Limit = PageLimit };
-            var clientPage = await clientStore.GetPageAsync(clientPageRequest, cancellationToken);
+            var clientPage = await clientStore.GetConfigurationProjectionPageAsync(
+                clientPageRequest,
+                cancellationToken
+            );
 
             foreach (var client in clientPage.Items)
             {
@@ -205,7 +211,7 @@ internal class DefaultTenantConfigurationExporter(
                     ClientId = client.ClientId,
                     IsDisabled = client.IsDisabled,
                     ResourceServerId = client.ResourceServerId,
-                    Settings = client.Settings.Value,
+                    Settings = client.Settings,
                 };
                 clients.Add(configurationClient);
 

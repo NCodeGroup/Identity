@@ -110,17 +110,21 @@ public sealed class DefaultTenantConfigurationExporterTests : IDisposable
     private void SetupClientPage(
         string? cursor,
         string? nextCursor,
-        params PersistedClient[] clients
+        params ClientConfigurationProjection[] clients
     ) =>
         MockClientStore
             .Setup(x =>
-                x.GetPageAsync(
+                x.GetConfigurationProjectionPageAsync(
                     It.Is<PageRequest>(request => request.Cursor == cursor && request.Limit == 100),
                     CancellationToken.None
                 )
             )
             .ReturnsAsync(
-                new PagedResult<PersistedClient> { Items = clients, NextCursor = nextCursor }
+                new PagedResult<ClientConfigurationProjection>
+                {
+                    Items = clients,
+                    NextCursor = nextCursor,
+                }
             )
             .Verifiable();
 
@@ -138,16 +142,18 @@ public sealed class DefaultTenantConfigurationExporterTests : IDisposable
             )
             .Verifiable();
 
-    private void SetupResourceServers(params PersistedResourceServer[] resourceServers) =>
+    private void SetupResourceServers(
+        params ResourceServerConfigurationProjection[] resourceServers
+    ) =>
         MockResourceServerStore
             .Setup(x =>
-                x.GetPageAsync(
+                x.GetConfigurationProjectionPageAsync(
                     It.Is<PageRequest>(request => request.Cursor == null && request.Limit == 100),
                     CancellationToken.None
                 )
             )
             .ReturnsAsync(
-                new PagedResult<PersistedResourceServer>
+                new PagedResult<ResourceServerConfigurationProjection>
                 {
                     Items = resourceServers,
                     NextCursor = null,
@@ -155,13 +161,13 @@ public sealed class DefaultTenantConfigurationExporterTests : IDisposable
             )
             .Verifiable();
 
-    private void SetupConnections(params PersistedConnection[] connections) =>
+    private void SetupConnections(params ConnectionConfigurationProjection[] connections) =>
         MockConnectionStore
-            .Setup(x => x.GetAllAsync(CancellationToken.None))
+            .Setup(x => x.GetConfigurationProjectionsAsync(CancellationToken.None))
             .ReturnsAsync(connections)
             .Verifiable();
 
-    private static PersistedConnection CreateConnection(string name) =>
+    private static ConnectionConfigurationProjection CreateConnection(string name) =>
         new PersistedConnectionBuilder
         {
             TenantId = TenantId,
@@ -171,7 +177,7 @@ public sealed class DefaultTenantConfigurationExporterTests : IDisposable
             IsEnabled = false,
             Options = Json("""{"store":"default"}"""),
             Settings = Json("""{"connection-setting":4}"""),
-        }.Build();
+        }.BuildConfigurationProjection();
 
     private static JsonElement Json(string json) => JsonElement.Parse(json);
 
@@ -191,7 +197,7 @@ public sealed class DefaultTenantConfigurationExporterTests : IDisposable
             ],
         }.Build();
 
-    private static PersistedClient CreateClient(
+    private static ClientConfigurationProjection CreateClient(
         string clientId,
         string? resourceServerId = null,
         bool isDisabled = false,
@@ -217,7 +223,7 @@ public sealed class DefaultTenantConfigurationExporterTests : IDisposable
                     EncodedValue = "client-secret-material",
                 }.Build(),
             ],
-        }.Build();
+        }.BuildConfigurationProjection();
 
     private static PersistedClientGrant CreateGrant(
         string clientId,
@@ -233,7 +239,7 @@ public sealed class DefaultTenantConfigurationExporterTests : IDisposable
             Scopes = scopes,
         };
 
-    private static PersistedResourceServer CreateResourceServer(
+    private static ResourceServerConfigurationProjection CreateResourceServer(
         string resourceServerId,
         string identifier,
         bool isSystem = false,
@@ -260,7 +266,7 @@ public sealed class DefaultTenantConfigurationExporterTests : IDisposable
                     EncodedValue = "resource-server-secret-material",
                 }.Build(),
             ],
-        }.Build();
+        }.BuildConfigurationProjection();
 
     #region ExportAsync Tests
 

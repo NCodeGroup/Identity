@@ -38,6 +38,8 @@ internal static class TestLocales
                 ConnectionUnavailableError = "Xx connection unavailable",
                 AccessDeniedError = "Xx access denied",
                 SignInFailedError = "Xx sign-in failed",
+                ConnectionFailedError = "Xx connection failed",
+                SignInExpiredError = "Xx sign-in expired",
                 ForgotPasswordLink = "Xx forgot link",
                 PasswordResetStatus = "Xx password reset",
                 ForgotPasswordTitle = "Xx forgot title",
@@ -75,6 +77,8 @@ internal static class TestLocales
                 RecoveryCodeOption = "Xx recovery code option",
                 PasskeyOption = "Xx passkey option",
                 TooManyAttemptsError = "Xx too many attempts",
+                ContinueButton = "Xx continue button",
+                ContinuePrompt = "Xx continue prompt",
             }
         );
 

@@ -153,6 +153,8 @@ NCode.Identity.OpenId.Authentication.Interactive.InteractiveMessages.CodeSentSta
 NCode.Identity.OpenId.Authentication.Interactive.InteractiveMessages.CodeSentStatus.init -> void
 NCode.Identity.OpenId.Authentication.Interactive.InteractiveMessages.ConfirmPasswordLabel.get -> string!
 NCode.Identity.OpenId.Authentication.Interactive.InteractiveMessages.ConfirmPasswordLabel.init -> void
+NCode.Identity.OpenId.Authentication.Interactive.InteractiveMessages.ConnectionFailedError.get -> string!
+NCode.Identity.OpenId.Authentication.Interactive.InteractiveMessages.ConnectionFailedError.init -> void
 NCode.Identity.OpenId.Authentication.Interactive.InteractiveMessages.ConnectionLabel.get -> string!
 NCode.Identity.OpenId.Authentication.Interactive.InteractiveMessages.ConnectionLabel.init -> void
 NCode.Identity.OpenId.Authentication.Interactive.InteractiveMessages.ConnectionRequiredError.get -> string!
@@ -161,6 +163,10 @@ NCode.Identity.OpenId.Authentication.Interactive.InteractiveMessages.ConnectionU
 NCode.Identity.OpenId.Authentication.Interactive.InteractiveMessages.ConnectionUnavailableError.init -> void
 NCode.Identity.OpenId.Authentication.Interactive.InteractiveMessages.ConsentPromptFormat.get -> string!
 NCode.Identity.OpenId.Authentication.Interactive.InteractiveMessages.ConsentPromptFormat.init -> void
+NCode.Identity.OpenId.Authentication.Interactive.InteractiveMessages.ContinueButton.get -> string!
+NCode.Identity.OpenId.Authentication.Interactive.InteractiveMessages.ContinueButton.init -> void
+NCode.Identity.OpenId.Authentication.Interactive.InteractiveMessages.ContinuePrompt.get -> string!
+NCode.Identity.OpenId.Authentication.Interactive.InteractiveMessages.ContinuePrompt.init -> void
 NCode.Identity.OpenId.Authentication.Interactive.InteractiveMessages.DenyButton.get -> string!
 NCode.Identity.OpenId.Authentication.Interactive.InteractiveMessages.DenyButton.init -> void
 NCode.Identity.OpenId.Authentication.Interactive.InteractiveMessages.EmailCodeFailedError.get -> string!
@@ -225,6 +231,8 @@ NCode.Identity.OpenId.Authentication.Interactive.InteractiveMessages.SignInCodeP
 NCode.Identity.OpenId.Authentication.Interactive.InteractiveMessages.SignInCodePrompt.init -> void
 NCode.Identity.OpenId.Authentication.Interactive.InteractiveMessages.SignInCodeTitle.get -> string!
 NCode.Identity.OpenId.Authentication.Interactive.InteractiveMessages.SignInCodeTitle.init -> void
+NCode.Identity.OpenId.Authentication.Interactive.InteractiveMessages.SignInExpiredError.get -> string!
+NCode.Identity.OpenId.Authentication.Interactive.InteractiveMessages.SignInExpiredError.init -> void
 NCode.Identity.OpenId.Authentication.Interactive.InteractiveMessages.SignInFailedError.get -> string!
 NCode.Identity.OpenId.Authentication.Interactive.InteractiveMessages.SignInFailedError.init -> void
 NCode.Identity.OpenId.Authentication.Interactive.InteractiveMessages.SignInMailBodyFormat.get -> string!

@@ -96,6 +96,8 @@ public class InteractiveLocalesTests
             messages.ConnectionUnavailableError,
             messages.AccessDeniedError,
             messages.SignInFailedError,
+            messages.ConnectionFailedError,
+            messages.SignInExpiredError,
             messages.ForgotPasswordLink,
             messages.PasswordResetStatus,
             messages.ForgotPasswordTitle,
@@ -133,6 +135,8 @@ public class InteractiveLocalesTests
             messages.RecoveryCodeOption,
             messages.PasskeyOption,
             messages.TooManyAttemptsError,
+            messages.ContinueButton,
+            messages.ContinuePrompt,
         ];
         Assert.All(values, value => Assert.False(string.IsNullOrWhiteSpace(value)));
         Assert.Contains("{0}", messages.ConsentPromptFormat, StringComparison.Ordinal);

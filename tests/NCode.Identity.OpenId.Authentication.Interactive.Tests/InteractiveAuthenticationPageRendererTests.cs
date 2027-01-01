@@ -852,6 +852,133 @@ public class InteractiveAuthenticationPageRendererTests
 
     #endregion
 
+    #region RenderSelfPostPage Tests
+
+    [Fact]
+    public void RenderSelfPostPage_WhenRendered_PostsToTheAction()
+    {
+        var writer = new ArrayBufferWriter<char>();
+        List<KeyValuePair<string, string>> fields = [KeyValuePair.Create("state", "s1")];
+
+        InteractiveAuthenticationPageRenderer.RenderSelfPostPage(
+            writer,
+            CreateFrame(),
+            "/acme/account/connections/corp/callback",
+            fields
+        );
+
+        Assert.Equal(
+            "<!doctype html><html lang=\"xx\"><head><meta charset=\"utf-8\" />"
+                + "<base href=\"/acme/account/\" />"
+                + "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\" />"
+                + "<title>Xx sign-in title</title></head><body><div id=\"root\">"
+                + "<main class=\"auth-card\"><form id=\"redirect-sign-in-continue\" method=\"post\" "
+                + "action=\"/acme/account/connections/corp/callback\">"
+                + "<input type=\"hidden\" name=\"state\" value=\"s1\" />"
+                + "<noscript><p>Xx continue prompt</p><button type=\"submit\">Xx continue button</button></noscript>"
+                + "</form><script>document.forms[0].submit();</script></main></div></body></html>",
+            writer.WrittenSpan.ToString()
+        );
+    }
+
+    [Fact]
+    public void RenderSelfPostPage_WhenRendered_EncodesEachField()
+    {
+        var writer = new ArrayBufferWriter<char>();
+        List<KeyValuePair<string, string>> fields =
+        [
+            KeyValuePair.Create("state", "a&b\"c"),
+            KeyValuePair.Create("code", "<x>"),
+        ];
+
+        InteractiveAuthenticationPageRenderer.RenderSelfPostPage(
+            writer,
+            CreateFrame(),
+            "/acme/account/connections/corp/callback",
+            fields
+        );
+
+        var html = writer.WrittenSpan.ToString();
+        Assert.Contains(
+            "<input type=\"hidden\" name=\"state\" value=\"a&amp;b&quot;c\" />",
+            html,
+            StringComparison.Ordinal
+        );
+        Assert.Contains(
+            "<input type=\"hidden\" name=\"code\" value=\"&lt;x&gt;\" />",
+            html,
+            StringComparison.Ordinal
+        );
+        Assert.DoesNotContain("<x>", html, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void RenderSelfPostPage_WhenTheFrameHasTheBundle_Throws()
+    {
+        var writer = new ArrayBufferWriter<char>();
+        var frame = CreateFrame(shell: InteractiveBundleShell.TryCreate(BundleShell));
+
+        var exception = Assert.Throws<ArgumentException>(() =>
+            InteractiveAuthenticationPageRenderer.RenderSelfPostPage(
+                writer,
+                frame,
+                "/acme/account/connections/corp/callback",
+                []
+            )
+        );
+
+        Assert.Equal("frame", exception.ParamName);
+        Assert.Equal(0, writer.WrittenCount);
+    }
+
+    #endregion
+
+    #region RenderRefreshPage Tests
+
+    [Fact]
+    public void RenderRefreshPage_WhenRendered_RefreshesToTheHref()
+    {
+        var writer = new ArrayBufferWriter<char>();
+
+        InteractiveAuthenticationPageRenderer.RenderRefreshPage(
+            writer,
+            CreateFrame(),
+            "/acme/account/login/code?a=1&b=2"
+        );
+
+        Assert.Equal(
+            "<!doctype html><html lang=\"xx\"><head><meta charset=\"utf-8\" />"
+                + "<base href=\"/acme/account/\" />"
+                + "<meta http-equiv=\"refresh\" content=\"0;url=/acme/account/login/code?a=1&amp;b=2\" />"
+                + "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\" />"
+                + "<title>Xx sign-in title</title></head><body><div id=\"root\">"
+                + "<main class=\"auth-card\"><p><a id=\"redirect-sign-in-continue\" "
+                + "href=\"/acme/account/login/code?a=1&amp;b=2\">Xx continue prompt</a></p></main>"
+                + "</div></body></html>",
+            writer.WrittenSpan.ToString()
+        );
+    }
+
+    [Fact]
+    public void RenderRefreshPage_WhenTheFrameHasTheBundle_Throws()
+    {
+        var writer = new ArrayBufferWriter<char>();
+        var frame = CreateFrame(shell: InteractiveBundleShell.TryCreate(BundleShell));
+
+        var exception = Assert.Throws<ArgumentException>(() =>
+            InteractiveAuthenticationPageRenderer.RenderRefreshPage(
+                writer,
+                frame,
+                "/acme/account/login/code"
+            )
+        );
+
+        Assert.Equal("frame", exception.ParamName);
+        Assert.Equal(0, writer.WrittenCount);
+    }
+
+    #endregion
+
     #region RenderBundlePage Tests
 
     [Fact]

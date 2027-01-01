@@ -57,6 +57,9 @@ public static class InteractiveLocales
                     "This connection is not available. Choose another one.",
                 AccessDeniedError = "This account cannot sign in. Contact your administrator.",
                 SignInFailedError = "Sign-in failed. Please try again.",
+                ConnectionFailedError =
+                    "The sign-in with the selected provider did not complete. Try again.",
+                SignInExpiredError = "This sign-in has expired or was already used. Start again.",
                 ForgotPasswordLink = "Forgot your password?",
                 PasswordResetStatus =
                     "Your password has been reset. Sign in with your new password.",
@@ -102,6 +105,8 @@ public static class InteractiveLocales
                 RecoveryCodeOption = "Use a recovery code",
                 PasskeyOption = "Use a passkey",
                 TooManyAttemptsError = "Too many attempts. Sign in again later.",
+                ContinueButton = "Continue",
+                ContinuePrompt = "Continue to sign in.",
             }
         );
 
@@ -142,6 +147,10 @@ public static class InteractiveLocales
                     "Dieses Konto kann sich nicht anmelden. Wenden Sie sich an Ihren Administrator.",
                 SignInFailedError =
                     "Die Anmeldung ist fehlgeschlagen. Bitte versuchen Sie es erneut.",
+                ConnectionFailedError =
+                    "Die Anmeldung über den gewählten Anbieter wurde nicht abgeschlossen. Versuchen Sie es erneut.",
+                SignInExpiredError =
+                    "Diese Anmeldung ist abgelaufen oder wurde bereits verwendet. Beginnen Sie erneut.",
                 ForgotPasswordLink = "Passwort vergessen?",
                 PasswordResetStatus =
                     "Ihr Passwort wurde zurückgesetzt. Melden Sie sich mit Ihrem neuen Passwort an.",
@@ -190,6 +199,8 @@ public static class InteractiveLocales
                 RecoveryCodeOption = "Wiederherstellungscode verwenden",
                 PasskeyOption = "Passkey verwenden",
                 TooManyAttemptsError = "Zu viele Versuche. Melden Sie sich später erneut an.",
+                ContinueButton = "Weiter",
+                ContinuePrompt = "Weiter zur Anmeldung.",
             }
         );
 
@@ -226,6 +237,9 @@ public static class InteractiveLocales
                 AccessDeniedError =
                     "Esta cuenta no puede iniciar sesión. Póngase en contacto con su administrador.",
                 SignInFailedError = "No se pudo iniciar sesión. Inténtelo de nuevo.",
+                ConnectionFailedError =
+                    "El inicio de sesión con el proveedor seleccionado no se completó. Inténtelo de nuevo.",
+                SignInExpiredError = "Este inicio de sesión caducó o ya se usó. Vuelva a empezar.",
                 ForgotPasswordLink = "¿Ha olvidado su contraseña?",
                 PasswordResetStatus =
                     "Su contraseña ha sido restablecida. Inicie sesión con su nueva contraseña.",
@@ -272,6 +286,8 @@ public static class InteractiveLocales
                 RecoveryCodeOption = "Usar un código de recuperación",
                 PasskeyOption = "Usar una llave de acceso",
                 TooManyAttemptsError = "Demasiados intentos. Vuelva a iniciar sesión más tarde.",
+                ContinueButton = "Continuar",
+                ContinuePrompt = "Continúe para iniciar sesión.",
             }
         );
 
@@ -310,6 +326,9 @@ public static class InteractiveLocales
                 AccessDeniedError =
                     "Ce compte ne peut pas se connecter. Contactez votre administrateur.",
                 SignInFailedError = "La connexion a échoué. Veuillez réessayer.",
+                ConnectionFailedError =
+                    "La connexion avec le fournisseur choisi n’a pas abouti. Réessayez.",
+                SignInExpiredError = "Cette connexion a expiré ou a déjà été utilisée. Recommencez.",
                 ForgotPasswordLink = "Mot de passe oublié ?",
                 PasswordResetStatus =
                     "Votre mot de passe a été réinitialisé. Connectez-vous avec votre nouveau mot de passe.",
@@ -356,6 +375,8 @@ public static class InteractiveLocales
                 RecoveryCodeOption = "Utiliser un code de récupération",
                 PasskeyOption = "Utiliser une clé d’accès",
                 TooManyAttemptsError = "Trop de tentatives. Reconnectez-vous plus tard.",
+                ContinueButton = "Continuer",
+                ContinuePrompt = "Continuez pour vous connecter.",
             }
         );
 

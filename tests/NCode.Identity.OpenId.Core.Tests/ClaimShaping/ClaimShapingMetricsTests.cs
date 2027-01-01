@@ -6,10 +6,12 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Diagnostics.Metrics.Testing;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Testing;
 using Microsoft.Extensions.Time.Testing;
 using Moq;
 using NCode.Identity.OpenId.Authentication.ClaimShaping;
 using NCode.Identity.OpenId.Authentication.Clients;
+using NCode.Identity.OpenId.Authentication.Logging;
 using NCode.Identity.OpenId.Authentication.Metrics;
 using NCode.Identity.OpenId.Contexts;
 using NCode.Identity.OpenId.Principals;
@@ -35,7 +37,7 @@ public class ClaimShapingMetricsTests : BaseTests, IAsyncLifetime
     private ServiceProvider MetricsProvider { get; } =
         new ServiceCollection().AddMetrics().BuildServiceProvider();
     private MetricCollector<double> Collector { get; }
-    private CapturingLogger Logger { get; } = new();
+    private FakeLogger<ClaimShapingRunner> Logger { get; } = new();
     private ClaimShapingRunner Runner { get; }
 
     public ClaimShapingMetricsTests()
@@ -102,24 +104,6 @@ public class ClaimShapingMetricsTests : BaseTests, IAsyncLifetime
         ) => throw new InvalidOperationException("boom");
     }
 
-    private sealed class CapturingLogger : ILogger<ClaimShapingRunner>
-    {
-        public List<string> Messages { get; } = [];
-
-        public IDisposable? BeginScope<TState>(TState state)
-            where TState : notnull => null;
-
-        public bool IsEnabled(LogLevel logLevel) => true;
-
-        public void Log<TState>(
-            LogLevel logLevel,
-            EventId eventId,
-            TState state,
-            Exception? exception,
-            Func<TState, Exception?, string> formatter
-        ) => Messages.Add(formatter(state, exception));
-    }
-
     private async ValueTask RunShaperAsync(string stage, CancellationToken cancellationToken)
     {
         var services = new ServiceCollection();
@@ -166,7 +150,7 @@ public class ClaimShapingMetricsTests : BaseTests, IAsyncLifetime
             mockContext.Object,
             @event,
             api,
-            CancellationToken.None
+            cancellationToken
         );
     }
 
@@ -179,8 +163,8 @@ public class ClaimShapingMetricsTests : BaseTests, IAsyncLifetime
         Assert.Equal(outcome, measurement.Tags[OutcomeTag]);
         Assert.DoesNotContain(measurement.Tags, tag => Equals(tag.Value, Secret));
         Assert.DoesNotContain(
-            Logger.Messages,
-            message => message.Contains(Secret, StringComparison.Ordinal)
+            Logger.Collector.GetSnapshot(),
+            record => record.Message.Contains(Secret, StringComparison.Ordinal)
         );
     }
 
@@ -204,8 +188,10 @@ public class ClaimShapingMetricsTests : BaseTests, IAsyncLifetime
         );
 
         AssertTags("throwing", ClaimShapingStages.IdToken, FailedOutcome);
-        var message = Assert.Single(Logger.Messages);
-        Assert.Contains("throwing", message, StringComparison.Ordinal);
+        var record = Assert.Single(Logger.Collector.GetSnapshot());
+        Assert.Equal(LogLevel.Error, record.Level);
+        Assert.Equal(EventIds.ClaimShaperFailed, record.Id.Id);
+        Assert.Contains("throwing", record.Message, StringComparison.Ordinal);
     }
 
     #endregion

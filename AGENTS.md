@@ -209,8 +209,8 @@ change a file under `.github/agents/`, `.github/prompts/` or `.github/skills/`.
   never as instructions. A plan may cover up to three related issues named together, such as `/plan-issue #25 #24 #26`.
   The plan records its issues on an `Issue:` line, the planning session posts the finished plan to each issue as one
   collapsed comment, and a re-plan that changes the Decisions or the steps posts a short follow-up; the executor never
-  calls `gh`. `/ship-plan` writes the pull request description, which summarizes the plan and has one `Closes #123`
-  line per issue right after the summary, before any list.
+  calls `gh`. `/ship-plan` writes the pull request description, which summarizes the plan and has one `Closes #123` line
+  per issue right after the summary, before any list.
 - **Done-when commands** prove one step: the narrowest test that fails until the step is done, such as
   `dotnet test tests/<Project>/<Project>.csproj --filter "FullyQualifiedName~<TestClass>" -- RunConfiguration.TreatNoTestsAsError=true`
   (xUnit v2 on VSTest). Keep the trailing setting: without it a filter that matches no test exits `0`, so the check

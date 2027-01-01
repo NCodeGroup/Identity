@@ -108,6 +108,18 @@ for name in localhost.emobix.co.uk host.docker.internal; do
 done
 ```
 
+The suite's containers reach the OP across a Docker bridge network, on the host's TCP port 5001. A host firewall that
+drops incoming traffic by default, such as `ufw` with its default `deny (incoming)` policy, needs a rule that allows
+that port from the bridge networks' addresses; without it every module of a plan ends `INTERRUPTED`, because the suite
+can't fetch `https://host.docker.internal:5001/.well-known/openid-configuration`. Docker's default address pools for
+bridge networks lie in `172.16.0.0/12`; where `/etc/docker/daemon.json` sets `default-address-pools`, allow those pools
+instead. With `ufw`:
+
+```bash
+# Allows the OP's port from Docker's default bridge address pools.
+sudo ufw allow from 172.16.0.0/12 to any port 5001 proto tcp
+```
+
 On Linux and macOS the host restricts TLS to the AEAD cipher suites
 [ADR-1499](../../docs/decisions/1499-the-host-accepts-only-tls-1-2-and-1-3-with-aead-cipher-suites.md) lists, so the
 FAPI plan's `DisallowInsecureCipher` check finds its insecure suites refused; on Windows, SChannel's system
@@ -176,6 +188,11 @@ configuration, with the private keys and certificates, from `fapi2-security-prof
 requesting client certificates and advertising certificate-bound access tokens, so the switch needs a fresh OP (not
 `-UseRunningOp`) and is refused with `-Fapi1Advanced` and `-IncludeBrowserPlans`. `-Fapi2 -PreflightOnly` runs only the
 pre-flight against the FAPI-configured OP, without Docker or Python.
+
+The first end-to-end `-Fapi2` run writes the FAPI 2.0 results into
+[`docs/conformance/external-suite.md`](../../docs/conformance/external-suite.md) and records each module it finds failed
+or warned as a baseline entry or a follow-up issue, as issue [#1414](https://github.com/NCodeGroup/Identity/issues/1414)
+tracks.
 
 The pre-flight step bootstraps the frontend pnpm workspace via [`build/frontend-install.ps1`](../frontend-install.ps1)
 (idempotent; also self-heals a partially-installed `node_modules`). Pass `-SkipFrontendInstall` to skip it when the

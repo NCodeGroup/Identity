@@ -61,6 +61,13 @@ Python 3 and is slow, so the harness is an **opt-in / nightly** gate, not part o
   end-to-end. The FAPI 1.0 Advanced Final plans are wired (`run-conformance.ps1 -Fapi1Advanced`, see the
   [harness README](../../build/conformance/README.md#run)); running them against the suite and committing their baseline
   is tracked as issue [#124](https://github.com/NCodeGroup/Identity/issues/124).
+- **The FAPI 2.0 results.** `run-conformance.ps1 -Fapi2` runs the FAPI 2.0 Security Profile Final and Message Signing
+  Final plans (see the [harness README](../../build/conformance/README.md#run)). Their first end-to-end run, which
+  writes a FAPI 2.0 results section here and records each module it finds failed or warned as a baseline entry or a
+  follow-up issue, is tracked as issue [#1414](https://github.com/NCodeGroup/Identity/issues/1414). The suite's
+  containers reach the OP at `host.docker.internal:5001`; on a Linux host whose firewall drops incoming traffic by
+  default, that takes a rule that allows TCP port 5001 from the Docker bridge networks, as the harness README's
+  [Linux machine setup](../../build/conformance/README.md#one-time-linux-machine-setup) says.
 
 ## Basic OP and Config OP results
 

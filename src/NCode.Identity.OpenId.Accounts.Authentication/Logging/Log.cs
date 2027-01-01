@@ -24,4 +24,16 @@ internal static partial class Log
         string tenantId,
         string localAccountId
     );
+
+    [LoggerMessage(
+        EventId = EventIds.AuthenticatorLimitCheckFailed,
+        Level = LogLevel.Error,
+        Message = "The limit on authenticators could not be enforced for local account '{LocalAccountId}' in tenant '{TenantId}', so the stored authenticator is kept."
+    )]
+    internal static partial void AuthenticatorLimitCheckFailed(
+        this ILogger logger,
+        Exception exception,
+        string tenantId,
+        string localAccountId
+    );
 }

@@ -3,6 +3,7 @@
 
 using System.Buffers;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Testing;
 using Microsoft.Extensions.Time.Testing;
 using Moq;
 using NCode.Buffers;
@@ -29,6 +30,7 @@ public sealed class LocalAccountTotpEnrollerTests : BaseSignedInAccountTests
 
     private Mock<IPendingEnrollments> MockPendingEnrollments { get; }
     private Mock<IMailTransport> MockMailTransport { get; }
+    private FakeLogger<LocalAccountTotpEnroller> Logger { get; } = new();
     private LocalAccountTotpEnroller Enroller { get; }
     private InteractiveSecondFactorEnrollmentContext Context { get; }
 
@@ -61,7 +63,8 @@ public sealed class LocalAccountTotpEnrollerTests : BaseSignedInAccountTests
                 CreateLooseMock<ILogger<LocalAccountSecondFactorNotifier>>().Object
             ),
             MockAuditEventRecorder.Object,
-            new FakeTimeProvider(TotpTestData.Now)
+            new FakeTimeProvider(TotpTestData.Now),
+            Logger
         );
 
     private void SetupEnabled(bool isEnabled = true) =>
@@ -548,6 +551,60 @@ public sealed class LocalAccountTotpEnrollerTests : BaseSignedInAccountTests
         Assert.Equal(InteractiveSecondFactorErrors.TooManyCredentials, result.Error);
         Assert.NotNull(removed);
         Assert.Same(read, removed);
+    }
+
+    [Fact]
+    public async Task ConfirmAsync_TheLimitCannotBeReadAfterTheSave_KeepsAndAuditsTheAuthenticator()
+    {
+        SetupEnabled();
+        SetupAccount(CreateAccount());
+        SetupCount(remaining: 4);
+        SetupReveal();
+        SetupTake(isTaken: true);
+        PersistedLocalAccountCredential? added = null;
+        MockCredentialStore.SetupCredentials(() =>
+            added is null ? [] : throw new InvalidOperationException("The store is down.")
+        );
+        MockCredentialStore
+            .Setup(x =>
+                x.AddAsync(
+                    It.IsAny<PersistedLocalAccountCredential>(),
+                    It.IsAny<ReadOnlyMemory<byte>>(),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .Callback(
+                (
+                    PersistedLocalAccountCredential credential,
+                    ReadOnlyMemory<byte> _,
+                    CancellationToken _
+                ) => added = credential
+            )
+            .ReturnsAsync(true)
+            .Verifiable();
+        SetupSaveChanges();
+        MockAuditEventRecorder
+            .Setup(x =>
+                x.RecordSecondFactorEnrolledAsync(
+                    MockContext.Object,
+                    PrincipalId,
+                    LocalAccountId,
+                    SecondFactorKinds.Totp,
+                    It.IsAny<string>()
+                )
+            )
+            .Returns(ValueTask.CompletedTask)
+            .Verifiable();
+        MockMailTransport.SetupGet(x => x.IsConfigured).Returns(false).Verifiable();
+
+        var result = await ConfirmAsync(
+            TotpTestData.GetCode(TotpTestData.CurrentStep),
+            "Phone",
+            CancellationToken.None
+        );
+
+        Assert.True(result.IsAccepted);
+        Assert.Equal(40002, Logger.LatestRecord.Id.Id);
     }
 
     [Fact]

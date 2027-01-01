@@ -18,4 +18,9 @@ internal static class EventIds
     /// Identifies the error that the mail about a changed second factor could not be queued.
     /// </summary>
     public const int SecondFactorNoticeFailed = Base + 1;
+
+    /// <summary>
+    /// Identifies the error that the limit on authenticators could not be enforced after a confirmation.
+    /// </summary>
+    public const int AuthenticatorLimitCheckFailed = Base + 2;
 }

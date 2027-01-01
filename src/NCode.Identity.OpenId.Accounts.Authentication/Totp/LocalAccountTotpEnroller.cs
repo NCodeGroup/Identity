@@ -3,9 +3,11 @@
 
 using System.Diagnostics.CodeAnalysis;
 using System.Runtime.CompilerServices;
+using Microsoft.Extensions.Logging;
 using NCode.Buffers;
 using NCode.Identity.Json;
 using NCode.Identity.OpenId.Accounts.Authentication.Enrollments;
+using NCode.Identity.OpenId.Accounts.Authentication.Logging;
 using NCode.Identity.OpenId.Accounts.Authentication.SecondFactorNotices;
 using NCode.Identity.OpenId.Accounts.DataContracts;
 using NCode.Identity.OpenId.Accounts.Stores;
@@ -33,7 +35,8 @@ internal sealed class LocalAccountTotpEnroller(
     IPersistedPayloadSerializer payloadSerializer,
     LocalAccountSecondFactorNotifier notifier,
     IAuditEventRecorder auditEventRecorder,
-    TimeProvider timeProvider
+    TimeProvider timeProvider,
+    ILogger<LocalAccountTotpEnroller> logger
 ) : IInteractiveSecondFactorEnroller
 {
     /// <summary>
@@ -55,6 +58,7 @@ internal sealed class LocalAccountTotpEnroller(
     private LocalAccountSecondFactorNotifier Notifier { get; } = notifier;
     private IAuditEventRecorder AuditEventRecorder { get; } = auditEventRecorder;
     private TimeProvider TimeProvider { get; } = timeProvider;
+    private ILogger<LocalAccountTotpEnroller> Logger { get; } = logger;
 
     /// <inheritdoc />
     public string Kind => SecondFactorKinds.Totp;
@@ -174,7 +178,8 @@ internal sealed class LocalAccountTotpEnroller(
     }
 
     /// <summary>
-    /// Removes a stored authenticator when its account holds more authenticators than it can.
+    /// Removes a stored authenticator when its account holds more authenticators than it can. A failure is logged,
+    /// never thrown, and the authenticator is kept.
     /// </summary>
     /// <param name="storeManager">The unit of work that stored the authenticator.</param>
     /// <param name="store">The store that holds the credentials.</param>
@@ -196,25 +201,36 @@ internal sealed class LocalAccountTotpEnroller(
         // Confirmations at once each pass the check before the add, so the one that finds too many after its own save
         // withdraws. The authenticator is committed by then, so the caller's cancellation doesn't stop this.
         var isWithdrawn = new StrongBox<bool>();
-        await PostCommitWork.RunAsync(
-            TimeProvider,
-            static async (state, cancellationToken) =>
-            {
-                var credentials = await state.store.GetByAccountAsync(
-                    state.account.LocalAccountId,
-                    cancellationToken
-                );
-                if (CountAuthenticators(credentials) <= MaxAuthenticators)
-                    return;
+        try
+        {
+            await PostCommitWork.RunAsync(
+                TimeProvider,
+                static async (state, cancellationToken) =>
+                {
+                    var credentials = await state.store.GetByAccountAsync(
+                        state.account.LocalAccountId,
+                        cancellationToken
+                    );
+                    if (CountAuthenticators(credentials) <= MaxAuthenticators)
+                        return;
 
-                // The instance that was read carries the stored concurrency token.
-                var stored = credentials.Single(x => x.CredentialId == state.credentialId);
-                await state.store.RemoveAsync(stored, cancellationToken);
-                await state.storeManager.SaveChangesAsync(cancellationToken);
-                state.isWithdrawn.Value = true;
-            },
-            (storeManager, store, account, credentialId, isWithdrawn)
-        );
+                    // The instance that was read carries the stored concurrency token.
+                    var stored = credentials.Single(x => x.CredentialId == state.credentialId);
+                    await state.store.RemoveAsync(stored, cancellationToken);
+                    await state.storeManager.SaveChangesAsync(cancellationToken);
+                    state.isWithdrawn.Value = true;
+                },
+                (storeManager, store, account, credentialId, isWithdrawn)
+            );
+        }
+        catch (Exception exception)
+        {
+            // The authenticator is committed, so a failure here, its bound included, is logged and the confirmation
+            // goes on to audit and mail it.
+            var tenantId = account.TenantId;
+            Logger.AuthenticatorLimitCheckFailed(exception, tenantId, account.LocalAccountId);
+        }
+
         return isWithdrawn.Value;
     }
 

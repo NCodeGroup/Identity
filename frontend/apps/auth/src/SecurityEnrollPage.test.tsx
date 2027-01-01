@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { AppThemeProvider } from '@ncodegroup/identity-ui';
 import { SecurityEnrollPage, type SecurityEnrollPageProps } from './SecurityEnrollPage.js';
+import { fieldsOf } from './formFields.js';
 import { LocaleProvider } from './i18n/LocaleContext.js';
 import { en } from './i18n/en.js';
 
@@ -55,11 +56,7 @@ describe('SecurityEnrollPage', () => {
     const form = container.querySelector('form');
     expect(form).toHaveAttribute('action', '/account/security/enroll');
     expect(form).toHaveAttribute('method', 'post');
-    const fields = Array.from(container.querySelectorAll('input')).map((input) => [
-      input.name,
-      input.value,
-    ]);
-    expect(Object.fromEntries(fields)).toEqual({
+    expect(fieldsOf(container)).toEqual({
       __RequestVerificationToken: 'tok',
       ui_locales: 'en',
       kind: 'totp',

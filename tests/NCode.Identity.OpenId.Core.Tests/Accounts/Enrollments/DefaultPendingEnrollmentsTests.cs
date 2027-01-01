@@ -250,9 +250,10 @@ public sealed class DefaultPendingEnrollmentsTests : BaseSignedInAccountTests, I
         Assert.Null(secret);
     }
 
-    // Each text but the first lacks one member. A record without its attempts would restart the limit on guesses if it
-    // were read as none.
+    // The first two texts hold no member, and each other text lacks one. A record without its attempts would restart
+    // the limit on guesses if it were read as none.
     [Theory]
+    [InlineData("null")]
     [InlineData("{}")]
     [InlineData("""{"attempts":1,"expires_when":"2027-01-01T12:01:00+00:00"}""")]
     [InlineData("""{"protected_secret":"envelope","expires_when":"2027-01-01T12:01:00+00:00"}""")]

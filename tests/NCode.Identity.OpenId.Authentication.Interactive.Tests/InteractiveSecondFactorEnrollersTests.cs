@@ -75,13 +75,23 @@ public sealed class InteractiveSecondFactorEnrollersTests : IDisposable
     #region TryGet Tests
 
     [Fact]
-    public void TryGet_Always_FindsTheEnrollerOfTheKindAlone()
+    public void TryGet_KindWithAnEnroller_FindsIt()
     {
         var totp = CreateEnroller("totp");
         var enrollers = new InteractiveSecondFactorEnrollers(CreateCatalog(), [totp]);
 
         Assert.True(enrollers.TryGet("totp", out var found));
         Assert.Same(totp, found);
+    }
+
+    [Fact]
+    public void TryGet_KindWithoutAnEnroller_ReturnsFalse()
+    {
+        var enrollers = new InteractiveSecondFactorEnrollers(
+            CreateCatalog(),
+            [CreateEnroller("totp")]
+        );
+
         Assert.False(enrollers.TryGet("email_code", out _));
     }
 

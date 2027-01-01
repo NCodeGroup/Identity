@@ -202,7 +202,7 @@ public sealed class InteractiveSecondFactorVerifierTests : IDisposable
     #region CompleteAsync Tests
 
     [Fact]
-    public async Task CompleteAsync_RaisingKindAccepted_CountsTheAttemptAndClearsTheCount()
+    public async Task CompleteAsync_RaisingKindAccepted_ClearsTheCount()
     {
         var factor = CreateJudgedFactor(raisesContext: true);
         SetupLimit(isReached: false);

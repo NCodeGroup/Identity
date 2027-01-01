@@ -258,6 +258,7 @@ public sealed class DefaultInteractiveSessionProofsTests : IAsyncLifetime
     }
 
     [Theory]
+    [InlineData("null")]
     [InlineData("{}")]
     [InlineData("not JSON")]
     public async Task GetOrDefaultAsync_MalformedRecord_ReturnsNull(string text)
@@ -309,6 +310,7 @@ public sealed class DefaultInteractiveSessionProofsTests : IAsyncLifetime
     }
 
     [Theory]
+    [InlineData("null")]
     [InlineData("{}")]
     [InlineData("not JSON")]
     public async Task UpdateAsync_MalformedRecord_LeavesItAlone(string text)

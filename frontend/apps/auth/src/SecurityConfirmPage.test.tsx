@@ -2,15 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { AppThemeProvider } from '@ncodegroup/identity-ui';
 import { SecurityConfirmPage, type SecurityConfirmPageProps } from './SecurityConfirmPage.js';
+import { fieldsOf } from './formFields.js';
 import { LocaleProvider } from './i18n/LocaleContext.js';
 import { en } from './i18n/en.js';
-
-/** The fields a form posts, with the values it holds. */
-function fieldsOf(form: HTMLFormElement | null): Record<string, string> {
-  return Object.fromEntries(
-    Array.from(form?.querySelectorAll('input') ?? []).map((input) => [input.name, input.value]),
-  );
-}
 
 const commonFields = {
   __RequestVerificationToken: 'tok',
@@ -47,7 +41,7 @@ describe('SecurityConfirmPage', () => {
     const form = container.querySelector('form');
     expect(form).toHaveAttribute('action', '/account/security/confirm');
     expect(form).toHaveAttribute('method', 'post');
-    expect(fieldsOf(form)).toEqual({ ...commonFields, password: 'typed' });
+    expect(fieldsOf(form!)).toEqual({ ...commonFields, password: 'typed' });
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 

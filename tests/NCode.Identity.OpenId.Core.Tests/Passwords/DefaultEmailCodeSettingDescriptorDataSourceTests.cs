@@ -115,6 +115,22 @@ public sealed class DefaultEmailCodeSettingDescriptorDataSourceTests : BaseTests
     }
 
     [Fact]
+    public void Collection_Always_TurnsTheAuthenticatorAppKindOnByDefault()
+    {
+        var descriptor = GetDescriptor<bool>(CreateDataSource(), OpenIdSettingNames.TotpEnabled);
+
+        Assert.True(descriptor.Default);
+    }
+
+    [Fact]
+    public void Collection_Always_KeepsTheAuthenticatorAppKindOutOfTheSignInCriticalSettings()
+    {
+        var descriptor = GetDescriptor<bool>(CreateDataSource(), OpenIdSettingNames.TotpEnabled);
+
+        Assert.False(descriptor.IsSignInCritical);
+    }
+
+    [Fact]
     public void Collection_Always_MergesTheAuthenticatorAppKindAsACeiling()
     {
         var dataSource = CreateDataSource();
@@ -123,8 +139,6 @@ public sealed class DefaultEmailCodeSettingDescriptorDataSourceTests : BaseTests
         var turnedOff = descriptor.OnMerge(true, false);
         var notTurnedBackOn = descriptor.OnMerge(false, true);
 
-        Assert.True(descriptor.Default);
-        Assert.False(descriptor.IsSignInCritical);
         Assert.False(turnedOff);
         Assert.False(notTurnedBackOn);
     }

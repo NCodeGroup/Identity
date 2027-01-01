@@ -22,6 +22,8 @@ public sealed class ConnectionStoreSecretsTests : IAsyncLifetime
     private const string ConnectionId = "conn-1";
     private const string OtherConnectionId = "conn-2";
 
+    private MockRepository MockRepository { get; } = new(MockBehavior.Strict);
+    private Mock<IStoreProvider> MockStoreProvider { get; }
     private SqliteConnection Connection { get; }
     private ServiceProvider Provider { get; }
     private OpenIdDbContext DbContext { get; }
@@ -30,6 +32,9 @@ public sealed class ConnectionStoreSecretsTests : IAsyncLifetime
 
     public ConnectionStoreSecretsTests()
     {
+        // The stores keep the provider and ask it for no other store here, so a strict mock has nothing to set up.
+        MockStoreProvider = MockRepository.Create<IStoreProvider>();
+
         Connection = new SqliteConnection("DataSource=:memory:");
         Connection.Open();
 
@@ -53,13 +58,14 @@ public sealed class ConnectionStoreSecretsTests : IAsyncLifetime
         await DbContext.DisposeAsync();
         await Provider.DisposeAsync();
         await Connection.DisposeAsync();
+        MockRepository.Verify();
     }
 
     #region Helpers
 
     private ConnectionStore CreateStore(OpenIdDbContext dbContext) =>
         new(
-            Mock.Of<IStoreProvider>(),
+            MockStoreProvider.Object,
             Provider.GetRequiredService<ISurrogateKeyGenerator>(),
             TestPageCursorProtector.Instance,
             dbContext
@@ -80,7 +86,7 @@ public sealed class ConnectionStoreSecretsTests : IAsyncLifetime
     {
         DbContext.SeedTeam(Provider.GetRequiredService<ISurrogateKeyGenerator>(), "platform");
         var tenantStore = new TenantStore(
-            Mock.Of<IStoreProvider>(),
+            MockStoreProvider.Object,
             Provider.GetRequiredService<ISurrogateKeyGenerator>(),
             TestPageCursorProtector.Instance,
             DbContext

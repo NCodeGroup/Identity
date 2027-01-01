@@ -52,8 +52,9 @@ A code of either kind is accepted once, and 100 consecutive failures suspend the
 7. **The secret is shown while the enrollment is pending, and never after.**
    - The URI is `otpauth://totp/<issuer>:<account>?secret=<secret>&issuer=<issuer>&algorithm=SHA1&digits=6&period=30`.
      The issuer is the tenant's `branding_display_name`, else its issuer's host; the account is the user name, else the
-     email address. Both are percent-encoded, and a colon in either is written as a space, because a colon separates
-     them. The secret is Base32 (RFC 4648 §6) without padding, a text format that belongs to NCode.Buffers
+     email address, else the account's identifier. Both are percent-encoded, and a colon in either is written as a
+     space, because a colon separates them. The secret is Base32 (RFC 4648 §6) without padding, a text format that
+     belongs to NCode.Buffers
      ([ADR-1190](1190-hashing-names-the-framework-algorithm-and-text-is-an-ncode-buffers-binary-text-format.md)).
    - The no-JavaScript page shows the secret in groups of four characters and the URI as text. The bundle also draws the
      URI as a QR code, an inline SVG that it computes in the browser with no request.
@@ -131,7 +132,7 @@ A code of either kind is accepted once, and 100 consecutive failures suspend the
 - A TOTP code can be phished within its 90 seconds; a passkey can't.
 - A TOTP secret is readable to a process that holds the tenant's master key, as every stored secret is.
 - A failed attempt writes a row for each credential it was judged against, and a successful one writes one.
-- The Base32 text format is a prerequisite in NCode.Buffers for enrolling an authenticator.
+- The secret is written and read through the Base32 text format of NCode.Buffers.
 
 ## References
 

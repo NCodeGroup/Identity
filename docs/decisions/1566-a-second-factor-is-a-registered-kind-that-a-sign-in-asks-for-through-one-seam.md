@@ -76,15 +76,21 @@ authentication context, the audit trail and the end of sessions follow what the 
    session. A surface whose backend registers no kind asks for none, and refuses a sign-in that requires one with
    `access_denied`.
 3. **Enrollment is a second seam.** `IInteractiveSecondFactorEnroller` has one implementation per kind that an end user
-   enrolls, with `Kind`, `RequiresScript`, `CanEnrollAsync`, `BeginAsync` and `ConfirmAsync`. A mailed code has none,
-   because there is nothing to enroll. A pending enrollment is a coordination record in the tenant's keyspace
+   enrolls, with `Kind`, `RequiresScript`, `GetDisplayName`, `CanEnrollAsync`, `BeginAsync`, `GetSetupOrDefaultAsync`
+   and `ConfirmAsync`. Each method takes one context object, with the end user, the connection, the page's locale and
+   the identifier of the session or the pending sign-in that the enrollment is bound to. `BeginAsync` returns the
+   enrollment's handle, and the page it redirects to reads what to set up with `GetSetupOrDefaultAsync`, so a page that
+   follows a wrong code shows it again. A mailed code has none, because there is nothing to enroll. A pending enrollment
+   is a coordination record in the tenant's keyspace
    ([ADR-1554](1554-the-hosts-compose-ncode-coordination-through-one-package-that-binds-the-configured-provider-and-requires-each-needs-guarantees.md)):
-   a 256-bit handle names it, it is bound to the account and to the session or the pending sign-in that began it, its
-   value is protected as a stored secret is, and it lives 10 minutes. So a store holds no unconfirmed authenticator, and
-   an abandoned enrollment leaves nothing behind. A set of recovery codes has nothing to prove: its `BeginAsync` stores
-   the set and returns the codes, with no pending enrollment and nothing to confirm. `IInteractiveSecondFactorManager`
-   lists, renames and removes the signed-in end user's credentials, and its default reports that none are supported.
-4. **Where the code lives.** The three seams and `SecondFactorKinds` are in
+   a 256-bit handle names it, its key names the kind, the account and the session or the pending sign-in that began it
+   too, its secret is an envelope under the tenant's master key with the purpose of item 5, bound to the account, the
+   kind and the handle, and it lives 10 minutes. So a store holds no unconfirmed authenticator, and an abandoned
+   enrollment leaves nothing behind. A set of recovery codes has nothing to prove: its `BeginAsync` stores the set and
+   returns the codes, with no pending enrollment and nothing to confirm. `IInteractiveSecondFactorManager` lists and
+   removes the signed-in end user's credentials, and its default reports that none are supported, so the surface serves
+   no security page.
+4. **Where the code lives.** The three seams, `IInteractivePasswordConfirmer` of item 10 and `SecondFactorKinds` are in
    `NCode.Identity.OpenId.Authentication.Interactive.Abstractions`. The credential contracts are in
    `NCode.Identity.OpenId.Accounts.Abstractions`. The four kinds are implemented for local accounts in
    `NCode.Identity.OpenId.Accounts.Authentication` and registered by `AddLocalAccountInteractiveAuthentication`.
@@ -170,7 +176,9 @@ authentication context, the audit trail and the end of sessions follow what the 
     an authenticator, a completed factor of a kind whose `RaisesAuthenticationContext` is `true`.
     - The proof is a coordination record keyed by the session's `sid`, with its instant and whether a factor completed
       it, that expires after 5 minutes. A sign-in writes it as it creates the session. Otherwise a confirmation page
-      asks for the password, under the limit on failed passwords, and then for a factor through the seam of item 2.
+      asks for the password through `IInteractivePasswordConfirmer`, under the limit on failed passwords, and then for a
+      factor through the seam of item 2, whose challenge the record names while the end user answers it.
+    - An enrollment needs the proof when it begins, when its page shows the secret and when it is confirmed.
     - Confirming an enrollment counts as completing that factor in the current proof and doesn't extend it, so an end
       user can enroll a second authenticator right after the first.
     - An enrollment during a sign-in needs no proof beyond the pending cookie. The 5 minutes are fixed, not a setting.
@@ -228,7 +236,8 @@ authentication context, the audit trail and the end of sessions follow what the 
     - The last authenticator takes the recovery codes with it, in the same write.
 15. **The events.** Beside `subject.second_factor`, whose `factor` is the kind, the `authentication` category has
     `second_factor.enrollment`, `second_factor.removal`, `second_factor.rename` and `subject.reauthentication`, the
-    confirmation page of item 10. Each has the account as its resource, and the first three write the kind and the
+    password that the confirmation page of item 10 asks for; the factor it asks for after that is another
+    `subject.second_factor`. Each has the account as its resource, and the first three write the kind and the
     credential's identifier as details. `second_factor.enrollment` is written when the credential is stored, so an
     enrollment that is never confirmed writes none. A new set of recovery codes is an enrollment of `recovery_code`, and
     a sign-in that enrolls records the enrollment and then the second factor. An administrator's removal is the
@@ -236,7 +245,8 @@ authentication context, the audit trail and the end of sessions follow what the 
     secret, a credential's name, its public key or its WebAuthn identifier
     ([ADR-1283](1283-audit-records-are-cloudtrail-shaped-json-with-an-indexable-envelope.md)).
 16. **The end user is told.** An enrollment, a removal by anyone, a new set of recovery codes and a sign-in with one
-    each mail the account's address, when it has one and the host registers a mail transport
+    each mail the account's address, when it has one and the host registers a mail transport, which
+    `IMailTransport.IsConfigured` says
     ([ADR-1532](1532-outbound-mail-is-a-port-that-composes-each-queued-message-at-delivery-for-a-replaceable-transport-with-smtp-and-amazon-ses-adapters.md)).
     The mail says what changed and whom to contact and holds no link or code. It follows the commit on its own bounded
     token, and a failure is logged

@@ -38,8 +38,6 @@ internal sealed class OpenIdConnectConnectionStrategy(
 {
     private const int RandomSizeBytes = 32;
     private const int MaxVerifierBytes = 64;
-    private const int JwsSegmentCount = 3;
-    private const int PayloadSegment = 1;
 
     private const string ErrorParameter = "error";
     private const string IssuerParameter = OpenIdProtocol.Parameters.IssuerShort;
@@ -361,43 +359,7 @@ internal sealed class OpenIdConnectConnectionStrategy(
         issuer = null;
         ArgumentNullException.ThrowIfNull(token);
 
-        Span<Range> ranges = stackalloc Range[JwsSegmentCount + 1];
-        var span = token.AsSpan();
-        var count = span.Split(ranges, '.');
-        if (count != JwsSegmentCount)
-        {
-            return false;
-        }
-
-        var segment = span[ranges[PayloadSegment]];
-        var maxLength = BinaryTextEncoding.GetMaxDecodedLength(
-            segment.Length,
-            BinaryTextFormat.Base64UrlStrict
-        );
-        using var lease = BufferFactory.Rent(maxLength, isSensitive: false, out Span<byte> buffer);
-        if (
-            !BinaryTextEncoding.TryDecode(
-                segment,
-                BinaryTextFormat.Base64UrlStrict,
-                buffer,
-                out var written
-            )
-        )
-        {
-            return false;
-        }
-
-        JsonElement payload;
-        try
-        {
-            payload = JsonElement.Parse(buffer[..written]);
-        }
-        catch (JsonException)
-        {
-            return false;
-        }
-
-        if (payload.ValueKind != JsonValueKind.Object)
+        if (!PresentedTokenPayloads.TryReadUnverifiedPayload(token, out var payload))
         {
             return false;
         }

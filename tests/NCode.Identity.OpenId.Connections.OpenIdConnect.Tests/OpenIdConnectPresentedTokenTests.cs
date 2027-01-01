@@ -426,6 +426,15 @@ public class OpenIdConnectPresentedTokenTests : BaseTests, IAsyncLifetime
     }
 
     [Fact]
+    public void TryReadIssuer_WhenThePayloadIsNotBase64Url_ReturnsFalse()
+    {
+        var read = Strategy.TryReadIssuer("a.b!.c", out var issuer);
+
+        Assert.False(read);
+        Assert.Null(issuer);
+    }
+
+    [Fact]
     public void TryReadIssuer_WhenTheTextIsNotAToken_ReturnsFalse()
     {
         var read = Strategy.TryReadIssuer("not a token", out var issuer);

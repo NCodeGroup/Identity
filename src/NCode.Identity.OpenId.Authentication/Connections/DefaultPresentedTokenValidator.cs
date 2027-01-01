@@ -3,7 +3,6 @@
 
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
-using NCode.Buffers;
 using NCode.Identity.OpenId.Authentication.Clients;
 using NCode.Identity.OpenId.Authentication.Endpoints;
 using NCode.Identity.OpenId.Authentication.Logging;
@@ -41,10 +40,6 @@ internal class DefaultPresentedTokenValidator(
     private const string UnsupportedUse = "unsupported_use";
 
     private const string AuthenticationType = "presented";
-
-    // A compact JWS has a header, a payload and a signature.
-    private const int JwsSegmentCount = 3;
-    private const int PayloadSegment = 1;
 
     private IConnectionResolver ConnectionResolver { get; } = connectionResolver;
     private IUpstreamPrincipalFactory PrincipalFactory { get; } = principalFactory;
@@ -323,7 +318,7 @@ internal class DefaultPresentedTokenValidator(
         // The unverified audience only chooses among connections the operator configured, and the selected connection's
         // keys verify the token before anything relies on it.
         if (
-            !TryReadUnverifiedPayload(token, out var payload)
+            !PresentedTokenPayloads.TryReadUnverifiedPayload(token, out var payload)
             || !TryReadAudiences(payload, out var audiences)
         )
             return narrowed;
@@ -615,45 +610,5 @@ internal class DefaultPresentedTokenValidator(
         }
 
         return audiences.Count > 0;
-    }
-
-    // An encrypted token has more parts and is refused by every strategy's issuer reader before this runs.
-    private static bool TryReadUnverifiedPayload(string token, out JsonElement payload)
-    {
-        payload = default;
-
-        Span<Range> ranges = stackalloc Range[JwsSegmentCount + 1];
-        var span = token.AsSpan();
-        var count = span.Split(ranges, '.');
-        if (count != JwsSegmentCount)
-            return false;
-
-        var segment = span[ranges[PayloadSegment]];
-        var maxLength = BinaryTextEncoding.GetMaxDecodedLength(
-            segment.Length,
-            BinaryTextFormat.Base64UrlStrict
-        );
-        using var lease = BufferFactory.Rent(maxLength, isSensitive: false, out Span<byte> buffer);
-        if (
-            !BinaryTextEncoding.TryDecode(
-                segment,
-                BinaryTextFormat.Base64UrlStrict,
-                buffer,
-                out var written
-            )
-        )
-            return false;
-
-        var utf8 = buffer[..written];
-        try
-        {
-            payload = JsonElement.Parse(utf8);
-        }
-        catch (JsonException)
-        {
-            return false;
-        }
-
-        return payload.ValueKind == JsonValueKind.Object;
     }
 }

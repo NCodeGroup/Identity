@@ -1374,6 +1374,8 @@ NCode.Identity.OpenId.Connections.PresentedTokenOptions.Uses.get -> System.Colle
 NCode.Identity.OpenId.Connections.PresentedTokenOptions.Uses.init -> void
 static NCode.Identity.OpenId.Connections.PresentedTokenOptions.Empty.get -> NCode.Identity.OpenId.Connections.PresentedTokenOptions!
 static NCode.Identity.OpenId.Connections.PresentedTokenOptions.TryParse(System.Text.Json.JsonElement element, out NCode.Identity.OpenId.Connections.PresentedTokenOptions? options, out string? error) -> bool
+NCode.Identity.OpenId.Connections.PresentedTokenPayloads
+static NCode.Identity.OpenId.Connections.PresentedTokenPayloads.TryReadUnverifiedPayload(string! token, out System.Text.Json.JsonElement payload) -> bool
 NCode.Identity.OpenId.Connections.PresentedTokenUses
 const NCode.Identity.OpenId.Connections.PresentedTokenUses.Assertion = "assertion" -> string!
 const NCode.Identity.OpenId.Connections.PresentedTokenUses.SubjectToken = "subject_token" -> string!

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using NCode.Identity.OpenId.Management.Endpoints.Clients;
 using NCode.Identity.Registration.AspNetCore;
 
 namespace NCode.Identity.OpenId.Management.Endpoints.Connections;
@@ -22,6 +23,10 @@ internal static class DefaultRegistration
             builder.ServiceCollection.TryAddSingleton<
                 IConnectionValidator,
                 DefaultConnectionValidator
+            >();
+            builder.ServiceCollection.TryAddSingleton<
+                IClientSettingsEvaluator,
+                DefaultClientSettingsEvaluator
             >();
         }
     }

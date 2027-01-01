@@ -312,6 +312,51 @@ internal abstract class BaseApiEndpointHandler : ManagementApiEndpointHandler
     }
 
     /// <summary>
+    /// Returns the earlier of two instants.
+    /// </summary>
+    private static DateTimeOffset Min(DateTimeOffset left, DateTimeOffset right) =>
+        left < right ? left : right;
+
+    /// <summary>
+    /// Gets a rotated secret with the expiry its rotation gives it, or <c>null</c> when the rotation leaves its expiry
+    /// as it is: rotation shortens an expiry and never extends one. A requested expiry in the past stops the secret at
+    /// once; one before its creation stops it at its creation, the earliest instant its lifecycle can hold. The
+    /// shortened expiry bounds the active window with it, so a secret stopped at once is presented, signs and
+    /// authenticates no more from that instant, whatever its activation and retirement were.
+    /// </summary>
+    /// <param name="secret">The rotated <see cref="PersistedSecret"/>.</param>
+    /// <param name="rotatedExpiresWhen">The expiry the rotation requests, or <c>null</c> to keep the current
+    /// one.</param>
+    /// <returns>The copy of <paramref name="secret"/> with the shortened expiry, or <c>null</c>.</returns>
+    // See ADR-1320 and ADR-1403.
+    internal static PersistedSecret? GetShortenedSecretOrDefault(
+        PersistedSecret secret,
+        DateTimeOffset? rotatedExpiresWhen
+    )
+    {
+        if (rotatedExpiresWhen is not { } requested || requested >= secret.ExpiresWhen)
+        {
+            return null;
+        }
+
+        var expiresWhen = requested < secret.CreatedWhen ? secret.CreatedWhen : requested;
+        if (expiresWhen == secret.ExpiresWhen)
+        {
+            return null;
+        }
+
+        var metadata = new UpdateSecretRequest
+        {
+            Use = secret.Use,
+            Algorithm = secret.Algorithm,
+            ExpiresWhen = expiresWhen,
+            ActivatesWhen = Min(secret.ActivatesWhen, expiresWhen),
+            RetiresWhen = Min(secret.RetiresWhen, expiresWhen),
+        };
+        return WithUpdate(secret, metadata);
+    }
+
+    /// <summary>
     /// Maps a collection of <see cref="PersistedSecret"/> instances to their <see cref="SecretResource"/>
     /// representations.
     /// </summary>

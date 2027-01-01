@@ -294,6 +294,12 @@ internal class ConnectionApiEndpointHandler(
                 ConnectionId = connectionId,
                 Value = settingsElement,
             },
+            Secrets = new PersistedConnectionSecrets
+            {
+                TenantId = tenantId,
+                ConnectionId = connectionId,
+                Value = [],
+            },
         };
 
         // A connection carries only the settings that apply within it (ADR-1149): a settings document that cannot be

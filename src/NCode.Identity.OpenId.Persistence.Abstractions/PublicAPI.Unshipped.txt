@@ -775,6 +775,8 @@ NCode.Identity.OpenId.Persistence.DataContracts.PersistedConnection.Name.init ->
 NCode.Identity.OpenId.Persistence.DataContracts.PersistedConnection.Options.get -> System.Text.Json.JsonElement
 NCode.Identity.OpenId.Persistence.DataContracts.PersistedConnection.Options.set -> void
 NCode.Identity.OpenId.Persistence.DataContracts.PersistedConnection.PersistedConnection() -> void
+NCode.Identity.OpenId.Persistence.DataContracts.PersistedConnection.Secrets.get -> NCode.Identity.OpenId.Persistence.DataContracts.PersistedConnectionSecrets!
+NCode.Identity.OpenId.Persistence.DataContracts.PersistedConnection.Secrets.set -> void
 NCode.Identity.OpenId.Persistence.DataContracts.PersistedConnection.Settings.get -> NCode.Identity.OpenId.Persistence.DataContracts.PersistedConnectionSettings!
 NCode.Identity.OpenId.Persistence.DataContracts.PersistedConnection.Settings.set -> void
 NCode.Identity.OpenId.Persistence.DataContracts.PersistedConnection.Strategy.get -> string!
@@ -799,6 +801,11 @@ NCode.Identity.OpenId.Persistence.Stores.IConnectionStore.GetByNameOrDefaultAsyn
 NCode.Identity.OpenId.Persistence.Stores.IConnectionStore.GetOrDefaultAsync(string! connectionId, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<NCode.Identity.OpenId.Persistence.DataContracts.PersistedConnection?>
 NCode.Identity.OpenId.Persistence.Stores.IConnectionStore.GetPageAsync(NCode.Identity.Persistence.Stores.PageRequest page, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<NCode.Identity.Persistence.Stores.PagedResult<NCode.Identity.OpenId.Persistence.DataContracts.PersistedConnection!>!>
 NCode.Identity.OpenId.Persistence.Stores.IConnectionStore.RemoveAsync(string! connectionId, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
+NCode.Identity.OpenId.Persistence.Stores.IConnectionStore.AddSecretAsync(string! connectionId, NCode.Identity.Secrets.Persistence.DataContracts.PersistedSecret! persistedSecret, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
+NCode.Identity.OpenId.Persistence.Stores.IConnectionStore.GetSecretOrDefaultAsync(string! connectionId, string! secretId, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<NCode.Identity.OpenId.Persistence.DataContracts.PersistedConnectionSecret?>
+NCode.Identity.OpenId.Persistence.Stores.IConnectionStore.GetSecretsOrDefaultAsync(string! connectionId, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<NCode.Identity.OpenId.Persistence.DataContracts.PersistedConnectionSecrets?>
+NCode.Identity.OpenId.Persistence.Stores.IConnectionStore.RemoveSecretAsync(string! connectionId, string! secretId, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<bool>
+NCode.Identity.OpenId.Persistence.Stores.IConnectionStore.UpdateSecretAsync(string! connectionId, NCode.Identity.Secrets.Persistence.DataContracts.PersistedSecret! persistedSecret, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
 NCode.Identity.OpenId.Persistence.Stores.IConnectionStore.UpdateSettingsAsync(NCode.Identity.OpenId.Persistence.DataContracts.PersistedConnectionSettings! persistedConnectionSettings, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
 const NCode.Identity.OpenId.Persistence.DataContracts.PersistedRevokedManagementKey.ControlPlaneSource = "control-plane" -> string!
 const NCode.Identity.OpenId.Persistence.DataContracts.PersistedRevokedManagementKey.OfflineSource = "offline" -> string!

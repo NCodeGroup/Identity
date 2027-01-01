@@ -4,6 +4,7 @@
 using JetBrains.Annotations;
 using NCode.Identity.OpenId.Persistence.DataContracts;
 using NCode.Identity.Persistence.Stores;
+using NCode.Identity.Secrets.Persistence.DataContracts;
 
 namespace NCode.Identity.OpenId.Persistence.Stores;
 
@@ -104,10 +105,77 @@ public interface IConnectionStore : IStore<PersistedConnection>
     );
 
     /// <summary>
-    /// Removes a connection from the store.
+    /// Removes a connection from the store together with its secrets and every role assignment at its resource node.
     /// </summary>
     /// <param name="connectionId">The opaque identifier of the connection to remove.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
     /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation.</returns>
     ValueTask RemoveAsync(string connectionId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Attempts to get the collection of secrets owned by a connection.
+    /// </summary>
+    /// <param name="connectionId">The opaque identifier of the connection.</param>
+    /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
+    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing the
+    /// <see cref="PersistedConnectionSecrets"/> if the connection was found; otherwise <c>null</c>.</returns>
+    ValueTask<PersistedConnectionSecrets?> GetSecretsOrDefaultAsync(
+        string connectionId,
+        CancellationToken cancellationToken
+    );
+
+    /// <summary>
+    /// Attempts to get a single secret owned by a connection.
+    /// </summary>
+    /// <param name="connectionId">The opaque identifier of the connection.</param>
+    /// <param name="secretId">The opaque identifier of the secret.</param>
+    /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
+    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing the
+    /// <see cref="PersistedConnectionSecret"/> if found; otherwise <c>null</c>.</returns>
+    ValueTask<PersistedConnectionSecret?> GetSecretOrDefaultAsync(
+        string connectionId,
+        string secretId,
+        CancellationToken cancellationToken
+    );
+
+    /// <summary>
+    /// Adds a secret to a connection and bumps the connection's secrets concurrency token.
+    /// </summary>
+    /// <param name="connectionId">The opaque identifier of the connection.</param>
+    /// <param name="persistedSecret">The <see cref="PersistedSecret"/> to add.</param>
+    /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
+    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation.</returns>
+    ValueTask AddSecretAsync(
+        string connectionId,
+        PersistedSecret persistedSecret,
+        CancellationToken cancellationToken
+    );
+
+    /// <summary>
+    /// Updates the metadata of an existing secret on a connection and bumps the connection's secrets concurrency token.
+    /// Key material is immutable once generated.
+    /// </summary>
+    /// <param name="connectionId">The opaque identifier of the connection.</param>
+    /// <param name="persistedSecret">The <see cref="PersistedSecret"/> whose metadata is updated.</param>
+    /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
+    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation.</returns>
+    ValueTask UpdateSecretAsync(
+        string connectionId,
+        PersistedSecret persistedSecret,
+        CancellationToken cancellationToken
+    );
+
+    /// <summary>
+    /// Removes a secret from a connection and bumps the connection's secrets concurrency token.
+    /// </summary>
+    /// <param name="connectionId">The opaque identifier of the connection.</param>
+    /// <param name="secretId">The opaque identifier of the secret to remove.</param>
+    /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
+    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing <c>true</c> when a
+    /// secret was removed; otherwise <c>false</c>.</returns>
+    ValueTask<bool> RemoveSecretAsync(
+        string connectionId,
+        string secretId,
+        CancellationToken cancellationToken
+    );
 }

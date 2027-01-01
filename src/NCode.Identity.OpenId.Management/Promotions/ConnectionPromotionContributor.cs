@@ -292,6 +292,12 @@ internal class ConnectionPromotionContributor(
                 ConnectionId = connectionId,
                 Value = promotion.Settings.Document,
             },
+            Secrets = new PersistedConnectionSecrets
+            {
+                TenantId = tenantId,
+                ConnectionId = connectionId,
+                Value = [],
+            },
         };
 
         await store.AddAsync(connection, cancellationToken);

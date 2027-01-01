@@ -8,6 +8,7 @@ using NCode.Identity.OpenId.Persistence.EntityFramework.Core.Entities;
 using NCode.Identity.OpenId.Persistence.Stores;
 using NCode.Identity.Persistence;
 using NCode.Identity.Persistence.Stores;
+using NCode.Identity.Secrets.Persistence.DataContracts;
 
 namespace NCode.Identity.OpenId.Persistence.EntityFramework.Core.Stores;
 
@@ -34,6 +35,31 @@ internal sealed class ConnectionStore(
     /// <inheritdoc />
     protected override OpenIdDbContext DbContext { get; } = openIdDbContext;
 
+    /// <summary>
+    /// Maps a <see cref="ConnectionEntity"/> to a <see cref="PersistedConnectionSecrets"/> instance.
+    /// </summary>
+    /// <param name="entity">The <see cref="ConnectionEntity"/> to map.</param>
+    /// <returns>The secrets of the connection.</returns>
+    private static PersistedConnectionSecrets MapSecrets(ConnectionEntity entity) =>
+        new()
+        {
+            TenantId = entity.Tenant.TenantId,
+            ConnectionId = entity.ConnectionId,
+            ConcurrencyToken = entity.SecretsConcurrencyToken,
+            Value = MapToPersistedSecrets(entity.Secrets),
+        };
+
+    /// <summary>
+    /// Queries the connections of the ambient tenant with the rows that their mapping needs: the owning tenant and the
+    /// secrets.
+    /// </summary>
+    /// <returns>The query.</returns>
+    private IQueryable<ConnectionEntity> QueryConnections() =>
+        DbContext
+            .Connections.Include(entity => entity.Tenant)
+            .Include(entity => entity.Secrets)
+                .ThenInclude(connectionSecret => connectionSecret.Secret);
+
     /// <inheritdoc />
     protected override ValueTask<PersistedConnection> MapFromEntityAsync(
         ConnectionEntity entity,
@@ -59,6 +85,7 @@ internal sealed class ConnectionStore(
                 ConcurrencyToken = entity.SettingsConcurrencyToken,
                 Value = entity.SettingsJson,
             },
+            Secrets = MapSecrets(entity),
         };
         return ValueTask.FromResult(persistedConnection);
     }
@@ -69,10 +96,26 @@ internal sealed class ConnectionStore(
         CancellationToken cancellationToken
     )
     {
-        return GetLocalOrDefault(predicate)
-            ?? await DbContext
-                .Connections.Include(entity => entity.Tenant)
-                .FirstOrDefaultAsync(predicate, cancellationToken);
+        var local = GetLocalOrDefault(predicate);
+        if (local is null)
+        {
+            return await QueryConnections().FirstOrDefaultAsync(predicate, cancellationToken);
+        }
+
+        // A connection another store tracked, such as the owner of a federated identity, carries no secrets; the
+        // mapping and the removal need them. A connection added in this unit of work has only the secrets it holds.
+        var entry = DbContext.Entry(local);
+        var secretsCollection = entry.Collection(entity => entity.Secrets);
+        if (entry.State != EntityState.Added && !secretsCollection.IsLoaded)
+        {
+            await secretsCollection
+                .Query()
+                .Include(connectionSecret => connectionSecret.Secret)
+                .LoadAsync(cancellationToken);
+            secretsCollection.IsLoaded = true;
+        }
+
+        return local;
     }
 
     /// <inheritdoc />
@@ -95,7 +138,7 @@ internal sealed class ConnectionStore(
         CancellationToken cancellationToken
     )
     {
-        var query = DbContext.Connections.Include(entity => entity.Tenant).AsQueryable();
+        var query = QueryConnections();
 
         if (afterId is { } id)
         {
@@ -113,9 +156,7 @@ internal sealed class ConnectionStore(
         CancellationToken cancellationToken
     )
     {
-        var entities = await DbContext
-            .Connections.Include(entity => entity.Tenant)
-            .ToListAsync(cancellationToken);
+        var entities = await QueryConnections().ToListAsync(cancellationToken);
 
         // A connection added earlier in the same unit of work is not in the database yet.
         var knownIds = entities.Select(entity => entity.Id).ToHashSet();
@@ -151,9 +192,7 @@ internal sealed class ConnectionStore(
         CancellationToken cancellationToken
     )
     {
-        var query = DbContext
-            .Connections.Include(entity => entity.Tenant)
-            .Where(entity => entity.IsEnabled);
+        var query = QueryConnections().Where(entity => entity.IsEnabled);
 
         if (names is not null)
         {
@@ -173,8 +212,7 @@ internal sealed class ConnectionStore(
     {
         ArgumentException.ThrowIfNullOrEmpty(strategy);
 
-        var entities = await DbContext
-            .Connections.Include(entity => entity.Tenant)
+        var entities = await QueryConnections()
             .Where(entity => entity.Strategy == strategy)
             .ToListAsync(cancellationToken);
         return await MapOrderedAsync(entities, cancellationToken);
@@ -226,11 +264,13 @@ internal sealed class ConnectionStore(
             cancellationToken
         );
 
-        // The interceptor leaves a pre-seeded insert token intact (ADR-1012); the sub-resource version column is
+        // The interceptor leaves a pre-seeded insert token intact (ADR-1012); the sub-resource version columns are
         // manual.
         persistedConnection.ConcurrencyToken = NextConcurrencyToken();
         persistedConnection.Settings.ConcurrencyToken = NextConcurrencyToken();
+        persistedConnection.Secrets.ConcurrencyToken = NextConcurrencyToken();
 
+        var secrets = new List<ConnectionSecretEntity>(persistedConnection.Secrets.Value.Count);
         var connectionEntity = new ConnectionEntity
         {
             Id = NextId(),
@@ -248,11 +288,18 @@ internal sealed class ConnectionStore(
             SettingsJson = persistedConnection.Settings.Value,
             ConcurrencyToken = persistedConnection.ConcurrencyToken,
             SettingsConcurrencyToken = persistedConnection.Settings.ConcurrencyToken,
-            SecretsConcurrencyToken = NextConcurrencyToken(),
+            SecretsConcurrencyToken = persistedConnection.Secrets.ConcurrencyToken,
             Tenant = tenantEntity,
-            Secrets = [],
+            Secrets = secrets,
         };
 
+        foreach (var persistedSecret in persistedConnection.Secrets.Value)
+        {
+            var connectionSecretEntity = CreateSecretEntity(connectionEntity, persistedSecret);
+            secrets.Add(connectionSecretEntity);
+        }
+
+        // Adding the connection adds the secrets it holds.
         await DbContext.Connections.AddAsync(connectionEntity, cancellationToken);
     }
 
@@ -340,6 +387,190 @@ internal sealed class ConnectionStore(
             .ToListAsync(cancellationToken);
         DbContext.RoleAssignments.RemoveRange(roleAssignments);
 
+        // The credentials exist only for the connection, so their rows go with it (ADR-1212).
+        DbContext.ConnectionSecrets.RemoveRange(connectionEntity.Secrets);
+        var secrets = connectionEntity.Secrets.Select(connectionSecret => connectionSecret.Secret);
+        DbContext.Secrets.RemoveRange(secrets);
+
         DbContext.Connections.Remove(connectionEntity);
+    }
+
+    /// <summary>
+    /// Creates the row of a secret and the row that relates it to a connection.
+    /// </summary>
+    /// <param name="connectionEntity">The connection that owns the secret.</param>
+    /// <param name="persistedSecret">The secret to map.</param>
+    /// <returns>The row that relates the secret to the connection.</returns>
+    private ConnectionSecretEntity CreateSecretEntity(
+        ConnectionEntity connectionEntity,
+        PersistedSecret persistedSecret
+    )
+    {
+        var secretEntity = MapToSecretEntity(persistedSecret);
+        return new ConnectionSecretEntity
+        {
+            Id = NextId(),
+            Tenant = connectionEntity.Tenant,
+            TenantId = connectionEntity.TenantId,
+            NormalizedTenantId = connectionEntity.NormalizedTenantId,
+            Connection = connectionEntity,
+            ConnectionId = connectionEntity.Id,
+            Secret = secretEntity,
+            SecretId = secretEntity.Id,
+        };
+    }
+
+    /// <summary>
+    /// Finds the secret of a connection by its identifier.
+    /// </summary>
+    /// <param name="connectionEntity">The connection that owns the secret.</param>
+    /// <param name="secretId">The identifier of the secret.</param>
+    /// <returns>The row that relates the secret to the connection, or <see langword="null"/> when the connection holds
+    /// no such secret.</returns>
+    private static ConnectionSecretEntity? FindSecretOrDefault(
+        ConnectionEntity connectionEntity,
+        string secretId
+    )
+    {
+        var normalizedSecretId = Normalize(secretId);
+        return connectionEntity.Secrets.SingleOrDefault(connectionSecret =>
+            connectionSecret.Secret.NormalizedSecretId == normalizedSecretId
+        );
+    }
+
+    /// <inheritdoc />
+    public async ValueTask<PersistedConnectionSecrets?> GetSecretsOrDefaultAsync(
+        string connectionId,
+        CancellationToken cancellationToken
+    )
+    {
+        var connectionEntity = await GetEntityOrDefaultAsync(connectionId, cancellationToken);
+        return connectionEntity is null ? null : MapSecrets(connectionEntity);
+    }
+
+    /// <inheritdoc />
+    public async ValueTask<PersistedConnectionSecret?> GetSecretOrDefaultAsync(
+        string connectionId,
+        string secretId,
+        CancellationToken cancellationToken
+    )
+    {
+        var normalizedConnectionId = Normalize(connectionId);
+        var normalizedSecretId = Normalize(secretId);
+
+        var row = await DbContext
+            .ConnectionSecrets.Where(connectionSecret =>
+                connectionSecret.Connection.NormalizedConnectionId == normalizedConnectionId
+                && connectionSecret.Secret.NormalizedSecretId == normalizedSecretId
+            )
+            .Select(connectionSecret => new
+            {
+                connectionSecret.Tenant.TenantId,
+                connectionSecret.Connection.ConnectionId,
+                connectionSecret.Secret,
+            })
+            .SingleOrDefaultAsync(cancellationToken);
+        if (row is null)
+        {
+            return null;
+        }
+
+        return new PersistedConnectionSecret
+        {
+            TenantId = row.TenantId,
+            ConnectionId = row.ConnectionId,
+            Value = MapToPersistedSecret(row.Secret),
+        };
+    }
+
+    /// <inheritdoc />
+    public async ValueTask AddSecretAsync(
+        string connectionId,
+        PersistedSecret persistedSecret,
+        CancellationToken cancellationToken
+    )
+    {
+        var connectionEntity = await GetEntityAsync(connectionId, cancellationToken);
+        if (FindSecretOrDefault(connectionEntity, persistedSecret.SecretId) is not null)
+        {
+            throw new InvalidOperationException(
+                $"A secret with SecretId='{persistedSecret.SecretId}' already exists for the connection with ConnectionId='{connectionId}'."
+            );
+        }
+
+        // A created secret cannot have a concurrency conflict, so assign its token up front and return it on the DTO;
+        // the interceptor leaves a pre-seeded insert token intact (ADR-1012).
+        persistedSecret.ConcurrencyToken = NextConcurrencyToken();
+        var connectionSecretEntity = CreateSecretEntity(connectionEntity, persistedSecret);
+        await DbContext.ConnectionSecrets.AddAsync(connectionSecretEntity, cancellationToken);
+
+        // The connection is tracked; mutating the token marks it Modified via change detection.
+        connectionEntity.SecretsConcurrencyToken = NextConcurrencyToken();
+    }
+
+    /// <inheritdoc />
+    public async ValueTask UpdateSecretAsync(
+        string connectionId,
+        PersistedSecret persistedSecret,
+        CancellationToken cancellationToken
+    )
+    {
+        var connectionEntity = await GetEntityAsync(connectionId, cancellationToken);
+        var connectionSecretEntity = FindSecretOrDefault(
+            connectionEntity,
+            persistedSecret.SecretId
+        );
+        if (connectionSecretEntity is null)
+        {
+            throw new InvalidOperationException(
+                $"A secret with SecretId='{persistedSecret.SecretId}' was not found for the connection with ConnectionId='{connectionId}'."
+            );
+        }
+
+        var secretEntity = connectionSecretEntity.Secret;
+        if (
+            !string.Equals(
+                persistedSecret.ConcurrencyToken,
+                secretEntity.ConcurrencyToken,
+                StringComparison.Ordinal
+            )
+        )
+        {
+            throw new StoreConcurrencyException(
+                $"The secret with SecretId='{persistedSecret.SecretId}' has been modified by another process. Please reload and try again."
+            );
+        }
+
+        // Only metadata is mutable; key material is immutable once stored (see ADR-1050). The secret's row-level
+        // ConcurrencyToken is regenerated by the interceptor on save (ADR-1012).
+        secretEntity.Use = persistedSecret.Use;
+        secretEntity.Algorithm = persistedSecret.Algorithm;
+        secretEntity.ActivatesWhen = persistedSecret.ActivatesWhen.ToUniversalTime();
+        secretEntity.RetiresWhen = persistedSecret.RetiresWhen.ToUniversalTime();
+        secretEntity.ExpiresWhen = persistedSecret.ExpiresWhen.ToUniversalTime();
+
+        connectionEntity.SecretsConcurrencyToken = NextConcurrencyToken();
+    }
+
+    /// <inheritdoc />
+    public async ValueTask<bool> RemoveSecretAsync(
+        string connectionId,
+        string secretId,
+        CancellationToken cancellationToken
+    )
+    {
+        var connectionEntity = await GetEntityAsync(connectionId, cancellationToken);
+        var connectionSecretEntity = FindSecretOrDefault(connectionEntity, secretId);
+        if (connectionSecretEntity is null)
+        {
+            return false;
+        }
+
+        DbContext.ConnectionSecrets.Remove(connectionSecretEntity);
+        DbContext.Secrets.Remove(connectionSecretEntity.Secret);
+
+        // The connection is tracked; mutating the token marks it Modified via change detection.
+        connectionEntity.SecretsConcurrencyToken = NextConcurrencyToken();
+        return true;
     }
 }

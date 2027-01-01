@@ -1,0 +1,149 @@
+---
+title: 'Second factors'
+description: 'An end user adds an authenticator app from the security page of their account, and each later sign-in asks for its code.'
+sidebar:
+  label: 'Second factors'
+  order: 8
+---
+
+> **An end user adds an authenticator app to their account themselves, and from then on a password alone signs nobody in
+> to it.** A code is accepted once, guesses are limited per account, and a change of second factors needs a fresh proof
+> of the end user.
+
+|                   |     |
+| ----------------- | --- |
+| **Status**        | Authenticator apps are available for local accounts, beside the mailed code of [Email codes](/concepts/email-codes/) |
+| **Packages**      | `NCode.Identity.OpenId.Authentication.Interactive(.Abstractions)` (the pages and seams), `NCode.Identity.OpenId.Accounts.Authentication` (the local-account implementations) |
+| **Key decisions** | [ADR-1566](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1566-a-second-factor-is-a-registered-kind-that-a-sign-in-asks-for-through-one-seam.md), [ADR-1567](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1567-a-totp-code-and-a-recovery-code-are-each-accepted-once-and-limited-per-account.md) |
+
+## The promises
+
+|     | Promise |
+| --- | ------- |
+| 1   | An account that holds an authenticator app is asked for its code at every sign-in, whether or not the tenant requires a second factor. |
+| 2   | A time step's code is accepted once, so a code that was watched or replayed signs nobody in, and two requests that present it at once never both succeed. |
+| 3   | The app's secret is 160 random bits. It is shown only while the enrollment is pending and is stored encrypted under the tenant's master key. |
+| 4   | An enrollment is inactive until a current code confirms it, and it ends after 10 minutes or five wrong codes. |
+| 5   | Adding or removing a second factor needs a proof no older than five minutes: the password and, when the account holds an authenticator, a code. |
+| 6   | Removing a second factor ends the end user's other sessions. Each change is audited, without a code, a secret or the name the end user gave, and mailed to the account's address when it has one and the host sends mail. |
+
+## Why this matters
+
+A password that is reused, phished or leaked opens an account to whoever holds it. An authenticator app's code changes
+every 30 seconds and comes from a secret that never leaves the end user's device and the server, so the password alone
+is no longer enough. The change itself is the next target: someone at an unlocked browser could remove the second factor
+or add one of their own. A proof from the last five minutes, a mail and the end of every other session close that way
+in.
+
+## How it works, in one picture
+
+```mermaid
+sequenceDiagram
+    actor User as End user
+    participant Page as Security page
+    participant Seam as Local-account seam
+    participant State as Coordination
+    participant Store as Account store
+    User->>Page: Add an authenticator app
+    Page->>State: Is there a proof from the last five minutes?
+    Page-->>User: If not, asks for the password, then a code of a held app
+    Page->>Seam: Begin
+    Seam->>State: Keep the encrypted secret for 10 minutes
+    Page-->>User: The secret as a QR code, a key and an address
+    User->>Page: The code the app shows, and a name
+    Page->>Seam: Confirm
+    Seam->>State: Take the enrollment, once
+    Seam->>Store: Store the authenticator with the code's time step
+    Page-->>User: Added, and mailed when the account has an address
+```
+
+## Why this design
+
+| Approach | Works without mail | Accepted by NIST at AAL2 beside a password | Works with every authenticator app |
+| -------- | ------------------ | ------------------------------------------ | ---------------------------------- |
+| **RFC 6238 with SHA-1, six digits and 30 seconds (chosen)** | Yes | Yes | Yes |
+| RFC 6238 with SHA-256 or eight digits | Yes | Yes | No, some apps ignore the parameters |
+| A mailed code | No | No | Not applicable |
+
+<details>
+<summary>Options we rejected</summary>
+
+- A wider window of accepted codes, a secret that can be shown again, and a QR code drawn by the server:
+  [ADR-1567, Options considered](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1567-a-totp-code-and-a-recovery-code-are-each-accepted-once-and-limited-per-account.md#options-considered).
+
+</details>
+
+## Enrolling an authenticator app
+
+`/account/security` lists the end user's second factors and offers each kind the account can add. An account holds at
+most five authenticator apps. The enrollment page shows the secret as a key in groups of four characters and as an
+`otpauth://` address, which the bundle also draws as a QR code in the browser. Without JavaScript the page works the
+same, with the key and the address as text. No response of the security pages is stored by a cache, and no log holds the
+secret. The code that confirms the enrollment can't sign in as well.
+
+`totp_enabled` (`And`, on by default) turns the kind off for a tenant or a connection: nobody can add an authenticator
+app then, and the ones that accounts hold aren't asked for until it is on again.
+
+> [!TIP]
+> [ADR-1567](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1567-a-totp-code-and-a-recovery-code-are-each-accepted-once-and-limited-per-account.md),
+> `IInteractiveSecondFactorEnroller`, `LocalAccountTotpEnroller`.
+
+## Signing in with a code
+
+After the password and the end user's standing pass, the sign-in asks for a code of an authenticator app the account
+holds. It accepts the codes of the current 30 seconds and of the steps before and after it. A right code adds `otp` and
+`mfa` to the session's `amr` and resolves `acr` again, which the default resolver answers with the multi-factor class.
+
+Wrong codes count per account within `password_failed_attempts_limit` and `password_failed_attempts_window`, and the
+pending sign-in ends at the limit. After 100 wrong codes in a row an authenticator app is suspended until it is removed.
+The resource-owner password grant is refused for an account that holds an authenticator, because it can't carry a code.
+
+> [!TIP]
+> [ADR-1566](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1566-a-second-factor-is-a-registered-kind-that-a-sign-in-asks-for-through-one-seam.md),
+> `IInteractiveSecondFactor`, `LocalAccountTotpSecondFactor`.
+
+## Changing second factors
+
+A sign-in is a proof for five minutes. After that, `/account/security/confirm` asks for the password and, for an account
+that holds an authenticator, a code. An end user who can't complete a code removes nothing: an administrator removes the
+second factor through the [management API](/reference/management-api/) or the management console, which ends the
+account's sessions.
+
+> [!TIP]
+> [ADR-1566](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1566-a-second-factor-is-a-registered-kind-that-a-sign-in-asks-for-through-one-seam.md),
+> `IInteractiveSecondFactorManager`, `IInteractivePasswordConfirmer`.
+
+## Adding a kind
+
+A kind is open to another package. It registers an `IInteractiveSecondFactor`, which the sign-in and the confirmation
+page ask for, and, when the end user enrolls it, an `IInteractiveSecondFactorEnroller`, which the security page offers.
+A backend that stores the credentials registers the `IInteractiveSecondFactorManager` that lists and removes them.
+
+## Audit
+
+`second_factor.enrollment` and `second_factor.removal` record each change with the kind and the second factor's
+identifier, `subject.reauthentication` the password confirmed before one, and `subject.second_factor` each code, whose
+`details.factor` is `totp`. See the [audit records](/reference/audit-records/) for the fields.
+
+## Limits and roadmap
+
+- **Passkeys and recovery codes are decided and not built:**
+  [ADR-1568](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1568-a-passkey-is-a-second-factor-scoped-to-its-tenants-issuer-host.md)
+  and
+  [ADR-1567](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1567-a-totp-code-and-a-recovery-code-are-each-accepted-once-and-limited-per-account.md).
+- **A sign-in enrolls nothing.** Under `mfa_required`, an account without an authenticator is refused with
+  `access_denied` ([#1383](https://github.com/NCodeGroup/Identity/issues/1383)).
+- **A code can be phished within its 90 seconds.** A passkey can't.
+- **The pages serve local accounts** whose store holds second factors, which the store over ASP.NET Core Identity
+  doesn't.
+
+## Further reading
+
+- Decisions:
+  [ADR-1566](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1566-a-second-factor-is-a-registered-kind-that-a-sign-in-asks-for-through-one-seam.md),
+  [ADR-1567](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1567-a-totp-code-and-a-recovery-code-are-each-accepted-once-and-limited-per-account.md),
+  [ADR-1237](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1237-failed-password-attempts-are-limited-per-account-and-a-refusal-costs-what-a-wrong-password-costs.md)
+- Code:
+  [`LocalAccountTotpEnroller`](https://github.com/NCodeGroup/Identity/blob/main/src/NCode.Identity.OpenId.Accounts.Authentication/Totp/LocalAccountTotpEnroller.cs),
+  [`LocalAccountTotpSecondFactor`](https://github.com/NCodeGroup/Identity/blob/main/src/NCode.Identity.OpenId.Accounts.Authentication/Totp/LocalAccountTotpSecondFactor.cs),
+  [`LocalAccountInteractiveSecondFactorManager`](https://github.com/NCodeGroup/Identity/blob/main/src/NCode.Identity.OpenId.Accounts.Authentication/LocalAccountInteractiveSecondFactorManager.cs)

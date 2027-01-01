@@ -9,8 +9,9 @@ product does and promises, and why it's built that way: an overview for evaluato
 links to the ADRs and code behind each capability. Its Concepts section holds the pages
 [Secrets and the key hierarchy](https://identity.ncode.io/concepts/secrets-and-keys/),
 [Key rollover](https://identity.ncode.io/concepts/key-rollover/),
-[Remote keys](https://identity.ncode.io/concepts/remote-keys/) and
-[Email codes](https://identity.ncode.io/concepts/email-codes/), and the overview points at the documentation of
+[Remote keys](https://identity.ncode.io/concepts/remote-keys/),
+[Email codes](https://identity.ncode.io/concepts/email-codes/) and
+[Second factors](https://identity.ncode.io/concepts/second-factors/), and the overview points at the documentation of
 [NCode.Jose](https://jose.ncode.io/), which NCode.Identity builds on, for selective disclosure (SD-JWT), COSE and CWT.
 
 ## Architecture Decision Records (ADRs)

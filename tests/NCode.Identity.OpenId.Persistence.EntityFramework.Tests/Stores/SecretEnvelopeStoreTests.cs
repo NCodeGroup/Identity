@@ -16,6 +16,8 @@ public sealed class SecretEnvelopeStoreTests : IAsyncLifetime
     private const string TenantId = "tenant-1";
     private const string OtherTenantId = "tenant-2";
 
+    private MockRepository MockRepository { get; } = new(MockBehavior.Strict);
+    private Mock<IStoreProvider> MockStoreProvider { get; }
     private ServiceProvider Provider { get; }
     private OpenIdDbContext DbContext { get; }
     private TenantStore TenantStore { get; }
@@ -26,6 +28,9 @@ public sealed class SecretEnvelopeStoreTests : IAsyncLifetime
 
     public SecretEnvelopeStoreTests()
     {
+        // The stores keep the provider and ask it for no other store here, so a strict mock has nothing to set up.
+        MockStoreProvider = MockRepository.Create<IStoreProvider>();
+
         var serviceCollection = new ServiceCollection();
         serviceCollection.AddTestOpenIdDbContext(options =>
             options.UseInMemoryDatabase(Guid.NewGuid().ToString("N"))
@@ -35,32 +40,32 @@ public sealed class SecretEnvelopeStoreTests : IAsyncLifetime
         DbContext = Provider.GetRequiredService<OpenIdDbContext>();
         var keyGenerator = Provider.GetRequiredService<ISurrogateKeyGenerator>();
         TenantStore = new TenantStore(
-            Mock.Of<IStoreProvider>(),
+            MockStoreProvider.Object,
             keyGenerator,
             TestPageCursorProtector.Instance,
             DbContext
         );
         ClientStore = new ClientStore(
-            Mock.Of<IStoreProvider>(),
+            MockStoreProvider.Object,
             keyGenerator,
             TestPageCursorProtector.Instance,
             DbContext,
             TestCryptoServices.CreateResourceIdGenerator()
         );
         ResourceServerStore = new ResourceServerStore(
-            Mock.Of<IStoreProvider>(),
+            MockStoreProvider.Object,
             keyGenerator,
             TestPageCursorProtector.Instance,
             DbContext
         );
         ConnectionStore = new ConnectionStore(
-            Mock.Of<IStoreProvider>(),
+            MockStoreProvider.Object,
             keyGenerator,
             TestPageCursorProtector.Instance,
             DbContext
         );
         Store = new SecretEnvelopeStore(
-            Mock.Of<IStoreProvider>(),
+            MockStoreProvider.Object,
             TestPageCursorProtector.Instance,
             DbContext
         );
@@ -72,6 +77,7 @@ public sealed class SecretEnvelopeStoreTests : IAsyncLifetime
     {
         await DbContext.DisposeAsync();
         await Provider.DisposeAsync();
+        MockRepository.Verify();
     }
 
     private static PersistedSecret CreateSecret(string secretId, string encodedValue) =>

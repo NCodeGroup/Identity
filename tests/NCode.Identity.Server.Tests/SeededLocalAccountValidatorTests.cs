@@ -6,6 +6,7 @@ using Moq;
 using NCode.Identity.OpenId.Accounts.DataContracts;
 using NCode.Identity.OpenId.Accounts.Stores;
 using NCode.Identity.OpenId.Authentication.Passwords;
+using NCode.Identity.OpenId.Connections;
 using NCode.Identity.OpenId.Persistence.DataContracts;
 using NCode.Identity.OpenId.Settings;
 using NCode.Identity.Settings;
@@ -20,6 +21,7 @@ public class SeededLocalAccountValidatorTests : BaseTests
     private Mock<IEffectiveSettingsResolver> MockEffectiveSettingsResolver { get; }
     private Mock<IPasswordPolicy> MockPasswordPolicy { get; }
     private Mock<ILocalAccountStore> MockLocalAccountStore { get; }
+    private Mock<IServerOwnedClaimTypeCatalog> MockServerOwnedClaimTypeCatalog { get; }
 
     private SeededLocalAccountValidator Validator { get; }
 
@@ -28,10 +30,12 @@ public class SeededLocalAccountValidatorTests : BaseTests
         MockEffectiveSettingsResolver = CreateStrictMock<IEffectiveSettingsResolver>();
         MockPasswordPolicy = CreateStrictMock<IPasswordPolicy>();
         MockLocalAccountStore = CreateStrictMock<ILocalAccountStore>();
+        MockServerOwnedClaimTypeCatalog = CreateStrictMock<IServerOwnedClaimTypeCatalog>();
 
         Validator = new SeededLocalAccountValidator(
             MockEffectiveSettingsResolver.Object,
-            MockPasswordPolicy.Object
+            MockPasswordPolicy.Object,
+            MockServerOwnedClaimTypeCatalog.Object
         );
     }
 
@@ -40,7 +44,7 @@ public class SeededLocalAccountValidatorTests : BaseTests
     private static PersistedTenant CreateTenant() =>
         new PersistedTenantBuilder { TenantId = TenantId }.Build();
 
-    private static PersistedLocalAccount CreateAccount() =>
+    private static PersistedLocalAccount CreateAccount(params string[] claimTypes) =>
         new()
         {
             TenantId = TenantId,
@@ -51,18 +55,20 @@ public class SeededLocalAccountValidatorTests : BaseTests
             Email = "admin@localhost",
             EmailVerified = true,
             IsEnabled = true,
-            Claims = [],
+            Claims = claimTypes
+                .Select(type => new PersistedLocalAccountClaim { Type = type, Value = "value" })
+                .ToList(),
             ConcurrencyToken = string.Empty,
         };
 
-    private SeededLocalAccount CreateSeeded() =>
+    private SeededLocalAccount CreateSeeded(params string[] claimTypes) =>
         new()
         {
             AccountKind = "developer administrator",
             Tenant = CreateTenant(),
             Connection = LocalConnectionTestData.CreateConnection(TenantId),
             Store = MockLocalAccountStore.Object,
-            Account = CreateAccount(),
+            Account = CreateAccount(claimTypes),
         };
 
     private IReadOnlySettingCollection SetupTenantResolution()
@@ -177,6 +183,46 @@ public class SeededLocalAccountValidatorTests : BaseTests
 
         Assert.Contains("'admin'", exception.Message, StringComparison.Ordinal);
         Assert.Contains("at least 15", exception.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task EnsureCanBeSeededAsync_WithAClaimTheAccountMayHold_Completes()
+    {
+        SetupLookups();
+        var connectionSettings = SetupTenantResolution();
+        SetupPolicy(connectionSettings, PasswordPolicyResult.Accepted);
+        MockServerOwnedClaimTypeCatalog
+            .Setup(x => x.CanLocalAccountHold("role", connectionSettings))
+            .Returns(true)
+            .Verifiable();
+
+        await Validator.EnsureCanBeSeededAsync(
+            CreateSeeded("role"),
+            "dev-admin-password",
+            CancellationToken.None
+        );
+    }
+
+    [Fact]
+    public async Task EnsureCanBeSeededAsync_WithAClaimTheAccountMayNotHold_ThrowsNamingTheClaim()
+    {
+        SetupLookups();
+        var connectionSettings = SetupTenantResolution();
+        MockServerOwnedClaimTypeCatalog
+            .Setup(x => x.CanLocalAccountHold("amr", connectionSettings))
+            .Returns(false)
+            .Verifiable();
+
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(async () =>
+            await Validator.EnsureCanBeSeededAsync(
+                CreateSeeded("amr"),
+                "dev-admin-password",
+                CancellationToken.None
+            )
+        );
+
+        Assert.Contains("'admin'", exception.Message, StringComparison.Ordinal);
+        Assert.Contains("'amr'", exception.Message, StringComparison.Ordinal);
     }
 
     [Fact]

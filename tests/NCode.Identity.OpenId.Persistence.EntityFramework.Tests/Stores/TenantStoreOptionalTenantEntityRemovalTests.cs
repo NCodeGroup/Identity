@@ -35,9 +35,7 @@ public sealed class TenantStoreOptionalTenantEntityRemovalTests : IAsyncLifetime
             IOpenIdModelContributor,
             TestOwnedJobModelContributor
         >();
-        serviceCollection.AddTestOpenIdDbContext(options =>
-            options.UseSqlite(Connection).EnableServiceProviderCaching(false)
-        );
+        serviceCollection.AddTestOpenIdDbContext(options => options.UseSqlite(Connection));
         Provider = serviceCollection.BuildServiceProvider();
 
         DbContext = Provider.GetRequiredService<OpenIdDbContext>();

@@ -67,9 +67,24 @@ request.**
    a refusal stays with the `Validate…` commands and the audience with resource-server resolution, so a shaper can't
    widen what a token may do.
 6. **Reserved claim types.** `ClaimShapingReservedClaimTypes` holds `iss`, `sub`, `aud`, `exp`, `nbf`, `iat`, `jti`,
-   `client_id`, `cnf`, `sid`, `scope`, `tid`, `auth_time`, `acr`, `amr`, `nonce`, `azp`, `at_hash`, `c_hash` and
-   `s_hash`, the claims that bind a token to its issuer, subject, client, lifetime, confirmation and session. The api
-   refuses to set, add or remove one with `ArgumentException`. The set is closed: the server writes each of them itself.
+   `client_id`, `cnf`, `sid`, `scope`, `tid`, `auth_time`, `acr`, `amr`, `nonce`, `azp`, `at_hash`, `c_hash`, `s_hash`,
+   `act`, `idp`, `urn:ncode:identity:connection` and `urn:ncode:identity:presented`, the claims that bind a token to its
+   issuer, subject, client, lifetime, confirmation, session, authentication, connection and actor. The api refuses to
+   set, add or remove one with `ArgumentException`. The set is closed: only the server states each of them.
+   - `act` names the actor of a delegation
+     ([ADR-1101](1101-token-exchange-issues-delegation-and-impersonation-tokens-from-tokens-the-tenant-issued.md)). A
+     token exchange writes it into the payload before the shapers run. Without it a delegation token reads as an
+     impersonation token, and one a shaper made up would name an actor that presented no token.
+   - `idp` and `urn:ncode:identity:connection` name the connection the subject signed in through
+     ([ADR-1535](1535-a-tenant-signs-users-in-through-named-connections-and-a-local-account-belongs-to-one.md)), a fact
+     of the authentication as `acr`, `amr` and `auth_time` are.
+   - `urn:ncode:identity:presented` marks a token's descent from a token an upstream provider issued, which bounds the
+     lifetime of every token exchanged for it
+     ([ADR-1565](1565-an-upstream-token-selects-its-connection-by-issuer-and-counts-only-for-opted-in-uses.md)).
+   - `may_act` stays open. The server writes none and reads it from a subject token as the permission for an actor, so a
+     host that allows a delegation states it itself.
+   - `email_verified`, `phone_number_verified` and the metadata bags stay open too. They are facts about the user that
+     bind no token, and a host that writes its own `email` says whether it is verified.
 7. **Where a shaped claim lands.** Any other name may be set, so a shaper can write a standard claim such as `email`. A
    claim the api sets or adds lands in the payload dictionary, which the api hides, so `claims_supported` doesn't filter
    it: it describes what a client may request, and a host's own code is deliberate. A removal removes the type from both

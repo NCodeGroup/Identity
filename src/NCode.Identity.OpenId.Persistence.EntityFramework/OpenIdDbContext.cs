@@ -26,9 +26,9 @@ public class OpenIdDbContext(
 {
     private IAmbientTenantAccessor AmbientTenantAccessor { get; } = ambientTenantAccessor;
 
-    // Stateless singletons: the model is built once and cached, and the context factory (AddDbContextFactory) creates a
-    // context per use.
-    private IEnumerable<IOpenIdModelContributor> ModelContributors { get; } = modelContributors;
+    // Stateless singletons: the model is built once for each set of contributor types and cached, and the context
+    // factory (AddDbContextFactory) creates a context per use.
+    internal IEnumerable<IOpenIdModelContributor> ModelContributors { get; } = modelContributors;
 
     private IEnumerable<IOpenIdSaveChangesInterceptor> SaveChangesInterceptors { get; } =
         saveChangesInterceptors;
@@ -153,6 +153,10 @@ public class OpenIdDbContext(
         }
 
         UseSplitQueriesByDefault(optionsBuilder);
+
+        // Hosts of one process can register different slices, so each set of contributors has a model of its own.
+        // See ADR-1052.
+        optionsBuilder.ReplaceService<IModelCacheKeyFactory, OpenIdModelCacheKeyFactory>();
     }
 
     // A query that includes several collections runs one SQL query per collection, unless the host chose a behavior.

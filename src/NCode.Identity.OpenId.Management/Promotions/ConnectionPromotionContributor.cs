@@ -29,6 +29,7 @@ internal class ConnectionPromotionContributor(
     IPromotedSettingsComposer promotedSettingsComposer,
     ISettingSerializer settingSerializer,
     IConnectionStrategyCatalog strategyCatalog,
+    IEffectiveSettingsResolver effectiveSettingsResolver,
     ICryptoService cryptoService
 ) : ITenantPromotionContributor
 {
@@ -214,6 +215,9 @@ internal class ConnectionPromotionContributor(
 
     private IConnectionStrategyCatalog StrategyCatalog { get; } = strategyCatalog;
 
+    private IEffectiveSettingsResolver EffectiveSettingsResolver { get; } =
+        effectiveSettingsResolver;
+
     private ICryptoService CryptoService { get; } = cryptoService;
 
     /// <inheritdoc />
@@ -383,6 +387,16 @@ internal class ConnectionPromotionContributor(
         var computation = new ConnectionPromotionComputation();
         var seenNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
+        if (context.Source.Connections.Count == 0)
+        {
+            return computation;
+        }
+
+        var (tenantSettings, tenantSettingsError) = await ResolveTenantSettingsAsync(
+            context,
+            cancellationToken
+        );
+
         foreach (var source in context.Source.Connections)
         {
             using var scope = context.BeginTargetScope();
@@ -395,9 +409,13 @@ internal class ConnectionPromotionContributor(
             var strategy = GetStrategyOrDefault(source, target, errors);
             var credentialOptions = strategy?.CredentialOptions ?? [];
             var options = ComposeOptions(source.Options, target?.Options, credentialOptions);
-            if (strategy is not null)
+            if (tenantSettings is null)
             {
-                AddOptionsErrors(source, target, strategy, options, errors);
+                errors.Add(tenantSettingsError);
+            }
+            else if (strategy is not null)
+            {
+                AddOptionsErrors(source, target, strategy, options, tenantSettings, errors);
             }
 
             // A connection the target signs users in through already stays enabled; none is enabled without the
@@ -471,6 +489,43 @@ internal class ConnectionPromotionContributor(
     }
 
     /// <summary>
+    /// Resolves the effective settings the target tenant has once promoted, which the strategies judge the promoted
+    /// options against.
+    /// </summary>
+    /// <param name="context">The promotion context that supplies the target tenant and its promoted settings.</param>
+    /// <param name="cancellationToken">The token to monitor for cancellation requests.</param>
+    /// <returns>The settings, or <see langword="null"/> with the error that says why they cannot be resolved.</returns>
+    private async ValueTask<(
+        IReadOnlySettingCollection? Settings,
+        string Error
+    )> ResolveTenantSettingsAsync(
+        TenantPromotionContext context,
+        CancellationToken cancellationToken
+    )
+    {
+        var teamSettings = await EffectiveSettingsResolver.ResolveTeamAsync(
+            context.TargetTenant.TeamId,
+            cancellationToken
+        );
+
+        try
+        {
+            var tenantSettings = EffectiveSettingsResolver.Resolve(
+                teamSettings,
+                OpenIdSettingScopes.Tenant,
+                context.TargetTenantSettings
+            );
+            return (tenantSettings, string.Empty);
+        }
+        catch (JsonException exception)
+        {
+            var error =
+                $"The promoted tenant settings cannot be resolved, so the connection's options cannot be checked: {exception.Message}";
+            return (null, error);
+        }
+    }
+
+    /// <summary>
     /// Gets the registered strategy of a source connection, or adds the error that keeps it from being promoted: the
     /// target's connection uses another strategy, or the strategy is not registered.
     /// </summary>
@@ -514,16 +569,18 @@ internal class ConnectionPromotionContributor(
     /// <param name="target">The target tenant's connection of the same name, or <see langword="null"/>.</param>
     /// <param name="strategy">The strategy of the connection.</param>
     /// <param name="options">The options the connection would hold once promoted.</param>
+    /// <param name="tenantSettings">The effective settings the target tenant has once promoted.</param>
     /// <param name="errors">The list that receives the errors.</param>
     private static void AddOptionsErrors(
         TenantConfigurationConnection source,
         PersistedConnection? target,
         IConnectionStrategy strategy,
         JsonElement options,
+        IReadOnlySettingCollection tenantSettings,
         List<string> errors
     )
     {
-        var optionsError = strategy.ValidateOptions(options);
+        var optionsError = strategy.ValidateOptions(options, tenantSettings);
         if (optionsError is not null)
         {
             errors.Add(

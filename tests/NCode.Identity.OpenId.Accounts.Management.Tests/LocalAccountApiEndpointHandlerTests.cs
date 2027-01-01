@@ -310,6 +310,30 @@ public sealed class LocalAccountApiEndpointHandlerTests : IDisposable
             .Verifiable();
     }
 
+    private void SetupValidateSetClaims(
+        PersistedLocalAccount account,
+        SetLocalAccountClaimsRequest request,
+        string? ifMatch,
+        ManagementError? error
+    )
+    {
+        MockLocalAccountValidator
+            .Setup(x =>
+                x.ValidateSetClaimsAsync(
+                    It.Is<PersistedConnection>(connection =>
+                        connection.ConnectionId == ConnectionId
+                    ),
+                    account,
+                    request,
+                    ifMatch,
+                    MockStoreManager.Object,
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .ReturnsAsync(error)
+            .Verifiable();
+    }
+
     private void SetupAuthorizeDelete(ManagementError? error)
     {
         MockLocalAccountValidator
@@ -1199,60 +1223,41 @@ public sealed class LocalAccountApiEndpointHandlerTests : IDisposable
     }
 
     [Fact]
-    public async Task SetClaimsAsync_WithANameClaim_Returns400()
+    public async Task SetClaimsAsync_WhenTheValidatorRefuses_ReturnsTheErrorAndWritesNothing()
     {
         SetupAuthorizeUpdate(error: null);
-        SetupAccount(CreateAccount());
+        var account = CreateAccount();
+        SetupAccount(account);
+        var request = new SetLocalAccountClaimsRequest
+        {
+            Claims = [new LocalAccountClaim { Type = "amr", Value = "mfa" }],
+        };
+        var refusal = new ManagementError
+        {
+            StatusCode = StatusCodes.Status400BadRequest,
+            Detail = "stop",
+        };
+        SetupValidateSetClaims(account, request, "account-ct", refusal);
 
+        // No ReplaceClaimsAsync/SaveChangesAsync or audit scaffold: a strict-mock failure would mean the claims were
+        // written.
         var result = await Handler.SetClaimsAsync(
             CreateHttpContext(),
             TenantId,
             ConnectionId,
             LocalAccountId,
-            new SetLocalAccountClaimsRequest
-            {
-                Claims = [new LocalAccountClaim { Type = "name", Value = "Someone" }],
-            },
-            null,
+            request,
+            "account-ct",
             CancellationToken.None
         );
 
         var problem = Assert.IsType<ProblemHttpResult>(result);
         Assert.Equal(StatusCodes.Status400BadRequest, problem.StatusCode);
-        Assert.Equal(
-            "The 'name' claim is the account's display name; set displayName instead.",
-            problem.ProblemDetails.Detail
-        );
+        Assert.Equal("stop", problem.ProblemDetails.Detail);
     }
 
     [Fact]
-    public async Task SetClaimsAsync_WithAStaleIfMatch_Returns412AndWritesNothing()
-    {
-        SetupAuthorizeUpdate(error: null);
-        var account = CreateAccount();
-        SetupAccount(account);
-        var httpContext = CreateHttpContext();
-
-        // No ReplaceClaimsAsync/SaveChangesAsync or audit scaffold: a strict-mock failure would mean the claims were
-        // written.
-        var request = new SetLocalAccountClaimsRequest { Claims = [] };
-
-        var result = await Handler.SetClaimsAsync(
-            httpContext,
-            TenantId,
-            ConnectionId,
-            LocalAccountId,
-            request,
-            "stale-ct",
-            CancellationToken.None
-        );
-
-        var problem = Assert.IsType<ProblemHttpResult>(result);
-        Assert.Equal(StatusCodes.Status412PreconditionFailed, problem.StatusCode);
-    }
-
-    [Fact]
-    public async Task SetClaimsAsync_WithAMatchingIfMatch_ReplacesTheClaims()
+    public async Task SetClaimsAsync_WhenTheValidatorAccepts_ReplacesTheClaims()
     {
         SetupAuthorizeUpdate(error: null);
         var account = CreateAccount();
@@ -1261,7 +1266,11 @@ public sealed class LocalAccountApiEndpointHandlerTests : IDisposable
             .Setup(x =>
                 x.ReplaceClaimsAsync(
                     LocalAccountId,
-                    It.IsAny<IReadOnlyList<PersistedLocalAccountClaim>>(),
+                    It.Is<IReadOnlyList<PersistedLocalAccountClaim>>(claims =>
+                        claims.Count == 1
+                        && claims[0].Type == "department"
+                        && claims[0].Value == "sales"
+                    ),
                     It.IsAny<CancellationToken>()
                 )
             )
@@ -1274,7 +1283,11 @@ public sealed class LocalAccountApiEndpointHandlerTests : IDisposable
         SetupAuditRecorded();
         var httpContext = CreateHttpContext();
 
-        var request = new SetLocalAccountClaimsRequest { Claims = [] };
+        var request = new SetLocalAccountClaimsRequest
+        {
+            Claims = [new LocalAccountClaim { Type = "department", Value = "sales" }],
+        };
+        SetupValidateSetClaims(account, request, "account-ct", error: null);
 
         var result = await Handler.SetClaimsAsync(
             httpContext,

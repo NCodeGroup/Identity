@@ -58,7 +58,11 @@ public class LocalAccountInteractiveCredentialVerifierTests : BaseTests
             .Setup(x => x.GetValue(OpenIdSettingKeys.LocalAccountIdentifier))
             .Returns(LocalAccountIdentifiers.EmailOrUserName);
         Connection = LocalAccountStoreSetup.CreateConnection(TenantId, MockSettings.Object);
-        var subjectFactory = new LocalAccountSubjectFactory(MockResolver.Object, TimeProvider);
+        var subjectFactory = new LocalAccountSubjectFactory(
+            MockResolver.Object,
+            LocalAccountStoreSetup.CreateServerOwnedClaimTypeCatalog(),
+            TimeProvider
+        );
         Verifier = new LocalAccountInteractiveCredentialVerifier(
             MockStoreManagerFactory.Object,
             LocalAccountStoreSetup.CreateCatalog(MockLocalAccountStore),

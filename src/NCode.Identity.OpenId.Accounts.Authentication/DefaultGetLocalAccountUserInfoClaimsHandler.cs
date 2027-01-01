@@ -11,6 +11,7 @@ using NCode.Identity.OpenId.Accounts.Stores;
 using NCode.Identity.OpenId.Authentication.Endpoints.Authorization.Messages;
 using NCode.Identity.OpenId.Authentication.Endpoints.UserInfo.Commands;
 using NCode.Identity.OpenId.Authentication.Persistence;
+using NCode.Identity.OpenId.Connections;
 using NCode.Identity.OpenId.Contexts;
 using NCode.Identity.Persistence.Stores;
 using NCode.Jose;
@@ -27,20 +28,24 @@ namespace NCode.Identity.OpenId.Accounts.Authentication;
 /// claims requested via the OIDC <c>claims</c> request parameter's <c>userinfo</c> member (OIDC Core §5.5) are served
 /// from the account store even when the owning scope was not granted. The local account is resolved from the caller's
 /// principal via its identity in a <c>local</c> connection, and only the claims permitted by the token's granted scopes
-/// or explicitly requested are emitted. A host fronting a different user store registers its own enricher instead. The
-/// <c>name</c> claim comes from the account's display name.
+/// or explicitly requested are emitted. A stored claim of a type a local account may not hold, such as <c>acr</c>, is
+/// never emitted. A host fronting a different user store registers its own enricher instead. The <c>name</c> claim
+/// comes from the account's display name.
 /// </summary>
 // See ADR-1401, ADR-1051.
 internal sealed class DefaultGetLocalAccountUserInfoClaimsHandler(
     IStoreManagerFactory storeManagerFactory,
     IPersistedGrantService persistedGrantService,
-    LocalAccountSignedInAccountFinder signedInAccountFinder
+    LocalAccountSignedInAccountFinder signedInAccountFinder,
+    IServerOwnedClaimTypeCatalog serverOwnedClaimTypeCatalog
 ) : ICommandHandler<GetUserInfoClaimsCommand>, ISupportMediatorPriority
 {
     private IStoreManagerFactory StoreManagerFactory { get; } = storeManagerFactory;
     private IPersistedGrantService PersistedGrantService { get; } = persistedGrantService;
     private LocalAccountSignedInAccountFinder SignedInAccountFinder { get; } =
         signedInAccountFinder;
+    private IServerOwnedClaimTypeCatalog ServerOwnedClaimTypeCatalog { get; } =
+        serverOwnedClaimTypeCatalog;
 
     /// <inheritdoc />
     public int MediatorPriority => DefaultMediatorPriorities.Low;
@@ -72,15 +77,17 @@ internal sealed class DefaultGetLocalAccountUserInfoClaimsHandler(
             return;
         }
 
-        var account = await ResolveLocalAccountAsync(
+        var resolved = await ResolveLocalAccountAsync(
             openIdContext,
             subjectAuthentication.Subject,
             cancellationToken
         );
-        if (account is null)
+        if (resolved is not { } found)
         {
             return;
         }
+
+        var (account, connection) = found;
 
         // The email address and its verification status are first-class account fields, not profile claims, so the
         // email scope projects them directly (email_verified as a JSON boolean, which the suite checks by type).
@@ -103,7 +110,14 @@ internal sealed class DefaultGetLocalAccountUserInfoClaimsHandler(
 
         foreach (var claim in account.Claims)
         {
-            if (claimTypes.Contains(claim.Type))
+            if (
+                claimTypes.Contains(claim.Type)
+                && LocalAccountClaimTypes.CanHold(
+                    ServerOwnedClaimTypeCatalog,
+                    claim.Type,
+                    connection.Settings
+                )
+            )
             {
                 var claimValue = ToClaimValue(claim.Type, claim.Value);
                 TryAdd(claims, claim.Type, claimValue);
@@ -184,7 +198,10 @@ internal sealed class DefaultGetLocalAccountUserInfoClaimsHandler(
         return claimTypes;
     }
 
-    private async ValueTask<PersistedLocalAccount?> ResolveLocalAccountAsync(
+    private async ValueTask<(
+        PersistedLocalAccount Account,
+        ResolvedConnection Connection
+    )?> ResolveLocalAccountAsync(
         OpenIdContext openIdContext,
         ClaimsPrincipal subject,
         CancellationToken cancellationToken
@@ -194,13 +211,12 @@ internal sealed class DefaultGetLocalAccountUserInfoClaimsHandler(
 
         // The principal owns an identity in a local connection whose subject is the local account id (ADR-1051); the
         // caller presenting a non-local (external-IdP) principal simply resolves no local account and is skipped.
-        var found = await SignedInAccountFinder.FindAsync(
+        return await SignedInAccountFinder.FindAsync(
             storeManager,
             openIdContext,
             subject,
             cancellationToken
         );
-        return found?.Account;
     }
 
     private static void TryAdd(IDictionary<string, object> claims, string claimType, object value)

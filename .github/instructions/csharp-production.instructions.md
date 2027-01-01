@@ -30,8 +30,8 @@ which loads by itself when a file its `applyTo` names is touched. A path doesn't
 a change that a line below describes, read that file, whichever file the change is in:
 
 - [`csharp-accounts.instructions.md`](csharp-accounts.instructions.md), when the change sets, judges, hashes or verifies
-  a password or a one-time code, ends sessions after such a change, or does work under a won lease or a logout, as the
-  BFF does.
+  a password or a one-time code, writes or serves the claims of a local account, ends sessions after such a change, or
+  does work under a won lease or a logout, as the BFF does.
 - [`csharp-background.instructions.md`](csharp-background.instructions.md), when the change adds a hosted service, a
   background pass, a cache another replica must hear about, a coordination record or counter, a property bag, or a fetch
   of a URL someone else supplies.

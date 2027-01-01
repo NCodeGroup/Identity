@@ -24,7 +24,8 @@ namespace NCode.Identity.OpenId.Accounts.Management;
 internal class DefaultLocalAccountValidator(
     IAuthorizationService authorizationService,
     LocalAccountPasswords localAccountPasswords,
-    LocalAccountStoreCatalog localAccountStoreCatalog
+    LocalAccountStoreCatalog localAccountStoreCatalog,
+    IServerOwnedClaimTypeCatalog serverOwnedClaimTypeCatalog
 ) : DefaultResourceValidator(authorizationService), ILocalAccountValidator
 {
     /// <summary>
@@ -243,6 +244,8 @@ internal class DefaultLocalAccountValidator(
 
     private LocalAccountPasswords LocalAccountPasswords { get; } = localAccountPasswords;
     private LocalAccountStoreCatalog LocalAccountStoreCatalog { get; } = localAccountStoreCatalog;
+    private IServerOwnedClaimTypeCatalog ServerOwnedClaimTypeCatalog { get; } =
+        serverOwnedClaimTypeCatalog;
 
     /// <summary>
     /// Checks the account's identifiers against the connection's settings: which are required and how long they may be.
@@ -355,13 +358,18 @@ internal class DefaultLocalAccountValidator(
             Email = account.Email,
         };
         var change = IdentifierChange.ForCreate(proposal);
-        var requirementError = await ValidateIdentifierRequirementsAsync(
-            connection,
-            change,
+        var (settings, settingsError) = await LocalAccountPasswords.ResolveConnectionSettingsAsync(
             storeManager,
+            connection,
             cancellationToken
         );
-        if (requirementError is not null)
+        if (settings is null)
+        {
+            return settingsError;
+        }
+
+        var mode = settings.GetValue(OpenIdSettingKeys.LocalAccountIdentifier);
+        if (GetIdentifierErrorOrDefault(mode, change) is { } requirementError)
         {
             return requirementError;
         }
@@ -369,6 +377,17 @@ internal class DefaultLocalAccountValidator(
         if (GetDisplayNameErrorOrDefault(account.DisplayName) is { } displayNameError)
         {
             return displayNameError;
+        }
+
+        var claimTypes = account.Claims.Select(claim => claim.Type);
+        var claimError = LocalAccountClaimRules.GetClaimErrorOrDefault(
+            ServerOwnedClaimTypeCatalog,
+            claimTypes,
+            settings
+        );
+        if (claimError is not null)
+        {
+            return claimError;
         }
 
         return await ValidateIdentifiersAvailableAsync(
@@ -443,6 +462,50 @@ internal class DefaultLocalAccountValidator(
             changedProposal,
             storeManager,
             cancellationToken
+        );
+    }
+
+    /// <inheritdoc />
+    public async ValueTask<ManagementError?> ValidateSetClaimsAsync(
+        PersistedConnection connection,
+        PersistedLocalAccount account,
+        SetLocalAccountClaimsRequest model,
+        string? ifMatch,
+        IStoreManager storeManager,
+        CancellationToken cancellationToken
+    )
+    {
+        var preconditionError = ManagementEntityTags.GetIfMatchErrorOrDefault(
+            ifMatch,
+            account.ConcurrencyToken,
+            "local account"
+        );
+        if (preconditionError is not null)
+        {
+            return preconditionError;
+        }
+
+        // Removing every claim needs no settings.
+        if (model.Claims.Count == 0)
+        {
+            return null;
+        }
+
+        var (settings, settingsError) = await LocalAccountPasswords.ResolveConnectionSettingsAsync(
+            storeManager,
+            connection,
+            cancellationToken
+        );
+        if (settings is null)
+        {
+            return settingsError;
+        }
+
+        var claimTypes = model.Claims.Select(claim => claim.Type);
+        return LocalAccountClaimRules.GetClaimErrorOrDefault(
+            ServerOwnedClaimTypeCatalog,
+            claimTypes,
+            settings
         );
     }
 

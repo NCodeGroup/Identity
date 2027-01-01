@@ -66,11 +66,12 @@ public interface ILocalAccountValidator
     /// Validates that the staged local account may be created in the connection. The default implementation reports 400
     /// when the connection's <c>local_account_identifier</c> setting demands a username or email address the account
     /// lacks, when the username is longer than <see cref="AccountMaxLengths.UserName"/>, the email address is longer
-    /// than <see cref="AccountMaxLengths.Email"/>, or the display name is empty or longer than
-    /// <see cref="AccountMaxLengths.DisplayName"/>, and 409 when another account of the connection holds the username
-    /// or the email address, when the username is the identifier of any local account, when the username is the email
-    /// address of another account of the connection, or when the email address is the username of another account of
-    /// the connection.
+    /// than <see cref="AccountMaxLengths.Email"/>, the display name is empty or longer than
+    /// <see cref="AccountMaxLengths.DisplayName"/>, or a claim is of a type <see cref="LocalAccountClaimTypes"/> says
+    /// the account may not hold, and 409 when another account of the connection holds the username or the email
+    /// address, when the username is the identifier of any local account, when the username is the email address of
+    /// another account of the connection, or when the email address is the username of another account of the
+    /// connection.
     /// </summary>
     /// <param name="connection">The local <see cref="PersistedConnection"/> that holds the account.</param>
     /// <param name="account">The staged <see cref="PersistedLocalAccount"/> to be created, its display name defaulted
@@ -109,6 +110,31 @@ public interface ILocalAccountValidator
         PersistedConnection connection,
         PersistedLocalAccount account,
         UpdateLocalAccountRequest model,
+        string? ifMatch,
+        IStoreManager storeManager,
+        CancellationToken cancellationToken
+    );
+
+    /// <summary>
+    /// Validates that the claims of the specified local account may be replaced. The default implementation reports 412
+    /// when the <c>If-Match</c> precondition fails, 404 when the tenant is not found, and 400 when a claim is of a type
+    /// <see cref="LocalAccountClaimTypes"/> says the account may not hold: <c>name</c>, which is the display name, or a
+    /// type the server states itself, such as <c>sub</c>, <c>amr</c> or <c>email_verified</c>. An empty replacement
+    /// reads no settings, so only the <c>If-Match</c> precondition refuses it.
+    /// </summary>
+    /// <param name="connection">The local <see cref="PersistedConnection"/> that holds the account.</param>
+    /// <param name="account">The current <see cref="PersistedLocalAccount"/> whose claims are replaced.</param>
+    /// <param name="model">The replacement claims.</param>
+    /// <param name="ifMatch">The optional <c>If-Match</c> precondition: <c>*</c>, a quoted strong entity tag or a
+    /// comma-separated list of them, or the bare concurrency token.</param>
+    /// <param name="storeManager">The <see cref="IStoreManager"/> for the current unit of work.</param>
+    /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
+    /// <returns>A <see cref="ManagementError"/> describing the first failed precondition, or <c>null</c> when
+    /// valid.</returns>
+    ValueTask<ManagementError?> ValidateSetClaimsAsync(
+        PersistedConnection connection,
+        PersistedLocalAccount account,
+        SetLocalAccountClaimsRequest model,
         string? ifMatch,
         IStoreManager storeManager,
         CancellationToken cancellationToken

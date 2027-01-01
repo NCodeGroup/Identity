@@ -1,6 +1,7 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: Apache-2.0
 
+using System.Security.Claims;
 using System.Text.Json;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Http;
@@ -12,6 +13,7 @@ using NCode.Identity.OpenId.Authentication.ResourceServers;
 using NCode.Identity.OpenId.Authentication.Subject;
 using NCode.Identity.OpenId.Authentication.Tokens;
 using NCode.Identity.OpenId.Authentication.Tokens.Models;
+using NCode.Identity.OpenId.Connections;
 using NCode.Identity.OpenId.Contexts;
 using NCode.Identity.OpenId.Errors;
 using NCode.Identity.OpenId.Messages;
@@ -30,9 +32,9 @@ namespace NCode.Identity.OpenId.Authentication.Endpoints.Token.TokenExchange;
 /// (<see href="https://datatracker.ietf.org/doc/html/rfc8693">RFC 8693</see>). It validates the presented
 /// <c>subject_token</c> (and optional <c>actor_token</c>), enforces that the requesting client is entitled to the
 /// presented tokens, authorizes delegation via the subject token's <c>may_act</c> claim, resolves the subject to a
-/// server-owned principal, and mints the requested token — emitting an <c>act</c> claim for a delegated exchange. An
-/// input token that is invalid, or that a policy refuses, is answered with <c>invalid_request</c>, as RFC 8693 §2.2.2
-/// requires.
+/// server-owned principal and to the connection it signed in through, and mints the requested token — emitting an
+/// <c>act</c> claim for a delegated exchange. An input token that is invalid, or that a policy refuses, is answered
+/// with <c>invalid_request</c>, as RFC 8693 §2.2.2 requires.
 /// </summary>
 internal class DefaultTokenExchangeGrantHandler(
     TimeProvider timeProvider,
@@ -41,7 +43,8 @@ internal class DefaultTokenExchangeGrantHandler(
     IPrincipalResolver principalResolver,
     IStoreManagerFactory storeManagerFactory,
     IClientScopeService clientScopeService,
-    IClientPrincipalResolver clientPrincipalResolver
+    IClientPrincipalResolver clientPrincipalResolver,
+    IConnectionResolver connectionResolver
 ) : ITokenGrantHandler
 {
     private TimeProvider TimeProvider { get; } = timeProvider;
@@ -51,6 +54,7 @@ internal class DefaultTokenExchangeGrantHandler(
     private IStoreManagerFactory StoreManagerFactory { get; } = storeManagerFactory;
     private IClientScopeService ClientScopeService { get; } = clientScopeService;
     private IClientPrincipalResolver ClientPrincipalResolver { get; } = clientPrincipalResolver;
+    private IConnectionResolver ConnectionResolver { get; } = connectionResolver;
 
     /// <inheritdoc />
     public IReadOnlySet<string> GrantTypes { get; } =
@@ -233,6 +237,18 @@ internal class DefaultTokenExchangeGrantHandler(
                 .WithStatusCode(StatusCodes.Status400BadRequest);
         }
 
+        var connectedSubject = await GetConnectedSubjectOrDefaultAsync(
+            openIdContext,
+            subjectResult.Principal,
+            cancellationToken
+        );
+        if (connectedSubject is null)
+        {
+            return errorFactory
+                .InvalidRequest("The end-user's connection is unknown or disabled.")
+                .WithStatusCode(StatusCodes.Status400BadRequest);
+        }
+
         var createdWhen = TimeProvider.GetUtcNowWithPrecisionInSeconds();
         var authenticationProperties = new AuthenticationProperties
         {
@@ -251,7 +267,7 @@ internal class DefaultTokenExchangeGrantHandler(
             openIdContext,
             OpenIdProtocol.GrantTypes.TokenExchange,
             authenticationProperties,
-            subjectResult.Principal,
+            connectedSubject,
             principalId
         );
 
@@ -465,7 +481,7 @@ internal class DefaultTokenExchangeGrantHandler(
 
     private async ValueTask<string?> ResolvePrincipalIdOrDefaultAsync(
         OpenIdContext openIdContext,
-        System.Security.Claims.ClaimsPrincipal subject,
+        ClaimsPrincipal subject,
         CancellationToken cancellationToken
     )
     {
@@ -476,6 +492,54 @@ internal class DefaultTokenExchangeGrantHandler(
             storeManager,
             cancellationToken
         );
+    }
+
+    /// <summary>
+    /// Gets the subject of the exchange with the identifier of the connection it signed in through, which the subject
+    /// validation and every later refresh judge it by. An issued token names the connection as <c>idp</c>, and carries
+    /// the identifier only when its request asked for that claim, so otherwise the identifier is read from the tenant's
+    /// connection of that name.
+    /// </summary>
+    /// <param name="openIdContext">The <see cref="OpenIdContext"/> whose tenant owns the connection.</param>
+    /// <param name="subject">The subject of the validated subject token.</param>
+    /// <param name="cancellationToken">The <see cref="CancellationToken"/> to observe.</param>
+    /// <returns>The subject that carries its connection's identifier, the given subject when it carries the identifier
+    /// already or names no connection, or <see langword="null"/> when the connection it names does not exist or its
+    /// strategy is not registered.</returns>
+    // See ADR-1225 and ADR-1535.
+    private async ValueTask<ClaimsPrincipal?> GetConnectedSubjectOrDefaultAsync(
+        OpenIdContext openIdContext,
+        ClaimsPrincipal subject,
+        CancellationToken cancellationToken
+    )
+    {
+        var connectionId = subject.FindFirstValue(ConnectionClaimTypes.Connection);
+        var connectionName = subject.FindFirstValue(JoseClaimNames.Payload.Idp);
+        if (!string.IsNullOrEmpty(connectionId) || string.IsNullOrEmpty(connectionName))
+        {
+            return subject;
+        }
+
+        var connection = await ConnectionResolver.GetByNameOrDefaultAsync(
+            openIdContext,
+            connectionName,
+            cancellationToken
+        );
+        if (connection is null)
+        {
+            return null;
+        }
+
+        // ClaimsPrincipal.Clone shares its identities, so each one is copied and the validated subject stays as it is.
+        var identities = subject.Identities.Select(source => source.Clone());
+        var connectedSubject = new ClaimsPrincipal(identities);
+        var identity = openIdContext.Environment.GetSubjectIdentity(connectedSubject);
+        var connectionClaim = new Claim(
+            ConnectionClaimTypes.Connection,
+            connection.Connection.ConnectionId
+        );
+        identity.AddClaim(connectionClaim);
+        return connectedSubject;
     }
 
     private async ValueTask<IReadOnlyList<string>> ResolveEffectiveScopesAsync(

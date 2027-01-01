@@ -3,6 +3,7 @@
 
 using System.Text.Json;
 using JetBrains.Annotations;
+using NCode.Identity.Settings;
 
 namespace NCode.Identity.OpenId.Connections;
 
@@ -55,8 +56,10 @@ public interface IConnectionStrategy
     /// not know is refused, so a credential such as <c>client_secret</c> is never stored in the options.
     /// </summary>
     /// <param name="options">The options document, a JSON object.</param>
+    /// <param name="tenantSettings">The effective settings of the tenant that owns the connection, which the options
+    /// can depend on, such as the claim types a mapping cannot produce.</param>
     /// <returns>A description of why the options are invalid, or <see langword="null"/> when they are valid.</returns>
-    string? ValidateOptions(JsonElement options);
+    string? ValidateOptions(JsonElement options, IReadOnlySettingCollection tenantSettings);
 
     /// <summary>
     /// Validates a change of the options document of an existing connection of the strategy, so that a change that

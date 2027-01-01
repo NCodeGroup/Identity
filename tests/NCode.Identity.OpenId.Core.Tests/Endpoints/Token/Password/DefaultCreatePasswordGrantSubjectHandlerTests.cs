@@ -39,7 +39,11 @@ public class DefaultCreatePasswordGrantSubjectHandlerTests : BaseTests
             .Returns(() => ValueTask.FromResult(ResolvedAcr))
             .Verifiable();
 
-        var factory = new LocalAccountSubjectFactory(MockResolver.Object, TimeProvider.System);
+        var factory = new LocalAccountSubjectFactory(
+            MockResolver.Object,
+            LocalAccountStoreSetup.CreateServerOwnedClaimTypeCatalog(),
+            TimeProvider.System
+        );
         Handler = new DefaultCreatePasswordGrantSubjectHandler(factory);
     }
 

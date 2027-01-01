@@ -15,7 +15,8 @@ packages hold the stored models and their Entity Framework Core stores.
 
 - [`NCode.Identity.OpenId.Abstractions`](https://www.nuget.org/packages/NCode.Identity.OpenId.Abstractions): the
   contracts of the provider. They cover the request context and environments, errors and exceptions, results, redirect
-  URI kinds, security profiles, and the tenant contracts for planes, identifier rules, provisioning and seeding.
+  URI kinds, security profiles, the connections a tenant signs its users in through with the claim mapping of an
+  upstream provider, and the tenant contracts for planes, identifier rules, provisioning and seeding.
 - [`NCode.Identity.OpenId.Authentication`](https://www.nuget.org/packages/NCode.Identity.OpenId.Authentication): the
   protocol endpoints and grant handling. They cover discovery and the JWKS document, the authorization endpoint with
   pushed authorization requests, the token endpoint and its grant handlers, introspection, revocation, UserInfo, end
@@ -26,8 +27,9 @@ packages hold the stored models and their Entity Framework Core stores.
   also hold `IClaimShaper`, `ClaimShapingContext` and `AddClaimShaper`.
 - [`NCode.Identity.OpenId.Core`](https://www.nuget.org/packages/NCode.Identity.OpenId.Core): the core of the provider.
   It covers tenant and team resolution under the platform, the settings of every scope, messages and their
-  serialization, principal resolution, the protection of stored secrets under each owner's master keys, tenant key
-  provisioning and rollover, and the mirror of the global directory a cell reads.
+  serialization, the mapping of an upstream provider's claims onto a principal, principal resolution, the protection of
+  stored secrets under each owner's master keys, tenant key provisioning and rollover, and the mirror of the global
+  directory a cell reads.
 - [`NCode.Identity.OpenId.Management`](https://www.nuget.org/packages/NCode.Identity.OpenId.Management): the management
   API. Its endpoints manage the platform, teams, tenants and their promotion, connections, clients and machine clients,
   resource servers and client grants, principals and their roles, grants and sessions, audit records and audit streams,

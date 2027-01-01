@@ -176,6 +176,39 @@ email, when the account is created. It is the only source of the account's `name
 password-grant subject and UserInfo, and a `name` profile claim is refused. The ASP.NET Core Identity adapter stores it
 through `ITenantBoundUser.DisplayName`.
 
+### A local account holds claims about the user, never about a sign-in
+
+The claims of a local account are the server's own record, which an administrator or a seeder writes, and every sign-in
+copies them onto the principal. A stored `amr`, `acr`, `auth_time` or `sid` would stand beside what the server states
+about that sign-in, and a stored `aud` or `scope` beside the envelope of a token. So a local account holds no claim of
+these types, whatever their case:
+
+- a claim type the server owns
+  ([ADR-1564](1564-a-connection-maps-only-listed-claims-and-vouches-for-emails-only-in-its-trusted-domains.md) section
+  3), every type of the tenant's `subject_claim_types` included, unless its registered `ServerOwnedClaimType` sets
+  `CanLocalAccountHold`;
+- `name`, which is the display name.
+
+`CanLocalAccountHold` marks a fact about the user that the account itself records. `phone_number_verified` sets it,
+because the account keeps the phone number and its verification as claims. `email_verified` doesn't, because the
+account's `EmailVerified` field holds that fact. A package that stamps a claim of its own decides the same way when it
+registers the type, and one that says nothing keeps the type off an account.
+
+`LocalAccountClaimTypes.CanHold`, in `NCode.Identity.OpenId.Accounts.Abstractions`, is the one rule, over
+`IServerOwnedClaimTypeCatalog` and the effective settings of the account's connection. Every path that takes an
+account's claims from a request or a configuration, or states them about a user, applies it:
+
+- **A write refuses the claim.** `ILocalAccountValidator` answers a create or a replacement of the claims with `400` and
+  names the claim type, or the field to set in its place, and a configuration seeder's `SeededLocalAccountValidator`
+  stops the seed.
+- **A read drops the claim.** The factory of the sign-in's principal and the UserInfo enricher skip a stored claim the
+  account may not hold, also when the `claims` request parameter asks for it. ASP.NET Core Identity's own pages, a
+  custom store, a tenant import and a type that the tenant adds to `subject_claim_types` later all put a claim in a
+  store without a check.
+
+A tenant import and the management API's claims route carry the stored claims as they are. A claim that no sign-in
+states is no reason to refuse a whole tenant, and an administrator has to see it to remove it.
+
 ### Borrowed from ASP.NET Core Identity
 
 ASP.NET Core Identity is the reference for shape and lessons. The family borrows store segregation, the `SecurityStamp`
@@ -210,6 +243,12 @@ plus its identity in the connection.
   unwanted dependency and ships the grant to hosts that do not want it; the second makes the accounts package depend on
   authentication internals.
 - **Adopting `IdentityUser` wholesale.** Rejected for the duplicate-human conflation above.
+- **Checking an account's claims only where they are written.** Rejected: a store holds claims that no writer of this
+  server checked, and a tenant's subject claim types change after the write.
+- **A list of refused claim types in the accounts packages.** Rejected: a package that stamps a claim of its own would
+  register it for upstream providers and still find it forged by an account.
+- **Refusing every claim type the server owns on an account.** Rejected: `phone_number_verified` is a standard claim
+  (OpenID Connect Core section 5.1), and the account's claims are its only place.
 - **One `ILocalAccountStore` with first-class credential operations, selected by name per local connection, a 1:1
   payload on the connection's identity, and the grant in an opt-in package.** Chosen: one seam to implement and
   register, an encapsulated hash, one resolution path and a composable grant.
@@ -236,6 +275,8 @@ plus its identity in the connection.
   the `local` strategy and the connection-keyed identity.
 - [ADR-1035](1035-an-end-user-is-one-tenant-scoped-principal-that-every-authentication-entry-point-resolves-to.md):
   principals and federated identities.
+- [ADR-1564](1564-a-connection-maps-only-listed-claims-and-vouches-for-emails-only-in-its-trusted-domains.md): the claim
+  types the server owns, and how a package registers one.
 - [ADR-1401](1401-userinfo-authenticates-an-access-token-returns-enricher-built-claims-and-audits-disclosures-on-opt-in.md):
   the subject-authentication seam and claims enrichers the account store feeds.
 - [ADR-1014](1014-management-resources-carry-opaque-server-identifiers-and-list-one-keyset-page-at-a-time.md): opaque

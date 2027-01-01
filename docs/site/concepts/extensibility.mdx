@@ -123,6 +123,9 @@ These vocabularies are open:
 - Setting scopes: registered `SettingScopeDescriptor` data whose cascade a catalog derives, so the settings framework
   serves any entity an extension adds.
 - The hash algorithms `ICryptoService` computes, named by the framework's `HashAlgorithmName`.
+- The claim types the server owns: registered `ServerOwnedClaimType` data that no connection's claim mapping can
+  produce, so a package that stamps a claim of its own keeps every upstream provider from sending it. A local account
+  holds no claim of these types either, unless the registration sets `CanLocalAccountHold`.
 
 An `enum` is allowed when the members are fixed by something that cannot grow without the library changing, no other
 package could need another member, and a new member would need a change to the library anyway. `AlgorithmType` mirrors

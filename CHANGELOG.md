@@ -2976,11 +2976,13 @@ Until the first stable release, the [Unreleased] section describes the product a
   id. The framework's store bases (`BaseStore`, `BaseStoreWithResourceId`), the `AddStore` registration helper and the
   `SurrogateKey` attribute are public so a slice reuses them. Hosts register the framework plus each slice
   (`AddEntityFrameworkCorePersistence<TDbContext>()`), and a slice may expose typed `DbSet` accessors for its own
-  entities as extension members. `EntityStoreManager` has a `DbContext`-less store-factory fallback, so a store that is
-  not built on Entity Framework resolves without referencing `OpenIdDbContext`. On a relational provider,
-  `OpenIdDbContext` runs a query that includes several collections as one SQL query per collection, unless the host
-  chose a query splitting behavior. Split queries read one snapshot only inside a transaction, so a host chooses
-  `UseQuerySplittingBehavior(QuerySplittingBehavior.SingleQuery)` or a query calls `AsSingleQuery()` where it needs one
+  entities as extension members. The context's model is cached for each set of slices, so hosts of one process that
+  register different slices each get the entities of their own. `EntityStoreManager` has a `DbContext`-less
+  store-factory fallback, so a store that is not built on Entity Framework resolves without referencing
+  `OpenIdDbContext`. On a relational provider, `OpenIdDbContext` runs a query that includes several collections as one
+  SQL query per collection, unless the host chose a query splitting behavior. Split queries read one snapshot only
+  inside a transaction, so a host chooses `UseQuerySplittingBehavior(QuerySplittingBehavior.SingleQuery)` or a query
+  calls `AsSingleQuery()` where it needs one
   ([ADR-1052](docs/decisions/1052-entity-framework-persistence-is-a-reusable-framework-that-domain-slices-plug-into.md),
   [ADR-1051](docs/decisions/1051-a-local-account-belongs-to-one-local-connection-behind-a-named-pluggable-store-seam.md),
   [ADR-1517](docs/decisions/1517-internal-surrogate-keys-are-uuidv7-minted-in-process-behind-one-seam-and-never-reach-a-caller.md),

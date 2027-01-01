@@ -6,7 +6,7 @@
         <ImplicitUsings>enable</ImplicitUsings>
         <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
         <RootNamespace>NCode.Identity.OpenId</RootNamespace>
-        <Description>The core of NCode.Identity's OpenID Connect provider: the request context and environments, tenant and team resolution under the platform, the settings of every scope, messages and their serialization, errors and results, principal resolution, the protection of stored secrets under each owner's master keys, tenant key provisioning and rollover, and the mirror of the global directory a cell reads.</Description>
+        <Description>The core of NCode.Identity's OpenID Connect provider: the request context and environments, tenant and team resolution under the platform, the settings of every scope, messages and their serialization, errors and results, the mapping of an upstream provider's claims onto a principal, principal resolution, the protection of stored secrets under each owner's master keys, tenant key provisioning and rollover, and the mirror of the global directory a cell reads.</Description>
     </PropertyGroup>
 
     <ItemGroup>
@@ -35,6 +35,7 @@
         <PackageReference Include="NCode.Jose.Abstractions" />
         <ProjectReference Include="..\NCode.Identity.Json\NCode.Identity.Json.csproj" />
         <ProjectReference Include="..\NCode.Identity.OpenId.Abstractions\NCode.Identity.OpenId.Abstractions.csproj" />
+        <ProjectReference Include="..\NCode.Identity.OpenId.Authentication.Abstractions\NCode.Identity.OpenId.Authentication.Abstractions.csproj" />
         <ProjectReference Include="..\NCode.Identity.OpenId.GlobalDirectory.Abstractions\NCode.Identity.OpenId.GlobalDirectory.Abstractions.csproj" />
         <ProjectReference Include="..\NCode.Identity.OpenId.Messages.Abstractions\NCode.Identity.OpenId.Messages.Abstractions.csproj" />
         <ProjectReference Include="..\NCode.Identity.OpenId.Persistence.Abstractions\NCode.Identity.OpenId.Persistence.Abstractions.csproj" />

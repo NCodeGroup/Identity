@@ -25,9 +25,13 @@ NCode.Identity's rules for tests over a database, a served host or a protocol fl
 - 👁 **Name an EF InMemory database once, outside the options lambda** — template
   [Entity Framework Core](csharp-tests.instructions.md#entity-framework-core)
   (`AuditRecordStoreTests.CreateInMemoryProvider`).
-- 👁 **A test that adds an entity to the `OpenIdDbContext` model calls `EnableServiceProviderCaching(false)`** —
-  template [Entity Framework Core](csharp-tests.instructions.md#entity-framework-core)
-  (`TenantStoreContributedEntityRemovalTests`).
+- 👁 **A test that adds an entity to the `OpenIdDbContext` model registers an `IOpenIdModelContributor` of a type of its
+  own, and keeps Entity Framework's service provider cached.** The context caches its model by the types of its
+  contributors, so a contributor type names one model. This overrides the template's
+  `EnableServiceProviderCaching(false)` rule
+  ([Entity Framework Core](csharp-tests.instructions.md#entity-framework-core)) for this context
+  (`TenantStoreContributedEntityRemovalTests`,
+  [ADR-1052](../../docs/decisions/1052-entity-framework-persistence-is-a-reusable-framework-that-domain-slices-plug-into.md)).
 - 👁 **A lost race through the store manager is `StoreConcurrencyException`;** only a test that calls
   `DbContext.SaveChangesAsync` directly sees EF's `DbUpdateConcurrencyException`. See
   [ADR-1012](../../docs/decisions/1012-concurrency-tokens-are-interceptor-managed-and-a-lost-race-surfaces-as-a-store-neutral-exception.md).

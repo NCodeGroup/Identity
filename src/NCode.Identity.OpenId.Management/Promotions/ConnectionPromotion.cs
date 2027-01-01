@@ -53,8 +53,9 @@ internal sealed class ConnectionPromotion
     public required JsonElement Options { get; init; }
 
     /// <summary>
-    /// Gets a value indicating whether the connection is enabled once promoted. A promotion never enables a connection
-    /// that needs a credential and holds none.
+    /// Gets a value indicating whether the connection is enabled once promoted. A promotion never turns on a connection
+    /// that needs a credential and holds none, and never turns off, for want of a credential, one that the target
+    /// already enabled.
     /// </summary>
     // See ADR-1563.
     public required bool IsEnabled { get; init; }

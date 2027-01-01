@@ -21,8 +21,8 @@ namespace NCode.Identity.OpenId.Management.Promotions;
 /// connections. A connection is matched by its name, compared case-insensitively, and a created one gets an identifier
 /// that the target tenant mints. A promotion names a connection by its name in its changes, errors and environment
 /// settings, because the identifier of a created connection exists only once the promotion applies. No credential is
-/// promoted: the target keeps its own registration at the provider, and a connection that needs a credential it does
-/// not hold is never enabled.
+/// promoted: the target keeps its own registration at the provider. A promotion never turns on a connection that needs
+/// a credential it does not hold, and never turns off, for want of a credential, one that the target already enabled.
 /// </summary>
 // See ADR-1535 and ADR-1563.
 internal class ConnectionPromotionContributor(

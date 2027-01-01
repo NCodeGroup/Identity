@@ -14029,6 +14029,18 @@
       "package": "NCode.Identity.OpenId.Persistence.Abstractions"
     },
     {
+      "id": "ncode-identity-openid-persistence-datacontracts-connectionsummaryprojection",
+      "group": "ncode-identity-openid-persistence-abstractions",
+      "type": "ConnectionSummaryProjection",
+      "member": null,
+      "signatures": [
+        "public sealed class ConnectionSummaryProjection"
+      ],
+      "summary": "Contains a read projection of a connection for a reader that lists connections or selects them by their strategy. It has no member for the connection's settings or secrets, so a holder can't mistake it for a connection that owns none.",
+      "page": "/packages/openid/",
+      "package": "NCode.Identity.OpenId.Persistence.Abstractions"
+    },
+    {
       "id": "ncode-identity-openid-persistence-datacontracts-federatedidentityjoinkey",
       "group": "ncode-identity-openid-persistence-abstractions",
       "type": "FederatedIdentityJoinKey",

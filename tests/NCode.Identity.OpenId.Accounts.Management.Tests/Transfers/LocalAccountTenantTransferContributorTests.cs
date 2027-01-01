@@ -81,33 +81,41 @@ public sealed class LocalAccountTenantTransferContributorTests : IDisposable
             .Verifiable();
     }
 
-    private void SetupLocalConnections(params PersistedConnection[] connections)
+    private void SetupLocalConnections(params PersistedConnectionBuilder[] connections)
     {
+        var projections = connections
+            .Select(connection => connection.BuildSummaryProjection())
+            .ToList();
         MockConnectionStore
-            .Setup(x => x.GetByStrategyAsync(ConnectionStrategyNames.Local, CancellationToken.None))
-            .ReturnsAsync(connections)
+            .Setup(x =>
+                x.GetSummaryProjectionsByStrategyAsync(
+                    ConnectionStrategyNames.Local,
+                    CancellationToken.None
+                )
+            )
+            .ReturnsAsync(projections)
             .Verifiable();
     }
 
-    private void SetupConnection(PersistedConnection connection)
+    private void SetupConnection(PersistedConnectionBuilder connection)
     {
         MockConnectionStore
             .Setup(x => x.GetOrDefaultAsync(connection.ConnectionId, CancellationToken.None))
-            .ReturnsAsync(connection)
+            .ReturnsAsync(connection.Build())
             .Verifiable();
     }
 
-    private static PersistedConnection CreateConnection(
+    private static PersistedConnectionBuilder CreateConnectionBuilder(
         string connectionId,
         string strategy = ConnectionStrategyNames.Local
     ) =>
-        new PersistedConnectionBuilder
+        new()
         {
             TenantId = TenantId,
             ConnectionId = connectionId,
             Name = connectionId,
             Strategy = strategy,
-        }.Build();
+        };
 
     private static LocalAccountTransferRecord CreateRecord(
         string localAccountId,
@@ -162,8 +170,8 @@ public sealed class LocalAccountTenantTransferContributorTests : IDisposable
     {
         SetupStoreManager();
         SetupLocalConnections(
-            CreateConnection(FirstConnectionId),
-            CreateConnection(SecondConnectionId)
+            CreateConnectionBuilder(FirstConnectionId),
+            CreateConnectionBuilder(SecondConnectionId)
         );
         MockTransferStore
             .Setup(x => x.ExportAsync(FirstConnectionId, CancellationToken.None))
@@ -245,8 +253,8 @@ public sealed class LocalAccountTenantTransferContributorTests : IDisposable
     {
         SetupStoreManager();
         SetupSaveChanges();
-        SetupConnection(CreateConnection(FirstConnectionId));
-        SetupConnection(CreateConnection(SecondConnectionId));
+        SetupConnection(CreateConnectionBuilder(FirstConnectionId));
+        SetupConnection(CreateConnectionBuilder(SecondConnectionId));
 
         var exported = new[]
         {
@@ -334,7 +342,7 @@ public sealed class LocalAccountTenantTransferContributorTests : IDisposable
     public async Task ImportAsync_CredentialsIntoAStoreWithoutThem_ThrowsBeforeImporting()
     {
         SetupStoreManager();
-        SetupConnection(CreateConnection(FirstConnectionId));
+        SetupConnection(CreateConnectionBuilder(FirstConnectionId));
 
         var record = new LocalAccountTransferRecord
         {
@@ -394,7 +402,7 @@ public sealed class LocalAccountTenantTransferContributorTests : IDisposable
     public async Task ImportAsync_AfterExportAsync_CarriesTheRecordsUnchanged()
     {
         var record = CreateRecord("account-1", "alice", "hash-1");
-        var connection = CreateConnection(FirstConnectionId);
+        var connection = CreateConnectionBuilder(FirstConnectionId);
 
         SetupStoreManager();
         SetupLocalConnections(connection);
@@ -456,8 +464,8 @@ public sealed class LocalAccountTenantTransferContributorTests : IDisposable
         SetupStoreManager();
         SetupSaveChanges();
         SetupLocalConnections(
-            CreateConnection(FirstConnectionId),
-            CreateConnection(SecondConnectionId)
+            CreateConnectionBuilder(FirstConnectionId),
+            CreateConnectionBuilder(SecondConnectionId)
         );
         MockTransferStore
             .Setup(x => x.RemoveAllAsync(FirstConnectionId, CancellationToken.None))

@@ -54,6 +54,28 @@ internal sealed class ConnectionStore(
         };
 
     /// <summary>
+    /// Gets the columns that a list of connections reads, with the surrogate key that a page continues from. The query
+    /// neither joins nor tracks the secrets.
+    /// </summary>
+    private static Expression<Func<ConnectionEntity, ConnectionSummaryRow>> SummaryRow { get; } =
+        entity => new ConnectionSummaryRow
+        {
+            Id = entity.Id,
+            Projection = new ConnectionSummaryProjection
+            {
+                TenantId = entity.Tenant.TenantId,
+                ConnectionId = entity.ConnectionId,
+                ConcurrencyToken = entity.ConcurrencyToken,
+                Name = entity.Name,
+                Strategy = entity.Strategy,
+                DisplayName = entity.DisplayName,
+                IsSystem = entity.IsSystem,
+                IsEnabled = entity.IsEnabled,
+                Options = entity.OptionsJson,
+            },
+        };
+
+    /// <summary>
     /// Maps a <see cref="ConnectionEntity"/> to a <see cref="PersistedConnectionSecrets"/> instance.
     /// </summary>
     /// <param name="entity">The <see cref="ConnectionEntity"/> to map.</param>
@@ -253,39 +275,52 @@ internal sealed class ConnectionStore(
     }
 
     /// <inheritdoc />
-    public async ValueTask<IReadOnlyList<PersistedConnection>> GetByStrategyAsync(
-        string strategy,
+    public async ValueTask<PagedResult<ConnectionSummaryProjection>> GetSummaryProjectionPageAsync(
+        PageRequest page,
         CancellationToken cancellationToken
     )
+    {
+        IQueryable<ConnectionEntity> query = DbContext.Connections;
+
+        if (DecodeCursor(page.Cursor) is { } afterId)
+        {
+            query = query.Where(entity => entity.Id > afterId);
+        }
+
+        // Fetch one extra row so a full page signals that another page exists.
+        var rows = await query
+            .OrderBy(entity => entity.Id)
+            .Take(page.Limit + 1)
+            .Select(SummaryRow)
+            .ToListAsync(cancellationToken);
+
+        var hasMore = rows.Count > page.Limit;
+        var items = rows.Take(page.Limit).Select(row => row.Projection).ToList();
+        var nextCursor = hasMore ? EncodeCursor(rows[page.Limit - 1].Id) : null;
+
+        return new PagedResult<ConnectionSummaryProjection>
+        {
+            Items = items,
+            NextCursor = nextCursor,
+        };
+    }
+
+    /// <inheritdoc />
+    public async ValueTask<
+        IReadOnlyList<ConnectionSummaryProjection>
+    > GetSummaryProjectionsByStrategyAsync(string strategy, CancellationToken cancellationToken)
     {
         ArgumentException.ThrowIfNullOrEmpty(strategy);
 
-        var entities = await QueryConnections()
-            .Where(entity => entity.Strategy == strategy)
+        var rows = await DbContext
+            .Connections.Where(entity => entity.Strategy == strategy)
+            .Select(SummaryRow)
             .ToListAsync(cancellationToken);
-        return await MapOrderedAsync(entities, cancellationToken);
-    }
 
-    /// <summary>
-    /// Maps entities to connections ordered by name ordinally; the database collation decides the order of names, so
-    /// the ordinal order is fixed in memory.
-    /// </summary>
-    /// <param name="entities">The entities to map.</param>
-    /// <param name="cancellationToken">The token to monitor for cancellation requests.</param>
-    /// <returns>The mapped connections.</returns>
-    private async ValueTask<IReadOnlyList<PersistedConnection>> MapOrderedAsync(
-        IEnumerable<ConnectionEntity> entities,
-        CancellationToken cancellationToken
-    )
-    {
-        var items = new List<PersistedConnection>();
-        foreach (var entity in entities.OrderBy(entity => entity.Name, StringComparer.Ordinal))
-        {
-            var item = await MapFromEntityAsync(entity, cancellationToken);
-            items.Add(item);
-        }
-
-        return items;
+        // The database collation decides the order of names, so the ordinal order is fixed in memory.
+        return rows.Select(row => row.Projection)
+            .OrderBy(projection => projection.Name, StringComparer.Ordinal)
+            .ToList();
     }
 
     /// <inheritdoc />

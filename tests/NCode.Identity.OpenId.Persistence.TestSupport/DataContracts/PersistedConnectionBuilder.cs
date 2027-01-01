@@ -13,7 +13,8 @@ namespace NCode.Identity.OpenId.Persistence.DataContracts;
 /// to the most common fixture value; <see cref="Build"/> copies the tenant and connection identifiers into the nested
 /// settings and secrets documents, whose concurrency tokens come from <see cref="SettingsConcurrencyToken"/> and
 /// <see cref="SecretsConcurrencyToken"/>. <see cref="BuildSettings"/> and <see cref="BuildSecrets"/> build those
-/// documents alone, and <see cref="BuildSignInProjection"/> builds the projection that a resolved connection carries.
+/// documents alone, <see cref="BuildSignInProjection"/> builds the projection that a resolved connection carries, and
+/// <see cref="BuildSummaryProjection"/> builds the one that a list of connections answers.
 /// </summary>
 [ExcludeFromCodeCoverage]
 public sealed record PersistedConnectionBuilder
@@ -134,6 +135,27 @@ public sealed record PersistedConnectionBuilder
             IsEnabled = IsEnabled,
             Options = Options,
             Settings = Settings,
+        };
+
+    /// <summary>
+    /// Builds the connection's <see cref="ConnectionSummaryProjection"/> alone.
+    /// </summary>
+    /// <returns>
+    /// A new <see cref="ConnectionSummaryProjection"/> that carries the members a list of connections reads and neither
+    /// the connection's <see cref="Settings"/> nor its <see cref="Secrets"/>.
+    /// </returns>
+    public ConnectionSummaryProjection BuildSummaryProjection() =>
+        new()
+        {
+            TenantId = TenantId,
+            ConnectionId = ConnectionId,
+            ConcurrencyToken = ConcurrencyToken,
+            Name = Name,
+            Strategy = Strategy,
+            DisplayName = DisplayName,
+            IsSystem = IsSystem,
+            IsEnabled = IsEnabled,
+            Options = Options,
         };
 
     /// <summary>

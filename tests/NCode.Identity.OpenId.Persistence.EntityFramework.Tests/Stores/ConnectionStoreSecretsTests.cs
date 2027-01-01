@@ -357,6 +357,44 @@ public sealed class ConnectionStoreSecretsTests : IAsyncLifetime
 
     #endregion
 
+    #region GetSummaryProjectionPageAsync Tests
+
+    [Fact]
+    public async Task GetSummaryProjectionPageAsync_WhenTheConnectionsHoldSecrets_QueriesNone()
+    {
+        await SeedAsync(CancellationToken.None);
+        ExecutedCommands.Clear();
+
+        var page = await Store.GetSummaryProjectionPageAsync(
+            new PageRequest { Limit = 2 },
+            CancellationToken.None
+        );
+
+        Assert.Equal(2, page.Items.Count);
+        Assert.DoesNotContain("ConnectionSecrets", Assert.Single(ExecutedCommands));
+    }
+
+    #endregion
+
+    #region GetSummaryProjectionsByStrategyAsync Tests
+
+    [Fact]
+    public async Task GetSummaryProjectionsByStrategyAsync_WhenTheConnectionsHoldSecrets_QueriesNone()
+    {
+        await SeedAsync(CancellationToken.None);
+        ExecutedCommands.Clear();
+
+        var projections = await Store.GetSummaryProjectionsByStrategyAsync(
+            "local",
+            CancellationToken.None
+        );
+
+        Assert.Equal(["corp", "other"], projections.Select(projection => projection.Name));
+        Assert.DoesNotContain("ConnectionSecrets", Assert.Single(ExecutedCommands));
+    }
+
+    #endregion
+
     #region AddSecretAsync Tests
 
     [Fact]

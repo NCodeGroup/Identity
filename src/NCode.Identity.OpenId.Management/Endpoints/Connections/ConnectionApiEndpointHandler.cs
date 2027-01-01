@@ -187,6 +187,27 @@ internal class ConnectionApiEndpointHandler(
         };
 
     /// <summary>
+    /// Maps a <see cref="ConnectionSummaryProjection"/> to its <see cref="ConnectionResource"/> representation.
+    /// </summary>
+    /// <param name="projection">The <see cref="ConnectionSummaryProjection"/> to map.</param>
+    /// <returns>The mapped <see cref="ConnectionResource"/>.</returns>
+    internal virtual ConnectionResource ToConnectionResource(
+        ConnectionSummaryProjection projection
+    ) =>
+        new()
+        {
+            TenantId = projection.TenantId,
+            ConnectionId = projection.ConnectionId,
+            ConcurrencyToken = projection.ConcurrencyToken,
+            Name = projection.Name,
+            DisplayName = projection.DisplayName,
+            Strategy = projection.Strategy,
+            IsSystem = projection.IsSystem,
+            IsEnabled = projection.IsEnabled,
+            Options = projection.Options,
+        };
+
+    /// <summary>
     /// Lists the connections of a tenant.
     /// </summary>
     /// <param name="httpContext">The <see cref="HttpContext"/> for the current request.</param>
@@ -218,7 +239,7 @@ internal class ConnectionApiEndpointHandler(
                 );
                 var store = storeManager.GetStore<IConnectionStore>();
                 var pageRequest = new PageRequest { Cursor = cursor, Limit = effectiveLimit };
-                return await store.GetPageAsync(pageRequest, cancellationToken);
+                return await store.GetSummaryProjectionPageAsync(pageRequest, cancellationToken);
             },
             ToConnectionResource,
             cancellationToken

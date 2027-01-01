@@ -273,14 +273,30 @@ public sealed class ConnectionApiEndpointHandlerTests : IDisposable
     [Fact]
     public async Task ListAsync_WhenAuthorized_ReturnsThePage()
     {
+        var projection = new PersistedConnectionBuilder
+        {
+            TenantId = TenantId,
+            ConnectionId = ConnectionId,
+            ConcurrencyToken = ConcurrencyToken,
+            Name = "corp",
+            Strategy = "upstream",
+            DisplayName = "Corporate",
+            IsSystem = true,
+            IsEnabled = false,
+        }.BuildSummaryProjection();
         SetupAuthorization(AuthorizationResult.Success());
         SetupStore();
         MockConnectionStore
-            .Setup(x => x.GetPageAsync(It.IsAny<PageRequest>(), It.IsAny<CancellationToken>()))
+            .Setup(x =>
+                x.GetSummaryProjectionPageAsync(
+                    It.IsAny<PageRequest>(),
+                    It.IsAny<CancellationToken>()
+                )
+            )
             .ReturnsAsync(
-                new PagedResult<PersistedConnection>
+                new PagedResult<ConnectionSummaryProjection>
                 {
-                    Items = [CreateConnection()],
+                    Items = [projection],
                     NextCursor = "next",
                 }
             )
@@ -296,8 +312,17 @@ public sealed class ConnectionApiEndpointHandlerTests : IDisposable
 
         var json = Assert.IsType<JsonHttpResult<CollectionResource<ConnectionResource>>>(result);
         Assert.NotNull(json.Value);
-        Assert.Equal(ConnectionId, Assert.Single(json.Value.Items).ConnectionId);
         Assert.Equal("next", json.Value.ContinuationToken);
+        var resource = Assert.Single(json.Value.Items);
+        Assert.Equal(TenantId, resource.TenantId);
+        Assert.Equal(ConnectionId, resource.ConnectionId);
+        Assert.Equal(ConcurrencyToken, resource.ConcurrencyToken);
+        Assert.Equal("corp", resource.Name);
+        Assert.Equal("upstream", resource.Strategy);
+        Assert.Equal("Corporate", resource.DisplayName);
+        Assert.True(resource.IsSystem);
+        Assert.False(resource.IsEnabled);
+        Assert.Equal("default", resource.Options.GetProperty("store").GetString());
     }
 
     #endregion

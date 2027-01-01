@@ -52,7 +52,7 @@ internal class DefaultProviderKeySetResolver(
         var jwksUri = await GetJwksUriAsync(authority, transport, cancellationToken);
 
         var policy = RefreshingCachePolicy.Create(Options, transport);
-        var key = transport + "\n" + jwksUri;
+        var key = ProviderTransports.CreateCacheKey(transport, jwksUri);
         return await Cache.GetAsync(
             key,
             policy,
@@ -71,7 +71,7 @@ internal class DefaultProviderKeySetResolver(
         var jwksUri = await GetJwksUriAsync(authority, transport, cancellationToken);
 
         var policy = RefreshingCachePolicy.Create(Options, transport);
-        var key = transport + "\n" + jwksUri;
+        var key = ProviderTransports.CreateCacheKey(transport, jwksUri);
         return await Cache.RefreshAsync(
             key,
             policy,
@@ -88,8 +88,7 @@ internal class DefaultProviderKeySetResolver(
     {
         ArgumentNullException.ThrowIfNull(transport);
 
-        if (!OpenIdClientTransports.IsKnown(transport))
-            throw new ArgumentException("The transport is not known.", nameof(transport));
+        ProviderTransports.ThrowIfUnknown(transport, nameof(transport));
 
         var metadata = await MetadataResolver.GetMetadataAsync(
             authority,
@@ -108,11 +107,7 @@ internal class DefaultProviderKeySetResolver(
         CancellationToken cancellationToken
     )
     {
-        var isUpstream = string.Equals(
-            transport,
-            OpenIdClientTransports.Upstream,
-            StringComparison.Ordinal
-        );
+        var isUpstream = ProviderTransports.IsUpstream(transport);
 
         if (!ProviderUri.TryParseEndpoint(jwksUri, out var uri))
             throw Fail(jwksUri, "The jwks_uri is not an https URL (or http on a loopback host).");
@@ -126,9 +121,7 @@ internal class DefaultProviderKeySetResolver(
         var jsonAccept = new MediaTypeWithQualityHeaderValue(OpenIdProtocol.MediaTypes.Json);
         request.Headers.Accept.Add(jsonAccept);
 
-        var httpClientName = isUpstream
-            ? OpenIdClientDefaults.UpstreamHttpClientName
-            : OpenIdClientDefaults.HttpClientName;
+        var httpClientName = ProviderTransports.GetHttpClientName(transport);
 
         ProviderHttpResponse response;
         try

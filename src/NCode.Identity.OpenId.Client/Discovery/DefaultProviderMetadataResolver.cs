@@ -41,10 +41,9 @@ internal class DefaultProviderMetadataResolver(
         ArgumentNullException.ThrowIfNull(authority);
         ArgumentNullException.ThrowIfNull(transport);
 
-        if (!OpenIdClientTransports.IsKnown(transport))
-            throw new ArgumentException("The transport is not known.", nameof(transport));
+        ProviderTransports.ThrowIfUnknown(transport, nameof(transport));
 
-        var isUpstream = IsUpstream(transport);
+        var isUpstream = ProviderTransports.IsUpstream(transport);
         if (!IsAcceptable(authority, isUpstream) || authority.Contains('?'))
             throw new ArgumentException(
                 isUpstream
@@ -54,18 +53,15 @@ internal class DefaultProviderMetadataResolver(
             );
 
         var policy = RefreshingCachePolicy.Create(Options, transport);
-        var key = transport + "\n" + authority;
+        var key = ProviderTransports.CreateCacheKey(transport, authority);
 
         return await Cache.GetAsync(
             key,
             policy,
-            token => FetchAsync(authority, isUpstream, token),
+            token => FetchAsync(authority, transport, isUpstream, token),
             cancellationToken
         );
     }
-
-    private static bool IsUpstream(string transport) =>
-        string.Equals(transport, OpenIdClientTransports.Upstream, StringComparison.Ordinal);
 
     private static bool IsAcceptable(string? value, bool isUpstream) =>
         ProviderUri.TryParseEndpoint(value, out var uri)
@@ -73,6 +69,7 @@ internal class DefaultProviderMetadataResolver(
 
     private async ValueTask<OpenIdProviderMetadata> FetchAsync(
         string authority,
+        string transport,
         bool isUpstream,
         CancellationToken cancellationToken
     )
@@ -82,9 +79,7 @@ internal class DefaultProviderMetadataResolver(
         var acceptHeader = new MediaTypeWithQualityHeaderValue(OpenIdProtocol.MediaTypes.Json);
         request.Headers.Accept.Add(acceptHeader);
 
-        var httpClientName = isUpstream
-            ? OpenIdClientDefaults.UpstreamHttpClientName
-            : OpenIdClientDefaults.HttpClientName;
+        var httpClientName = ProviderTransports.GetHttpClientName(transport);
 
         ProviderHttpResponse response;
         try

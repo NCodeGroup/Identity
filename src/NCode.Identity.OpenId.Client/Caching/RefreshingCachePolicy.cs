@@ -1,6 +1,7 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: Apache-2.0
 
+using NCode.Identity.OpenId.Client.Http;
 using NCode.Identity.OpenId.Client.Options;
 
 namespace NCode.Identity.OpenId.Client.Caching;
@@ -28,7 +29,7 @@ internal readonly record struct RefreshingCachePolicy(
     /// </summary>
     public static RefreshingCachePolicy Create(OpenIdClientOptions options, string transport)
     {
-        if (string.Equals(transport, OpenIdClientTransports.Upstream, StringComparison.Ordinal))
+        if (ProviderTransports.IsUpstream(transport))
         {
             var upstream = options.Upstream;
             return new RefreshingCachePolicy(

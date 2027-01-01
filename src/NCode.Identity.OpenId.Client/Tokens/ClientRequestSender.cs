@@ -202,10 +202,7 @@ internal class ClientRequestSender(
             );
 
         var target = endpoint.Url;
-        var httpClientName =
-            registration.Transport == OpenIdClientTransports.Upstream
-                ? OpenIdClientDefaults.UpstreamHttpClientName
-                : OpenIdClientDefaults.HttpClientName;
+        var httpClientName = ProviderTransports.GetHttpClientName(registration.Transport);
         if (authenticator.UsesMutualTls)
         {
             httpClientName = CertificateProvider.SelectHttpClientName(registration);

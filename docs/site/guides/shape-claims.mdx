@@ -1,0 +1,116 @@
+---
+title: Shape the claims of tokens and UserInfo
+description: Register a claim shaper to add, replace or remove a claim in an access token, an ID token or a UserInfo response.
+sidebar:
+  label: Shape claims
+  order: 7
+---
+
+import { Pitfalls } from '@ncodegroup/docs/components';
+
+A host adds a claim of its own to a token, or changes one, with a claim shaper: a class the host registers by name for
+the stages it serves. After every default handler, the server runs the shapers that apply to the client, each through a
+context that reads the event and changes only the claims that bind no token. The design is in
+[ADR-1570](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1570-claim-shapers-shape-a-stages-claims-through-a-guarded-context.md).
+
+## Register a shaper
+
+A shaper implements `IClaimShaper`, and `AddClaimShaper<TShaper>` registers it with a name and the stages it runs at:
+`ClaimShapingStages.AccessToken`, `ClaimShapingStages.IdToken` or `ClaimShapingStages.UserInfo`
+([ADR-1570](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1570-claim-shapers-shape-a-stages-claims-through-a-guarded-context.md)).
+This sample is a shaper that reads a team from the system metadata of the subject:
+
+```cs snippet=ShapeClaimsShaper
+```
+
+This sample registers it for the access token and the ID token:
+
+```cs snippet=ShapeClaimsRegister
+```
+
+## Read the event
+
+`context.Event` is read-only. It holds the stage, the tenant, the client, the grant type, the effective scopes, the
+requested resources and the request's `claims` parameter, and, for a token bound to an end user, the subject with its
+`acr`, `amr`, `auth_time` and identity provider. A client credentials token is the `access_token` stage with a grant
+type and no subject. `GetMetadataAsync` reads the principal's metadata only when a shaper asks
+([ADR-1570](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1570-claim-shapers-shape-a-stages-claims-through-a-guarded-context.md)).
+
+## Set and remove claims
+
+`context.Api` reads the claims and sets, adds and removes them. It neither denies issuance nor changes scopes or
+audiences. It refuses to set, add or remove a claim type that binds a token to its issuer, subject, client, lifetime,
+confirmation or session, such as `iss`, `sub`, `aud`, `exp`, `scope`, `acr` and `cnf`: the call throws
+`ArgumentException`. The set is `ClaimShapingReservedClaimTypes.All`. Any other name may be set, so a shaper can write a
+standard claim such as `email`. A claim that a shaper sets lands in the payload, which `claims_supported` doesn't filter
+([ADR-1570](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1570-claim-shapers-shape-a-stages-claims-through-a-guarded-context.md)).
+
+## Flatten a bag
+
+A profile bag is writable by the end user, so its keys must never become claims a resource server trusts by name.
+`FlattenNamespaced` writes each key of an object bag as a claim under a namespace you own: an absolute `https` URI that
+ends in `/`. A bag that isn't an object, holds more than 32 keys, holds a key outside `A`–`Z`, `a`–`z`, `0`–`9`, `_`,
+`.` and `-`, or is longer than 4,096 UTF-8 bytes is refused whole: the method returns `false` and adds nothing
+([ADR-1570](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1570-claim-shapers-shape-a-stages-claims-through-a-guarded-context.md)).
+
+```cs snippet=ShapeClaimsFlatten
+```
+
+## Order shapers
+
+A registration names the shapers it runs `Before` and `After`. The `configure` overload states them. The host refuses to
+start for a duplicate name, a relation to a shaper that isn't registered, or a cycle. Ties break by registration order,
+and a tenant never changes the order
+([ADR-1570](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1570-claim-shapers-shape-a-stages-claims-through-a-guarded-context.md)).
+
+```cs snippet=ShapeClaimsOrder
+```
+
+## Choose shapers per tenant and client
+
+The setting `claim_shapers` is a list of shaper names that applies to tenants and clients. A narrower scope never adds
+back a shaper that a broader one left out, and an unset list applies every registered shaper. A shaper registered with
+`options.IsRequired = true` in the `configure` overload always applies, whatever the setting says. A name that no shaper
+registers is refused wherever a client's settings are written
+([ADR-1570](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1570-claim-shapers-shape-a-stages-claims-through-a-guarded-context.md)).
+
+## See them through the management API
+
+The capabilities document has a `claimShapers` section that lists each registered shaper with its stages, its place in
+each stage's order and whether it is required. `GET /api/tenants/{tenantId}/clients/{clientId}/claim-shapers` answers
+the shapers that apply to a client, by stage, in order. Both need the authority that other management reads need
+([ADR-1570](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1570-claim-shapers-shape-a-stages-claims-through-a-guarded-context.md)).
+
+## When a shaper fails
+
+A shaper that throws, or that hasn't finished within 5 seconds, fails the request closed: the server logs
+`ClaimShaperFailed` with the shaper, the stage and the client, never a claim value, and answers `server_error` with
+`500`, so no token is issued and no UserInfo claim is disclosed. The histogram `ncode.identity.claim_shaping.duration`
+measures each run
+([ADR-1570](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1570-claim-shapers-shape-a-stages-claims-through-a-guarded-context.md)).
+
+## Test a shaper
+
+`ClaimShapingApiFactory.Create` makes the api that the server hands each shaper, over a payload dictionary that the
+caller owns, and refuses the reserved claim types as the server does. A unit test runs a shaper through a
+`ClaimShapingContext` with an event of its own, and reads the claims it wrote from the dictionary:
+
+```cs snippet=ShapeClaimsTest
+```
+
+## Pitfalls
+
+<Pitfalls>
+
+- **A shaper that sets a claim that binds the token.**
+  - *You write* `context.Api.Set("sub", ...)`, or any other claim type in `ClaimShapingReservedClaimTypes.All`.
+  - *What happens:* the api throws `ArgumentException`, and the shaper fails the request
+    ([ADR-1570](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1570-claim-shapers-shape-a-stages-claims-through-a-guarded-context.md)).
+  - *Write instead:* shape a claim type that binds no token, such as `team` or `email`.
+- **A shaper that names a shaper that isn't registered.**
+  - *You write* `options.After.Add("team")` with no shaper named `team`.
+  - *What happens:* the host refuses to start
+    ([ADR-1570](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1570-claim-shapers-shape-a-stages-claims-through-a-guarded-context.md)).
+  - *Write instead:* register the shaper that the relation names, or remove the relation.
+
+</Pitfalls>

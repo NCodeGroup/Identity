@@ -7,9 +7,11 @@ using NCode.Identity.OpenId.Accounts;
 using NCode.Identity.OpenId.Accounts.Credentials;
 using NCode.Identity.OpenId.Accounts.Stores;
 using NCode.Identity.OpenId.Connections;
+using NCode.Identity.OpenId.Persistence.EntityFramework.Accounts.Protection;
 using NCode.Identity.OpenId.Persistence.EntityFramework.Accounts.Stores;
 using NCode.Identity.Persistence;
 using NCode.Identity.Persistence.Stores;
+using NCode.Identity.Secrets.Persistence.Protection;
 using NCode.Registration;
 
 namespace NCode.Identity.OpenId.Persistence.EntityFramework.Accounts;
@@ -35,6 +37,7 @@ public static class DefaultRegistration
             Name = storeName,
             CreateStore = storeManager => CreateStore(serviceProvider, storeManager),
             CreateTransferStore = storeManager => CreateStore(serviceProvider, storeManager),
+            CreateCredentialStore = storeManager => CreateStore(serviceProvider, storeManager),
         };
 
     /// <summary>
@@ -89,6 +92,11 @@ public static class DefaultRegistration
             serviceCollection.TryAddEnumerableSingleton<
                 IOpenIdModelContributor,
                 LocalAccountModelContributor
+            >();
+
+            serviceCollection.TryAddEnumerableSingleton<
+                IProtectedValueSource,
+                LocalAccountCredentialValueSource
             >();
 
             return builder.AddLocalAccountStore(serviceProvider =>

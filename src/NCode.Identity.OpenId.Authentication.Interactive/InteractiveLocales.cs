@@ -93,6 +93,15 @@ public static class InteractiveLocales
                 SignInMailSubject = "Your sign-in code",
                 SignInMailBodyFormat =
                     "Your sign-in code is {0}. It expires in {1} minutes.\n\nIf you are not signing in, someone else may know your password. Change it.",
+                SecondFactorTitle = "Confirm your identity",
+                SecondFactorCodePrompt =
+                    "Enter the code from your authenticator to finish signing in.",
+                SecondFactorChooserPrompt = "Choose how to confirm your identity.",
+                EmailCodeOption = "Email me a code",
+                AuthenticatorAppOption = "Use my authenticator app",
+                RecoveryCodeOption = "Use a recovery code",
+                PasskeyOption = "Use a passkey",
+                TooManyAttemptsError = "Too many attempts. Sign in again later.",
             }
         );
 
@@ -171,6 +180,16 @@ public static class InteractiveLocales
                 SignInMailSubject = "Ihr Anmeldecode",
                 SignInMailBodyFormat =
                     "Ihr Anmeldecode lautet {0}. Er läuft in {1} Minuten ab.\n\nWenn Sie sich nicht anmelden, kennt möglicherweise jemand anderes Ihr Passwort. Ändern Sie es.",
+                SecondFactorTitle = "Bestätigen Sie Ihre Identität",
+                SecondFactorCodePrompt =
+                    "Geben Sie den Code aus Ihrem Authentifikator ein, um die Anmeldung abzuschließen.",
+                SecondFactorChooserPrompt =
+                    "Wählen Sie, wie Sie Ihre Identität bestätigen möchten.",
+                EmailCodeOption = "Code per E-Mail senden",
+                AuthenticatorAppOption = "Authentifizierungs-App verwenden",
+                RecoveryCodeOption = "Wiederherstellungscode verwenden",
+                PasskeyOption = "Passkey verwenden",
+                TooManyAttemptsError = "Zu viele Versuche. Melden Sie sich später erneut an.",
             }
         );
 
@@ -244,6 +263,15 @@ public static class InteractiveLocales
                 SignInMailSubject = "Su código de inicio de sesión",
                 SignInMailBodyFormat =
                     "Su código de inicio de sesión es {0}. Caduca en {1} minutos.\n\nSi no está iniciando sesión, es posible que otra persona conozca su contraseña. Cámbiela.",
+                SecondFactorTitle = "Confirme su identidad",
+                SecondFactorCodePrompt =
+                    "Introduzca el código de su autenticador para terminar de iniciar sesión.",
+                SecondFactorChooserPrompt = "Elija cómo confirmar su identidad.",
+                EmailCodeOption = "Enviarme un código por correo",
+                AuthenticatorAppOption = "Usar mi aplicación de autenticación",
+                RecoveryCodeOption = "Usar un código de recuperación",
+                PasskeyOption = "Usar una llave de acceso",
+                TooManyAttemptsError = "Demasiados intentos. Vuelva a iniciar sesión más tarde.",
             }
         );
 
@@ -319,6 +347,15 @@ public static class InteractiveLocales
                 SignInMailSubject = "Votre code de connexion",
                 SignInMailBodyFormat =
                     "Votre code de connexion est {0}. Il expire dans {1} minutes.\n\nSi vous ne vous connectez pas, quelqu’un d’autre connaît peut-être votre mot de passe. Changez-le.",
+                SecondFactorTitle = "Confirmez votre identité",
+                SecondFactorCodePrompt =
+                    "Saisissez le code de votre authentificateur pour terminer la connexion.",
+                SecondFactorChooserPrompt = "Choisissez comment confirmer votre identité.",
+                EmailCodeOption = "M’envoyer un code par e-mail",
+                AuthenticatorAppOption = "Utiliser mon application d’authentification",
+                RecoveryCodeOption = "Utiliser un code de récupération",
+                PasskeyOption = "Utiliser une clé d’accès",
+                TooManyAttemptsError = "Trop de tentatives. Reconnectez-vous plus tard.",
             }
         );
 

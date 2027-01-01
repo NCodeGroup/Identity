@@ -41,6 +41,7 @@ export type {
   LocalAccountClaimsResource,
   LocalAccountMetadataResource,
   LocalAccountResource,
+  LocalAccountSecondFactor,
   ManagementCapabilitiesResource,
   ManagementProblem,
   PromoteTenantRequest,

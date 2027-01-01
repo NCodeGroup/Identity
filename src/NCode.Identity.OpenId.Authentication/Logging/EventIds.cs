@@ -136,4 +136,9 @@ internal static class EventIds
     /// issued from, which is refused.
     /// </summary>
     public const int PushedAuthorizationRequestReused = Base + 87;
+
+    /// <summary>
+    /// Identifies the error that a claim shaper threw or ran past its bound, so the token or response is not issued.
+    /// </summary>
+    public const int ClaimShaperFailed = Base + 88;
 }

@@ -76,11 +76,12 @@ internal sealed class DefaultLocalAccountCreator(
             return new LocalAccountCreation { Error = error };
         }
 
+        var password = request.Password.AsMemory();
         var passwordError = await LocalAccountPasswords.ValidateAsync(
             storeManager,
             connection,
             account,
-            request.Password,
+            password,
             cancellationToken
         );
         if (passwordError is not null)

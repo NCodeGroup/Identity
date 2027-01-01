@@ -36,6 +36,9 @@ ordering through `ISupportMediatorPriority`, post-processing through `ICommandRe
 exception handling through `OnUnhandledExceptionCommand`. An extension point that needs only caller-owned fan-out, such
 as `ISecretKeyTypeDescriptor`, is a strategy collection and not a mediator event.
 
+A claim shaper (`IClaimShaper`) is a strategy collection that the server drives after the default claims handlers,
+through a guarded context. The guide [Shape claims](/guides/shape-claims/) shows how.
+
 One rule keeps the layers apart: endpoints and services orchestrate and compute, the mediator marks the seams that stay
 open, handlers may call services, and a service reaches a handler only through the mediator. `DefaultTokenService` is
 the example. It builds the claim list and the payload dictionary, sends `GetAccessTokenSubjectClaimsCommand` and

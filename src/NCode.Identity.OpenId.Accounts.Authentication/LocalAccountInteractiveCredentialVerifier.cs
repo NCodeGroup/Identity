@@ -4,6 +4,7 @@
 using System.Security.Claims;
 using NCode.Buffers;
 using NCode.Identity.OpenId.Accounts.Stores;
+using NCode.Identity.OpenId.Authentication.Auditing;
 using NCode.Identity.OpenId.Authentication.Interactive;
 using NCode.Identity.OpenId.Authentication.Passwords;
 using NCode.Identity.OpenId.Connections;
@@ -20,13 +21,15 @@ namespace NCode.Identity.OpenId.Accounts.Authentication;
 /// the subject, issuer, tenant, and authentication-time claims the authorize flow reads, and the <c>name</c> claim from
 /// the account's display name. A host fronting a different backend (LDAP, an external identity provider, passwordless)
 /// registers its own implementation instead. A password for an account that reached its limit of failed attempts is
-/// verified against the store's dummy hash and refused, as a wrong one is.
+/// verified against the store's dummy hash and refused, as a wrong one is. A refused password is audited as a failed
+/// subject authentication with the submitted identifier.
 /// </summary>
 internal sealed class LocalAccountInteractiveCredentialVerifier(
     IStoreManagerFactory storeManagerFactory,
     LocalAccountStoreCatalog localAccountStoreCatalog,
     LocalAccountSubjectFactory localAccountSubjectFactory,
-    IPasswordAttemptLimiter passwordAttemptLimiter
+    IPasswordAttemptLimiter passwordAttemptLimiter,
+    IAuditEventRecorder auditEventRecorder
 ) : IInteractiveCredentialVerifier
 {
     private IStoreManagerFactory StoreManagerFactory { get; } = storeManagerFactory;
@@ -34,6 +37,11 @@ internal sealed class LocalAccountInteractiveCredentialVerifier(
     private LocalAccountSubjectFactory LocalAccountSubjectFactory { get; } =
         localAccountSubjectFactory;
     private IPasswordAttemptLimiter PasswordAttemptLimiter { get; } = passwordAttemptLimiter;
+
+    /// <summary>
+    /// Gets the recorder that writes the audit event of a sign-in that fails.
+    /// </summary>
+    private IAuditEventRecorder AuditEventRecorder { get; } = auditEventRecorder;
 
     /// <inheritdoc />
     public async ValueTask<ClaimsPrincipal?> VerifyCredentialAsync(
@@ -68,6 +76,25 @@ internal sealed class LocalAccountInteractiveCredentialVerifier(
                 openIdContext,
                 connection,
                 result.AccountKey,
+                CancellationToken.None
+            );
+
+            // The page answers both as a wrong password, while the audit tells them apart, as the password grant does.
+            // See ADR-1237 decision 7, ADR-1047.
+            var (code, reason) = result.IsRefused
+                ? (
+                    DefaultAuthenticatePasswordGrantHandler.AttemptLimitReachedErrorCode,
+                    DefaultAuthenticatePasswordGrantHandler.AttemptLimitReachedReason
+                )
+                : (
+                    DefaultAuthenticatePasswordGrantHandler.InvalidCredentialsErrorCode,
+                    DefaultAuthenticatePasswordGrantHandler.InvalidCredentialsReason
+                );
+            await AuditEventRecorder.RecordSubjectAuthenticationFailedAsync(
+                openIdContext,
+                code,
+                reason,
+                username,
                 CancellationToken.None
             );
             return null;

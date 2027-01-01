@@ -15,6 +15,7 @@ using Microsoft.Extensions.Options;
 using NCode.Buffers;
 using NCode.Identity.Cryptography;
 using NCode.Identity.Events.Audit;
+using NCode.Identity.OpenId.Authentication.ClaimShaping;
 using NCode.Identity.OpenId.Authentication.Clients;
 using NCode.Identity.OpenId.Authentication.OutboundHttp;
 using NCode.Identity.OpenId.Contexts;
@@ -181,6 +182,7 @@ public sealed class ClientApiEndpointHandlerTests : IAsyncLifetime
             new DefaultHostManagedClientChecker(hostManagedClientPolicies),
             keySourceChecker,
             jwksUriChecker,
+            MockRepository.Create<IClaimShaperCatalog>().Object,
             NullLogger<ClientApiEndpointHandler>.Instance,
             MockAmbientTenantAccessor.Object
         );
@@ -2077,6 +2079,57 @@ public sealed class ClientApiEndpointHandlerTests : IAsyncLifetime
 
         var json = Assert.IsType<JsonHttpResult<ClientResource>>(result);
         Assert.True(json.Value?.IsHostManaged);
+    }
+
+    #endregion
+
+    #region GetClaimShapersAsync Tests
+
+    [Fact]
+    public async Task GetClaimShapersAsync_WhenTheClientDoesNotExist_ReturnsNotFound()
+    {
+        SetupStore();
+        MockClientStore
+            .Setup(x => x.GetOrDefaultAsync(ClientId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync((PersistedClient?)null)
+            .Verifiable();
+        SetupAuthorization(AuthorizationResult.Success());
+
+        var httpContext = CreateHttpContext(authenticated: true);
+
+        var result = await Handler.GetClaimShapersAsync(
+            httpContext,
+            TenantId,
+            ClientId,
+            CancellationToken.None
+        );
+
+        var notFound = Assert.IsType<ProblemHttpResult>(result);
+        Assert.Equal(StatusCodes.Status404NotFound, notFound.StatusCode);
+    }
+
+    [Fact]
+    public async Task GetClaimShapersAsync_WhenTheEffectiveSettingsCannotBeResolved_ReturnsNotFound()
+    {
+        SetupStore();
+        MockClientStore
+            .Setup(x => x.GetOrDefaultAsync(ClientId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(CreateClient("client-ct"))
+            .Verifiable();
+        SetupTenant(exists: false);
+        SetupAuthorization(AuthorizationResult.Success());
+
+        var httpContext = CreateHttpContext(authenticated: true);
+
+        var result = await Handler.GetClaimShapersAsync(
+            httpContext,
+            TenantId,
+            ClientId,
+            CancellationToken.None
+        );
+
+        var notFound = Assert.IsType<ProblemHttpResult>(result);
+        Assert.Equal(StatusCodes.Status404NotFound, notFound.StatusCode);
     }
 
     #endregion

@@ -125,6 +125,14 @@ public class InteractiveLocalesTests
             messages.PasswordResetMailBodyFormat,
             messages.SignInMailSubject,
             messages.SignInMailBodyFormat,
+            messages.SecondFactorTitle,
+            messages.SecondFactorCodePrompt,
+            messages.SecondFactorChooserPrompt,
+            messages.EmailCodeOption,
+            messages.AuthenticatorAppOption,
+            messages.RecoveryCodeOption,
+            messages.PasskeyOption,
+            messages.TooManyAttemptsError,
         ];
         Assert.All(values, value => Assert.False(string.IsNullOrWhiteSpace(value)));
         Assert.Contains("{0}", messages.ConsentPromptFormat, StringComparison.Ordinal);
@@ -231,6 +239,14 @@ public class InteractiveLocalesTests
             messages.NoEmailError,
             messages.EmailCodeFailedError,
             messages.MissingFieldsError,
+            messages.SecondFactorTitle,
+            messages.SecondFactorCodePrompt,
+            messages.SecondFactorChooserPrompt,
+            messages.EmailCodeOption,
+            messages.AuthenticatorAppOption,
+            messages.RecoveryCodeOption,
+            messages.PasskeyOption,
+            messages.TooManyAttemptsError,
         ];
         Assert.All(expected, text => Assert.Contains(text, catalog, StringComparison.Ordinal));
     }

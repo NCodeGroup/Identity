@@ -25,7 +25,7 @@ RUN --mount=type=cache,id=pnpm-store,target=/root/.local/share/pnpm/store \
 RUN pnpm exec turbo run build --filter=@ncodegroup/identity-app-mgmt
 
 # The host, published framework-dependent for the target architecture.
-FROM --platform=$BUILDPLATFORM mcr.microsoft.com/dotnet/sdk:10.0-noble@sha256:20ea3ff66cb468380b277c332b64cf816a385e44179a11f43fbd9385de4b0f60 AS build
+FROM --platform=$BUILDPLATFORM mcr.microsoft.com/dotnet/sdk:10.0-resolute@sha256:2f692499d06717e99ff5015fa81fb7b62850abcff58bb3934f453d1c3c300995 AS build
 ARG TARGETARCH
 # The build context carries no .git directory, so the version comes from version.json alone, which a release's tagged
 # commit sets to the release's version (ADR-1505).
@@ -45,7 +45,7 @@ RUN --mount=type=cache,id=nuget,target=/root/.nuget/packages,sharing=locked \
 
 # Visual Studio's container fast mode debugs against this stage (DockerfileFastModeStage defaults to "base"), which
 # needs a shell; the production image below is built FROM the chiseled variant instead.
-FROM mcr.microsoft.com/dotnet/aspnet:10.0-noble@sha256:482bca7e7729e4a3231f67968b91a9ae167943e8d9f1c9b3e8f4ec0216c3afeb AS base
+FROM mcr.microsoft.com/dotnet/aspnet:10.0-resolute@sha256:71f8a18b46c3ef17d1b9b5eb1dcaa99a81c67e3f3c9a450e617d7e2781127a27 AS base
 WORKDIR /app
 USER $APP_UID
 EXPOSE 8080
@@ -55,7 +55,7 @@ EXPOSE 8080
 # The image serves HTTPS only on 8443 (ASPNETCORE_URLS takes precedence over the base image's ASPNETCORE_HTTP_PORTS)
 # from the PEM certificate and key mounted at /etc/ncode-identity/tls; the host refuses to start without a usable
 # certificate unless LocalDevelopment:Enabled is set (ADR-1504).
-FROM mcr.microsoft.com/dotnet/aspnet:10.0-noble-chiseled-extra@sha256:d423e62cc92855b5bfcd0ddde7d03d11731d5e689ec82f7e93a1756302a400a8 AS final
+FROM mcr.microsoft.com/dotnet/aspnet:10.0-resolute-chiseled-extra@sha256:d7907c67789aaf7d5e097dbe44b56519e21b464139cf64e7a44d0e1597a6ecc2 AS final
 # The image's name and license; the workflow that publishes the image adds its source, version and revision.
 LABEL org.opencontainers.image.title="ncode-identity-management-console" \
       org.opencontainers.image.licenses="Apache-2.0"

@@ -4185,6 +4185,59 @@ describe('managementApi local accounts', () => {
     expect(JSON.parse(captured[0]?.body ?? '{}')).toEqual(body);
   });
 
+  it('listLocalAccountSecondFactors GETs the route, in the cell when given', async () => {
+    const captured = mockFetch(new Response('{"items":[]}', { status: 200 }));
+    const store = createStore();
+
+    await store.dispatch(
+      managementApi.endpoints.listLocalAccountSecondFactors.initiate({
+        tenantId: 'acme',
+        connectionId: 'c-1',
+        localAccountId: 'la/1',
+        cell: undefined,
+      }),
+    );
+    await store.dispatch(
+      managementApi.endpoints.listLocalAccountSecondFactors.initiate({
+        tenantId: 'acme',
+        connectionId: 'c-1',
+        localAccountId: 'la/1',
+        cell: 'eu-1',
+      }),
+    );
+
+    expect(captured.map((c) => c.method)).toEqual(['GET', 'GET']);
+    expect(captured[0]?.url).toBe(`https://api.test${itemPath}/second-factors`);
+    expect(captured[1]?.url).toBe(`https://api.test/cells/eu-1${itemPath}/second-factors`);
+  });
+
+  it('removeLocalAccountSecondFactor and removeLocalAccountSecondFactors DELETE their routes', async () => {
+    const captured = mockFetch(new Response(null, { status: 204 }));
+    const store = createStore();
+
+    await store.dispatch(
+      managementApi.endpoints.removeLocalAccountSecondFactor.initiate({
+        tenantId: 'acme',
+        connectionId: 'c-1',
+        localAccountId: 'la/1',
+        credentialId: 'cred/1',
+        cell: undefined,
+      }),
+    );
+    await store.dispatch(
+      managementApi.endpoints.removeLocalAccountSecondFactors.initiate({
+        tenantId: 'acme',
+        connectionId: 'c-1',
+        localAccountId: 'la/1',
+        cell: 'eu-1',
+      }),
+    );
+
+    expect(captured.map((c) => c.method)).toEqual(['DELETE', 'DELETE']);
+    expect(captured[0]?.url).toBe(`https://api.test${itemPath}/second-factors/cred%2F1`);
+    expect(captured[1]?.url).toBe(`https://api.test/cells/eu-1${itemPath}/second-factors`);
+  });
+
   const accountArgs = {
     tenantId: 'acme',
     connectionId: 'c-1',

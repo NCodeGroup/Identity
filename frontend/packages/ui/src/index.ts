@@ -194,6 +194,10 @@ export {
   type LocalAccountClaimsEditorProps,
 } from './components/LocalAccountClaimsEditor.js';
 export {
+  LocalAccountSecondFactorList,
+  type LocalAccountSecondFactorListProps,
+} from './components/LocalAccountSecondFactorList.js';
+export {
   LocalAccountMetadataEditor,
   type LocalAccountMetadataEditorProps,
 } from './components/LocalAccountMetadataEditor.js';

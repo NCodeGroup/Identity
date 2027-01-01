@@ -1,9 +1,10 @@
 # NCode.Identity.OpenId.Accounts.Abstractions
 
-The contracts of NCode.Identity's local accounts: the store seam (`ILocalAccountStore`, `ILocalAccountTransferStore`)
-and its named-store catalog, the persisted account and its claims, the password hasher (`IPasswordHasher`), the sign-in
-identifiers and their shadowing rules, the account length limits (`AccountMaxLengths`), and the `LocalAccountLibrary`
-marker that the opt-in local-account capabilities require.
+The contracts of NCode.Identity's local accounts: the store seam (`ILocalAccountStore`, `ILocalAccountTransferStore`,
+and `ILocalAccountCredentialStore` for second-factor credentials) and its named-store catalog, the persisted account,
+its claims and its credentials, the password hasher (`IPasswordHasher`), the sign-in identifiers and their shadowing
+rules, the account length limits (`AccountMaxLengths`), and the `LocalAccountLibrary` marker that the opt-in
+local-account capabilities require.
 
 ## Registration
 

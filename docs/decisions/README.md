@@ -158,6 +158,7 @@ The records are grouped by area; within an area they are in number order.
 | [1560](./1560-a-pod-reaches-aws-through-web-identity-or-iam-roles-anywhere.md) | A pod reaches AWS through web identity or IAM Roles Anywhere | Accepted |
 | [1561](./1561-the-pipeline-reaches-productions-lke-api-only-to-bootstrap-flux.md) | The pipeline reaches production's LKE API only to bootstrap Flux | Accepted |
 | [1569](./1569-each-cluster-admits-only-signed-images-from-the-platforms-registry.md) | Each cluster admits only signed images from the platform's registry | Accepted |
+| [1571](./1571-a-ci-run-on-azure-lives-and-dies-in-a-resource-group-of-its-own.md) | A CI run on Azure lives and dies in a resource group of its own | Accepted |
 
 ### Settings
 
@@ -266,6 +267,7 @@ The records are grouped by area; within an area they are in number order.
 | [1401](./1401-userinfo-authenticates-an-access-token-returns-enricher-built-claims-and-audits-disclosures-on-opt-in.md) | UserInfo authenticates an access token, returns enricher-built claims, and audits disclosures on opt-in | Accepted |
 | [1498](./1498-protocol-endpoints-answer-the-x-fapi-interaction-id-header.md) | Protocol endpoints answer the x-fapi-interaction-id header | Accepted |
 | [1565](./1565-an-upstream-token-selects-its-connection-by-issuer-and-counts-only-for-opted-in-uses.md) | An upstream token selects its connection by issuer and counts only for opted-in uses | Accepted |
+| [1570](./1570-claim-shapers-shape-a-stages-claims-through-a-guarded-context.md) | Claim shapers shape a stage's claims through a guarded context | Accepted |
 | [1576](./1576-a-saml-assertion-is-a-presented-token-that-the-saml-bearer-grant-spends-once.md) | A SAML assertion is a presented token that the SAML bearer grant spends once | Accepted |
 
 ### Client authentication and outbound calls

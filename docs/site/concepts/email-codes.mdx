@@ -131,17 +131,22 @@ bundle page, as the change-password page is.
 
 ## The second factor
 
-`email_mfa_required` (`Or`, off by default) lets a team require the factor and keeps a tenant from lifting it. After the
-password and the end user's standing pass, the surface holds the verified principal in the data-protected cookie
-`__Host-NCode.Identity.Interactive.PendingSignIn` (15 minutes, `SameSite=Strict`) and mails a code to the account's
-address, verified or not, because the code proves the mailbox and a right code marks it verified. An account without an
-address is refused with `access_denied`. A right code adds `otp` and `mfa` to `amr` and creates the session. The
-resource-owner password grant is refused for a tenant that requires the factor, before it verifies a password, because
-the grant cannot carry a code. The sign-in-code page has the no-JavaScript baseline.
+`email_mfa_required` (`Or`, off by default) lets a team require the factor and keeps a tenant from lifting it.
+`mfa_required` (`Or`, off by default) requires a factor that raises the authentication context, which a mailed code
+doesn't, so a sign-in under it refuses an account that holds no authenticator. The mailed code is the `email_code` kind
+of the second-factor seam
+([ADR-1566](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1566-a-second-factor-is-a-registered-kind-that-a-sign-in-asks-for-through-one-seam.md)).
+After the password and the end user's standing pass, the surface holds the verified principal in the data-protected
+cookie `__Host-NCode.Identity.Interactive.PendingSignIn` (15 minutes, `SameSite=Strict`) and mails a code to the
+account's address, verified or not, because the code proves the mailbox and a right code marks it verified. An account
+without an address is refused with `access_denied`. A right code adds `otp` and `mfa` to `amr` and creates the session.
+The resource-owner password grant is refused for a connection that requires the factor, before it verifies a password,
+because the grant cannot carry a code, and for an account that holds an authenticator, after it verifies the password.
+The sign-in-code page has the no-JavaScript baseline.
 
 > [!TIP]
 > [ADR-1533](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1533-an-end-user-verifies-an-email-address-resets-a-password-and-signs-in-with-a-second-factor-through-one-time-email-codes.md),
-> `IInteractiveSignInCodeChallenge`, `LocalAccountInteractiveSignInCodeChallenge`.
+> `IInteractiveSecondFactor`, `LocalAccountEmailCodeSecondFactor`.
 
 ## The mail transport
 
@@ -212,4 +217,4 @@ setting is off. See the [audit records](/reference/audit-records/) for the field
   [`NCode.Identity.Mail.AmazonSes`](https://github.com/NCodeGroup/Identity/tree/main/src/NCode.Identity.Mail.AmazonSes),
   [`LocalAccountInteractivePasswordResetter`](https://github.com/NCodeGroup/Identity/blob/main/src/NCode.Identity.OpenId.Accounts.Authentication/LocalAccountInteractivePasswordResetter.cs),
   [`LocalAccountInteractiveEmailVerifier`](https://github.com/NCodeGroup/Identity/blob/main/src/NCode.Identity.OpenId.Accounts.Authentication/LocalAccountInteractiveEmailVerifier.cs),
-  [`LocalAccountInteractiveSignInCodeChallenge`](https://github.com/NCodeGroup/Identity/blob/main/src/NCode.Identity.OpenId.Accounts.Authentication/LocalAccountInteractiveSignInCodeChallenge.cs)
+  [`LocalAccountEmailCodeSecondFactor`](https://github.com/NCodeGroup/Identity/blob/main/src/NCode.Identity.OpenId.Accounts.Authentication/LocalAccountEmailCodeSecondFactor.cs)

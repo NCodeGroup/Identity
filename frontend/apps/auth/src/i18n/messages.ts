@@ -129,6 +129,16 @@ export type Messages = {
     readonly resend: string;
     readonly sent: string;
   };
+  readonly secondFactor: {
+    readonly title: string;
+    readonly codePrompt: string;
+    readonly chooserPrompt: string;
+    readonly emailCode: string;
+    readonly authenticatorApp: string;
+    readonly recoveryCode: string;
+    readonly passkey: string;
+    readonly tooManyAttempts: string;
+  };
   /** The messages the email-code pages show for the `error` codes the host redirects back with. */
   readonly emailCodeErrors: {
     readonly invalidCode: string;

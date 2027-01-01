@@ -209,6 +209,8 @@ export function describeLoginError(error: string | null, messages: Messages): st
       return messages.loginErrors.accessDenied;
     case 'too_many_codes':
       return messages.emailCodeErrors.tooManyCodes;
+    case 'too_many_attempts':
+      return messages.secondFactor.tooManyAttempts;
     default:
       return messages.loginErrors.fallback;
   }

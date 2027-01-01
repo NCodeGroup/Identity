@@ -92,6 +92,19 @@ internal class DefaultEmailCodeSettingDescriptorDataSource
                 IsDiscoverable = false,
                 OnMerge = SettingMerge.Or,
             };
+
+            // mfa_required: whether every sign-in must complete a second factor of a kind that raises the
+            // authentication context. Default false. Or: a narrower scope may require it, never lift it.
+            // See ADR-1566 decision 6.
+            yield return new SettingDescriptor<bool>
+            {
+                Name = OpenIdSettingNames.MfaRequired,
+                IsSignInCritical = true,
+                AppliesTo = TenantsAndConnections,
+                Default = false,
+                IsDiscoverable = false,
+                OnMerge = SettingMerge.Or,
+            };
         }
     }
 }

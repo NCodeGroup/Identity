@@ -1034,7 +1034,7 @@ public class InteractiveAuthenticationPageRendererTests
     #region RenderSignInCodePage Tests
 
     [Fact]
-    public void RenderSignInCodePage_Always_OffersVerifyAndResend()
+    public void RenderSignInCodePage_DeliveredCode_OffersVerifyAndResend()
     {
         var writer = new ArrayBufferWriter<char>();
         InteractiveAuthenticationPageRenderer.RenderSignInCodePage(
@@ -1044,7 +1044,8 @@ public class InteractiveAuthenticationPageRendererTests
             {
                 ErrorMessage = "Xx problem",
                 StatusMessage = "Xx sent",
-            }
+            },
+            new InteractiveSignInCodeView { IsDelivered = true, OffersOtherKinds = false }
         );
         var html = writer.WrittenSpan.ToString();
 
@@ -1073,6 +1074,66 @@ public class InteractiveAuthenticationPageRendererTests
         );
         Assert.Contains("name=\"ui_locales\" value=\"xx\"", html, StringComparison.Ordinal);
         Assert.DoesNotContain("ReturnUrl", html, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void RenderSignInCodePage_TypedCode_OffersNoResendAndNoPattern()
+    {
+        var writer = new ArrayBufferWriter<char>();
+        InteractiveAuthenticationPageRenderer.RenderSignInCodePage(
+            writer,
+            CreateFrame(),
+            CreateForm("__RequestVerificationToken", "token-123"),
+            new InteractiveSignInCodeView { IsDelivered = false, OffersOtherKinds = false }
+        );
+        var html = writer.WrittenSpan.ToString();
+
+        Assert.DoesNotContain("id=\"resend\"", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("pattern=", html, StringComparison.Ordinal);
+        Assert.Contains(
+            $"<h1>{TestLocales.Xx.Messages.SecondFactorTitle}</h1>",
+            html,
+            StringComparison.Ordinal
+        );
+    }
+
+    [Fact]
+    public void RenderSignInCodePage_OtherKinds_LinksTheChooser()
+    {
+        var writer = new ArrayBufferWriter<char>();
+        InteractiveAuthenticationPageRenderer.RenderSignInCodePage(
+            writer,
+            CreateFrame(),
+            CreateForm("__RequestVerificationToken", "token-123"),
+            new InteractiveSignInCodeView { IsDelivered = true, OffersOtherKinds = true }
+        );
+        var html = writer.WrittenSpan.ToString();
+
+        Assert.Contains("id=\"other-kinds\"", html, StringComparison.Ordinal);
+    }
+
+    #endregion
+
+    #region RenderSecondFactorChooserPage Tests
+
+    [Fact]
+    public void RenderSecondFactorChooserPage_Options_ShowEachDisplayNameAndKind()
+    {
+        var writer = new ArrayBufferWriter<char>();
+        InteractiveAuthenticationPageRenderer.RenderSecondFactorChooserPage(
+            writer,
+            CreateFrame(),
+            CreateForm("__RequestVerificationToken", "token-123"),
+            [new InteractiveSecondFactorOption { Kind = "custom", DisplayName = "Custom <label>" }]
+        );
+        var html = writer.WrittenSpan.ToString();
+
+        Assert.Contains(
+            "value=\"custom\">Custom &lt;label&gt;</button>",
+            html,
+            StringComparison.Ordinal
+        );
+        Assert.DoesNotContain("Custom <label>", html, StringComparison.Ordinal);
     }
 
     #endregion

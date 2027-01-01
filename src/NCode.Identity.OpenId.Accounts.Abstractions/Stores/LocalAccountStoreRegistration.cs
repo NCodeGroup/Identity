@@ -33,4 +33,10 @@ public sealed class LocalAccountStoreRegistration
         IStoreManager,
         ILocalAccountTransferStore
     > CreateTransferStore { get; init; }
+
+    /// <summary>
+    /// Gets the factory of the <see cref="ILocalAccountCredentialStore"/> over a unit of work, or <c>null</c> when the
+    /// store supports no credential, as the ASP.NET Core Identity adapter's.
+    /// </summary>
+    public Func<IStoreManager, ILocalAccountCredentialStore>? CreateCredentialStore { get; init; }
 }

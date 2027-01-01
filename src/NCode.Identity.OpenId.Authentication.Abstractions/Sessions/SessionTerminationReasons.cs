@@ -69,6 +69,11 @@ public static class SessionTerminationReasons
     public const string PasswordReset = "password_reset";
 
     /// <summary>
+    /// An administrator removed a second factor of the end-user, so every session of its principal was terminated.
+    /// </summary>
+    public const string SecondFactorRemoved = "second_factor_removed";
+
+    /// <summary>
     /// An administrator blocked the end-user, so every session of its principal was terminated.
     /// </summary>
     public const string UserBlocked = "user_blocked";

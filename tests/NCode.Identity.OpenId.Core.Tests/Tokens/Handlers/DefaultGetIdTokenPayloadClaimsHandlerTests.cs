@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 using System.Globalization;
+using System.Security.Claims;
 using System.Security.Cryptography;
 using Moq;
 using NCode.Identity.OpenId.Authentication.Clients;
@@ -71,6 +72,7 @@ public class DefaultGetIdTokenPayloadClaimsHandlerTests : BaseTests
             mockContext.Object,
             mockClient.Object,
             tokenContext,
+            new List<Claim>(),
             payloadClaims
         );
 

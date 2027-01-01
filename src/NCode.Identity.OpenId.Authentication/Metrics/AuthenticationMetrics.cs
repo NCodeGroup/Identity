@@ -41,11 +41,25 @@ internal sealed class AuthenticationMetrics
 
     internal const string FailedResult = "failed";
 
+    internal const string ClaimShapingDurationName = "ncode.identity.claim_shaping.duration";
+
+    internal const string ClaimShaperNameAttribute = "ncode.identity.claim_shaper.name";
+
+    internal const string ClaimShapingStageAttribute = "ncode.identity.claim_shaping.stage";
+
+    internal const string ClaimShapingOutcomeAttribute = "ncode.identity.claim_shaping.outcome";
+
+    internal const string AppliedOutcome = "applied";
+
+    internal const string FailedOutcome = "failed";
+
     private Counter<long> AdmissionShed { get; }
 
     private Counter<long> AuditStreamDeliveries { get; }
 
     private Counter<long> AuditStreamRecords { get; }
+
+    private Histogram<double> ClaimShapingDuration { get; }
 
     private Counter<long> OutboundRetries { get; }
 
@@ -71,6 +85,12 @@ internal sealed class AuthenticationMetrics
             AuditStreamRecordsName,
             unit: "{record}",
             description: "The number of audit records audit streams accepted."
+        );
+
+        ClaimShapingDuration = meter.CreateHistogram<double>(
+            ClaimShapingDurationName,
+            unit: "s",
+            description: "The time a claim shaper took, by shaper, stage and outcome."
         );
 
         OutboundRetries = meter.CreateCounter<long>(
@@ -144,5 +164,25 @@ internal sealed class AuthenticationMetrics
     {
         var resultTag = new KeyValuePair<string, object?>(AuditStreamResultAttribute, FailedResult);
         AuditStreamDeliveries.Add(1, resultTag);
+    }
+
+    /// <summary>
+    /// Records the time one claim shaper took to run.
+    /// </summary>
+    /// <param name="shaper">The registered name of the shaper, a bounded value.</param>
+    /// <param name="stage">The stage the shaper ran for, from <c>ClaimShapingStages</c>.</param>
+    /// <param name="applied">Whether the shaper finished (<c>applied</c>) or threw or ran past its bound
+    /// (<c>failed</c>).</param>
+    /// <param name="elapsed">The time the shaper took.</param>
+    // See ADR-1570.
+    public void RecordClaimShaping(string shaper, string stage, bool applied, TimeSpan elapsed)
+    {
+        var shaperTag = new KeyValuePair<string, object?>(ClaimShaperNameAttribute, shaper);
+        var stageTag = new KeyValuePair<string, object?>(ClaimShapingStageAttribute, stage);
+        var outcomeTag = new KeyValuePair<string, object?>(
+            ClaimShapingOutcomeAttribute,
+            applied ? AppliedOutcome : FailedOutcome
+        );
+        ClaimShapingDuration.Record(elapsed.TotalSeconds, shaperTag, stageTag, outcomeTag);
     }
 }

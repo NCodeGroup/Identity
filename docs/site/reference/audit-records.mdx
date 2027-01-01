@@ -275,12 +275,13 @@ Notes on the protocol events:
   is `denied` when the code is `access_denied` and `failure` otherwise.
 - `subject.authentication` failure codes: `authentication_failed` (the session cookie could not be authenticated), the
   code of the bearer token error (such as `invalid_token`), `subject_id_missing` (the authenticated principal has no
-  subject id), `invalid_credentials` (the password grant refused the credentials), `second_factor_required` (the
-  password grant refused the request because the tenant requires a second factor the grant cannot carry) and
+  subject id), `invalid_credentials` (the password grant or the sign-in page refused the credentials),
+  `second_factor_required` (the password grant refused the request because the connection requires a second factor, or
+  because the account holds an authenticator, neither of which the grant can carry; the `error.message` says which) and
   `attempt_limit_reached` (the account reached its limit of failed password attempts). The `error.message` carries the
   prose that describes the failure. A request that presents no credentials is not audited. A failure that presented a
-  user name, such as a refused password grant, writes it as `details.attempted_username` and leaves `subject_id` absent,
-  so `subject_id` only ever holds a verified subject id.
+  user name, such as a refused password grant or a refused sign-in, writes it as `details.attempted_username` and leaves
+  `subject_id` absent, so `subject_id` only ever holds a verified subject id.
 - The self-service events, `password.change`, `password.reset_request`, `password.reset`, `email.verification` and
   `subject.second_factor`, come from the local-account capability's implementations of the interactive seams; none
   writes a password or a code, and the only email address one can write is the identifier a refused reset request named.

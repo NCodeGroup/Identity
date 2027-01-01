@@ -8,6 +8,8 @@ NCode.Identity.OpenId.Authentication.Admission.AdmissionOptions.ConcurrencyLimit
 NCode.Identity.OpenId.Authentication.Admission.AdmissionOptions.ConcurrencyLimit.set -> void
 NCode.Identity.OpenId.Authentication.Admission.AdmissionOptions.RetryAfter.get -> System.TimeSpan
 NCode.Identity.OpenId.Authentication.Admission.AdmissionOptions.RetryAfter.set -> void
+NCode.Identity.OpenId.Authentication.ClaimShaping.ClaimShapingApiFactory
+static NCode.Identity.OpenId.Authentication.ClaimShaping.ClaimShapingApiFactory.Create(System.Collections.Generic.IDictionary<string!, object!>! payloadClaims, System.Collections.Generic.ICollection<System.Security.Claims.Claim!>? subjectClaims = null) -> NCode.Identity.OpenId.Authentication.ClaimShaping.IClaimShapingApi!
 NCode.Identity.OpenId.Authentication.ClientCertificates.ClientCertificateRevocationOptions
 NCode.Identity.OpenId.Authentication.ClientCertificates.ClientCertificateRevocationOptions.ClientCertificateRevocationOptions() -> void
 NCode.Identity.OpenId.Authentication.ClientCertificates.ClientCertificateRevocationOptions.FailureCacheDuration.get -> System.TimeSpan

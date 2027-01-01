@@ -8,6 +8,7 @@ using Moq;
 using NCode.Identity.OpenId.Accounts.Authentication;
 using NCode.Identity.OpenId.Accounts.DataContracts;
 using NCode.Identity.OpenId.Accounts.Stores;
+using NCode.Identity.OpenId.Authentication.Clients;
 using NCode.Identity.OpenId.Authentication.Endpoints.Authorization.Messages;
 using NCode.Identity.OpenId.Authentication.Endpoints.UserInfo.Commands;
 using NCode.Identity.OpenId.Authentication.Persistence;
@@ -218,7 +219,12 @@ public class DefaultGetLocalAccountUserInfoClaimsHandlerTests : BaseTests
             mockContext.SetupGet(x => x.Tenant).Returns(mockTenant.Object).Verifiable();
         }
 
-        return new GetUserInfoClaimsCommand(mockContext.Object, subjectAuthentication, claims);
+        return new GetUserInfoClaimsCommand(
+            mockContext.Object,
+            CreateStrictMock<OpenIdClient>().Object,
+            subjectAuthentication,
+            claims
+        );
     }
 
     private void SetupRequestedUserInfoClaims(string jti, params string[] claimTypes)

@@ -96,12 +96,15 @@ The two claim types are constants, not settings. Producers and consumers read se
 versus client), so a client-overridable name would let one site emit under one name while another looks for a different
 one and finds nothing.
 
-### The pipeline is the claim-shaping seam
+### A claim shaper is the claim-shaping seam
 
-A host registers an `ICommandHandler` on the same commands to emit, transform or drop claims, the equivalent of Auth0
-Actions. Per-key flattening is a deliberate, namespaced act that belongs in such a handler, and it never surfaces
-owner-writable keys as top-level claims. A custom handler reads the structured bags from `IPrincipalMetadataProvider` by
-the subject's `PrincipalId`, as the default projection handlers do.
+A host emits, transforms or drops claims with a claim shaper, the equivalent of Auth0 Actions, which runs after the
+default projection handlers through a guarded context
+([ADR-1570](1570-claim-shapers-shape-a-stages-claims-through-a-guarded-context.md)). Per-key flattening is a deliberate,
+namespaced act through the context's `FlattenNamespaced`, and it never surfaces owner-writable keys as top-level claims.
+A shaper reads the structured bags through the context, which asks `IPrincipalMetadataProvider` by the subject's
+`PrincipalId`, as the default projection handlers do. A host's own `ICommandHandler` on the same commands stays possible
+for what a shaper doesn't express.
 
 ### Always fresh
 
@@ -120,7 +123,7 @@ metadata endpoints
 ## Options considered
 
 - **Flatten each bag's keys into top-level claims.** Loses on security (owner-writable claim injection), provenance and
-  fidelity. Namespaced flattening remains available as a custom handler.
+  fidelity. Namespaced flattening remains available through a claim shaper.
 - **Keep the bags on the local account or on the connection identity.** A local account exists only for local
   connections, so external-IdP humans get nothing; a human with several connections would carry several bags that need
   merge semantics, and neither matches Auth0's per-user model.

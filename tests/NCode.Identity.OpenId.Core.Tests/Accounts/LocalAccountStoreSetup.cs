@@ -61,13 +61,19 @@ internal static class LocalAccountStoreSetup
         new DefaultServerOwnedClaimTypeCatalog([new DefaultServerOwnedClaimTypeDataSource()]);
 
     // Creates a catalog whose default store is the mocked store.
-    public static LocalAccountStoreCatalog CreateCatalog(Mock<ILocalAccountStore> mockStore) =>
+    public static LocalAccountStoreCatalog CreateCatalog(
+        Mock<ILocalAccountStore> mockStore,
+        Mock<ILocalAccountCredentialStore>? mockCredentialStore = null
+    ) =>
         new([
             new LocalAccountStoreRegistration
             {
                 Name = LocalAccountStoreNames.Default,
                 CreateStore = _ => mockStore.Object,
                 CreateTransferStore = _ => new Mock<ILocalAccountTransferStore>().Object,
+                CreateCredentialStore = mockCredentialStore is null
+                    ? null
+                    : _ => mockCredentialStore.Object,
             },
         ]);
 

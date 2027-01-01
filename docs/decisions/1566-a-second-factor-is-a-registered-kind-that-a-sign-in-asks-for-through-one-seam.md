@@ -63,6 +63,7 @@ authentication context, the audit trail and the end of sessions follow what the 
    | `RequiresScript`              | Whether only the bundle's page can offer it                                                                                                      |
    | `IsStandalone`                | Whether a credential of the kind protects an account by itself: `true` for `passkey` and `totp`                                                  |
    | `RaisesAuthenticationContext` | Whether NIST accepts it at AAL2 beside a password: `false` for `email_code`, `true` for the other three                                          |
+   | `GetDisplayName`              | The label of the kind on the chooser page, in the page's language                                                                                |
    | `GetStateAsync`               | Whether the account holds a credential of the kind, and whether it can complete the kind at this moment                                          |
    | `BeginAsync`                  | Starts a challenge: mails a code, creates a WebAuthn challenge or does nothing; returns the flow's handle, the script's options or an error code |
    | `CompleteAsync`               | Judges what the end user presented, and returns the `amr` values it proves or an error code                                                      |
@@ -101,8 +102,9 @@ authentication context, the audit trail and the end of sessions follow what the 
      and a concurrency token. A credential can also carry an external identifier, unique for its kind among the accounts
      that the store holds in the tenant, and the store refuses to add one that is taken; a passkey's is its WebAuthn
      credential identifier (ADR-1568).
-   - A secret inside the data is an envelope under the tenant's master key, with the purpose `account-credential` and
-     the credential's identifier as the item
+   - A secret inside the data is an envelope under the tenant's master key, with the purpose `account-credential` and an
+     item that names the account, the kind and the credential, so an envelope moved to another account, kind or
+     credential does not unprotect
      ([ADR-1235](1235-stored-secrets-and-grant-payloads-are-protected-by-a-key-hierarchy-under-an-external-root-key.md)).
      The envelopes are an `IProtectedValueSource`, so a rewrap of the master key reaches them
      ([ADR-1407](1407-a-master-key-rotates-its-data-keys-are-rewrapped-and-it-is-destroyed-once-unnamed.md)).
@@ -197,8 +199,9 @@ authentication context, the audit trail and the end of sessions follow what the 
 12. **A requirement binds every way in.** A connection requires a second factor when its effective `mfa_required` or
     `email_mfa_required` is set, and no way in which the server authenticates its users passes without one.
     - The resource-owner password grant carries no factor. It is refused for a connection that requires one, before the
-      password is verified, and for an account that holds an authenticator, after it is. Both answers are a wrong
-      password's, and both are audited with the code `second_factor_required`.
+      password is verified, and for an account that holds an authenticator, after it is; a credential of a kind that no
+      registered factor names counts as an authenticator, so a host without the interactive surface fails closed. Both
+      answers are a wrong password's, and both are audited with the code `second_factor_required`.
     - A grant that presents another provider's token carries no factor either, so it accepts no token of a connection
       that requires one.
     - A sign-in that another provider proves has no local account to hold an authenticator. It is refused with

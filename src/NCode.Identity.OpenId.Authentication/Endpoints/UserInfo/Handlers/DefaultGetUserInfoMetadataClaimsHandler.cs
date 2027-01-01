@@ -32,7 +32,7 @@ internal class DefaultGetUserInfoMetadataClaimsHandler(IPrincipalMetadataProvide
         CancellationToken cancellationToken
     )
     {
-        var (openIdContext, subjectAuthentication, claims) = command;
+        var (openIdContext, _, subjectAuthentication, claims) = command;
 
         var settings = openIdContext.Tenant.SettingsProvider.Collection;
         var sendProfile = settings.GetValue(OpenIdSettingKeys.SendProfileMetadataInUserInfo);

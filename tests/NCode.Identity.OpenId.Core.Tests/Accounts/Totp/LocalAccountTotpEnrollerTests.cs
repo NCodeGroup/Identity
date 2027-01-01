@@ -463,6 +463,7 @@ public sealed class LocalAccountTotpEnrollerTests : BaseSignedInAccountTests
         SetupHeld(0);
         SetupCount(remaining: 4);
         SetupReveal();
+        SetupCredentialId();
         SetupTake(isTaken: false);
 
         var result = await ConfirmAsync(
@@ -472,6 +473,68 @@ public sealed class LocalAccountTotpEnrollerTests : BaseSignedInAccountTests
         );
 
         Assert.Equal(InteractiveSecondFactorErrors.EnrollmentEnded, result.Error);
+    }
+
+    [Fact]
+    public async Task ConfirmAsync_TheClientDisconnectsAsTheEnrollmentIsTaken_StoresTheAuthenticator()
+    {
+        SetupEnabled();
+        SetupAccount(CreateAccount());
+        SetupCount(remaining: 4);
+        SetupReveal();
+        SetupCredentialId();
+        using var requestSource = new CancellationTokenSource();
+        MockPendingEnrollments
+            .Setup(x =>
+                x.TakeAsync(
+                    MockContext.Object,
+                    Owner,
+                    EnrollmentId,
+                    It.Is<CancellationToken>(token => token.CanBeCanceled)
+                )
+            )
+            .Callback(requestSource.Cancel)
+            .ReturnsAsync(true)
+            .Verifiable();
+        PersistedLocalAccountCredential? stored = null;
+        MockCredentialStore.SetupCredentials(() => stored is null ? [] : [stored]);
+        MockCredentialStore
+            .Setup(x =>
+                x.AddAsync(
+                    It.IsAny<PersistedLocalAccountCredential>(),
+                    It.IsAny<ReadOnlyMemory<byte>>(),
+                    It.Is<CancellationToken>(token =>
+                        token.CanBeCanceled && !token.IsCancellationRequested
+                    )
+                )
+            )
+            .Callback(
+                (
+                    PersistedLocalAccountCredential credential,
+                    ReadOnlyMemory<byte> _,
+                    CancellationToken _
+                ) => stored = credential
+            )
+            .ReturnsAsync(true)
+            .Verifiable();
+        MockStoreManager
+            .Setup(x =>
+                x.SaveChangesAsync(
+                    It.Is<CancellationToken>(token =>
+                        token.CanBeCanceled && !token.IsCancellationRequested
+                    )
+                )
+            )
+            .Returns(ValueTask.CompletedTask)
+            .Verifiable();
+        SetupEnrolledRecorded();
+        MockMailTransport.SetupGet(x => x.IsConfigured).Returns(false).Verifiable();
+        var code = TotpTestData.GetCode(TotpTestData.CurrentStep);
+
+        var result = await ConfirmAsync(code, "Phone", requestSource.Token);
+
+        Assert.True(requestSource.IsCancellationRequested);
+        Assert.Equal(CredentialId, result.CredentialId);
     }
 
     [Fact]

@@ -15,7 +15,7 @@ namespace NCode.Identity.OpenId.Accounts.Authentication;
 /// Verifies the current password of a signed-in end user's local account under the limit on failed password attempts,
 /// through the same credential path the interactive sign-in uses.
 /// </summary>
-// See ADR-1230 and ADR-1566.
+// See ADR-1230, ADR-1237 and ADR-1566.
 internal sealed class LocalAccountCurrentPasswordVerifier(
     LocalAccountStoreCatalog localAccountStoreCatalog,
     IPasswordAttemptLimiter passwordAttemptLimiter

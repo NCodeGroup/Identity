@@ -14,6 +14,7 @@ using NCode.Identity.OpenId.Accounts.DataContracts;
 using NCode.Identity.OpenId.Accounts.Stores;
 using NCode.Identity.OpenId.Authentication.Auditing;
 using NCode.Identity.OpenId.Authentication.Interactive;
+using NCode.Identity.OpenId.Contexts;
 using NCode.Identity.OpenId.Settings;
 using NCode.Identity.Persistence;
 using NCode.Identity.Persistence.Stores;
@@ -199,6 +200,47 @@ internal sealed class LocalAccountTotpEnroller(
         }
 
         return count;
+    }
+
+    /// <summary>
+    /// Takes a pending enrollment once every check of its confirmation has passed and stores its authenticator, so one
+    /// request alone stores it. The caller runs it on a bounded token of its own: a client that disconnects between the
+    /// two would end the enrollment and hold no authenticator.
+    /// </summary>
+    /// <param name="storeManager">The unit of work that stores the authenticator.</param>
+    /// <param name="store">The store that holds the credentials.</param>
+    /// <param name="openIdContext">The context of the request.</param>
+    /// <param name="owner">The owner of the enrollment.</param>
+    /// <param name="enrollmentId">The handle of the enrollment.</param>
+    /// <param name="credential">The authenticator.</param>
+    /// <param name="secret">The secret of the authenticator.</param>
+    /// <param name="cancellationToken">The token that bounds the work.</param>
+    /// <returns><see langword="true"/> when the authenticator is stored, or <see langword="false"/> when the enrollment
+    /// has ended.</returns>
+    // See ADR-1351.
+    private async ValueTask<bool> TryStoreAsync(
+        IStoreManager storeManager,
+        ILocalAccountCredentialStore store,
+        OpenIdContext openIdContext,
+        PendingEnrollmentOwner owner,
+        string enrollmentId,
+        PersistedLocalAccountCredential credential,
+        ReadOnlyMemory<byte> secret,
+        CancellationToken cancellationToken
+    )
+    {
+        var isTaken = await PendingEnrollments.TakeAsync(
+            openIdContext,
+            owner,
+            enrollmentId,
+            cancellationToken
+        );
+        if (!isTaken)
+            return false;
+
+        await store.AddAsync(credential, secret, cancellationToken);
+        await storeManager.SaveChangesAsync(cancellationToken);
+        return true;
     }
 
     /// <summary>
@@ -512,21 +554,6 @@ internal sealed class LocalAccountTotpEnroller(
             );
         }
 
-        // The enrollment is taken once every check has passed and before its effect, so one request alone stores it.
-        if (
-            !await PendingEnrollments.TakeAsync(
-                openIdContext,
-                owner,
-                enrollmentId,
-                cancellationToken
-            )
-        )
-        {
-            return InteractiveSecondFactorEnrollmentResult.Refused(
-                InteractiveSecondFactorErrors.EnrollmentEnded
-            );
-        }
-
         // The step of the confirming code is stored as accepted, so that code can't sign in as well.
         var data = TotpCredentialData.CreateEnrolled(step);
         var credential = new PersistedLocalAccountCredential
@@ -540,8 +567,38 @@ internal sealed class LocalAccountTotpEnroller(
             Data = PayloadSerializer.Serialize(data, TotpJsonContext.Default.Options),
             ConcurrencyToken = string.Empty,
         };
-        await store.AddAsync(credential, secretBuffer.WrittenMemory, cancellationToken);
-        await storeManager.SaveChangesAsync(cancellationToken);
+        var isStored = new StrongBox<bool>();
+        await PostCommitWork.RunAsync(
+            TimeProvider,
+            static async (state, cancellationToken) =>
+                state.isStored.Value = await state.Enroller.TryStoreAsync(
+                    state.storeManager,
+                    state.store,
+                    state.openIdContext,
+                    state.owner,
+                    state.enrollmentId,
+                    state.credential,
+                    state.secret,
+                    cancellationToken
+                ),
+            (
+                Enroller: this,
+                storeManager,
+                store,
+                openIdContext,
+                owner,
+                enrollmentId,
+                credential,
+                secret: secretBuffer.WrittenMemory,
+                isStored
+            )
+        );
+        if (!isStored.Value)
+        {
+            return InteractiveSecondFactorEnrollmentResult.Refused(
+                InteractiveSecondFactorErrors.EnrollmentEnded
+            );
+        }
 
         var kindName = GetDisplayName(context.Locale);
         var withdrawnOthers = new List<PersistedLocalAccountCredential>();

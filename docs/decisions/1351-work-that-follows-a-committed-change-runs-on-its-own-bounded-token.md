@@ -91,7 +91,10 @@ Work that wholly follows a committed change runs on its own bounded token, never
      attempts).
 9. **Pre-commit steps keep the request's token.** The termination before an account deletion, and the session and grant
    revoke routes, are not post-commit work and use the request's token. A failed termination is repeated by repeating
-   the idempotent request, which answers `204`.
+   the idempotent request, which answers `204`. The confirmation of an authenticator is the exception: it takes the
+   pending enrollment, which can be taken once, and stores the authenticator in one bounded step, because a client that
+   disconnects between the two would end the enrollment and hold no authenticator. A failure of that step fails the
+   request.
 10. **The bound is fixed.** It is a backstop behind the store's and the Valkey client's own timeouts, and it equals the
     guarded client's default `TotalTimeout`
     ([ADR-1315](1315-calls-to-caller-supplied-urls-share-one-guarded-bounded-client-and-one-single-flight-helper.md)).
@@ -130,6 +133,7 @@ Work that wholly follows a committed change runs on its own bounded token, never
 - A client that disconnects after a commit skips no eviction, announcement, security effect or audit record.
 - A host that stops after the directory change feed commits a team row skips neither the team's announcement nor its
   root-key mirror.
+- A client that disconnects while it confirms an authenticator loses neither the enrollment nor the authenticator.
 - A hung store or key service adds at most 30 seconds per step.
 - A failure after a commit is visible only in the log; the entries named above are the signal to alert on.
 - A new step that follows a commit goes through `PostCommitWork.RunAsync`, and a new recorder or effect method takes no

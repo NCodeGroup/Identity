@@ -251,9 +251,11 @@ public class LocalAccountSecondFactorTests
             CancellationToken.None
         );
         await factory.SeedPublicClientAsync(clientId, [RedirectUri], CancellationToken.None);
-        await SeedCredentialsAsync(factory, localAccountId, CancellationToken.None);
+
+        // The sign-in comes first, because an account that holds an authenticator is asked for its code.
         var client = CreateClient(factory);
         var refreshToken = await IssueRefreshTokenAsync(client, clientId, CancellationToken.None);
+        await SeedCredentialsAsync(factory, localAccountId, CancellationToken.None);
         using var administrator = await factory.CreateAdministratorClientAsync(
             CancellationToken.None
         );

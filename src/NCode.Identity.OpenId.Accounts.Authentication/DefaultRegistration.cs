@@ -5,10 +5,12 @@ using System.Security.Claims;
 using JetBrains.Annotations;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using NCode.Identity.Json;
 using NCode.Identity.Mail;
 using NCode.Identity.OpenId.Accounts.Authentication.EmailCodes;
 using NCode.Identity.OpenId.Accounts.Authentication.Enrollments;
 using NCode.Identity.OpenId.Accounts.Authentication.SecondFactorNotices;
+using NCode.Identity.OpenId.Accounts.Authentication.Totp;
 using NCode.Identity.OpenId.Authentication;
 using NCode.Identity.OpenId.Authentication.Endpoints.Token.Commands;
 using NCode.Identity.OpenId.Authentication.Endpoints.UserInfo.Commands;
@@ -108,8 +110,11 @@ public static class DefaultRegistration
         /// disabled or no longer exists, the <see cref="IInteractivePasswordChanger"/> that lets an end user change the
         /// password of their local account on the self-service surface, and the
         /// <see cref="IInteractivePasswordResetter"/>, <see cref="IInteractiveEmailVerifier"/> and
-        /// <see cref="IInteractiveSecondFactor"/> that let an end user reset a forgotten password, verify an email
-        /// address and complete a sign-in with a code mailed to the account's address.
+        /// <see cref="IInteractiveSecondFactor"/> implementations that let an end user reset a forgotten password,
+        /// verify an email address and complete a sign-in with a code mailed to the account's address or a code of an
+        /// authenticator app. The <see cref="IInteractiveSecondFactorEnroller"/>,
+        /// <see cref="IInteractiveSecondFactorManager"/> and <see cref="IInteractivePasswordConfirmer"/> it registers
+        /// let the end user enroll an authenticator app and list and remove their second factors.
         /// </summary>
         /// <param name="localAccountStore">The local-account store builder — the compile-time proof that a
         /// <c>ILocalAccountStore</c> is registered, so this capability cannot be added without one.</param>
@@ -181,6 +186,23 @@ public static class DefaultRegistration
                 IInteractiveSecondFactor,
                 LocalAccountEmailCodeSecondFactor
             >();
+
+            // An authenticator app's codes are a second factor the end user enrolls, and the manager lists and removes
+            // the credentials of every kind. See ADR-1566 and ADR-1567.
+            serviceCollection.AddPersistedPayloadSerializer();
+            serviceCollection.TryAddEnumerableSingleton<
+                IInteractiveSecondFactor,
+                LocalAccountTotpSecondFactor
+            >();
+            serviceCollection.TryAddEnumerableSingleton<
+                IInteractiveSecondFactorEnroller,
+                LocalAccountTotpEnroller
+            >();
+            var secondFactorManagerDescriptor = ServiceDescriptor.Singleton<
+                IInteractiveSecondFactorManager,
+                LocalAccountInteractiveSecondFactorManager
+            >();
+            serviceCollection.Replace(secondFactorManagerDescriptor);
 
             serviceCollection.TryAddSingleton<LocalAccountSignedInAccountFinder>();
 

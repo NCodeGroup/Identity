@@ -1,0 +1,239 @@
+// Copyright © NCode Group
+// SPDX-License-Identifier: Apache-2.0
+
+using Microsoft.Extensions.Logging;
+using Moq;
+using NCode.Identity.Mail;
+using NCode.Identity.OpenId.Accounts.Authentication;
+using NCode.Identity.OpenId.Accounts.Authentication.SecondFactorNotices;
+using NCode.Identity.OpenId.Accounts.DataContracts;
+using NCode.Identity.OpenId.Accounts.Stores;
+using NCode.Identity.OpenId.Authentication.Interactive;
+using NCode.Identity.OpenId.Core.Tests.Accounts.Totp;
+using NCode.Identity.Persistence.Stores;
+using NCode.Identity.Settings;
+using Xunit;
+
+namespace NCode.Identity.OpenId.Core.Tests.Accounts;
+
+public sealed class LocalAccountInteractiveSecondFactorManagerTests : BaseSignedInAccountTests
+{
+    private static InteractiveLocale Locale { get; } = LocalAccountMailComposerTests.CreateLocale();
+
+    private Mock<IMailSender> MockMailSender { get; }
+    private Mock<IMailTransport> MockMailTransport { get; }
+    private Mock<IInteractiveSecondFactorEnroller> MockEnroller { get; }
+    private LocalAccountInteractiveSecondFactorManager Manager { get; }
+
+    public LocalAccountInteractiveSecondFactorManagerTests()
+    {
+        MockMailSender = CreateStrictMock<IMailSender>();
+        MockMailTransport = CreateStrictMock<IMailTransport>();
+        MockEnroller = CreateStrictMock<IInteractiveSecondFactorEnroller>();
+        Manager = CreateManager(Catalog);
+    }
+
+    private LocalAccountInteractiveSecondFactorManager CreateManager(
+        LocalAccountStoreCatalog catalog
+    ) =>
+        new(
+            MockStoreManagerFactory.Object,
+            AccountFinder,
+            catalog,
+            [MockEnroller.Object],
+            new LocalAccountSecondFactorNotifier(
+                MockMailSender.Object,
+                MockMailTransport.Object,
+                TimeProvider.System,
+                CreateLooseMock<ILogger<LocalAccountSecondFactorNotifier>>().Object
+            ),
+            MockAuditEventRecorder.Object
+        );
+
+    private ValueTask<bool> RemoveAsync(string credentialId, CancellationToken cancellationToken) =>
+        Manager.RemoveAsync(MockContext.Object, Principal, credentialId, Locale, cancellationToken);
+
+    private void SetupRemove(PersistedLocalAccountCredential credential) =>
+        MockCredentialStore
+            .Setup(x => x.RemoveAsync(credential, It.IsAny<CancellationToken>()))
+            .Returns(ValueTask.CompletedTask)
+            .Verifiable();
+
+    private void SetupRemovalRecorded(string kind) =>
+        MockAuditEventRecorder
+            .Setup(x =>
+                x.RecordSecondFactorRemovedAsync(
+                    MockContext.Object,
+                    PrincipalId,
+                    LocalAccountId,
+                    kind,
+                    "credential-1"
+                )
+            )
+            .Returns(ValueTask.CompletedTask)
+            .Verifiable();
+
+    private void SetupNotice(string expectedBody)
+    {
+        MockMailTransport.SetupGet(x => x.IsConfigured).Returns(true).Verifiable();
+        var mockProvider = CreateStrictMock<IReadOnlySettingCollectionProvider>();
+        mockProvider.SetupGet(x => x.Collection).Returns(MockSettings.Object).Verifiable();
+        MockTenant.SetupGet(x => x.SettingsProvider).Returns(mockProvider.Object).Verifiable();
+        MockContext.SetupGet(x => x.Tenant).Returns(MockTenant.Object).Verifiable();
+        MockSettings
+            .Setup(x => x.GetValue(InteractiveSettingKeys.BrandingDisplayName))
+            .Returns(string.Empty)
+            .Verifiable();
+        var expected = new LocalAccountNoticeMail(Email, null, "Removed subject", expectedBody);
+        MockMailSender
+            .Setup(x => x.SendAsync(expected, It.IsAny<CancellationToken>()))
+            .Returns(ValueTask.CompletedTask)
+            .Verifiable();
+    }
+
+    private void SetupEnrollerName()
+    {
+        MockEnroller.SetupGet(x => x.Kind).Returns("totp").Verifiable();
+        MockEnroller.Setup(x => x.GetDisplayName(Locale)).Returns("Authenticator app").Verifiable();
+    }
+
+    #region ListOrDefaultAsync Tests
+
+    [Fact]
+    public async Task ListOrDefaultAsync_Account_ListsItsCredentialsInOrder()
+    {
+        SetupAccount(CreateAccount());
+        var used = TotpTestData.CreateCredential("credential-1", failureCount: 99);
+        used.LastUsedWhen = TotpTestData.Now;
+        var suspended = TotpTestData.CreateCredential("credential-2", failureCount: 100);
+        MockCredentialStore.SetupCredentials(() => [used, suspended]);
+
+        var credentials = await Manager.ListOrDefaultAsync(
+            MockContext.Object,
+            Principal,
+            CancellationToken.None
+        );
+
+        Assert.NotNull(credentials);
+        Assert.Collection(
+            credentials,
+            credential =>
+            {
+                Assert.Equal("credential-1", credential.CredentialId);
+                Assert.Equal("totp", credential.Kind);
+                Assert.Equal("Phone", credential.Name);
+                Assert.Equal(used.CreatedWhen, credential.CreatedWhen);
+                Assert.Equal(TotpTestData.Now, credential.LastUsedWhen);
+                Assert.False(credential.IsSuspended);
+            },
+            credential =>
+            {
+                Assert.Equal("credential-2", credential.CredentialId);
+                Assert.Null(credential.LastUsedWhen);
+                Assert.True(credential.IsSuspended);
+            }
+        );
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ListOrDefaultAsync_NoUsableAccount_ReturnsNull(bool isDisabled)
+    {
+        SetupAccount(isDisabled ? CreateAccount(isEnabled: false) : null);
+
+        Assert.Null(
+            await Manager.ListOrDefaultAsync(MockContext.Object, Principal, CancellationToken.None)
+        );
+    }
+
+    [Fact]
+    public async Task ListOrDefaultAsync_StoreWithoutCredentials_ReturnsNull()
+    {
+        SetupAccount(CreateAccount());
+        var manager = CreateManager(LocalAccountStoreSetup.CreateCatalog(MockLocalAccountStore));
+
+        Assert.Null(
+            await manager.ListOrDefaultAsync(MockContext.Object, Principal, CancellationToken.None)
+        );
+    }
+
+    #endregion
+
+    #region RemoveAsync Tests
+
+    [Fact]
+    public async Task RemoveAsync_HeldCredential_RemovesAuditsAndMailsIt()
+    {
+        SetupAccount(CreateAccount());
+        var credential = TotpTestData.CreateCredential();
+        MockCredentialStore.SetupCredentials(() => [credential]);
+        SetupRemove(credential);
+        SetupSaveChanges();
+        SetupRemovalRecorded("totp");
+        SetupEnrollerName();
+        SetupNotice("Removed Authenticator app");
+
+        Assert.True(await RemoveAsync("credential-1", CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task RemoveAsync_KindWithoutAnEnroller_NamesTheKindItself()
+    {
+        SetupAccount(CreateAccount());
+        var credential = TotpTestData.CreateCredential(kind: "hardware_token");
+        MockCredentialStore.SetupCredentials(() => [credential]);
+        SetupRemove(credential);
+        SetupSaveChanges();
+        SetupRemovalRecorded("hardware_token");
+        MockEnroller.SetupGet(x => x.Kind).Returns("totp").Verifiable();
+        SetupNotice("Removed hardware_token");
+
+        Assert.True(await RemoveAsync("credential-1", CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task RemoveAsync_CredentialUsedMeanwhile_RemovesItAsItIsNow()
+    {
+        SetupAccount(CreateAccount());
+        var stale = TotpTestData.CreateCredential();
+        var current = TotpTestData.CreateCredential();
+        var reads = 0;
+        MockCredentialStore.SetupCredentials(() => [++reads == 1 ? stale : current]);
+        SetupRemove(stale);
+        SetupRemove(current);
+        var saves = 0;
+        MockStoreManager
+            .Setup(x => x.SaveChangesAsync(It.IsAny<CancellationToken>()))
+            .Returns(() =>
+                ++saves == 1
+                    ? ValueTask.FromException(new StoreConcurrencyException())
+                    : ValueTask.CompletedTask
+            )
+            .Verifiable(Times.Exactly(2));
+        SetupRemovalRecorded("totp");
+        SetupEnrollerName();
+        SetupNotice("Removed Authenticator app");
+
+        Assert.True(await RemoveAsync("credential-1", CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task RemoveAsync_AnotherCredential_ReturnsFalse()
+    {
+        SetupAccount(CreateAccount());
+        MockCredentialStore.SetupCredentials(() => [TotpTestData.CreateCredential()]);
+
+        Assert.False(await RemoveAsync("credential-9", CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task RemoveAsync_NoAccount_ReturnsFalse()
+    {
+        SetupAccount(account: null);
+
+        Assert.False(await RemoveAsync("credential-1", CancellationToken.None));
+    }
+
+    #endregion
+}

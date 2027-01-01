@@ -1,0 +1,324 @@
+// Copyright © NCode Group
+// SPDX-License-Identifier: Apache-2.0
+
+using System.Buffers;
+using System.Security.Cryptography;
+using System.Text.Json;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Time.Testing;
+using Moq;
+using NCode.Buffers;
+using NCode.Coordination;
+using NCode.Identity.Cryptography;
+using NCode.Identity.OpenId.Accounts.Authentication.Enrollments;
+using NCode.Identity.OpenId.Core.Tests.Coordination;
+using NCode.Identity.OpenId.Core.Tests.Persistence;
+using NCode.Identity.Secrets.Persistence.Protection;
+using Xunit;
+
+namespace NCode.Identity.OpenId.Core.Tests.Accounts.Enrollments;
+
+public sealed class DefaultPendingEnrollmentsTests : BaseSignedInAccountTests, IAsyncLifetime
+{
+    private const string EnrollmentId = "enrollment-1";
+
+    private static DateTimeOffset Now { get; } = new(2027, 1, 1, 12, 0, 0, TimeSpan.Zero);
+    private static PendingEnrollmentOwner Owner { get; } = new("totp", LocalAccountId, "session-1");
+    private static byte[] Secret { get; } = [1, 2, 3, 4, 5];
+
+    private FakeTimeProvider TimeProvider { get; } = new(Now);
+    private FakeSecretProtector Protector { get; } = new(SecretOwner.ForTenant(TenantId));
+    private ServiceProvider CoordinationServices { get; }
+    private Mock<ISecretProtectorProvider> MockProtectorProvider { get; }
+    private DefaultPendingEnrollments Enrollments { get; }
+
+    public DefaultPendingEnrollmentsTests()
+    {
+        CoordinationServices = SingleNodeCoordination.CreateServiceProvider(TimeProvider);
+        MockProtectorProvider = CreateStrictMock<ISecretProtectorProvider>();
+        Enrollments = CreateEnrollments(
+            CoordinationServices.GetRequiredService<IRecordService>(),
+            EnrollmentId
+        );
+        SetupTenantId();
+    }
+
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    public async Task DisposeAsync() => await CoordinationServices.DisposeAsync();
+
+    private DefaultPendingEnrollments CreateEnrollments(
+        IRecordService recordService,
+        string enrollmentId
+    )
+    {
+        var mockCryptoService = CreateLooseMock<ICryptoService>();
+        mockCryptoService
+            .Setup(x => x.GenerateKey(32, BinaryTextFormat.Base64UrlStrict))
+            .Returns(enrollmentId);
+        return new DefaultPendingEnrollments(
+            recordService,
+            SingleNodeCoordination.CreateHostOptions(),
+            MockProtectorProvider.Object,
+            mockCryptoService.Object,
+            TimeProvider
+        );
+    }
+
+    private async ValueTask CreateEnrollmentAsync(CancellationToken cancellationToken)
+    {
+        MockProtectorProvider
+            .Setup(x =>
+                x.GetProtectorAsync(
+                    SecretOwner.ForTenant(TenantId),
+                    It.IsAny<IReadOnlyCollection<string>>(),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .ReturnsAsync(Protector)
+            .Verifiable();
+
+        var enrollmentId = await Enrollments.CreateAsync(
+            MockContext.Object,
+            Owner,
+            Secret,
+            cancellationToken
+        );
+
+        Assert.Equal(EnrollmentId, enrollmentId);
+    }
+
+    private async ValueTask<byte[]?> RevealAsync(
+        PendingEnrollmentOwner owner,
+        CancellationToken cancellationToken
+    )
+    {
+        var destination = new ArrayBufferWriter<byte>();
+        var isRevealed = await Enrollments.TryRevealAsync(
+            MockContext.Object,
+            owner,
+            EnrollmentId,
+            destination,
+            cancellationToken
+        );
+        return isRevealed ? destination.WrittenSpan.ToArray() : null;
+    }
+
+    private ValueTask<int?> CountAttemptAsync(CancellationToken cancellationToken) =>
+        Enrollments.CountAttemptAsync(MockContext.Object, Owner, EnrollmentId, cancellationToken);
+
+    #region CreateAsync Tests
+
+    [Fact]
+    public async Task CreateAsync_Always_ProtectsTheSecretForItsAccountKindAndHandle()
+    {
+        await CreateEnrollmentAsync(CancellationToken.None);
+
+        Assert.Equal(
+            SecretProtectionContext.ForAccountCredential(LocalAccountId, "totp", EnrollmentId),
+            Assert.Single(Protector.Contexts).Value
+        );
+        Assert.Equal(Secret, await RevealAsync(Owner, CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task CreateAsync_HandleExists_Throws()
+    {
+        await CreateEnrollmentAsync(CancellationToken.None);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(async () =>
+            await CreateEnrollmentAsync(CancellationToken.None)
+        );
+    }
+
+    #endregion
+
+    #region TryRevealAsync Tests
+
+    [Theory]
+    [InlineData("passkey", LocalAccountId, "session-1")]
+    [InlineData("totp", "account-2", "session-1")]
+    [InlineData("totp", LocalAccountId, "session-2")]
+    public async Task TryRevealAsync_AnotherOwner_ReturnsFalse(
+        string kind,
+        string localAccountId,
+        string bindingId
+    )
+    {
+        await CreateEnrollmentAsync(CancellationToken.None);
+        var owner = new PendingEnrollmentOwner(kind, localAccountId, bindingId);
+
+        var secret = await RevealAsync(owner, CancellationToken.None);
+
+        Assert.Null(secret);
+    }
+
+    [Fact]
+    public async Task TryRevealAsync_AfterTenMinutes_ReturnsFalse()
+    {
+        await CreateEnrollmentAsync(CancellationToken.None);
+        TimeProvider.Advance(TimeSpan.FromMinutes(10));
+
+        var secret = await RevealAsync(Owner, CancellationToken.None);
+
+        Assert.Null(secret);
+    }
+
+    [Fact]
+    public async Task TryRevealAsync_MasterKeyGone_ReturnsFalse()
+    {
+        await CreateEnrollmentAsync(CancellationToken.None);
+        MockProtectorProvider
+            .Setup(x =>
+                x.GetProtectorAsync(
+                    SecretOwner.ForTenant(TenantId),
+                    It.Is<IReadOnlyCollection<string>>(values => values.Count == 1),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .Throws<CryptographicException>()
+            .Verifiable();
+
+        var secret = await RevealAsync(Owner, CancellationToken.None);
+
+        Assert.Null(secret);
+    }
+
+    [Fact]
+    public async Task TryRevealAsync_MalformedRecord_ReturnsFalse()
+    {
+        var mockRecordService = CreateStrictMock<IRecordService>();
+        mockRecordService
+            .Setup(x =>
+                x.ReadAsync(It.IsAny<CoordinationKey>(), null, It.IsAny<CancellationToken>())
+            )
+            .ReturnsAsync(
+                (CoordinationKey key, OperationOptions? _, CancellationToken _) =>
+                    new StoredRecord(key, "{}"u8.ToArray(), new Revision(1))
+            )
+            .Verifiable();
+        var enrollments = CreateEnrollments(mockRecordService.Object, EnrollmentId);
+
+        var isRevealed = await enrollments.TryRevealAsync(
+            MockContext.Object,
+            Owner,
+            EnrollmentId,
+            new ArrayBufferWriter<byte>(),
+            CancellationToken.None
+        );
+
+        Assert.False(isRevealed);
+    }
+
+    #endregion
+
+    #region CountAttemptAsync Tests
+
+    [Fact]
+    public async Task CountAttemptAsync_FiveResponses_CountsDownAndThenEnds()
+    {
+        await CreateEnrollmentAsync(CancellationToken.None);
+
+        var remaining = new List<int?>();
+        for (var attempt = 0; attempt < 6; attempt++)
+            remaining.Add(await CountAttemptAsync(CancellationToken.None));
+
+        Assert.Equal([4, 3, 2, 1, 0, null], remaining);
+    }
+
+    [Fact]
+    public async Task CountAttemptAsync_NoEnrollment_ReturnsNull()
+    {
+        Assert.Null(await CountAttemptAsync(CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task CountAttemptAsync_RacingResponses_CountsEachOne()
+    {
+        await CreateEnrollmentAsync(CancellationToken.None);
+
+        var counts = await Task.WhenAll(
+            Enumerable.Range(0, 8).Select(_ => CountAttemptAsync(CancellationToken.None).AsTask())
+        );
+
+        Assert.Equal(5, counts.Count(count => count is not null));
+        Assert.Equal([0, 1, 2, 3, 4], counts.OfType<int>().Order());
+    }
+
+    [Fact]
+    public async Task CountAttemptAsync_LostSwap_ReadsTheEnrollmentAgain()
+    {
+        var state = new PendingEnrollmentState("envelope", 0, Now + TimeSpan.FromMinutes(1));
+        var value = JsonSerializer.SerializeToUtf8Bytes(
+            state,
+            PendingEnrollmentJsonContext.Default.PendingEnrollmentState
+        );
+        var mockRecordService = CreateStrictMock<IRecordService>();
+        mockRecordService
+            .Setup(x =>
+                x.ReadAsync(It.IsAny<CoordinationKey>(), null, It.IsAny<CancellationToken>())
+            )
+            .ReturnsAsync(
+                (CoordinationKey key, OperationOptions? _, CancellationToken _) =>
+                    new StoredRecord(key, value, new Revision(1))
+            )
+            .Verifiable(Times.Exactly(2));
+        var swaps = 0;
+        mockRecordService
+            .Setup(x =>
+                x.CompareAndSwapAsync(
+                    It.IsAny<CoordinationKey>(),
+                    new Revision(1),
+                    It.IsAny<ReadOnlyMemory<byte>>(),
+                    It.IsAny<RecordLifetime>(),
+                    null,
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .ReturnsAsync(() =>
+                ++swaps == 1
+                    ? RecordWriteResult.Conflict
+                    : RecordWriteResult.Written(new Revision(2))
+            )
+            .Verifiable(Times.Exactly(2));
+        var enrollments = CreateEnrollments(mockRecordService.Object, EnrollmentId);
+
+        var remaining = await enrollments.CountAttemptAsync(
+            MockContext.Object,
+            Owner,
+            EnrollmentId,
+            CancellationToken.None
+        );
+
+        Assert.Equal(4, remaining);
+    }
+
+    #endregion
+
+    #region TakeAsync Tests
+
+    [Fact]
+    public async Task TakeAsync_Twice_EndsTheEnrollmentOnce()
+    {
+        await CreateEnrollmentAsync(CancellationToken.None);
+
+        var first = await Enrollments.TakeAsync(
+            MockContext.Object,
+            Owner,
+            EnrollmentId,
+            CancellationToken.None
+        );
+        var second = await Enrollments.TakeAsync(
+            MockContext.Object,
+            Owner,
+            EnrollmentId,
+            CancellationToken.None
+        );
+
+        Assert.True(first);
+        Assert.False(second);
+        Assert.Null(await RevealAsync(Owner, CancellationToken.None));
+    }
+
+    #endregion
+}

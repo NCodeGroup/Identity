@@ -7,6 +7,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using NCode.Identity.Mail;
 using NCode.Identity.OpenId.Accounts.Authentication.EmailCodes;
+using NCode.Identity.OpenId.Accounts.Authentication.Enrollments;
 using NCode.Identity.OpenId.Accounts.Authentication.SecondFactorNotices;
 using NCode.Identity.OpenId.Authentication;
 using NCode.Identity.OpenId.Authentication.Endpoints.Token.Commands;
@@ -144,6 +145,7 @@ public static class DefaultRegistration
                 LocalAccountNoticeMailComposer
             >();
             serviceCollection.TryAddSingleton<LocalAccountSecondFactorNotifier>();
+            serviceCollection.TryAddSingleton<IPendingEnrollments, DefaultPendingEnrollments>();
 
             // Replace (not TryAdd) so this capability wins over the surface's default changer, which reports that no
             // change is supported, whatever the order the two registrations run in.

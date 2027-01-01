@@ -54,6 +54,7 @@ public class DefaultPresentedTokenValidatorTests : BaseTests
     private Mock<IReadOnlySettingCollection> MockClientSettings { get; }
     private List<Mock<IPresentedTokenStrategy>> Strategies { get; } = [];
     private List<ResolvedConnection> Allowed { get; } = [];
+    private List<ResolvedConnection> EnabledOnly { get; } = [];
     private ClaimsPrincipal Principal { get; } = CreatePrincipal();
     private DefaultPresentedTokenValidator Validator { get; }
 
@@ -106,6 +107,21 @@ public class DefaultPresentedTokenValidatorTests : BaseTests
                 )
             )
             .Returns(() => ValueTask.FromResult<IReadOnlyList<ResolvedConnection>>([.. Allowed]));
+
+        MockConnectionResolver
+            .Setup(x =>
+                x.GetEnabledAsync(
+                    MockContext.Object,
+                    ConnectionSignInMethods.Redirect,
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .Returns(() =>
+                ValueTask.FromResult<IReadOnlyList<ResolvedConnection>>([
+                    .. Allowed,
+                    .. EnabledOnly,
+                ])
+            );
 
         var mockLogger = CreateLooseMock<ILogger<DefaultPresentedTokenValidator>>();
         Validator = new DefaultPresentedTokenValidator(
@@ -591,6 +607,21 @@ public class DefaultPresentedTokenValidatorTests : BaseTests
     {
         var validation = Valid(JwtHeader, TenantAudiencePayload);
         AddConnection("corp", BothUses, validation);
+
+        var result = await ValidateAsync();
+
+        Assert.False(result.IsValid);
+        Assert.Equal("assertion", result.FailureReason);
+    }
+
+    [Fact]
+    public async Task ValidateAsync_WhenAnAssertionConnectionIsNotInTheClientsAllowedList_RefusesTheAssertionAsSubjectToken()
+    {
+        var validation = Valid(JwtHeader, TenantAudiencePayload);
+        AddConnection("corp", SubjectOnly, validation);
+        var partner = AddConnection("partner", BothUses);
+        Allowed.Remove(partner);
+        EnabledOnly.Add(partner);
 
         var result = await ValidateAsync();
 

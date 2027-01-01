@@ -101,14 +101,46 @@ internal sealed class DefaultConnectionResolver(
         ArgumentNullException.ThrowIfNull(clientSettings);
         ArgumentException.ThrowIfNullOrEmpty(signInMethod);
 
-        using var tenantScope = AmbientTenantAccessor.BeginScope(openIdContext.Tenant.TenantId);
-        await using var storeManager = await StoreManagerFactory.CreateAsync(cancellationToken);
-        var store = storeManager.GetStore<IConnectionStore>();
-
         // An unset allow list allows every enabled connection; a set one limits the read to its names.
         var names = clientSettings.TryGetValue(OpenIdSettingKeys.AllowedConnections, out var listed)
             ? listed
             : null;
+
+        return await ReadEnabledAsync(openIdContext, names, signInMethod, cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public async ValueTask<IReadOnlyList<ResolvedConnection>> GetEnabledAsync(
+        OpenIdContext openIdContext,
+        string signInMethod,
+        CancellationToken cancellationToken
+    )
+    {
+        ArgumentNullException.ThrowIfNull(openIdContext);
+        ArgumentException.ThrowIfNullOrEmpty(signInMethod);
+
+        return await ReadEnabledAsync(openIdContext, null, signInMethod, cancellationToken);
+    }
+
+    /// <summary>
+    /// Reads the enabled connections of the tenant with a registered strategy of a sign-in method, ordered by name.
+    /// </summary>
+    /// <param name="openIdContext">The context of the request.</param>
+    /// <param name="names">The names that limit the read, or <see langword="null"/> for every enabled connection.</param>
+    /// <param name="signInMethod">The sign-in method of the strategies to keep, compared ordinally.</param>
+    /// <param name="cancellationToken">The token to monitor for cancellation requests.</param>
+    /// <returns>The resolved connections.</returns>
+    private async ValueTask<IReadOnlyList<ResolvedConnection>> ReadEnabledAsync(
+        OpenIdContext openIdContext,
+        IReadOnlyCollection<string>? names,
+        string signInMethod,
+        CancellationToken cancellationToken
+    )
+    {
+        using var tenantScope = AmbientTenantAccessor.BeginScope(openIdContext.Tenant.TenantId);
+        await using var storeManager = await StoreManagerFactory.CreateAsync(cancellationToken);
+        var store = storeManager.GetStore<IConnectionStore>();
+
         // The store returns the connections ordered by name ordinally, and the filter below keeps that order.
         var connections = await store.GetEnabledSignInProjectionsAsync(names, cancellationToken);
 

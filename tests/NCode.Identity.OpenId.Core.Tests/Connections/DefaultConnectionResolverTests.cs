@@ -293,6 +293,26 @@ public class DefaultConnectionResolverTests : BaseTests
     }
 
     [Fact]
+    public async Task GetEnabledAsync_WhenTheClientLimitsItsConnections_ReturnsEveryEnabledConnectionOfTheMethod()
+    {
+        MockStore
+            .Setup(x => x.GetEnabledSignInProjectionsAsync(null, It.IsAny<CancellationToken>()))
+            .ReturnsAsync([
+                Connection("alpha"),
+                Connection("corp", strategy: "federated"),
+                Connection("zeta"),
+            ]);
+
+        var result = await Resolver.GetEnabledAsync(
+            MockContext.Object,
+            ConnectionSignInMethods.Password,
+            CancellationToken.None
+        );
+
+        Assert.Equal(["alpha", "zeta"], result.Select(item => item.Name));
+    }
+
+    [Fact]
     public async Task SelectAsync_WhenRequestedNameIsAllowed_SelectsIt()
     {
         MockStore

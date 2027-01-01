@@ -125,7 +125,8 @@ internal class DefaultPresentedTokenValidator(
         string? failure;
         if (isSubjectToken)
         {
-            var assertionListed = IsAssertionListed(allowed, issuer);
+            var enabled = await GetEnabledAsync(openIdContext, strategies, cancellationToken);
+            var assertionListed = IsAssertionListed(enabled, issuer);
             failure = CheckSubjectToken(
                 openIdContext,
                 openIdClient,
@@ -196,14 +197,7 @@ internal class DefaultPresentedTokenValidator(
         CancellationToken cancellationToken
     )
     {
-        var signInMethods = new List<string>();
-        foreach (var strategy in strategies)
-        {
-            if (!signInMethods.Contains(strategy.SignInMethod, StringComparer.Ordinal))
-            {
-                signInMethods.Add(strategy.SignInMethod);
-            }
-        }
+        var signInMethods = GetSignInMethods(strategies);
 
         var allowed = new List<ResolvedConnection>();
         foreach (var signInMethod in signInMethods)
@@ -218,6 +212,42 @@ internal class DefaultPresentedTokenValidator(
         }
 
         return allowed;
+    }
+
+    private async ValueTask<List<ResolvedConnection>> GetEnabledAsync(
+        OpenIdContext openIdContext,
+        List<IPresentedTokenStrategy> strategies,
+        CancellationToken cancellationToken
+    )
+    {
+        var signInMethods = GetSignInMethods(strategies);
+
+        var enabled = new List<ResolvedConnection>();
+        foreach (var signInMethod in signInMethods)
+        {
+            var connections = await ConnectionResolver.GetEnabledAsync(
+                openIdContext,
+                signInMethod,
+                cancellationToken
+            );
+            enabled.AddRange(connections);
+        }
+
+        return enabled;
+    }
+
+    private static List<string> GetSignInMethods(List<IPresentedTokenStrategy> strategies)
+    {
+        var signInMethods = new List<string>();
+        foreach (var strategy in strategies)
+        {
+            if (!signInMethods.Contains(strategy.SignInMethod, StringComparer.Ordinal))
+            {
+                signInMethods.Add(strategy.SignInMethod);
+            }
+        }
+
+        return signInMethods;
     }
 
     private static List<(
@@ -316,9 +346,9 @@ internal class DefaultPresentedTokenValidator(
         return narrowed;
     }
 
-    private static bool IsAssertionListed(List<ResolvedConnection> allowed, string issuer)
+    private static bool IsAssertionListed(List<ResolvedConnection> enabled, string issuer)
     {
-        foreach (var connection in allowed)
+        foreach (var connection in enabled)
         {
             if (connection.Strategy is not IPresentedTokenStrategy strategy)
                 continue;

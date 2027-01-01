@@ -1,5 +1,6 @@
-import type { ReactElement } from 'react';
+import { lazy, Suspense, type ReactElement } from 'react';
 import type { BrandingConfig } from '@ncodegroup/identity-config';
+import { Waiting } from '@ncodegroup/identity-ui';
 import { AuthorizationErrorPage } from './AuthorizationErrorPage.js';
 import { ConsentForm } from './ConsentForm.js';
 import { LoginForm } from './LoginForm.js';
@@ -12,7 +13,6 @@ import { PasswordPage } from './PasswordPage.js';
 import { ResetPasswordPage } from './ResetPasswordPage.js';
 import { SecondFactorChooserPage } from './SecondFactorChooserPage.js';
 import { SecurityConfirmPage } from './SecurityConfirmPage.js';
-import { SecurityEnrollPage } from './SecurityEnrollPage.js';
 import { SecurityPage } from './SecurityPage.js';
 import { SessionsPage } from './SessionsPage.js';
 import { SignInCodePage } from './SignInCodePage.js';
@@ -37,6 +37,11 @@ import {
 } from './params.js';
 import { EMPTY_SERVER_PAGE, type ServerPage } from './serverPage.js';
 import type { Messages } from './i18n/messages.js';
+
+// The one page that draws a QR code is its own chunk, so no other page loads the library that draws it (ADR-1151).
+const SecurityEnrollPage = lazy(() =>
+  import('./SecurityEnrollPage.js').then((m) => ({ default: m.SecurityEnrollPage })),
+);
 
 /** The per-request inputs the interactive surfaces render against, derived from the environment. */
 export type RouteContext = {
@@ -157,11 +162,15 @@ const ROUTES: readonly Route[] = [
       const { setup } = serverPage.secondFactor;
       // The host writes the setup into every page it serves here, so a page without one is no enrollment.
       return setup ? (
-        <SecurityEnrollPage
-          antiforgeryToken={antiforgeryToken}
-          setup={setup}
-          errorMessage={describeSecurityError(errorCode ?? null, messages)}
-        />
+        <Suspense
+          fallback={<Waiting testId="security-loading">{messages.security.loading}</Waiting>}
+        >
+          <SecurityEnrollPage
+            antiforgeryToken={antiforgeryToken}
+            setup={setup}
+            errorMessage={describeSecurityError(errorCode ?? null, messages)}
+          />
+        </Suspense>
       ) : (
         renderLogin(context)
       );

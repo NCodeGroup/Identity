@@ -133,10 +133,6 @@ export type Messages = {
     readonly title: string;
     readonly codePrompt: string;
     readonly chooserPrompt: string;
-    readonly emailCode: string;
-    readonly authenticatorApp: string;
-    readonly recoveryCode: string;
-    readonly passkey: string;
     readonly tooManyAttempts: string;
   };
   /** The messages the email-code pages show for the `error` codes the host redirects back with. */
@@ -188,7 +184,7 @@ export type Messages = {
     readonly setupUri: string;
     readonly name: string;
     readonly enroll: string;
-    readonly authenticatorApp: string;
+    readonly loading: string;
     /** The sentence above the QR code, which only the bundle draws. */
     readonly scan: string;
     /** The text that stands for the QR code for an end-user who can't see it. */

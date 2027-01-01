@@ -4,6 +4,9 @@ import { AppThemeProvider } from '@ncodegroup/identity-ui';
 import { resolveRoute, type RouteContext } from './routes.js';
 import { EMPTY_SERVER_PAGE, type ServerPage } from './serverPage.js';
 import { en } from './i18n/en.js';
+// The enrollment page is a lazily loaded chunk. Loading its module first lets the lazy component resolve from the
+// module cache, so the test waits for the page's render rather than a cold transform of its chunk.
+import './SecurityEnrollPage.js';
 
 const baseContext: RouteContext = {
   pathname: '/account/login',
@@ -259,7 +262,7 @@ describe('resolveRoute', () => {
     expect(screen.getByRole('alert')).toHaveTextContent(en.securityErrors.invalidPassword);
   });
 
-  it('renders the enrollment surface only with the setup the host wrote', () => {
+  it('renders the enrollment surface only with the setup the host wrote', async () => {
     const context = {
       ...baseContext,
       pathname: '/account/security/enroll',
@@ -279,11 +282,12 @@ describe('resolveRoute', () => {
       },
     });
     const wrongCode = renderRoute({ ...context, serverPage });
-    expect(screen.getByText('ABCD EFGH')).toBeInTheDocument();
+    expect(await screen.findByText('ABCD EFGH')).toBeInTheDocument();
     expect(screen.getByRole('alert')).toHaveTextContent(en.emailCodeErrors.invalidCode);
     wrongCode.unmount();
 
     renderRoute({ ...context, errorCode: null, serverPage });
+    expect(await screen.findByText('ABCD EFGH')).toBeInTheDocument();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 

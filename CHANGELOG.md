@@ -4511,12 +4511,12 @@ Until the first stable release, the [Unreleased] section describes the product a
   re-activates the retired key. Every replica reloads an owner's keys within
   `SecretProtection:MasterKeys:RefreshInterval` (five minutes) without a KMS call and drops a destroyed key, and a
   notification makes them reload at once. The data keys that a retired key wraps are rewrapped under the active key by
-  `ISecretProtector.Rewrap`, which copies the payload unchanged, for the stored secrets of a tenant, its clients and its
-  resource servers and the grant payloads of a tenant. The rewrap and the destruction check read each owner's values
-  once, and only those under a retired key, and a value that cannot be rewrapped is logged and keeps its key. A retired
-  key is destroyed after `RetirementGrace` (30 days) once no registered `IProtectedValueSource` reports a value that
-  names it, and the Data Protection key ring keeps the retired platform key while a live ring key names it.
-  `IMasterKeyManager` reports, rotates, rewraps and destroys; `IMasterKeyChangeObserver` hears of each change;
+  `ISecretProtector.Rewrap`, which copies the payload unchanged, for the stored secrets of a tenant, its clients, its
+  resource servers and its connections and the grant payloads of a tenant. The rewrap and the destruction check read
+  each owner's values once, and only those under a retired key, and a value that cannot be rewrapped is logged and keeps
+  its key. A retired key is destroyed after `RetirementGrace` (30 days) once no registered `IProtectedValueSource`
+  reports a value that names it, and the Data Protection key ring keeps the retired platform key while a live ring key
+  names it. `IMasterKeyManager` reports, rotates, rewraps and destroys; `IMasterKeyChangeObserver` hears of each change;
   `master_key.rotated` and `master_key.destroyed` are `key` audit events; and the management console shows the keys of a
   tenant and of the platform with a confirmed "Rekey" action that says how long to wait when it comes too soon
   ([#171](https://github.com/NCodeGroup/Identity/issues/171),

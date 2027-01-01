@@ -1727,6 +1727,8 @@ NCode.Identity.OpenId.Authentication.Tokens.Models.CreateSecurityTokenRequest.Re
 NCode.Identity.OpenId.Authentication.Tokens.Models.CreateSecurityTokenRequest.RefreshTokenLineageId.init -> void
 NCode.Identity.OpenId.Authentication.Tokens.Models.CreateSecurityTokenRequest.RefreshTokenLineageCreatedWhen.get -> System.DateTimeOffset?
 NCode.Identity.OpenId.Authentication.Tokens.Models.CreateSecurityTokenRequest.RefreshTokenLineageCreatedWhen.init -> void
+NCode.Identity.OpenId.Authentication.Tokens.Models.CreateSecurityTokenRequest.ExpiresNoLaterThan.get -> System.DateTimeOffset?
+NCode.Identity.OpenId.Authentication.Tokens.Models.CreateSecurityTokenRequest.ExpiresNoLaterThan.init -> void
 NCode.Identity.OpenId.Authentication.Tokens.Models.CreateSecurityTokenRequest.RequestClaims.get -> NCode.Identity.OpenId.Authentication.Endpoints.Authorization.Messages.IRequestClaims?
 NCode.Identity.OpenId.Authentication.Tokens.Models.CreateSecurityTokenRequest.RequestClaims.init -> void
 NCode.Identity.OpenId.Authentication.Tokens.Models.CreateSecurityTokenRequest.State.get -> string?

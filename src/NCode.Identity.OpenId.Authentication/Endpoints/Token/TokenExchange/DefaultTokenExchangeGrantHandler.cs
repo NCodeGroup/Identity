@@ -110,7 +110,11 @@ internal class DefaultTokenExchangeGrantHandler(
             return subjectResult.Error;
         }
 
-        if (!IsRequesterEntitled(openIdClient, subjectResult.Payload))
+        // A token of another issuer was judged through its connection, which is the entitlement: the validator checked
+        // its audience, so the client need not be the one it was issued to. See ADR-1565.
+        var presentedConnection = subjectResult.Connection;
+        var isPresentedToken = presentedConnection is not null;
+        if (!isPresentedToken && !IsRequesterEntitled(openIdClient, subjectResult.Payload))
         {
             return errorFactory
                 .InvalidRequest("The subject_token was not issued to the requesting client.")
@@ -144,6 +148,46 @@ internal class DefaultTokenExchangeGrantHandler(
                     $"The requested_token_type '{requestedTokenType}' is not supported by this authorization server."
                 )
                 .WithStatusCode(StatusCodes.Status400BadRequest);
+        }
+
+        // A token that an upstream provider issued, or that the tenant issued for one, never begins a refresh-token
+        // family, and the token issued for it expires no later than the token it was exchanged for. See ADR-1565.
+        var carriesPresentedClaim =
+            !isPresentedToken && IsPresentedTokenIssuedByTenant(subjectResult.Payload);
+        DateTimeOffset? expiresNoLaterThan = null;
+        if (isPresentedToken || carriesPresentedClaim)
+        {
+            if (
+                string.Equals(
+                    requestedTokenType,
+                    OpenIdProtocol.TokenTypeIdentifiers.RefreshToken,
+                    StringComparison.Ordinal
+                )
+            )
+            {
+                return errorFactory
+                    .InvalidRequest(
+                        "Issuing a refresh token via token exchange is not allowed for a presented token."
+                    )
+                    .WithStatusCode(StatusCodes.Status400BadRequest);
+            }
+        }
+
+        if (carriesPresentedClaim)
+        {
+            var hasExp = subjectResult.Payload.TryGetPropertyNumericDate(
+                JoseClaimNames.Payload.Exp,
+                out var subjectExpiresWhen
+            );
+            var utcNow = TimeProvider.GetUtcNowWithPrecisionInSeconds();
+            if (!hasExp || subjectExpiresWhen <= utcNow)
+            {
+                return errorFactory
+                    .InvalidRequest("The subject_token has no expiry later than the request.")
+                    .WithStatusCode(StatusCodes.Status400BadRequest);
+            }
+
+            expiresNoLaterThan = subjectExpiresWhen;
         }
 
         if (
@@ -213,6 +257,7 @@ internal class DefaultTokenExchangeGrantHandler(
                 tokenRequest,
                 actorToken,
                 subjectResult.Payload,
+                isPresentedToken,
                 cancellationToken
             );
             if (delegationError.Error is not null)
@@ -224,11 +269,19 @@ internal class DefaultTokenExchangeGrantHandler(
             actClaim = delegationError.ActClaim;
         }
 
-        var principalId = await ResolvePrincipalIdOrDefaultAsync(
-            openIdContext,
-            subjectResult.Principal,
-            cancellationToken
-        );
+        var principalId = presentedConnection is null
+            ? await ResolvePrincipalIdOrDefaultAsync(
+                openIdContext,
+                subjectResult.Principal,
+                cancellationToken
+            )
+            : await ResolvePresentedPrincipalIdOrDefaultAsync(
+                openIdContext,
+                presentedConnection,
+                subjectResult.Principal,
+                subjectResult.Payload,
+                cancellationToken
+            );
         if (string.IsNullOrEmpty(principalId))
         {
             return errorFactory
@@ -238,11 +291,18 @@ internal class DefaultTokenExchangeGrantHandler(
                 .WithStatusCode(StatusCodes.Status400BadRequest);
         }
 
-        var connectedSubject = await GetConnectedSubjectOrDefaultAsync(
-            openIdContext,
-            subjectResult.Principal,
-            cancellationToken
-        );
+        var connectedSubject = presentedConnection is null
+            ? await GetConnectedSubjectOrDefaultAsync(
+                openIdContext,
+                subjectResult.Principal,
+                cancellationToken
+            )
+            : CreatePresentedSubject(
+                openIdContext,
+                presentedConnection,
+                subjectResult.Principal,
+                principalId
+            );
         if (connectedSubject is null)
         {
             return errorFactory
@@ -253,7 +313,7 @@ internal class DefaultTokenExchangeGrantHandler(
         var createdWhen = TimeProvider.GetUtcNowWithPrecisionInSeconds();
         var authenticationProperties = new AuthenticationProperties
         {
-            IssuedUtc = ReadAuthTime(subjectResult.Payload) ?? createdWhen,
+            IssuedUtc = ReadSubjectAuthTime(subjectResult.Payload, isPresentedToken, createdWhen),
         };
 
         // The subject token was validated as one this tenant issued, so the subject belongs to this tenant; an ID token
@@ -304,6 +364,8 @@ internal class DefaultTokenExchangeGrantHandler(
             actClaim,
             createdWhen,
             lineageCreatedWhen,
+            expiresNoLaterThan,
+            isPresentedToken || carriesPresentedClaim,
             proofOfPossessionBinding,
             cancellationToken
         );
@@ -321,6 +383,7 @@ internal class DefaultTokenExchangeGrantHandler(
         ITokenRequest tokenRequest,
         string actorToken,
         JsonElement subjectPayload,
+        bool isPresentedToken,
         CancellationToken cancellationToken
     )
     {
@@ -381,14 +444,20 @@ internal class DefaultTokenExchangeGrantHandler(
             openIdContext,
             subjectPayload,
             actorResult.Payload,
-            actorSub
+            actorSub,
+            isPresentedToken
         );
         if (mayActError is not null)
         {
             return new DelegationResult(mayActError, null, null);
         }
 
-        var actClaim = BuildActClaim(actorResult.Payload, actorSub, subjectPayload);
+        var actClaim = BuildActClaim(
+            actorResult.Payload,
+            actorSub,
+            subjectPayload,
+            isPresentedToken
+        );
 
         // The actor principal is identified in the act claim; it does not need full principal resolution because the
         // issued token's subject remains the delegating party, not the actor.
@@ -399,7 +468,8 @@ internal class DefaultTokenExchangeGrantHandler(
         OpenIdContext openIdContext,
         JsonElement subjectPayload,
         JsonElement actorPayload,
-        string actorSub
+        string actorSub,
+        bool isPresentedToken
     )
     {
         var errorFactory = openIdContext.ErrorFactory;
@@ -435,11 +505,21 @@ internal class DefaultTokenExchangeGrantHandler(
             }
         }
 
-        // When may_act pins an issuer, it must match this tenant (self-issued tokens only in this implementation).
+        // When may_act pins an issuer, it must match this tenant (self-issued tokens only in this implementation). A
+        // presented token's may_act authorizes an actor only when it names the tenant's issuer, since the upstream
+        // provider does not speak for this tenant's actors.
         var mayActIssuer = mayAct.GetStringOrNull(JoseClaimNames.Payload.Iss);
+        var issuerRequired = isPresentedToken && string.IsNullOrEmpty(mayActIssuer);
         if (
-            !string.IsNullOrEmpty(mayActIssuer)
-            && !string.Equals(mayActIssuer, openIdContext.Tenant.Issuer, StringComparison.Ordinal)
+            issuerRequired
+            || (
+                !string.IsNullOrEmpty(mayActIssuer)
+                && !string.Equals(
+                    mayActIssuer,
+                    openIdContext.Tenant.Issuer,
+                    StringComparison.Ordinal
+                )
+            )
         )
         {
             return errorFactory
@@ -453,7 +533,8 @@ internal class DefaultTokenExchangeGrantHandler(
     private static Dictionary<string, object> BuildActClaim(
         JsonElement actorPayload,
         string actorSub,
-        JsonElement subjectPayload
+        JsonElement subjectPayload,
+        bool isPresentedToken
     )
     {
         var act = new Dictionary<string, object>(StringComparer.Ordinal)
@@ -468,9 +549,11 @@ internal class DefaultTokenExchangeGrantHandler(
         }
 
         // Preserve the delegation chain: if the subject token already carries an act claim, nest it inside the new
-        // actor's act claim so the full chain of prior actors remains expressible (RFC 8693 §4.1).
+        // actor's act claim so the full chain of prior actors remains expressible (RFC 8693 §4.1). An upstream
+        // provider's act claim is not a chain this tenant vouches for, so a presented token's is not copied.
         if (
-            subjectPayload.TryGetProperty(JoseClaimNames.Payload.Act, out var existingAct)
+            !isPresentedToken
+            && subjectPayload.TryGetProperty(JoseClaimNames.Payload.Act, out var existingAct)
             && existingAct.ValueKind == JsonValueKind.Object
         )
         {
@@ -493,6 +576,80 @@ internal class DefaultTokenExchangeGrantHandler(
             storeManager,
             cancellationToken
         );
+    }
+
+    private async ValueTask<string?> ResolvePresentedPrincipalIdOrDefaultAsync(
+        OpenIdContext openIdContext,
+        ResolvedConnection connection,
+        ClaimsPrincipal principal,
+        JsonElement payload,
+        CancellationToken cancellationToken
+    )
+    {
+        var subject = openIdContext.GetSubjectId(principal);
+        if (string.IsNullOrEmpty(subject))
+        {
+            return null;
+        }
+
+        var identity = new ConnectionIdentity
+        {
+            Connection = connection,
+            Subject = subject,
+            Issuer = payload.GetStringOrNull(JoseClaimNames.Payload.Iss),
+            User = principal,
+        };
+        return await PrincipalResolver.ResolvePrincipalIdAsync(
+            openIdContext,
+            identity,
+            cancellationToken
+        );
+    }
+
+    private static ClaimsPrincipal CreatePresentedSubject(
+        OpenIdContext openIdContext,
+        ResolvedConnection connection,
+        ClaimsPrincipal principal,
+        string principalId
+    )
+    {
+        var connectedSubject = openIdContext.NormalizeSubjectId(principal, principalId);
+        var identity = openIdContext.Environment.GetSubjectIdentity(connectedSubject);
+        var connectionClaim = new Claim(
+            ConnectionClaimTypes.Connection,
+            connection.Connection.ConnectionId
+        );
+        identity.AddClaim(connectionClaim);
+        return connectedSubject;
+    }
+
+    private static bool IsPresentedTokenIssuedByTenant(JsonElement payload) =>
+        payload.TryGetProperty(ConnectionClaimTypes.Presented, out var presented)
+        && presented.ValueKind == JsonValueKind.True;
+
+    private static DateTimeOffset ReadSubjectAuthTime(
+        JsonElement payload,
+        bool isPresentedToken,
+        DateTimeOffset createdWhen
+    )
+    {
+        var authTime = ReadAuthTime(payload);
+        if (!isPresentedToken)
+        {
+            return authTime ?? createdWhen;
+        }
+
+        if (authTime is null)
+        {
+            authTime = payload.TryGetPropertyNumericDate(
+                JoseClaimNames.Payload.Iat,
+                out var issuedAt
+            )
+                ? issuedAt
+                : null;
+        }
+
+        return authTime is { } value && value < createdWhen ? value : createdWhen;
     }
 
     /// <summary>
@@ -584,6 +741,8 @@ internal class DefaultTokenExchangeGrantHandler(
         IReadOnlyDictionary<string, object>? actClaim,
         DateTimeOffset createdWhen,
         DateTimeOffset? lineageCreatedWhen,
+        DateTimeOffset? expiresNoLaterThan,
+        bool carriesPresentedClaim,
         ProofOfPossessionBinding proofOfPossessionBinding,
         CancellationToken cancellationToken
     )
@@ -596,22 +755,29 @@ internal class DefaultTokenExchangeGrantHandler(
         // specific resource servers; combine them into the resource set the credential resolver honors.
         var resources = CombineAudienceAndResources(tokenRequest);
 
+        var extraPayloadClaims = new Dictionary<string, object>(StringComparer.Ordinal);
+        if (actClaim is not null)
+        {
+            extraPayloadClaims[JoseClaimNames.Payload.Act] = actClaim;
+        }
+
+        if (carriesPresentedClaim)
+        {
+            extraPayloadClaims[ConnectionClaimTypes.Presented] = true;
+        }
+
         var securityTokenRequest = new CreateSecurityTokenRequest
         {
             CreatedWhen = createdWhen,
             RefreshTokenLineageCreatedWhen = lineageCreatedWhen,
+            ExpiresNoLaterThan = expiresNoLaterThan,
             GrantType = OpenIdProtocol.GrantTypes.TokenExchange,
             OriginalScopes = effectiveScopes,
             EffectiveScopes = effectiveScopes,
             Resources = resources,
             SubjectAuthentication = grant.SubjectAuthentication,
             Confirmation = proofOfPossessionBinding.Confirmation,
-            ExtraPayloadClaims = actClaim is null
-                ? null
-                : new Dictionary<string, object>(StringComparer.Ordinal)
-                {
-                    [JoseClaimNames.Payload.Act] = actClaim,
-                },
+            ExtraPayloadClaims = extraPayloadClaims.Count == 0 ? null : extraPayloadClaims,
         };
 
         if (

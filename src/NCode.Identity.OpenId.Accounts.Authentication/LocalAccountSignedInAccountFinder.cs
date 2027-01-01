@@ -183,4 +183,39 @@ internal sealed class LocalAccountSignedInAccountFinder(
 
         return (account, localConnection);
     }
+
+    /// <summary>
+    /// Finds the enabled local account of the signed-in end user and the store that holds its second-factor
+    /// credentials.
+    /// </summary>
+    /// <param name="storeManager">The <see cref="IStoreManager"/> whose stores are read.</param>
+    /// <param name="openIdContext">The resolved <see cref="OpenIdContext"/> that reads the principal's
+    /// identifier.</param>
+    /// <param name="principal">The <see cref="ClaimsPrincipal"/> of the signed-in end user.</param>
+    /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous
+    /// operation.</param>
+    /// <returns>
+    /// The <see cref="PersistedLocalAccount"/> and its <see cref="ILocalAccountCredentialStore"/>, or
+    /// <see langword="null"/> when the principal has no single account, the account is disabled or its store holds no
+    /// credentials.
+    /// </returns>
+    public async ValueTask<(
+        PersistedLocalAccount Account,
+        ILocalAccountCredentialStore Store
+    )?> FindCredentialHolderAsync(
+        IStoreManager storeManager,
+        OpenIdContext openIdContext,
+        ClaimsPrincipal principal,
+        CancellationToken cancellationToken
+    )
+    {
+        var found = await FindAsync(storeManager, openIdContext, principal, cancellationToken);
+        if (found is not { Account: { IsEnabled: true } account, Connection: var connection })
+        {
+            return null;
+        }
+
+        var store = Catalog.GetCredentialStoreOrDefault(storeManager, connection.Connection);
+        return store is null ? null : (account, store);
+    }
 }

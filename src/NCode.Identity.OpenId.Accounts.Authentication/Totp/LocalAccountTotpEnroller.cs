@@ -5,6 +5,7 @@ using System.Diagnostics.CodeAnalysis;
 using System.Runtime.CompilerServices;
 using Microsoft.Extensions.Logging;
 using NCode.Buffers;
+using NCode.Identity.Cryptography;
 using NCode.Identity.Json;
 using NCode.Identity.OpenId.Accounts.Authentication.Enrollments;
 using NCode.Identity.OpenId.Accounts.Authentication.Logging;
@@ -30,8 +31,8 @@ namespace NCode.Identity.OpenId.Accounts.Authentication.Totp;
 internal sealed class LocalAccountTotpEnroller(
     IStoreManagerFactory storeManagerFactory,
     LocalAccountSignedInAccountFinder signedInAccountFinder,
-    LocalAccountStoreCatalog localAccountStoreCatalog,
     IPendingEnrollments pendingEnrollments,
+    ICryptoService cryptoService,
     IPersistedPayloadSerializer payloadSerializer,
     LocalAccountSecondFactorNotifier notifier,
     IAuditEventRecorder auditEventRecorder,
@@ -52,8 +53,8 @@ internal sealed class LocalAccountTotpEnroller(
     private IStoreManagerFactory StoreManagerFactory { get; } = storeManagerFactory;
     private LocalAccountSignedInAccountFinder SignedInAccountFinder { get; } =
         signedInAccountFinder;
-    private LocalAccountStoreCatalog LocalAccountStoreCatalog { get; } = localAccountStoreCatalog;
     private IPendingEnrollments PendingEnrollments { get; } = pendingEnrollments;
+    private ICryptoService CryptoService { get; } = cryptoService;
     private IPersistedPayloadSerializer PayloadSerializer { get; } = payloadSerializer;
     private LocalAccountSecondFactorNotifier Notifier { get; } = notifier;
     private IAuditEventRecorder AuditEventRecorder { get; } = auditEventRecorder;
@@ -123,24 +124,12 @@ internal sealed class LocalAccountTotpEnroller(
             return null;
         }
 
-        var found = await SignedInAccountFinder.FindAsync(
+        return await SignedInAccountFinder.FindCredentialHolderAsync(
             storeManager,
             context.OpenIdContext,
             context.Principal,
             cancellationToken
         );
-        if (
-            found is not { Account: { IsEnabled: true } account, Connection: var accountConnection }
-        )
-        {
-            return null;
-        }
-
-        var store = LocalAccountStoreCatalog.GetCredentialStoreOrDefault(
-            storeManager,
-            accountConnection.Connection
-        );
-        return store is null ? null : (account, store);
     }
 
     /// <summary>
@@ -424,7 +413,7 @@ internal sealed class LocalAccountTotpEnroller(
         {
             TenantId = account.TenantId,
             LocalAccountId = account.LocalAccountId,
-            CredentialId = Guid.CreateVersion7(now).ToString("N"),
+            CredentialId = CryptoService.GenerateResourceId(),
             Kind = Kind,
             Name = credentialName,
             CreatedWhen = now,

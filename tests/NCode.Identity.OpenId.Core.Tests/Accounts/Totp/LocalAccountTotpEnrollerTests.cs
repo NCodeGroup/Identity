@@ -7,12 +7,13 @@ using Microsoft.Extensions.Logging.Testing;
 using Microsoft.Extensions.Time.Testing;
 using Moq;
 using NCode.Buffers;
+using NCode.Identity.Cryptography;
 using NCode.Identity.Mail;
+using NCode.Identity.OpenId.Accounts.Authentication;
 using NCode.Identity.OpenId.Accounts.Authentication.Enrollments;
 using NCode.Identity.OpenId.Accounts.Authentication.SecondFactorNotices;
 using NCode.Identity.OpenId.Accounts.Authentication.Totp;
 using NCode.Identity.OpenId.Accounts.DataContracts;
-using NCode.Identity.OpenId.Accounts.Stores;
 using NCode.Identity.OpenId.Authentication.Interactive;
 using NCode.Identity.OpenId.Contexts;
 using NCode.Identity.OpenId.Settings;
@@ -24,11 +25,13 @@ namespace NCode.Identity.OpenId.Core.Tests.Accounts.Totp;
 public sealed class LocalAccountTotpEnrollerTests : BaseSignedInAccountTests
 {
     private const string EnrollmentId = "enrollment-1";
+    private const string CredentialId = "credential-new";
 
     private static InteractiveLocale Locale { get; } = LocalAccountMailComposerTests.CreateLocale();
     private static PendingEnrollmentOwner Owner { get; } = new("totp", LocalAccountId, "session-1");
 
     private Mock<IPendingEnrollments> MockPendingEnrollments { get; }
+    private Mock<ICryptoService> MockCryptoService { get; }
     private Mock<IMailTransport> MockMailTransport { get; }
     private FakeLogger<LocalAccountTotpEnroller> Logger { get; } = new();
     private LocalAccountTotpEnroller Enroller { get; }
@@ -37,8 +40,9 @@ public sealed class LocalAccountTotpEnrollerTests : BaseSignedInAccountTests
     public LocalAccountTotpEnrollerTests()
     {
         MockPendingEnrollments = CreateStrictMock<IPendingEnrollments>();
+        MockCryptoService = CreateStrictMock<ICryptoService>();
         MockMailTransport = CreateStrictMock<IMailTransport>();
-        Enroller = CreateEnroller(Catalog);
+        Enroller = CreateEnroller(AccountFinder);
         Context = new InteractiveSecondFactorEnrollmentContext
         {
             OpenIdContext = MockContext.Object,
@@ -49,12 +53,14 @@ public sealed class LocalAccountTotpEnrollerTests : BaseSignedInAccountTests
         };
     }
 
-    private LocalAccountTotpEnroller CreateEnroller(LocalAccountStoreCatalog catalog) =>
+    private LocalAccountTotpEnroller CreateEnroller(
+        LocalAccountSignedInAccountFinder accountFinder
+    ) =>
         new(
             MockStoreManagerFactory.Object,
-            AccountFinder,
-            catalog,
+            accountFinder,
             MockPendingEnrollments.Object,
+            MockCryptoService.Object,
             TotpTestData.CreateSerializer(),
             new LocalAccountSecondFactorNotifier(
                 CreateStrictMock<IMailSender>().Object,
@@ -133,6 +139,13 @@ public sealed class LocalAccountTotpEnrollerTests : BaseSignedInAccountTests
             .ReturnsAsync(isTaken)
             .Verifiable();
 
+    // The identifier of a stored authenticator holds 128 random bits.
+    private void SetupCredentialId() =>
+        MockCryptoService
+            .Setup(x => x.GenerateKey(16, BinaryTextFormat.Base64UrlStrict))
+            .Returns(CredentialId)
+            .Verifiable();
+
     private async ValueTask<InteractiveSecondFactorEnrollmentResult> ConfirmAsync(
         string code,
         string name,
@@ -197,7 +210,9 @@ public sealed class LocalAccountTotpEnrollerTests : BaseSignedInAccountTests
     {
         SetupEnabled();
         SetupAccount(CreateAccount());
-        var enroller = CreateEnroller(LocalAccountStoreSetup.CreateCatalog(MockLocalAccountStore));
+        var enroller = CreateEnroller(
+            CreateAccountFinder(LocalAccountStoreSetup.CreateCatalog(MockLocalAccountStore))
+        );
 
         Assert.False(await enroller.CanEnrollAsync(Context, CancellationToken.None));
     }
@@ -342,6 +357,7 @@ public sealed class LocalAccountTotpEnrollerTests : BaseSignedInAccountTests
         SetupCount(remaining: 4);
         SetupReveal();
         SetupTake(isTaken: true);
+        SetupCredentialId();
         PersistedLocalAccountCredential? stored = null;
         byte[]? storedSecret = null;
         MockCredentialStore
@@ -389,8 +405,9 @@ public sealed class LocalAccountTotpEnrollerTests : BaseSignedInAccountTests
 
         Assert.True(result.IsAccepted);
         Assert.NotNull(stored);
-        Assert.Equal(stored.CredentialId, result.CredentialId);
-        Assert.Equal(stored.CredentialId, auditedId);
+        Assert.Equal(CredentialId, stored.CredentialId);
+        Assert.Equal(CredentialId, result.CredentialId);
+        Assert.Equal(CredentialId, auditedId);
         Assert.Equal(TenantId, stored.TenantId);
         Assert.Equal(LocalAccountId, stored.LocalAccountId);
         Assert.Equal(SecondFactorKinds.Totp, stored.Kind);
@@ -490,6 +507,7 @@ public sealed class LocalAccountTotpEnrollerTests : BaseSignedInAccountTests
         SetupCount(remaining: 4);
         SetupReveal();
         SetupTake(isTaken: true);
+        SetupCredentialId();
         PersistedLocalAccountCredential? added = null;
         PersistedLocalAccountCredential? read = null;
         MockCredentialStore.SetupCredentials(() =>
@@ -561,6 +579,7 @@ public sealed class LocalAccountTotpEnrollerTests : BaseSignedInAccountTests
         SetupCount(remaining: 4);
         SetupReveal();
         SetupTake(isTaken: true);
+        SetupCredentialId();
         PersistedLocalAccountCredential? added = null;
         MockCredentialStore.SetupCredentials(() =>
             added is null ? [] : throw new InvalidOperationException("The store is down.")

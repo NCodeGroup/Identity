@@ -21,7 +21,6 @@ namespace NCode.Identity.OpenId.Accounts.Authentication;
 internal sealed class LocalAccountInteractiveSecondFactorManager(
     IStoreManagerFactory storeManagerFactory,
     LocalAccountSignedInAccountFinder signedInAccountFinder,
-    LocalAccountStoreCatalog localAccountStoreCatalog,
     IEnumerable<IInteractiveSecondFactorEnroller> enrollers,
     LocalAccountSecondFactorNotifier notifier,
     IAuditEventRecorder auditEventRecorder
@@ -35,7 +34,6 @@ internal sealed class LocalAccountInteractiveSecondFactorManager(
     private IStoreManagerFactory StoreManagerFactory { get; } = storeManagerFactory;
     private LocalAccountSignedInAccountFinder SignedInAccountFinder { get; } =
         signedInAccountFinder;
-    private LocalAccountStoreCatalog LocalAccountStoreCatalog { get; } = localAccountStoreCatalog;
     private IReadOnlyList<IInteractiveSecondFactorEnroller> Enrollers { get; } = [.. enrollers];
     private LocalAccountSecondFactorNotifier Notifier { get; } = notifier;
     private IAuditEventRecorder AuditEventRecorder { get; } = auditEventRecorder;
@@ -58,43 +56,6 @@ internal sealed class LocalAccountInteractiveSecondFactorManager(
         return kind;
     }
 
-    /// <summary>
-    /// Finds the enabled local account of the end user and the store that holds its credentials.
-    /// </summary>
-    /// <param name="storeManager">The unit of work that reads the account.</param>
-    /// <param name="openIdContext">The context of the request.</param>
-    /// <param name="principal">The principal of the end user.</param>
-    /// <param name="cancellationToken">The token to monitor for cancellation requests.</param>
-    /// <returns>The account and its credential store, or <see langword="null"/> when there is no such account or its
-    /// store holds no credentials.</returns>
-    private async ValueTask<(
-        PersistedLocalAccount Account,
-        ILocalAccountCredentialStore Store
-    )?> FindAccountAsync(
-        IStoreManager storeManager,
-        OpenIdContext openIdContext,
-        ClaimsPrincipal principal,
-        CancellationToken cancellationToken
-    )
-    {
-        var found = await SignedInAccountFinder.FindAsync(
-            storeManager,
-            openIdContext,
-            principal,
-            cancellationToken
-        );
-        if (found is not { Account: { IsEnabled: true } account, Connection: var connection })
-        {
-            return null;
-        }
-
-        var store = LocalAccountStoreCatalog.GetCredentialStoreOrDefault(
-            storeManager,
-            connection.Connection
-        );
-        return store is null ? null : (account, store);
-    }
-
     /// <inheritdoc />
     public async ValueTask<IReadOnlyList<InteractiveSecondFactorCredential>?> ListOrDefaultAsync(
         OpenIdContext openIdContext,
@@ -103,7 +64,7 @@ internal sealed class LocalAccountInteractiveSecondFactorManager(
     )
     {
         await using var storeManager = await StoreManagerFactory.CreateAsync(cancellationToken);
-        var found = await FindAccountAsync(
+        var found = await SignedInAccountFinder.FindCredentialHolderAsync(
             storeManager,
             openIdContext,
             principal,
@@ -118,8 +79,7 @@ internal sealed class LocalAccountInteractiveSecondFactorManager(
         var listed = new List<InteractiveSecondFactorCredential>(credentials.Count);
         foreach (var credential in credentials)
         {
-            var isSuspended =
-                credential.FailureCount >= LocalAccountCredentialLimits.SuspendedFailureCount;
+            var isSuspended = LocalAccountCredentialLimits.IsSuspended(credential);
             var item = new InteractiveSecondFactorCredential
             {
                 CredentialId = credential.CredentialId,
@@ -147,7 +107,7 @@ internal sealed class LocalAccountInteractiveSecondFactorManager(
         for (var round = 1; ; round++)
         {
             await using var storeManager = await StoreManagerFactory.CreateAsync(cancellationToken);
-            var found = await FindAccountAsync(
+            var found = await SignedInAccountFinder.FindCredentialHolderAsync(
                 storeManager,
                 openIdContext,
                 principal,

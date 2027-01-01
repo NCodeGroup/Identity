@@ -7,7 +7,6 @@ using NCode.Identity.Mail;
 using NCode.Identity.OpenId.Accounts.Authentication;
 using NCode.Identity.OpenId.Accounts.Authentication.SecondFactorNotices;
 using NCode.Identity.OpenId.Accounts.DataContracts;
-using NCode.Identity.OpenId.Accounts.Stores;
 using NCode.Identity.OpenId.Authentication.Interactive;
 using NCode.Identity.OpenId.Core.Tests.Accounts.Totp;
 using NCode.Identity.Persistence.Stores;
@@ -30,16 +29,15 @@ public sealed class LocalAccountInteractiveSecondFactorManagerTests : BaseSigned
         MockMailSender = CreateStrictMock<IMailSender>();
         MockMailTransport = CreateStrictMock<IMailTransport>();
         MockEnroller = CreateStrictMock<IInteractiveSecondFactorEnroller>();
-        Manager = CreateManager(Catalog);
+        Manager = CreateManager(AccountFinder);
     }
 
     private LocalAccountInteractiveSecondFactorManager CreateManager(
-        LocalAccountStoreCatalog catalog
+        LocalAccountSignedInAccountFinder accountFinder
     ) =>
         new(
             MockStoreManagerFactory.Object,
-            AccountFinder,
-            catalog,
+            accountFinder,
             [MockEnroller.Object],
             new LocalAccountSecondFactorNotifier(
                 MockMailSender.Object,
@@ -151,7 +149,9 @@ public sealed class LocalAccountInteractiveSecondFactorManagerTests : BaseSigned
     public async Task ListOrDefaultAsync_StoreWithoutCredentials_ReturnsNull()
     {
         SetupAccount(CreateAccount());
-        var manager = CreateManager(LocalAccountStoreSetup.CreateCatalog(MockLocalAccountStore));
+        var manager = CreateManager(
+            CreateAccountFinder(LocalAccountStoreSetup.CreateCatalog(MockLocalAccountStore))
+        );
 
         Assert.Null(
             await manager.ListOrDefaultAsync(MockContext.Object, Principal, CancellationToken.None)

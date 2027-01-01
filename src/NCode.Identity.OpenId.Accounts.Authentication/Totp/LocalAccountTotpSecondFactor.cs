@@ -27,7 +27,6 @@ namespace NCode.Identity.OpenId.Accounts.Authentication.Totp;
 internal sealed class LocalAccountTotpSecondFactor(
     IStoreManagerFactory storeManagerFactory,
     LocalAccountSignedInAccountFinder signedInAccountFinder,
-    LocalAccountStoreCatalog localAccountStoreCatalog,
     IPersistedPayloadSerializer payloadSerializer,
     IAuditEventRecorder auditEventRecorder,
     TimeProvider timeProvider
@@ -41,7 +40,6 @@ internal sealed class LocalAccountTotpSecondFactor(
     private IStoreManagerFactory StoreManagerFactory { get; } = storeManagerFactory;
     private LocalAccountSignedInAccountFinder SignedInAccountFinder { get; } =
         signedInAccountFinder;
-    private LocalAccountStoreCatalog LocalAccountStoreCatalog { get; } = localAccountStoreCatalog;
     private IPersistedPayloadSerializer PayloadSerializer { get; } = payloadSerializer;
     private IAuditEventRecorder AuditEventRecorder { get; } = auditEventRecorder;
     private TimeProvider TimeProvider { get; } = timeProvider;
@@ -77,14 +75,6 @@ internal sealed class LocalAccountTotpSecondFactor(
     internal static bool IsAuthenticator(PersistedLocalAccountCredential credential) =>
         string.Equals(credential.Kind, SecondFactorKinds.Totp, StringComparison.Ordinal);
 
-    /// <summary>
-    /// Determines whether too many wrong codes suspended a credential.
-    /// </summary>
-    /// <param name="credential">The credential.</param>
-    /// <returns><see langword="true"/> when the credential judges no code.</returns>
-    internal static bool IsSuspended(PersistedLocalAccountCredential credential) =>
-        credential.FailureCount >= LocalAccountCredentialLimits.SuspendedFailureCount;
-
     /// <inheritdoc />
     public async ValueTask<InteractiveSecondFactorState> GetStateAsync(
         OpenIdContext openIdContext,
@@ -113,7 +103,7 @@ internal sealed class LocalAccountTotpSecondFactor(
 
         var canComplete = false;
         foreach (var authenticator in authenticators)
-            canComplete |= !IsSuspended(authenticator);
+            canComplete |= !LocalAccountCredentialLimits.IsSuspended(authenticator);
 
         return InteractiveSecondFactorState.Create(holdsCredential: true, canComplete);
     }
@@ -145,7 +135,7 @@ internal sealed class LocalAccountTotpSecondFactor(
         CancellationToken cancellationToken
     )
     {
-        if (!connection.Settings.GetValue(OpenIdSettingKeys.TotpEnabled))
+        if (!IsEnabled(connection))
         {
             return InteractiveSecondFactorCompleteResult.Refused(
                 InteractiveSecondFactorErrors.Unavailable
@@ -279,24 +269,13 @@ internal sealed class LocalAccountTotpSecondFactor(
         CancellationToken cancellationToken
     )
     {
-        var found = await SignedInAccountFinder.FindAsync(
+        var found = await SignedInAccountFinder.FindCredentialHolderAsync(
             storeManager,
             openIdContext,
             principal,
             cancellationToken
         );
-        if (
-            found is not { Account: { IsEnabled: true } account, Connection: var accountConnection }
-        )
-        {
-            return null;
-        }
-
-        var store = LocalAccountStoreCatalog.GetCredentialStoreOrDefault(
-            storeManager,
-            accountConnection.Connection
-        );
-        if (store is null)
+        if (found is not { Account: var account, Store: var store })
         {
             return null;
         }
@@ -332,7 +311,7 @@ internal sealed class LocalAccountTotpSecondFactor(
         var judged = new List<PersistedLocalAccountCredential>(authenticators.Count);
         foreach (var authenticator in authenticators)
         {
-            if (IsSuspended(authenticator))
+            if (LocalAccountCredentialLimits.IsSuspended(authenticator))
                 continue;
 
             using var secretBuffer = BufferFactory.CreateContiguousBufferWriter(isSensitive: true);

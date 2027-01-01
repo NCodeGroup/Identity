@@ -57,12 +57,12 @@ public abstract class BaseSignedInAccountTests : BaseTests
         MockConnectionResolver = CreateStrictMock<IConnectionResolver>();
         Connection = LocalAccountStoreSetup.CreateConnection(TenantId, MockSettings.Object);
         Catalog = LocalAccountStoreSetup.CreateCatalog(MockLocalAccountStore, MockCredentialStore);
-        AccountFinder = new LocalAccountSignedInAccountFinder(
-            MockStoreManagerFactory.Object,
-            MockConnectionResolver.Object,
-            Catalog
-        );
+        AccountFinder = CreateAccountFinder(Catalog);
     }
+
+    private protected LocalAccountSignedInAccountFinder CreateAccountFinder(
+        LocalAccountStoreCatalog catalog
+    ) => new(MockStoreManagerFactory.Object, MockConnectionResolver.Object, catalog);
 
     protected static PersistedLocalAccount CreateAccount(
         bool isEnabled = true,

@@ -4,9 +4,9 @@
 using Microsoft.Extensions.Time.Testing;
 using Moq;
 using NCode.Buffers;
+using NCode.Identity.OpenId.Accounts.Authentication;
 using NCode.Identity.OpenId.Accounts.Authentication.Totp;
 using NCode.Identity.OpenId.Accounts.DataContracts;
-using NCode.Identity.OpenId.Accounts.Stores;
 using NCode.Identity.OpenId.Authentication.Auditing;
 using NCode.Identity.OpenId.Authentication.Interactive;
 using NCode.Identity.OpenId.Settings;
@@ -23,14 +23,15 @@ public sealed class LocalAccountTotpSecondFactorTests : BaseSignedInAccountTests
 
     public LocalAccountTotpSecondFactorTests()
     {
-        Factor = CreateFactor(Catalog);
+        Factor = CreateFactor(AccountFinder);
     }
 
-    private LocalAccountTotpSecondFactor CreateFactor(LocalAccountStoreCatalog catalog) =>
+    private LocalAccountTotpSecondFactor CreateFactor(
+        LocalAccountSignedInAccountFinder accountFinder
+    ) =>
         new(
             MockStoreManagerFactory.Object,
-            AccountFinder,
-            catalog,
+            accountFinder,
             TotpTestData.CreateSerializer(),
             MockAuditEventRecorder.Object,
             new FakeTimeProvider(TotpTestData.Now)
@@ -156,7 +157,9 @@ public sealed class LocalAccountTotpSecondFactorTests : BaseSignedInAccountTests
     {
         SetupEnabled();
         SetupAccount(CreateAccount());
-        var factor = CreateFactor(LocalAccountStoreSetup.CreateCatalog(MockLocalAccountStore));
+        var factor = CreateFactor(
+            CreateAccountFinder(LocalAccountStoreSetup.CreateCatalog(MockLocalAccountStore))
+        );
 
         var state = await factor.GetStateAsync(
             MockContext.Object,

@@ -40,9 +40,10 @@ type and no subject. `GetMetadataAsync` reads the principal's metadata only when
 
 `context.Api` reads the claims and sets, adds and removes them. It neither denies issuance nor changes scopes or
 audiences. It refuses to set, add or remove a claim type that binds a token to its issuer, subject, client, lifetime,
-confirmation or session, such as `iss`, `sub`, `aud`, `exp`, `scope`, `acr` and `cnf`: the call throws
-`ArgumentException`. The set is `ClaimShapingReservedClaimTypes.All`. Any other name may be set, so a shaper can write a
-standard claim such as `email`. A claim that a shaper sets lands in the payload, which `claims_supported` doesn't filter
+confirmation, session, authentication, connection or actor, such as `iss`, `sub`, `aud`, `exp`, `scope`, `cnf`, `acr`,
+`idp` and `act`: the call throws `ArgumentException`. The set is `ClaimShapingReservedClaimTypes.All`. Any other name
+may be set, so a shaper can write a standard claim such as `email`, or `may_act`, which permits an actor to exchange the
+token for a delegation. A claim that a shaper sets lands in the payload, which `claims_supported` doesn't filter
 ([ADR-1570](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1570-claim-shapers-shape-a-stages-claims-through-a-guarded-context.md)).
 
 ## Flatten a bag

@@ -46,13 +46,13 @@ delegation, and accepts only tokens the tenant issued, validated through the rep
   `IPrincipalResolver`, never by reversing a pairwise `sub`. It passes subject validation
   (`DefaultValidateTokenExchangeGrantHandler`,
   [ADR-1225](1225-every-grant-that-issues-tokens-for-a-subject-validates-it.md)) and carries its tenant in
-  `AuthenticationProperties` (`OpenIdConstants.AuthenticationPropertyItems.TenantId`). The actor is not
-  subject-validated.
+  `AuthenticationProperties` (`OpenIdConstants.AuthenticationPropertyItems.TenantId`) and the connection it signed in
+  through in its claims. The actor is not subject-validated.
 - **Refusals.** An input token that is invalid, or that a policy refuses, is answered with `invalid_request` and status
   `400`, as RFC 8693 section 2.2.2 requires, never with `invalid_grant`. That covers the validation of either token, the
   requester entitlement, a `subject_token` of a client that acts for itself, the delegation rules, a subject that
-  resolves to no principal, an `auth_time` that is missing or too old to start a refresh token's family, and a subject
-  that subject validation refuses. The description names the reason.
+  resolves to no principal, an `idp` that names no connection of the tenant, an `auth_time` that is missing or too old
+  to start a refresh token's family, and a subject that subject validation refuses. The description names the reason.
 - **Outputs.** `requested_token_type` defaults to `access_token`. `refresh_token` also returns an access token, is gated
   per client by `token_exchange_allow_refresh_token` and starts its family at the subject token's `auth_time`
   ([ADR-1297](1297-a-refresh-token-family-expires-at-a-fixed-horizon-that-the-token-response-announces.md)). `id_token`

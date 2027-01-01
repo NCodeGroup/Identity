@@ -33,6 +33,9 @@ public sealed class ConnectionPromotionContributorTests : IDisposable
     private Mock<ISettingSerializer> MockSettingSerializer { get; }
     private Mock<IConnectionStrategyCatalog> MockStrategyCatalog { get; }
     private Mock<IConnectionStrategy> MockStrategy { get; }
+    private Mock<IEffectiveSettingsResolver> MockEffectiveSettingsResolver { get; }
+    private Mock<IReadOnlySettingCollection> MockTeamSettings { get; }
+    private Mock<IReadOnlySettingCollection> MockTenantSettings { get; }
     private Mock<ICryptoService> MockCryptoService { get; }
     private Mock<IStoreManager> MockStoreManager { get; }
     private Mock<IConnectionStore> MockConnectionStore { get; }
@@ -40,6 +43,7 @@ public sealed class ConnectionPromotionContributorTests : IDisposable
     private Mock<ISupportTenantId> MockTeamNode { get; }
     private Mock<ISupportTenantId> MockTargetTenantNode { get; }
     private TenantConfigurationDocument SourceDocument { get; } = CreateDocument();
+    private JsonException? TenantSettingsError { get; set; }
 
     public ConnectionPromotionContributorTests()
     {
@@ -47,6 +51,9 @@ public sealed class ConnectionPromotionContributorTests : IDisposable
         MockSettingSerializer = MockRepository.Create<ISettingSerializer>();
         MockStrategyCatalog = MockRepository.Create<IConnectionStrategyCatalog>();
         MockStrategy = MockRepository.Create<IConnectionStrategy>();
+        MockEffectiveSettingsResolver = MockRepository.Create<IEffectiveSettingsResolver>();
+        MockTeamSettings = MockRepository.Create<IReadOnlySettingCollection>();
+        MockTenantSettings = MockRepository.Create<IReadOnlySettingCollection>();
         MockCryptoService = MockRepository.Create<ICryptoService>();
         MockStoreManager = MockRepository.Create<IStoreManager>();
         MockConnectionStore = MockRepository.Create<IConnectionStore>();
@@ -63,8 +70,33 @@ public sealed class ConnectionPromotionContributorTests : IDisposable
             .Returns(MockConnectionStore.Object)
             .Verifiable();
 
+    // The strategies judge the promoted options against the settings the target tenant has once promoted.
+    private void SetupTenantSettings()
+    {
+        MockEffectiveSettingsResolver
+            .Setup(x => x.ResolveTeamAsync(TeamId, CancellationToken.None))
+            .ReturnsAsync(MockTeamSettings.Object)
+            .Verifiable();
+        MockEffectiveSettingsResolver
+            .Setup(x =>
+                x.Resolve(
+                    MockTeamSettings.Object,
+                    OpenIdSettingScopes.Tenant,
+                    It.Is<JsonElement>(document =>
+                        JsonElement.DeepEquals(document, PromotedTenantSettings)
+                    )
+                )
+            )
+            .Returns(() =>
+                TenantSettingsError is null ? MockTenantSettings.Object : throw TenantSettingsError
+            )
+            .Verifiable();
+    }
+
     private void SetupScopes()
     {
+        SetupTenantSettings();
+
         var scope = MockRepository.Create<IDisposable>();
         scope.Setup(x => x.Dispose()).Verifiable();
         MockAmbientTenantAccessor
@@ -78,8 +110,13 @@ public sealed class ConnectionPromotionContributorTests : IDisposable
             MockPromotedSettingsComposer.Object,
             MockSettingSerializer.Object,
             MockStrategyCatalog.Object,
+            MockEffectiveSettingsResolver.Object,
             MockCryptoService.Object
         );
+
+    // Differs from the target tenant's stored settings, so a test tells which of the two judged the options.
+    private static JsonElement PromotedTenantSettings { get; } =
+        JsonElement.Parse("""{"promoted":true}""");
 
     private static PersistedTenant CreateTenant(string tenantId) =>
         new PersistedTenantBuilder { TenantId = tenantId, TeamId = TeamId }.Build();
@@ -95,7 +132,7 @@ public sealed class ConnectionPromotionContributorTests : IDisposable
             AmbientTenantAccessor = MockAmbientTenantAccessor.Object,
             JsonSerializerOptions = new JsonSerializerOptions(),
             EnvironmentSettings = [],
-            TargetTenantSettings = JsonElements.EmptyObject,
+            TargetTenantSettings = PromotedTenantSettings,
         };
 
     private static TenantConfigurationDocument CreateDocument() =>
@@ -183,7 +220,7 @@ public sealed class ConnectionPromotionContributorTests : IDisposable
             .Returns(true)
             .Verifiable();
         MockStrategy
-            .Setup(x => x.ValidateOptions(It.IsAny<JsonElement>()))
+            .Setup(x => x.ValidateOptions(It.IsAny<JsonElement>(), MockTenantSettings.Object))
             .Returns(optionsError)
             .Verifiable();
         MockStrategy.Setup(x => x.CredentialOptions).Returns(credentialOptions).Verifiable();
@@ -392,6 +429,74 @@ public sealed class ConnectionPromotionContributorTests : IDisposable
         Assert.Equal(ManagementResourceTypes.Connection, error.ResourceType);
         Assert.Equal("Corp", error.ResourceId);
         Assert.Contains("strategy", error.Detail);
+    }
+
+    [Fact]
+    public async Task PlanAsync_WhenTheTenantSettingsCannotBeResolved_AddsAnErrorForTheConnection()
+    {
+        TenantSettingsError = new JsonException("The document is unreadable.");
+        SetupStores();
+        SetupScopes();
+        var context = CreateContext();
+        var source = CreateSource();
+        var promoted = CreatePromotedSettings("{}");
+        SourceDocument.Connections.Add(source);
+        SetupTarget("Corp", null);
+        var strategy = MockStrategy.Object;
+        MockStrategyCatalog
+            .Setup(x => x.TryGetStrategy(StrategyName, out strategy))
+            .Returns(true)
+            .Verifiable();
+        MockStrategy.Setup(x => x.CredentialOptions).Returns([]).Verifiable();
+        SetupCompose(source, null, promoted);
+        SetupValidate(context, promoted);
+
+        await CreateContributor().PlanAsync(context, CancellationToken.None);
+
+        var error = Assert.Single(context.Errors);
+        Assert.Equal("Corp", error.ResourceId);
+        Assert.Contains("The document is unreadable.", error.Detail);
+        // The plan lists the connection it would create, and the error keeps the promoter from applying the plan.
+        var change = Assert.Single(context.Changes);
+        Assert.Equal("Corp", change.ResourceId);
+        Assert.Equal(TenantPromotionActions.Created, change.Action);
+        Assert.Empty(context.AuditEvents);
+    }
+
+    // The management route group's filter answers the exception with 409, so the contributor lets it through.
+    [Fact]
+    public async Task PlanAsync_WhenTheTeamSettingsCannotBeRead_LetsTheFailureThrough()
+    {
+        var failure = new UnreadableSettingsException(
+            OpenIdSettingScopes.Team,
+            TeamId,
+            new JsonException("The document is unreadable.")
+        );
+        MockEffectiveSettingsResolver
+            .Setup(x => x.ResolveTeamAsync(TeamId, CancellationToken.None))
+            .ThrowsAsync(failure)
+            .Verifiable();
+        SetupStores();
+        SourceDocument.Connections.Add(CreateSource());
+        var context = CreateContext();
+
+        var exception = await Assert.ThrowsAsync<UnreadableSettingsException>(async () =>
+            await CreateContributor().PlanAsync(context, CancellationToken.None)
+        );
+
+        Assert.Same(failure, exception);
+    }
+
+    [Fact]
+    public async Task PlanAsync_WhenTheSourceHasNoConnections_RecordsNothing()
+    {
+        SetupStores();
+        var context = CreateContext();
+
+        await CreateContributor().PlanAsync(context, CancellationToken.None);
+
+        Assert.Empty(context.Changes);
+        Assert.Empty(context.Errors);
     }
 
     [Fact]

@@ -83,6 +83,18 @@ public class ClaimShapingTokenHandlersTests : BaseTests, IAsyncLifetime
         }
     }
 
+    private sealed class ActorRemovingShaper : IClaimShaper
+    {
+        public ValueTask ShapeAsync(
+            ClaimShapingContext context,
+            CancellationToken cancellationToken
+        )
+        {
+            context.Api.Remove("act");
+            return ValueTask.CompletedTask;
+        }
+    }
+
     private sealed class ThrowingShaper : IClaimShaper
     {
         public ValueTask ShapeAsync(
@@ -255,6 +267,25 @@ public class ClaimShapingTokenHandlersTests : BaseTests, IAsyncLifetime
 
         Assert.Equal("replaced", payloadClaims["default"]);
         Assert.Empty(subjectClaims);
+    }
+
+    // A delegation token that lost its actor would read as an impersonation token. See ADR-1570.
+    [Fact]
+    public async Task HandleAsync_ShaperRemovesTheActorOfADelegation_FailsAndKeepsIt()
+    {
+        var (handler, command, payloadClaims, _) = Create(
+            [Register<ActorRemovingShaper>("actor-removing", ClaimShapingStages.AccessToken)],
+            services => services.AddSingleton<ActorRemovingShaper>()
+        );
+        var act = new Dictionary<string, object> { ["sub"] = "actor" };
+        payloadClaims["act"] = act;
+
+        var exception = await Assert.ThrowsAsync<ClaimShapingException>(async () =>
+            await handler.HandleAsync(command, CancellationToken.None)
+        );
+
+        Assert.IsType<ArgumentException>(exception.InnerException);
+        Assert.Same(act, payloadClaims["act"]);
     }
 
     [Fact]

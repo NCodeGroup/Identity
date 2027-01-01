@@ -83,10 +83,13 @@ options members that credential belongs to
 `ValidateOptions` and `ValidateOptionsChange`, which return an error description or `null`. A strategy validates its
 options as a closed object: a member it does not know is refused, so a credential never lands in the document. The
 management API calls `ValidateOptionsChange` with an existing connection's current and proposed options, so the `store`
-of a `local` connection is fixed at create, because its accounts stay in that store. The sign-in method is an open
-vocabulary: `password` means the server verifies a password, so the interactive form serves the connection. No
-host-scheme strategy ships; a host that delegates to its own ASP.NET Core authentication scheme registers a strategy
-whose options name that scheme, so every sign-in comes through a connection.
+of a `local` connection is fixed at create, because its accounts stay in that store. `ValidateOptions` also gets the
+effective settings of the connection's tenant, which in a promotion are those the target tenant ends with, because an
+option can depend on one, such as the claim types a mapping cannot produce
+([ADR-1564](1564-a-connection-maps-only-listed-claims-and-vouches-for-emails-only-in-its-trusted-domains.md)). The
+sign-in method is an open vocabulary: `password` means the server verifies a password, so the interactive form serves
+the connection. No host-scheme strategy ships; a host that delegates to its own ASP.NET Core authentication scheme
+registers a strategy whose options name that scheme, so every sign-in comes through a connection.
 
 Every tenant is created with an enabled `local` connection, displayed as "Username and password", whose options are
 `{"store":"default"}` and whose settings are empty. `LocalConnectionSeedHandler` creates it as a `SeedTenantCommand`
@@ -123,7 +126,10 @@ looked up, keeps its raw subject as its reference when that names no principal, 
 
 Subject validation resolves the subject's connection from that claim and refuses with `access_denied` an unknown or
 disabled connection, a connection the client's `allowed_connections` does not list, and a connection that differs from
-the connection the request names. Token exchange answers such a refusal with `invalid_request`
+the connection the request names. A token the tenant issued carries `idp`, and that claim only when its request asked
+for it, so token exchange finds the connection of a subject without it by name and adds the claim before it validates
+the subject ([ADR-1225](1225-every-grant-that-issues-tokens-for-a-subject-validates-it.md)). It answers such a refusal
+with `invalid_request`
 ([ADR-1101](1101-token-exchange-issues-delegation-and-impersonation-tokens-from-tokens-the-tenant-issued.md)).
 
 ### 3. A local account belongs to one local connection

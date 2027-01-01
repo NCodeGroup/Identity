@@ -3,6 +3,7 @@
 
 using System.Text.Json;
 using NCode.Identity.OpenId.Connections;
+using NCode.Identity.Settings;
 
 namespace NCode.Identity.OpenId.Integration.Tests.Infrastructure;
 
@@ -33,7 +34,7 @@ public sealed class UpstreamConnectionStrategy : IConnectionStrategy
     public string? IssuerOption => "issuer";
 
     /// <inheritdoc />
-    public string? ValidateOptions(JsonElement options)
+    public string? ValidateOptions(JsonElement options, IReadOnlySettingCollection tenantSettings)
     {
         var unknown = options
             .EnumerateObject()

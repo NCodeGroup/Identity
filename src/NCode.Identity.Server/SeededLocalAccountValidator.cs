@@ -1,29 +1,36 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: Apache-2.0
 
+using NCode.Identity.OpenId.Accounts;
 using NCode.Identity.OpenId.Accounts.Stores;
 using NCode.Identity.OpenId.Authentication.Passwords;
+using NCode.Identity.OpenId.Connections;
 using NCode.Identity.OpenId.Settings;
 
 namespace NCode.Identity.Server;
 
 /// <summary>
-/// Checks the password of a local account that a configuration seeder is about to create, so a seeder stores no
-/// password that the connection's password policy refuses.
+/// Checks the identifiers, the claims and the password of a local account that a configuration seeder is about to
+/// create, so a seeder stores no claim that a local account may not hold and no password that the connection's password
+/// policy refuses.
 /// </summary>
-// See ADR-1236.
+// See ADR-1051 and ADR-1236.
 internal sealed class SeededLocalAccountValidator(
     IEffectiveSettingsResolver effectiveSettingsResolver,
-    IPasswordPolicy passwordPolicy
+    IPasswordPolicy passwordPolicy,
+    IServerOwnedClaimTypeCatalog serverOwnedClaimTypeCatalog
 )
 {
     private IEffectiveSettingsResolver EffectiveSettingsResolver { get; } =
         effectiveSettingsResolver;
     private IPasswordPolicy PasswordPolicy { get; } = passwordPolicy;
+    private IServerOwnedClaimTypeCatalog ServerOwnedClaimTypeCatalog { get; } =
+        serverOwnedClaimTypeCatalog;
 
     /// <summary>
-    /// Ensures that the password of a local account a seeder is about to create meets the password policy of the
-    /// connection the account is seeded into, resolved through its tenant's.
+    /// Ensures that a local account a seeder is about to create shadows no other account's identifier and holds only
+    /// claims a local account may hold, and that its password meets the password policy of the connection the account
+    /// is seeded into, resolved through its tenant's.
     /// </summary>
     /// <param name="seeded">The <see cref="SeededLocalAccount"/> the seeder is about to create.</param>
     /// <param name="password">The password the seeder is about to set.</param>
@@ -31,7 +38,8 @@ internal sealed class SeededLocalAccountValidator(
     /// <returns>A <see cref="ValueTask"/> that completes when the account can be seeded.</returns>
     /// <exception cref="InvalidOperationException">
     /// The account's user name equals another account's email address or its email address equals another account's
-    /// user name in the connection, or the password policy refuses the password.
+    /// user name in the connection, a claim is of a type a local account may not hold, or the password policy refuses
+    /// the password.
     /// </exception>
     public async ValueTask EnsureCanBeSeededAsync(
         SeededLocalAccount seeded,
@@ -85,6 +93,22 @@ internal sealed class SeededLocalAccountValidator(
             connection.ConnectionId,
             connection.Settings.Value
         );
+
+        foreach (var claim in account.Claims)
+        {
+            if (
+                !LocalAccountClaimTypes.CanHold(
+                    ServerOwnedClaimTypeCatalog,
+                    claim.Type,
+                    connectionSettings
+                )
+            )
+            {
+                throw new InvalidOperationException(
+                    $"The {accountKind} '{account.UserName}' cannot be seeded: a local account can't hold a '{claim.Type}' claim."
+                );
+            }
+        }
 
         var passwordMemory = password.AsMemory();
         var policyContext = new PasswordPolicyContext

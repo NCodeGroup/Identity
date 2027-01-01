@@ -34,7 +34,10 @@ public class DefaultConnectionResolverTests : BaseTests
 
         public string? IssuerOption => null;
 
-        public string? ValidateOptions(JsonElement options) => null;
+        public string? ValidateOptions(
+            JsonElement options,
+            IReadOnlySettingCollection tenantSettings
+        ) => null;
 
         public string? ValidateOptionsChange(JsonElement current, JsonElement proposed) => null;
     }

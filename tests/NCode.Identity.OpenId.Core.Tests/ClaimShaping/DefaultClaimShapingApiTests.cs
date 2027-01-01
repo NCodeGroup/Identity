@@ -13,12 +13,12 @@ public class DefaultClaimShapingApiTests
     #region Set Tests
 
     [Theory]
-    [InlineData("sub")]
-    [InlineData("aud")]
-    [InlineData("acr")]
-    public void Set_ReservedType_Throws(string claimType)
+    [MemberData(nameof(ReservedTypes))]
+    public void Set_ReservedType_ThrowsAndKeepsTheClaims(string claimType)
     {
-        var api = new DefaultClaimShapingApi(new Dictionary<string, object>());
+        var payload = new Dictionary<string, object> { [claimType] = "payload" };
+        var subjectClaims = new List<Claim> { new(claimType, "subject") };
+        var api = new DefaultClaimShapingApi(payload, subjectClaims);
 
         var exception = Assert.Throws<ArgumentException>(() => api.Set(claimType, "value"));
 
@@ -26,6 +26,21 @@ public class DefaultClaimShapingApiTests
             $"The claim type '{claimType}' binds the token and cannot be changed by a claim shaper.",
             exception.Message
         );
+        Assert.Equal("payload", payload[claimType]);
+        Assert.Equal("subject", Assert.Single(subjectClaims).Value);
+    }
+
+    // The server writes no may_act and reads it as the permission for an actor, so a host states it. See ADR-1570.
+    [Fact]
+    public void Set_MayAct_WritesIt()
+    {
+        var payload = new Dictionary<string, object>();
+        var api = new DefaultClaimShapingApi(payload);
+        var mayAct = new Dictionary<string, object> { ["sub"] = "actor" };
+
+        api.Set("may_act", mayAct);
+
+        Assert.Same(mayAct, payload["may_act"]);
     }
 
     [Fact]
@@ -46,12 +61,18 @@ public class DefaultClaimShapingApiTests
 
     #region Remove Tests
 
-    [Fact]
-    public void Remove_ReservedType_Throws()
+    [Theory]
+    [MemberData(nameof(ReservedTypes))]
+    public void Remove_ReservedType_ThrowsAndKeepsTheClaims(string claimType)
     {
-        var api = new DefaultClaimShapingApi(new Dictionary<string, object> { ["sub"] = "user" });
+        var payload = new Dictionary<string, object> { [claimType] = "payload" };
+        var subjectClaims = new List<Claim> { new(claimType, "subject") };
+        var api = new DefaultClaimShapingApi(payload, subjectClaims);
 
-        Assert.Throws<ArgumentException>(() => api.Remove("sub"));
+        Assert.Throws<ArgumentException>(() => api.Remove(claimType));
+
+        Assert.Equal("payload", payload[claimType]);
+        Assert.Equal("subject", Assert.Single(subjectClaims).Value);
     }
 
     [Fact]
@@ -73,6 +94,18 @@ public class DefaultClaimShapingApiTests
 
 
     #region Add Tests
+
+    [Theory]
+    [MemberData(nameof(ReservedTypes))]
+    public void Add_ReservedType_ThrowsAndAddsNothing(string claimType)
+    {
+        var payload = new Dictionary<string, object>();
+        var api = new DefaultClaimShapingApi(payload);
+
+        Assert.Throws<ArgumentException>(() => api.Add(claimType, "value"));
+
+        Assert.Empty(payload);
+    }
 
     [Fact]
     public void Add_TwiceTheSameType_KeepsBothValues()
@@ -290,6 +323,8 @@ public class DefaultClaimShapingApiTests
     private const string Namespace = "https://claims.example.com/";
 
     public static TheoryData<bool> WithSubjectClaims => new() { true, false };
+
+    public static TheoryData<string> ReservedTypes => new(ClaimShapingReservedClaimTypes.All);
 
     private static (DefaultClaimShapingApi Api, Dictionary<string, object> Payload) CreateApi(
         bool withSubjectClaims

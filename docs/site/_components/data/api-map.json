@@ -3433,6 +3433,30 @@
       "package": "NCode.Identity.OpenId.Abstractions"
     },
     {
+      "id": "ncode-identity-openid-connections-connectionclaimmapping",
+      "group": "ncode-identity-openid-abstractions",
+      "type": "ConnectionClaimMapping",
+      "member": null,
+      "signatures": [
+        "public sealed class ConnectionClaimMapping"
+      ],
+      "summary": "Says which claims of an upstream provider a connection copies, for which email domains it believes the provider, and whether it believes the provider's authentication methods. Every strategy of an upstream provider embeds it in its options as the member `ClaimMapping` and validates it with `IConnectionClaimMappingValidator`.",
+      "page": "/packages/openid/",
+      "package": "NCode.Identity.OpenId.Abstractions"
+    },
+    {
+      "id": "ncode-identity-openid-connections-connectionclaimmappingmembers",
+      "group": "ncode-identity-openid-abstractions",
+      "type": "ConnectionClaimMappingMembers",
+      "member": null,
+      "signatures": [
+        "public static class ConnectionClaimMappingMembers"
+      ],
+      "summary": "Contains the names of the JSON members that hold a connection's claim mapping.",
+      "page": "/packages/openid/",
+      "package": "NCode.Identity.OpenId.Abstractions"
+    },
+    {
       "id": "ncode-identity-openid-connections-connectionclaimtypes",
       "group": "ncode-identity-openid-abstractions",
       "type": "ConnectionClaimTypes",
@@ -3440,7 +3464,7 @@
       "signatures": [
         "public static class ConnectionClaimTypes"
       ],
-      "summary": "Contains the server-owned claim types that name a connection.",
+      "summary": "Contains the server-owned claim types that name a connection or what came through one.",
       "page": "/packages/openid/",
       "package": "NCode.Identity.OpenId.Abstractions"
     },
@@ -3541,6 +3565,30 @@
       "package": "NCode.Identity.OpenId.Abstractions"
     },
     {
+      "id": "ncode-identity-openid-connections-iconnectionclaimmapper",
+      "group": "ncode-identity-openid-abstractions",
+      "type": "IConnectionClaimMapper",
+      "member": null,
+      "signatures": [
+        "public interface IConnectionClaimMapper"
+      ],
+      "summary": "Maps the claims an upstream provider asserted through the claim mapping of its connection, and judges whether the mapped email address counts as verified. The result depends on the identity alone.",
+      "page": "/packages/openid/",
+      "package": "NCode.Identity.OpenId.Abstractions"
+    },
+    {
+      "id": "ncode-identity-openid-connections-iconnectionclaimmappingvalidator",
+      "group": "ncode-identity-openid-abstractions",
+      "type": "IConnectionClaimMappingValidator",
+      "member": null,
+      "signatures": [
+        "public interface IConnectionClaimMappingValidator"
+      ],
+      "summary": "Validates the claim mapping of a connection. A strategy that embeds a `ConnectionClaimMapping` in its options calls it from `ValidateOptions`.",
+      "page": "/packages/openid/",
+      "package": "NCode.Identity.OpenId.Abstractions"
+    },
+    {
       "id": "ncode-identity-openid-connections-iconnectioncredentialprovider",
       "group": "ncode-identity-openid-abstractions",
       "type": "IConnectionCredentialProvider",
@@ -3601,6 +3649,30 @@
       "package": "NCode.Identity.OpenId.Abstractions"
     },
     {
+      "id": "ncode-identity-openid-connections-iserverownedclaimtypecatalog",
+      "group": "ncode-identity-openid-abstractions",
+      "type": "IServerOwnedClaimTypeCatalog",
+      "member": null,
+      "signatures": [
+        "public interface IServerOwnedClaimTypeCatalog"
+      ],
+      "summary": "Answers which claim types the server owns: every registered `ServerOwnedClaimType` and the claim types that carry a tenant's subject.",
+      "page": "/packages/openid/",
+      "package": "NCode.Identity.OpenId.Abstractions"
+    },
+    {
+      "id": "ncode-identity-openid-connections-iupstreamprincipalfactory",
+      "group": "ncode-identity-openid-abstractions",
+      "type": "IUpstreamPrincipalFactory",
+      "member": null,
+      "signatures": [
+        "public interface IUpstreamPrincipalFactory"
+      ],
+      "summary": "Turns what an upstream provider asserted into the principal of the user. Every path that authenticates an upstream identity builds its principal here, so no strategy can stamp a claim the server owns.",
+      "page": "/packages/openid/",
+      "package": "NCode.Identity.OpenId.Abstractions"
+    },
+    {
       "id": "ncode-identity-openid-connections-localaccountidentifiers",
       "group": "ncode-identity-openid-abstractions",
       "type": "LocalAccountIdentifiers",
@@ -3637,6 +3709,18 @@
       "package": "NCode.Identity.OpenId.Abstractions"
     },
     {
+      "id": "ncode-identity-openid-connections-mappedupstreamclaims",
+      "group": "ncode-identity-openid-abstractions",
+      "type": "MappedUpstreamClaims",
+      "member": null,
+      "signatures": [
+        "public sealed class MappedUpstreamClaims"
+      ],
+      "summary": "Contains the claims a connection's mapping read from what its provider asserted.",
+      "page": "/packages/openid/",
+      "package": "NCode.Identity.OpenId.Abstractions"
+    },
+    {
       "id": "ncode-identity-openid-connections-resolvedconnection",
       "group": "ncode-identity-openid-abstractions",
       "type": "ResolvedConnection",
@@ -3645,6 +3729,30 @@
         "public sealed class ResolvedConnection"
       ],
       "summary": "Contains a connection of a tenant together with its registered strategy and its effective settings. It carries none of the connection's credentials, which `IConnectionCredentialProvider` reads on each use.",
+      "page": "/packages/openid/",
+      "package": "NCode.Identity.OpenId.Abstractions"
+    },
+    {
+      "id": "ncode-identity-openid-connections-serverownedclaimtype",
+      "group": "ncode-identity-openid-abstractions",
+      "type": "ServerOwnedClaimType",
+      "member": null,
+      "signatures": [
+        "public sealed class ServerOwnedClaimType"
+      ],
+      "summary": "Describes a claim type whose value is always the server's own statement, so no connection's claim mapping can produce it. A package that stamps a claim of its own contributes one through `ICollectionDataSource<ServerOwnedClaimType>`, and every connection of an upstream provider respects it.",
+      "page": "/packages/openid/",
+      "package": "NCode.Identity.OpenId.Abstractions"
+    },
+    {
+      "id": "ncode-identity-openid-connections-upstreamidentity",
+      "group": "ncode-identity-openid-abstractions",
+      "type": "UpstreamIdentity",
+      "member": null,
+      "signatures": [
+        "public sealed class UpstreamIdentity"
+      ],
+      "summary": "Contains what an upstream provider asserted about a user, as the strategy of a connection read it from a response, token or assertion it validated. `IUpstreamPrincipalFactory` turns it into a principal.",
       "page": "/packages/openid/",
       "package": "NCode.Identity.OpenId.Abstractions"
     },
@@ -5377,6 +5485,18 @@
       "package": "NCode.Identity.OpenId.Accounts.Abstractions"
     },
     {
+      "id": "ncode-identity-openid-accounts-localaccountclaimtypes",
+      "group": "ncode-identity-openid-accounts-abstractions",
+      "type": "LocalAccountClaimTypes",
+      "member": null,
+      "signatures": [
+        "public static class LocalAccountClaimTypes"
+      ],
+      "summary": "Answers which claim types a local account may hold. A path that takes an account's claims from a request or a configuration refuses a claim of any other type, and a path that builds a principal or a UserInfo response from them drops it, whichever store they come from.",
+      "page": "/packages/accounts/",
+      "package": "NCode.Identity.OpenId.Accounts.Abstractions"
+    },
+    {
       "id": "ncode-identity-openid-accounts-localaccountlibrary",
       "group": "ncode-identity-openid-accounts-abstractions",
       "type": "LocalAccountLibrary",
@@ -6572,7 +6692,7 @@
       "signatures": [
         "public static class ClaimShapingReservedClaimTypes"
       ],
-      "summary": "Provides the claim types that bind a token to its issuer, subject, audience, client, session and authentication, and that no claim shaper can change.",
+      "summary": "Provides the claim types that bind a token to its issuer, subject, audience, client, session, authentication, connection and actor, and that no claim shaper can change.",
       "page": "/packages/openid/",
       "package": "NCode.Identity.OpenId.Authentication.Abstractions"
     },

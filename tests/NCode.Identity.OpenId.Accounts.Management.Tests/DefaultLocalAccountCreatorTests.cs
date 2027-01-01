@@ -312,8 +312,30 @@ public sealed class DefaultLocalAccountCreatorTests : IDisposable
     }
 
     [Fact]
-    public async Task StageAsync_WithANameClaim_Returns400WithoutValidating()
+    public async Task StageAsync_WithClaims_ValidatesTheAccountWithThem()
     {
+        SetupResourceIds("account-1", "principal-1");
+        var refusal = new ManagementError
+        {
+            StatusCode = StatusCodes.Status400BadRequest,
+            Detail = "stop",
+        };
+        MockLocalAccountValidator
+            .Setup(x =>
+                x.ValidateCreateAsync(
+                    Connection,
+                    It.Is<PersistedLocalAccount>(account =>
+                        account.Claims.Count == 1
+                        && account.Claims[0].Type == "amr"
+                        && account.Claims[0].Value == "mfa"
+                    ),
+                    MockStoreManager.Object,
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .ReturnsAsync(refusal)
+            .Verifiable();
+
         var creation = await Creator.StageAsync(
             MockStoreManager.Object,
             Connection,
@@ -321,17 +343,12 @@ public sealed class DefaultLocalAccountCreatorTests : IDisposable
             {
                 UserName = UserName,
                 Password = Password,
-                Claims = [new LocalAccountClaim { Type = "name", Value = "Someone" }],
+                Claims = [new LocalAccountClaim { Type = "amr", Value = "mfa" }],
             },
             CancellationToken.None
         );
 
-        Assert.False(creation.Succeeded);
-        Assert.Equal(StatusCodes.Status400BadRequest, creation.Error.StatusCode);
-        Assert.Equal(
-            "The 'name' claim is the account's display name; set displayName instead.",
-            creation.Error.Detail
-        );
+        Assert.Same(refusal, creation.Error);
         Assert.Null(creation.PrincipalId);
         Assert.Null(creation.Account);
     }

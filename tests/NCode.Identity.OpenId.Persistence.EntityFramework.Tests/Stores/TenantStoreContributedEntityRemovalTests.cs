@@ -34,9 +34,7 @@ public sealed class TenantStoreContributedEntityRemovalTests : IAsyncLifetime
             IOpenIdModelContributor,
             TestTenantNoteModelContributor
         >();
-        serviceCollection.AddTestOpenIdDbContext(options =>
-            options.UseSqlite(Connection).EnableServiceProviderCaching(false)
-        );
+        serviceCollection.AddTestOpenIdDbContext(options => options.UseSqlite(Connection));
         Provider = serviceCollection.BuildServiceProvider();
 
         DbContext = Provider.GetRequiredService<OpenIdDbContext>();

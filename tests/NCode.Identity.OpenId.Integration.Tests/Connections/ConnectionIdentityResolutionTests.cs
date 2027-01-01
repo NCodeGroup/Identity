@@ -1,6 +1,7 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: Apache-2.0
 
+using System.Collections.Immutable;
 using System.Security.Claims;
 using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
@@ -156,6 +157,58 @@ public class ConnectionIdentityResolutionTests
             Subject = subject,
             Issuer = "https://upstream.example.test",
             User = new ClaimsPrincipal(new ClaimsIdentity(claims, "test")),
+        };
+        return await serviceProvider
+            .GetRequiredService<IPrincipalResolver>()
+            .ResolvePrincipalIdAsync(openIdContext, identity, cancellationToken);
+    }
+
+    // Resolves what an upstream provider asserted the way a sign-in path does: through the host's principal factory.
+    private static async ValueTask<string> ResolveUpstreamAsync(
+        HostApplicationFactory factory,
+        string connectionId,
+        string subject,
+        string trustedEmailDomain,
+        CancellationToken cancellationToken
+    )
+    {
+        using var scope = factory.CreateTenantScope();
+        var serviceProvider = scope.ServiceProvider;
+        await using var openIdContext = await serviceProvider
+            .GetRequiredService<IOpenIdContextFactory>()
+            .CreateForBackgroundAsync(
+                serviceProvider,
+                HostApplicationFactory.TenantId,
+                cancellationToken
+            );
+        var connection = await serviceProvider
+            .GetRequiredService<IConnectionResolver>()
+            .GetByIdOrDefaultAsync(openIdContext, connectionId, cancellationToken);
+        Assert.NotNull(connection);
+
+        var upstreamIdentity = new UpstreamIdentity
+        {
+            Subject = subject,
+            Issuer = "https://upstream.example.test",
+            Claims = [.. VerifiedEmail],
+            ClaimMapping = new ConnectionClaimMapping
+            {
+                TrustedEmailDomains = [trustedEmailDomain],
+            },
+            DefaultClaims = new Dictionary<string, ImmutableArray<string>>
+            {
+                ["email"] = ["email"],
+            },
+        };
+        var user = await serviceProvider
+            .GetRequiredService<IUpstreamPrincipalFactory>()
+            .CreateAsync(openIdContext, connection, upstreamIdentity, "test", cancellationToken);
+        var identity = new ConnectionIdentity
+        {
+            Connection = connection,
+            Subject = upstreamIdentity.Subject,
+            Issuer = upstreamIdentity.Issuer,
+            User = user,
         };
         return await serviceProvider
             .GetRequiredService<IPrincipalResolver>()
@@ -332,6 +385,46 @@ public class ConnectionIdentityResolutionTests
         );
 
         Assert.Equal(first, second);
+    }
+
+    [Theory]
+    [InlineData("example.test", true)]
+    [InlineData("other.test", false)]
+    public async Task ResolvePrincipalIdAsync_WhenAProviderAssertsAVerifiedEmail_LinksOnlyInATrustedDomain(
+        string trustedEmailDomain,
+        bool isLinked
+    )
+    {
+        await using var factory = await CreateFactoryAsync(CancellationToken.None);
+        var firstConnectionId = await SeedConnectionAsync(
+            factory,
+            "first",
+            JoinsOnEmail,
+            CancellationToken.None
+        );
+        var secondConnectionId = await SeedConnectionAsync(
+            factory,
+            "second",
+            JoinsOnEmail,
+            CancellationToken.None
+        );
+
+        var first = await ResolveUpstreamAsync(
+            factory,
+            firstConnectionId,
+            Subject,
+            "example.test",
+            CancellationToken.None
+        );
+        var second = await ResolveUpstreamAsync(
+            factory,
+            secondConnectionId,
+            OtherSubject,
+            trustedEmailDomain,
+            CancellationToken.None
+        );
+
+        Assert.Equal(isLinked, first == second);
     }
 
     [Fact]

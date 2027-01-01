@@ -44,7 +44,8 @@ connection.**
 `UpstreamIdentity`, in `NCode.Identity.OpenId.Abstractions`, namespace `NCode.Identity.OpenId.Connections`, is what a
 strategy returns for a validated response, token or assertion: the `Subject`, the `Issuer`, the time and the methods of
 the authentication and the end of the user's session with the provider when the provider asserts them, the upstream
-claims, and the connection's `ConnectionClaimMapping`, which the strategy reads from its options.
+claims, the connection's `ConnectionClaimMapping`, which the strategy reads from its options, and the strategy's default
+mapping.
 
 `IUpstreamPrincipalFactory`, with its default in `NCode.Identity.OpenId.Core`, turns it into a `ClaimsPrincipal`. The
 callback of a redirect sign-in
@@ -54,6 +55,10 @@ exchange and the bearer assertion grants
 [ADR-1576](1576-a-saml-assertion-is-a-presented-token-that-the-saml-bearer-grant-spends-once.md)) all build their
 principal through it. The mapping itself is a pure function of the upstream claims and the mapping document, so each
 rule is tested without a server.
+
+Each rule the factory applies is a seam of its own, so a factory a host registers in place of the default applies the
+same rules: `IConnectionClaimMapper` maps the claims and judges the email of section 6, and
+`IServerOwnedClaimTypeCatalog` answers which claim types section 3 gives the server.
 
 ### 2. The mapping
 
@@ -74,7 +79,7 @@ Every strategy of an upstream provider embeds the same object in its options, as
 ```
 
 - `claims` names each claim type the identity gets and the upstream claim types it is read from. The first source the
-  provider asserts supplies every value, and later sources are not merged in. Names are compared ordinally.
+  provider asserts supplies every value, and later sources are not merged in. Upstream names are compared ordinally.
 - An upstream claim that no entry reads is dropped, so a provider that starts to send a claim changes nothing in the
   tenant.
 - Without `claims`, the strategy's default mapping applies. For `oidc` it copies `name`, `given_name`, `family_name`,
@@ -83,10 +88,11 @@ Every strategy of an upstream provider embeds the same object in its options, as
   [ADR-1574](1574-a-saml-sign-in-takes-one-solicited-signed-assertion-and-one-name-identifier-format.md) section 6
   lists.
 - A mapping holds no template, expression or constant. A deployment that must compute a claim replaces the factory or
-  registers a handler in the claims pipeline
-  ([ADR-1055](1055-subject-metadata-lives-on-the-principal-and-projects-into-tokens-as-nested-claims-at-issuance.md)).
-- The document is validated when the connection is written: a target that the server owns, an empty source list, an
-  unknown member and a malformed domain are each refused with the member's name.
+  registers a claim shaper ([ADR-1570](1570-claim-shapers-shape-a-stages-claims-through-a-guarded-context.md)).
+- `IConnectionClaimMappingValidator` validates the document when the connection is written, against the effective
+  settings of the connection's tenant, which `IConnectionStrategy.ValidateOptions` receives: a target that the server
+  owns, a target that is empty or holds white space, two targets that differ only in case, an empty source list, an
+  unknown member, a member of the wrong type and a malformed domain are each refused with the member's name.
 
 ### 3. The claims no mapping may produce
 
@@ -105,9 +111,15 @@ any source, so neither a stored document nor a strategy can produce it:
 | `email_verified`, `phone_number_verified` | The server's own verification, or the trust rule of section 6 |
 | `profile_metadata`, `system_metadata` | The principal's metadata ([ADR-1055](1055-subject-metadata-lives-on-the-principal-and-projects-into-tokens-as-nested-claims-at-issuance.md)) |
 
+A claim type the server owns is recognized whatever its case, because a `ClaimsPrincipal` finds its claims without
+regard to case: a mapped `Email_Verified` would otherwise be read as the server's own `email_verified`. A stored mapping
+can target a type that the tenant adds to `subject_claim_types` later, which is why the factory checks again.
+
 The list is registered data, contributed through `ICollectionDataSource<ServerOwnedClaimType>`
 ([ADR-1150](1150-vocabularies-are-open-unless-provably-closed.md)), so a package that stamps a claim of its own adds it
-and every connection respects it.
+and every connection respects it. The claims of a local account follow the same list, except a type whose registration
+sets `CanLocalAccountHold`, such as `phone_number_verified`
+([ADR-1051](1051-a-local-account-belongs-to-one-local-connection-behind-a-named-pluggable-store-seam.md)).
 
 ### 4. What the server stamps
 
@@ -141,14 +153,16 @@ subject would sign in as that user.
 The factory stamps `email_verified` beside a mapped `email`. It is `true` only when all of these hold, and `false`
 otherwise:
 
-1. The mapping produced exactly one `email` value, and it holds one address.
+1. The mapping produced exactly one `email` value, and it holds one address with an unquoted local part and nothing
+   else, such as a display name or a second address.
 2. The text after its last `@`, as an ASCII-compatible domain name compared without case, equals an entry of
    `trusted_email_domains`. An entry names one domain; it covers no subdomain, and there is no wildcard.
 3. The provider asserted `email_verified` as `true`, as a boolean or as the string that some providers send. That
    assertion speaks for the upstream `email` claim alone (OpenID Connect Core 1.0 §5.1), so an address the mapping read
    from another claim counts as one the provider asserted nothing about. When it asserted nothing,
    `trust_unmarked_email` decides, `false` by default, for a provider that owns the domain and sends no such claim, such
-   as a company's own Entra ID tenant. An asserted `false` is always final.
+   as a company's own Entra ID tenant. An assertion of anything but `true`, such as `false` or two that disagree, is
+   final.
 
 `trusted_email_domains` is empty by default, so a connection links nobody until its operator says which domains its
 provider speaks for. `IFederatedIdentityLinkingPolicy` reads the result through the connection's settings, unchanged:
@@ -236,11 +250,15 @@ Chosen: a closed list of claims, a registered list of the server's own, and an e
   end user is one tenant-scoped principal that every authentication entry point resolves to
 - [ADR-1535](1535-a-tenant-signs-users-in-through-named-connections-and-a-local-account-belongs-to-one.md): A tenant
   signs users in through named connections, and a local account belongs to one
+- [ADR-1051](1051-a-local-account-belongs-to-one-local-connection-behind-a-named-pluggable-store-seam.md): A local
+  account belongs to one local connection behind a named, pluggable store seam
 - [ADR-1039](1039-requested-claims-acr-and-auth-time-follow-the-request-and-the-authentication-event.md): Requested
   claims, acr and auth_time follow the request and the authentication event
 - [ADR-1055](1055-subject-metadata-lives-on-the-principal-and-projects-into-tokens-as-nested-claims-at-issuance.md):
   Subject metadata lives on the principal and projects into tokens as nested claims at issuance
 - [ADR-1150](1150-vocabularies-are-open-unless-provably-closed.md): Vocabularies are open unless provably closed
+- [ADR-1570](1570-claim-shapers-shape-a-stages-claims-through-a-guarded-context.md): Claim shapers shape a stage's
+  claims through a guarded context
 - [ADR-1562](1562-a-redirect-connection-signs-a-user-in-through-a-single-use-transaction-bound-to-the-browser.md): A
   redirect connection signs a user in through a single-use transaction bound to the browser
 - [ADR-1565](1565-an-upstream-token-selects-its-connection-by-issuer-and-counts-only-for-opted-in-uses.md): An upstream

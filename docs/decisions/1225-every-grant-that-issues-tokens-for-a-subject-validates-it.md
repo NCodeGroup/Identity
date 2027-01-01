@@ -61,11 +61,19 @@ that client.**
    `IOpenIdRequest?`, and `null` means that the subject is validated outside a protocol request, as at a CIBA approval.
    `DefaultValidateSubjectAuthenticationHandler` then skips the `max_age` of the request, the `idp:` values of its
    `acr_values` and its essential `acr` claim request. Every other check runs.
-7. **A token-exchange subject carries its tenant.** `DefaultTokenExchangeGrantHandler` records the tenant in the
-   `AuthenticationProperties` of the subject (`OpenIdConstants.AuthenticationPropertyItems.TenantId`), because the
-   subject token was validated as a token of this tenant and an ID token carries no `tid`. The actor is not validated as
-   a subject: it is named in `act` and is not the subject the tokens are issued for, and `IIssuedTokenValidator`
-   validated its token. The allowed identity providers of the exchanging client apply to the `idp` of the subject token.
+7. **A token-exchange subject carries its tenant and its connection.** `DefaultTokenExchangeGrantHandler` records the
+   tenant in the `AuthenticationProperties` of the subject (`OpenIdConstants.AuthenticationPropertyItems.TenantId`),
+   because the subject token was validated as a token of this tenant and an ID token carries no `tid`. The actor is not
+   validated as a subject: it is named in `act` and is not the subject the tokens are issued for, and
+   `IIssuedTokenValidator` validated its token. An issued token names the subject's connection as `idp`, its name, and
+   carries `urn:ncode:identity:connection` only when its request asked for that claim, so for a subject without it the
+   handler finds the tenant's connection of that name with `IConnectionResolver` and adds its identifier to the
+   subject's claims. The subject is then refused, as in every other grant, when its connection is disabled, when the
+   exchanging client's `allowed_connections` does not list it and when the request names another
+   ([ADR-1535](1535-a-tenant-signs-users-in-through-named-connections-and-a-local-account-belongs-to-one.md)), and a
+   refresh token that the exchange issues carries the connection, so each refresh checks it again. An `idp` that names
+   no connection refuses the exchange with `invalid_request`. A subject that carries the identifier already keeps it,
+   and one that names no connection is validated without one, which a client that sets `allowed_connections` refuses.
 8. **The device verification endpoint checks the session of its cookie.** On the cookie path of
    `AuthenticateSubjectCommand`, `DefaultAuthenticateSubjectHandler` validates the `sid` of the cookie with
    `ISessionService.ValidateAndTouchAsync`. A `false` result returns `Undefined()`, so the endpoint challenges for a new
@@ -85,6 +93,11 @@ that client.**
   token grant refuses a refused subject with the terminal `access_denied`.
 - **Validate the subject that a CIBA login hint names.** Rejected: the backchannel authentication endpoint identifies
   that subject and does not authenticate it, and the approval is validated.
+- **Write the connection's identifier into every access token, for an exchange to read.** Rejected: each resource server
+  would receive an internal identifier it has no use for, and the connection's immutable name identifies it to the
+  tenant.
+- **Resolve the connection from `idp` in the subject validation itself.** Rejected: the standing check and a refresh
+  read the connection's claim too, so the subject must carry it, not one handler work it out.
 - **Validate the subject in every grant through the shared command, before spending and with a nullable request.**
   Chosen: it refuses a subject for the same reasons in every grant, keeps a refused credential unspent and states
   honestly when no request exists.

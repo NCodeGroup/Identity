@@ -48,6 +48,13 @@ alike, enters the model through an `IOpenIdModelContributor`, and stores reach t
 accessors as extension members over the context, as `CoreDbContextExtensions` does; this keeps the coupling inside the
 slice and never ties the framework to a schema.
 
+The model is cached by its contributors. Entity Framework caches a model by the type of its context, for every service
+provider of the process that shares its internal services, so two hosts of one process that register different slices
+would share the model of whichever ran first, and a store would find its entity missing. `OpenIdDbContext` therefore
+replaces `IModelCacheKeyFactory` with one that adds the types of its contributors, in the order they configure the
+model. A contributor is a stateless singleton that configures the model from its type alone, so hosts that register the
+same slices share one model.
+
 The framework's `OnModelCreating` keeps only the two schema-agnostic passes: it restricts the delete behavior of every
 foreign key, and it applies the tenant filter to every `ISupportTenantEntity`. Schema-specific configuration, such as
 the tenant's filtered-unique issuer index, lives in the owning slice's contributor.
@@ -119,6 +126,10 @@ A non-Entity-Framework adapter is not a slice and keeps domain-first naming, as 
 - **Typed `DbSet`s on `OpenIdDbContext`.** Rejected: a typed `DbSet<ClientEntity>` on the context type would re-couple
   the framework to the core schema, because the entity would have to live in the framework. The framework context stays
   schema-agnostic and stores use `context.Set<TEntity>()`.
+- **A model cached by the contributor instances.** Rejected: each host would build and keep a model of its own, also
+  when the hosts register the same slices, and building a model is the slowest part of a context's first use.
+- **Entity Framework's service provider cache turned off.** Rejected: each context would build its internal services
+  again, and it would be a setting that every host has to know.
 - **A framework plus slices (chosen).** The framework is reused rather than re-implemented, a slice depends only on the
   framework, the shared context keeps cross-slice writes atomic and a new slice is additive.
 
@@ -129,6 +140,9 @@ A non-Entity-Framework adapter is not a slice and keeps domain-first naming, as 
 - Every entity, core included, reaches the model through a contributor, and `OpenIdDbContext` stays schema-agnostic.
 - Adding a persistence slice is additive: a package of entities, stores, a contributor and registrations against the
   framework, with no change to the framework or to other slices.
+- Hosts that share a process each get the entities of the slices they register. Because the context replaces one of
+  Entity Framework's services, a host gives it no internal service provider of its own (`UseInternalServiceProvider`),
+  which Entity Framework refuses beside a replaced service.
 - Case-insensitive lookups on caller-addressable identifiers use an indexed `Normalized<Name>` column, and opaque keys
   such as `sid` and `HashedKey` match verbatim, so Base64Url values never collide.
 

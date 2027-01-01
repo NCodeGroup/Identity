@@ -1,9 +1,9 @@
 # NCode.Identity.OpenId.Core
 
 The core of NCode.Identity's OpenID Connect provider: the request context and environments, tenant and team resolution
-under the platform, the settings of every scope, messages and their serialization, errors and results, principal
-resolution, the protection of stored secrets under each owner's master keys, tenant key provisioning and rollover, and
-the mirror of the global directory a cell reads.
+under the platform, the settings of every scope, messages and their serialization, errors and results, the mapping of an
+upstream provider's claims onto a principal, principal resolution, the protection of stored secrets under each owner's
+master keys, tenant key provisioning and rollover, and the mirror of the global directory a cell reads.
 
 ## Registration
 

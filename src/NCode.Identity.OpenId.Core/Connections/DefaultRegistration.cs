@@ -3,6 +3,7 @@
 
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
+using NCode.LiveCollections;
 using NCode.Registration;
 
 namespace NCode.Identity.OpenId.Connections;
@@ -22,7 +23,12 @@ internal static class DefaultRegistration
         /// strategy.
         /// </summary>
         /// <returns>The <see cref="IServiceBuilder{T}"/> instance for method chaining.</returns>
-        // See ADR-1535.
+        /// <remarks>
+        /// It also registers the services that turn what an upstream provider asserted into a principal: the claim
+        /// types the server owns, the validator and the mapper of a connection's claim mapping, and the principal
+        /// factory.
+        /// </remarks>
+        // See ADR-1535 and ADR-1564.
         public IServiceBuilder<OpenIdCoreLibrary> AddConnectionServices()
         {
             var serviceCollection = builder.ServiceCollection;
@@ -43,6 +49,35 @@ internal static class DefaultRegistration
             serviceCollection.TryAddEnumerableSingleton<
                 IConnectionDependentSource,
                 FederatedIdentityConnectionDependentSource
+            >();
+
+            // A claim type the server owns is registered data, so a package that stamps a claim of its own adds one
+            // more data source and no connection can map an upstream claim onto it (ADR-1564).
+            serviceCollection.TryAddEnumerableSingleton<
+                ICollectionDataSource<ServerOwnedClaimType>,
+                DefaultServerOwnedClaimTypeDataSource
+            >();
+            serviceCollection.TryAddSingleton<
+                IServerOwnedClaimTypeCatalog,
+                DefaultServerOwnedClaimTypeCatalog
+            >();
+            serviceCollection.TryAddEnumerableSingleton<
+                IHostedService,
+                DefaultServerOwnedClaimTypeCatalogWarmup
+            >();
+
+            serviceCollection.TryAddSingleton(TimeProvider.System);
+            serviceCollection.TryAddSingleton<
+                IConnectionClaimMappingValidator,
+                DefaultConnectionClaimMappingValidator
+            >();
+            serviceCollection.TryAddSingleton<
+                IConnectionClaimMapper,
+                DefaultConnectionClaimMapper
+            >();
+            serviceCollection.TryAddSingleton<
+                IUpstreamPrincipalFactory,
+                DefaultUpstreamPrincipalFactory
             >();
 
             return builder;

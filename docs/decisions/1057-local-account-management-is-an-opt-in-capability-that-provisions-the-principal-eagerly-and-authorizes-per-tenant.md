@@ -59,7 +59,8 @@ are:
 - `GET`, `PATCH` and `DELETE` on `/{localAccountId}`, where the update is a JSON Patch of `displayName`, `userName`,
   `email` and `emailVerified`;
 - `POST` on `/{localAccountId}/enable`, `/disable` and `/password`;
-- `GET` and `PUT` on `/{localAccountId}/claims`;
+- `GET` and `PUT` on `/{localAccountId}/claims`, where a claim type a local account may not hold is refused
+  ([ADR-1051](1051-a-local-account-belongs-to-one-local-connection-behind-a-named-pluggable-store-seam.md));
 - `GET` and `PATCH` on `/{localAccountId}/metadata`.
 
 The control-plane cell also maps `GET` and `POST` on `/api/platform/local-accounts`, which list and create the accounts

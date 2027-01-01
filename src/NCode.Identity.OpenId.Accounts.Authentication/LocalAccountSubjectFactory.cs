@@ -15,17 +15,22 @@ namespace NCode.Identity.OpenId.Accounts.Authentication;
 /// <summary>
 /// Builds the subject of a local account that has just verified a password: the tenant's subject claim, the connection
 /// claim and <c>idp</c>, the tenant identifier, the authentication time, the display name as <c>name</c>, the account's
-/// own claims, the <c>pwd</c> authentication method and the resolved authentication context class reference. The
-/// password grant and the interactive sign-in both build their subject with it, so the two paths stamp the same claims.
+/// own claims, the <c>pwd</c> authentication method and the resolved authentication context class reference. A stored
+/// claim of a type a local account may not hold is dropped, so what the server states about the sign-in stands alone.
+/// The password grant and the interactive sign-in both build their subject with it, so the two paths stamp the same
+/// claims.
 /// </summary>
 // See ADR-1035, ADR-1051, ADR-1055.
 internal sealed class LocalAccountSubjectFactory(
     IAuthenticationContextReferenceResolver authenticationContextReferenceResolver,
+    IServerOwnedClaimTypeCatalog serverOwnedClaimTypeCatalog,
     TimeProvider timeProvider
 )
 {
     private IAuthenticationContextReferenceResolver AuthenticationContextReferenceResolver { get; } =
         authenticationContextReferenceResolver;
+    private IServerOwnedClaimTypeCatalog ServerOwnedClaimTypeCatalog { get; } =
+        serverOwnedClaimTypeCatalog;
     private TimeProvider TimeProvider { get; } = timeProvider;
 
     /// <summary>
@@ -67,11 +72,11 @@ internal sealed class LocalAccountSubjectFactory(
         // The display name is the account's 'name' claim.
         var nameClaim = new Claim(JoseClaimNames.Payload.Name, account.DisplayName);
         claims.Add(nameClaim);
-        // The server owns the connection and idp claims, so an account claim of either type is never copied.
+        // The stored claims are checked here too, because a store's own users, an import and a claim type the server
+        // takes later all bypass the check of a write.
         var accountClaims = account
             .Claims.Where(claim =>
-                claim.Type != ConnectionClaimTypes.Connection
-                && claim.Type != JoseClaimNames.Payload.Idp
+                LocalAccountClaimTypes.CanHold(ServerOwnedClaimTypeCatalog, claim.Type, settings)
             )
             .Select(claim => new Claim(claim.Type, claim.Value));
         claims.AddRange(accountClaims);

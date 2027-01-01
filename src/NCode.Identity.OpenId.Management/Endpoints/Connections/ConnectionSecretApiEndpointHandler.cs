@@ -237,7 +237,7 @@ internal class ConnectionSecretApiEndpointHandler(
         }
 
         return TypedResults.Problem(
-            detail: "The connection's strategy presents no credential, so the connection holds none.",
+            detail: "The connection's strategy presents no credential or is not registered.",
             statusCode: StatusCodes.Status409Conflict
         );
     }
@@ -537,8 +537,8 @@ internal class ConnectionSecretApiEndpointHandler(
     /// <response code="400">The request does not describe a key pair with a use and an algorithm, opts it in to an
     /// automatic rollover, or a key pair cannot be generated from its parameters.</response>
     /// <response code="404">The connection does not exist.</response>
-    /// <response code="409">The connection's strategy presents no credential, or the connection already holds a secret
-    /// with the generated identifier.</response>
+    /// <response code="409">The connection's strategy presents no credential or is not registered, or the connection
+    /// already holds a secret with the generated identifier.</response>
     [EndpointName("api/connections/secrets/create")]
     internal virtual async ValueTask<IResult> CreateSecretAsync(
         HttpContext httpContext,
@@ -610,8 +610,8 @@ internal class ConnectionSecretApiEndpointHandler(
     /// <response code="201">The shared secret's metadata.</response>
     /// <response code="400">The value is empty, too long or not printable ASCII, or the expiry is past.</response>
     /// <response code="404">The connection does not exist.</response>
-    /// <response code="409">The connection's strategy presents no credential, or the connection already holds a secret
-    /// with the generated identifier.</response>
+    /// <response code="409">The connection's strategy presents no credential or is not registered, or the connection
+    /// already holds a secret with the generated identifier.</response>
     [EndpointName("api/connections/secrets/create-shared")]
     internal virtual async ValueTask<IResult> CreateSharedSecretAsync(
         HttpContext httpContext,
@@ -776,8 +776,8 @@ internal class ConnectionSecretApiEndpointHandler(
     /// <response code="400">The request names no value for a shared secret or one that is not valid, a value or no
     /// activation for a key pair, an activation for a shared secret, or an expiry that is past.</response>
     /// <response code="404">The connection or the secret does not exist.</response>
-    /// <response code="409">The connection's strategy presents no credential, or the connection already holds a secret
-    /// with the generated identifier.</response>
+    /// <response code="409">The connection's strategy presents no credential or is not registered, or the connection
+    /// already holds a secret with the generated identifier.</response>
     /// <response code="412">The <c>If-Match</c> header does not match the rotated secret's current entity tag, is
     /// malformed, or another request changed the connection or its secrets after this request read them.</response>
     [EndpointName("api/connections/secrets/rotate")]
@@ -908,7 +908,7 @@ internal class ConnectionSecretApiEndpointHandler(
     /// without a use or an algorithm, a shared secret with a use, an algorithm, an activation or a retirement, or an
     /// incoherent lifecycle.</response>
     /// <response code="404">The connection or the secret does not exist.</response>
-    /// <response code="409">The connection's strategy presents no credential.</response>
+    /// <response code="409">The connection's strategy presents no credential or is not registered.</response>
     /// <response code="412">The supplied <c>If-Match</c> header does not match the current secret's entity tag, or is
     /// malformed.</response>
     [EndpointName("api/connections/secrets/update")]

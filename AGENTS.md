@@ -216,7 +216,7 @@ change a file under `.github/agents/`, `.github/prompts/` or `.github/skills/`.
   (xUnit v2 on VSTest). Keep the trailing setting: without it a filter that matches no test exits `0`, so the check
   passes before its test exists. A Done-when that looks for text uses `Select-String -SimpleMatch`: a regular
   expression's `$`, `(` or `.` changes what it matches, so the check passes or fails for the wrong reason.
-  `./build/dod.ps1 -Fast -Affected` stays the gate for the whole change.
+  `./build/dod.ps1 -Fast -Affected -MaxCpuCount 2` stays the gate for the whole change.
 - **`PLAN.md` is transient:** it is gitignored and never committed. `/ship-plan` drops the empty `Plan: <title>` and
   `Re-plan step N` commits before the branch is first pushed and keeps `PLAN.md` until `/finish-plan` deletes it; the
   `Plan step N` checkpoints ride the pull request's branch, and the merge queue's squash merge keeps them off `main`.
@@ -275,7 +275,7 @@ it.
 - merge: auto
 - follow-ups: issues
 - follow-up-label: follow-up
-- gate: ./build/dod.ps1 -Fast -Affected
+- gate: ./build/dod.ps1 -Fast -Affected -MaxCpuCount 2
 - protect: none
 - pr-format: AGENTS.md#Pull requests
 - review-bots: ncode-review
@@ -306,10 +306,11 @@ pack, test + coverage) that CI and developers both run. It fails fast on the fir
 script or Done-when command that captures its output should test the exit code (`0` on success) instead: in a merged
 stream (`2>&1`) build output can arrive after that line. A run under load can fail once on a flaky integration test: run
 that test project again alone, such as with `-Filter`, before treating the failure as real. For local development —
-including any protocol or validation step that runs the Definition of Done — use `./build/dod.ps1 -Fast`: it
-parallelizes project builds and skips the non-correctness stages (coverage + packing) while keeping compile
-warnings-as-errors and analyzers; test assemblies run in parallel in every mode. In the inner loop, narrow the tests
-with `-Filter <expr>` (a `dotnet test --filter` expression, for example
+including any protocol or validation step that runs the Definition of Done — use `./build/dod.ps1 -Fast`: it skips the
+non-correctness stages (coverage + packing) while keeping compile warnings-as-errors and analyzers. In every mode,
+projects build and test assemblies run in parallel, at most `-MaxCpuCount <n>` at once: an agent passes
+`-MaxCpuCount 2`, as the Landing section's `gate` does, so the run shares the machine with other sessions. In the inner
+loop, narrow the tests with `-Filter <expr>` (a `dotnet test --filter` expression, for example
 `./build/dod.ps1 -Fast -Filter 'FullyQualifiedName~TokenEndpoint'`). `./build/dod.ps1 -Fast -Affected` is the **local
 pre-push gate** (the push protocol's final check): it runs only the test projects the change reaches since its merge
 base with `origin/main`, while still building the whole solution. The plain `./build/dod.ps1` is the full gate, which

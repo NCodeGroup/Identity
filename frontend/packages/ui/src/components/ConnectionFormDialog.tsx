@@ -140,7 +140,10 @@ export type ConnectionFormDialogProps = {
   readonly error?: string | undefined;
   /** Whether the issuer is read-only because the connection has identities. */
   readonly issuerLocked?: boolean;
-  /** Each options member's error text, keyed by `issuer`, `client_id`, `client_authentication_method`, `scopes` or `claim_mapping`. */
+  /**
+   * Each options member's error text, keyed by `issuer`, `client_id`, `client_authentication_method`, `scopes` or
+   * `claim_mapping`.
+   */
   readonly fieldErrors?: Readonly<Record<string, string>>;
   readonly onSubmit: (values: ConnectionFormValues) => void;
   readonly onCancel: () => void;

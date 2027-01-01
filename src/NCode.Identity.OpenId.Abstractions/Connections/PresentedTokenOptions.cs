@@ -32,8 +32,8 @@ public sealed class PresentedTokenOptions
         };
 
     /// <summary>
-    /// Gets the uses a token of the connection's provider counts for, such as the
-    /// <see cref="PresentedTokenUses"/> values. Uses are compared ordinally.
+    /// Gets the uses a token of the connection's provider counts for, such as the <see cref="PresentedTokenUses"/>
+    /// values. Uses are compared ordinally.
     /// </summary>
     public required ImmutableArray<string> Uses { get; init; }
 

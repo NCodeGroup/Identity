@@ -7,8 +7,8 @@ namespace NCode.Identity.OpenId.Connections;
 
 /// <summary>
 /// Represents a connection strategy whose provider signs the user in on its own pages. The interactive surface sends
-/// the browser to the provider and completes the sign-in on the connection's callback. A strategy never reads a
-/// cookie, a session or the coordination store: it returns what the provider asserted, never a principal.
+/// the browser to the provider and completes the sign-in on the connection's callback. A strategy never reads a cookie,
+/// a session or the coordination store: it returns what the provider asserted, never a principal.
 /// </summary>
 // See ADR-1562.
 [PublicAPI]

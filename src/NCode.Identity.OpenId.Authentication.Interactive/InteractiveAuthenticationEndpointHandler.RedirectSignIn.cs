@@ -31,8 +31,8 @@ internal sealed partial class InteractiveAuthenticationEndpointHandler
     /// <param name="openIdContext">The <see cref="OpenIdContext"/> associated with the current request.</param>
     /// <param name="connection">The connection the end user chose.</param>
     /// <param name="strategy">The redirect strategy of the connection.</param>
-    /// <param name="offered">The connections offered for the sign-in, which carry the freshness the parked request
-    /// asks for.</param>
+    /// <param name="offered">The connections offered for the sign-in, which carry the freshness the parked request asks
+    /// for.</param>
     /// <param name="safeReturnUrl">The return URL, which is local to the server.</param>
     /// <param name="languageTag">The language tag the page carried, or <see langword="null"/>.</param>
     /// <param name="cancellationToken">The token to monitor for cancellation requests.</param>

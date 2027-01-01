@@ -48,15 +48,17 @@ function formatInstant(value: string): string {
   return Number.isNaN(parsed) ? value : new Date(parsed).toLocaleString();
 }
 
-/** Converts the value of a `datetime-local` field to an ISO-8601 instant, or `undefined` while it is empty or invalid. */
+/**
+ * Converts the value of a `datetime-local` field to an ISO-8601 instant, or `undefined` while it is empty or invalid.
+ */
 function toInstant(value: string): string | undefined {
   const parsed = Date.parse(value);
   return Number.isNaN(parsed) ? undefined : new Date(parsed).toISOString();
 }
 
 /**
- * Presentational panel over a connection's credentials. It lists their metadata, never a value, and keeps only the
- * text of its write-only fields and the open state of its dialogs; persistence lives in the container.
+ * Presentational panel over a connection's credentials. It lists their metadata, never a value, and keeps only the text
+ * of its write-only fields and the open state of its dialogs; persistence lives in the container.
  */
 export function ConnectionCredentialsPanel({
   credentials,

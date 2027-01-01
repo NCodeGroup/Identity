@@ -104,8 +104,8 @@ public class RedirectSignInTests
         }
     }
 
-    // Seeds the tenant settings first, because the tenant reads them when it is first served, then the client the
-    // tests park authorization requests for and the redirect connection, whose identifier it returns.
+    // Seeds the tenant settings first, because the tenant reads them when it is first served, then the client the tests
+    // park authorization requests for and the redirect connection, whose identifier it returns.
     private static async ValueTask<string> SeedAsync(
         RedirectConnectionApplicationFactory factory,
         IReadOnlyDictionary<string, object>? tenantSettings,
@@ -239,8 +239,7 @@ public class RedirectSignInTests
             .Select(cookie => cookie.Value)
             .FirstOrDefault(value => value.Length > 0);
 
-    // Parks an authorization request of the client and returns the continue URL the login page is asked to return
-    // to.
+    // Parks an authorization request of the client and returns the continue URL the login page is asked to return to.
     private static ValueTask<string> ParkAuthorizationRequestAsync(
         HttpClient client,
         CancellationToken cancellationToken
@@ -282,8 +281,8 @@ public class RedirectSignInTests
             cancellationToken
         );
 
-    // Begins a sign-in through the connection in a browser that holds no cookie, and returns the state the provider
-    // is sent and the secret the browser's cookie holds.
+    // Begins a sign-in through the connection in a browser that holds no cookie, and returns the state the provider is
+    // sent and the secret the browser's cookie holds.
     private static async ValueTask<(string State, string BrowserSecret)> StartAsync(
         HttpClient client,
         string returnUrl,

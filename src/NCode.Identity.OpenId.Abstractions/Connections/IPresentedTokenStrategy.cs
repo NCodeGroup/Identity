@@ -40,14 +40,16 @@ public interface IPresentedTokenStrategy : IConnectionStrategy
     /// </summary>
     /// <param name="options">The options of the connection.</param>
     /// <param name="issuer">The issuer a token names.</param>
-    /// <returns><see langword="true"/> when the connection's provider issues tokens under <paramref name="issuer"/>.</returns>
+    /// <returns><see langword="true"/> when the connection's provider issues tokens under
+    /// <paramref name="issuer"/>.</returns>
     bool NamesIssuer(JsonElement options, string issuer);
 
     /// <summary>
     /// Reads the <c>presented_tokens</c> option of a connection.
     /// </summary>
     /// <param name="options">The options of the connection.</param>
-    /// <returns>The <see cref="PresentedTokenOptions"/> of the connection, which are empty when the options hold none.</returns>
+    /// <returns>The <see cref="PresentedTokenOptions"/> of the connection, which are empty when the options hold
+    /// none.</returns>
     PresentedTokenOptions GetPresentedTokenOptions(JsonElement options);
 
     /// <summary>

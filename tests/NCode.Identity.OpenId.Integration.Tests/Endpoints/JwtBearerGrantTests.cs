@@ -19,8 +19,8 @@ using Xunit;
 namespace NCode.Identity.OpenId.Integration.Tests.Endpoints;
 
 // A confidential client of the downstream tenant presents a JWT that an upstream provider signed as the assertion of
-// the JWT bearer grant (RFC 7523), through an oidc connection that lists the assertion use. The provider is a stub
-// that serves its discovery document and its key set to the tenant's upstream transport (ADR-1565).
+// the JWT bearer grant (RFC 7523), through an oidc connection that lists the assertion use. The provider is a stub that
+// serves its discovery document and its key set to the tenant's upstream transport (ADR-1565).
 public class JwtBearerGrantTests
 {
     private const string DownstreamTenantId = "downstream";

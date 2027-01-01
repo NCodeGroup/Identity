@@ -618,8 +618,8 @@ internal static class InteractiveAuthenticationPageRenderer
 
     /// <summary>
     /// Renders the page that posts a redirect sign-in's fields to the callback: a form of hidden inputs that a script
-    /// submits at once, with a continue button for a browser that runs no script. The page is written into a
-    /// standalone frame, without the bundle, because the bundle would draw the page of its own route over it.
+    /// submits at once, with a continue button for a browser that runs no script. The page is written into a standalone
+    /// frame, without the bundle, because the bundle would draw the page of its own route over it.
     /// </summary>
     /// <param name="writer">The buffer the page is written to.</param>
     /// <param name="frame">The document the page is written into.</param>

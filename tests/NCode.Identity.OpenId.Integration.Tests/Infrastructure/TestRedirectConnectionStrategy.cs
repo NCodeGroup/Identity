@@ -11,10 +11,9 @@ namespace NCode.Identity.OpenId.Integration.Tests.Infrastructure;
 
 /// <summary>
 /// An <see cref="IRedirectConnectionStrategy"/> that stands for a provider which signs users in on its own pages: it
-/// sends the browser to <see cref="AuthorizeEndpoint"/> with the state, keeps the state, and completes with the
-/// subject the callback's <c>sub</c> parameter names, or fails when the callback carries <c>error</c>. It asserts a
-/// <c>name</c> and a claim of the server-owned type <see cref="ConnectionClaimTypes.Connection"/>, which the server
-/// never copies.
+/// sends the browser to <see cref="AuthorizeEndpoint"/> with the state, keeps the state, and completes with the subject
+/// the callback's <c>sub</c> parameter names, or fails when the callback carries <c>error</c>. It asserts a <c>name</c>
+/// and a claim of the server-owned type <see cref="ConnectionClaimTypes.Connection"/>, which the server never copies.
 /// </summary>
 public sealed class TestRedirectConnectionStrategy : IRedirectConnectionStrategy
 {

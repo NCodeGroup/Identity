@@ -88,8 +88,7 @@ internal sealed partial class InteractiveAuthenticationEndpointHandler(
     // available.
     internal const string ConnectionUnavailableCode = "connection_unavailable";
 
-    // The `error` query value the login page reads back when a sign-in through a redirect connection does not
-    // complete.
+    // The `error` query value the login page reads back when a sign-in through a redirect connection does not complete.
     internal const string ConnectionFailedCode = "connection_failed";
 
     // The error code of the page a callback that no transaction explains gets.
@@ -1086,9 +1085,9 @@ internal sealed partial class InteractiveAuthenticationEndpointHandler(
     }
 
     /// <summary>
-    /// Finalizes a sign-in whose credential is verified; every sign-in runs it once its credential is verified.
-    /// It normalizes the subject to the stable principal, validates the end user's standing, selects and begins a
-    /// second factor when the account needs one, and otherwise creates the session and redirects to the return URL.
+    /// Finalizes a sign-in whose credential is verified; every sign-in runs it once its credential is verified. It
+    /// normalizes the subject to the stable principal, validates the end user's standing, selects and begins a second
+    /// factor when the account needs one, and otherwise creates the session and redirects to the return URL.
     /// </summary>
     /// <param name="httpContext">The current request.</param>
     /// <param name="openIdContext">The <see cref="OpenIdContext"/> associated with the current request.</param>

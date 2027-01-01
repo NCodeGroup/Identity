@@ -22,8 +22,8 @@ using NCode.Secrets.Keys;
 namespace NCode.Identity.OpenId.Connections.OpenIdConnect;
 
 /// <summary>
-/// The <c>oidc</c> connection strategy: a connection that trusts one upstream OpenID provider, signs users in
-/// through it with the authorization code flow and PKCE, and judges the tokens it issued.
+/// The <c>oidc</c> connection strategy: a connection that trusts one upstream OpenID provider, signs users in through
+/// it with the authorization code flow and PKCE, and judges the tokens it issued.
 /// </summary>
 // See ADR-1562, ADR-1563, ADR-1564 and ADR-1565.
 internal sealed class OpenIdConnectConnectionStrategy(

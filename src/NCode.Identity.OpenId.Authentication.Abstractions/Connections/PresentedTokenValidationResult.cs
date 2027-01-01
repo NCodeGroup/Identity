@@ -47,7 +47,8 @@ public sealed class PresentedTokenValidationResult
     /// Creates a result for a token that is refused.
     /// </summary>
     /// <param name="reason">Why the token was refused. It is for the audit trail and never reaches a caller.</param>
-    /// <param name="connection">The connection the token was matched to, or <see langword="null"/> when none was.</param>
+    /// <param name="connection">The connection the token was matched to, or <see langword="null"/> when none
+    /// was.</param>
     /// <returns>The failed <see cref="PresentedTokenValidationResult"/>.</returns>
     /// <exception cref="ArgumentException"><paramref name="reason"/> is <see langword="null"/> or empty.</exception>
     public static PresentedTokenValidationResult Fail(string reason, ResolvedConnection? connection)

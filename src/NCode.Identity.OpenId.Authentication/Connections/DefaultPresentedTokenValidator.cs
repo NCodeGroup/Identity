@@ -297,8 +297,8 @@ internal class DefaultPresentedTokenValidator(
                 PresentedTokenOptions Options
             )>();
 
-        // The unverified audience only chooses among connections the operator configured, and the selected
-        // connection's keys verify the token before anything relies on it.
+        // The unverified audience only chooses among connections the operator configured, and the selected connection's
+        // keys verify the token before anything relies on it.
         if (
             !TryReadUnverifiedPayload(token, out var payload)
             || !TryReadAudiences(payload, out var audiences)

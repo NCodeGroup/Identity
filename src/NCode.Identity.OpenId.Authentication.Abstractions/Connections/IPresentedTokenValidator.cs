@@ -23,8 +23,10 @@ public interface IPresentedTokenValidator
     /// <param name="openIdContext">The <see cref="OpenIdContext"/> associated with the current HTTP request.</param>
     /// <param name="openIdClient">The <see cref="OpenIdClient"/> that presents the token.</param>
     /// <param name="token">The encoded token.</param>
-    /// <param name="tokenTypeIdentifier">The RFC 8693 token type identifier that describes <paramref name="token"/>.</param>
-    /// <param name="use">The use the token is presented for, such as <see cref="PresentedTokenUses.SubjectToken"/>.</param>
+    /// <param name="tokenTypeIdentifier">The RFC 8693 token type identifier that describes
+    /// <paramref name="token"/>.</param>
+    /// <param name="use">The use the token is presented for, such as
+    /// <see cref="PresentedTokenUses.SubjectToken"/>.</param>
     /// <param name="connectionName">The name of the connection that issued the token, or <see langword="null"/> to
     /// select it from the token's issuer.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> to observe.</param>

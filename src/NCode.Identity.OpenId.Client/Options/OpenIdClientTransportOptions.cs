@@ -13,8 +13,7 @@ namespace NCode.Identity.OpenId.Client.Options;
 public sealed class OpenIdClientTransportOptions
 {
     /// <summary>
-    /// Gets or sets how long a cached document is served before it is refreshed.
-    /// The default is 15 minutes.
+    /// Gets or sets how long a cached document is served before it is refreshed. The default is 15 minutes.
     /// </summary>
     public TimeSpan RefreshInterval { get; set; } = TimeSpan.FromMinutes(15);
 
@@ -29,8 +28,7 @@ public sealed class OpenIdClientTransportOptions
     public TimeSpan MinimumRefreshInterval { get; set; } = TimeSpan.FromMinutes(5);
 
     /// <summary>
-    /// Gets or sets how long a failed fetch is remembered. The default is one
-    /// minute.
+    /// Gets or sets how long a failed fetch is remembered. The default is one minute.
     /// </summary>
     public TimeSpan FailureLifetime { get; set; } = TimeSpan.FromMinutes(1);
 
@@ -45,8 +43,7 @@ public sealed class OpenIdClientTransportOptions
     public TimeSpan TotalTimeout { get; set; } = TimeSpan.FromSeconds(15);
 
     /// <summary>
-    /// Gets or sets the maximum size, in bytes, of a response body. The default is
-    /// 524288 (512 KiB).
+    /// Gets or sets the maximum size, in bytes, of a response body. The default is 524288 (512 KiB).
     /// </summary>
     public int MaxResponseSizeBytes { get; set; } = 524288;
 }

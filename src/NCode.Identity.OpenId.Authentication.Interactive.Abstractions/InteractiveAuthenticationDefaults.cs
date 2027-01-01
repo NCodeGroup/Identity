@@ -154,8 +154,8 @@ public static class InteractiveAuthenticationDefaults
     public const string EmailVerifyPath = "/account/email/verify";
 
     /// <summary>
-    /// The path, relative to the tenant's base, that begins a sign-in through a redirect connection. Its
-    /// <c>{name}</c> segment is the connection's name.
+    /// The path, relative to the tenant's base, that begins a sign-in through a redirect connection. Its <c>{name}</c>
+    /// segment is the connection's name.
     /// </summary>
     public const string ConnectionStartPath = "/account/connections/{name}/start";
 

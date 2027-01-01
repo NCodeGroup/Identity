@@ -24,7 +24,8 @@ public interface IProviderKeySetResolver
     /// <see cref="ArgumentException"/>.
     /// </remarks>
     /// <param name="authority">The issuer identifier of the provider.</param>
-    /// <param name="transport">The transport that reaches the provider, see <see cref="OpenIdClientTransports"/>.</param>
+    /// <param name="transport">The transport that reaches the provider, see
+    /// <see cref="OpenIdClientTransports"/>.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> to observe.</param>
     ValueTask<ISecretKeyCollection> GetSigningKeysAsync(
         string authority,
@@ -37,7 +38,8 @@ public interface IProviderKeySetResolver
     /// request inside the minimum refresh interval returns the cached keys.
     /// </summary>
     /// <param name="authority">The issuer identifier of the provider.</param>
-    /// <param name="transport">The transport that reaches the provider, see <see cref="OpenIdClientTransports"/>.</param>
+    /// <param name="transport">The transport that reaches the provider, see
+    /// <see cref="OpenIdClientTransports"/>.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> to observe.</param>
     ValueTask<ISecretKeyCollection> RefreshSigningKeysAsync(
         string authority,

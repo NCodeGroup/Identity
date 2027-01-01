@@ -8,8 +8,8 @@ using System.Text.Json;
 namespace NCode.Identity.OpenId.Connections.OpenIdConnect;
 
 /// <summary>
-/// The options of an <c>oidc</c> connection: a closed object that names one upstream OpenID provider and the client
-/// the tenant holds there.
+/// The options of an <c>oidc</c> connection: a closed object that names one upstream OpenID provider and the client the
+/// tenant holds there.
 /// </summary>
 // See ADR-1562, ADR-1563 and ADR-1564.
 internal sealed class OpenIdConnectConnectionOptions
@@ -195,7 +195,8 @@ internal sealed class OpenIdConnectConnectionOptions
     /// </summary>
     /// <param name="options">The options document.</param>
     /// <param name="parsed">The options, when they are valid.</param>
-    /// <param name="error">A description that starts with the member it names and <c>": "</c>, when they are not.</param>
+    /// <param name="error">A description that starts with the member it names and <c>": "</c>, when they are
+    /// not.</param>
     /// <returns><see langword="true"/> when the options are valid.</returns>
     internal static bool TryParse(
         JsonElement options,

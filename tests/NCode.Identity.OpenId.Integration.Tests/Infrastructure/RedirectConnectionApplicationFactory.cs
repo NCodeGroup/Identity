@@ -10,8 +10,8 @@ namespace NCode.Identity.OpenId.Integration.Tests.Infrastructure;
 
 /// <summary>
 /// A <see cref="HostApplicationFactory"/> whose host has the <see cref="TestRedirectConnectionStrategy"/>, so its
-/// tenant can hold a connection that signs users in by redirect, and whose clock is <see cref="Clock"/>, so a test
-/// can move past a redirect sign-in's lifetime.
+/// tenant can hold a connection that signs users in by redirect, and whose clock is <see cref="Clock"/>, so a test can
+/// move past a redirect sign-in's lifetime.
 /// </summary>
 public sealed class RedirectConnectionApplicationFactory : HostApplicationFactory
 {

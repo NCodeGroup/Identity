@@ -31,7 +31,8 @@ public sealed class RedirectSignInResult
     /// </summary>
     /// <param name="failureReason">One of the <see cref="RedirectSignInFailureReasons"/> values.</param>
     /// <returns>The failed <see cref="RedirectSignInResult"/>.</returns>
-    /// <exception cref="ArgumentException"><paramref name="failureReason"/> is <see langword="null"/> or empty.</exception>
+    /// <exception cref="ArgumentException"><paramref name="failureReason"/> is <see langword="null"/> or
+    /// empty.</exception>
     public static RedirectSignInResult Fail(string failureReason)
     {
         ArgumentException.ThrowIfNullOrEmpty(failureReason);

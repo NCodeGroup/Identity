@@ -13,8 +13,8 @@ using Xunit;
 namespace NCode.Identity.OpenId.Integration.Tests.Connections;
 
 // A tenant signs its users in through an oidc connection to another tenant of the host: the browser goes to the
-// upstream's authorization endpoint, returns to the connection's callback, and the downstream issues its own tokens
-// for a subject resolved from the connection and the upstream's subject (ADR-1562, ADR-1563).
+// upstream's authorization endpoint, returns to the connection's callback, and the downstream issues its own tokens for
+// a subject resolved from the connection and the upstream's subject (ADR-1562, ADR-1563).
 public class OpenIdConnectSignInTests
 {
     private const string UpstreamTenantId = "upstream";
@@ -106,8 +106,8 @@ public class OpenIdConnectSignInTests
             .Single();
     }
 
-    // Creates the tenants, the upstream's user and confidential client, and the downstream's connection, its secret
-    // and a public client allowed the connection.
+    // Creates the tenants, the upstream's user and confidential client, and the downstream's connection, its secret and
+    // a public client allowed the connection.
     private static async ValueTask<Arrangement> ArrangeAsync(
         FederatedTenantsApplicationFactory factory,
         string connectionIssuer,

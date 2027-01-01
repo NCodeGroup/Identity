@@ -87,8 +87,8 @@ public readonly record struct CreateSecurityTokenRequest
     /// </summary>
     /// <remarks>
     /// A request that sets it must set it later than <see cref="CreatedWhen"/>. A refresh token is never bounded this
-    /// way, because the rotation family it begins outlives any one token: a request for a refresh token that sets it
-    /// is refused.
+    /// way, because the rotation family it begins outlives any one token: a request for a refresh token that sets it is
+    /// refused.
     /// </remarks>
     // See ADR-1565.
     public DateTimeOffset? ExpiresNoLaterThan { get; init; }

@@ -190,8 +190,7 @@ internal class ProviderHttpClient(
     /// <summary>
     /// Streams the response body into <paramref name="destination"/> while enforcing
     /// <see cref="OpenIdClientOptions.MaxResponseSizeBytes"/> or the transport's own bound: the declared
-    /// <c>Content-Length</c> is checked first, and
-    /// the running total is checked again before each chunk is committed.
+    /// <c>Content-Length</c> is checked first, and the running total is checked again before each chunk is committed.
     /// </summary>
     /// <param name="content">The response content to read.</param>
     /// <param name="destination">The writer that receives the body's bytes.</param>

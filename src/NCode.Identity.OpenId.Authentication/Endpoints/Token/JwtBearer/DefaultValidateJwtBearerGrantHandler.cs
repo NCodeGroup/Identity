@@ -15,9 +15,9 @@ namespace NCode.Identity.OpenId.Authentication.Endpoints.Token.JwtBearer;
 /// <remarks>
 /// The checks of the assertion itself are made by <see cref="DefaultJwtBearerGrantHandler"/>, which holds the validated
 /// payload. This handler validates the subject the assertion names, so an end user whose account is disabled, deleted
-/// or blocked, or whose connection is disabled or one the client does not allow, is refused. A refused subject makes the
-/// assertion unacceptable, which RFC 7523 §3.1 answers with <c>invalid_grant</c>, so the refusal keeps its description
-/// under that code.
+/// or blocked, or whose connection is disabled or one the client does not allow, is refused. A refused subject makes
+/// the assertion unacceptable, which RFC 7523 §3.1 answers with <c>invalid_grant</c>, so the refusal keeps its
+/// description under that code.
 /// </remarks>
 // See ADR-1565.
 internal class DefaultValidateJwtBearerGrantHandler

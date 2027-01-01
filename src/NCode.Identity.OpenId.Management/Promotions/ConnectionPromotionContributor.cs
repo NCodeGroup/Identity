@@ -624,7 +624,8 @@ internal class ConnectionPromotionContributor(
     /// <param name="strategy">The strategy of the connection.</param>
     /// <param name="options">The options the connection would hold once promoted.</param>
     /// <param name="tenantSettings">The effective settings the target tenant has once promoted.</param>
-    /// <param name="hasDependents">Whether the target's connection holds federated identities or local accounts.</param>
+    /// <param name="hasDependents">Whether the target's connection holds federated identities or local
+    /// accounts.</param>
     /// <param name="errors">The list that receives the errors.</param>
     private static void AddOptionsErrors(
         TenantConfigurationConnection source,

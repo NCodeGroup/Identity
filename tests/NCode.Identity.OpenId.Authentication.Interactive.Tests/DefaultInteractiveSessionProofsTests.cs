@@ -19,6 +19,7 @@ public sealed class DefaultInteractiveSessionProofsTests : IAsyncLifetime
     private const string SessionId = "session-1";
 
     private static DateTimeOffset Now { get; } = new(2027, 1, 1, 12, 0, 0, TimeSpan.Zero);
+    private static TimeSpan RaceTimeout { get; } = TimeSpan.FromSeconds(30);
 
     private MockRepository MockRepository { get; } = new(MockBehavior.Strict);
     private FakeTimeProvider TimeProvider { get; } = new(Now);
@@ -81,6 +82,67 @@ public sealed class DefaultInteractiveSessionProofsTests : IAsyncLifetime
             )
             .Verifiable();
         return CreateProofs(mockRecordService.Object);
+    }
+
+    // The records of the provider behind a gate: the first reads, one of each racing call, are held until each of them
+    // has its record, so every racing call swaps the same revision and all but one lose.
+    private IRecordService CreateRacingRecords(int racers, Times reads)
+    {
+        var inner = CoordinationServices.GetRequiredService<IRecordService>();
+        var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var readCount = 0;
+        var mockRecordService = MockRepository.Create<IRecordService>();
+        mockRecordService
+            .Setup(x =>
+                x.ReadAsync(It.IsAny<CoordinationKey>(), null, It.IsAny<CancellationToken>())
+            )
+            .Returns(
+                async (
+                    CoordinationKey key,
+                    OperationOptions? options,
+                    CancellationToken cancellationToken
+                ) =>
+                {
+                    var stored = await inner.ReadAsync(key, options, cancellationToken);
+                    if (Interlocked.Increment(ref readCount) == racers)
+                        gate.SetResult();
+
+                    await gate.Task;
+                    return stored;
+                }
+            )
+            .Verifiable(reads);
+        mockRecordService
+            .Setup(x =>
+                x.CompareAndSwapAsync(
+                    It.IsAny<CoordinationKey>(),
+                    It.IsAny<Revision>(),
+                    It.IsAny<ReadOnlyMemory<byte>>(),
+                    It.IsAny<RecordLifetime>(),
+                    null,
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .Returns(
+                (
+                    CoordinationKey key,
+                    Revision revision,
+                    ReadOnlyMemory<byte> value,
+                    RecordLifetime lifetime,
+                    OperationOptions? options,
+                    CancellationToken cancellationToken
+                ) =>
+                    inner.CompareAndSwapAsync(
+                        key,
+                        revision,
+                        value,
+                        lifetime,
+                        options,
+                        cancellationToken
+                    )
+            )
+            .Verifiable();
+        return mockRecordService.Object;
     }
 
     #region StartAsync Tests
@@ -289,24 +351,21 @@ public sealed class DefaultInteractiveSessionProofsTests : IAsyncLifetime
         var context = CreateContext();
         await Proofs.StartAsync(context, SessionId, hasFactor: false, CancellationToken.None);
 
-        await Task.WhenAll(
-            Proofs
-                .UpdateAsync(
-                    context,
-                    SessionId,
-                    proof => proof with { HasFactor = true },
-                    CancellationToken.None
-                )
-                .AsTask(),
-            Proofs
-                .UpdateAsync(
-                    context,
-                    SessionId,
-                    proof => proof with { PendingKind = "totp", PendingFlowId = "flow-1" },
-                    CancellationToken.None
-                )
-                .AsTask()
+        // Each update reads the proof once, and the one that loses the first swap reads it again.
+        var proofs = CreateProofs(CreateRacingRecords(racers: 2, Times.Exactly(3)));
+        var completesFactor = proofs.UpdateAsync(
+            context,
+            SessionId,
+            proof => proof with { HasFactor = true },
+            CancellationToken.None
         );
+        var asksForFactor = proofs.UpdateAsync(
+            context,
+            SessionId,
+            proof => proof with { PendingKind = "totp", PendingFlowId = "flow-1" },
+            CancellationToken.None
+        );
+        await Task.WhenAll(completesFactor.AsTask(), asksForFactor.AsTask()).WaitAsync(RaceTimeout);
 
         var updated = await Proofs.GetOrDefaultAsync(context, SessionId, CancellationToken.None);
         Assert.Equal(

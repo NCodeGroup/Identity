@@ -40,6 +40,7 @@ public sealed class InteractiveSecurityEndpointHandlerTests : IAsyncLifetime
     private const string ConfirmForEnroll =
         ConfirmPath
         + "?ReturnUrl=%2Facme%2Faccount%2Fsecurity%2Fenroll%3Fkind%3Dtotp%26flow%3Dflow-1";
+    private const string AttemptKey = "second-factor:subject-1";
 
     private static DateTimeOffset ExpiresWhen { get; } = new(2027, 1, 1, 12, 5, 0, TimeSpan.Zero);
 
@@ -965,7 +966,7 @@ public sealed class InteractiveSecurityEndpointHandlerTests : IAsyncLifetime
                 x.IsLimitReachedAsync(
                     MockContext.Object,
                     Connection,
-                    "second-factor:subject-1",
+                    AttemptKey,
                     It.IsAny<CancellationToken>()
                 )
             )
@@ -976,7 +977,7 @@ public sealed class InteractiveSecurityEndpointHandlerTests : IAsyncLifetime
                 x.RecordFailureAsync(
                     MockContext.Object,
                     Connection,
-                    "second-factor:subject-1",
+                    AttemptKey,
                     It.IsAny<CancellationToken>()
                 )
             )
@@ -988,13 +989,7 @@ public sealed class InteractiveSecurityEndpointHandlerTests : IAsyncLifetime
             MockContext.SetupGet(x => x.Tenant).Returns(MockTenant.Object).Verifiable();
             MockTenant.SetupGet(x => x.TenantId).Returns("tenant-1").Verifiable();
             MockEffects
-                .Setup(x =>
-                    x.ResetPasswordAttemptsAsync(
-                        "tenant-1",
-                        "connection-1",
-                        "second-factor:subject-1"
-                    )
-                )
+                .Setup(x => x.ResetPasswordAttemptsAsync("tenant-1", "connection-1", AttemptKey))
                 .Returns(ValueTask.CompletedTask)
                 .Verifiable();
         }

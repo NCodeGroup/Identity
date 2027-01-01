@@ -25,6 +25,7 @@ public sealed class DefaultPendingEnrollmentsTests : BaseSignedInAccountTests, I
     private static DateTimeOffset Now { get; } = new(2027, 1, 1, 12, 0, 0, TimeSpan.Zero);
     private static PendingEnrollmentOwner Owner { get; } = new("totp", LocalAccountId, "session-1");
     private static byte[] Secret { get; } = [1, 2, 3, 4, 5];
+    private static TimeSpan RaceTimeout { get; } = TimeSpan.FromSeconds(30);
 
     private FakeTimeProvider TimeProvider { get; } = new(Now);
     private FakeSecretProtector Protector { get; } = new(SecretOwner.ForTenant(TenantId));
@@ -100,6 +101,67 @@ public sealed class DefaultPendingEnrollmentsTests : BaseSignedInAccountTests, I
 
     private ValueTask<int?> CountAttemptAsync(CancellationToken cancellationToken) =>
         Enrollments.CountAttemptAsync(MockContext.Object, Owner, EnrollmentId, cancellationToken);
+
+    // The records of the provider behind a gate: the first reads, one of each racing call, are held until each of them
+    // has its record, so every racing call swaps the same revision and all but one lose.
+    private IRecordService CreateRacingRecords(int racers, Times reads)
+    {
+        var inner = CoordinationServices.GetRequiredService<IRecordService>();
+        var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var readCount = 0;
+        var mockRecordService = CreateStrictMock<IRecordService>();
+        mockRecordService
+            .Setup(x =>
+                x.ReadAsync(It.IsAny<CoordinationKey>(), null, It.IsAny<CancellationToken>())
+            )
+            .Returns(
+                async (
+                    CoordinationKey key,
+                    OperationOptions? options,
+                    CancellationToken cancellationToken
+                ) =>
+                {
+                    var stored = await inner.ReadAsync(key, options, cancellationToken);
+                    if (Interlocked.Increment(ref readCount) == racers)
+                        gate.SetResult();
+
+                    await gate.Task;
+                    return stored;
+                }
+            )
+            .Verifiable(reads);
+        mockRecordService
+            .Setup(x =>
+                x.CompareAndSwapAsync(
+                    It.IsAny<CoordinationKey>(),
+                    It.IsAny<Revision>(),
+                    It.IsAny<ReadOnlyMemory<byte>>(),
+                    It.IsAny<RecordLifetime>(),
+                    null,
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .Returns(
+                (
+                    CoordinationKey key,
+                    Revision revision,
+                    ReadOnlyMemory<byte> value,
+                    RecordLifetime lifetime,
+                    OperationOptions? options,
+                    CancellationToken cancellationToken
+                ) =>
+                    inner.CompareAndSwapAsync(
+                        key,
+                        revision,
+                        value,
+                        lifetime,
+                        options,
+                        cancellationToken
+                    )
+            )
+            .Verifiable();
+        return mockRecordService.Object;
+    }
 
     #region CreateAsync Tests
 
@@ -248,9 +310,22 @@ public sealed class DefaultPendingEnrollmentsTests : BaseSignedInAccountTests, I
     {
         await CreateEnrollmentAsync(CancellationToken.None);
 
-        var counts = await Task.WhenAll(
-            Enumerable.Range(0, 8).Select(_ => CountAttemptAsync(CancellationToken.None).AsTask())
-        );
+        // Each call reads the enrollment once, and each of the seven that lose the first swap reads it again.
+        var enrollments = CreateEnrollments(CreateRacingRecords(racers: 8, Times.AtLeast(15)));
+        var calls = Enumerable
+            .Range(0, 8)
+            .Select(_ =>
+                enrollments
+                    .CountAttemptAsync(
+                        MockContext.Object,
+                        Owner,
+                        EnrollmentId,
+                        CancellationToken.None
+                    )
+                    .AsTask()
+            );
+
+        var counts = await Task.WhenAll(calls).WaitAsync(RaceTimeout);
 
         Assert.Equal(5, counts.Count(count => count is not null));
         Assert.Equal([0, 1, 2, 3, 4], counts.OfType<int>().Order());

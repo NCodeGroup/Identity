@@ -39,6 +39,7 @@ namespace NCode.Identity.OpenId.Authentication.Interactive.Tests;
 public sealed class InteractiveAuthenticationEndpointHandlerTests : IDisposable
 {
     private const string Origin = "https://op.example";
+    private const string AttemptKey = "second-factor:subject-1";
 
     private MockRepository MockRepository { get; } = new(MockBehavior.Strict);
     private FakeLogger<InteractiveAuthenticationEndpointHandler> Logger { get; } = new();
@@ -1855,7 +1856,7 @@ public sealed class InteractiveAuthenticationEndpointHandlerTests : IDisposable
                 x.IsLimitReachedAsync(
                     It.IsAny<OpenIdContext>(),
                     connection,
-                    "second-factor:subject-1",
+                    AttemptKey,
                     It.IsAny<CancellationToken>()
                 )
             )
@@ -1866,7 +1867,7 @@ public sealed class InteractiveAuthenticationEndpointHandlerTests : IDisposable
                 x.RecordFailureAsync(
                     It.IsAny<OpenIdContext>(),
                     connection,
-                    "second-factor:subject-1",
+                    AttemptKey,
                     CancellationToken.None
                 )
             )
@@ -1874,9 +1875,7 @@ public sealed class InteractiveAuthenticationEndpointHandlerTests : IDisposable
             .Verifiable();
         var mockEffects = MockRepository.Create<IPostCommitSecurityEffects>();
         mockEffects
-            .Setup(x =>
-                x.ResetPasswordAttemptsAsync("acme", "connection-1", "second-factor:subject-1")
-            )
+            .Setup(x => x.ResetPasswordAttemptsAsync("acme", "connection-1", AttemptKey))
             .Returns(ValueTask.CompletedTask)
             .Verifiable(Times.Once());
         var mockAcr = MockRepository.Create<IAuthenticationContextReferenceResolver>();
@@ -2036,7 +2035,7 @@ public sealed class InteractiveAuthenticationEndpointHandlerTests : IDisposable
                 x.IsLimitReachedAsync(
                     It.IsAny<OpenIdContext>(),
                     connection,
-                    "second-factor:subject-1",
+                    AttemptKey,
                     It.IsAny<CancellationToken>()
                 )
             )
@@ -2073,7 +2072,7 @@ public sealed class InteractiveAuthenticationEndpointHandlerTests : IDisposable
                 x.IsLimitReachedAsync(
                     It.IsAny<OpenIdContext>(),
                     connection,
-                    "second-factor:subject-1",
+                    AttemptKey,
                     It.IsAny<CancellationToken>()
                 )
             )
@@ -2084,7 +2083,7 @@ public sealed class InteractiveAuthenticationEndpointHandlerTests : IDisposable
                 x.RecordFailureAsync(
                     It.IsAny<OpenIdContext>(),
                     connection,
-                    "second-factor:subject-1",
+                    AttemptKey,
                     CancellationToken.None
                 )
             )

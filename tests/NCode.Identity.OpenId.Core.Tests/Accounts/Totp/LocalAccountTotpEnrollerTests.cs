@@ -84,9 +84,7 @@ public sealed class LocalAccountTotpEnrollerTests : BaseSignedInAccountTests
     {
         SetupEnabled();
         SetupAccount(account ?? CreateAccount());
-        var held = Enumerable
-            .Range(0, count)
-            .Select(index => TotpTestData.CreateCredential($"credential-{index}"))
+        var held = CreateHeld(count)
             .Append(TotpTestData.CreateCredential("other", kind: "recovery_code"))
             .ToList();
         MockCredentialStore.SetupCredentials(() => held);

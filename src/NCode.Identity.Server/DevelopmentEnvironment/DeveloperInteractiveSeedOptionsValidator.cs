@@ -29,8 +29,7 @@ internal sealed class DeveloperInteractiveSeedOptionsValidator(ITenantResolver t
         if (string.IsNullOrEmpty(options.TenantId))
         {
             return ValidateOptionsResult.Fail(
-                $"{DeveloperInteractiveSeedOptions.DefaultSectionName}:{nameof(options.TenantId)} is required "
-                    + "when the section configures clients or an administrator: name the one tenant to seed."
+                $"{nameof(DeveloperInteractiveSeedOptions)}.{nameof(DeveloperInteractiveSeedOptions.TenantId)} ('{DeveloperInteractiveSeedOptions.DefaultSectionName}:{nameof(DeveloperInteractiveSeedOptions.TenantId)}') is required when the section configures clients or an administrator: name the one tenant to seed."
             );
         }
 
@@ -41,9 +40,7 @@ internal sealed class DeveloperInteractiveSeedOptionsValidator(ITenantResolver t
         if (!string.Equals(options.TenantId, controlPlaneTenantId, StringComparison.Ordinal))
         {
             return ValidateOptionsResult.Fail(
-                $"{DeveloperInteractiveSeedOptions.DefaultSectionName}:{nameof(options.TenantId)} must name the "
-                    + $"control-plane tenant '{controlPlaneTenantId}' when the section configures an administrator: "
-                    + "the administrator's platform role is read there."
+                $"{nameof(DeveloperInteractiveSeedOptions)}.{nameof(DeveloperInteractiveSeedOptions.TenantId)} ('{DeveloperInteractiveSeedOptions.DefaultSectionName}:{nameof(DeveloperInteractiveSeedOptions.TenantId)}') must name the control-plane tenant '{controlPlaneTenantId}' when the section configures an administrator, whose platform role is read there; it is '{options.TenantId}'."
             );
         }
 

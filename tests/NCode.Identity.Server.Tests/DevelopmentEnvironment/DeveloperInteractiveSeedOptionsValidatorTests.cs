@@ -57,18 +57,23 @@ public sealed class DeveloperInteractiveSeedOptionsValidatorTests : BaseTests
     }
 
     [Theory]
-    [InlineData(null)]
-    [InlineData("dev-password")]
-    public void Validate_WhenSomethingToSeedAndNoTenantIsNamed_Fails(string? adminPassword)
+    [InlineData(null, null)]
+    [InlineData(null, "dev-password")]
+    [InlineData("", null)]
+    [InlineData("", "dev-password")]
+    public void Validate_WhenSomethingToSeedAndNoTenantIsNamed_Fails(
+        string? tenantId,
+        string? adminPassword
+    )
     {
         // Seeding every tenant would hand each tenant created at runtime a well-known administrator.
         var validator = CreateValidator(readsControlPlaneTenant: false);
 
-        var result = validator.Validate(name: null, CreateOptions(tenantId: null, adminPassword));
+        var result = validator.Validate(name: null, CreateOptions(tenantId, adminPassword));
 
         Assert.True(result.Failed);
         Assert.Contains(
-            "DeveloperInteractiveSeed:TenantId is required",
+            "DeveloperInteractiveSeedOptions.TenantId ('DeveloperInteractiveSeed:TenantId') is required",
             result.FailureMessage,
             StringComparison.Ordinal
         );
@@ -107,10 +112,12 @@ public sealed class DeveloperInteractiveSeedOptionsValidatorTests : BaseTests
 
         Assert.True(result.Failed);
         Assert.Contains(
-            $"must name the control-plane tenant '{ControlPlaneTenantId}'",
+            "DeveloperInteractiveSeedOptions.TenantId ('DeveloperInteractiveSeed:TenantId') must name the control-plane "
+                + $"tenant '{ControlPlaneTenantId}'",
             result.FailureMessage,
             StringComparison.Ordinal
         );
+        Assert.EndsWith("; it is 'workload'.", result.FailureMessage, StringComparison.Ordinal);
     }
 
     #endregion

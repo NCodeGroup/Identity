@@ -23,7 +23,8 @@ template's general decisions in [`decisions/project-template/`](./decisions/proj
 ## Architecture and assurance
 
 [`architecture.md`](./architecture.md) and [`assurance-case.md`](./assurance-case.md) give the components and the rules
-the design keeps, and why the design meets its security requirements.
+the design keeps, and why the design meets its security requirements. [`platform-topology.md`](./platform-topology.md)
+shows in diagrams how platforms, cells, teams and tenants relate and who may manage each.
 [`best-practices-badge.md`](./best-practices-badge.md) says where the repository meets each OpenSSF Best Practices
 criterion that needs a document, and [`best-practices-criteria.md`](./best-practices-criteria.md), which the project
 template owns, maps every criterion of the three levels to its answer and evidence.

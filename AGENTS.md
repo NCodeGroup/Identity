@@ -311,10 +311,11 @@ non-correctness stages (coverage + packing) while keeping compile warnings-as-er
 projects build and test assemblies run in parallel, at most `-MaxCpuCount <n>` at once: an agent passes
 `-MaxCpuCount 2`, as the Landing section's `gate` does, so the run shares the machine with other sessions. In the inner
 loop, narrow the tests with `-Filter <expr>` (a `dotnet test --filter` expression, for example
-`./build/dod.ps1 -Fast -Filter 'FullyQualifiedName~TokenEndpoint'`). `./build/dod.ps1 -Fast -Affected` is the **local
-pre-push gate** (the push protocol's final check): it runs only the test projects the change reaches since its merge
-base with `origin/main`, while still building the whole solution. The plain `./build/dod.ps1` is the full gate, which
-runs in the merge queue, on `main` and on the release lines; a pull request into `main` runs it with `-Affected`
+`./build/dod.ps1 -Fast -Filter 'FullyQualifiedName~TokenEndpoint'`). `./build/dod.ps1 -Fast -Affected -MaxCpuCount 2` is
+the **local pre-push gate** (the push protocol's final check): it runs only the test projects the change reaches since
+its merge base with `origin/main`, while still building the whole solution. The plain `./build/dod.ps1` is the full
+gate, which runs in the merge queue, on `main` and on the release lines; a pull request into `main` runs it with
+`-Affected`
 ([ADR-1263](docs/decisions/1263-branches-and-pull-requests-run-an-affected-gate-and-the-merge-queue-runs-the-full-gate.md)).
 It is also available locally for a thorough clean Release check. The end-to-end suites are not part of it:
 `./build/e2e.ps1` runs them and needs a running Docker engine for a suite that starts containers. Package versions are

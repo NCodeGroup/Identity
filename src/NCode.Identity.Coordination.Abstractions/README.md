@@ -9,6 +9,7 @@ the values that identify the record, and the claim of a periodic pass's window, 
 - `CoordinationKeys.Create(keyspace, purpose, components)` builds a key whose segments are the purpose and the base64url
   SHA-256 of the length-prefixed UTF-8 components; `CoordinationKeys.ComputeDigest(components)` returns that digest
   alone.
+- `CoordinationKeyspaces.ForTenant(hostOptions, tenantId)` builds the keyspace that holds one tenant's records.
 - `PeriodicPassClaims.TryClaimAsync(claimService, hostOptions, pass, interval, now, cancellationToken)` claims the
   window of the interval that holds `now` under the host's keyspace, and returns whether this node runs the pass.
 

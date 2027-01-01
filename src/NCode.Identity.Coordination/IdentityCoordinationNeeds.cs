@@ -55,6 +55,20 @@ public static class IdentityCoordinationNeeds
         Linearizable("identity.email-code", Primitives.Record);
 
     /// <summary>
+    /// Gets the need that a pending second-factor enrollment counts its guesses by compare-and-swap and is confirmed
+    /// exactly once.
+    /// </summary>
+    public static FeatureRequirement SecondFactorEnrollment { get; } =
+        Linearizable("identity.second-factor-enrollment", Primitives.Record);
+
+    /// <summary>
+    /// Gets the need that any node reads the recent proof of an end user's session, which a record holds until it
+    /// expires.
+    /// </summary>
+    public static FeatureRequirement SessionProof { get; } =
+        Linearizable("identity.session-proof", Primitives.Record);
+
+    /// <summary>
     /// Gets the need that a tenant transfer key is taken exactly once.
     /// </summary>
     public static FeatureRequirement TenantTransferKey { get; } =
@@ -183,6 +197,8 @@ public static class IdentityCoordinationNeeds
         DPoPNonce,
         LoginTransaction,
         EmailCode,
+        SecondFactorEnrollment,
+        SessionProof,
         TenantTransferKey,
         Session,
         SessionIndex,

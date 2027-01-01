@@ -68,25 +68,33 @@ function Invoke-EndToEnd([string]$Root, [string[]]$Arguments, [string]$Stubs) {
 }
 
 # A folder holding one stub command per entry of Commands. An entry with a PowerShell key becomes <command>.ps1 with
-# that text on every platform, as the pnpm that nvs and Corepack install is; any other entry becomes a .cmd stub from
-# its Windows text, or a Posix stub from its Posix text.
+# that text on every platform, as the pnpm that nvs and Corepack install is, and needs no execute bit, because PowerShell
+# runs it itself; any other entry becomes a .cmd stub from its Windows text, or a Posix stub from its Posix text. Each of
+# those is run once, whatever it exits with, because a stub that cannot run also fails as a broken command does.
 function New-Stubs([string]$Name, [hashtable]$Commands) {
     $folder = Join-Path $fixtureRoot "stubs-$Name"
     foreach ($command in $Commands.Keys) {
         if ($Commands[$command].ContainsKey('PowerShell')) {
-            $stub = Join-Path $folder "$command.ps1"
-            Write-FixtureFile $stub $Commands[$command].PowerShell
-            if (-not $IsWindows) {
-                & chmod +x $stub
-            }
+            Write-FixtureFile (Join-Path $folder "$command.ps1") $Commands[$command].PowerShell
+            continue
         }
-        elseif ($IsWindows) {
-            Write-FixtureFile (Join-Path $folder "$command.cmd") $Commands[$command].Windows
+        if ($IsWindows) {
+            $stub = Join-Path $folder "$command.cmd"
+            Write-FixtureFile $stub $Commands[$command].Windows
         }
         else {
             $stub = Join-Path $folder $command
             Write-FixtureFile $stub $Commands[$command].Posix
             & chmod +x $stub
+            if ($LASTEXITCODE -ne 0) {
+                throw "chmod could not make the stub '$stub' executable."
+            }
+        }
+        try {
+            $null = & $stub --version 2>&1
+        }
+        catch {
+            throw "The stub '$stub' does not run: $_"
         }
     }
     return $folder

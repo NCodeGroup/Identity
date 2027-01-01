@@ -45,6 +45,11 @@ The build scripts under `build/` are PowerShell 7 and run under `Set-StrictMode 
   early, build-free stage. A fixture is a temporary directory, and a git repository when the script reads git, that the
   test deletes in a `finally` block. Run a script whose `return` or `throw` the test asserts in a child
   `pwsh -NoProfile -File` process.
+- **A fixture test proves a stub command by running it, never by looking it up.** PowerShell finds a file on `PATH` that
+  isn't executable, `Get-Command` included, and only the call fails, with `Program '<name>' failed to run`. A test that
+  expects a failure then passes for the wrong reason, and any other fails with a message that doesn't name the cause. So
+  the test checks `chmod`'s exit code, runs the stub once and stops with a message that names it (`New-Stubs` in
+  `build/tests/e2e.tests.ps1`). A `.ps1` stub needs neither check nor `chmod`, because PowerShell runs it itself.
 - **A function two build scripts need lives once, in `build/script-helpers.ps1`.** A script dot-sources it after
   `$ErrorActionPreference`, with `. (Join-Path $PSScriptRoot 'script-helpers.ps1')`, and
   `build/tests/script-helpers.tests.ps1` tests each function; a script never carries its own copy. A workflow whose

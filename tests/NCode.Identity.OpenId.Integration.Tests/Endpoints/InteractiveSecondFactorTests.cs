@@ -33,6 +33,7 @@ public class InteractiveSecondFactorTests
     private const string ReturnUrl = "/foo";
     private const string LoginPath = "/account/login";
     private const string LoginCodePath = "/account/login/code";
+    private const string LoginSecondFactorPath = "/account/login/second-factor";
     private const string PendingCookieName = "__Host-NCode.Identity.Interactive.PendingSignIn";
     private const string AntiforgeryRequestCookieName = "__Host-XSRF-TOKEN";
     private const string AntiforgeryFieldName = "__RequestVerificationToken";
@@ -44,6 +45,10 @@ public class InteractiveSecondFactorTests
 
     private sealed class TestSecondFactor : IInteractiveSecondFactor
     {
+        private int _beginCount;
+
+        public int BeginCount => Volatile.Read(ref _beginCount);
+
         public string Kind => TestKind;
 
         public int Order => 1;
@@ -72,10 +77,13 @@ public class InteractiveSecondFactorTests
             ClaimsPrincipal principal,
             InteractiveLocale locale,
             CancellationToken cancellationToken
-        ) =>
-            ValueTask.FromResult(
+        )
+        {
+            Interlocked.Increment(ref _beginCount);
+            return ValueTask.FromResult(
                 InteractiveSecondFactorBeginResult.Accepted("test-flow", isDelivered: false)
             );
+        }
 
         public ValueTask<InteractiveSecondFactorCompleteResult> CompleteAsync(
             OpenIdContext openIdContext,
@@ -310,6 +318,30 @@ public class InteractiveSecondFactorTests
         Assert.Equal(LoginPath, location.AbsolutePath);
         Assert.Equal("access_denied", HttpUtility.ParseQueryString(location.Query)["error"]);
         Assert.Null(pendingCookie);
+    }
+
+    [Fact]
+    public async Task PostSecondFactorChooser_WithoutTheAntiforgeryToken_IsRefusedAndBeginsNothing()
+    {
+        await using var factory = new HostApplicationFactory();
+        await factory.SeedLocalAccountAsync(UserName, Password, CancellationToken.None);
+        await using var host = factory.WithWebHostBuilder(UseTestFactor());
+        var client = CreateClient(host);
+        var (_, pendingCookie) = await SubmitPasswordAsync(client, CancellationToken.None);
+        Assert.NotNull(pendingCookie);
+        var factors = host.Services.GetServices<IInteractiveSecondFactor>();
+        var testFactor = factors.OfType<TestSecondFactor>().Single();
+        var beganBefore = testFactor.BeginCount;
+        using var request = new HttpRequestMessage(HttpMethod.Post, LoginSecondFactorPath);
+        request.Headers.Add("Cookie", $"{PendingCookieName}={pendingCookie}");
+        request.Content = new FormUrlEncodedContent(
+            new Dictionary<string, string> { ["kind"] = TestKind }
+        );
+
+        using var response = await client.SendAsync(request, CancellationToken.None);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal(beganBefore, testFactor.BeginCount);
     }
 
     #endregion

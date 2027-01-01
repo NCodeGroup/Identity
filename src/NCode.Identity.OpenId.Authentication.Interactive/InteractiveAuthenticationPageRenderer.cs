@@ -189,8 +189,36 @@ internal static class InteractiveAuthenticationPageRenderer
             WriteEncoded(writer, messages.ForgotPasswordLink);
             Write(writer, "</a></p>");
         }
-        Write(writer, "</form></main>");
+        Write(writer, "</form>");
+        foreach (var (name, displayName) in form.RedirectConnections)
+        {
+            WriteRedirectConnectionForm(writer, frame, form, name, displayName);
+        }
+
+        Write(writer, "</main>");
         WriteTail(writer, frame);
+    }
+
+    // One form per redirect connection: a post to the connection's start that carries the same hidden fields the
+    // password form does.
+    private static void WriteRedirectConnectionForm(
+        IBufferWriter<char> writer,
+        InteractivePageFrame frame,
+        InteractivePageForm form,
+        string name,
+        string displayName
+    )
+    {
+        var escapedName = Uri.EscapeDataString(name);
+        Write(writer, "<form method=\"post\" action=\"");
+        WriteEncoded(writer, frame.SurfaceBase + "connections/" + escapedName + "/start");
+        Write(writer, "\">");
+        WriteHiddenFields(writer, form, frame.Locale);
+        Write(writer, "<button id=\"connection-");
+        WriteEncoded(writer, name);
+        Write(writer, "\" type=\"submit\">");
+        WriteEncoded(writer, displayName);
+        Write(writer, "</button></form>");
     }
 
     /// <summary>

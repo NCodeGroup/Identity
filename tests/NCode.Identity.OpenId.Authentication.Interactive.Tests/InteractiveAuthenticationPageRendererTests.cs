@@ -581,6 +581,63 @@ public class InteractiveAuthenticationPageRendererTests
         return count;
     }
 
+    [Fact]
+    public void RenderLoginPage_WhenRedirectConnectionsAreOffered_WritesAButtonFormForEachInOrder()
+    {
+        var writer = new ArrayBufferWriter<char>();
+        InteractiveAuthenticationPageRenderer.RenderLoginPage(
+            writer,
+            CreateFrame(),
+            CreateForm("__RequestVerificationToken", "token-123") with
+            {
+                ReturnUrl = "/connect/authorize",
+                RedirectConnections = [("corp", "Corp"), ("partner", "Partner")],
+            }
+        );
+        var html = writer.WrittenSpan.ToString();
+
+        const string corpForm =
+            "<form method=\"post\" action=\"/acme/account/connections/corp/start\">";
+        const string partnerForm =
+            "<form method=\"post\" action=\"/acme/account/connections/partner/start\">";
+        const string tokenField = "name=\"__RequestVerificationToken\" value=\"token-123\"";
+        var loginIndex = html.IndexOf("id=\"login\"", StringComparison.Ordinal);
+        var corpIndex = html.IndexOf(corpForm, StringComparison.Ordinal);
+        var partnerIndex = html.IndexOf(partnerForm, StringComparison.Ordinal);
+        var tokenCount = CountOccurrences(html, tokenField);
+        Assert.True(corpIndex > loginIndex);
+        Assert.True(partnerIndex > corpIndex);
+        Assert.Contains(
+            "<button id=\"connection-corp\" type=\"submit\">Corp</button>",
+            html,
+            StringComparison.Ordinal
+        );
+        Assert.Contains(
+            "<button id=\"connection-partner\" type=\"submit\">Partner</button>",
+            html,
+            StringComparison.Ordinal
+        );
+        Assert.Equal(3, tokenCount);
+    }
+
+    [Fact]
+    public void RenderLoginPage_WhenARedirectConnectionsDisplayNameHasMarkup_EncodesIt()
+    {
+        var writer = new ArrayBufferWriter<char>();
+        InteractiveAuthenticationPageRenderer.RenderLoginPage(
+            writer,
+            CreateFrame(),
+            CreateForm("__RequestVerificationToken", "token-123") with
+            {
+                RedirectConnections = [("corp", "<b>Corp & Co</b>")],
+            }
+        );
+        var html = writer.WrittenSpan.ToString();
+
+        Assert.DoesNotContain("<b>Corp", html, StringComparison.Ordinal);
+        Assert.Contains("&lt;b&gt;Corp &amp; Co&lt;/b&gt;", html, StringComparison.Ordinal);
+    }
+
     #endregion
 
     #region RenderConsentPage Tests

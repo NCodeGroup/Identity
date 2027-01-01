@@ -793,8 +793,36 @@ internal sealed partial class InteractiveAuthenticationEndpointHandler(
     /// </summary>
     public async ValueTask<IResult> GetLoginPageAsync(HttpContext httpContext)
     {
-        var tokens = IssueAntiforgeryTokens(httpContext);
         var query = httpContext.Request.Query;
+        var returnUrl = query[ReturnUrlName].ToString();
+        var offered = await GetOfferedAsync(httpContext, returnUrl, httpContext.RequestAborted);
+        var errorQueryValue = query[ErrorQueryName].ToString();
+        var carriedUiLocales = query[InteractiveAuthenticationPageRenderer.UiLocalesFieldName];
+        var carriedLanguageTag = LocaleSelector.GetCarriedLanguageTag(carriedUiLocales);
+
+        // A parked request that names a redirect connection begins it instead of showing the page, unless the page is
+        // shown for an error. See ADR-1562.
+        if (
+            string.IsNullOrEmpty(errorQueryValue)
+            && offered.RequestedRedirect is { } requested
+            && requested.Strategy is IRedirectConnectionStrategy requestedStrategy
+        )
+        {
+            var safeReturnUrl = ResolveSafeReturnUrl(httpContext, returnUrl);
+            var openIdContext = httpContext.GetOpenIdContext();
+            return await BeginRedirectSignInAsync(
+                httpContext,
+                openIdContext,
+                requested,
+                requestedStrategy,
+                offered,
+                safeReturnUrl,
+                carriedLanguageTag,
+                httpContext.RequestAborted
+            );
+        }
+
+        var tokens = IssueAntiforgeryTokens(httpContext);
         var branding = ReadBranding(httpContext);
         var security = InteractivePageSecurity.Create(branding);
         var frame = await CreatePageFrameAsync(
@@ -804,9 +832,7 @@ internal sealed partial class InteractiveAuthenticationEndpointHandler(
             httpContext.RequestAborted
         );
         var html = InteractiveHtmlResult.CreateBuffer();
-        var returnUrl = query[ReturnUrlName].ToString();
-        var offered = await GetOfferedAsync(httpContext, returnUrl, httpContext.RequestAborted);
-        var errorQueryValue = query[ErrorQueryName].ToString();
+
         var loginError = DescribeLoginError(errorQueryValue, frame.Locale.Messages);
         var statusQueryValue = query[StatusQueryName].ToString();
         var statusMessage = string.Equals(
@@ -819,8 +845,6 @@ internal sealed partial class InteractiveAuthenticationEndpointHandler(
 
         // The link to the forgot-password page appears while any offered connection lets its end users reset a
         // password. See ADR-1533.
-        var carriedUiLocales = query[InteractiveAuthenticationPageRenderer.UiLocalesFieldName];
-        var carriedLanguageTag = LocaleSelector.GetCarriedLanguageTag(carriedUiLocales);
         var forgotPasswordHref = GetForgotPasswordHref(offered, returnUrl, carriedLanguageTag);
         var form = new InteractivePageForm(tokens)
         {
@@ -828,6 +852,7 @@ internal sealed partial class InteractiveAuthenticationEndpointHandler(
             ErrorMessage = loginError,
             StatusMessage = statusMessage,
             Connections = ToConnectionViews(offered.Offered),
+            RedirectConnections = ToConnectionViews(offered.Redirect),
             SelectedConnection = offered.Preselected?.Name,
             ForgotPasswordHref = forgotPasswordHref,
         };

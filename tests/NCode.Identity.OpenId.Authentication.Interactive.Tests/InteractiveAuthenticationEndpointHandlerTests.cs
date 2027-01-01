@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 using System.Security.Claims;
+using System.Text.Json;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Http;
@@ -2088,6 +2089,141 @@ public sealed class InteractiveAuthenticationEndpointHandlerTests : IDisposable
 
     #endregion
 
+    #region GetLoginPageAsync Tests
+
+    [Fact]
+    public async Task GetLoginPageAsync_WhenTheRequestCarriesAnError_ShowsThePageWithTheErrorAndTheRedirectButtons()
+    {
+        var strategy = MockRepository.Create<IRedirectConnectionStrategy>();
+        var connection = CreateRedirectConnection(strategy.Object, "corp", "Corp");
+        var mockConnections = MockRepository.Create<ISignInConnectionService>();
+        mockConnections
+            .Setup(x =>
+                x.GetOfferedAsync(It.IsAny<OpenIdContext>(), null, It.IsAny<CancellationToken>())
+            )
+            .ReturnsAsync(
+                new SignInConnections
+                {
+                    Offered = [],
+                    Redirect = [connection],
+                    RequestedRedirect = connection,
+                }
+            )
+            .Verifiable();
+        var mockAuthentication = MockRepository.Create<IAuthenticationService>();
+        var catalog = new DefaultInteractiveSecondFactorCatalog([]);
+
+        var result = await GetPageAsync(
+            (handler, httpContext) => handler.GetLoginPageAsync(httpContext),
+            mockAuthentication,
+            catalog,
+            rendersPage: true,
+            signInConnectionService: mockConnections.Object,
+            queryString: "?error=connection_failed"
+        );
+
+        var html = await ReadHtmlAsync(result);
+        Assert.Contains("Xx connection failed", html, StringComparison.Ordinal);
+        Assert.Contains(
+            "<button id=\"connection-corp\" type=\"submit\">Corp</button>",
+            html,
+            StringComparison.Ordinal
+        );
+    }
+
+    [Fact]
+    public async Task GetLoginPageAsync_WhenTheParkedRequestNamesARedirectConnection_BeginsIt()
+    {
+        const string providerUri = "https://idp.example/authorize?state=abc";
+        var mockCatalog = MockRepository.Create<IUiLocaleCatalog>();
+        mockCatalog.SetupGet(x => x.Locales).Returns([TestLocales.Xx]).Verifiable();
+        var mockTenant = MockRepository.Create<OpenIdTenant>();
+        mockTenant.SetupGet(x => x.TenantId).Returns("acme").Verifiable();
+        mockTenant.SetupGet(x => x.Issuer).Returns("https://acme.auth.test/").Verifiable();
+        var mockContext = MockRepository.Create<OpenIdContext>();
+        mockContext.SetupGet(x => x.Tenant).Returns(mockTenant.Object).Verifiable();
+        var mockFeature = MockRepository.Create<IOpenIdContextFeature>();
+        mockFeature.SetupGet(x => x.OpenIdContext).Returns(mockContext.Object).Verifiable();
+
+        var start = new RedirectSignInStart
+        {
+            RedirectUri = providerUri,
+            KeptState = JsonElement.Parse("{}"),
+        };
+        var strategy = MockRepository.Create<IRedirectConnectionStrategy>();
+        strategy
+            .Setup(x =>
+                x.BeginAsync(It.IsAny<RedirectSignInBeginContext>(), It.IsAny<CancellationToken>())
+            )
+            .ReturnsAsync(start)
+            .Verifiable();
+        var connection = CreateRedirectConnection(strategy.Object, "corp", "Corp");
+        var mockConnections = MockRepository.Create<ISignInConnectionService>();
+        mockConnections
+            .Setup(x => x.GetOfferedAsync(mockContext.Object, null, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(
+                new SignInConnections
+                {
+                    Offered = [],
+                    Redirect = [connection],
+                    RequestedRedirect = connection,
+                }
+            )
+            .Verifiable();
+        var mockRecords = MockRepository.Create<NCode.Coordination.IRecordService>();
+        var coordinationOptions = new NCode.Coordination.CoordinationHostOptions
+        {
+            Cluster = "test",
+        };
+        var hostOptions = Options.Create(coordinationOptions);
+        var mockTransactions = MockRepository.Create<RedirectSignInTransactions>(
+            mockRecords.Object,
+            hostOptions,
+            TimeProvider.System
+        );
+        mockTransactions
+            .Setup(x =>
+                x.StoreAsync(
+                    "acme",
+                    It.IsAny<string>(),
+                    It.IsAny<string>(),
+                    It.IsAny<RedirectSignInTransaction>(),
+                    It.IsAny<DateTimeOffset>(),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .Returns(ValueTask.CompletedTask)
+            .Verifiable();
+
+        var mockTenantResolver = MockRepository.Create<ITenantResolver>();
+        mockTenantResolver
+            .Setup(x => x.GetTenantRoute())
+            .Returns(RoutePatternFactory.Parse("/{tenantId}"))
+            .Verifiable();
+        await using var serviceProvider = new ServiceCollection()
+            .AddRouting()
+            .BuildServiceProvider();
+        using var bundle = new SinglePageBundle<InteractiveBundleShell>(null, _ => null);
+        var handler = CreateHandler(
+            mockCatalog.Object,
+            mockTenantResolver.Object,
+            serviceProvider,
+            bundle,
+            signInConnectionService: mockConnections.Object,
+            redirectSignInTransactions: mockTransactions.Object
+        );
+        var httpContext = new DefaultHttpContext { RequestServices = serviceProvider };
+        httpContext.Features.Set(mockFeature.Object);
+        httpContext.Request.RouteValues["tenantId"] = "acme";
+
+        var result = await handler.GetLoginPageAsync(httpContext);
+
+        var redirect = Assert.IsType<RedirectHttpResult>(result);
+        Assert.Equal(providerUri, redirect.Url);
+    }
+
+    #endregion
+
     #region GetSecondFactorChooserPageAsync Tests
 
     [Fact]
@@ -2387,6 +2523,25 @@ public sealed class InteractiveAuthenticationEndpointHandlerTests : IDisposable
     #endregion
 
     #region Helpers
+
+    private ResolvedConnection CreateRedirectConnection(
+        IConnectionStrategy strategy,
+        string name,
+        string displayName
+    ) =>
+        new()
+        {
+            Connection = new PersistedConnectionBuilder
+            {
+                TenantId = "acme",
+                ConnectionId = "connection-" + name,
+                Name = name,
+                Strategy = "oidc",
+                DisplayName = displayName,
+            }.BuildSignInProjection(),
+            Strategy = strategy,
+            Settings = MockRepository.Create<IReadOnlySettingCollection>().Object,
+        };
 
     private ResolvedConnection CreateConnection(
         bool passwordResetEnabled = true,
@@ -2888,6 +3043,8 @@ public sealed class InteractiveAuthenticationEndpointHandlerTests : IDisposable
         Mock<IAuthenticationService> mockAuthentication,
         IInteractiveSecondFactorCatalog catalog,
         bool rendersPage = false,
+        ISignInConnectionService? signInConnectionService = null,
+        string? queryString = null,
         CancellationToken cancellationToken = default
     )
     {
@@ -2948,6 +3105,7 @@ public sealed class InteractiveAuthenticationEndpointHandlerTests : IDisposable
             serviceProvider,
             bundle,
             secondFactorCatalog: catalog,
+            signInConnectionService: signInConnectionService,
             antiforgery: mockAntiforgery.Object,
             tenantEnvironmentCatalog: mockEnvironments.Object
         );
@@ -2959,6 +3117,10 @@ public sealed class InteractiveAuthenticationEndpointHandlerTests : IDisposable
         };
         httpContext.Features.Set(mockFeature.Object);
         httpContext.Request.RouteValues["tenantId"] = "acme";
+        if (queryString is not null)
+        {
+            httpContext.Request.QueryString = new QueryString(queryString);
+        }
 
         return await call(handler, httpContext);
     }

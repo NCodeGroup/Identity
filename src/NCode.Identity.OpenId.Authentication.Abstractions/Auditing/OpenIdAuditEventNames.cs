@@ -116,7 +116,8 @@ public static class OpenIdAuditEventNames
     public const string SecondFactorEnrollment = "second_factor.enrollment";
 
     /// <summary>
-    /// An end user removed one of their second-factor credentials.
+    /// An end user removed one of their second-factor credentials, or their confirmation of an enrollment removed one
+    /// past the limit.
     /// </summary>
     // See ADR-1566.
     public const string SecondFactorRemoval = "second_factor.removal";

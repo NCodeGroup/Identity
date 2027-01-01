@@ -302,9 +302,10 @@ Notes on the protocol events:
   session's `amr`.
 - `subject.reauthentication` is the password an end user confirms before a change of their second factors, and the
   second factor the same page asks for is another `subject.second_factor`. `second_factor.enrollment` is written once a
-  code confirms the second factor, and `second_factor.removal` when the end user removes one; an administrator's removal
-  is a change of the local account. `details.credential_id` is the server's identifier of the second factor, never its
-  name or its secret.
+  code confirms the second factor, and `second_factor.removal` when the end user removes one, or when their confirmation
+  of an authenticator app removes one past the limit that another confirmation stored; an administrator's removal is a
+  change of the local account. `details.credential_id` is the server's identifier of the second factor, never its name
+  or its secret.
 - `session.terminated` has no `session` resource for a subject-wide termination. `details.termination_reason` is a
   session termination reason or an extension's own name.
 - `userinfo.accessed` is published only when the `audit_userinfo_access` setting is on, for the tenant or for the client

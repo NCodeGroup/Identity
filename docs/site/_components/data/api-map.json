@@ -6476,7 +6476,7 @@
       "signatures": [
         "public sealed record SecondFactorRemovalAuditEvent"
       ],
-      "summary": "An audit event raised when an end user removes one of their second-factor credentials. An administrator's removal is the management event of a changed local account instead.",
+      "summary": "An audit event raised when an end user removes one of their second-factor credentials, or when their confirmation of an enrollment removes one past the limit that another confirmation stored. An administrator's removal is the management event of a changed local account instead.",
       "page": "/packages/openid/",
       "package": "NCode.Identity.OpenId.Authentication.Abstractions"
     },

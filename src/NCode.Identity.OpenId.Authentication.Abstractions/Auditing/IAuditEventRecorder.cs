@@ -579,7 +579,8 @@ public interface IAuditEventRecorder
     );
 
     /// <summary>
-    /// Records that an end user removed one of their second-factor credentials.
+    /// Records that an end user removed one of their second-factor credentials, or that their confirmation of an
+    /// enrollment removed one past the limit.
     /// </summary>
     /// <param name="openIdContext">The <see cref="OpenIdContext"/> associated with the current request.</param>
     /// <param name="subjectId">The identifier of the subject the account belongs to.</param>

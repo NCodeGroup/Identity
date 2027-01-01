@@ -8,8 +8,9 @@ using NCode.Identity.Events.Audit;
 namespace NCode.Identity.OpenId.Authentication.Auditing;
 
 /// <summary>
-/// An audit event raised when an end user removes one of their second-factor credentials. An administrator's removal is
-/// the management event of a changed local account instead.
+/// An audit event raised when an end user removes one of their second-factor credentials, or when their confirmation of
+/// an enrollment removes one past the limit that another confirmation stored. An administrator's removal is the
+/// management event of a changed local account instead.
 /// </summary>
 // See ADR-1566.
 [PublicAPI]

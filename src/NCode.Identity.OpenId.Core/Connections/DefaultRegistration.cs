@@ -17,8 +17,9 @@ internal static class DefaultRegistration
     extension(IServiceBuilder<OpenIdCoreLibrary> builder)
     {
         /// <summary>
-        /// Configures the connection strategy catalog and the connection resolver. A strategy is a registered
-        /// <see cref="IConnectionStrategy"/>, one class per strategy.
+        /// Configures the connection strategy catalog, the connection resolver and the provider of the credentials a
+        /// connection presents upstream. A strategy is a registered <see cref="IConnectionStrategy"/>, one class per
+        /// strategy.
         /// </summary>
         /// <returns>The <see cref="IServiceBuilder{T}"/> instance for method chaining.</returns>
         // See ADR-1535.
@@ -35,6 +36,10 @@ internal static class DefaultRegistration
                 DefaultConnectionStrategyCatalogWarmup
             >();
             serviceCollection.TryAddSingleton<IConnectionResolver, DefaultConnectionResolver>();
+            serviceCollection.TryAddSingleton<
+                IConnectionCredentialProvider,
+                DefaultConnectionCredentialProvider
+            >();
             serviceCollection.TryAddEnumerableSingleton<
                 IConnectionDependentSource,
                 FederatedIdentityConnectionDependentSource

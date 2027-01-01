@@ -236,35 +236,6 @@ internal class TenantStore(
 
     /// <inheritdoc />
     // See ADR-1411.
-    public async ValueTask<PagedResult<PersistedTenant>> GetPageAsync(
-        string teamId,
-        PageRequest page,
-        CancellationToken cancellationToken
-    )
-    {
-        var normalizedTeamId = Normalize(teamId);
-        var query = DbContext
-            .Tenants.Include(tenant => tenant.Team)
-            .Include(tenant => tenant.Secrets)
-                .ThenInclude(tenantSecret => tenantSecret.Secret)
-            .Where(tenant => tenant.Team.NormalizedTeamId == normalizedTeamId);
-
-        if (DecodeCursor(page.Cursor) is { } afterId)
-        {
-            query = query.Where(tenant => tenant.Id > afterId);
-        }
-
-        // Fetch one extra row so a full page signals that another page exists.
-        var entities = await query
-            .OrderBy(tenant => tenant.Id)
-            .Take(page.Limit + 1)
-            .ToListAsync(cancellationToken);
-
-        return await BuildPageAsync(entities, page.Limit, cancellationToken);
-    }
-
-    /// <inheritdoc />
-    // See ADR-1411.
     public async ValueTask<PagedResult<PersistedTenantSettings>> GetSettingsPageAsync(
         string teamId,
         PageRequest page,
@@ -336,32 +307,6 @@ internal class TenantStore(
         return await DbContext
             .Tenants.Where(tenant => tenant.Team.Path.StartsWith(teamPath))
             .LongCountAsync(cancellationToken);
-    }
-
-    /// <inheritdoc />
-    public async ValueTask<IReadOnlyList<PersistedTenant>> GetManyAsync(
-        IReadOnlyCollection<string> tenantIds,
-        CancellationToken cancellationToken
-    )
-    {
-        List<string?> normalizedTenantIds = [.. tenantIds.Select(Normalize)];
-        var entities = await DbContext
-            .Tenants.AsNoTracking()
-            .Include(tenant => tenant.Team)
-            .Include(tenant => tenant.Secrets)
-                .ThenInclude(tenantSecret => tenantSecret.Secret)
-            .Where(tenant => normalizedTenantIds.Contains(tenant.NormalizedTenantId))
-            .OrderBy(tenant => tenant.Id)
-            .ToListAsync(cancellationToken);
-
-        var tenants = new List<PersistedTenant>(entities.Count);
-        foreach (var entity in entities)
-        {
-            var mapped = await MapFromEntityAsync(entity, cancellationToken);
-            tenants.Add(mapped);
-        }
-
-        return tenants;
     }
 
     /// <inheritdoc />

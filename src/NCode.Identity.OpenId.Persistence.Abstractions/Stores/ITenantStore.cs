@@ -16,19 +16,6 @@ namespace NCode.Identity.OpenId.Persistence.Stores;
 public interface ITenantStore : IStore<PersistedTenant>
 {
     /// <summary>
-    /// Gets a single page of <see cref="PersistedTenant"/> instances ordered by their identifier, using keyset (cursor)
-    /// pagination.
-    /// </summary>
-    /// <param name="page">The <see cref="PageRequest"/> describing the pagination window (cursor and limit).</param>
-    /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
-    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing the page of
-    /// <see cref="PersistedTenant"/> instances and the cursor for the next page.</returns>
-    ValueTask<PagedResult<PersistedTenant>> GetPageAsync(
-        PageRequest page,
-        CancellationToken cancellationToken
-    );
-
-    /// <summary>
     /// Gets a single page of every tenant's <see cref="PersistedTenantSettings"/> document ordered by the tenant's
     /// identifier, using keyset (cursor) pagination.
     /// </summary>
@@ -41,22 +28,6 @@ public interface ITenantStore : IStore<PersistedTenant>
     /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing the page of
     /// <see cref="PersistedTenantSettings"/> instances and the cursor for the next page.</returns>
     ValueTask<PagedResult<PersistedTenantSettings>> GetSettingsPageAsync(
-        PageRequest page,
-        CancellationToken cancellationToken
-    );
-
-    /// <summary>
-    /// Gets a single page of the <see cref="PersistedTenant"/> instances that belong to a team, ordered by their
-    /// identifier, using keyset (cursor) pagination.
-    /// </summary>
-    /// <param name="teamId">The identifier of the team whose tenants to get.</param>
-    /// <param name="page">The <see cref="PageRequest"/> describing the pagination window (cursor and limit).</param>
-    /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
-    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing the page of
-    /// <see cref="PersistedTenant"/> instances and the cursor for the next page.</returns>
-    // See ADR-1411.
-    ValueTask<PagedResult<PersistedTenant>> GetPageAsync(
-        string teamId,
         PageRequest page,
         CancellationToken cancellationToken
     );
@@ -146,19 +117,6 @@ public interface ITenantStore : IStore<PersistedTenant>
     /// <see cref="PersistedTenant"/> instance matching the specified entity if it exists.</returns>
     ValueTask<PersistedTenant?> GetOrDefaultAsync(
         string tenantId,
-        CancellationToken cancellationToken
-    );
-
-    /// <summary>
-    /// Gets the <see cref="PersistedTenant"/> instances with the specified identifiers in one read, ordered by their
-    /// identifier; an identifier that has no tenant is skipped.
-    /// </summary>
-    /// <param name="tenantIds">The identifiers of the tenants to get.</param>
-    /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
-    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing the
-    /// <see cref="PersistedTenant"/> instances that exist.</returns>
-    ValueTask<IReadOnlyList<PersistedTenant>> GetManyAsync(
-        IReadOnlyCollection<string> tenantIds,
         CancellationToken cancellationToken
     );
 

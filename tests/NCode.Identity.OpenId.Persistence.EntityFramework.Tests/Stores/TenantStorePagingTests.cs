@@ -111,31 +111,6 @@ public sealed class TenantStorePagingTests : IAsyncLifetime
     #region Team Tests
 
     [Fact]
-    public async Task GetPageAsync_WithATeam_ReturnsOnlyItsTenants()
-    {
-        await SeedTwoTeamsAsync(CancellationToken.None);
-
-        var seen = new List<string>();
-        string? cursor = null;
-        do
-        {
-            var page = await Store.GetPageAsync(
-                "TEAM-A",
-                new PageRequest { Cursor = cursor, Limit = 2 },
-                CancellationToken.None
-            );
-            foreach (var tenant in page.Items)
-            {
-                Assert.Equal("team-a", tenant.TeamId);
-                seen.Add(tenant.TenantId);
-            }
-            cursor = page.NextCursor;
-        } while (cursor is not null);
-
-        Assert.Equal(["a-tenant-1", "a-tenant-2", "a-tenant-3"], seen);
-    }
-
-    [Fact]
     public async Task GetSettingsPageAsync_WithATeam_TraversesOnlyItsTenants()
     {
         await SeedTwoTeamsAsync(CancellationToken.None);

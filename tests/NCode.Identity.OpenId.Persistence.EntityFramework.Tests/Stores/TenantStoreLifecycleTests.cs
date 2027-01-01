@@ -220,35 +220,17 @@ public sealed class TenantStoreLifecycleTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task GetManyAsync_ReturnsTheExistingTenantsOrderedAndSkipsTheMissing()
-    {
-        await Store.AddAsync(CreateTenant(CreateSecret("secret-1")), CancellationToken.None);
-        var second = CreateTenant("tenant-2", []);
-        await Store.AddAsync(second, CancellationToken.None);
-        await DbContext.SaveChangesAsync();
-        DbContext.ChangeTracker.Clear();
-
-        var tenants = await Store.GetManyAsync(
-            ["TENANT-2", TenantId.ToUpperInvariant(), "missing-tenant"],
-            CancellationToken.None
-        );
-
-        Assert.Equal([TenantId, "tenant-2"], tenants.Select(tenant => tenant.TenantId));
-        Assert.All(tenants, tenant => Assert.Equal("platform", tenant.TeamId));
-        Assert.Single(tenants[0].Secrets.Value);
-    }
-
-    [Fact]
     public async Task GetConcurrencyTokensAsync_ReturnsTheRowTokenOfEachExistingTenant()
     {
         await SeedTenantAsync([], CancellationToken.None);
-        var tenant = Assert.Single(await Store.GetManyAsync([TenantId], CancellationToken.None));
+        var tenant = await Store.GetOrDefaultAsync(TenantId, CancellationToken.None);
 
         var tokens = await Store.GetConcurrencyTokensAsync(
             [TenantId.ToUpperInvariant(), "missing-tenant"],
             CancellationToken.None
         );
 
+        Assert.NotNull(tenant);
         Assert.Single(tokens);
         Assert.Equal(tenant.ConcurrencyToken, tokens[TenantId]);
     }

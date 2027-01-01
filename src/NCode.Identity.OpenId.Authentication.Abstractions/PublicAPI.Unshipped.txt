@@ -1017,6 +1017,10 @@ NCode.Identity.OpenId.Authentication.Endpoints.Token.Grants.CibaGrant.Status.get
 NCode.Identity.OpenId.Authentication.Endpoints.Token.Grants.CibaGrant.Status.init -> void
 NCode.Identity.OpenId.Authentication.Endpoints.Token.Grants.CibaGrant.SubjectAuthentication.get -> NCode.Identity.OpenId.Authentication.Subject.SubjectAuthentication?
 NCode.Identity.OpenId.Authentication.Endpoints.Token.Grants.CibaGrant.SubjectAuthentication.init -> void
+NCode.Identity.OpenId.Authentication.Endpoints.Token.Grants.JwtBearerGrant
+NCode.Identity.OpenId.Authentication.Endpoints.Token.Grants.JwtBearerGrant.JwtBearerGrant() -> void
+NCode.Identity.OpenId.Authentication.Endpoints.Token.Grants.JwtBearerGrant.SubjectAuthentication.get -> NCode.Identity.OpenId.Authentication.Subject.SubjectAuthentication
+NCode.Identity.OpenId.Authentication.Endpoints.Token.Grants.JwtBearerGrant.SubjectAuthentication.init -> void
 NCode.Identity.OpenId.Authentication.Endpoints.Token.Grants.TokenExchangeGrant
 NCode.Identity.OpenId.Authentication.Endpoints.Token.Grants.TokenExchangeGrant.TokenExchangeGrant() -> void
 NCode.Identity.OpenId.Authentication.Endpoints.Token.Grants.TokenExchangeGrant.SubjectAuthentication.get -> NCode.Identity.OpenId.Authentication.Subject.SubjectAuthentication

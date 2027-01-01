@@ -147,4 +147,10 @@ internal static class EventIds
     /// selected.
     /// </summary>
     public const int PresentedTokenRefused = Base + 89;
+
+    /// <summary>
+    /// Identifies the warning that an assertion of the JWT bearer grant was refused, with the reason and the connection
+    /// when one was selected.
+    /// </summary>
+    public const int JwtBearerAssertionRefused = Base + 90;
 }

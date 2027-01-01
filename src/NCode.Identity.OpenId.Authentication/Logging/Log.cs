@@ -848,4 +848,16 @@ internal static partial class Log
         string? connectionName,
         string reason
     );
+
+    // See ADR-1565.
+    [LoggerMessage(
+        EventId = EventIds.JwtBearerAssertionRefused,
+        Level = LogLevel.Warning,
+        Message = "An assertion of the JWT bearer grant was refused (connection '{ConnectionName}'): {Reason}."
+    )]
+    internal static partial void JwtBearerAssertionRefused(
+        this ILogger logger,
+        string? connectionName,
+        string reason
+    );
 }

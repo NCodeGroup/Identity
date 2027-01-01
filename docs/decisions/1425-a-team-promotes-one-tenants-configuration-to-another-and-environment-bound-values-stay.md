@@ -56,11 +56,13 @@ principals and environment-bound values stay with their environment.**
    strategy, options, enabled flag and settings document, and never its system flag or its id), every non-system
    resource server (its name, `isDisabled`, settings and non-system scopes), every client no `IHostManagedClientPolicy`
    names in the source tenant (`isDisabled`, settings and the resource server it acts for), and every client grant of a
-   promoted client are copied. The secrets and keys of any owner (each environment holds its own credentials, ADR-1050),
-   master and root keys, user grants, consents, sessions, principals, local accounts, role assignments and ownership
-   (`Owner`, `TeamAdmin`, `TenantAdmin`), usage, audit records, the tenant's metadata (issuer, mTLS alias, display name,
-   `isDisabled`), system resource servers and system scopes, and host-managed clients with their grants are never
-   copied.
+   promoted client are copied. A connection of a strategy that presents a credential keeps the target's values of the
+   options members the credential belongs to, and is never enabled without one
+   ([ADR-1563](1563-a-connection-owns-its-upstream-credentials-as-secrets-and-fetches-provider-documents-on-use.md)).
+   The secrets and keys of any owner (each environment holds its own credentials, ADR-1050), master and root keys, user
+   grants, consents, sessions, principals, local accounts, role assignments and ownership (`Owner`, `TeamAdmin`,
+   `TenantAdmin`), usage, audit records, the tenant's metadata (issuer, mTLS alias, display name, `isDisabled`), system
+   resource servers and system scopes, and host-managed clients with their grants are never copied.
 5. **Host-managed clients.** A client that `IHostManagedClientPolicy` names for its tenant is never in that tenant's
    configuration document, and neither are its grants. An inline document that names one for the source tenant has it
    left out with a `host_managed` note, and its grants too. A target client the policy names for the target tenant is
@@ -102,10 +104,10 @@ principals and environment-bound values stay with their environment.**
    settings; a target client those settings make incoherent; an `environmentSettings` entry with a non-environment-bound
    setting, no promoted resource, or repeated.
 9. **Notes, not errors.** `credential_required` is noted for a promoted client whose `token_endpoint_auth_method` is not
-   `none` and whose target holds no secret. `environment_setting_unset` is noted for each environment-bound setting the
-   source sets and the promoted document lacks. `host_managed` is noted for each client an inline document names that
-   the policy names for the source tenant. The operator supplies the missing values in `environmentSettings` and
-   previews again.
+   `none` and whose target holds no secret, and for a promoted connection whose strategy presents a credential and whose
+   target holds none. `environment_setting_unset` is noted for each environment-bound setting the source sets and the
+   promoted document lacks. `host_managed` is noted for each client an inline document names that the policy names for
+   the source tenant. The operator supplies the missing values in `environmentSettings` and previews again.
 10. **Authority.** The promotion runs on the target tenant's cell, and the caller needs `Create` at the target tenant
     node there. Team-level assignments live in the control-plane cell and are read through `IControlPlaneAuthority`, so
     a cell that cannot reach the control plane answers `503` and never allows

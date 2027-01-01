@@ -184,6 +184,8 @@ internal sealed class InteractiveSecurityEndpointHandler(
     /// Serves the security page with the end user's second factors and the kinds they can add. A request without an
     /// active session is redirected to the login page.
     /// </summary>
+    /// <param name="httpContext">The current request.</param>
+    /// <returns>The page, or the response that refuses the request.</returns>
     public async ValueTask<IResult> GetSecurityPageAsync(HttpContext httpContext)
     {
         var access = await AuthorizeAsync(httpContext, httpContext.RequestAborted);
@@ -254,6 +256,8 @@ internal sealed class InteractiveSecurityEndpointHandler(
     /// for a second factor when the account holds an authenticator, and redirects to the return URL once the proof is
     /// complete. An account whose authenticators can't be completed is sent back to the security page with an error.
     /// </summary>
+    /// <param name="httpContext">The current request.</param>
+    /// <returns>The page, a redirect, or the response that refuses the request.</returns>
     public async ValueTask<IResult> GetConfirmPageAsync(HttpContext httpContext)
     {
         var access = await AuthorizeAsync(httpContext, httpContext.RequestAborted);
@@ -331,6 +335,14 @@ internal sealed class InteractiveSecurityEndpointHandler(
     /// that page redirects on to the return URL once the proof is complete. A request without an active session is
     /// redirected to the login page.
     /// </summary>
+    /// <param name="httpContext">The current request.</param>
+    /// <param name="password">The password the end user presents, or <see langword="null"/>.</param>
+    /// <param name="kind">The kind of the second factor the end user chose, or <see langword="null"/>.</param>
+    /// <param name="code">The code of the second factor the end user was asked for, or <see langword="null"/>.</param>
+    /// <param name="requestedReturnUrl">The address to return to once the end user is confirmed, or
+    /// <see langword="null"/>.</param>
+    /// <param name="uiLocales">The language tag the form carried, or <see langword="null"/>.</param>
+    /// <returns>The redirect to the confirmation page, or the response that refuses the request.</returns>
     public async ValueTask<IResult> PostConfirmAsync(
         HttpContext httpContext,
         [FromForm(Name = InteractiveAuthenticationPageRenderer.PasswordFieldName)] string? password,
@@ -388,6 +400,10 @@ internal sealed class InteractiveSecurityEndpointHandler(
     /// page with <c>?error=</c> and the reason the enrollment is refused. Without a recent proof of the end user it
     /// redirects to the confirmation page.
     /// </summary>
+    /// <param name="httpContext">The current request.</param>
+    /// <param name="kind">The kind of the second factor to add, or <see langword="null"/>.</param>
+    /// <param name="uiLocales">The language tag the form carried, or <see langword="null"/>.</param>
+    /// <returns>The redirect to the next page, or the response that refuses the request.</returns>
     public async ValueTask<IResult> PostBeginEnrollmentAsync(
         HttpContext httpContext,
         [FromForm(Name = InteractiveAuthenticationPageRenderer.KindFieldName)] string? kind,
@@ -441,6 +457,8 @@ internal sealed class InteractiveSecurityEndpointHandler(
     /// redirects to the confirmation page, which returns to it, and it redirects to the security page with
     /// <c>?error=</c> once the enrollment has ended.
     /// </summary>
+    /// <param name="httpContext">The current request.</param>
+    /// <returns>The page, a redirect, or the response that refuses the request.</returns>
     public async ValueTask<IResult> GetEnrollPageAsync(HttpContext httpContext)
     {
         var access = await AuthorizeAsync(httpContext, httpContext.RequestAborted);
@@ -518,6 +536,14 @@ internal sealed class InteractiveSecurityEndpointHandler(
     /// to the security page. Without a recent proof of the end user it redirects to the confirmation page, which
     /// returns to the enrollment page.
     /// </summary>
+    /// <param name="httpContext">The current request.</param>
+    /// <param name="kind">The kind of the pending second factor, or <see langword="null"/>.</param>
+    /// <param name="flow">The handle of the enrollment, or <see langword="null"/>.</param>
+    /// <param name="code">The code that confirms the second factor, or <see langword="null"/>.</param>
+    /// <param name="name">The name the end user gives the second factor, or <see langword="null"/> for the name of its
+    /// kind.</param>
+    /// <param name="uiLocales">The language tag the form carried, or <see langword="null"/>.</param>
+    /// <returns>The redirect to the next page, or the response that refuses the request.</returns>
     public async ValueTask<IResult> PostConfirmEnrollmentAsync(
         HttpContext httpContext,
         [FromForm(Name = InteractiveAuthenticationPageRenderer.KindFieldName)] string? kind,
@@ -621,6 +647,10 @@ internal sealed class InteractiveSecurityEndpointHandler(
     /// first, redirects to the page without a message. Without a recent proof of the end user it redirects to the
     /// confirmation page.
     /// </summary>
+    /// <param name="httpContext">The current request.</param>
+    /// <param name="credentialId">The identifier of the second factor to remove, or <see langword="null"/>.</param>
+    /// <param name="uiLocales">The language tag the form carried, or <see langword="null"/>.</param>
+    /// <returns>The redirect to the next page, or the response that refuses the request.</returns>
     public async ValueTask<IResult> PostRemoveAsync(
         HttpContext httpContext,
         [FromForm(Name = InteractiveAuthenticationPageRenderer.CredentialIdFieldName)]

@@ -64,11 +64,32 @@ internal sealed class DefaultInteractiveSessionProofs(
     private ILogger<DefaultInteractiveSessionProofs> Logger { get; } = logger;
 
     /// <summary>
-    /// Creates the exception of a write that lost each of its attempts to other requests.
+    /// Runs an attempt to write a proof until it loses to no other request.
     /// </summary>
-    /// <returns>The exception.</returns>
-    private static InvalidOperationException CreateLostWriteException() =>
-        new("Other requests kept changing the session's proof, so it could not be written.");
+    /// <param name="attemptAsync">The attempt, which returns whether it is done; one that lost to another request
+    /// isn't, so it runs again.</param>
+    /// <param name="state">The state to pass to <paramref name="attemptAsync"/>.</param>
+    /// <param name="cancellationToken">The token to monitor for cancellation requests.</param>
+    /// <typeparam name="TState">The type of the state.</typeparam>
+    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation.</returns>
+    /// <exception cref="InvalidOperationException">Each attempt lost to another request.</exception>
+    private static async ValueTask WriteWithRetriesAsync<TState>(
+        Func<TState, CancellationToken, ValueTask<bool>> attemptAsync,
+        TState state,
+        CancellationToken cancellationToken
+    )
+    {
+        for (var attempt = 1; attempt <= MaxWriteAttempts; attempt++)
+        {
+            var isDone = await attemptAsync(state, cancellationToken);
+            if (isDone)
+                return;
+        }
+
+        throw new InvalidOperationException(
+            "Other requests kept changing the session's proof, so it could not be written."
+        );
+    }
 
     /// <summary>
     /// Creates the key a session's proof is stored under.
@@ -169,23 +190,42 @@ internal sealed class DefaultInteractiveSessionProofs(
         var timeToLive = new TimeToLive(Lifetime);
         var recordLifetime = RecordLifetime.ForTimeToLive(timeToLive);
 
-        // A session has one proof, so a new one takes the place of the one it has, and a lost race tries again.
-        for (var attempt = 1; attempt <= MaxWriteAttempts; attempt++)
-        {
-            var created = await RecordService.CreateAsync(
-                key,
-                buffer.WrittenMemory,
-                recordLifetime,
-                options: null,
-                cancellationToken
-            );
-            if (created.IsWritten)
-                return;
+        await WriteWithRetriesAsync(
+            static (state, token) =>
+                state.Proofs.TryStartAsync(state.key, state.Value, state.recordLifetime, token),
+            (Proofs: this, key, Value: buffer.WrittenMemory, recordLifetime),
+            cancellationToken
+        );
+    }
 
-            await RecordService.TakeAsync(key, options: null, cancellationToken);
-        }
+    /// <summary>
+    /// Attempts to write a new proof. A session has one proof, so an attempt that finds another takes it away, and the
+    /// next one writes in its place.
+    /// </summary>
+    /// <param name="key">The key of the proof.</param>
+    /// <param name="value">The proof as JSON.</param>
+    /// <param name="recordLifetime">How long the record lasts.</param>
+    /// <param name="cancellationToken">The token to monitor for cancellation requests.</param>
+    /// <returns><see langword="true"/> when the proof is written.</returns>
+    private async ValueTask<bool> TryStartAsync(
+        CoordinationKey key,
+        ReadOnlyMemory<byte> value,
+        RecordLifetime recordLifetime,
+        CancellationToken cancellationToken
+    )
+    {
+        var created = await RecordService.CreateAsync(
+            key,
+            value,
+            recordLifetime,
+            options: null,
+            cancellationToken
+        );
+        if (created.IsWritten)
+            return true;
 
-        throw CreateLostWriteException();
+        await RecordService.TakeAsync(key, options: null, cancellationToken);
+        return false;
     }
 
     /// <inheritdoc />
@@ -209,33 +249,45 @@ internal sealed class DefaultInteractiveSessionProofs(
     )
     {
         var key = CreateKey(openIdContext, sessionId);
-        for (var attempt = 1; attempt <= MaxWriteAttempts; attempt++)
-        {
-            var stored = await ReadOrDefaultAsync(openIdContext, key, cancellationToken);
-            if (
-                stored
-                is not { Proof: var proof, Revision: var revision, TimeToLive: var timeToLive }
-            )
-            {
-                return;
-            }
+        await WriteWithRetriesAsync(
+            static (state, token) =>
+                state.Proofs.TryUpdateAsync(state.openIdContext, state.key, state.update, token),
+            (Proofs: this, openIdContext, key, update),
+            cancellationToken
+        );
+    }
 
-            var updated = update(proof) with { ExpiresWhen = proof.ExpiresWhen };
-            using var buffer = BufferFactory.CreateContiguousBufferWriter(isSensitive: false);
-            Write(updated, buffer);
-            var recordLifetime = RecordLifetime.ForTimeToLive(timeToLive);
-            var swapped = await RecordService.CompareAndSwapAsync(
-                key,
-                revision,
-                buffer.WrittenMemory,
-                recordLifetime,
-                options: null,
-                cancellationToken
-            );
-            if (swapped.IsWritten)
-                return;
-        }
+    /// <summary>
+    /// Attempts to change the stored proof, which each attempt reads again.
+    /// </summary>
+    /// <param name="openIdContext">The context whose tenant holds the session.</param>
+    /// <param name="key">The key of the proof.</param>
+    /// <param name="update">The function that returns the changed proof from the stored one.</param>
+    /// <param name="cancellationToken">The token to monitor for cancellation requests.</param>
+    /// <returns><see langword="true"/> when the proof is changed, or there is none to change.</returns>
+    private async ValueTask<bool> TryUpdateAsync(
+        OpenIdContext openIdContext,
+        CoordinationKey key,
+        Func<InteractiveSessionProof, InteractiveSessionProof> update,
+        CancellationToken cancellationToken
+    )
+    {
+        var stored = await ReadOrDefaultAsync(openIdContext, key, cancellationToken);
+        if (stored is not { Proof: var proof, Revision: var revision, TimeToLive: var timeToLive })
+            return true;
 
-        throw CreateLostWriteException();
+        var updated = update(proof) with { ExpiresWhen = proof.ExpiresWhen };
+        using var buffer = BufferFactory.CreateContiguousBufferWriter(isSensitive: false);
+        Write(updated, buffer);
+        var recordLifetime = RecordLifetime.ForTimeToLive(timeToLive);
+        var swapped = await RecordService.CompareAndSwapAsync(
+            key,
+            revision,
+            buffer.WrittenMemory,
+            recordLifetime,
+            options: null,
+            cancellationToken
+        );
+        return swapped.IsWritten;
     }
 }

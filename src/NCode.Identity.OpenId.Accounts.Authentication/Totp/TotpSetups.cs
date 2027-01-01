@@ -1,7 +1,6 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: Apache-2.0
 
-using System.Globalization;
 using NCode.Buffers;
 using NCode.Identity.OpenId.Authentication.Interactive;
 
@@ -51,10 +50,8 @@ internal static class TotpSetups
         var escapedIssuer = Escape(issuer);
         var escapedAccount = Escape(account);
         var prefix = $"otpauth://totp/{escapedIssuer}:{escapedAccount}?secret=";
-        var suffix = string.Create(
-            CultureInfo.InvariantCulture,
-            $"&issuer={escapedIssuer}&algorithm={TotpAlgorithms.Sha1}&digits={TotpCredentialData.EnrolledDigits}&period={TotpCredentialData.EnrolledPeriod}"
-        );
+        var suffix =
+            $"&issuer={escapedIssuer}&algorithm={TotpAlgorithms.Sha1}&digits={TotpCredentialData.EnrolledDigits}&period={TotpCredentialData.EnrolledPeriod}";
         using var uriOwner = BufferFactory.Rent<char>(
             prefix.Length + text.Length + suffix.Length,
             isSensitive: true,

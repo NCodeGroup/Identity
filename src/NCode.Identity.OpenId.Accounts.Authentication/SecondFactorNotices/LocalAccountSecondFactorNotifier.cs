@@ -103,6 +103,7 @@ internal sealed class LocalAccountSecondFactorNotifier(
     /// <param name="subject">The subject of the mail.</param>
     /// <param name="bodyFormat">The composite format of the body, whose only item is the kind's name.</param>
     /// <param name="kindName">The name of the second factor's kind.</param>
+    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation.</returns>
     private async ValueTask NotifyAsync(
         OpenIdContext openIdContext,
         PersistedLocalAccount account,

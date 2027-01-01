@@ -162,6 +162,9 @@ internal abstract class BaseInteractiveEndpointHandler(
     /// Authenticates the login cookie and requires the session it names to be active, so a cookie whose session has
     /// ended or been revoked serves nothing. A cookie without an active session is cleared and reported as no result.
     /// </summary>
+    /// <param name="httpContext">The current request.</param>
+    /// <param name="cancellationToken">The token to monitor for cancellation requests.</param>
+    /// <returns>The result of the login cookie, which succeeds only while its session is active.</returns>
     // See ADR-1229.
     protected async ValueTask<AuthenticateResult> AuthenticateSessionAsync(
         HttpContext httpContext,

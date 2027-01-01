@@ -49,6 +49,24 @@ internal class TenantStore(
             $"The '{nameof(RemoveOptionalTenantRowsOfTypeAsync)}' method could not be found."
         );
 
+    /// <summary>
+    /// Gets the settings document of a tenant, with the surrogate key that a page continues from. The query neither
+    /// joins nor tracks the secrets.
+    /// </summary>
+    private static Expression<
+        Func<TenantEntity, ProjectionRow<PersistedTenantSettings>>
+    > SettingsRow { get; } =
+        tenant => new ProjectionRow<PersistedTenantSettings>
+        {
+            Id = tenant.Id,
+            Projection = new PersistedTenantSettings
+            {
+                TenantId = tenant.TenantId,
+                ConcurrencyToken = tenant.SettingsConcurrencyToken,
+                Value = tenant.SettingsJson,
+            },
+        };
+
     /// <inheritdoc />
     protected override IStoreProvider StoreProvider { get; } = storeProvider;
 
@@ -189,45 +207,8 @@ internal class TenantStore(
         CancellationToken cancellationToken
     )
     {
-        var query = DbContext.Tenants.AsNoTracking();
-
-        if (DecodeCursor(page.Cursor) is { } afterId)
-        {
-            query = query.Where(tenant => tenant.Id > afterId);
-        }
-
-        // Fetch one extra row so a full page signals that another page exists.
-        var rows = await query
-            .OrderBy(tenant => tenant.Id)
-            .Take(page.Limit + 1)
-            .Select(tenant => new
-            {
-                tenant.Id,
-                tenant.TenantId,
-                tenant.SettingsConcurrencyToken,
-                tenant.SettingsJson,
-            })
-            .ToListAsync(cancellationToken);
-
-        var hasMore = rows.Count > page.Limit;
-        var count = hasMore ? page.Limit : rows.Count;
-
-        var items = new List<PersistedTenantSettings>(count);
-        for (var index = 0; index < count; index++)
-        {
-            var row = rows[index];
-            var persistedTenantSettings = new PersistedTenantSettings
-            {
-                TenantId = row.TenantId,
-                ConcurrencyToken = row.SettingsConcurrencyToken,
-                Value = row.SettingsJson,
-            };
-            items.Add(persistedTenantSettings);
-        }
-
-        var nextCursor = hasMore ? EncodeCursor(rows[count - 1].Id) : null;
-
-        return new PagedResult<PersistedTenantSettings> { Items = items, NextCursor = nextCursor };
+        var rows = DbContext.Tenants.Select(SettingsRow);
+        return await GetProjectionPageAsync(rows, page, cancellationToken);
     }
 
     /// <inheritdoc />
@@ -268,47 +249,10 @@ internal class TenantStore(
     )
     {
         var normalizedTeamId = Normalize(teamId);
-        var query = DbContext
-            .Tenants.AsNoTracking()
-            .Where(tenant => tenant.Team.NormalizedTeamId == normalizedTeamId);
-
-        if (DecodeCursor(page.Cursor) is { } afterId)
-        {
-            query = query.Where(tenant => tenant.Id > afterId);
-        }
-
-        // Fetch one extra row so a full page signals that another page exists.
-        var rows = await query
-            .OrderBy(tenant => tenant.Id)
-            .Take(page.Limit + 1)
-            .Select(tenant => new
-            {
-                tenant.Id,
-                tenant.TenantId,
-                tenant.SettingsConcurrencyToken,
-                tenant.SettingsJson,
-            })
-            .ToListAsync(cancellationToken);
-
-        var hasMore = rows.Count > page.Limit;
-        var count = hasMore ? page.Limit : rows.Count;
-
-        var items = new List<PersistedTenantSettings>(count);
-        for (var index = 0; index < count; index++)
-        {
-            var row = rows[index];
-            var persistedTenantSettings = new PersistedTenantSettings
-            {
-                TenantId = row.TenantId,
-                ConcurrencyToken = row.SettingsConcurrencyToken,
-                Value = row.SettingsJson,
-            };
-            items.Add(persistedTenantSettings);
-        }
-
-        var nextCursor = hasMore ? EncodeCursor(rows[count - 1].Id) : null;
-
-        return new PagedResult<PersistedTenantSettings> { Items = items, NextCursor = nextCursor };
+        var rows = DbContext
+            .Tenants.Where(tenant => tenant.Team.NormalizedTeamId == normalizedTeamId)
+            .Select(SettingsRow);
+        return await GetProjectionPageAsync(rows, page, cancellationToken);
     }
 
     /// <inheritdoc />

@@ -57,8 +57,10 @@ internal sealed class ConnectionStore(
     /// Gets the columns that a list of connections reads, with the surrogate key that a page continues from. The query
     /// neither joins nor tracks the secrets.
     /// </summary>
-    private static Expression<Func<ConnectionEntity, ConnectionSummaryRow>> SummaryRow { get; } =
-        entity => new ConnectionSummaryRow
+    private static Expression<
+        Func<ConnectionEntity, ProjectionRow<ConnectionSummaryProjection>>
+    > SummaryRow { get; } =
+        entity => new ProjectionRow<ConnectionSummaryProjection>
         {
             Id = entity.Id,
             Projection = new ConnectionSummaryProjection
@@ -271,29 +273,8 @@ internal sealed class ConnectionStore(
         CancellationToken cancellationToken
     )
     {
-        IQueryable<ConnectionEntity> query = DbContext.Connections;
-
-        if (DecodeCursor(page.Cursor) is { } afterId)
-        {
-            query = query.Where(entity => entity.Id > afterId);
-        }
-
-        // Fetch one extra row so a full page signals that another page exists.
-        var rows = await query
-            .OrderBy(entity => entity.Id)
-            .Take(page.Limit + 1)
-            .Select(SummaryRow)
-            .ToListAsync(cancellationToken);
-
-        var hasMore = rows.Count > page.Limit;
-        var items = rows.Take(page.Limit).Select(row => row.Projection).ToList();
-        var nextCursor = hasMore ? EncodeCursor(rows[page.Limit - 1].Id) : null;
-
-        return new PagedResult<ConnectionSummaryProjection>
-        {
-            Items = items,
-            NextCursor = nextCursor,
-        };
+        var rows = DbContext.Connections.Select(SummaryRow);
+        return await GetProjectionPageAsync(rows, page, cancellationToken);
     }
 
     /// <inheritdoc />

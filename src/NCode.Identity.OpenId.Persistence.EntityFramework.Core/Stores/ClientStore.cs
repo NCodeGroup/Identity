@@ -24,6 +24,25 @@ internal class ClientStore(
     ICryptoService cryptoService
 ) : CoreBaseStoreWithResourceId<PersistedClient, ClientEntity>, IClientStore
 {
+    /// <summary>
+    /// Gets the settings document of a client, with the surrogate key that a page continues from. The query neither
+    /// joins nor tracks the secrets.
+    /// </summary>
+    private static Expression<
+        Func<ClientEntity, ProjectionRow<PersistedClientSettings>>
+    > SettingsRow { get; } =
+        client => new ProjectionRow<PersistedClientSettings>
+        {
+            Id = client.Id,
+            Projection = new PersistedClientSettings
+            {
+                TenantId = client.Tenant.TenantId,
+                ClientId = client.ClientId,
+                ConcurrencyToken = client.SettingsConcurrencyToken,
+                Value = client.SettingsJson,
+            },
+        };
+
     /// <inheritdoc />
     protected override IStoreProvider StoreProvider { get; } = storeProvider;
 
@@ -175,47 +194,8 @@ internal class ClientStore(
         CancellationToken cancellationToken
     )
     {
-        var query = DbContext.Clients.AsNoTracking();
-
-        if (DecodeCursor(page.Cursor) is { } afterId)
-        {
-            query = query.Where(client => client.Id > afterId);
-        }
-
-        // Fetch one extra row so a full page signals that another page exists.
-        var rows = await query
-            .OrderBy(client => client.Id)
-            .Take(page.Limit + 1)
-            .Select(client => new
-            {
-                client.Id,
-                TenantId = client.Tenant.TenantId,
-                client.ClientId,
-                client.SettingsConcurrencyToken,
-                client.SettingsJson,
-            })
-            .ToListAsync(cancellationToken);
-
-        var hasMore = rows.Count > page.Limit;
-        var count = hasMore ? page.Limit : rows.Count;
-
-        var items = new List<PersistedClientSettings>(count);
-        for (var index = 0; index < count; index++)
-        {
-            var row = rows[index];
-            var persistedClientSettings = new PersistedClientSettings
-            {
-                TenantId = row.TenantId,
-                ClientId = row.ClientId,
-                ConcurrencyToken = row.SettingsConcurrencyToken,
-                Value = row.SettingsJson,
-            };
-            items.Add(persistedClientSettings);
-        }
-
-        var nextCursor = hasMore ? EncodeCursor(rows[count - 1].Id) : null;
-
-        return new PagedResult<PersistedClientSettings> { Items = items, NextCursor = nextCursor };
+        var rows = DbContext.Clients.Select(SettingsRow);
+        return await GetProjectionPageAsync(rows, page, cancellationToken);
     }
 
     /// <inheritdoc />

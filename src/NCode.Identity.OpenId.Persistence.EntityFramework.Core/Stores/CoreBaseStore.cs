@@ -5,15 +5,16 @@ using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
 using NCode.Identity.OpenId.Persistence.EntityFramework.Core.Entities;
 using NCode.Identity.OpenId.Persistence.EntityFramework.Stores;
+using NCode.Identity.Persistence.Stores;
 using NCode.Identity.Secrets.Persistence.DataContracts;
 
 namespace NCode.Identity.OpenId.Persistence.EntityFramework.Core.Stores;
 
 /// <summary>
 /// Extends the reusable framework <see cref="BaseStore{TItem,TEntity}"/> with the core OpenID schema helpers that
-/// depend on concrete core entities: resolving the owning <see cref="TenantEntity"/>, mapping secrets and loading what a
-/// tracked entity lacks. These live in the core slice (not the framework) so the framework stays free of any domain
-/// entity.
+/// depend on concrete core entities: resolving the owning <see cref="TenantEntity"/>, mapping secrets, loading what a
+/// tracked entity lacks and paging projections. These live in the core slice (not the framework) so the framework stays
+/// free of any domain entity.
 /// </summary>
 /// <typeparam name="TItem">The type of the persisted item, also known as a <c>Data Transfer Object</c> (DTO), which
 /// represents the data contract used outside the persistence layer.</typeparam>
@@ -264,6 +265,44 @@ internal abstract class CoreBaseStore<TItem, TEntity> : BaseStore<TItem, TEntity
             .Include(ownedSecret => ownedSecret.Secret)
             .LoadAsync(cancellationToken);
         collection.IsLoaded = true;
+    }
+
+    #endregion
+
+    #region Projection
+
+    /// <summary>
+    /// Gets a single page of projections ordered by the surrogate key of their entities, using keyset (cursor)
+    /// pagination. The query reads only the columns the rows select.
+    /// </summary>
+    /// <typeparam name="TProjection">The type of the projection.</typeparam>
+    /// <param name="rows">The query that selects the rows to page through.</param>
+    /// <param name="page">The <see cref="PageRequest"/> describing the pagination window (cursor and limit).</param>
+    /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
+    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing the page and the
+    /// cursor for the next page.</returns>
+    protected async ValueTask<PagedResult<TProjection>> GetProjectionPageAsync<TProjection>(
+        IQueryable<ProjectionRow<TProjection>> rows,
+        PageRequest page,
+        CancellationToken cancellationToken
+    )
+        where TProjection : class
+    {
+        if (DecodeCursor(page.Cursor) is { } afterId)
+        {
+            rows = rows.Where(row => row.Id > afterId);
+        }
+
+        // Fetch one extra row so a full page signals that another page exists.
+        var fetched = await rows.OrderBy(row => row.Id)
+            .Take(page.Limit + 1)
+            .ToListAsync(cancellationToken);
+
+        var hasMore = fetched.Count > page.Limit;
+        var items = fetched.Take(page.Limit).Select(row => row.Projection).ToList();
+        var nextCursor = hasMore ? EncodeCursor(fetched[page.Limit - 1].Id) : null;
+
+        return new PagedResult<TProjection> { Items = items, NextCursor = nextCursor };
     }
 
     #endregion

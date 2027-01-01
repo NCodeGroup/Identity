@@ -10,6 +10,9 @@ The local-account endpoints of NCode.Identity's management API: each connection'
 `AddOpenIdManagementLibrary(rateLimitingBuilder)` returns and takes the `IServiceBuilder<LocalAccountLibrary>` a store
 returns, so it does not compile without a store.
 
+A create or a replacement of an account's claims answers `400` for a claim a local account can't hold: `name`, which is
+the display name, or one the server states itself, such as `sub`, `amr` or `email_verified`.
+
 ## Related Packages
 
 - `NCode.Identity.OpenId.Accounts.Management.Abstractions` holds the wire contracts of these endpoints.

@@ -118,7 +118,9 @@ can target a type that the tenant adds to `subject_claim_types` later, which is 
 
 The list is registered data, contributed through `ICollectionDataSource<ServerOwnedClaimType>`
 ([ADR-1150](1150-vocabularies-are-open-unless-provably-closed.md)), so a package that stamps a claim of its own adds it
-and every connection respects it.
+and every connection respects it. The claims of a local account follow the same list, except a type whose registration
+sets `CanLocalAccountHold`, such as `phone_number_verified`
+([ADR-1051](1051-a-local-account-belongs-to-one-local-connection-behind-a-named-pluggable-store-seam.md)).
 
 ### 4. What the server stamps
 
@@ -249,6 +251,8 @@ Chosen: a closed list of claims, a registered list of the server's own, and an e
   end user is one tenant-scoped principal that every authentication entry point resolves to
 - [ADR-1535](1535-a-tenant-signs-users-in-through-named-connections-and-a-local-account-belongs-to-one.md): A tenant
   signs users in through named connections, and a local account belongs to one
+- [ADR-1051](1051-a-local-account-belongs-to-one-local-connection-behind-a-named-pluggable-store-seam.md): A local
+  account belongs to one local connection behind a named, pluggable store seam
 - [ADR-1039](1039-requested-claims-acr-and-auth-time-follow-the-request-and-the-authentication-event.md): Requested
   claims, acr and auth_time follow the request and the authentication event
 - [ADR-1055](1055-subject-metadata-lives-on-the-principal-and-projects-into-tokens-as-nested-claims-at-issuance.md):

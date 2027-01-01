@@ -5437,6 +5437,18 @@
       "package": "NCode.Identity.OpenId.Accounts.Abstractions"
     },
     {
+      "id": "ncode-identity-openid-accounts-localaccountclaimtypes",
+      "group": "ncode-identity-openid-accounts-abstractions",
+      "type": "LocalAccountClaimTypes",
+      "member": null,
+      "signatures": [
+        "public static class LocalAccountClaimTypes"
+      ],
+      "summary": "Answers which claim types a local account may hold. A path that writes an account's claims refuses a claim of any other type, and a path that builds a principal or a UserInfo response from them drops it, whichever store they come from.",
+      "page": "/packages/accounts/",
+      "package": "NCode.Identity.OpenId.Accounts.Abstractions"
+    },
+    {
       "id": "ncode-identity-openid-accounts-localaccountlibrary",
       "group": "ncode-identity-openid-accounts-abstractions",
       "type": "LocalAccountLibrary",

@@ -1,12 +1,13 @@
 ---
-description: "NCode.Identity C# conventions for passwords, one-time codes and the security effects that follow a committed change."
+description: "NCode.Identity C# conventions for passwords, one-time codes, a local account's claims and the security effects that follow a committed change."
 applyTo: "src/NCode.Identity.OpenId.Accounts*/**/*.cs,src/**/Passwords/**/*.cs,src/**/*Password*.cs,src/NCode.Identity.Bff/**/*.cs"
 ---
 
 # C# conventions: accounts
 
-NCode.Identity's rules for passwords, one-time codes and the security effects that follow a committed change. They add
-to [`csharp-production.instructions.md`](csharp-production.instructions.md), whose legend and precedence they share.
+NCode.Identity's rules for passwords, one-time codes, a local account's claims and the security effects that follow a
+committed change. They add to [`csharp-production.instructions.md`](csharp-production.instructions.md), whose legend and
+precedence they share.
 
 - 👁 **A security effect that follows a committed change — ending the sessions after a password change or reset, an
   account disable or a principal block, or clearing the failed password attempts after a reset or an administrator sets
@@ -54,6 +55,12 @@ to [`csharp-production.instructions.md`](csharp-production.instructions.md), who
   (`UserManager<TUser>.CreateAsync(user, password)`, `ResetPasswordAsync`); it hashes and stores the hash itself
   ([ADR-1238](../../docs/decisions/1238-a-password-is-hashed-and-verified-in-its-nfc-form-on-every-path.md),
   [ADR-1239](../../docs/decisions/1239-a-password-is-verified-in-the-same-time-whether-or-not-its-account-exists.md)).
+- 👁 **A path that writes or serves the claims of a local account asks `LocalAccountClaimTypes.CanHold`.** It answers
+  over `IServerOwnedClaimTypeCatalog` and the effective settings of the account's connection. A write refuses a claim
+  the account may not hold, such as `amr`, `sid` or `email_verified`, and a read drops it, because a store holds claims
+  that no writer of this server checked. A registered `ServerOwnedClaimType` sets `CanLocalAccountHold` only for a fact
+  about the user that the account records as a claim, such as `phone_number_verified`
+  ([ADR-1051](../../docs/decisions/1051-a-local-account-belongs-to-one-local-connection-behind-a-named-pluggable-store-seam.md)).
 - 👁 **A password or one-time code crosses an interface as `Secret<char>`.** The endpoint that binds it wraps the bound
   value once (`Secret.Create`) in a `using`; every interface and implementation below takes `Secret<char>` and reveals
   it only to `IPasswordPolicy` (`RevealMemory()`) or into a sensitive UTF-8 rental; a test matches it through a helper

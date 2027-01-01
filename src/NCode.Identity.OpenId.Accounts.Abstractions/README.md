@@ -11,6 +11,10 @@ marker that the opt-in local-account capabilities require.
 registers a store of your own under the name a local connection's `store` option selects; it returns
 `IServiceBuilder<LocalAccountLibrary>`. The stores the family ships register themselves the same way.
 
+A store keeps an account's claims as they are written. `LocalAccountClaimTypes.CanHold` says which types an account may
+hold: a claim the server states about a token, a session or an authentication, such as `amr`, is refused where the
+family writes an account's claims and dropped where it serves them.
+
 ## Related Packages
 
 - `NCode.Identity.OpenId.Persistence.EntityFramework.Accounts` and `NCode.Identity.OpenId.Accounts.AspNetIdentity` are

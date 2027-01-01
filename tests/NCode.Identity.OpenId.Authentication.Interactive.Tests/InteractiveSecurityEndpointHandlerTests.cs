@@ -1,0 +1,1163 @@
+// Copyright © NCode Group
+// SPDX-License-Identifier: Apache-2.0
+
+using System.Security.Claims;
+using Microsoft.AspNetCore.Antiforgery;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.AspNetCore.Routing.Patterns;
+using Microsoft.AspNetCore.Routing.Template;
+using Microsoft.Extensions.DependencyInjection;
+using Moq;
+using NCode.Buffers;
+using NCode.Identity.AspNetCore;
+using NCode.Identity.OpenId.Authentication.Passwords;
+using NCode.Identity.OpenId.Authentication.Sessions;
+using NCode.Identity.OpenId.Authentication.Subject;
+using NCode.Identity.OpenId.Connections;
+using NCode.Identity.OpenId.Contexts;
+using NCode.Identity.OpenId.Locales;
+using NCode.Identity.OpenId.Persistence.DataContracts;
+using NCode.Identity.OpenId.Tenants;
+using NCode.Identity.Settings;
+using NCode.Jose;
+using NCode.Jose.Json;
+using Xunit;
+
+namespace NCode.Identity.OpenId.Authentication.Interactive.Tests;
+
+public sealed class InteractiveSecurityEndpointHandlerTests : IAsyncLifetime
+{
+    private const string SecurityPath = "/acme/account/security";
+    private const string ConfirmPath = "/acme/account/security/confirm";
+    private const string EnrollPath = "/acme/account/security/enroll";
+    private const string ConfirmForSecurity =
+        ConfirmPath + "?ReturnUrl=%2Facme%2Faccount%2Fsecurity";
+    private const string EnrollFlow = EnrollPath + "?kind=totp&flow=flow-1";
+    private const string ConfirmForEnroll =
+        ConfirmPath
+        + "?ReturnUrl=%2Facme%2Faccount%2Fsecurity%2Fenroll%3Fkind%3Dtotp%26flow%3Dflow-1";
+
+    private static DateTimeOffset ExpiresWhen { get; } = new(2027, 1, 1, 12, 5, 0, TimeSpan.Zero);
+
+    private MockRepository MockRepository { get; } = new(MockBehavior.Strict);
+    private Mock<OpenIdContext> MockContext { get; }
+    private Mock<IInteractiveSecondFactorManager> MockManager { get; }
+    private Mock<IInteractiveSecondFactorEnroller> MockEnroller { get; }
+    private Mock<IInteractivePasswordConfirmer> MockConfirmer { get; }
+    private Mock<IPostCommitSecurityEffects> MockEffects { get; }
+    private Mock<IPasswordAttemptLimiter> MockLimiter { get; }
+    private Mock<IAuthenticationService> MockAuthentication { get; }
+    private ClaimsPrincipal Principal { get; }
+    private ResolvedConnection Connection { get; }
+    private ServiceProvider ServiceProvider { get; }
+    private SinglePageBundle<InteractiveBundleShell> Bundle { get; } = new(null, _ => null);
+
+    // The proof of the session, which the handler's calls read and change as the coordination record does.
+    private InteractiveSessionProof? Proof { get; set; }
+
+    public InteractiveSecurityEndpointHandlerTests()
+    {
+        Principal = new ClaimsPrincipal(
+            new ClaimsIdentity(
+                [
+                    new Claim(JoseClaimNames.Payload.Sid, "session-1"),
+                    new Claim(ConnectionClaimTypes.Connection, "connection-1"),
+                ],
+                authenticationType: "password"
+            )
+        );
+        Connection = new ResolvedConnection
+        {
+            Connection = new PersistedConnection
+            {
+                TenantId = "tenant-1",
+                ConnectionId = "connection-1",
+                Name = "local",
+                Strategy = ConnectionStrategyNames.Local,
+                DisplayName = "Local",
+                IsSystem = false,
+                IsEnabled = true,
+                Options = JsonElements.EmptyObject,
+                Settings = new PersistedConnectionSettings
+                {
+                    TenantId = "tenant-1",
+                    ConnectionId = "connection-1",
+                    Value = JsonElements.EmptyObject,
+                },
+            },
+            Strategy = MockRepository.Create<IConnectionStrategy>().Object,
+            Settings = MockRepository.Create<IReadOnlySettingCollection>().Object,
+        };
+
+        // Every request shares these, and how far it gets decides which it reads, so none is verified.
+        var mockSettings = MockRepository.Create<IReadOnlySettingCollection>();
+        mockSettings.Setup(x => x.GetValue(It.IsAny<SettingKey<string>>())).Returns(string.Empty);
+        var mockProvider = MockRepository.Create<IReadOnlySettingCollectionProvider>();
+        mockProvider.SetupGet(x => x.Collection).Returns(mockSettings.Object);
+        var mockTenant = MockRepository.Create<OpenIdTenant>();
+        mockTenant.SetupGet(x => x.SettingsProvider).Returns(mockProvider.Object);
+        mockTenant.SetupGet(x => x.TenantId).Returns("tenant-1");
+        MockContext = MockRepository.Create<OpenIdContext>();
+        MockContext.SetupGet(x => x.Tenant).Returns(mockTenant.Object);
+        MockContext.Setup(x => x.GetSubjectId(Principal)).Returns("subject-1");
+
+        MockManager = MockRepository.Create<IInteractiveSecondFactorManager>();
+        MockEnroller = MockRepository.Create<IInteractiveSecondFactorEnroller>();
+        MockEnroller.SetupGet(x => x.Kind).Returns("totp");
+        MockEnroller.SetupGet(x => x.RequiresScript).Returns(false);
+        MockEnroller.Setup(x => x.GetDisplayName(TestLocales.Xx)).Returns("Authenticator app");
+        MockConfirmer = MockRepository.Create<IInteractivePasswordConfirmer>();
+        MockEffects = MockRepository.Create<IPostCommitSecurityEffects>();
+        MockLimiter = MockRepository.Create<IPasswordAttemptLimiter>();
+        MockAuthentication = MockRepository.Create<IAuthenticationService>();
+        ServiceProvider = new ServiceCollection()
+            .AddRouting()
+            .AddSingleton(MockAuthentication.Object)
+            .BuildServiceProvider();
+    }
+
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    public async Task DisposeAsync()
+    {
+        MockRepository.Verify();
+        Bundle.Dispose();
+        await ServiceProvider.DisposeAsync();
+    }
+
+    #region Scaffolding
+
+    private static Mock<IInteractiveSecondFactor> CreateFactor(
+        string kind,
+        bool holdsCredential = false,
+        bool canComplete = false
+    )
+    {
+        var mockFactor = new Mock<IInteractiveSecondFactor>(MockBehavior.Strict);
+        mockFactor.SetupGet(x => x.Kind).Returns(kind);
+        mockFactor.SetupGet(x => x.Order).Returns(1);
+        mockFactor.SetupGet(x => x.IsStandalone).Returns(true);
+        mockFactor.SetupGet(x => x.RaisesAuthenticationContext).Returns(true);
+        mockFactor.SetupGet(x => x.RequiresScript).Returns(false);
+        mockFactor.Setup(x => x.GetDisplayName(TestLocales.Xx)).Returns($"Factor {kind}");
+        mockFactor
+            .Setup(x =>
+                x.GetStateAsync(
+                    It.IsAny<OpenIdContext>(),
+                    It.IsAny<ResolvedConnection>(),
+                    It.IsAny<ClaimsPrincipal>(),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .ReturnsAsync(InteractiveSecondFactorState.Create(holdsCredential, canComplete));
+        return mockFactor;
+    }
+
+    private void SetupBegin(
+        Mock<IInteractiveSecondFactor> mockFactor,
+        InteractiveSecondFactorBeginResult result
+    ) =>
+        mockFactor
+            .Setup(x =>
+                x.BeginAsync(
+                    MockContext.Object,
+                    Connection,
+                    Principal,
+                    TestLocales.Xx,
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .ReturnsAsync(result)
+            .Verifiable();
+
+    private static InteractiveSessionProof CreateProof(
+        bool hasFactor = false,
+        string? pendingKind = null
+    ) => new(ExpiresWhen, hasFactor, pendingKind, pendingKind is null ? null : "flow-1");
+
+    private void SetupCredentials(
+        params IReadOnlyList<InteractiveSecondFactorCredential>? credentials
+    ) =>
+        MockManager
+            .Setup(x =>
+                x.ListOrDefaultAsync(MockContext.Object, Principal, It.IsAny<CancellationToken>())
+            )
+            .ReturnsAsync(credentials)
+            .Verifiable();
+
+    private static InteractiveSecondFactorCredential CreateCredential(string kind = "totp") =>
+        new()
+        {
+            CredentialId = "credential-1",
+            Kind = kind,
+            Name = "Phone",
+            CreatedWhen = ExpiresWhen,
+            IsSuspended = false,
+        };
+
+    private void SetupRemove(bool isRemoved) =>
+        MockManager
+            .Setup(x =>
+                x.RemoveAsync(
+                    MockContext.Object,
+                    Principal,
+                    "credential-1",
+                    TestLocales.Xx,
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .ReturnsAsync(isRemoved)
+            .Verifiable();
+
+    private bool IsEnrollmentContext(InteractiveSecondFactorEnrollmentContext context) =>
+        context.OpenIdContext == MockContext.Object
+        && context.Connection == Connection
+        && context.Principal == Principal
+        && context.BindingId == "session-1"
+        && context.Locale == TestLocales.Xx;
+
+    private void SetupConfirmEnrollment(
+        string name,
+        InteractiveSecondFactorEnrollmentResult result
+    ) =>
+        MockEnroller
+            .Setup(x =>
+                x.ConfirmAsync(
+                    It.Is<InteractiveSecondFactorEnrollmentContext>(context =>
+                        IsEnrollmentContext(context)
+                    ),
+                    "flow-1",
+                    It.Is<Secret<char>>(secret => SecretArguments.Reveals(secret, "123456")),
+                    name,
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .ReturnsAsync(result)
+            .Verifiable();
+
+    private void SetupPassword(bool isConfirmed) =>
+        MockConfirmer
+            .Setup(x =>
+                x.ConfirmPasswordAsync(
+                    MockContext.Object,
+                    Principal,
+                    It.Is<Secret<char>>(secret => SecretArguments.Reveals(secret, "password")),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .ReturnsAsync(isConfirmed)
+            .Verifiable();
+
+    private IInteractiveSessionProofs CreateSessionProofs()
+    {
+        var mockProofs = MockRepository.Create<IInteractiveSessionProofs>();
+        mockProofs
+            .Setup(x =>
+                x.GetOrDefaultAsync(MockContext.Object, "session-1", It.IsAny<CancellationToken>())
+            )
+            .ReturnsAsync(() => Proof);
+        mockProofs
+            .Setup(x =>
+                x.StartAsync(
+                    MockContext.Object,
+                    "session-1",
+                    It.IsAny<bool>(),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .Callback(
+                (OpenIdContext _, string _, bool hasFactor, CancellationToken _) =>
+                    Proof = CreateProof(hasFactor)
+            )
+            .Returns(ValueTask.CompletedTask);
+        mockProofs
+            .Setup(x =>
+                x.UpdateAsync(
+                    MockContext.Object,
+                    "session-1",
+                    It.IsAny<Func<InteractiveSessionProof, InteractiveSessionProof>>(),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .Callback(
+                (
+                    OpenIdContext _,
+                    string _,
+                    Func<InteractiveSessionProof, InteractiveSessionProof> update,
+                    CancellationToken _
+                ) => Proof = Proof is null ? null : update(Proof)
+            )
+            .Returns(ValueTask.CompletedTask);
+        return mockProofs.Object;
+    }
+
+    private void SetupCookie(bool isSignedIn)
+    {
+        var ticket = new AuthenticationTicket(
+            Principal,
+            InteractiveAuthenticationDefaults.CookieSchemeName
+        );
+        MockAuthentication
+            .Setup(x =>
+                x.AuthenticateAsync(
+                    It.IsAny<HttpContext>(),
+                    InteractiveAuthenticationDefaults.CookieSchemeName
+                )
+            )
+            .ReturnsAsync(
+                isSignedIn ? AuthenticateResult.Success(ticket) : AuthenticateResult.NoResult()
+            )
+            .Verifiable();
+    }
+
+    // Calls the handler for a request of the tenant "acme" with the given second-factor kinds.
+    private async ValueTask<IResult> CallAsync(
+        Func<InteractiveSecurityEndpointHandler, HttpContext, ValueTask<IResult>> call,
+        IReadOnlyList<Mock<IInteractiveSecondFactor>> factors,
+        string query,
+        bool isSignedIn,
+        bool resolvesConnection,
+        CancellationToken cancellationToken
+    )
+    {
+        SetupCookie(isSignedIn);
+        var mockSessionService = MockRepository.Create<ISessionService>();
+        mockSessionService
+            .Setup(x =>
+                x.ValidateAndTouchAsync(
+                    MockContext.Object,
+                    "session-1",
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .ReturnsAsync(true);
+        var mockConnectionResolver = MockRepository.Create<IConnectionResolver>();
+        mockConnectionResolver
+            .Setup(x =>
+                x.GetByIdOrDefaultAsync(
+                    MockContext.Object,
+                    "connection-1",
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .ReturnsAsync(resolvesConnection ? Connection : null);
+        var mockAntiforgery = MockRepository.Create<IAntiforgery>();
+        mockAntiforgery
+            .Setup(x => x.GetAndStoreTokens(It.IsAny<HttpContext>()))
+            .Returns(new AntiforgeryTokenSet("request-token", "cookie-token", "field", "header"));
+        var mockEnvironmentType = MockRepository.Create<ITenantEnvironmentType>();
+        mockEnvironmentType.SetupGet(x => x.IsProduction).Returns(true);
+        mockEnvironmentType.SetupGet(x => x.TypeName).Returns("production");
+        var mockEnvironments = MockRepository.Create<ITenantEnvironmentCatalog>();
+        mockEnvironments
+            .Setup(x => x.GetEffectiveType(It.IsAny<IReadOnlySettingCollection>()))
+            .Returns(mockEnvironmentType.Object);
+        var mockTenantResolver = MockRepository.Create<ITenantResolver>();
+        mockTenantResolver
+            .Setup(x => x.GetTenantRoute())
+            .Returns(RoutePatternFactory.Parse("/{tenantId}"));
+        var mockLocales = MockRepository.Create<IUiLocaleCatalog>();
+        mockLocales.SetupGet(x => x.Locales).Returns([TestLocales.Xx]);
+        mockLocales
+            .Setup(x =>
+                x.Select(It.IsAny<IReadOnlySettingCollection>(), It.IsAny<IEnumerable<string>>())
+            )
+            .Returns(TestLocales.Xx);
+
+        var catalog = new DefaultInteractiveSecondFactorCatalog(
+            factors.Select(factor => factor.Object)
+        );
+        var mockFeature = MockRepository.Create<IOpenIdContextFeature>();
+        mockFeature.SetupGet(x => x.OpenIdContext).Returns(MockContext.Object);
+        var handler = new InteractiveSecurityEndpointHandler(
+            catalog,
+            new InteractiveSecondFactorEnrollers(catalog, [MockEnroller.Object]),
+            MockManager.Object,
+            new InteractiveSecondFactorVerifier(catalog, MockLimiter.Object, MockEffects.Object),
+            MockConfirmer.Object,
+            CreateSessionProofs(),
+            MockEffects.Object,
+            mockConnectionResolver.Object,
+            mockSessionService.Object,
+            mockAntiforgery.Object,
+            Bundle,
+            new InteractiveSurfacePaths(
+                mockTenantResolver.Object,
+                ServiceProvider.GetRequiredService<TemplateBinderFactory>()
+            ),
+            mockEnvironments.Object,
+            new InteractiveLocaleSelector(mockLocales.Object)
+        );
+        var httpContext = new DefaultHttpContext
+        {
+            RequestServices = ServiceProvider,
+            RequestAborted = cancellationToken,
+        };
+        httpContext.Features.Set(mockFeature.Object);
+        httpContext.Request.RouteValues["tenantId"] = "acme";
+        httpContext.Request.QueryString = new QueryString(query);
+        return await call(handler, httpContext);
+    }
+
+    private ValueTask<IResult> CallAsync(
+        Func<InteractiveSecurityEndpointHandler, HttpContext, ValueTask<IResult>> call,
+        Mock<IInteractiveSecondFactor>? factor = null,
+        string query = "",
+        CancellationToken cancellationToken = default
+    ) =>
+        CallAsync(
+            call,
+            [factor ?? CreateFactor("totp")],
+            query,
+            isSignedIn: true,
+            resolvesConnection: true,
+            cancellationToken
+        );
+
+    private static async ValueTask<string> ReadHtmlAsync(
+        IResult result,
+        CancellationToken cancellationToken
+    )
+    {
+        Assert.IsType<InteractiveHtmlResult>(result);
+        await using var body = new MemoryStream();
+        var httpContext = new DefaultHttpContext
+        {
+            Response = { Body = body },
+            RequestAborted = cancellationToken,
+        };
+        await result.ExecuteAsync(httpContext);
+        return SecureEncoding.UTF8.GetString(body.ToArray());
+    }
+
+    private static void AssertRedirects(string expectedUrl, IResult result)
+    {
+        var redirect = Assert.IsType<RedirectHttpResult>(result);
+        Assert.Equal(expectedUrl, redirect.Url);
+    }
+
+    private static Func<
+        InteractiveSecurityEndpointHandler,
+        HttpContext,
+        ValueTask<IResult>
+    > PostConfirm(
+        string? password = null,
+        string? kind = null,
+        string? code = null,
+        string? returnUrl = null
+    ) =>
+        (handler, httpContext) =>
+            handler.PostConfirmAsync(httpContext, password, kind, code, returnUrl, uiLocales: null);
+
+    private static Func<
+        InteractiveSecurityEndpointHandler,
+        HttpContext,
+        ValueTask<IResult>
+    > PostBegin(string? kind) =>
+        (handler, httpContext) =>
+            handler.PostBeginEnrollmentAsync(httpContext, kind, uiLocales: null);
+
+    private static Func<
+        InteractiveSecurityEndpointHandler,
+        HttpContext,
+        ValueTask<IResult>
+    > PostEnroll(string? kind = "totp", string? code = "123456", string? name = "Phone") =>
+        (handler, httpContext) =>
+            handler.PostConfirmEnrollmentAsync(
+                httpContext,
+                kind,
+                "flow-1",
+                code,
+                name,
+                uiLocales: null
+            );
+
+    private static Func<
+        InteractiveSecurityEndpointHandler,
+        HttpContext,
+        ValueTask<IResult>
+    > PostRemove(string? credentialId) =>
+        (handler, httpContext) =>
+            handler.PostRemoveAsync(httpContext, credentialId, uiLocales: null);
+
+    private static Func<
+        InteractiveSecurityEndpointHandler,
+        HttpContext,
+        ValueTask<IResult>
+    > GetEnroll { get; } = (handler, httpContext) => handler.GetEnrollPageAsync(httpContext);
+
+    #endregion
+
+    #region DescribeError Tests
+
+    [Fact]
+    public void DescribeError_EachCode_HasItsMessage()
+    {
+        var messages = TestLocales.Xx.Messages;
+        Dictionary<string, string?> expected = new()
+        {
+            [""] = null,
+            ["invalid_password"] = messages.InvalidPasswordError,
+            ["invalid_request"] = messages.MissingFieldsError,
+            ["invalid_code"] = messages.InvalidCodeError,
+            ["invalid_name"] = messages.InvalidNameError,
+            ["enrollment_ended"] = messages.EnrollmentEndedError,
+            ["too_many_credentials"] = messages.TooManyFactorsError,
+            ["too_many_attempts"] = messages.ConfirmTooManyAttemptsError,
+            ["another"] = messages.SecondFactorUnavailableError,
+        };
+
+        foreach (var (error, message) in expected)
+            Assert.Equal(
+                message,
+                InteractiveSecurityEndpointHandler.DescribeError(error, messages)
+            );
+    }
+
+    #endregion
+
+    #region Access Tests
+
+    [Fact]
+    public async Task GetSecurityPageAsync_WithoutASession_RedirectsToTheLogin()
+    {
+        var result = await CallAsync(
+            (handler, httpContext) => handler.GetSecurityPageAsync(httpContext),
+            [CreateFactor("totp")],
+            query: "",
+            isSignedIn: false,
+            resolvesConnection: true,
+            CancellationToken.None
+        );
+
+        AssertRedirects("/acme/account/login?ReturnUrl=%2Facme%2Faccount%2Fsecurity", result);
+    }
+
+    [Fact]
+    public async Task GetSecurityPageAsync_BackendWithoutSecondFactors_IsNotFound()
+    {
+        SetupCredentials(null);
+
+        var result = await CallAsync(
+            (handler, httpContext) => handler.GetSecurityPageAsync(httpContext)
+        );
+
+        Assert.IsType<NotFound>(result);
+    }
+
+    [Fact]
+    public async Task GetSecurityPageAsync_ConnectionThatDoesNotResolve_IsNotFound()
+    {
+        SetupCredentials([]);
+
+        var result = await CallAsync(
+            (handler, httpContext) => handler.GetSecurityPageAsync(httpContext),
+            [CreateFactor("totp")],
+            query: "",
+            isSignedIn: true,
+            resolvesConnection: false,
+            CancellationToken.None
+        );
+
+        Assert.IsType<NotFound>(result);
+    }
+
+    #endregion
+
+    #region GetSecurityPageAsync Tests
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task GetSecurityPageAsync_Session_ListsTheFactorsAndTheKindsToAdd(bool canEnroll)
+    {
+        SetupCredentials([
+            CreateCredential(),
+            CreateCredential("test"),
+            CreateCredential("unregistered"),
+        ]);
+        MockEnroller
+            .Setup(x =>
+                x.CanEnrollAsync(
+                    It.Is<InteractiveSecondFactorEnrollmentContext>(context =>
+                        IsEnrollmentContext(context)
+                    ),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .ReturnsAsync(canEnroll)
+            .Verifiable();
+
+        var result = await CallAsync(
+            (handler, httpContext) => handler.GetSecurityPageAsync(httpContext),
+            [CreateFactor("totp"), CreateFactor("test")],
+            query: "?status=enrolled&error=invalid_code",
+            isSignedIn: true,
+            resolvesConnection: true,
+            CancellationToken.None
+        );
+
+        var html = await ReadHtmlAsync(result, CancellationToken.None);
+        Assert.Contains("<span>Authenticator app</span>", html, StringComparison.Ordinal);
+        Assert.Contains("<span>Factor test</span>", html, StringComparison.Ordinal);
+        Assert.Contains("<span>unregistered</span>", html, StringComparison.Ordinal);
+        Assert.Contains(
+            TestLocales.Xx.Messages.SecurityEnrolledStatus,
+            html,
+            StringComparison.Ordinal
+        );
+        Assert.Contains(TestLocales.Xx.Messages.InvalidCodeError, html, StringComparison.Ordinal);
+        Assert.Equal(
+            canEnroll,
+            html.Contains("id=\"add-second-factor\"", StringComparison.Ordinal)
+        );
+    }
+
+    #endregion
+
+    #region GetConfirmPageAsync Tests
+
+    [Fact]
+    public async Task GetConfirmPageAsync_NoProof_AsksForThePassword()
+    {
+        SetupCredentials([]);
+
+        var result = await CallAsync(
+            (handler, httpContext) => handler.GetConfirmPageAsync(httpContext),
+            query: "?ReturnUrl=https%3A%2F%2Fevil.example&error=invalid_password"
+        );
+
+        var html = await ReadHtmlAsync(result, CancellationToken.None);
+        Assert.Contains("id=\"confirm-password\"", html, StringComparison.Ordinal);
+        Assert.Contains(
+            TestLocales.Xx.Messages.InvalidPasswordError,
+            html,
+            StringComparison.Ordinal
+        );
+        Assert.Contains($"value=\"{SecurityPath}\"", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("evil.example", html, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, true)]
+    public async Task GetConfirmPageAsync_CompleteProof_RedirectsToTheReturnUrl(
+        bool holdsCredential,
+        bool hasFactor
+    )
+    {
+        SetupCredentials([]);
+        Proof = CreateProof(hasFactor);
+
+        var result = await CallAsync(
+            (handler, httpContext) => handler.GetConfirmPageAsync(httpContext),
+            CreateFactor("totp", holdsCredential, canComplete: holdsCredential),
+            query: "?ReturnUrl=%2Facme%2Faccount%2Fsecurity%2Fenroll%3Fkind%3Dtotp"
+        );
+
+        AssertRedirects(EnrollPath + "?kind=totp", result);
+    }
+
+    [Fact]
+    public async Task GetConfirmPageAsync_AuthenticatorThatCannotComplete_ReturnsWithAnError()
+    {
+        SetupCredentials([]);
+        Proof = CreateProof();
+
+        var result = await CallAsync(
+            (handler, httpContext) => handler.GetConfirmPageAsync(httpContext),
+            CreateFactor("totp", holdsCredential: true, canComplete: false)
+        );
+
+        AssertRedirects(SecurityPath + "?error=second_factor_unavailable", result);
+    }
+
+    [Fact]
+    public async Task GetConfirmPageAsync_PendingFactor_AsksForItsCodeAndOffersTheOthers()
+    {
+        SetupCredentials([]);
+        Proof = CreateProof(pendingKind: "totp");
+
+        var result = await CallAsync(
+            (handler, httpContext) => handler.GetConfirmPageAsync(httpContext),
+            [
+                CreateFactor("totp", holdsCredential: true, canComplete: true),
+                CreateFactor("test", holdsCredential: true, canComplete: true),
+            ],
+            query: "",
+            isSignedIn: true,
+            resolvesConnection: true,
+            CancellationToken.None
+        );
+
+        var html = await ReadHtmlAsync(result, CancellationToken.None);
+        Assert.Contains("id=\"confirm-code\"", html, StringComparison.Ordinal);
+        Assert.Contains("value=\"test\"", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("value=\"totp\"", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("id=\"confirm-password\"", html, StringComparison.Ordinal);
+    }
+
+    #endregion
+
+    #region PostConfirmAsync Tests
+
+    [Fact]
+    public async Task PostConfirmAsync_RightPasswordWithoutAnAuthenticator_StartsAProof()
+    {
+        SetupCredentials([]);
+        SetupPassword(isConfirmed: true);
+
+        var result = await CallAsync(PostConfirm(password: "password"));
+
+        AssertRedirects(ConfirmForSecurity, result);
+        Assert.Equal(CreateProof(), Proof);
+    }
+
+    [Fact]
+    public async Task PostConfirmAsync_RightPasswordWithOneAuthenticator_AsksForIt()
+    {
+        SetupCredentials([]);
+        SetupPassword(isConfirmed: true);
+        var factor = CreateFactor("totp", holdsCredential: true, canComplete: true);
+        SetupBegin(
+            factor,
+            InteractiveSecondFactorBeginResult.Accepted("flow-1", isDelivered: false)
+        );
+
+        var result = await CallAsync(PostConfirm(password: "password"), factor);
+
+        AssertRedirects(ConfirmForSecurity, result);
+        Assert.Equal(CreateProof(pendingKind: "totp"), Proof);
+    }
+
+    [Fact]
+    public async Task PostConfirmAsync_WrongPassword_StartsNoProof()
+    {
+        SetupCredentials([]);
+        SetupPassword(isConfirmed: false);
+
+        var result = await CallAsync(PostConfirm(password: "password"));
+
+        AssertRedirects(ConfirmForSecurity + "&error=invalid_password", result);
+        Assert.Null(Proof);
+    }
+
+    [Fact]
+    public async Task PostConfirmAsync_NothingPosted_IsRefused()
+    {
+        SetupCredentials([]);
+
+        var result = await CallAsync(PostConfirm());
+
+        AssertRedirects(ConfirmForSecurity + "&error=invalid_request", result);
+    }
+
+    [Theory]
+    [InlineData("totp", null)]
+    [InlineData("test", "second_factor_unavailable")]
+    public async Task PostConfirmAsync_KindWithAProof_AsksForAHeldKindAlone(
+        string kind,
+        string? expectedError
+    )
+    {
+        SetupCredentials([]);
+        Proof = CreateProof();
+        var factor = CreateFactor("totp", holdsCredential: true, canComplete: true);
+        if (expectedError is null)
+        {
+            SetupBegin(
+                factor,
+                InteractiveSecondFactorBeginResult.Accepted("flow-1", isDelivered: false)
+            );
+        }
+
+        var result = await CallAsync(PostConfirm(kind: kind), factor);
+
+        AssertRedirects(
+            expectedError is null
+                ? ConfirmForSecurity
+                : $"{ConfirmForSecurity}&error={expectedError}",
+            result
+        );
+        Assert.Equal(CreateProof(pendingKind: expectedError is null ? "totp" : null), Proof);
+    }
+
+    [Fact]
+    public async Task PostConfirmAsync_KindThatRefusesToBegin_ShowsItsError()
+    {
+        SetupCredentials([]);
+        Proof = CreateProof();
+        var factor = CreateFactor("totp", holdsCredential: true, canComplete: true);
+        SetupBegin(factor, InteractiveSecondFactorBeginResult.Refused("some_error"));
+
+        var result = await CallAsync(PostConfirm(kind: "totp"), factor);
+
+        AssertRedirects(ConfirmForSecurity + "&error=some_error", result);
+    }
+
+    [Theory]
+    [InlineData("totp", null)]
+    [InlineData(null, "123456")]
+    public async Task PostConfirmAsync_KindOrCodeWithoutAProof_AsksForThePassword(
+        string? kind,
+        string? code
+    )
+    {
+        SetupCredentials([]);
+
+        var result = await CallAsync(PostConfirm(kind: kind, code: code));
+
+        AssertRedirects(ConfirmForSecurity, result);
+        Assert.Null(Proof);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task PostConfirmAsync_Code_CompletesTheProofOnlyWhenItIsRight(bool isRight)
+    {
+        SetupCredentials([]);
+        Proof = CreateProof(pendingKind: "totp");
+        var factor = CreateFactor("totp", holdsCredential: true, canComplete: true);
+        factor
+            .Setup(x =>
+                x.CompleteAsync(
+                    MockContext.Object,
+                    Connection,
+                    Principal,
+                    "flow-1",
+                    It.Is<Secret<char>>(secret => SecretArguments.Reveals(secret, "123456")),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .ReturnsAsync(
+                isRight
+                    ? InteractiveSecondFactorCompleteResult.Accepted(["otp", "mfa"])
+                    : InteractiveSecondFactorCompleteResult.Refused("invalid_code")
+            );
+        MockLimiter
+            .Setup(x =>
+                x.IsLimitReachedAsync(
+                    MockContext.Object,
+                    Connection,
+                    "second-factor:subject-1",
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .ReturnsAsync(false)
+            .Verifiable();
+        MockLimiter
+            .Setup(x =>
+                x.RecordFailureAsync(
+                    MockContext.Object,
+                    Connection,
+                    "second-factor:subject-1",
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .Returns(ValueTask.CompletedTask)
+            .Verifiable();
+        if (isRight)
+        {
+            MockEffects
+                .Setup(x =>
+                    x.ResetPasswordAttemptsAsync(
+                        "tenant-1",
+                        "connection-1",
+                        "second-factor:subject-1"
+                    )
+                )
+                .Returns(ValueTask.CompletedTask)
+                .Verifiable();
+        }
+
+        var result = await CallAsync(PostConfirm(code: "123456"), factor);
+
+        AssertRedirects(
+            isRight ? ConfirmForSecurity : ConfirmForSecurity + "&error=invalid_code",
+            result
+        );
+        Assert.Equal(
+            isRight ? CreateProof(hasFactor: true) : CreateProof(pendingKind: "totp"),
+            Proof
+        );
+    }
+
+    #endregion
+
+    #region PostBeginEnrollmentAsync Tests
+
+    private void SetupBeginEnrollment(InteractiveSecondFactorEnrollmentResult result) =>
+        MockEnroller
+            .Setup(x =>
+                x.BeginAsync(
+                    It.Is<InteractiveSecondFactorEnrollmentContext>(context =>
+                        IsEnrollmentContext(context)
+                    ),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .ReturnsAsync(result)
+            .Verifiable();
+
+    [Fact]
+    public async Task PostBeginEnrollmentAsync_Proof_RedirectsToTheEnrollment()
+    {
+        SetupCredentials([]);
+        Proof = CreateProof();
+        SetupBeginEnrollment(InteractiveSecondFactorEnrollmentResult.Pending("flow-1"));
+
+        AssertRedirects(EnrollFlow, await CallAsync(PostBegin("totp")));
+    }
+
+    [Fact]
+    public async Task PostBeginEnrollmentAsync_Refused_ReturnsWithTheError()
+    {
+        SetupCredentials([]);
+        Proof = CreateProof();
+        SetupBeginEnrollment(
+            InteractiveSecondFactorEnrollmentResult.Refused("too_many_credentials")
+        );
+
+        AssertRedirects(
+            SecurityPath + "?error=too_many_credentials",
+            await CallAsync(PostBegin("totp"))
+        );
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("other")]
+    public async Task PostBeginEnrollmentAsync_UnknownKind_ReturnsWithAnError(string? kind)
+    {
+        SetupCredentials([]);
+
+        AssertRedirects(
+            SecurityPath + "?error=second_factor_unavailable",
+            await CallAsync(PostBegin(kind))
+        );
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task PostBeginEnrollmentAsync_IncompleteProof_AsksForIt(bool hasPassword)
+    {
+        SetupCredentials([]);
+        Proof = hasPassword ? CreateProof() : null;
+
+        var result = await CallAsync(
+            PostBegin("totp"),
+            CreateFactor("totp", holdsCredential: true, canComplete: true)
+        );
+
+        AssertRedirects(ConfirmForSecurity, result);
+    }
+
+    #endregion
+
+    #region GetEnrollPageAsync Tests
+
+    private void SetupSetup(InteractiveSecondFactorSetup? setup) =>
+        MockEnroller
+            .Setup(x =>
+                x.GetSetupOrDefaultAsync(
+                    It.Is<InteractiveSecondFactorEnrollmentContext>(context =>
+                        IsEnrollmentContext(context)
+                    ),
+                    "flow-1",
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .ReturnsAsync(setup)
+            .Verifiable();
+
+    [Fact]
+    public async Task GetEnrollPageAsync_PendingEnrollment_ShowsItsSetup()
+    {
+        SetupCredentials([]);
+        Proof = CreateProof();
+        SetupSetup(
+            new InteractiveSecondFactorSetup(
+                Secret.Create("ABCD EFGH".AsSpan()),
+                Secret.Create("otpauth://totp/a:b".AsSpan())
+            )
+        );
+
+        var result = await CallAsync(GetEnroll, query: "?kind=totp&flow=flow-1&error=invalid_name");
+
+        var html = await ReadHtmlAsync(result, CancellationToken.None);
+        Assert.Contains("ABCD EFGH", html, StringComparison.Ordinal);
+        Assert.Contains("value=\"flow-1\"", html, StringComparison.Ordinal);
+        Assert.Contains(TestLocales.Xx.Messages.InvalidNameError, html, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task GetEnrollPageAsync_EnrollmentEnded_ReturnsWithAnError()
+    {
+        SetupCredentials([]);
+        Proof = CreateProof();
+        SetupSetup(null);
+
+        AssertRedirects(
+            SecurityPath + "?error=enrollment_ended",
+            await CallAsync(GetEnroll, query: "?kind=totp&flow=flow-1")
+        );
+    }
+
+    [Fact]
+    public async Task GetEnrollPageAsync_NoProof_AsksForItAndReturnsToTheEnrollment()
+    {
+        SetupCredentials([]);
+
+        AssertRedirects(
+            ConfirmForEnroll,
+            await CallAsync(GetEnroll, query: "?kind=totp&flow=flow-1")
+        );
+    }
+
+    [Fact]
+    public async Task GetEnrollPageAsync_UnknownKind_ReturnsWithAnError()
+    {
+        SetupCredentials([]);
+
+        AssertRedirects(
+            SecurityPath + "?error=second_factor_unavailable",
+            await CallAsync(GetEnroll, query: "?kind=other&flow=flow-1")
+        );
+    }
+
+    #endregion
+
+    #region PostConfirmEnrollmentAsync Tests
+
+    [Theory]
+    [InlineData("Phone", "Phone")]
+    [InlineData(" ", "Authenticator app")]
+    public async Task PostConfirmEnrollmentAsync_Accepted_CountsAsTheFactorOfTheProof(
+        string name,
+        string expectedName
+    )
+    {
+        SetupCredentials([]);
+        Proof = CreateProof();
+        SetupConfirmEnrollment(
+            expectedName,
+            InteractiveSecondFactorEnrollmentResult.Enrolled("credential-1")
+        );
+
+        var result = await CallAsync(PostEnroll(name: name));
+
+        AssertRedirects(SecurityPath + "?status=enrolled", result);
+        Assert.Equal(CreateProof(hasFactor: true), Proof);
+    }
+
+    [Theory]
+    [InlineData("invalid_code", EnrollFlow + "&error=invalid_code")]
+    [InlineData("invalid_name", EnrollFlow + "&error=invalid_name")]
+    [InlineData("enrollment_ended", SecurityPath + "?error=enrollment_ended")]
+    public async Task PostConfirmEnrollmentAsync_Refused_ReturnsWhereItCanGoOn(
+        string error,
+        string expectedUrl
+    )
+    {
+        SetupCredentials([]);
+        Proof = CreateProof();
+        SetupConfirmEnrollment("Phone", InteractiveSecondFactorEnrollmentResult.Refused(error));
+
+        var result = await CallAsync(PostEnroll());
+
+        AssertRedirects(expectedUrl, result);
+        Assert.Equal(CreateProof(), Proof);
+    }
+
+    [Fact]
+    public async Task PostConfirmEnrollmentAsync_NoCode_IsRefused()
+    {
+        SetupCredentials([]);
+        Proof = CreateProof();
+
+        var result = await CallAsync(PostEnroll(code: null));
+
+        AssertRedirects(EnrollFlow + "&error=invalid_request", result);
+    }
+
+    [Fact]
+    public async Task PostConfirmEnrollmentAsync_NoProof_AsksForItAndReturnsToTheEnrollment()
+    {
+        SetupCredentials([]);
+
+        var result = await CallAsync(PostEnroll());
+
+        AssertRedirects(ConfirmForEnroll, result);
+    }
+
+    [Fact]
+    public async Task PostConfirmEnrollmentAsync_UnknownKind_ReturnsWithAnError()
+    {
+        SetupCredentials([]);
+
+        var result = await CallAsync(PostEnroll(kind: "other"));
+
+        AssertRedirects(SecurityPath + "?error=second_factor_unavailable", result);
+    }
+
+    #endregion
+
+    #region PostRemoveAsync Tests
+
+    [Fact]
+    public async Task PostRemoveAsync_HeldFactor_EndsTheOtherSessions()
+    {
+        SetupCredentials([CreateCredential()]);
+        Proof = CreateProof();
+        SetupRemove(isRemoved: true);
+        MockEffects
+            .Setup(x =>
+                x.TerminateOtherSessionsAsync(
+                    MockContext.Object,
+                    "subject-1",
+                    "session-1",
+                    SessionTerminationReasons.SecondFactorRemoved
+                )
+            )
+            .Returns(ValueTask.CompletedTask)
+            .Verifiable();
+
+        AssertRedirects(
+            SecurityPath + "?status=removed",
+            await CallAsync(PostRemove("credential-1"))
+        );
+    }
+
+    [Fact]
+    public async Task PostRemoveAsync_FactorAlreadyGone_EndsNoSession()
+    {
+        SetupCredentials([]);
+        Proof = CreateProof();
+        SetupRemove(isRemoved: false);
+
+        AssertRedirects(SecurityPath, await CallAsync(PostRemove("credential-1")));
+    }
+
+    [Fact]
+    public async Task PostRemoveAsync_NoIdentifier_RemovesNothing()
+    {
+        SetupCredentials([]);
+        Proof = CreateProof();
+
+        AssertRedirects(SecurityPath, await CallAsync(PostRemove(null)));
+    }
+
+    [Fact]
+    public async Task PostRemoveAsync_NoProof_AsksForIt()
+    {
+        SetupCredentials([CreateCredential()]);
+
+        AssertRedirects(ConfirmForSecurity, await CallAsync(PostRemove("credential-1")));
+    }
+
+    #endregion
+}

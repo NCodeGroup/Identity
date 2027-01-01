@@ -17,4 +17,10 @@ internal sealed record InteractiveSecondFactorOption
     /// Gets the label of the kind in the language of the page.
     /// </summary>
     public required string DisplayName { get; init; }
+
+    /// <summary>
+    /// Gets a value indicating whether only the bundle's page can offer the kind, so the page shows its button once the
+    /// bundle draws it.
+    /// </summary>
+    public bool RequiresScript { get; init; }
 }

@@ -596,7 +596,8 @@ internal static class InteractiveAuthenticationPageRenderer
     }
 
     /// <summary>
-    /// Writes a submit button for each second-factor kind, which posts the kind.
+    /// Writes a submit button for each second-factor kind, which posts the kind. The button of a kind that only the
+    /// bundle's page can offer is hidden until the bundle draws it.
     /// </summary>
     /// <param name="writer">The buffer the buttons are written to.</param>
     /// <param name="kinds">The kinds, each with its label.</param>
@@ -607,7 +608,12 @@ internal static class InteractiveAuthenticationPageRenderer
     {
         foreach (var kind in kinds)
         {
-            Write(writer, "<p><button name=\"" + KindFieldName + "\" type=\"submit\" value=\"");
+            Write(
+                writer,
+                kind.RequiresScript
+                    ? "<p hidden><button name=\"" + KindFieldName + "\" type=\"submit\" value=\""
+                    : "<p><button name=\"" + KindFieldName + "\" type=\"submit\" value=\""
+            );
             WriteEncoded(writer, kind.Kind);
             Write(writer, "\">");
             WriteEncoded(writer, kind.DisplayName);

@@ -1,0 +1,945 @@
+// Copyright © NCode Group
+// SPDX-License-Identifier: Apache-2.0
+
+using Microsoft.AspNetCore.Antiforgery;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Routing;
+using NCode.Buffers;
+using NCode.Identity.AspNetCore;
+using NCode.Identity.OpenId.Authentication.Sessions;
+using NCode.Identity.OpenId.Authentication.Subject;
+using NCode.Identity.OpenId.Connections;
+using NCode.Identity.OpenId.Contexts;
+using NCode.Identity.OpenId.Tenants;
+using NCode.Identity.Registration.AspNetCore;
+using NCode.Jose;
+
+namespace NCode.Identity.OpenId.Authentication.Interactive;
+
+/// <summary>
+/// Maps the security pages of the interactive surface, where the signed-in end user lists, enrolls and removes their
+/// second factors. Every change needs a proof of the end user no older than 5 minutes: a verified password and, for an
+/// account that holds an authenticator, a completed second factor, which the confirmation page asks for. The pages are
+/// not found while the backend stores no second factor for the end user's account.
+/// </summary>
+// See ADR-1566 and ADR-1567.
+internal sealed class InteractiveSecurityEndpointHandler(
+    IInteractiveSecondFactorCatalog secondFactorCatalog,
+    InteractiveSecondFactorEnrollers secondFactorEnrollers,
+    IInteractiveSecondFactorManager secondFactorManager,
+    InteractiveSecondFactorVerifier secondFactorVerifier,
+    IInteractivePasswordConfirmer passwordConfirmer,
+    IInteractiveSessionProofs sessionProofs,
+    IPostCommitSecurityEffects postCommitSecurityEffects,
+    IConnectionResolver connectionResolver,
+    ISessionService sessionService,
+    IAntiforgery antiforgery,
+    SinglePageBundle<InteractiveBundleShell> bundle,
+    InteractiveSurfacePaths surfacePaths,
+    ITenantEnvironmentCatalog tenantEnvironmentCatalog,
+    InteractiveLocaleSelector localeSelector
+)
+    : BaseInteractiveEndpointHandler(
+        connectionResolver,
+        sessionService,
+        antiforgery,
+        bundle,
+        surfacePaths,
+        tenantEnvironmentCatalog,
+        localeSelector
+    ),
+        IEndpointProvider
+{
+    /// <summary>
+    /// The <c>error</c> query value of a password the confirmation page refused.
+    /// </summary>
+    internal const string InvalidPasswordCode = "invalid_password";
+
+    /// <summary>
+    /// The <c>status</c> query value of the security page after a second factor is added.
+    /// </summary>
+    internal const string EnrolledStatus = "enrolled";
+
+    /// <summary>
+    /// The <c>status</c> query value of the security page after a second factor is removed.
+    /// </summary>
+    internal const string RemovedStatus = "removed";
+
+    private const string KindQueryName = InteractiveAuthenticationPageRenderer.KindFieldName;
+
+    private IInteractiveSecondFactorCatalog SecondFactorCatalog { get; } = secondFactorCatalog;
+    private InteractiveSecondFactorEnrollers SecondFactorEnrollers { get; } = secondFactorEnrollers;
+    private IInteractiveSecondFactorManager SecondFactorManager { get; } = secondFactorManager;
+    private InteractiveSecondFactorVerifier SecondFactorVerifier { get; } = secondFactorVerifier;
+    private IInteractivePasswordConfirmer PasswordConfirmer { get; } = passwordConfirmer;
+    private IInteractiveSessionProofs SessionProofs { get; } = sessionProofs;
+    private IPostCommitSecurityEffects PostCommitSecurityEffects { get; } =
+        postCommitSecurityEffects;
+
+    /// <inheritdoc />
+    public void Map(IEndpointRouteBuilder endpoints)
+    {
+        // The pages call the surface from its own origin, so no CORS policy applies to it, and the enrollment page
+        // shows a secret, so no response is stored.
+        var surface = endpoints.MapGroup(string.Empty).WithFrontChannel().WithNoStore();
+
+        surface.MapGet(InteractiveAuthenticationDefaults.SecurityPath, GetSecurityPageAsync);
+        surface.MapGet(InteractiveAuthenticationDefaults.SecurityConfirmPath, GetConfirmPageAsync);
+        surface.MapPost(InteractiveAuthenticationDefaults.SecurityConfirmPath, PostConfirmAsync);
+        surface.MapPost(
+            InteractiveAuthenticationDefaults.SecurityEnrollBeginPath,
+            PostBeginEnrollmentAsync
+        );
+        surface.MapGet(InteractiveAuthenticationDefaults.SecurityEnrollPath, GetEnrollPageAsync);
+        surface.MapPost(
+            InteractiveAuthenticationDefaults.SecurityEnrollPath,
+            PostConfirmEnrollmentAsync
+        );
+        surface.MapPost(InteractiveAuthenticationDefaults.SecurityRemovePath, PostRemoveAsync);
+    }
+
+    /// <summary>
+    /// Maps the error code a security page receives to the page's message for it.
+    /// </summary>
+    /// <param name="error">The error code, or <see langword="null"/>.</param>
+    /// <param name="messages">The messages in the language of the page.</param>
+    /// <returns>The message, or <see langword="null"/> when there is no error.</returns>
+    internal static string? DescribeError(string? error, InteractiveMessages messages) =>
+        error switch
+        {
+            null or "" => null,
+            InvalidPasswordCode => messages.InvalidPasswordError,
+            InteractivePasswordChangeErrors.InvalidRequest => messages.MissingFieldsError,
+            InteractiveSecondFactorErrors.InvalidCode => messages.InvalidCodeError,
+            InteractiveSecondFactorErrors.InvalidName => messages.InvalidNameError,
+            InteractiveSecondFactorErrors.EnrollmentEnded => messages.EnrollmentEndedError,
+            InteractiveSecondFactorErrors.TooManyCredentials => messages.TooManyFactorsError,
+            InteractiveSecondFactorErrors.TooManyAttempts => messages.ConfirmTooManyAttemptsError,
+            _ => messages.SecondFactorUnavailableError,
+        };
+
+    /// <summary>
+    /// Serves the security page with the end user's second factors and the kinds they can add. A request without an
+    /// active session is redirected to the login page.
+    /// </summary>
+    public async ValueTask<IResult> GetSecurityPageAsync(HttpContext httpContext)
+    {
+        var access = await AuthorizeAsync(httpContext, httpContext.RequestAborted);
+        if (!access.IsGranted)
+            return access.Refusal;
+
+        var session = access.Session;
+        var query = httpContext.Request.Query;
+        var errorQueryValue = query[ErrorQueryName].ToString();
+        var statusQueryValue = query[StatusQueryName].ToString();
+        var tokens = IssueAntiforgeryTokens(httpContext);
+        var branding = ReadBranding(httpContext);
+        var security = InteractivePageSecurity.Create(branding);
+        var frame = await CreatePageFrameAsync(
+            httpContext,
+            branding,
+            security,
+            httpContext.RequestAborted
+        );
+        var locale = frame.Locale;
+        var messages = locale.Messages;
+        var form = new InteractivePageForm(tokens)
+        {
+            ErrorMessage = DescribeError(errorQueryValue, messages),
+            StatusMessage = statusQueryValue switch
+            {
+                EnrolledStatus => messages.SecurityEnrolledStatus,
+                RemovedStatus => messages.SecurityRemovedStatus,
+                _ => null,
+            },
+        };
+        var factors = new List<InteractiveSecurityFactor>(session.Credentials.Count);
+        foreach (var credential in session.Credentials)
+        {
+            var kindName = GetKindName(credential.Kind, locale);
+            var factor = new InteractiveSecurityFactor(credential, kindName);
+            factors.Add(factor);
+        }
+
+        var enrollmentContext = CreateEnrollmentContext(session, locale);
+        var kinds = new List<InteractiveSecondFactorOption>();
+        foreach (var enroller in SecondFactorEnrollers.All)
+        {
+            var canEnroll = await enroller.CanEnrollAsync(
+                enrollmentContext,
+                httpContext.RequestAborted
+            );
+            if (!canEnroll)
+                continue;
+
+            var option = new InteractiveSecondFactorOption
+            {
+                Kind = enroller.Kind,
+                DisplayName = enroller.GetDisplayName(locale),
+                RequiresScript = enroller.RequiresScript,
+            };
+            kinds.Add(option);
+        }
+
+        var view = new InteractiveSecurityView { Factors = factors, Kinds = kinds };
+        var html = InteractiveHtmlResult.CreateBuffer();
+        InteractiveAuthenticationPageRenderer.RenderSecurityPage(html, frame, form, view);
+        return new InteractiveHtmlResult(html, security.Policy);
+    }
+
+    /// <summary>
+    /// Serves the page that confirms the end user. It asks for the password while the session has no recent proof, then
+    /// for a second factor when the account holds an authenticator, and redirects to the return URL once the proof is
+    /// complete. An account whose authenticators can't be completed is sent back to the security page with an error.
+    /// </summary>
+    public async ValueTask<IResult> GetConfirmPageAsync(HttpContext httpContext)
+    {
+        var access = await AuthorizeAsync(httpContext, httpContext.RequestAborted);
+        if (!access.IsGranted)
+            return access.Refusal;
+
+        var session = access.Session;
+        var query = httpContext.Request.Query;
+        var languageTag = LocaleSelector.GetCarriedLanguageTag(
+            query[InteractiveAuthenticationPageRenderer.UiLocalesFieldName]
+        );
+        var requestedReturnUrl = query[ReturnUrlName].ToString();
+        var returnUrl = ResolveReturnUrl(httpContext, requestedReturnUrl);
+        var proof = await SessionProofs.GetOrDefaultAsync(
+            session.OpenIdContext,
+            session.SessionId,
+            httpContext.RequestAborted
+        );
+
+        IInteractiveSecondFactor? pendingFactor = null;
+        var otherFactors = new List<IInteractiveSecondFactor>();
+        if (proof is not null)
+        {
+            var held = await GetHeldAsync(session, httpContext.RequestAborted);
+            if (proof.HasFactor || !held.HoldsAuthenticator)
+                return RedirectToReturnUrl(returnUrl, languageTag);
+
+            if (held.Completable.Count == 0)
+                return RedirectToUnavailable(httpContext, languageTag);
+
+            foreach (var factor in held.Completable)
+            {
+                if (string.Equals(factor.Kind, proof.PendingKind, StringComparison.Ordinal))
+                    pendingFactor = factor;
+                else
+                    otherFactors.Add(factor);
+            }
+        }
+
+        var errorQueryValue = query[ErrorQueryName].ToString();
+        var tokens = IssueAntiforgeryTokens(httpContext);
+        var branding = ReadBranding(httpContext);
+        var security = InteractivePageSecurity.Create(branding);
+        var frame = await CreatePageFrameAsync(
+            httpContext,
+            branding,
+            security,
+            httpContext.RequestAborted
+        );
+        var locale = frame.Locale;
+        var form = new InteractivePageForm(tokens)
+        {
+            ReturnUrl = returnUrl,
+            ErrorMessage = DescribeError(errorQueryValue, locale.Messages),
+        };
+        var kinds = new List<InteractiveSecondFactorOption>(otherFactors.Count);
+        foreach (var factor in otherFactors)
+        {
+            var option = new InteractiveSecondFactorOption
+            {
+                Kind = factor.Kind,
+                DisplayName = factor.GetDisplayName(locale),
+                RequiresScript = factor.RequiresScript,
+            };
+            kinds.Add(option);
+        }
+
+        var view = new InteractiveSecurityConfirmView
+        {
+            AsksForPassword = proof is null,
+            AsksForCode = pendingFactor is not null,
+            Kinds = kinds,
+        };
+        var html = InteractiveHtmlResult.CreateBuffer();
+        InteractiveAuthenticationPageRenderer.RenderSecurityConfirmPage(html, frame, form, view);
+        return new InteractiveHtmlResult(html, security.Policy);
+    }
+
+    /// <summary>
+    /// Confirms the end user from what the confirmation page posts: the password, which starts a proof; the kind of a
+    /// second factor, which asks for it; or the code of the second factor the end user was asked for, which completes
+    /// the proof. It redirects to the return URL once the proof is complete, and otherwise back to the page, with
+    /// <c>?error=</c> when what was posted is refused.
+    /// </summary>
+    public async ValueTask<IResult> PostConfirmAsync(
+        HttpContext httpContext,
+        [FromForm(Name = InteractiveAuthenticationPageRenderer.PasswordFieldName)] string? password,
+        [FromForm(Name = InteractiveAuthenticationPageRenderer.KindFieldName)] string? kind,
+        [FromForm(Name = InteractiveAuthenticationPageRenderer.CodeFieldName)] string? code,
+        [FromForm(Name = InteractiveAuthenticationPageRenderer.ReturnUrlFieldName)]
+            string? requestedReturnUrl,
+        [FromForm(Name = InteractiveAuthenticationPageRenderer.UiLocalesFieldName)]
+            string? uiLocales
+    )
+    {
+        var access = await AuthorizeAsync(httpContext, httpContext.RequestAborted);
+        if (!access.IsGranted)
+            return access.Refusal;
+
+        var session = access.Session;
+        var languageTag = LocaleSelector.GetCarriedLanguageTag(uiLocales);
+        var returnUrl = ResolveReturnUrl(httpContext, requestedReturnUrl);
+        string? error;
+        if (!string.IsNullOrEmpty(password))
+        {
+            error = await ConfirmPasswordAsync(
+                httpContext,
+                session,
+                password,
+                languageTag,
+                httpContext.RequestAborted
+            );
+        }
+        else if (!string.IsNullOrEmpty(code))
+        {
+            error = await ConfirmCodeAsync(session, code, httpContext.RequestAborted);
+        }
+        else if (!string.IsNullOrEmpty(kind))
+        {
+            error = await BeginFactorAsync(
+                httpContext,
+                session,
+                kind,
+                languageTag,
+                httpContext.RequestAborted
+            );
+        }
+        else
+        {
+            error = InteractivePasswordChangeErrors.InvalidRequest;
+        }
+
+        // The page itself redirects to the return URL once the proof is complete, so one place decides that it is.
+        return RedirectToConfirm(httpContext, returnUrl, languageTag, error);
+    }
+
+    /// <summary>
+    /// Begins the enrollment of a second factor, then redirects to the page that sets it up, or back to the security
+    /// page with <c>?error=</c> and the reason the enrollment is refused. Without a recent proof of the end user it
+    /// redirects to the confirmation page.
+    /// </summary>
+    public async ValueTask<IResult> PostBeginEnrollmentAsync(
+        HttpContext httpContext,
+        [FromForm(Name = InteractiveAuthenticationPageRenderer.KindFieldName)] string? kind,
+        [FromForm(Name = InteractiveAuthenticationPageRenderer.UiLocalesFieldName)]
+            string? uiLocales
+    )
+    {
+        var access = await AuthorizeAsync(httpContext, httpContext.RequestAborted);
+        if (!access.IsGranted)
+            return access.Refusal;
+
+        var session = access.Session;
+        var languageTag = LocaleSelector.GetCarriedLanguageTag(uiLocales);
+        if (string.IsNullOrEmpty(kind) || !SecondFactorEnrollers.TryGet(kind, out var enroller))
+        {
+            return RedirectToUnavailable(httpContext, languageTag);
+        }
+
+        var securityUrl = ResolveReturnUrl(httpContext, requestedReturnUrl: null);
+        if (!await IsProvenAsync(session, httpContext.RequestAborted))
+            return RedirectToConfirm(httpContext, securityUrl, languageTag, error: null);
+
+        var locale = SelectLocale(httpContext, languageTag);
+        var enrollmentContext = CreateEnrollmentContext(session, locale);
+        var begun = await enroller.BeginAsync(enrollmentContext, httpContext.RequestAborted);
+        return begun.IsAccepted
+            ? RedirectToSurfacePage(
+                httpContext,
+                InteractiveAuthenticationDefaults.SecurityEnrollPath,
+                languageTag,
+                (KindQueryName, kind),
+                (FlowQueryName, begun.EnrollmentId)
+            )
+            : RedirectToSurfacePage(
+                httpContext,
+                InteractiveAuthenticationDefaults.SecurityPath,
+                languageTag,
+                (ErrorQueryName, begun.Error)
+            );
+    }
+
+    /// <summary>
+    /// Serves the page that sets a pending second factor up, with its secret. Without a recent proof of the end user it
+    /// redirects to the confirmation page, which returns to it, and it redirects to the security page with
+    /// <c>?error=</c> once the enrollment has ended.
+    /// </summary>
+    public async ValueTask<IResult> GetEnrollPageAsync(HttpContext httpContext)
+    {
+        var access = await AuthorizeAsync(httpContext, httpContext.RequestAborted);
+        if (!access.IsGranted)
+            return access.Refusal;
+
+        var session = access.Session;
+        var query = httpContext.Request.Query;
+        var languageTag = LocaleSelector.GetCarriedLanguageTag(
+            query[InteractiveAuthenticationPageRenderer.UiLocalesFieldName]
+        );
+        var kind = query[KindQueryName].ToString();
+        var flowId = query[FlowQueryName].ToString();
+        if (!SecondFactorEnrollers.TryGet(kind, out var enroller))
+            return RedirectToUnavailable(httpContext, languageTag);
+
+        if (!await IsProvenAsync(session, httpContext.RequestAborted))
+        {
+            var enrollUrl = BuildEnrollUrl(httpContext, kind, flowId);
+            return RedirectToConfirm(httpContext, enrollUrl, languageTag, error: null);
+        }
+
+        var locale = SelectLocale(httpContext);
+        var enrollmentContext = CreateEnrollmentContext(session, locale);
+        using var setup = await enroller.GetSetupOrDefaultAsync(
+            enrollmentContext,
+            flowId,
+            httpContext.RequestAborted
+        );
+        if (setup is null)
+        {
+            return RedirectToSurfacePage(
+                httpContext,
+                InteractiveAuthenticationDefaults.SecurityPath,
+                languageTag,
+                (ErrorQueryName, InteractiveSecondFactorErrors.EnrollmentEnded)
+            );
+        }
+
+        var errorQueryValue = query[ErrorQueryName].ToString();
+        var tokens = IssueAntiforgeryTokens(httpContext);
+        var branding = ReadBranding(httpContext);
+        var security = InteractivePageSecurity.Create(branding);
+        var frame = await CreatePageFrameAsync(
+            httpContext,
+            branding,
+            security,
+            httpContext.RequestAborted
+        );
+        var form = new InteractivePageForm(tokens)
+        {
+            ErrorMessage = DescribeError(errorQueryValue, frame.Locale.Messages),
+        };
+        var kindName = enroller.GetDisplayName(frame.Locale);
+        var view = new InteractiveSecurityEnrollView(kind, kindName, flowId, setup);
+        var html = InteractiveHtmlResult.CreateSensitiveBuffer();
+        InteractiveAuthenticationPageRenderer.RenderSecurityEnrollPage(html, frame, form, view);
+        return new InteractiveHtmlResult(html, security.Policy);
+    }
+
+    /// <summary>
+    /// Confirms a pending second factor with the code the enrollment page posts, which makes it active and counts as
+    /// completing it in the end user's recent proof, then redirects to the security page with <c>?status=enrolled</c>.
+    /// A wrong code or name redirects back to the enrollment page with <c>?error=</c>, and an enrollment that has ended
+    /// to the security page. Without a recent proof of the end user it redirects to the confirmation page, which
+    /// returns to the enrollment page.
+    /// </summary>
+    public async ValueTask<IResult> PostConfirmEnrollmentAsync(
+        HttpContext httpContext,
+        [FromForm(Name = InteractiveAuthenticationPageRenderer.KindFieldName)] string? kind,
+        [FromForm(Name = InteractiveAuthenticationPageRenderer.FlowFieldName)] string? flow,
+        [FromForm(Name = InteractiveAuthenticationPageRenderer.CodeFieldName)] string? code,
+        [FromForm(Name = InteractiveAuthenticationPageRenderer.FactorNameFieldName)] string? name,
+        [FromForm(Name = InteractiveAuthenticationPageRenderer.UiLocalesFieldName)]
+            string? uiLocales
+    )
+    {
+        var access = await AuthorizeAsync(httpContext, httpContext.RequestAborted);
+        if (!access.IsGranted)
+            return access.Refusal;
+
+        var session = access.Session;
+        var languageTag = LocaleSelector.GetCarriedLanguageTag(uiLocales);
+        if (
+            string.IsNullOrEmpty(kind)
+            || string.IsNullOrEmpty(flow)
+            || !SecondFactorEnrollers.TryGet(kind, out var enroller)
+        )
+        {
+            return RedirectToUnavailable(httpContext, languageTag);
+        }
+
+        if (!await IsProvenAsync(session, httpContext.RequestAborted))
+        {
+            var enrollUrl = BuildEnrollUrl(httpContext, kind, flow);
+            return RedirectToConfirm(httpContext, enrollUrl, languageTag, error: null);
+        }
+
+        string? error;
+        if (string.IsNullOrEmpty(code))
+        {
+            error = InteractivePasswordChangeErrors.InvalidRequest;
+        }
+        else
+        {
+            var locale = SelectLocale(httpContext, languageTag);
+            var factorName = string.IsNullOrWhiteSpace(name)
+                ? enroller.GetDisplayName(locale)
+                : name;
+            var enrollmentContext = CreateEnrollmentContext(session, locale);
+            var codeChars = code.AsSpan();
+            using var codeSecret = Secret.Create(codeChars);
+            var confirmed = await enroller.ConfirmAsync(
+                enrollmentContext,
+                flow,
+                codeSecret,
+                factorName,
+                httpContext.RequestAborted
+            );
+            if (confirmed.IsAccepted)
+            {
+                // The second factor is stored, so what follows doesn't stop with the request.
+                await SessionProofs.UpdateAsync(
+                    session.OpenIdContext,
+                    session.SessionId,
+                    proof =>
+                        proof with
+                        {
+                            HasFactor = true,
+                            PendingKind = null,
+                            PendingFlowId = null,
+                        },
+                    CancellationToken.None
+                );
+                return RedirectToSurfacePage(
+                    httpContext,
+                    InteractiveAuthenticationDefaults.SecurityPath,
+                    languageTag,
+                    (StatusQueryName, EnrolledStatus)
+                );
+            }
+
+            error = confirmed.Error;
+        }
+
+        var isRepeatable =
+            error
+            is InteractivePasswordChangeErrors.InvalidRequest
+                or InteractiveSecondFactorErrors.InvalidCode
+                or InteractiveSecondFactorErrors.InvalidName;
+        return isRepeatable
+            ? RedirectToSurfacePage(
+                httpContext,
+                InteractiveAuthenticationDefaults.SecurityEnrollPath,
+                languageTag,
+                (KindQueryName, kind),
+                (FlowQueryName, flow),
+                (ErrorQueryName, error)
+            )
+            : RedirectToSurfacePage(
+                httpContext,
+                InteractiveAuthenticationDefaults.SecurityPath,
+                languageTag,
+                (ErrorQueryName, error)
+            );
+    }
+
+    /// <summary>
+    /// Removes one of the end user's second factors and ends their other sessions, then redirects to the security page
+    /// with <c>?status=removed</c>. A second factor the end user doesn't hold, such as one another request removed
+    /// first, redirects to the page without a message. Without a recent proof of the end user it redirects to the
+    /// confirmation page.
+    /// </summary>
+    public async ValueTask<IResult> PostRemoveAsync(
+        HttpContext httpContext,
+        [FromForm(Name = InteractiveAuthenticationPageRenderer.CredentialIdFieldName)]
+            string? credentialId,
+        [FromForm(Name = InteractiveAuthenticationPageRenderer.UiLocalesFieldName)]
+            string? uiLocales
+    )
+    {
+        var access = await AuthorizeAsync(httpContext, httpContext.RequestAborted);
+        if (!access.IsGranted)
+            return access.Refusal;
+
+        var session = access.Session;
+        var languageTag = LocaleSelector.GetCarriedLanguageTag(uiLocales);
+        var securityUrl = ResolveReturnUrl(httpContext, requestedReturnUrl: null);
+        if (!await IsProvenAsync(session, httpContext.RequestAborted))
+            return RedirectToConfirm(httpContext, securityUrl, languageTag, error: null);
+
+        var locale = SelectLocale(httpContext, languageTag);
+        var isRemoved =
+            !string.IsNullOrEmpty(credentialId)
+            && await SecondFactorManager.RemoveAsync(
+                session.OpenIdContext,
+                session.Principal,
+                credentialId,
+                locale,
+                httpContext.RequestAborted
+            );
+        if (isRemoved)
+        {
+            // The removal keeps the current session and ends every other one. The second factor is gone, so the
+            // termination runs on its own bounded token and a failure is logged. See ADR-1566 and ADR-1351.
+            await PostCommitSecurityEffects.TerminateOtherSessionsAsync(
+                session.OpenIdContext,
+                session.SubjectId,
+                session.SessionId,
+                SessionTerminationReasons.SecondFactorRemoved
+            );
+        }
+
+        return RedirectToSurfacePage(
+            httpContext,
+            InteractiveAuthenticationDefaults.SecurityPath,
+            languageTag,
+            (StatusQueryName, isRemoved ? RemovedStatus : null)
+        );
+    }
+
+    /// <summary>
+    /// Confirms the end user's password, which starts a proof. When the account holds authenticators of one kind it
+    /// then asks for that kind, since there is no choice to offer.
+    /// </summary>
+    /// <param name="httpContext">The current request.</param>
+    /// <param name="session">The session of the end user.</param>
+    /// <param name="password">The password the end user presents.</param>
+    /// <param name="languageTag">The language tag the form carried, or <see langword="null"/>.</param>
+    /// <param name="cancellationToken">The token to monitor for cancellation requests.</param>
+    /// <returns>The error code of a refused password, or <see langword="null"/>.</returns>
+    private async ValueTask<string?> ConfirmPasswordAsync(
+        HttpContext httpContext,
+        InteractiveSecuritySession session,
+        string password,
+        string? languageTag,
+        CancellationToken cancellationToken
+    )
+    {
+        var passwordChars = password.AsSpan();
+        using var passwordSecret = Secret.Create(passwordChars);
+        var isConfirmed = await PasswordConfirmer.ConfirmPasswordAsync(
+            session.OpenIdContext,
+            session.Principal,
+            passwordSecret,
+            cancellationToken
+        );
+        if (!isConfirmed)
+            return InvalidPasswordCode;
+
+        await SessionProofs.StartAsync(
+            session.OpenIdContext,
+            session.SessionId,
+            hasFactor: false,
+            cancellationToken
+        );
+        var held = await GetHeldAsync(session, cancellationToken);
+        return held.Completable.Count == 1
+            ? await BeginFactorAsync(
+                httpContext,
+                session,
+                held.Completable[0].Kind,
+                languageTag,
+                cancellationToken
+            )
+            : null;
+    }
+
+    /// <summary>
+    /// Asks for a second factor and notes its challenge in the end user's recent proof. Without a proof it does
+    /// nothing, and the page asks for the password.
+    /// </summary>
+    /// <param name="httpContext">The current request.</param>
+    /// <param name="session">The session of the end user.</param>
+    /// <param name="kind">The kind of the second factor.</param>
+    /// <param name="languageTag">The language tag the form carried, or <see langword="null"/>.</param>
+    /// <param name="cancellationToken">The token to monitor for cancellation requests.</param>
+    /// <returns>The error code of a second factor the end user can't be asked for, or <see langword="null"/>.</returns>
+    private async ValueTask<string?> BeginFactorAsync(
+        HttpContext httpContext,
+        InteractiveSecuritySession session,
+        string kind,
+        string? languageTag,
+        CancellationToken cancellationToken
+    )
+    {
+        var proof = await SessionProofs.GetOrDefaultAsync(
+            session.OpenIdContext,
+            session.SessionId,
+            cancellationToken
+        );
+        if (proof is null)
+            return null;
+
+        var held = await GetHeldAsync(session, cancellationToken);
+        var factor = held.Completable.FirstOrDefault(candidate =>
+            string.Equals(candidate.Kind, kind, StringComparison.Ordinal)
+        );
+        if (factor is null)
+            return InteractiveSecondFactorErrors.Unavailable;
+
+        var locale = SelectLocale(httpContext, languageTag);
+        var begun = await factor.BeginAsync(
+            session.OpenIdContext,
+            session.Connection,
+            session.Principal,
+            locale,
+            cancellationToken
+        );
+        if (!begun.IsAccepted)
+            return begun.Error;
+
+        await SessionProofs.UpdateAsync(
+            session.OpenIdContext,
+            session.SessionId,
+            current => current with { PendingKind = factor.Kind, PendingFlowId = begun.FlowId },
+            cancellationToken
+        );
+        return null;
+    }
+
+    /// <summary>
+    /// Judges the code of the second factor the end user was asked for, which completes their recent proof. Without a
+    /// pending second factor it does nothing, and the page asks for what the proof lacks.
+    /// </summary>
+    /// <param name="session">The session of the end user.</param>
+    /// <param name="code">The code the end user presents.</param>
+    /// <param name="cancellationToken">The token to monitor for cancellation requests.</param>
+    /// <returns>The error code of a refused code, or <see langword="null"/>.</returns>
+    private async ValueTask<string?> ConfirmCodeAsync(
+        InteractiveSecuritySession session,
+        string code,
+        CancellationToken cancellationToken
+    )
+    {
+        var proof = await SessionProofs.GetOrDefaultAsync(
+            session.OpenIdContext,
+            session.SessionId,
+            cancellationToken
+        );
+        if (
+            proof
+                is not {
+                    HasFactor: false,
+                    PendingKind: { } pendingKind,
+                    PendingFlowId: { } pendingFlowId
+                }
+            || !SecondFactorCatalog.TryGet(pendingKind, out var factor)
+        )
+        {
+            return null;
+        }
+
+        var codeChars = code.AsSpan();
+        using var codeSecret = Secret.Create(codeChars);
+        var completed = await SecondFactorVerifier.CompleteAsync(
+            session.OpenIdContext,
+            session.Connection,
+            session.Principal,
+            session.SubjectId,
+            factor,
+            pendingFlowId,
+            codeSecret,
+            cancellationToken
+        );
+        if (!completed.IsAccepted)
+            return completed.Error;
+
+        // The code is spent, so the proof it completes is kept even when the request ends.
+        await SessionProofs.UpdateAsync(
+            session.OpenIdContext,
+            session.SessionId,
+            current => current with { HasFactor = true, PendingKind = null, PendingFlowId = null },
+            CancellationToken.None
+        );
+        return null;
+    }
+
+    /// <summary>
+    /// Authenticates the end user's session and reads their second factors. A request without an active session is
+    /// redirected to the login page, which returns to the security page, and the pages are not found for an end user
+    /// whose account can't hold a second factor.
+    /// </summary>
+    /// <param name="httpContext">The current request.</param>
+    /// <param name="cancellationToken">The token to monitor for cancellation requests.</param>
+    /// <returns>The session, or the response that refuses the request.</returns>
+    private async ValueTask<InteractiveSecurityAccess> AuthorizeAsync(
+        HttpContext httpContext,
+        CancellationToken cancellationToken
+    )
+    {
+        var authenticated = await AuthenticateSessionAsync(httpContext, cancellationToken);
+        if (!authenticated.Succeeded)
+        {
+            var login = RedirectToLogin(
+                httpContext,
+                InteractiveAuthenticationDefaults.SecurityPath
+            );
+            return new InteractiveSecurityAccess(Session: null, login);
+        }
+
+        var notFound = TypedResults.NotFound();
+        var principal = authenticated.Principal;
+        var openIdContext = httpContext.GetOpenIdContext();
+        var credentials = await SecondFactorManager.ListOrDefaultAsync(
+            openIdContext,
+            principal,
+            cancellationToken
+        );
+        if (credentials is null)
+            return new InteractiveSecurityAccess(Session: null, notFound);
+
+        var connection = await ResolveConnectionAsync(openIdContext, principal, cancellationToken);
+        var subjectId = openIdContext.GetSubjectId(principal);
+        var sessionId = principal.FindFirst(JoseClaimNames.Payload.Sid)?.Value;
+        if (
+            connection is null
+            || string.IsNullOrEmpty(subjectId)
+            || string.IsNullOrEmpty(sessionId)
+        )
+        {
+            return new InteractiveSecurityAccess(Session: null, notFound);
+        }
+
+        var session = new InteractiveSecuritySession
+        {
+            OpenIdContext = openIdContext,
+            Principal = principal,
+            SubjectId = subjectId,
+            SessionId = sessionId,
+            Connection = connection,
+            Credentials = credentials,
+        };
+        return new InteractiveSecurityAccess(session, Refusal: null);
+    }
+
+    /// <summary>
+    /// Determines whether the end user proved themselves recently enough to change their second factors: with the
+    /// password and, when the account holds an authenticator, a second factor.
+    /// </summary>
+    /// <param name="session">The session of the end user.</param>
+    /// <param name="cancellationToken">The token to monitor for cancellation requests.</param>
+    /// <returns><see langword="true"/> when the proof is complete.</returns>
+    private async ValueTask<bool> IsProvenAsync(
+        InteractiveSecuritySession session,
+        CancellationToken cancellationToken
+    )
+    {
+        var proof = await SessionProofs.GetOrDefaultAsync(
+            session.OpenIdContext,
+            session.SessionId,
+            cancellationToken
+        );
+        if (proof is null)
+            return false;
+
+        if (proof.HasFactor)
+            return true;
+
+        var held = await GetHeldAsync(session, cancellationToken);
+        return !held.HoldsAuthenticator;
+    }
+
+    private ValueTask<InteractiveHeldFactors> GetHeldAsync(
+        InteractiveSecuritySession session,
+        CancellationToken cancellationToken
+    ) =>
+        SecondFactorVerifier.GetHeldAsync(
+            session.OpenIdContext,
+            session.Connection,
+            session.Principal,
+            cancellationToken
+        );
+
+    private static InteractiveSecondFactorEnrollmentContext CreateEnrollmentContext(
+        InteractiveSecuritySession session,
+        InteractiveLocale locale
+    ) =>
+        new()
+        {
+            OpenIdContext = session.OpenIdContext,
+            Connection = session.Connection,
+            Principal = session.Principal,
+            BindingId = session.SessionId,
+            Locale = locale,
+        };
+
+    /// <summary>
+    /// Gets the name of a second factor's kind, which is the kind itself when no registered factor or enroller names
+    /// it, as for a credential whose package the host left out.
+    /// </summary>
+    /// <param name="kind">The kind.</param>
+    /// <param name="locale">The language of the page.</param>
+    /// <returns>The name of the kind.</returns>
+    private string GetKindName(string kind, InteractiveLocale locale)
+    {
+        if (SecondFactorEnrollers.TryGet(kind, out var enroller))
+            return enroller.GetDisplayName(locale);
+
+        return SecondFactorCatalog.TryGet(kind, out var factor)
+            ? factor.GetDisplayName(locale)
+            : kind;
+    }
+
+    /// <summary>
+    /// Resolves the address the confirmation page returns to: the requested one when it is local to the server, and the
+    /// security page otherwise, so the page is no open redirect.
+    /// </summary>
+    /// <param name="httpContext">The current request.</param>
+    /// <param name="requestedReturnUrl">The requested address, or <see langword="null"/>.</param>
+    /// <returns>The address.</returns>
+    private string ResolveReturnUrl(HttpContext httpContext, string? requestedReturnUrl) =>
+        LocalUrl.IsLocal(requestedReturnUrl)
+            ? requestedReturnUrl
+            : SurfacePaths.GetSurfacePath(
+                httpContext,
+                InteractiveAuthenticationDefaults.SecurityPath
+            );
+
+    private string BuildEnrollUrl(HttpContext httpContext, string kind, string flowId)
+    {
+        var path = SurfacePaths.GetSurfacePath(
+            httpContext,
+            InteractiveAuthenticationDefaults.SecurityEnrollPath
+        );
+        var escapedKind = Uri.EscapeDataString(kind);
+        var escapedFlowId = Uri.EscapeDataString(flowId);
+        return $"{path}?{KindQueryName}={escapedKind}&{FlowQueryName}={escapedFlowId}";
+    }
+
+    private RedirectHttpResult RedirectToConfirm(
+        HttpContext httpContext,
+        string returnUrl,
+        string? languageTag,
+        string? error
+    ) =>
+        RedirectToSurfacePage(
+            httpContext,
+            InteractiveAuthenticationDefaults.SecurityConfirmPath,
+            languageTag,
+            (ReturnUrlName, returnUrl),
+            (ErrorQueryName, error)
+        );
+
+    private RedirectHttpResult RedirectToUnavailable(
+        HttpContext httpContext,
+        string? languageTag
+    ) =>
+        RedirectToSurfacePage(
+            httpContext,
+            InteractiveAuthenticationDefaults.SecurityPath,
+            languageTag,
+            (ErrorQueryName, InteractiveSecondFactorErrors.Unavailable)
+        );
+
+    private static RedirectHttpResult RedirectToReturnUrl(string returnUrl, string? languageTag)
+    {
+        var location = InteractiveLocaleSelector.AppendUiLocalesQuery(returnUrl, languageTag);
+        return TypedResults.Redirect(location);
+    }
+}

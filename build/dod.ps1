@@ -29,7 +29,7 @@
     The instruction topics stage runs the fixture tests of ./build/instruction-topics.ps1, which end with the
     repository's own files: AGENTS.md links each instruction file, or its core file's index names it for a C# topic;
     each has a .claude/rules/ file with the same paths, unless its applyTo names only itself; each names only globs that
-    match a file; and a testing topic's globs cover each test type it names (ADR-1170).
+    match a file; and a testing topic's globs cover each test type it names in a code span (ADR-1170).
 
     The openapi version stage runs the fixture tests of ./build/openapi-version.ps1, which stamps a release's version
     into the OpenAPI document, and a full run's openapi document stage generates the host's OpenAPI document at

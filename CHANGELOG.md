@@ -6342,10 +6342,12 @@ Until the first stable release, the [Unreleased] section describes the product a
 - **A surrogate key never reaches a caller.** Every keyset continuation cursor is encrypted and authenticated by
   `IPageCursorProtector`, whose default protects it under the host's Data Protection key ring and binds it to the
   collection it pages, so a `continuationToken` reveals nothing about the row it ends at, and a malformed, tampered,
-  foreign or undecryptable one restarts the list. `NCID0005` (`SurrogateKeyExposureAnalyzer`, in
-  `NCode.Identity.Analyzers`) fails the build on a `Guid` member of a public type in a `Contracts` or `DataContracts`
-  namespace unless a `SuppressMessage` names it a public identifier, and log and exception messages name public
-  identifiers only ([#843](https://github.com/NCodeGroup/Identity/issues/843),
+  foreign or undecryptable one restarts the list. `ProtectKey` carries a surrogate key and `ProtectText` a text key, so
+  a store that a text identifier orders, such as the local-account store over ASP.NET Core Identity, pages under the
+  same cursor. `NCID0005` (`SurrogateKeyExposureAnalyzer`, in `NCode.Identity.Analyzers`) fails the build on a `Guid`
+  member of a public type in a `Contracts` or `DataContracts` namespace unless a `SuppressMessage` names it a public
+  identifier, and log and exception messages name public identifiers only
+  ([#843](https://github.com/NCodeGroup/Identity/issues/843),
   [ADR-1517](docs/decisions/1517-internal-surrogate-keys-are-uuidv7-minted-in-process-behind-one-seam-and-never-reach-a-caller.md)).
 
 - **A store method that reads or writes across tenants runs only in an unscoped scope.**

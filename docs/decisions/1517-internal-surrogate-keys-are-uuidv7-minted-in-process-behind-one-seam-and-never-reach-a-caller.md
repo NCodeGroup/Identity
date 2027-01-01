@@ -64,14 +64,19 @@ identifiers only.**
    `TryUnprotect`, each taking the collection name. `TryUnprotect` writes the position into the caller's `Span<byte>`,
    reports its length through `bytesWritten` and returns `false` when the cursor does not unprotect or the position does
    not fit. Its extensions `ProtectKey` and `UnprotectKey` carry a `Guid` as 16 big-endian bytes, and `UnprotectKey`
-   returns `null` for a null or empty cursor, a failed unprotect or a position that is not 16 bytes. `ProtectKey` and
-   `UnprotectKey` are the form rule of a surrogate key's cursor position and live beside the contract, in
-   `PageCursorProtectorExtensions`. The default, `DefaultPageCursorProtector`, uses ASP.NET Core Data Protection with
-   the purpose `NCode.Identity.Persistence.PageCursor` and the collection name, base64url-encodes the protected bytes
-   and keeps one protector per collection. A collection name is the entity type name; `AuditRecordStore` carries a
-   24-byte position, the 8-byte big-endian UTC ticks and then the 16-byte big-endian key. The framework registers the
-   protector with `TryAddSingleton` and never calls `AddDataProtection()`: the key ring is the host's, shared by every
-   replica and encrypted at rest under the platform master key
+   returns `null` for a null or empty cursor, a failed unprotect or a position that is not 16 bytes. `ProtectText` and
+   `UnprotectText` carry a text key as its UTF-8 bytes, for a list that a text identifier orders, such as the users of
+   ASP.NET Core Identity or the continuation of a global directory listing, and `UnprotectText` returns `null` for a
+   null or empty cursor, a failed unprotect or a position that is empty or not UTF-8. A cursor has at least as many
+   characters as its position has bytes, so a text key of any length reads back. These extensions are the form rules of
+   a cursor position and live beside the contract, in `PageCursorProtectorExtensions`. The default,
+   `DefaultPageCursorProtector`, uses ASP.NET Core Data Protection with the purpose
+   `NCode.Identity.Persistence.PageCursor` and the collection name, base64url-encodes the protected bytes and keeps one
+   protector per collection. A store's collection name is its entity type's name, or the store's own where it has no
+   entity type of the family; `AuditRecordStore` carries a 24-byte position, the 8-byte big-endian UTC ticks and then
+   the 16-byte big-endian key. The framework registers the protector with `TryAddSingleton` and never calls
+   `AddDataProtection()`: the key ring is the host's, shared by every replica and encrypted at rest under the platform
+   master key
    ([ADR-1247](1247-the-platform-master-key-protects-the-data-protection-ring-and-an-unreadable-key-stops-the-host.md)),
    and a ring the framework created would differ per process. Data Protection is built for short-lived opaque payloads
    and rotates; the secret protector is asynchronous and owner-scoped for stored secrets. A cursor that is malformed,
@@ -115,7 +120,8 @@ identifiers only.**
 - A key is 16 bytes.
 - A cursor is opaque, about 130 characters, bound to its collection and readable only under the host's key ring. A
   cursor whose ring key was revoked restarts the list.
-- Every Entity Framework store that pages needs Data Protection registered, which a server's secret protection does.
+- Every Entity Framework store that pages, and the local account store over ASP.NET Core Identity, needs Data Protection
+  registered, which a server's secret protection does.
 - A replacement generator must keep keys time-ordered UUIDv7.
 - Smells: a `long` key, a `Guid` on a contract without a justified suppression, a surrogate key in a log or exception
   message.

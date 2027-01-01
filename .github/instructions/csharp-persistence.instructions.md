@@ -49,9 +49,10 @@ NCode.Identity's rules for Entity Framework Core models, stores, migrations and 
   database-generated key. A store mints a key with `BaseStore.NextId()`, a store outside `BaseStore` with its injected
   `ISurrogateKeyGenerator`, and the `[SurrogateKey]` convention mints one for an entity added without it. A keyset
   cursor carries a key only through `IPageCursorProtector` (`EncodeCursor` and `DecodeCursor` in `BaseStore`,
-  `ProtectKey` and `UnprotectKey` outside it). `NCID0005`, from `analyzers/NCode.Identity.Analyzers`, fails the build on
-  a `Guid` member of a public type in a `Contracts` or `DataContracts` namespace; a `Guid` that is a public identifier
-  by design carries a `[SuppressMessage("Design", "NCID0005", Justification = "...")]` that says so
+  `ProtectKey` and `UnprotectKey` outside it), and a store or a listing that a text identifier orders carries it through
+  `ProtectText` and `UnprotectText`, never in clear. `NCID0005`, from `analyzers/NCode.Identity.Analyzers`, fails the
+  build on a `Guid` member of a public type in a `Contracts` or `DataContracts` namespace; a `Guid` that is a public
+  identifier by design carries a `[SuppressMessage("Design", "NCID0005", Justification = "...")]` that says so
   ([ADR-1517](../../docs/decisions/1517-internal-surrogate-keys-are-uuidv7-minted-in-process-behind-one-seam-and-never-reach-a-caller.md)).
 - 👁 **A write that a background loop retries is idempotent** — template
   [Concurrency and Shared State](csharp.instructions.md#concurrency-and-shared-state): the usage ledger's per-replica

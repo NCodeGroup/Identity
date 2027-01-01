@@ -60,7 +60,9 @@ a cursor that is malformed, tampered with, from another collection or undecrypta
 `BaseStore.GetPageAsync` and `BuildPageAsync` page the entities such a store fetches, and
 `CoreBaseStore.GetProjectionPageAsync` the projections it selects. The audit record store lists newest first, and its
 protected cursor holds the event time and `Id` of the last record
-([ADR-1303](1303-audit-records-are-kept-in-an-indexed-store-that-each-replica-writes-in-batches.md)).
+([ADR-1303](1303-audit-records-are-kept-in-an-indexed-store-that-each-replica-writes-in-batches.md)). The local account
+store over ASP.NET Core Identity orders by the user's identifier, its only key, and its protected cursor holds that
+identifier ([ADR-1051](1051-a-local-account-belongs-to-one-local-connection-behind-a-named-pluggable-store-seam.md)).
 
 A list is authorized once per request, at its node or tenant scope, with `Operations.List`, never per item. Tenant-bound
 lists are confined by the persistence query filter under the route's tenant. The authority itself is the caller's role
@@ -102,7 +104,8 @@ no general query protocol.
 - A caller who needs a specific subset needs an explicit filter and store method added for it; the absence of a general
   query protocol is deliberate.
 - Smell: a create request that accepts an identifier outside the exceptions above, a list that authorizes per item, or a
-  store that orders by anything but the surrogate `Id` has drifted from this record.
+  store, other than the two that Pages names, that orders by anything but the surrogate `Id` has drifted from this
+  record.
 
 ## References
 

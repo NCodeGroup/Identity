@@ -60,6 +60,13 @@ NCode.Identity's rules for tests over a database, a served host or a protocol fl
   The factory also owns one Data Protection key ring, in its own in-memory `DeveloperDataProtectionDbContext` database,
   so no test reads or writes the machine's key directory; a directly built host that starts with `AddConfiguration` sets
   `KeyManagementOptions.XmlRepository` to an in-memory repository (`IdentityServerBuilderExtensionsTests`).
+- 👁 **A test that stands the host's clock still registers a `ShiftedTimeProvider` in a `HostApplicationFactory`
+  subclass,** never only through `WithWebHostBuilder(…)`. The subclass's `ConfigureWebHost` replaces the `TimeProvider`,
+  so every host the factory builds, one from `WithWebHostBuilder(…)` included, reads the one clock. A clock registered
+  only through `WithWebHostBuilder(…)` leaves the factory's own host, which seeds the data, on the system clock, so that
+  host can date a tenant's keys after the time the clock stands at. `ShiftedTimeProvider` stands only the time of day
+  still and moves it with `Shift`; a `FakeTimeProvider` also stops the timers and timestamps that a running host's
+  background work needs (`InteractiveSecurityTests`, `ManagementRateLimitTests`).
 - 👁 **Never assert a startup failure through `WebApplicationFactory`** — template
   [Integration Tests](csharp-tests.instructions.md#integration-tests).
 - 👁 **The integration host is stopped by its own run loop, once** — template

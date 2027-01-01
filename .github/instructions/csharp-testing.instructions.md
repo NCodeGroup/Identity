@@ -247,6 +247,9 @@ calls of any C# file, and a call it names in test code needs no fix.
   fixed-window tests failed the pre-push gate ([#1301](https://github.com/NCodeGroup/Identity/issues/1301),
   [#1308](https://github.com/NCodeGroup/Identity/issues/1308)). Start the clock inside a window, and move it across the
   window's edge only where the test means to.
+- 👁 **An integration test that stands the host's clock still uses the suite's `ShiftedTimeProvider`, not a
+  `FakeTimeProvider`,** and registers it in a `HostApplicationFactory` subclass, never only through
+  `WithWebHostBuilder(…)`, as [`csharp-testing-host.instructions.md`](csharp-testing-host.instructions.md) says.
 - 👁 **Capture an event handler a strict mock receives and invoke it directly** — template
   [Setup Techniques](csharp-tests.instructions.md#setup-techniques).
 - 👁 **A change-token producer in a test returns a fresh token after each change** — template

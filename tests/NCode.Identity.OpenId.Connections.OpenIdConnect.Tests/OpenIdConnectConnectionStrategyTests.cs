@@ -3,6 +3,7 @@
 
 using System.Security.Cryptography;
 using System.Text.Json;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using Moq;
@@ -11,11 +12,14 @@ using NCode.Identity.OpenId.Client;
 using NCode.Identity.OpenId.Contexts;
 using NCode.Identity.OpenId.Persistence.DataContracts;
 using NCode.Identity.Settings;
+using NCode.Secrets;
+using NCode.Secrets.KeyMaterial;
+using NCode.Secrets.Keys;
 using Xunit;
 
 namespace NCode.Identity.OpenId.Connections.OpenIdConnect.Tests;
 
-public class OpenIdConnectConnectionStrategyTests : BaseTests
+public class OpenIdConnectConnectionStrategyTests : BaseTests, IAsyncLifetime
 {
     private static JsonElement Json(string json) => JsonSerializer.Deserialize<JsonElement>(json);
 
@@ -38,15 +42,21 @@ public class OpenIdConnectConnectionStrategyTests : BaseTests
 
     private OpenIdConnectConnectionStrategy CreateStrategy(
         IConnectionClaimMappingValidator? validator = null,
-        OpenIdConnectProvider? provider = null
+        OpenIdConnectProvider? provider = null,
+        ITokenClient? tokenClient = null,
+        IIdTokenValidator? idTokenValidator = null
     )
     {
         var claimMappingValidator =
             validator ?? CreateStrictMock<IConnectionClaimMappingValidator>().Object;
         var connectionProvider = provider ?? CreateProviderMock().Object;
+        var tokens = tokenClient ?? CreateStrictMock<ITokenClient>().Object;
+        var idTokens = idTokenValidator ?? CreateStrictMock<IIdTokenValidator>().Object;
         return new OpenIdConnectConnectionStrategy(
             claimMappingValidator,
             connectionProvider,
+            tokens,
+            idTokens,
             TimeProvider
         );
     }
@@ -303,6 +313,360 @@ public class OpenIdConnectConnectionStrategyTests : BaseTests
         await Assert.ThrowsAsync<InvalidOperationException>(async () =>
             await StartAsync(context, null, CancellationToken.None)
         );
+    }
+
+    #endregion
+
+    #region CompleteAsync Tests
+
+    private ServiceProvider KeyServices { get; } = CreateKeyServices();
+
+    private static ServiceProvider CreateKeyServices()
+    {
+        var services = new ServiceCollection();
+        services.AddSecretsLibrary();
+        return services.BuildServiceProvider();
+    }
+
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    public async Task DisposeAsync() => await KeyServices.DisposeAsync();
+
+    private sealed class CompleteScenario
+    {
+        public required Mock<OpenIdConnectProvider> Provider { get; init; }
+
+        public required Mock<ITokenClient> Tokens { get; init; }
+
+        public required Mock<IIdTokenValidator> Validator { get; init; }
+
+        public required OpenIdConnectConnectionStrategy Strategy { get; init; }
+
+        public required RedirectSignInCompleteContext Context { get; init; }
+
+        public required ClientRegistration Registration { get; init; }
+    }
+
+    private CompleteScenario CreateScenario(
+        Dictionary<string, string> parameters,
+        string keptState =
+            """{"nonce":"n1","code_verifier":"v1","max_age_seconds":null,"started_at":0}"""
+    )
+    {
+        var provider = CreateProviderMock();
+        var tokens = CreateStrictMock<ITokenClient>();
+        var validator = CreateStrictMock<IIdTokenValidator>();
+        var strategy = CreateStrategy(
+            provider: provider.Object,
+            tokenClient: tokens.Object,
+            idTokenValidator: validator.Object
+        );
+        var context = new RedirectSignInCompleteContext
+        {
+            OpenIdContext = CreateStrictMock<OpenIdContext>().Object,
+            Connection = CreateConnection(Options("")),
+            CallbackUri = "https://acme.auth.test/account/connections/corp/callback",
+            KeptState = Json(keptState),
+            Parameters = parameters,
+        };
+        var registration = new ClientRegistration(Issuer, "c1", "client_secret_basic");
+        return new CompleteScenario
+        {
+            Provider = provider,
+            Tokens = tokens,
+            Validator = validator,
+            Strategy = strategy,
+            Context = context,
+            Registration = registration,
+        };
+    }
+
+    private static void SetupMetadata(CompleteScenario scenario, OpenIdProviderMetadata? metadata)
+    {
+        var connection = scenario.Context.Connection;
+        scenario
+            .Provider.Setup(x =>
+                x.GetMetadataOrDefaultAsync(
+                    connection,
+                    It.IsAny<OpenIdConnectConnectionOptions>(),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .ReturnsAsync(metadata)
+            .Verifiable();
+    }
+
+    private void SetupCredentials(CompleteScenario scenario, bool hasKey)
+    {
+        var connection = scenario.Context.Connection;
+        var keys = new List<SecretKey>();
+        if (hasKey)
+        {
+            var factory = KeyServices.GetRequiredService<ISecretKeyFactory>();
+            var metadata = new KeyMetadata { KeyId = "s1" };
+            var key = factory.CreateSymmetric(metadata, new byte[32]);
+            keys.Add(key);
+        }
+
+        var credentials = new ConnectionCredentials(keys);
+        scenario
+            .Provider.Setup(x => x.GetCredentialsAsync(connection, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(credentials)
+            .Verifiable();
+    }
+
+    private static void SetupRegistration(CompleteScenario scenario)
+    {
+        var registration = scenario.Registration;
+        scenario
+            .Provider.Setup(x =>
+                x.CreateRegistration(
+                    It.IsAny<OpenIdConnectConnectionOptions>(),
+                    It.IsAny<IReadOnlyList<SecretKey>?>()
+                )
+            )
+            .Returns(registration)
+            .Verifiable();
+    }
+
+    private static void SetupToken(CompleteScenario scenario, TokenResult result)
+    {
+        var registration = scenario.Registration;
+        scenario
+            .Tokens.Setup(x =>
+                x.RequestTokenAsync(
+                    registration,
+                    It.IsAny<AuthorizationCodeTokenRequest>(),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .ReturnsAsync(result)
+            .Verifiable();
+    }
+
+    private static void SetupValidation(CompleteScenario scenario, IdTokenValidationResult result)
+    {
+        var registration = scenario.Registration;
+        scenario
+            .Validator.Setup(x =>
+                x.ValidateAsync(
+                    registration,
+                    It.Is<IdTokenValidationRequest>(request =>
+                        request.IdToken == "idt" && request.Nonce == "n1"
+                    ),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .ReturnsAsync(result)
+            .Verifiable();
+    }
+
+    private static TokenResult CreateTokenResult() =>
+        new(new TokenResponse { IdToken = "idt", AccessToken = "at" });
+
+    private static Dictionary<string, string> CodeParameters() =>
+        new()
+        {
+            ["code"] = "code-1",
+            ["state"] = "state-1",
+            ["iss"] = Issuer,
+        };
+
+    private static async ValueTask<string?> FailureAsync(
+        CompleteScenario scenario,
+        CancellationToken cancellationToken = default
+    )
+    {
+        var result = await scenario.Strategy.CompleteAsync(scenario.Context, cancellationToken);
+        Assert.False(result.IsSuccess);
+        return result.FailureReason;
+    }
+
+    [Fact]
+    public async Task CompleteAsync_WhenTheProviderAnswersAnError_FailsWithProviderError()
+    {
+        var parameters = new Dictionary<string, string> { ["error"] = "access_denied" };
+        var scenario = CreateScenario(parameters);
+
+        var reason = await FailureAsync(scenario);
+
+        Assert.Equal("provider_error", reason);
+    }
+
+    [Fact]
+    public async Task CompleteAsync_WhenTheIssuerDiffers_FailsWithIssuerMismatch()
+    {
+        var parameters = CodeParameters();
+        parameters["iss"] = "https://other.example";
+        var scenario = CreateScenario(parameters);
+
+        var reason = await FailureAsync(scenario);
+
+        Assert.Equal("issuer_mismatch", reason);
+    }
+
+    [Fact]
+    public async Task CompleteAsync_WhenTheIssuerIsMissingButAdvertised_FailsWithMissingIssuer()
+    {
+        var parameters = CodeParameters();
+        parameters.Remove("iss");
+        var scenario = CreateScenario(parameters);
+        var metadata = CreateMetadata();
+        var advertised = new OpenIdProviderMetadata
+        {
+            Issuer = metadata.Issuer,
+            AuthorizationEndpoint = metadata.AuthorizationEndpoint,
+            AuthorizationResponseIssParameterSupported = true,
+        };
+        SetupMetadata(scenario, advertised);
+
+        var reason = await FailureAsync(scenario);
+
+        Assert.Equal("missing_issuer", reason);
+    }
+
+    [Fact]
+    public async Task CompleteAsync_WhenTheMetadataIsMissing_FailsWithInvalidMetadata()
+    {
+        var scenario = CreateScenario(CodeParameters());
+        SetupMetadata(scenario, null);
+
+        var reason = await FailureAsync(scenario);
+
+        Assert.Equal("invalid_metadata", reason);
+    }
+
+    [Fact]
+    public async Task CompleteAsync_WhenThereIsNoCode_FailsWithInvalidResponse()
+    {
+        var parameters = CodeParameters();
+        parameters.Remove("code");
+        var scenario = CreateScenario(parameters);
+        var metadata = CreateMetadata();
+        SetupMetadata(scenario, metadata);
+
+        var reason = await FailureAsync(scenario);
+
+        Assert.Equal("invalid_response", reason);
+    }
+
+    [Fact]
+    public async Task CompleteAsync_WhenNoCredentialFitsTheMethod_FailsWithMissingCredential()
+    {
+        var scenario = CreateScenario(CodeParameters());
+        var metadata = CreateMetadata();
+        SetupMetadata(scenario, metadata);
+        SetupCredentials(scenario, hasKey: false);
+
+        var reason = await FailureAsync(scenario);
+
+        Assert.Equal("missing_credential", reason);
+    }
+
+    [Fact]
+    public async Task CompleteAsync_WhenTheTokenRequestFails_FailsWithTokenRequestFailed()
+    {
+        var scenario = CreateScenario(CodeParameters());
+        var metadata = CreateMetadata();
+        SetupMetadata(scenario, metadata);
+        SetupCredentials(scenario, hasKey: true);
+        SetupRegistration(scenario);
+        var error = new ProtocolError("invalid_grant", 400);
+        SetupToken(scenario, new TokenResult(error));
+
+        var reason = await FailureAsync(scenario);
+
+        Assert.Equal("token_request_failed", reason);
+    }
+
+    [Fact]
+    public async Task CompleteAsync_WhenTheResponseHasNoIdToken_FailsWithTokenRequestFailed()
+    {
+        var scenario = CreateScenario(CodeParameters());
+        var metadata = CreateMetadata();
+        SetupMetadata(scenario, metadata);
+        SetupCredentials(scenario, hasKey: true);
+        SetupRegistration(scenario);
+        var response = new TokenResponse { AccessToken = "at" };
+        SetupToken(scenario, new TokenResult(response));
+
+        var reason = await FailureAsync(scenario);
+
+        Assert.Equal("token_request_failed", reason);
+    }
+
+    [Fact]
+    public async Task CompleteAsync_WhenTheIdTokenIsRefused_FailsWithInvalidIdToken()
+    {
+        var scenario = CreateScenario(CodeParameters());
+        var metadata = CreateMetadata();
+        SetupMetadata(scenario, metadata);
+        SetupCredentials(scenario, hasKey: true);
+        SetupRegistration(scenario);
+        SetupToken(scenario, CreateTokenResult());
+        var refused = new IdTokenValidationResult(
+            TokenValidationFailureCodes.InvalidNonce,
+            "The nonce does not match."
+        );
+        SetupValidation(scenario, refused);
+
+        var reason = await FailureAsync(scenario);
+
+        Assert.Equal("invalid_id_token", reason);
+    }
+
+    [Fact]
+    public async Task CompleteAsync_WhenTheAuthenticationIsTooOld_FailsWithAuthenticationTooOld()
+    {
+        var scenario = CreateScenario(CodeParameters());
+        var metadata = CreateMetadata();
+        SetupMetadata(scenario, metadata);
+        SetupCredentials(scenario, hasKey: true);
+        SetupRegistration(scenario);
+        SetupToken(scenario, CreateTokenResult());
+        var refused = new IdTokenValidationResult(
+            TokenValidationFailureCodes.InvalidAuthTime,
+            "The authentication is too old."
+        );
+        SetupValidation(scenario, refused);
+
+        var reason = await FailureAsync(scenario);
+
+        Assert.Equal("authentication_too_old", reason);
+    }
+
+    [Fact]
+    public async Task CompleteAsync_WhenTheProviderAnswers_ReturnsTheIdentity()
+    {
+        var scenario = CreateScenario(CodeParameters());
+        var metadata = CreateMetadata();
+        SetupMetadata(scenario, metadata);
+        SetupCredentials(scenario, hasKey: true);
+        SetupRegistration(scenario);
+        SetupToken(scenario, CreateTokenResult());
+        var payload = Json(
+            $$"""
+            {"iss":"{{Issuer}}","sub":"u1","aud":"c1","exp":2000000000,"iat":1,"nonce":"n1",
+            "auth_time":1700000000,"amr":["pwd","otp"],"azp":"c1","sid":"s","email":"a@b.example",
+            "groups":["g1","g2"]}
+            """
+        );
+        SetupValidation(scenario, new IdTokenValidationResult(payload));
+
+        var result = await scenario.Strategy.CompleteAsync(
+            scenario.Context,
+            CancellationToken.None
+        );
+
+        Assert.True(result.IsSuccess);
+        var identity = result.Identity;
+        Assert.Equal("u1", identity.Subject);
+        Assert.Equal(Issuer, identity.Issuer);
+        var pairs = identity.Claims.Select(claim => $"{claim.Type}={claim.Value}").ToList();
+        Assert.Equal(["sub=u1", "email=a@b.example", "groups=g1", "groups=g2"], pairs);
+        var authenticationTime = new DateTimeOffset(2023, 11, 14, 22, 13, 20, TimeSpan.Zero);
+        Assert.Equal(authenticationTime, identity.AuthenticationTime);
+        Assert.Equal<string>(["pwd", "otp"], identity.AuthenticationMethods);
     }
 
     #endregion

@@ -410,10 +410,12 @@ A tenant turns the flows on, and requires a second factor, with these tenant set
 | `email_verification_enabled` | `false`    | `Replace` | The account page links the email page, which verifies the account's address           |
 | `email_mfa_required`         | `false`    | `Or`      | A local account's sign-in is completed with an email code; a tenant can't lift a team's |
 | `mfa_required`               | `false`    | `Or`      | A local account's sign-in needs a factor that raises the authentication context, such as an authenticator; an account without one is refused |
+| `totp_enabled`               | `true`     | `And`     | A local account enrolls authenticator apps on its security page and signs in with their codes; needs no mail transport |
 | `email_code_lifetime`        | 10 minutes | `Min`     | How long a code is accepted, between 1 minute and 1 hour                              |
 | `email_code_sends_per_hour`  | `5`        | `Min`     | The most codes one account receives in an hour for one purpose, between 1 and 20      |
 
-See [Email Codes](https://identity.ncode.io/concepts/email-codes/). The Helm chart sets the sections through
+See [Email Codes](https://identity.ncode.io/concepts/email-codes/) and
+[Second Factors](https://identity.ncode.io/concepts/second-factors/). The Helm chart sets the sections through
 `mail.smtp.*` and `mail.amazonSes.*`; see the
 [chart's README](../../charts/ncode-identity-host/README.md#outbound-mail).
 

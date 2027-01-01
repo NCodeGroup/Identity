@@ -10,6 +10,7 @@ using NCode.Identity.OpenId.Accounts.Authentication;
 using NCode.Identity.OpenId.Accounts.Credentials;
 using NCode.Identity.OpenId.Accounts.Management;
 using NCode.Identity.OpenId.Authentication.Interactive;
+using NCode.Identity.OpenId.Connections.OpenIdConnect;
 using NCode.Identity.OpenId.Host;
 using NCode.Identity.OpenId.Persistence.EntityFramework;
 using NCode.Identity.OpenId.Persistence.EntityFramework.Accounts;
@@ -162,6 +163,10 @@ identityServer
     .OpenIdAuthenticationLibraryBuilder.AddLocalAccountAuthentication(localAccountStore)
     .AddInteractiveAuthentication(configuration, hostEnvironment)
     .AddLocalAccountInteractiveAuthentication(localAccountStore, identityServer.MailLibraryBuilder);
+
+// Enable the opt-in oidc connection strategy: a tenant's connection that signs users in through one upstream OpenID
+// provider, reached over the upstream transport through the outbound forgery guard (ADR-1562, ADR-1563).
+identityServer.OpenIdClientLibraryBuilder.AddOpenIdConnectConnections();
 
 // Enable the local-account management endpoints on the management-library builder (nested under the tenant-plane
 // group). The account stack provides this capability; the Management slice itself does not depend on accounts.

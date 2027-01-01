@@ -53,7 +53,10 @@ in one unit of work. Both authenticate until the rotated secret expires or the o
 - **The response is `201 Created`** with the replacement's `CreatedSecretResource`, the only place its material appears,
   and it is uncacheable ([ADR-1050](1050-a-secret-is-generated-by-the-server-revealed-once-and-never-cached.md)).
 - **Only a shared secret rotates.** A key is the client's to hold; rotating one answers `400`, and the client imports
-  the new key and deletes the old one. Tenant and resource-server secrets have no rotate endpoint.
+  the new key and deletes the old one. A resource server's secrets have no rotate endpoint; a tenant's key rotates by
+  [ADR-1556](1556-a-tenant-key-rotates-on-demand-and-any-generated-key-can-opt-in-to-roll-over.md) and a connection's
+  credential by
+  [ADR-1563](1563-a-connection-owns-its-upstream-credentials-as-secrets-and-fetches-provider-documents-on-use.md).
 - **The console rotates a shared secret.** It offers a rotate action on each secret of a type that the capabilities
   report as not asymmetric, rotates with a replacement that expires a year out, and keeps the current secret for seven
   days (`rotationGraceDays`).

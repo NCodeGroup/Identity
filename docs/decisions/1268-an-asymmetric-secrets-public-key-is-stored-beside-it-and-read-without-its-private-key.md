@@ -31,8 +31,8 @@ The forces in tension:
 ## Decision
 
 **An asymmetric secret's public key is stored beside it, and every public-key read uses only that stored public half, so
-no read of public data touches private material. Tenants, clients and resource servers expose it through a read-only
-sub-resource of the secret that answers both JWK and PEM.**
+no read of public data touches private material. Tenants, clients, resource servers and connections expose it through a
+read-only sub-resource of the secret that answers both JWK and PEM.**
 
 ### Storage
 
@@ -59,7 +59,8 @@ sub-resource of the secret that answers both JWK and PEM.**
 
 ### The endpoint
 
-`GET .../secrets/{secretId}/public-key` on tenants, clients and resource servers answers a `PublicKeyResource`:
+`GET .../secrets/{secretId}/public-key` on tenants, clients, resource servers and connections answers a
+`PublicKeyResource`:
 
 - `SecretId` and `SecretType`;
 - `Jwk`, a `JsonElement` of public members only, from the projection's `ExportPublicKey`, the same seam as the JWKS, so

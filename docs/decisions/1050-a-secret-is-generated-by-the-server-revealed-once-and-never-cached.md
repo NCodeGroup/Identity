@@ -7,8 +7,9 @@
 
 ## Context
 
-A tenant, a client and a resource server own secrets: signing and encryption keys, a client's shared secret, a resource
-server's introspection credential. The platform and a team hold none
+A tenant, a client, a resource server and a connection own secrets: signing and encryption keys, a client's shared
+secret, a resource server's introspection credential, the credential a connection presents to its provider. The platform
+and a team hold none
 ([ADR-1411](1411-a-platform-is-a-global-directory-over-independent-cells-and-a-cells-tenants-share-one-database.md)).
 The management API mints and maintains them, and three forces pull against each other:
 
@@ -18,6 +19,9 @@ The management API mints and maintains them, and three forces pull against each 
   configured unless the plaintext reaches it once. A resource server's credential is the same.
 - Any path that returns material on read, and any cache that keeps a response carrying it, is a standing liability:
   every later read, cache, log and audit record becomes a place the secret can leak from.
+- A connection's shared secret is the one secret that a party outside the server issues, so the caller supplies it and
+  the server only keeps it
+  ([ADR-1563](1563-a-connection-owns-its-upstream-credentials-as-secrets-and-fetches-provider-documents-on-use.md)).
 
 Because the owner is nested in the route, whether a secret needs a reveal is answerable from the endpoint, before any
 key is generated. That is a stronger guarantee than a type check made at runtime.
@@ -28,29 +32,35 @@ and adds the owner-scoped reveal and the endpoint filter that marks a revealing 
 
 ## Decision
 
-The server generates every secret, returns its material once, in the create response of the endpoint whose owner has an
-external holder, and marks every response that can carry a secret uncacheable. No read path returns material.
+The server generates every secret it issues, returns its material once, in the create response of the endpoint whose
+owner has an external holder, and marks every response that can carry a secret uncacheable. No read path returns
+material.
 
 ### The routes
 
 A tenant, a client and a resource server each own secrets, with list, create, `import`, get, `public-key`, `PUT` and
 `DELETE` routes under `api/tenants/{tenantId}`, `api/tenants/{tenantId}/clients/{clientId}` and
-`api/tenants/{tenantId}/resource-servers/{resourceServerId}`, each followed by `/secrets`.
+`api/tenants/{tenantId}/resource-servers/{resourceServerId}`, each followed by `/secrets`. A connection owns secrets
+too, under `api/tenants/{tenantId}/connections/{connectionId}/secrets`, with routes of its own: it has `shared` and
+`rotate` and no `import`
+([ADR-1563](1563-a-connection-owns-its-upstream-credentials-as-secrets-and-fetches-provider-documents-on-use.md)).
 
 ### Generation, not supply
 
 `CreateSecretRequest` carries metadata only: `SecretType`, `KeySizeBits`, `Curve`, `Use`, `Algorithm`, a required
 `ExpiresWhen` and an optional `ActivatesWhen` and `RetiresWhen`. The server assigns the id and generates the material
 through `ISecretGenerator` (`NCode.Identity.Secrets.Persistence` and its `.Abstractions`), so the management package
-never touches cryptography.
+never touches cryptography. The one value a caller supplies is a shared secret that a connection's provider issued, at
+`POST …/connections/{connectionId}/secrets/shared` and in the rotation of one. It binds to a `Secret<char>`, which is
+zeroed when the response ends, and is stored through `ISecretGenerator.ImportReversibleSharedSecret`.
 
 `PUT` (`UpdateSecretRequest`) changes metadata only. Material is immutable, so a secret is replaced by creating another
 and deleting the old one, and a client's shared secret by the rotate endpoint
 ([ADR-1320](1320-a-rotated-client-secret-overlaps-its-replacement-until-it-expires-or-is-deleted.md)).
 
 The per-secret store methods (`GetSecretOrDefaultAsync`, `AddSecretAsync`, `UpdateSecretAsync` and `RemoveSecretAsync`
-on `ITenantStore`, `IClientStore` and `IResourceServerStore`) bump the owner's `SecretsConcurrencyToken`, so every
-replica reloads, under the API's `ETag` and `If-Match` model.
+on `ITenantStore`, `IClientStore`, `IResourceServerStore` and `IConnectionStore`) bump the owner's
+`SecretsConcurrencyToken`, so every replica reloads, under the API's `ETag` and `If-Match` model.
 
 ### The reveal
 
@@ -59,6 +69,8 @@ replica reloads, under the API's `ETag` and `If-Match` model.
   ([ADR-1391](1391-a-client-secret-is-a-one-way-verifier-unless-its-method-keys-from-its-utf-8-octets.md)), and the
   resource-server secret create, answer a `CreatedSecretResource`: the `SecretResource` fields plus `SecretMaterial`. A
   tenant's secret create answers a `SecretResource`, so a tenant's key never crosses the API, whatever a handler does.
+  Every route of a connection's secrets that answers a secret answers a `SecretResource` too: the caller supplied a
+  shared secret, and a key pair's private half stays in the server.
 - The reveal is also gated by type. `SecretMaterial` is set only for a generated symmetric secret
   (`GeneratedSecret.SecretMaterial`). A generated asymmetric secret keeps its private half, so the field is `null`, and
   a client that holds its own key pair imports only the public half
@@ -104,6 +116,7 @@ An endpoint whose response can carry a secret is mapped `.WithNoStore()` (`NCode
 The routes mapped this way are:
 
 - the client create, rotate and settings `PATCH`, and the resource-server create;
+- every route under a connection's `/secrets`, whose requests can carry a provider's secret;
 - `POST …/grants/initial-access-tokens`;
 - `POST /oauth2/register` and `GET|PUT|DELETE /oauth2/register/{client_id}`, whose responses carry the `client_secret`
   and the `registration_access_token` (RFC 7591 §3.2.1, RFC 7592 §3);

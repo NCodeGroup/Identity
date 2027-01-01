@@ -312,65 +312,73 @@ internal sealed class LocalAccountTotpEnroller(
         CancellationToken cancellationToken
     )
     {
-        for (var attempt = 1; ; attempt++)
+        var (isHeld, removed) = await LocalAccountCredentialSaves.RunAsync(
+            static (state, _, token) =>
+                state.Enroller.RemoveExcessOnceAsync(state.context, state.credentialId, token),
+            (Enroller: this, context, credentialId),
+            cancellationToken
+        );
+        foreach (var credential in removed)
         {
-            await using var storeManager = await StoreManagerFactory.CreateAsync(cancellationToken);
-            var found = await FindAccountAsync(storeManager, context, cancellationToken);
-            if (found is not { Account: var account, Store: var store })
+            if (!IsCredential(credential, credentialId))
+                withdrawnOthers.Add(credential);
+        }
+
+        return isHeld;
+    }
+
+    /// <summary>
+    /// Removes the authenticators past the limit in a unit of work of its own.
+    /// </summary>
+    /// <param name="context">The context of the request.</param>
+    /// <param name="credentialId">The identifier of the authenticator the confirmation stored.</param>
+    /// <param name="cancellationToken">The token to monitor for cancellation requests.</param>
+    /// <returns>Whether the account holds the stored authenticator, and the removed authenticators.</returns>
+    private async ValueTask<(
+        bool IsHeld,
+        IReadOnlyList<PersistedLocalAccountCredential> Removed
+    )> RemoveExcessOnceAsync(
+        InteractiveSecondFactorEnrollmentContext context,
+        string credentialId,
+        CancellationToken cancellationToken
+    )
+    {
+        await using var storeManager = await StoreManagerFactory.CreateAsync(cancellationToken);
+        var found = await FindAccountAsync(storeManager, context, cancellationToken);
+        if (found is not { Account: var account, Store: var store })
+        {
+            // The account was disabled or the kind turned off since the save, which removes no authenticator.
+            return (true, []);
+        }
+
+        var credentials = await store.GetByAccountAsync(account.LocalAccountId, cancellationToken);
+        var isHeld = false;
+        var heldCount = 0;
+        var excess = new List<PersistedLocalAccountCredential>();
+        foreach (var credential in credentials)
+        {
+            if (!LocalAccountTotpSecondFactor.IsAuthenticator(credential))
+                continue;
+
+            if (heldCount == MaxAuthenticators)
             {
-                // The account was disabled or the kind turned off since the save, which removes no authenticator.
-                return true;
-            }
-
-            var credentials = await store.GetByAccountAsync(
-                account.LocalAccountId,
-                cancellationToken
-            );
-            var isHeld = false;
-            var heldCount = 0;
-            var excess = new List<PersistedLocalAccountCredential>();
-            foreach (var credential in credentials)
-            {
-                if (!LocalAccountTotpSecondFactor.IsAuthenticator(credential))
-                    continue;
-
-                if (heldCount == MaxAuthenticators)
-                {
-                    excess.Add(credential);
-                    continue;
-                }
-
-                heldCount++;
-                isHeld |= IsCredential(credential, credentialId);
-            }
-
-            if (excess.Count == 0)
-            {
-                return isHeld;
-            }
-
-            try
-            {
-                foreach (var credential in excess)
-                    await store.RemoveAsync(credential, cancellationToken);
-
-                await storeManager.SaveChangesAsync(cancellationToken);
-            }
-            catch (StoreConcurrencyException)
-                when (attempt < LocalAccountCredentialSaves.MaxAttempts)
-            {
-                // Another confirmation removed one of them, or a code was judged against one, so they are read again.
+                excess.Add(credential);
                 continue;
             }
 
-            foreach (var credential in excess)
-            {
-                if (!IsCredential(credential, credentialId))
-                    withdrawnOthers.Add(credential);
-            }
-
-            return isHeld;
+            heldCount++;
+            isHeld |= IsCredential(credential, credentialId);
         }
+
+        if (excess.Count > 0)
+        {
+            foreach (var credential in excess)
+                await store.RemoveAsync(credential, cancellationToken);
+
+            await storeManager.SaveChangesAsync(cancellationToken);
+        }
+
+        return (isHeld, excess);
     }
 
     /// <summary>

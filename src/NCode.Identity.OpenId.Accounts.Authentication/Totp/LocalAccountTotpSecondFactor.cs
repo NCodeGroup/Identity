@@ -165,90 +165,107 @@ internal sealed class LocalAccountTotpSecondFactor(
             );
         }
 
-        for (var attempt = 1; ; attempt++)
+        var judged = await LocalAccountCredentialSaves.RunAsync(
+            static (state, isLastAttempt, token) =>
+                state.Factor.JudgeOnceOrDefaultAsync(
+                    state.openIdContext,
+                    state.principal,
+                    state.response,
+                    isLastAttempt,
+                    token
+                ),
+            (Factor: this, openIdContext, principal, response),
+            cancellationToken
+        );
+        if (judged is not { Account: var account, SubjectId: var subjectId, Error: var error })
         {
-            await using var storeManager = await StoreManagerFactory.CreateAsync(cancellationToken);
-            var found = await FindAuthenticatorsAsync(
-                storeManager,
-                openIdContext,
-                principal,
-                cancellationToken
+            return InteractiveSecondFactorCompleteResult.Refused(
+                InteractiveSecondFactorErrors.Unavailable
             );
-            if (found is not { Account: var account, Store: var store } located)
-            {
-                return InteractiveSecondFactorCompleteResult.Refused(
-                    InteractiveSecondFactorErrors.Unavailable
-                );
-            }
-
-            var subjectId = openIdContext.GetSubjectId(principal);
-            ArgumentException.ThrowIfNullOrEmpty(subjectId);
-
-            var (judgedCount, isAccepted) = await JudgeAsync(
-                store,
-                located.Authenticators,
-                response,
-                cancellationToken
-            );
-            if (judgedCount == 0)
-            {
-                return await RefuseAsync(
-                    openIdContext,
-                    subjectId,
-                    account,
-                    InteractiveSecondFactorErrors.Unavailable
-                );
-            }
-
-            try
-            {
-                // One conditional write spends the time step or counts the failure, before what the code allows, so two
-                // requests that present one code never both succeed. A failure is counted even when the client
-                // disconnects.
-                var saveToken = isAccepted ? cancellationToken : CancellationToken.None;
-                await storeManager.SaveChangesAsync(saveToken);
-            }
-            catch (StoreConcurrencyException)
-                when (attempt < LocalAccountCredentialSaves.MaxAttempts)
-            {
-                // Another request changed an authenticator, so the code is judged again against what it left.
-                continue;
-            }
-            catch (StoreConcurrencyException exception)
-            {
-                // Nothing was saved, so the code is neither accepted nor wrong, and no failed factor is audited. The
-                // surface counted the attempt before the code was judged.
-                Logger.SecondFactorCodeNotSaved(
-                    exception,
-                    account.TenantId,
-                    account.LocalAccountId
-                );
-                return InteractiveSecondFactorCompleteResult.Refused(
-                    InteractiveSecondFactorErrors.Unavailable
-                );
-            }
-
-            if (!isAccepted)
-            {
-                return await RefuseAsync(
-                    openIdContext,
-                    subjectId,
-                    account,
-                    InteractiveSecondFactorErrors.InvalidCode
-                );
-            }
-
-            await AuditEventRecorder.RecordSecondFactorVerifiedAsync(
-                openIdContext,
-                subjectId,
-                account.LocalAccountId,
-                AuditCredentialFactors.Totp
-            );
-            return InteractiveSecondFactorCompleteResult.Accepted([
-                OpenIdProtocol.AuthenticationMethods.OneTimePassword,
-                OpenIdProtocol.AuthenticationMethods.MultiFactorAuthentication,
-            ]);
         }
+
+        if (error is not null)
+        {
+            return await RefuseAsync(openIdContext, subjectId, account, error);
+        }
+
+        await AuditEventRecorder.RecordSecondFactorVerifiedAsync(
+            openIdContext,
+            subjectId,
+            account.LocalAccountId,
+            AuditCredentialFactors.Totp
+        );
+        return InteractiveSecondFactorCompleteResult.Accepted([
+            OpenIdProtocol.AuthenticationMethods.OneTimePassword,
+            OpenIdProtocol.AuthenticationMethods.MultiFactorAuthentication,
+        ]);
+    }
+
+    /// <summary>
+    /// Judges a code in a unit of work of its own and saves what it changes.
+    /// </summary>
+    /// <param name="openIdContext">The context of the request.</param>
+    /// <param name="principal">The principal of the end user.</param>
+    /// <param name="response">The code the end user presents.</param>
+    /// <param name="isLastAttempt">Whether no other attempt follows a save that loses to another request.</param>
+    /// <param name="cancellationToken">The token to monitor for cancellation requests.</param>
+    /// <returns>The account, the identifier of its subject and the error code of a refused code, which is <see
+    /// langword="null"/> when the code is accepted, or <see langword="null"/> when there is nothing to audit: the end
+    /// user has no account that holds credentials, or the save of the last attempt lost to another request.</returns>
+    private async ValueTask<(
+        PersistedLocalAccount Account,
+        string SubjectId,
+        string? Error
+    )?> JudgeOnceOrDefaultAsync(
+        OpenIdContext openIdContext,
+        ClaimsPrincipal principal,
+        Secret<char> response,
+        bool isLastAttempt,
+        CancellationToken cancellationToken
+    )
+    {
+        await using var storeManager = await StoreManagerFactory.CreateAsync(cancellationToken);
+        var found = await FindAuthenticatorsAsync(
+            storeManager,
+            openIdContext,
+            principal,
+            cancellationToken
+        );
+        if (found is not { Account: var account, Store: var store } located)
+        {
+            return null;
+        }
+
+        var subjectId = openIdContext.GetSubjectId(principal);
+        ArgumentException.ThrowIfNullOrEmpty(subjectId);
+
+        var (judgedCount, isAccepted) = await JudgeAsync(
+            store,
+            located.Authenticators,
+            response,
+            cancellationToken
+        );
+        if (judgedCount == 0)
+        {
+            return (account, subjectId, InteractiveSecondFactorErrors.Unavailable);
+        }
+
+        try
+        {
+            // One conditional write spends the time step or counts the failure, before what the code allows, so two
+            // requests that present one code never both succeed. A failure is counted even when the client disconnects.
+            var saveToken = isAccepted ? cancellationToken : CancellationToken.None;
+            await storeManager.SaveChangesAsync(saveToken);
+        }
+        catch (StoreConcurrencyException exception) when (isLastAttempt)
+        {
+            // Nothing was saved, so the code is neither accepted nor wrong, and no failed factor is audited. The
+            // surface counted the attempt before the code was judged.
+            Logger.SecondFactorCodeNotSaved(exception, account.TenantId, account.LocalAccountId);
+            return null;
+        }
+
+        return (account, subjectId, isAccepted ? null : InteractiveSecondFactorErrors.InvalidCode);
     }
 
     /// <summary>

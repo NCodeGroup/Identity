@@ -27,7 +27,7 @@ internal static class TotpCodes
     private const int MaxDigits = 9;
 
     /// <summary>
-    /// The number of bits of the truncated hash's offset.
+    /// The mask that takes the offset of the truncated hash from the last byte of the hash (RFC 4226 §5.3).
     /// </summary>
     private const int OffsetMask = 0x0F;
 

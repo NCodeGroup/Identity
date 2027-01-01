@@ -109,6 +109,60 @@ internal sealed class LocalAccountInteractiveSecondFactorManager(
         return listed;
     }
 
+    /// <summary>
+    /// Removes one of the end user's credentials in a unit of work of its own.
+    /// </summary>
+    /// <param name="openIdContext">The context of the request.</param>
+    /// <param name="principal">The principal of the end user.</param>
+    /// <param name="credentialId">The identifier of the credential.</param>
+    /// <param name="cancellationToken">The token to monitor for cancellation requests.</param>
+    /// <returns>The account, the identifier of its subject and the removed credential, or <see langword="null"/> when
+    /// the end user holds no such credential.</returns>
+    private async ValueTask<(
+        PersistedLocalAccount Account,
+        string SubjectId,
+        PersistedLocalAccountCredential Credential
+    )?> RemoveOnceOrDefaultAsync(
+        OpenIdContext openIdContext,
+        ClaimsPrincipal principal,
+        string credentialId,
+        CancellationToken cancellationToken
+    )
+    {
+        await using var storeManager = await StoreManagerFactory.CreateAsync(cancellationToken);
+        var found = await SignedInAccountFinder.FindCredentialHolderAsync(
+            storeManager,
+            openIdContext,
+            principal,
+            cancellationToken
+        );
+        if (found is not { Account: var account, Store: var store })
+        {
+            return null;
+        }
+
+        // The identifier is read before the change, so a missing one stops the removal, never its audit record.
+        var subjectId = openIdContext.GetSubjectId(principal);
+        ArgumentException.ThrowIfNullOrEmpty(subjectId);
+
+        var credentials = await store.GetByAccountAsync(account.LocalAccountId, cancellationToken);
+        PersistedLocalAccountCredential? target = null;
+        foreach (var credential in credentials)
+        {
+            if (string.Equals(credential.CredentialId, credentialId, StringComparison.Ordinal))
+                target = credential;
+        }
+
+        if (target is null)
+        {
+            return null;
+        }
+
+        await store.RemoveAsync(target, cancellationToken);
+        await storeManager.SaveChangesAsync(cancellationToken);
+        return (account, subjectId, target);
+    }
+
     /// <inheritdoc />
     public async ValueTask<bool> RemoveAsync(
         OpenIdContext openIdContext,
@@ -118,62 +172,34 @@ internal sealed class LocalAccountInteractiveSecondFactorManager(
         CancellationToken cancellationToken
     )
     {
-        for (var attempt = 1; ; attempt++)
+        var removed = await LocalAccountCredentialSaves.RunAsync(
+            static (state, _, token) =>
+                state.Manager.RemoveOnceOrDefaultAsync(
+                    state.openIdContext,
+                    state.principal,
+                    state.credentialId,
+                    token
+                ),
+            (Manager: this, openIdContext, principal, credentialId),
+            cancellationToken
+        );
+        if (
+            removed
+            is not { Account: var account, SubjectId: var subjectId, Credential: var credential }
+        )
         {
-            await using var storeManager = await StoreManagerFactory.CreateAsync(cancellationToken);
-            var found = await SignedInAccountFinder.FindCredentialHolderAsync(
-                storeManager,
-                openIdContext,
-                principal,
-                cancellationToken
-            );
-            if (found is not { Account: var account, Store: var store })
-            {
-                return false;
-            }
-
-            // The identifier is read before the change, so nothing between the commit and its audit record can fail.
-            var subjectId = openIdContext.GetSubjectId(principal);
-            ArgumentException.ThrowIfNullOrEmpty(subjectId);
-
-            var credentials = await store.GetByAccountAsync(
-                account.LocalAccountId,
-                cancellationToken
-            );
-            PersistedLocalAccountCredential? target = null;
-            foreach (var credential in credentials)
-            {
-                if (string.Equals(credential.CredentialId, credentialId, StringComparison.Ordinal))
-                    target = credential;
-            }
-
-            if (target is null)
-            {
-                return false;
-            }
-
-            try
-            {
-                await store.RemoveAsync(target, cancellationToken);
-                await storeManager.SaveChangesAsync(cancellationToken);
-            }
-            catch (StoreConcurrencyException)
-                when (attempt < LocalAccountCredentialSaves.MaxAttempts)
-            {
-                // Another request used or removed the credential, so it is read again.
-                continue;
-            }
-
-            await AuditEventRecorder.RecordSecondFactorRemovedAsync(
-                openIdContext,
-                subjectId,
-                account.LocalAccountId,
-                target.Kind,
-                target.CredentialId
-            );
-            var kindName = GetKindName(target.Kind, locale);
-            await Notifier.NotifyRemovedAsync(openIdContext, account, locale, kindName);
-            return true;
+            return false;
         }
+
+        await AuditEventRecorder.RecordSecondFactorRemovedAsync(
+            openIdContext,
+            subjectId,
+            account.LocalAccountId,
+            credential.Kind,
+            credential.CredentialId
+        );
+        var kindName = GetKindName(credential.Kind, locale);
+        await Notifier.NotifyRemovedAsync(openIdContext, account, locale, kindName);
+        return true;
     }
 }

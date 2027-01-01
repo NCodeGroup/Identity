@@ -37,7 +37,11 @@ public class LocalAccountSubjectFactoryTests : BaseTests
             .Returns(() => ValueTask.FromResult<string?>(null))
             .Verifiable();
 
-        Factory = new LocalAccountSubjectFactory(MockResolver.Object, TimeProvider.System);
+        Factory = new LocalAccountSubjectFactory(
+            MockResolver.Object,
+            LocalAccountStoreSetup.CreateServerOwnedClaimTypeCatalog(),
+            TimeProvider.System
+        );
     }
 
     #region Scaffolding
@@ -53,9 +57,9 @@ public class LocalAccountSubjectFactoryTests : BaseTests
         return mockContext.Object;
     }
 
-    private ResolvedConnection CreateConnection()
+    private ResolvedConnection CreateConnection(params string[] subjectClaimTypes)
     {
-        var subjectClaimTypes = new[] { "sub" };
+        subjectClaimTypes = ["sub", .. subjectClaimTypes];
         var mockSettings = CreateStrictMock<IReadOnlySettingCollection>();
         mockSettings
             .Setup(x => x.GetValue(OpenIdSettingKeys.SubjectClaimTypes))
@@ -143,6 +147,65 @@ public class LocalAccountSubjectFactoryTests : BaseTests
         Assert.Equal(LocalAccountStoreSetup.ConnectionId, connectionClaim.Value);
         Assert.Equal(LocalAccountStoreSetup.ConnectionName, idpClaim.Value);
         Assert.Equal("admin", principal.FindFirstValue("role"));
+    }
+
+    [Theory]
+    [InlineData("amr")]
+    [InlineData("acr")]
+    [InlineData("auth_time")]
+    [InlineData("sid")]
+    [InlineData("tid")]
+    [InlineData("iss")]
+    [InlineData("scope")]
+    [InlineData("email_verified")]
+    [InlineData("name")]
+    [InlineData("Amr")]
+    [InlineData("employee_number")]
+    public async Task CreateAsync_WhenTheAccountCarriesAClaimItMayNotHold_DropsIt(string claimType)
+    {
+        var context = CreateContext();
+        var connection = CreateConnection("employee_number");
+        var account = CreateAccount();
+        account.Claims = [new PersistedLocalAccountClaim { Type = claimType, Value = "stored" }];
+
+        var principal = await Factory.CreateAsync(
+            context,
+            connection,
+            account,
+            AuthenticationType,
+            CancellationToken.None
+        );
+
+        Assert.DoesNotContain(principal.Claims, claim => claim.Value == "stored");
+    }
+
+    [Fact]
+    public async Task CreateAsync_WhenTheAccountRecordsAVerifiedPhoneNumber_CopiesIt()
+    {
+        var context = CreateContext();
+        var connection = CreateConnection();
+        var account = CreateAccount();
+        account.Claims =
+        [
+            new PersistedLocalAccountClaim
+            {
+                Type = JoseClaimNames.Payload.PhoneNumberVerified,
+                Value = "true",
+            },
+        ];
+
+        var principal = await Factory.CreateAsync(
+            context,
+            connection,
+            account,
+            AuthenticationType,
+            CancellationToken.None
+        );
+
+        var phoneNumberVerified = principal.FindFirstValue(
+            JoseClaimNames.Payload.PhoneNumberVerified
+        );
+        Assert.Equal("true", phoneNumberVerified);
     }
 
     [Fact]

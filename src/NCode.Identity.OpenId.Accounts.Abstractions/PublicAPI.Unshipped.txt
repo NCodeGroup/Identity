@@ -57,6 +57,7 @@ NCode.Identity.OpenId.Accounts.DataContracts.PersistedLocalAccountClaim.Type.get
 NCode.Identity.OpenId.Accounts.DataContracts.PersistedLocalAccountClaim.Type.init -> void
 NCode.Identity.OpenId.Accounts.DataContracts.PersistedLocalAccountClaim.Value.get -> string!
 NCode.Identity.OpenId.Accounts.DataContracts.PersistedLocalAccountClaim.Value.init -> void
+NCode.Identity.OpenId.Accounts.LocalAccountClaimTypes
 NCode.Identity.OpenId.Accounts.LocalAccountLibrary
 NCode.Identity.OpenId.Accounts.LocalAccountLibrary.LocalAccountLibrary() -> void
 NCode.Identity.OpenId.Accounts.Stores.DefaultRegistration
@@ -151,6 +152,7 @@ NCode.Identity.OpenId.Accounts.Stores.LocalAccountVerificationResult.AccountKey.
 NCode.Identity.OpenId.Accounts.Stores.LocalAccountVerificationResult.AccountKey.init -> void
 NCode.Identity.OpenId.Accounts.SubjectMetadataExtensions
 NCode.Identity.OpenId.Accounts.SubjectMetadataExtensions.extension(System.Security.Claims.ClaimsPrincipal!)
+static NCode.Identity.OpenId.Accounts.LocalAccountClaimTypes.CanHold(NCode.Identity.OpenId.Connections.IServerOwnedClaimTypeCatalog! serverOwnedClaimTypeCatalog, string! claimType, NCode.Identity.Settings.IReadOnlySettingCollection! settings) -> bool
 NCode.Identity.OpenId.Accounts.SubjectMetadataExtensions.extension(System.Security.Claims.ClaimsPrincipal!).TryGetMetadata(string! claimType, out System.Text.Json.JsonElement metadata) -> bool
 NCode.Identity.OpenId.Accounts.Stores.LocalAccountStoreCatalog
 NCode.Identity.OpenId.Accounts.Stores.LocalAccountStoreCatalog.Contains(string! name) -> bool

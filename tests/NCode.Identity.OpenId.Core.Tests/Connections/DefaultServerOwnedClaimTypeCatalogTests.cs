@@ -157,6 +157,52 @@ public class DefaultServerOwnedClaimTypeCatalogTests : BaseTests
 
     #endregion
 
+    #region CanLocalAccountHold Tests
+
+    [Theory]
+    [InlineData("amr")]
+    [InlineData("Auth_Time")]
+    [InlineData("email_verified")]
+    public void CanLocalAccountHold_WhenTheServerStatesTheClaimType_ReturnsFalse(string claimType)
+    {
+        Assert.False(CreateBuiltInCatalog().CanLocalAccountHold(claimType, CreateUnreadSettings()));
+    }
+
+    [Theory]
+    [InlineData("phone_number_verified")]
+    [InlineData("department")]
+    public void CanLocalAccountHold_WhenTheAccountRecordsTheClaimType_ReturnsTrue(string claimType)
+    {
+        var settings = CreateSettings("sub");
+
+        Assert.True(CreateBuiltInCatalog().CanLocalAccountHold(claimType, settings));
+    }
+
+    [Theory]
+    [InlineData("Employee_Number")]
+    [InlineData("phone_number_verified")]
+    public void CanLocalAccountHold_WhenTheClaimTypeCarriesTheTenantsSubject_ReturnsFalse(
+        string claimType
+    )
+    {
+        var settings = CreateSettings("sub", "employee_number", "phone_number_verified");
+
+        Assert.False(CreateBuiltInCatalog().CanLocalAccountHold(claimType, settings));
+    }
+
+    [Fact]
+    public void CanLocalAccountHold_WhenAPackageContributesTheClaimType_ReturnsFalse()
+    {
+        var catalog = new DefaultServerOwnedClaimTypeCatalog([
+            new DefaultServerOwnedClaimTypeDataSource(),
+            new TestDataSource("region"),
+        ]);
+
+        Assert.False(catalog.CanLocalAccountHold("region", CreateUnreadSettings()));
+    }
+
+    #endregion
+
     #region StartAsync Tests
 
     [Fact]

@@ -19,4 +19,12 @@ public sealed class ServerOwnedClaimType
     /// <see cref="System.Security.Claims.ClaimsPrincipal"/> finds its claims without regard to case.
     /// </summary>
     public required string Name { get; init; }
+
+    /// <summary>
+    /// Gets a value indicating whether a local account may hold a claim of this type. The claims of a local account are
+    /// the server's own record, so the type of a fact about the user that the account records, such as
+    /// <c>phone_number_verified</c>, allows it. It is <see langword="false"/> by default, for a type that describes a
+    /// token, a session or an authentication.
+    /// </summary>
+    public bool CanLocalAccountHold { get; init; }
 }

@@ -17,6 +17,7 @@ using NCode.Identity.OpenId.Contexts;
 using NCode.Identity.OpenId.Core.Tests.Accounts;
 using NCode.Identity.OpenId.Persistence.DataContracts;
 using NCode.Identity.OpenId.Persistence.Stores;
+using NCode.Identity.OpenId.Settings;
 using NCode.Identity.OpenId.Tenants;
 using NCode.Identity.Persistence.Stores;
 using NCode.Identity.Settings;
@@ -58,7 +59,8 @@ public class DefaultGetLocalAccountUserInfoClaimsHandlerTests : BaseTests
                 MockStoreManagerFactory.Object,
                 MockConnectionResolver.Object,
                 LocalAccountStoreSetup.CreateCatalog(MockLocalAccountStore)
-            )
+            ),
+            LocalAccountStoreSetup.CreateServerOwnedClaimTypeCatalog()
         );
     }
 
@@ -86,7 +88,13 @@ public class DefaultGetLocalAccountUserInfoClaimsHandlerTests : BaseTests
     private void SetupConnection(
         string connectionId,
         string strategy = ConnectionStrategyNames.Local
-    ) =>
+    )
+    {
+        // The settings are read only when an account's claim is served.
+        var mockSettings = CreateStrictMock<IReadOnlySettingCollection>();
+        mockSettings
+            .Setup(x => x.GetValue(OpenIdSettingKeys.SubjectClaimTypes))
+            .Returns((IReadOnlyCollection<string>)["sub"]);
         MockConnectionResolver
             .Setup(x =>
                 x.GetByIdOrDefaultAsync(
@@ -98,12 +106,13 @@ public class DefaultGetLocalAccountUserInfoClaimsHandlerTests : BaseTests
             .ReturnsAsync(
                 LocalAccountStoreSetup.CreateConnection(
                     TenantId,
-                    CreateStrictMock<IReadOnlySettingCollection>().Object,
+                    mockSettings.Object,
                     strategy,
                     connectionId
                 )
             )
             .Verifiable();
+    }
 
     private void SetupAccount(PersistedLocalAccount? account)
     {
@@ -570,6 +579,34 @@ public class DefaultGetLocalAccountUserInfoClaimsHandlerTests : BaseTests
         await Handler.HandleAsync(command, CancellationToken.None);
 
         Assert.Equal("Display Name", claims[JoseClaimNames.Payload.Name]);
+    }
+
+    [Theory]
+    [InlineData("acr")]
+    [InlineData("amr")]
+    [InlineData("auth_time")]
+    [InlineData("email_verified")]
+    public async Task HandleAsync_WhenAClaimTheAccountMayNotHoldIsRequested_OmitsIt(
+        string claimType
+    )
+    {
+        SetupStoreManager();
+        SetupIdentities(LocalIdentity());
+        SetupAccount(
+            Account(
+                "user@localhost",
+                emailVerified: false,
+                new PersistedLocalAccountClaim { Type = claimType, Value = "stored" }
+            )
+        );
+        SetupRequestedUserInfoClaims(AccessTokenId, claimType);
+
+        var claims = new Dictionary<string, object>();
+        var command = CreateCommandWithJti(claims, AccessTokenId, OpenIdProtocol.ScopeTypes.OpenId);
+
+        await Handler.HandleAsync(command, CancellationToken.None);
+
+        Assert.Empty(claims);
     }
 
     [Fact]

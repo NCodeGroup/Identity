@@ -56,6 +56,10 @@ internal static class LocalAccountStoreSetup
         };
     }
 
+    // Creates the catalog of the claim types the server owns, without one that a package adds.
+    public static IServerOwnedClaimTypeCatalog CreateServerOwnedClaimTypeCatalog() =>
+        new DefaultServerOwnedClaimTypeCatalog([new DefaultServerOwnedClaimTypeDataSource()]);
+
     // Creates a catalog whose default store is the mocked store.
     public static LocalAccountStoreCatalog CreateCatalog(Mock<ILocalAccountStore> mockStore) =>
         new([

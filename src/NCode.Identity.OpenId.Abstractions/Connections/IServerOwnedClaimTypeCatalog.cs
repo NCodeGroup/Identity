@@ -29,4 +29,15 @@ public interface IServerOwnedClaimTypeCatalog
     /// <returns><see langword="true"/> when the server owns the claim type; otherwise,
     /// <see langword="false"/>.</returns>
     bool IsServerOwned(string claimType, IReadOnlySettingCollection settings);
+
+    /// <summary>
+    /// Determines whether a local account of a tenant may hold a claim of a type: the server doesn't own the claim
+    /// type, or its <see cref="ServerOwnedClaimType.CanLocalAccountHold"/> is set and the tenant's
+    /// <c>subject_claim_types</c> setting doesn't list it.
+    /// </summary>
+    /// <param name="claimType">The claim type to check, compared without regard to case.</param>
+    /// <param name="settings">The effective settings of the tenant, or of one of its connections.</param>
+    /// <returns><see langword="true"/> when a local account may hold a claim of the type; otherwise,
+    /// <see langword="false"/>.</returns>
+    bool CanLocalAccountHold(string claimType, IReadOnlySettingCollection settings);
 }

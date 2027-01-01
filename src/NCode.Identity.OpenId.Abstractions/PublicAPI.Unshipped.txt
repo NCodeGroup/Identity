@@ -1112,9 +1112,12 @@ NCode.Identity.OpenId.Connections.ConnectionClaimTypes
 const NCode.Identity.OpenId.Connections.ConnectionClaimTypes.Connection = "urn:ncode:identity:connection" -> string!
 const NCode.Identity.OpenId.Connections.ConnectionClaimTypes.Presented = "urn:ncode:identity:presented" -> string!
 NCode.Identity.OpenId.Connections.IServerOwnedClaimTypeCatalog
+NCode.Identity.OpenId.Connections.IServerOwnedClaimTypeCatalog.CanLocalAccountHold(string! claimType, NCode.Identity.Settings.IReadOnlySettingCollection! settings) -> bool
 NCode.Identity.OpenId.Connections.IServerOwnedClaimTypeCatalog.ClaimTypes.get -> System.Collections.Generic.IReadOnlyCollection<NCode.Identity.OpenId.Connections.ServerOwnedClaimType!>!
 NCode.Identity.OpenId.Connections.IServerOwnedClaimTypeCatalog.IsServerOwned(string! claimType, NCode.Identity.Settings.IReadOnlySettingCollection! settings) -> bool
 NCode.Identity.OpenId.Connections.ServerOwnedClaimType
+NCode.Identity.OpenId.Connections.ServerOwnedClaimType.CanLocalAccountHold.get -> bool
+NCode.Identity.OpenId.Connections.ServerOwnedClaimType.CanLocalAccountHold.init -> void
 NCode.Identity.OpenId.Connections.ServerOwnedClaimType.Name.get -> string!
 NCode.Identity.OpenId.Connections.ServerOwnedClaimType.Name.init -> void
 NCode.Identity.OpenId.Connections.ServerOwnedClaimType.ServerOwnedClaimType() -> void

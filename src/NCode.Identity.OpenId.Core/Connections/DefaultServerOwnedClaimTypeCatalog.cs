@@ -65,6 +65,19 @@ internal class DefaultServerOwnedClaimTypeCatalog(
         return claimTypesByName.ToFrozenDictionary(StringComparer.OrdinalIgnoreCase);
     }
 
+    /// <summary>
+    /// Determines whether a claim type carries the subject of a tenant.
+    /// </summary>
+    /// <param name="claimType">The claim type to check, compared without regard to case.</param>
+    /// <param name="settings">The effective settings of the tenant.</param>
+    /// <returns><see langword="true"/> when the tenant's <c>subject_claim_types</c> setting lists the claim type;
+    /// otherwise, <see langword="false"/>.</returns>
+    private static bool IsSubject(string claimType, IReadOnlySettingCollection settings)
+    {
+        var subjectClaimTypes = settings.GetValue(OpenIdSettingKeys.SubjectClaimTypes);
+        return subjectClaimTypes.Contains(claimType, StringComparer.OrdinalIgnoreCase);
+    }
+
     private FrozenDictionary<string, ServerOwnedClaimType> ClaimTypesByName { get; } =
         Index(dataSources);
 
@@ -77,12 +90,23 @@ internal class DefaultServerOwnedClaimTypeCatalog(
         ArgumentNullException.ThrowIfNull(claimType);
         ArgumentNullException.ThrowIfNull(settings);
 
-        if (ClaimTypesByName.ContainsKey(claimType))
+        return ClaimTypesByName.ContainsKey(claimType) || IsSubject(claimType, settings);
+    }
+
+    /// <inheritdoc />
+    public bool CanLocalAccountHold(string claimType, IReadOnlySettingCollection settings)
+    {
+        ArgumentNullException.ThrowIfNull(claimType);
+        ArgumentNullException.ThrowIfNull(settings);
+
+        if (
+            ClaimTypesByName.TryGetValue(claimType, out var serverOwned)
+            && !serverOwned.CanLocalAccountHold
+        )
         {
-            return true;
+            return false;
         }
 
-        var subjectClaimTypes = settings.GetValue(OpenIdSettingKeys.SubjectClaimTypes);
-        return subjectClaimTypes.Contains(claimType, StringComparer.OrdinalIgnoreCase);
+        return !IsSubject(claimType, settings);
     }
 }

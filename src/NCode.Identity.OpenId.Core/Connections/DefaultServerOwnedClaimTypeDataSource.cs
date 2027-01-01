@@ -52,9 +52,8 @@ internal class DefaultServerOwnedClaimTypeDataSource : ICollectionDataSource<Ser
         JoseClaimNames.Payload.Act,
         JoseClaimNames.Payload.MayAct,
         ConnectionClaimTypes.Presented,
-        // The server's own verification.
+        // The verification of an email address, which a local account records in a field of its own.
         JoseClaimNames.Payload.EmailVerified,
-        JoseClaimNames.Payload.PhoneNumberVerified,
         // The principal's metadata.
         SubjectMetadataClaimTypes.ProfileMetadata,
         SubjectMetadataClaimTypes.SystemMetadata,
@@ -72,6 +71,13 @@ internal class DefaultServerOwnedClaimTypeDataSource : ICollectionDataSource<Ser
             {
                 yield return new ServerOwnedClaimType { Name = name };
             }
+
+            // The verification of a phone number, which a local account records as one of its claims.
+            yield return new ServerOwnedClaimType
+            {
+                Name = JoseClaimNames.Payload.PhoneNumberVerified,
+                CanLocalAccountHold = true,
+            };
         }
     }
 }

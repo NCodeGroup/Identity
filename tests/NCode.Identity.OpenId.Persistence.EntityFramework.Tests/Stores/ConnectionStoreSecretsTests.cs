@@ -244,7 +244,7 @@ public sealed class ConnectionStoreSecretsTests : IAsyncLifetime
     #region AddSecretAsync Tests
 
     [Fact]
-    public async Task AddSecretAsync_AddsItBesideTheOthersAndChangesTheTokens()
+    public async Task AddSecretAsync_WhenTheConnectionHoldsAnother_AddsItAndChangesTheTokens()
     {
         await SeedAsync(CancellationToken.None);
         var before = await ReadAsync(CancellationToken.None);
@@ -274,6 +274,10 @@ public sealed class ConnectionStoreSecretsTests : IAsyncLifetime
             )
         );
     }
+
+    #endregion
+
+    #region UpdateAsync Tests
 
     [Fact]
     public async Task UpdateAsync_WhenASecretIsAddedAfterTheRead_FailsTheSave()

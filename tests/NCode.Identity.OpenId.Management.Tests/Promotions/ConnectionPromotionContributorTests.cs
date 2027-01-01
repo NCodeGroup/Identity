@@ -638,6 +638,37 @@ public sealed class ConnectionPromotionContributorTests : IDisposable
     }
 
     [Fact]
+    public async Task ApplyAsync_WhenTheEnabledTargetHoldsNoCredential_LeavesItEnabledAndNotesIt()
+    {
+        var target = CreateTarget(isEnabled: true, optionsJson: TargetOptions);
+        var context = SetupCredentialPromotion(CreateSource(optionsJson: SourceOptions), target);
+        MockConnectionStore
+            .Setup(x => x.UpdateAsync(target, CancellationToken.None))
+            .Returns(ValueTask.CompletedTask)
+            .Verifiable();
+
+        await CreateContributor().ApplyAsync(context, CancellationToken.None);
+
+        Assert.True(target.IsEnabled);
+    }
+
+    [Fact]
+    public async Task PlanAsync_WhenTheEnabledTargetHoldsNoCredential_NotesIt()
+    {
+        var context = SetupCredentialPromotion(
+            CreateSource(optionsJson: SourceOptions),
+            CreateTarget(isEnabled: true, optionsJson: TargetOptions)
+        );
+
+        await CreateContributor().PlanAsync(context, CancellationToken.None);
+
+        Assert.Equal(
+            TenantPromotionNoteCodes.CredentialRequired,
+            Assert.Single(context.Notes).Code
+        );
+    }
+
+    [Fact]
     public async Task PlanAsync_WhenOnlyTheRegistrationsDiffer_RecordsAnUnchangedChangeWithoutANote()
     {
         var context = SetupCredentialPromotion(

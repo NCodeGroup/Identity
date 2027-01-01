@@ -5,6 +5,7 @@ using System.Buffers;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using NCode.Buffers;
 using NCode.Identity.Events.Audit;
@@ -12,6 +13,8 @@ using NCode.Identity.OpenId.Connections;
 using NCode.Identity.OpenId.Contexts;
 using NCode.Identity.OpenId.Integration.Tests.Infrastructure;
 using NCode.Identity.OpenId.Management.Auditing;
+using NCode.Identity.OpenId.Persistence.EntityFramework;
+using NCode.Identity.OpenId.Persistence.EntityFramework.Core.Entities;
 using NCode.Identity.OpenId.Persistence.Stores;
 using NCode.Identity.Persistence.Stores;
 using NCode.Identity.Secrets.Persistence.DataContracts;
@@ -140,6 +143,7 @@ public class ConnectionSecretTests
 
         Assert.All(bodies, AssertRevealsNoValue);
         var records = factory.Logs.GetSnapshot().Select(record => record.ToString());
+        Assert.NotEmpty(records);
         Assert.All(records, AssertRevealsNoValue);
         var audited = factory
             .AuditEvents.Events.OfType<ConnectionSecretChangedAuditEvent>()
@@ -471,7 +475,13 @@ public class ConnectionSecretTests
             bodies: null,
             CancellationToken.None
         );
-        Assert.Empty(await ReadSecretsAsync(factory, connectionId, CancellationToken.None));
+        using var scope = factory.CreateTenantScope(TenantId);
+        var dbContext = scope.ServiceProvider.GetRequiredService<OpenIdDbContext>();
+        var rows = await dbContext
+            .Set<ConnectionSecretEntity>()
+            .IgnoreQueryFilters()
+            .CountAsync(CancellationToken.None);
+        Assert.Equal(0, rows);
     }
 
     #endregion

@@ -1076,7 +1076,10 @@ public sealed class DefaultSecretValidatorTests : IAsyncLifetime
     [InlineData(1, true)]
     [InlineData(SharedSecretPolicy.MaximumSuppliedLength, true)]
     [InlineData(SharedSecretPolicy.MaximumSuppliedLength + 1, false)]
-    public void ValidateSharedSecret_BoundsTheLength(int length, bool isValid)
+    public void ValidateSharedSecret_WhenTheLengthIsAtABound_RefusesWhatIsOutside(
+        int length,
+        bool isValid
+    )
     {
         var error = ValidateSharedSecret(new string('a', length), CreatedWhen.AddYears(1));
 

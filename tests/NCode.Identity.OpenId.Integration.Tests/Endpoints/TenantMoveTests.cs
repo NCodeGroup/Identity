@@ -384,7 +384,8 @@ public class TenantMoveTests
         var connectionId = JsonElement
             .Parse(connectionBody)
             .GetProperty("connectionId")
-            .GetString()!;
+            .GetString();
+        Assert.NotNull(connectionId);
 
         using var secret = await administrator.PostAsJsonAsync(
             $"/api/tenants/{TenantId}/connections/{connectionId}/secrets/shared",

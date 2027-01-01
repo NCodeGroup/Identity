@@ -479,26 +479,28 @@ public sealed class ConnectionSecretApiEndpointHandlerTests : IDisposable
         Assert.Equal(StatusCodes.Status404NotFound, StatusCodeOf(result));
     }
 
+    [Fact]
+    public async Task GetSecretAsync_WhenUnauthorized_ReturnsForbidden()
+    {
+        SetupAuthorization(Operations.Read, AuthorizationResult.Failed());
+
+        var result = await Handler.GetSecretAsync(
+            CreateHttpContext(),
+            TenantId,
+            ConnectionId,
+            SecretId,
+            CancellationToken.None
+        );
+
+        Assert.Equal(StatusCodes.Status403Forbidden, StatusCodeOf(result));
+    }
+
     #endregion
 
     #region GetPublicKeyAsync Tests
 
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task GetPublicKeyAsync_AnswersThePublicHalfOfAKeyPairAlone(bool isKeyPair)
+    private void SetupSecretLookup(PersistedSecret secret)
     {
-        var secret = isKeyPair ? CreateKeyPair() : CreateShared();
-        var publicKey = isKeyPair
-            ? new PublicKeyResource
-            {
-                SecretId = SecretId,
-                SecretType = "ecc",
-                Jwk = JsonElement.Parse("""{"kty":"EC"}"""),
-                Pem = "pem",
-            }
-            : null;
-        SetupAuthorization(Operations.Read);
         SetupStore();
         MockStore
             .Setup(x =>
@@ -513,24 +515,61 @@ public sealed class ConnectionSecretApiEndpointHandlerTests : IDisposable
                 }
             )
             .Verifiable();
-        MockPublicKeyConverter.Setup(x => x.Convert(secret)).Returns(publicKey).Verifiable();
+    }
 
-        var result = await Handler.GetPublicKeyAsync(
+    private async ValueTask<IResult> GetPublicKeyAsync(CancellationToken cancellationToken) =>
+        await Handler.GetPublicKeyAsync(
             CreateHttpContext(),
             TenantId,
             ConnectionId,
             SecretId,
-            CancellationToken.None
+            cancellationToken
         );
 
-        if (isKeyPair)
+    [Fact]
+    public async Task GetPublicKeyAsync_WhenUnauthorized_ReturnsForbidden()
+    {
+        SetupAuthorization(Operations.Read, AuthorizationResult.Failed());
+
+        var result = await GetPublicKeyAsync(CancellationToken.None);
+
+        Assert.Equal(StatusCodes.Status403Forbidden, StatusCodeOf(result));
+    }
+
+    [Fact]
+    public async Task GetPublicKeyAsync_WhenTheSecretIsAKeyPair_ReturnsItsPublicHalf()
+    {
+        var secret = CreateKeyPair();
+        var publicKey = new PublicKeyResource
         {
-            Assert.Same(publicKey, Assert.IsType<JsonHttpResult<PublicKeyResource>>(result).Value);
-        }
-        else
-        {
-            Assert.Equal(StatusCodes.Status404NotFound, StatusCodeOf(result));
-        }
+            SecretId = SecretId,
+            SecretType = "ecc",
+            Jwk = JsonElement.Parse("""{"kty":"EC"}"""),
+            Pem = "pem",
+        };
+        SetupAuthorization(Operations.Read);
+        SetupSecretLookup(secret);
+        MockPublicKeyConverter.Setup(x => x.Convert(secret)).Returns(publicKey).Verifiable();
+
+        var result = await GetPublicKeyAsync(CancellationToken.None);
+
+        Assert.Same(publicKey, Assert.IsType<JsonHttpResult<PublicKeyResource>>(result).Value);
+    }
+
+    [Fact]
+    public async Task GetPublicKeyAsync_WhenTheSecretIsShared_ReturnsNotFound()
+    {
+        var secret = CreateShared();
+        SetupAuthorization(Operations.Read);
+        SetupSecretLookup(secret);
+        MockPublicKeyConverter
+            .Setup(x => x.Convert(secret))
+            .Returns((PublicKeyResource?)null)
+            .Verifiable();
+
+        var result = await GetPublicKeyAsync(CancellationToken.None);
+
+        Assert.Equal(StatusCodes.Status404NotFound, StatusCodeOf(result));
     }
 
     #endregion
@@ -639,6 +678,24 @@ public sealed class ConnectionSecretApiEndpointHandlerTests : IDisposable
     }
 
     [Fact]
+    public async Task CreateSharedSecretAsync_WhenTheRequestNamesNoValue_ReturnsBadRequest()
+    {
+        SetupAuthorization(Operations.Create);
+        SetupConnection(CreateConnection());
+        SetupStrategy("issuer");
+
+        var result = await Handler.CreateSharedSecretAsync(
+            CreateHttpContext(),
+            TenantId,
+            ConnectionId,
+            new CreateConnectionSharedSecretRequest { Value = null!, ExpiresWhen = Now.AddDays(1) },
+            CancellationToken.None
+        );
+
+        Assert.Equal(StatusCodes.Status400BadRequest, StatusCodeOf(result));
+    }
+
+    [Fact]
     public async Task CreateSharedSecretAsync_WhenTheMintedIdentifierIsTaken_ReturnsConflict()
     {
         var expiresWhen = Now.AddDays(1);
@@ -725,6 +782,44 @@ public sealed class ConnectionSecretApiEndpointHandlerTests : IDisposable
         SetupAuthorization(Operations.Create);
         SetupConnection(CreateConnection());
         SetupStrategy();
+
+        var result = await Handler.CreateSecretAsync(
+            CreateHttpContext(),
+            TenantId,
+            ConnectionId,
+            CreateKeyPairRequest(),
+            CancellationToken.None
+        );
+
+        Assert.Equal(StatusCodes.Status409Conflict, StatusCodeOf(result));
+    }
+
+    [Fact]
+    public async Task CreateSecretAsync_WhenTheConnectionIsMissing_ReturnsNotFound()
+    {
+        SetupAuthorization(Operations.Create);
+        SetupConnection(null);
+
+        var result = await Handler.CreateSecretAsync(
+            CreateHttpContext(),
+            TenantId,
+            ConnectionId,
+            CreateKeyPairRequest(),
+            CancellationToken.None
+        );
+
+        Assert.Equal(StatusCodes.Status404NotFound, StatusCodeOf(result));
+    }
+
+    [Fact]
+    public async Task CreateSecretAsync_WhenTheMintedIdentifierIsTaken_ReturnsConflict()
+    {
+        SetupAuthorization(Operations.Create);
+        SetupConnection(CreateConnection(CreateShared()));
+        SetupStrategy("issuer");
+        SetupValidateCreate();
+        SetupKeyType("ecc", isAsymmetric: true);
+        SetupMint("SECRET-1");
 
         var result = await Handler.CreateSecretAsync(
             CreateHttpContext(),
@@ -900,6 +995,61 @@ public sealed class ConnectionSecretApiEndpointHandlerTests : IDisposable
         );
 
         Assert.Equal(StatusCodes.Status403Forbidden, StatusCodeOf(result));
+    }
+
+    [Fact]
+    public async Task RotateSecretAsync_WhenTheCallerMayNotCreate_ReturnsForbiddenAndZeroesTheValue()
+    {
+        var feature = new CompletableResponseFeature();
+        var httpContext = CreateHttpContext();
+        httpContext.Features.Set<IHttpResponseFeature>(feature);
+        using var value = Secret.Create<char>(Value);
+        SetupAuthorization(Operations.Create, AuthorizationResult.Failed());
+
+        var result = await Handler.RotateSecretAsync(
+            httpContext,
+            TenantId,
+            ConnectionId,
+            SecretId,
+            new RotateConnectionSecretRequest { Value = value, ExpiresWhen = Now.AddDays(60) },
+            ifMatch: null,
+            CancellationToken.None
+        );
+        await feature.CompleteAsync(CancellationToken.None);
+
+        Assert.Equal(StatusCodes.Status403Forbidden, StatusCodeOf(result));
+        Assert.Throws<ObjectDisposedException>(() => value.Reveal().Length);
+    }
+
+    [Fact]
+    public async Task RotateSecretAsync_WhenTheConnectionIsMissing_ReturnsNotFound()
+    {
+        SetupAuthorization(Operations.Create, Operations.Update);
+        SetupConnection(null);
+
+        var result = await RotateAsync(
+            new RotateConnectionSecretRequest { ExpiresWhen = Now.AddDays(60) },
+            ifMatch: null,
+            CancellationToken.None
+        );
+
+        Assert.Equal(StatusCodes.Status404NotFound, StatusCodeOf(result));
+    }
+
+    [Fact]
+    public async Task RotateSecretAsync_WhenTheStrategyPresentsNoCredential_ReturnsConflict()
+    {
+        SetupAuthorization(Operations.Create, Operations.Update);
+        SetupConnection(CreateConnection(CreateShared()));
+        SetupStrategy();
+
+        var result = await RotateAsync(
+            new RotateConnectionSecretRequest { ExpiresWhen = Now.AddDays(60) },
+            ifMatch: null,
+            CancellationToken.None
+        );
+
+        Assert.Equal(StatusCodes.Status409Conflict, StatusCodeOf(result));
     }
 
     [Fact]
@@ -1150,6 +1300,51 @@ public sealed class ConnectionSecretApiEndpointHandlerTests : IDisposable
         );
 
     [Fact]
+    public async Task UpdateSecretAsync_WhenUnauthorized_ReturnsForbidden()
+    {
+        SetupAuthorization(Operations.Update, AuthorizationResult.Failed());
+
+        var result = await UpdateAsync(
+            new UpdateSecretRequest { ExpiresWhen = Now.AddDays(5) },
+            ifMatch: null,
+            CancellationToken.None
+        );
+
+        Assert.Equal(StatusCodes.Status403Forbidden, StatusCodeOf(result));
+    }
+
+    [Fact]
+    public async Task UpdateSecretAsync_WhenTheConnectionIsMissing_ReturnsNotFound()
+    {
+        SetupAuthorization(Operations.Update);
+        SetupConnection(null);
+
+        var result = await UpdateAsync(
+            new UpdateSecretRequest { ExpiresWhen = Now.AddDays(5) },
+            ifMatch: null,
+            CancellationToken.None
+        );
+
+        Assert.Equal(StatusCodes.Status404NotFound, StatusCodeOf(result));
+    }
+
+    [Fact]
+    public async Task UpdateSecretAsync_WhenTheSecretIsMissing_ReturnsNotFound()
+    {
+        SetupAuthorization(Operations.Update);
+        SetupConnection(CreateConnection());
+        SetupStrategy("issuer");
+
+        var result = await UpdateAsync(
+            new UpdateSecretRequest { ExpiresWhen = Now.AddDays(5) },
+            ifMatch: null,
+            CancellationToken.None
+        );
+
+        Assert.Equal(StatusCodes.Status404NotFound, StatusCodeOf(result));
+    }
+
+    [Fact]
     public async Task UpdateSecretAsync_WhenTheStrategyPresentsNoCredential_ReturnsConflict()
     {
         SetupAuthorization(Operations.Update);
@@ -1329,6 +1524,17 @@ public sealed class ConnectionSecretApiEndpointHandlerTests : IDisposable
         var result = await DeleteAsync(CancellationToken.None);
 
         Assert.Equal(StatusCodes.Status403Forbidden, StatusCodeOf(result));
+    }
+
+    [Fact]
+    public async Task DeleteSecretAsync_WhenTheConnectionIsMissing_ReturnsNotFound()
+    {
+        SetupAuthorization(Operations.Delete);
+        SetupConnection(null);
+
+        var result = await DeleteAsync(CancellationToken.None);
+
+        Assert.Equal(StatusCodes.Status404NotFound, StatusCodeOf(result));
     }
 
     [Fact]

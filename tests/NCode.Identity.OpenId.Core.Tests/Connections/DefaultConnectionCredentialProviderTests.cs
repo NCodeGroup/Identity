@@ -182,7 +182,7 @@ public class DefaultConnectionCredentialProviderTests : BaseTests
     #region GetActiveAsync Tests
 
     [Fact]
-    public async Task GetActiveAsync_ReturnsTheActiveCredentialsWithTheLastActivatedFirst()
+    public async Task GetActiveAsync_WhenSeveralAreActive_ReturnsTheLastActivatedFirst()
     {
         SetupSecrets(
             CreateSecret("shared", activates: -9, expires: 19),

@@ -7,6 +7,7 @@ using NCode.Identity.OpenId.Connections;
 using NCode.Identity.OpenId.Persistence.DataContracts;
 using NCode.Identity.OpenId.Persistence.Stores;
 using NCode.Identity.Persistence.Stores;
+using NCode.Identity.Secrets.Persistence;
 using NCode.Identity.Secrets.Persistence.DataContracts;
 using NCode.Jose.Json;
 using NCode.Secrets;
@@ -298,7 +299,11 @@ public sealed class DefaultConnectionValidatorTests : IDisposable
     )
     {
         SetupStrategy(null);
-        MockStrategy.Setup(x => x.IssuerOption).Returns(issuerOption);
+        // The validator reads the member only for a connection that holds a shared secret.
+        if (secrets.Any(secret => secret.SecretType == SecretTypes.Symmetric))
+        {
+            MockStrategy.Setup(x => x.IssuerOption).Returns(issuerOption).Verifiable();
+        }
         var connection = new PersistedConnectionBuilder
         {
             TenantId = TenantId,
@@ -342,6 +347,22 @@ public sealed class DefaultConnectionValidatorTests : IDisposable
         Assert.NotNull(error);
         Assert.Equal(StatusCodes.Status409Conflict, error.StatusCode);
         Assert.Contains("'issuer'", error.Detail);
+    }
+
+    [Fact]
+    public async Task ValidateUpdateAsync_WhenTheIssuerChangesAndAnExpiredSharedSecretIsHeld_ReturnsConflict()
+    {
+        var expired = CreateSharedSecret() with { ExpiresWhen = DateTimeOffset.UnixEpoch };
+
+        var error = await ValidateIssuerChangeAsync(
+            """{"issuer":"https://other.example.test","client_id":"client-1"}""",
+            [expired],
+            issuerOption: "issuer",
+            CancellationToken.None
+        );
+
+        Assert.NotNull(error);
+        Assert.Equal(StatusCodes.Status409Conflict, error.StatusCode);
     }
 
     [Fact]

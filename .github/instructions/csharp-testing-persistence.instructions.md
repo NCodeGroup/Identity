@@ -1,6 +1,6 @@
 ---
 description: "NCode.Identity C# conventions for tests over a store, a database or a password."
-applyTo: "tests/NCode.Identity.OpenId.Integration.Tests/**/*.cs,tests/*Persistence*/**/*.cs,tests/*Database*/**/*.cs,tests/*GlobalDirectory*/**/*.cs,tests/*Accounts*/**/*.cs,tests/NCode.Identity.Server.Tests/**/*.cs"
+applyTo: "tests/NCode.Identity.OpenId.Integration.Tests/**/*.cs,tests/*Persistence*/**/*.cs,tests/*Database*/**/*.cs,tests/*GlobalDirectory*/**/*.cs,tests/*Accounts*/**/*.cs,tests/NCode.Identity.Server.Tests/**/*.cs,tests/NCode.Identity.OpenId.Core.Tests/**/*.cs,tests/NCode.Identity.OpenId.Management.Tests/**/*.cs,tests/NCode.Identity.OpenId.Setup.Tests/**/*.cs"
 ---
 
 # C# conventions: testing persistence

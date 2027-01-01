@@ -141,4 +141,10 @@ internal static class EventIds
     /// Identifies the error that a claim shaper threw or ran past its bound, so the token or response is not issued.
     /// </summary>
     public const int ClaimShaperFailed = Base + 88;
+
+    /// <summary>
+    /// Identifies the warning that a presented token was refused, with the reason and the connection when one was
+    /// selected.
+    /// </summary>
+    public const int PresentedTokenRefused = Base + 89;
 }

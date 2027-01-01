@@ -38,8 +38,8 @@ public sealed class PresentedTokenOptions
     public required ImmutableArray<string> Uses { get; init; }
 
     /// <summary>
-    /// Gets, for a use, the identifiers of the clients that may present a token for it. A use without an entry is open
-    /// to every client that the connection's allowances admit.
+    /// Gets, for an audience a provider writes into its tokens, the identifiers of the clients that may present a token
+    /// carrying it. An audience without an entry entitles no client.
     /// </summary>
     public required IReadOnlyDictionary<string, ImmutableArray<string>> Audiences { get; init; }
 

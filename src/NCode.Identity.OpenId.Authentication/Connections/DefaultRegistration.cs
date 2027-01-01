@@ -26,6 +26,11 @@ internal static class DefaultRegistration
                 DefaultSignInConnectionService
             >();
 
+            builder.ServiceCollection.TryAddSingleton<
+                IPresentedTokenValidator,
+                DefaultPresentedTokenValidator
+            >();
+
             return builder;
         }
     }

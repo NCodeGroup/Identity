@@ -836,4 +836,16 @@ internal static partial class Log
         string clientId,
         string tenantId
     );
+
+    // See ADR-1565.
+    [LoggerMessage(
+        EventId = EventIds.PresentedTokenRefused,
+        Level = LogLevel.Warning,
+        Message = "A presented token was refused (connection '{ConnectionName}'): {Reason}."
+    )]
+    internal static partial void PresentedTokenRefused(
+        this ILogger logger,
+        string? connectionName,
+        string reason
+    );
 }

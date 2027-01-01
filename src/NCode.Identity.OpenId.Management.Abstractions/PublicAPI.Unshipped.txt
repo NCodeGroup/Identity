@@ -1595,6 +1595,32 @@ NCode.Identity.OpenId.Management.Contracts.Connections.ConnectionResource.Strate
 NCode.Identity.OpenId.Management.Contracts.Connections.ConnectionResource.Strategy.init -> void
 NCode.Identity.OpenId.Management.Contracts.Connections.ConnectionResource.TenantId.get -> string!
 NCode.Identity.OpenId.Management.Contracts.Connections.ConnectionResource.TenantId.init -> void
+NCode.Identity.OpenId.Management.Contracts.Connections.ConnectionSecretsResource
+NCode.Identity.OpenId.Management.Contracts.Connections.ConnectionSecretsResource.ConcurrencyToken.get -> string!
+NCode.Identity.OpenId.Management.Contracts.Connections.ConnectionSecretsResource.ConcurrencyToken.init -> void
+NCode.Identity.OpenId.Management.Contracts.Connections.ConnectionSecretsResource.ConnectionId.get -> string!
+NCode.Identity.OpenId.Management.Contracts.Connections.ConnectionSecretsResource.ConnectionId.init -> void
+NCode.Identity.OpenId.Management.Contracts.Connections.ConnectionSecretsResource.ConnectionSecretsResource() -> void
+NCode.Identity.OpenId.Management.Contracts.Connections.ConnectionSecretsResource.Secrets.get -> System.Collections.Generic.IReadOnlyCollection<NCode.Identity.OpenId.Management.Contracts.Secrets.SecretResource!>!
+NCode.Identity.OpenId.Management.Contracts.Connections.ConnectionSecretsResource.Secrets.init -> void
+NCode.Identity.OpenId.Management.Contracts.Connections.ConnectionSecretsResource.TenantId.get -> string!
+NCode.Identity.OpenId.Management.Contracts.Connections.ConnectionSecretsResource.TenantId.init -> void
+NCode.Identity.OpenId.Management.Contracts.Connections.CreateConnectionSharedSecretRequest
+NCode.Identity.OpenId.Management.Contracts.Connections.CreateConnectionSharedSecretRequest.CreateConnectionSharedSecretRequest() -> void
+NCode.Identity.OpenId.Management.Contracts.Connections.CreateConnectionSharedSecretRequest.ExpiresWhen.get -> System.DateTimeOffset
+NCode.Identity.OpenId.Management.Contracts.Connections.CreateConnectionSharedSecretRequest.ExpiresWhen.init -> void
+NCode.Identity.OpenId.Management.Contracts.Connections.CreateConnectionSharedSecretRequest.Value.get -> NCode.Buffers.Secret<char>!
+NCode.Identity.OpenId.Management.Contracts.Connections.CreateConnectionSharedSecretRequest.Value.init -> void
+NCode.Identity.OpenId.Management.Contracts.Connections.RotateConnectionSecretRequest
+NCode.Identity.OpenId.Management.Contracts.Connections.RotateConnectionSecretRequest.ActivatesWhen.get -> System.DateTimeOffset?
+NCode.Identity.OpenId.Management.Contracts.Connections.RotateConnectionSecretRequest.ActivatesWhen.init -> void
+NCode.Identity.OpenId.Management.Contracts.Connections.RotateConnectionSecretRequest.ExpiresWhen.get -> System.DateTimeOffset
+NCode.Identity.OpenId.Management.Contracts.Connections.RotateConnectionSecretRequest.ExpiresWhen.init -> void
+NCode.Identity.OpenId.Management.Contracts.Connections.RotateConnectionSecretRequest.RotateConnectionSecretRequest() -> void
+NCode.Identity.OpenId.Management.Contracts.Connections.RotateConnectionSecretRequest.RotatedExpiresWhen.get -> System.DateTimeOffset?
+NCode.Identity.OpenId.Management.Contracts.Connections.RotateConnectionSecretRequest.RotatedExpiresWhen.init -> void
+NCode.Identity.OpenId.Management.Contracts.Connections.RotateConnectionSecretRequest.Value.get -> NCode.Buffers.Secret<char>?
+NCode.Identity.OpenId.Management.Contracts.Connections.RotateConnectionSecretRequest.Value.init -> void
 NCode.Identity.OpenId.Management.Contracts.Connections.ConnectionSettingsResource
 NCode.Identity.OpenId.Management.Contracts.Connections.ConnectionSettingsResource.ConnectionSettingsResource() -> void
 NCode.Identity.OpenId.Management.Contracts.Connections.ConnectionSettingsResource.ConcurrencyToken.get -> string!

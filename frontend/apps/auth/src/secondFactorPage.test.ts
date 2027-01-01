@@ -1,0 +1,95 @@
+import { describe, expect, it } from 'vitest';
+import { EMPTY_SECOND_FACTOR_PAGE, readSecondFactorPage } from './secondFactorPage.js';
+
+// The markup is what `InteractiveAuthenticationPageRenderer` writes for each page.
+function pageOf(html: string): HTMLElement {
+  const container = document.createElement('div');
+  container.innerHTML = html;
+  return container;
+}
+
+describe('readSecondFactorPage', () => {
+  it('reads an empty state from any other page', () => {
+    expect(readSecondFactorPage(pageOf('<form><input id="username"></form>'))).toEqual(
+      EMPTY_SECOND_FACTOR_PAGE,
+    );
+  });
+
+  it('reads the second factors and the kinds of the security page', () => {
+    const page = readSecondFactorPage(
+      pageOf(`<main id="security"><h1>Sign-in security</h1><ul id="second-factors">
+        <li data-credential-id="c1"><strong>Phone</strong> <span>Authenticator app</span><br>Added:
+          <time data-moment="added" datetime="2027-01-01T10:00:00Z">2027-01-01</time><br>Last used:
+          <time data-moment="last-used" datetime="2027-01-02T10:00:00Z">2027-01-02</time>
+          <form method="post" action="security/remove"><button type="submit">Remove</button></form></li>
+        <li data-credential-id="c2" data-suspended></li></ul>
+        <form id="add-second-factor" method="post" action="security/enroll/begin">
+          <p><button name="kind" type="submit" value="totp">Authenticator app</button></p>
+          <p hidden><button name="kind" type="submit" value="passkey">Passkey</button></p></form></main>`),
+    );
+
+    expect(page.factors).toEqual([
+      {
+        credentialId: 'c1',
+        name: 'Phone',
+        kindName: 'Authenticator app',
+        addedWhen: '2027-01-01T10:00:00Z',
+        lastUsedWhen: '2027-01-02T10:00:00Z',
+        isSuspended: false,
+      },
+      {
+        credentialId: 'c2',
+        name: '',
+        kindName: '',
+        addedWhen: null,
+        lastUsedWhen: null,
+        isSuspended: true,
+      },
+    ]);
+    expect(page.kinds).toEqual([
+      { kind: 'totp', displayName: 'Authenticator app' },
+      { kind: 'passkey', displayName: 'Passkey' },
+    ]);
+    expect(page.setup).toBeNull();
+  });
+
+  it('reads what the confirmation page asks for and where it returns to', () => {
+    const password = readSecondFactorPage(
+      pageOf(`<form><input type="hidden" name="ReturnUrl" value="/acme/account/security">
+        <button id="confirm-password"></button></form>`),
+    );
+    const code = readSecondFactorPage(pageOf('<form><button id="confirm-code"></button></form>'));
+
+    expect(password).toMatchObject({
+      asksForPassword: true,
+      asksForCode: false,
+      returnUrl: '/acme/account/security',
+    });
+    expect(code).toMatchObject({ asksForPassword: false, asksForCode: true, returnUrl: '' });
+  });
+
+  it('reads whether the sign-in code is delivered and where the other kinds are', () => {
+    const page = readSecondFactorPage(
+      pageOf('<button id="resend"></button><a id="other-kinds" href="login/second-factor">x</a>'),
+    );
+
+    expect(page).toMatchObject({ isDelivered: true, otherKindsHref: 'login/second-factor' });
+  });
+
+  it('reads what sets a second factor up', () => {
+    const page = readSecondFactorPage(
+      pageOf(`<h1>Authenticator app</h1><code id="setup-key">ABCD EFGH</code>
+        <code id="setup-uri">otpauth://totp/a:b?secret=ABCDEFGH&amp;issuer=a</code>
+        <form><input type="hidden" name="kind" value="totp">
+        <input type="hidden" name="flow" value="flow-1"></form>`),
+    );
+
+    expect(page.setup).toEqual({
+      kind: 'totp',
+      flow: 'flow-1',
+      kindName: 'Authenticator app',
+      setupKey: 'ABCD EFGH',
+      setupUri: 'otpauth://totp/a:b?secret=ABCDEFGH&issuer=a',
+    });
+  });
+});

@@ -1,0 +1,130 @@
+/** A second factor the security page lists. */
+export type ServerSecondFactor = {
+  /** The identifier the form that removes it posts. */
+  readonly credentialId: string;
+  /** The name the end-user gave it. */
+  readonly name: string;
+  /** The name of its kind, in the language of the page. */
+  readonly kindName: string;
+  /** The instant it was added, as an ISO 8601 text, or `null` when the page shows none. */
+  readonly addedWhen: string | null;
+  /** The instant it last completed a sign-in, as an ISO 8601 text, or `null` when it never did. */
+  readonly lastUsedWhen: string | null;
+  /** Whether too many wrong codes suspended it. */
+  readonly isSuspended: boolean;
+};
+
+/** A kind of second factor the page offers. */
+export type ServerSecondFactorKind = {
+  /** The name of the kind, which the form posts. */
+  readonly kind: string;
+  /** The text of its button, in the language of the page. */
+  readonly displayName: string;
+};
+
+/** What the page that sets a second factor up shows and posts. */
+export type ServerSecondFactorSetup = {
+  /** The name of the kind, which the form posts. */
+  readonly kind: string;
+  /** The handle of the enrollment, which the form posts. */
+  readonly flow: string;
+  /** The name of the kind, in the language of the page. */
+  readonly kindName: string;
+  /** The setup key an authenticator app takes as text. */
+  readonly setupKey: string;
+  /** The `otpauth:` address an authenticator app reads from a QR code. */
+  readonly setupUri: string;
+};
+
+/**
+ * The state of a second-factor page the host rendered: the sign-in's code and chooser pages, and the security pages
+ * beneath `security`. The host renders each of them in full, so the bundle calls no endpoint (ADR-1566).
+ */
+export type ServerSecondFactorPage = {
+  /** The second factors the security page lists. */
+  readonly factors: readonly ServerSecondFactor[];
+  /** The kinds the page offers, to add on the security page and to choose on the others. */
+  readonly kinds: readonly ServerSecondFactorKind[];
+  /** Whether the confirmation page asks for the password. */
+  readonly asksForPassword: boolean;
+  /** Whether the confirmation page asks for the code of a second factor. */
+  readonly asksForCode: boolean;
+  /** The page the confirmation page returns to, as its form posts it, or an empty text on every other page. */
+  readonly returnUrl: string;
+  /** Whether the host delivers the code of the sign-in, so the sign-in code page can send another. */
+  readonly isDelivered: boolean;
+  /** The address of the sign-in's chooser page, or `null` when the end-user has no other kind. */
+  readonly otherKindsHref: string | null;
+  /** What sets a second factor up, or `null` on every other page. */
+  readonly setup: ServerSecondFactorSetup | null;
+};
+
+/** The state of a page that is no second-factor page. */
+export const EMPTY_SECOND_FACTOR_PAGE: ServerSecondFactorPage = {
+  factors: [],
+  kinds: [],
+  asksForPassword: false,
+  asksForCode: false,
+  returnUrl: '',
+  isDelivered: false,
+  otherKindsHref: null,
+  setup: null,
+};
+
+/** The text of the element the selector finds, or an empty text when it finds none. */
+function textOf(container: Element, selector: string): string {
+  return container.querySelector(selector)?.textContent ?? '';
+}
+
+/** The value of the hidden field of the given name, or an empty text when the page has none. */
+function hiddenValueOf(container: Element, name: string): string {
+  return (
+    container.querySelector<HTMLInputElement>(`input[type="hidden"][name="${name}"]`)?.value ?? ''
+  );
+}
+
+/** The instant of the `time` element with the given `data-moment`, or `null` when the item has none. */
+function momentOf(item: Element, moment: string): string | null {
+  return item.querySelector(`time[data-moment="${moment}"]`)?.getAttribute('datetime') ?? null;
+}
+
+/** Reads the state of a second-factor page the host rendered into the given container. */
+export function readSecondFactorPage(container: HTMLElement): ServerSecondFactorPage {
+  const factors = Array.from(container.querySelectorAll('li[data-credential-id]')).map((item) => ({
+    // The selector matches the attribute, so it is never null.
+    credentialId: item.getAttribute('data-credential-id')!,
+    name: textOf(item, 'strong'),
+    kindName: textOf(item, 'span'),
+    addedWhen: momentOf(item, 'added'),
+    lastUsedWhen: momentOf(item, 'last-used'),
+    isSuspended: item.hasAttribute('data-suspended'),
+  }));
+  const kinds = Array.from(
+    container.querySelectorAll<HTMLButtonElement>('button[name="kind"]'),
+  ).map((button) => ({
+    kind: button.value,
+    // An element's textContent is never null.
+    displayName: button.textContent!,
+  }));
+  const setupUri = container.querySelector('#setup-uri');
+
+  return {
+    factors,
+    kinds,
+    asksForPassword: container.querySelector('#confirm-password') !== null,
+    asksForCode: container.querySelector('#confirm-code') !== null,
+    returnUrl: hiddenValueOf(container, 'ReturnUrl'),
+    isDelivered: container.querySelector('#resend') !== null,
+    otherKindsHref: container.querySelector('#other-kinds')?.getAttribute('href') ?? null,
+    setup: setupUri
+      ? {
+          kind: hiddenValueOf(container, 'kind'),
+          flow: hiddenValueOf(container, 'flow'),
+          kindName: textOf(container, 'h1'),
+          setupKey: textOf(container, '#setup-key'),
+          // An element's textContent is never null.
+          setupUri: setupUri.textContent!,
+        }
+      : null,
+  };
+}

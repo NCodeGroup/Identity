@@ -89,6 +89,24 @@ export const PASSWORD_RESET_PATH = 'password/reset';
  */
 export const LOGIN_CODE_PATH = 'login/code';
 
+/** The page where an end-user whose password is verified chooses a second factor; its form posts to it. */
+export const LOGIN_SECOND_FACTOR_PATH = 'login/second-factor';
+
+/** The self-service security page, where the end-user lists, adds and removes their second factors. */
+export const SECURITY_PATH = 'security';
+
+/** The page that confirms the end-user before a change of their second factors; its forms post to it. */
+export const SECURITY_CONFIRM_PATH = 'security/confirm';
+
+/** The page that sets a second factor up; its form posts to it. */
+export const SECURITY_ENROLL_PATH = 'security/enroll';
+
+/** The surface path the security page posts to in order to begin adding a second factor. */
+export const SECURITY_ENROLL_BEGIN_ACTION = 'security/enroll/begin';
+
+/** The surface path the security page posts to in order to remove a second factor. */
+export const SECURITY_REMOVE_ACTION = 'security/remove';
+
 /** The self-service email page, where the end-user verifies the account's email address. */
 export const EMAIL_PATH = 'email';
 
@@ -182,6 +200,35 @@ export function isLoginCodePath(pathname: string, baseUri: string = document.bas
   return isSurfacePath(pathname, LOGIN_CODE_PATH, baseUri);
 }
 
+/** True when the given path should render the second-factor chooser page. */
+export function isLoginSecondFactorPath(
+  pathname: string,
+  baseUri: string = document.baseURI,
+): boolean {
+  return isSurfacePath(pathname, LOGIN_SECOND_FACTOR_PATH, baseUri);
+}
+
+/** True when the given path should render the security page. */
+export function isSecurityPath(pathname: string, baseUri: string = document.baseURI): boolean {
+  return isSurfacePath(pathname, SECURITY_PATH, baseUri);
+}
+
+/** True when the given path should render the page that confirms the end-user. */
+export function isSecurityConfirmPath(
+  pathname: string,
+  baseUri: string = document.baseURI,
+): boolean {
+  return isSurfacePath(pathname, SECURITY_CONFIRM_PATH, baseUri);
+}
+
+/** True when the given path should render the page that sets a second factor up. */
+export function isSecurityEnrollPath(
+  pathname: string,
+  baseUri: string = document.baseURI,
+): boolean {
+  return isSurfacePath(pathname, SECURITY_ENROLL_PATH, baseUri);
+}
+
 /** True when the given path should render the email page. */
 export function isEmailPath(pathname: string, baseUri: string = document.baseURI): boolean {
   return isSurfacePath(pathname, EMAIL_PATH, baseUri);
@@ -267,5 +314,29 @@ export function describeEmailCodeError(error: string | null, messages: Messages)
       return describePasswordError(error, messages);
     default:
       return messages.emailCodeErrors.fallback;
+  }
+}
+
+/** Maps an error code of the security pages to the page's message for it. */
+export function describeSecurityError(error: string | null, messages: Messages): string | null {
+  switch (error) {
+    case null:
+      return null;
+    case 'invalid_password':
+      return messages.securityErrors.invalidPassword;
+    case 'invalid_request':
+      return messages.emailCodeErrors.missingFields;
+    case 'invalid_code':
+      return messages.emailCodeErrors.invalidCode;
+    case 'invalid_name':
+      return messages.securityErrors.invalidName;
+    case 'enrollment_ended':
+      return messages.securityErrors.enrollmentEnded;
+    case 'too_many_credentials':
+      return messages.securityErrors.tooManyFactors;
+    case 'too_many_attempts':
+      return messages.securityErrors.tooManyAttempts;
+    default:
+      return messages.securityErrors.unavailable;
   }
 }

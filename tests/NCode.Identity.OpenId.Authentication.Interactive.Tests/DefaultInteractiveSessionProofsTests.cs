@@ -1,0 +1,209 @@
+// Copyright © NCode Group
+// SPDX-License-Identifier: Apache-2.0
+
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
+using Microsoft.Extensions.Time.Testing;
+using Moq;
+using NCode.Coordination;
+using NCode.Identity.OpenId.Contexts;
+using NCode.Identity.OpenId.Tenants;
+using Xunit;
+
+namespace NCode.Identity.OpenId.Authentication.Interactive.Tests;
+
+public sealed class DefaultInteractiveSessionProofsTests : IAsyncLifetime
+{
+    private const string SessionId = "session-1";
+
+    private static DateTimeOffset Now { get; } = new(2027, 1, 1, 12, 0, 0, TimeSpan.Zero);
+
+    private MockRepository MockRepository { get; } = new(MockBehavior.Strict);
+    private FakeTimeProvider TimeProvider { get; } = new(Now);
+    private ServiceProvider CoordinationServices { get; }
+    private DefaultInteractiveSessionProofs Proofs { get; }
+
+    public DefaultInteractiveSessionProofsTests()
+    {
+        var binding = new ProviderBinding(InProcessCoordinationBuilderExtensions.ProviderName);
+        var serviceCollection = new ServiceCollection();
+        serviceCollection.AddSingleton<TimeProvider>(TimeProvider);
+        serviceCollection.AddLogging();
+        serviceCollection.AddMetrics();
+        serviceCollection.AddCoordination(builder =>
+            builder.AddInProcessProvider().UseSingleNode().Bind(binding)
+        );
+        CoordinationServices = serviceCollection.BuildServiceProvider();
+        Proofs = CreateProofs(CoordinationServices.GetRequiredService<IRecordService>());
+    }
+
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    public async Task DisposeAsync()
+    {
+        MockRepository.Verify();
+        await CoordinationServices.DisposeAsync();
+    }
+
+    private DefaultInteractiveSessionProofs CreateProofs(IRecordService recordService)
+    {
+        var hostOptions = new CoordinationHostOptions { Cluster = "openid" };
+        return new DefaultInteractiveSessionProofs(
+            recordService,
+            Options.Create(hostOptions),
+            TimeProvider
+        );
+    }
+
+    private OpenIdContext CreateContext(string tenantId = "tenant-1")
+    {
+        var mockTenant = MockRepository.Create<OpenIdTenant>();
+        mockTenant.SetupGet(x => x.TenantId).Returns(tenantId).Verifiable();
+        var mockContext = MockRepository.Create<OpenIdContext>();
+        mockContext.SetupGet(x => x.Tenant).Returns(mockTenant.Object).Verifiable();
+        return mockContext.Object;
+    }
+
+    #region StartAsync Tests
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task StartAsync_Always_KeepsAProofOfFiveMinutesForTheSession(bool hasFactor)
+    {
+        var context = CreateContext();
+
+        await Proofs.StartAsync(context, SessionId, hasFactor, CancellationToken.None);
+
+        var proof = await Proofs.GetOrDefaultAsync(context, SessionId, CancellationToken.None);
+        Assert.Equal(new InteractiveSessionProof(Now.AddMinutes(5), hasFactor), proof);
+        Assert.Null(await Proofs.GetOrDefaultAsync(context, "session-2", CancellationToken.None));
+        Assert.Null(
+            await Proofs.GetOrDefaultAsync(
+                CreateContext("tenant-2"),
+                SessionId,
+                CancellationToken.None
+            )
+        );
+    }
+
+    [Fact]
+    public async Task StartAsync_SessionWithAProof_ReplacesIt()
+    {
+        var context = CreateContext();
+        await Proofs.StartAsync(context, SessionId, hasFactor: true, CancellationToken.None);
+        TimeProvider.Advance(TimeSpan.FromMinutes(4));
+
+        await Proofs.StartAsync(context, SessionId, hasFactor: false, CancellationToken.None);
+
+        var proof = await Proofs.GetOrDefaultAsync(context, SessionId, CancellationToken.None);
+        Assert.Equal(new InteractiveSessionProof(Now.AddMinutes(9), HasFactor: false), proof);
+    }
+
+    #endregion
+
+    #region GetOrDefaultAsync Tests
+
+    [Fact]
+    public async Task GetOrDefaultAsync_AfterFiveMinutes_ReturnsNull()
+    {
+        var context = CreateContext();
+        await Proofs.StartAsync(context, SessionId, hasFactor: true, CancellationToken.None);
+        TimeProvider.Advance(TimeSpan.FromMinutes(5));
+
+        Assert.Null(await Proofs.GetOrDefaultAsync(context, SessionId, CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task GetOrDefaultAsync_MalformedRecord_ReturnsNull()
+    {
+        var mockRecordService = MockRepository.Create<IRecordService>();
+        mockRecordService
+            .Setup(x =>
+                x.ReadAsync(It.IsAny<CoordinationKey>(), null, It.IsAny<CancellationToken>())
+            )
+            .ReturnsAsync(
+                (CoordinationKey key, OperationOptions? _, CancellationToken _) =>
+                    new StoredRecord(key, "{}"u8.ToArray(), new Revision(1))
+            )
+            .Verifiable();
+        var proofs = CreateProofs(mockRecordService.Object);
+
+        Assert.Null(
+            await proofs.GetOrDefaultAsync(CreateContext(), SessionId, CancellationToken.None)
+        );
+    }
+
+    #endregion
+
+    #region UpdateAsync Tests
+
+    [Fact]
+    public async Task UpdateAsync_SessionWithAProof_ChangesItAndNeverExtendsIt()
+    {
+        var context = CreateContext();
+        await Proofs.StartAsync(context, SessionId, hasFactor: false, CancellationToken.None);
+        TimeProvider.Advance(TimeSpan.FromMinutes(2));
+
+        await Proofs.UpdateAsync(
+            context,
+            SessionId,
+            proof => proof with { HasFactor = true, ExpiresWhen = Now.AddHours(1) },
+            CancellationToken.None
+        );
+
+        var updated = await Proofs.GetOrDefaultAsync(context, SessionId, CancellationToken.None);
+        Assert.Equal(new InteractiveSessionProof(Now.AddMinutes(5), HasFactor: true), updated);
+        TimeProvider.Advance(TimeSpan.FromMinutes(3));
+        Assert.Null(await Proofs.GetOrDefaultAsync(context, SessionId, CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task UpdateAsync_SessionWithoutAProof_StartsNone()
+    {
+        var context = CreateContext();
+
+        await Proofs.UpdateAsync(
+            context,
+            SessionId,
+            proof => proof with { HasFactor = true },
+            CancellationToken.None
+        );
+
+        Assert.Null(await Proofs.GetOrDefaultAsync(context, SessionId, CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task UpdateAsync_RacingUpdates_KeepsEachOne()
+    {
+        var context = CreateContext();
+        await Proofs.StartAsync(context, SessionId, hasFactor: false, CancellationToken.None);
+
+        await Task.WhenAll(
+            Proofs
+                .UpdateAsync(
+                    context,
+                    SessionId,
+                    proof => proof with { HasFactor = true },
+                    CancellationToken.None
+                )
+                .AsTask(),
+            Proofs
+                .UpdateAsync(
+                    context,
+                    SessionId,
+                    proof => proof with { PendingKind = "totp", PendingFlowId = "flow-1" },
+                    CancellationToken.None
+                )
+                .AsTask()
+        );
+
+        var updated = await Proofs.GetOrDefaultAsync(context, SessionId, CancellationToken.None);
+        Assert.Equal(
+            new InteractiveSessionProof(Now.AddMinutes(5), HasFactor: true, "totp", "flow-1"),
+            updated
+        );
+    }
+
+    #endregion
+}

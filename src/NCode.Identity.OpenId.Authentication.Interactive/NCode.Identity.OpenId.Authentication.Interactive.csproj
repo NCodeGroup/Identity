@@ -18,6 +18,7 @@
 
     <ItemGroup>
         <ProjectReference Include="..\NCode.Identity.AspNetCore\NCode.Identity.AspNetCore.csproj" />
+        <ProjectReference Include="..\NCode.Identity.Coordination.Abstractions\NCode.Identity.Coordination.Abstractions.csproj" />
         <ProjectReference Include="..\NCode.Identity.OpenId.Abstractions\NCode.Identity.OpenId.Abstractions.csproj" />
         <ProjectReference Include="..\NCode.Identity.OpenId.Authentication.Abstractions\NCode.Identity.OpenId.Authentication.Abstractions.csproj" />
         <ProjectReference Include="..\NCode.Identity.OpenId.Authentication.Interactive.Abstractions\NCode.Identity.OpenId.Authentication.Interactive.Abstractions.csproj" />
@@ -28,6 +29,8 @@
     <ItemGroup>
         <PackageReference Include="JetBrains.Annotations" PrivateAssets="All" />
         <PackageReference Include="NCode.Buffers" />
+        <PackageReference Include="NCode.Coordination.Abstractions" />
+        <PackageReference Include="NCode.Coordination.Hosting" />
         <PackageReference Include="NCode.LiveCollections" />
         <PackageReference Include="Nerdbank.Streams" />
     </ItemGroup>

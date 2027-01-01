@@ -1,0 +1,193 @@
+// Copyright © NCode Group
+// SPDX-License-Identifier: Apache-2.0
+
+using System.Buffers;
+using System.Text.Json;
+using Microsoft.Extensions.Options;
+using NCode.Buffers;
+using NCode.Coordination;
+using NCode.Identity.Coordination;
+using NCode.Identity.OpenId.Contexts;
+
+namespace NCode.Identity.OpenId.Authentication.Interactive;
+
+/// <summary>
+/// Provides the default <see cref="IInteractiveSessionProofs"/>. It keeps each proof in an <see cref="IRecordService"/>
+/// record of the tenant's keyspace that expires with the proof, so any node of the cell reads a proof another node
+/// wrote. A coordination call that throws propagates the exception, so a change that needs a proof fails closed.
+/// </summary>
+// See ADR-1566.
+internal sealed class DefaultInteractiveSessionProofs(
+    IRecordService recordService,
+    IOptions<CoordinationHostOptions> hostOptions,
+    TimeProvider timeProvider
+) : IInteractiveSessionProofs
+{
+    /// <summary>
+    /// The purpose of the key of a session's proof.
+    /// </summary>
+    internal const string KeyPurpose = "session-proof";
+
+    /// <summary>
+    /// Gets how long a proof lasts.
+    /// </summary>
+    internal static TimeSpan Lifetime { get; } = TimeSpan.FromMinutes(5);
+
+    private IRecordService RecordService { get; } = recordService;
+    private IOptions<CoordinationHostOptions> HostOptions { get; } = hostOptions;
+    private TimeProvider TimeProvider { get; } = timeProvider;
+
+    /// <summary>
+    /// Creates the key a session's proof is stored under.
+    /// </summary>
+    /// <param name="openIdContext">The context whose tenant holds the session.</param>
+    /// <param name="sessionId">The identifier of the session.</param>
+    /// <returns>The key of the proof.</returns>
+    private CoordinationKey CreateKey(OpenIdContext openIdContext, string sessionId)
+    {
+        var keyspace = CoordinationKeyspaces.ForTenant(
+            HostOptions.Value,
+            openIdContext.Tenant.TenantId
+        );
+        return CoordinationKeys.Create(keyspace, KeyPurpose, sessionId);
+    }
+
+    /// <summary>
+    /// Writes a proof as JSON into a buffer.
+    /// </summary>
+    /// <param name="proof">The proof to write.</param>
+    /// <param name="destination">The buffer that receives the JSON.</param>
+    private static void Write(InteractiveSessionProof proof, IBufferWriter<byte> destination)
+    {
+        using var writer = new Utf8JsonWriter(destination);
+        JsonSerializer.Serialize(
+            writer,
+            proof,
+            InteractiveSessionProofJsonContext.Default.InteractiveSessionProof
+        );
+    }
+
+    /// <summary>
+    /// Reads the record of a proof that hasn't ended.
+    /// </summary>
+    /// <param name="key">The key of the proof.</param>
+    /// <param name="cancellationToken">The token to monitor for cancellation requests.</param>
+    /// <returns>The proof, its revision and the time it still has, or <see langword="null"/> when there is none or its
+    /// record is malformed.</returns>
+    private async ValueTask<(
+        InteractiveSessionProof Proof,
+        Revision Revision,
+        TimeToLive TimeToLive
+    )?> ReadOrDefaultAsync(CoordinationKey key, CancellationToken cancellationToken)
+    {
+        var stored = await RecordService.ReadAsync(key, options: null, cancellationToken);
+        if (stored is not { } value)
+            return null;
+
+        InteractiveSessionProof? proof;
+        try
+        {
+            proof = JsonSerializer.Deserialize(
+                value.Value.Span,
+                InteractiveSessionProofJsonContext.Default.InteractiveSessionProof
+            );
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+
+        var now = TimeProvider.GetUtcNow();
+        if (
+            proof is null
+            || !TimeToLive.TryCreateUntil(proof.ExpiresWhen, now, TimeSpan.Zero, out var timeToLive)
+        )
+        {
+            return null;
+        }
+
+        return (proof, value.Revision, timeToLive);
+    }
+
+    /// <inheritdoc />
+    public async ValueTask StartAsync(
+        OpenIdContext openIdContext,
+        string sessionId,
+        bool hasFactor,
+        CancellationToken cancellationToken
+    )
+    {
+        var key = CreateKey(openIdContext, sessionId);
+        var expiresWhen = TimeProvider.GetUtcNow() + Lifetime;
+        var proof = new InteractiveSessionProof(expiresWhen, hasFactor);
+        using var buffer = BufferFactory.CreateContiguousBufferWriter(isSensitive: false);
+        Write(proof, buffer);
+        var timeToLive = new TimeToLive(Lifetime);
+        var recordLifetime = RecordLifetime.ForTimeToLive(timeToLive);
+
+        // A session has one proof, so a new one takes the place of the one it has, and a lost race tries again.
+        while (true)
+        {
+            var created = await RecordService.CreateAsync(
+                key,
+                buffer.WrittenMemory,
+                recordLifetime,
+                options: null,
+                cancellationToken
+            );
+            if (created.IsWritten)
+                return;
+
+            await RecordService.TakeAsync(key, options: null, cancellationToken);
+        }
+    }
+
+    /// <inheritdoc />
+    public async ValueTask<InteractiveSessionProof?> GetOrDefaultAsync(
+        OpenIdContext openIdContext,
+        string sessionId,
+        CancellationToken cancellationToken
+    )
+    {
+        var key = CreateKey(openIdContext, sessionId);
+        var stored = await ReadOrDefaultAsync(key, cancellationToken);
+        return stored?.Proof;
+    }
+
+    /// <inheritdoc />
+    public async ValueTask UpdateAsync(
+        OpenIdContext openIdContext,
+        string sessionId,
+        Func<InteractiveSessionProof, InteractiveSessionProof> update,
+        CancellationToken cancellationToken
+    )
+    {
+        var key = CreateKey(openIdContext, sessionId);
+        while (true)
+        {
+            var stored = await ReadOrDefaultAsync(key, cancellationToken);
+            if (
+                stored
+                is not { Proof: var proof, Revision: var revision, TimeToLive: var timeToLive }
+            )
+            {
+                return;
+            }
+
+            var updated = update(proof) with { ExpiresWhen = proof.ExpiresWhen };
+            using var buffer = BufferFactory.CreateContiguousBufferWriter(isSensitive: false);
+            Write(updated, buffer);
+            var recordLifetime = RecordLifetime.ForTimeToLive(timeToLive);
+            var swapped = await RecordService.CompareAndSwapAsync(
+                key,
+                revision,
+                buffer.WrittenMemory,
+                recordLifetime,
+                options: null,
+                cancellationToken
+            );
+            if (swapped.IsWritten)
+                return;
+        }
+    }
+}

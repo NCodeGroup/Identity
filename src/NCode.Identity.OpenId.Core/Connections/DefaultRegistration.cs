@@ -56,6 +56,11 @@ internal static class DefaultRegistration
                 DefaultServerOwnedClaimTypeCatalogWarmup
             >();
 
+            serviceCollection.TryAddSingleton<
+                IConnectionClaimMappingValidator,
+                DefaultConnectionClaimMappingValidator
+            >();
+
             return builder;
         }
     }

@@ -1118,6 +1118,26 @@ NCode.Identity.OpenId.Connections.ServerOwnedClaimType
 NCode.Identity.OpenId.Connections.ServerOwnedClaimType.Name.get -> string!
 NCode.Identity.OpenId.Connections.ServerOwnedClaimType.Name.init -> void
 NCode.Identity.OpenId.Connections.ServerOwnedClaimType.ServerOwnedClaimType() -> void
+NCode.Identity.OpenId.Connections.ConnectionClaimMapping
+NCode.Identity.OpenId.Connections.ConnectionClaimMapping.Claims.get -> System.Collections.Generic.IReadOnlyDictionary<string!, System.Collections.Generic.IReadOnlyList<string!>!>?
+NCode.Identity.OpenId.Connections.ConnectionClaimMapping.Claims.init -> void
+NCode.Identity.OpenId.Connections.ConnectionClaimMapping.ConnectionClaimMapping() -> void
+NCode.Identity.OpenId.Connections.ConnectionClaimMapping.ExtensionData.get -> System.Collections.Generic.Dictionary<string!, System.Text.Json.JsonElement>?
+NCode.Identity.OpenId.Connections.ConnectionClaimMapping.ExtensionData.set -> void
+NCode.Identity.OpenId.Connections.ConnectionClaimMapping.TrustAuthenticationMethods.get -> bool
+NCode.Identity.OpenId.Connections.ConnectionClaimMapping.TrustAuthenticationMethods.init -> void
+NCode.Identity.OpenId.Connections.ConnectionClaimMapping.TrustUnmarkedEmail.get -> bool
+NCode.Identity.OpenId.Connections.ConnectionClaimMapping.TrustUnmarkedEmail.init -> void
+NCode.Identity.OpenId.Connections.ConnectionClaimMapping.TrustedEmailDomains.get -> System.Collections.Generic.IReadOnlyList<string!>!
+NCode.Identity.OpenId.Connections.ConnectionClaimMapping.TrustedEmailDomains.init -> void
+NCode.Identity.OpenId.Connections.ConnectionClaimMappingMembers
+const NCode.Identity.OpenId.Connections.ConnectionClaimMappingMembers.ClaimMapping = "claim_mapping" -> string!
+const NCode.Identity.OpenId.Connections.ConnectionClaimMappingMembers.Claims = "claims" -> string!
+const NCode.Identity.OpenId.Connections.ConnectionClaimMappingMembers.TrustAuthenticationMethods = "trust_authentication_methods" -> string!
+const NCode.Identity.OpenId.Connections.ConnectionClaimMappingMembers.TrustUnmarkedEmail = "trust_unmarked_email" -> string!
+const NCode.Identity.OpenId.Connections.ConnectionClaimMappingMembers.TrustedEmailDomains = "trusted_email_domains" -> string!
+NCode.Identity.OpenId.Connections.IConnectionClaimMappingValidator
+NCode.Identity.OpenId.Connections.IConnectionClaimMappingValidator.Validate(System.Text.Json.JsonElement claimMapping, NCode.Identity.Settings.IReadOnlySettingCollection! tenantSettings) -> string?
 NCode.Identity.OpenId.Connections.ConnectionDefaults
 const NCode.Identity.OpenId.Connections.ConnectionDefaults.Name = "local" -> string!
 NCode.Identity.OpenId.Connections.ConnectionNameRules

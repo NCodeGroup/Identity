@@ -3,20 +3,20 @@
 
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 using NCode.Buffers;
+using NCode.Identity.Cryptography;
 using NCode.Identity.OpenId;
 using NCode.Identity.OpenId.Accounts.DataContracts;
 using NCode.Identity.OpenId.Accounts.Stores;
 using NCode.Identity.OpenId.Authentication.Clients;
 using NCode.Identity.OpenId.Connections;
-using NCode.Identity.OpenId.Management;
 using NCode.Identity.OpenId.Persistence.DataContracts;
 using NCode.Identity.OpenId.Persistence.Stores;
 using NCode.Identity.OpenId.Settings;
 using NCode.Identity.OpenId.Tenants;
 using NCode.Identity.Secrets.Persistence.DataContracts;
 using NCode.Identity.Server.Logging;
-using NCode.Jose;
 using NCode.Mediator;
 
 namespace NCode.Identity.Server.DevelopmentEnvironment;
@@ -37,12 +37,15 @@ namespace NCode.Identity.Server.DevelopmentEnvironment;
 /// match its configuration is left as it is, and one that differs is removed, with its grants, codes and tokens, and
 /// stored again from the configuration. A BFF client entry that names a client id but lacks its key set or its redirect
 /// URIs is skipped with a warning that names the missing configuration keys. The administrator's password must meet the
-/// tenant's password policy, and a refused one stops the seeding with an error naming the administrator.
+/// tenant's password policy, and a refused one stops the seeding with an error naming the administrator. The
+/// administrator's principal holds a persisted <c>GlobalAdmin</c> role assignment at the platform node, which the
+/// management API reads, and an existing administrator that lacks it gets it.
 /// </remarks>
-// See ADR-1140 and ADR-1206.
+// See ADR-1140, ADR-1206 and ADR-1417.
 internal sealed class DeveloperInteractiveSeedHandler(
-    DeveloperInteractiveSeedOptions options,
+    IOptions<DeveloperInteractiveSeedOptions> optionsAccessor,
     IClientKeyImporter clientKeyImporter,
+    ICryptoService cryptoService,
     TimeProvider timeProvider,
     SeededClientValidator seededClientValidator,
     SeededLocalAccountValidator seededLocalAccountValidator,
@@ -54,8 +57,9 @@ internal sealed class DeveloperInteractiveSeedHandler(
     private static string[] BffGrantTypes { get; } =
     [OpenIdProtocol.GrantTypes.AuthorizationCode, OpenIdProtocol.GrantTypes.RefreshToken];
 
-    private DeveloperInteractiveSeedOptions Options { get; } = options;
+    private DeveloperInteractiveSeedOptions Options { get; } = optionsAccessor.Value;
     private IClientKeyImporter ClientKeyImporter { get; } = clientKeyImporter;
+    private ICryptoService CryptoService { get; } = cryptoService;
     private TimeProvider TimeProvider { get; } = timeProvider;
     private SeededClientValidator SeededClientValidator { get; } = seededClientValidator;
     private SeededLocalAccountValidator SeededLocalAccountValidator { get; } =
@@ -366,11 +370,38 @@ internal sealed class DeveloperInteractiveSeedHandler(
             username,
             cancellationToken
         );
-        if (existing is not null)
-        {
-            return;
-        }
+        var account =
+            existing
+            ?? await AddAdminAccountAsync(
+                context,
+                connection,
+                store,
+                username,
+                password,
+                cancellationToken
+            );
 
+        var principalId = await EnsurePrincipalAsync(context, account, cancellationToken);
+
+        var roleAssignmentStore = context.StoreManager.GetStore<IRoleAssignmentStore>();
+        await GlobalAdminRoleAssignment.EnsureAsync(
+            roleAssignmentStore,
+            CryptoService,
+            context.TenantId,
+            principalId,
+            cancellationToken
+        );
+    }
+
+    private async ValueTask<PersistedLocalAccount> AddAdminAccountAsync(
+        TenantSeedContext context,
+        PersistedConnection connection,
+        ILocalAccountStore store,
+        string username,
+        string password,
+        CancellationToken cancellationToken
+    )
+    {
         var account = new PersistedLocalAccount
         {
             TenantId = context.TenantId,
@@ -381,14 +412,7 @@ internal sealed class DeveloperInteractiveSeedHandler(
             Email = Options.AdminEmail,
             EmailVerified = true,
             IsEnabled = true,
-            Claims =
-            [
-                new PersistedLocalAccountClaim
-                {
-                    Type = JoseClaimNames.Payload.Role,
-                    Value = BuiltInRoles.GlobalAdmin,
-                },
-            ],
+            Claims = [],
             ConcurrencyToken = string.Empty,
         };
 
@@ -415,6 +439,52 @@ internal sealed class DeveloperInteractiveSeedHandler(
         );
 
         await store.AddAsync(account, buffer, cancellationToken);
+
+        return account;
+    }
+
+    // A role assignment names a principal, and the first sign-in is what otherwise provisions an account's principal,
+    // so the seed provisions it, under the identity that the sign-in then resolves.
+    private async ValueTask<string> EnsurePrincipalAsync(
+        TenantSeedContext context,
+        PersistedLocalAccount account,
+        CancellationToken cancellationToken
+    )
+    {
+        var identityStore = context.StoreManager.GetStore<IFederatedIdentityStore>();
+        var existing = await identityStore.GetByConnectionSubjectAsync(
+            account.ConnectionId,
+            account.LocalAccountId,
+            cancellationToken
+        );
+        if (existing is not null)
+        {
+            return existing.PrincipalId;
+        }
+
+        var principal = new PersistedFederatedPrincipal
+        {
+            TenantId = context.TenantId,
+            PrincipalId = CryptoService.GenerateResourceId(),
+            ConcurrencyToken = string.Empty,
+        };
+        var principalStore = context.StoreManager.GetStore<IFederatedPrincipalStore>();
+        await principalStore.AddAsync(principal, cancellationToken);
+
+        var identity = new PersistedFederatedIdentity
+        {
+            TenantId = context.TenantId,
+            FederatedIdentityId = CryptoService.GenerateResourceId(),
+            PrincipalId = principal.PrincipalId,
+            ConnectionId = account.ConnectionId,
+            Issuer = null,
+            Subject = account.LocalAccountId,
+            JoinKey = null,
+            ConcurrencyToken = string.Empty,
+        };
+        await identityStore.AddAsync(identity, cancellationToken);
+
+        return principal.PrincipalId;
     }
 
     private bool TargetsTenant(TenantSeedContext context) =>

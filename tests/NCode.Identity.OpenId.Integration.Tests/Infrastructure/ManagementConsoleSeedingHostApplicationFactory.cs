@@ -8,11 +8,15 @@ namespace NCode.Identity.OpenId.Integration.Tests.Infrastructure;
 /// <summary>
 /// A <see cref="HostApplicationFactory"/> that seeds the developer clients of the host's Development overlay, with the
 /// public key set of the management console's client supplied the way the local-development orchestration supplies it,
-/// so the console can log in through the host.
+/// so the console can log in through the host, and the developer administrator when its password is given.
 /// </summary>
 /// <param name="consoleClientJwks">The JSON text of the console client's public JSON Web Key Set.</param>
-public sealed class ManagementConsoleSeedingHostApplicationFactory(string consoleClientJwks)
-    : HostApplicationFactory
+/// <param name="adminPassword">The password of the developer administrator, or <see langword="null"/> to seed
+/// none.</param>
+public sealed class ManagementConsoleSeedingHostApplicationFactory(
+    string consoleClientJwks,
+    string? adminPassword = null
+) : HostApplicationFactory
 {
     /// <inheritdoc />
     protected override bool SeedsDeveloperClients => true;
@@ -25,5 +29,7 @@ public sealed class ManagementConsoleSeedingHostApplicationFactory(string consol
         // The seed's options are bound while the host's services are composed, which is before the application
         // configuration that ConfigureAppConfiguration contributes is complete.
         builder.UseSetting("DeveloperInteractiveSeed:BffClients:0:Jwks", consoleClientJwks);
+        if (adminPassword is not null)
+            builder.UseSetting("DeveloperInteractiveSeed:AdminPassword", adminPassword);
     }
 }

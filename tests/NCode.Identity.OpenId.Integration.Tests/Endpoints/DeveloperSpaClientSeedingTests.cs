@@ -24,8 +24,8 @@ public class DeveloperSpaClientSeedingTests(DeveloperSeedingHostApplicationFacto
 
     private IReadOnlyList<DeveloperSpaClientSeed> GetSeededSpaClients() =>
         Factory
-            .Services.GetRequiredService<DeveloperInteractiveSeedOptions>()
-            .SpaClients.Where(spaClient => spaClient.ShouldSeed)
+            .Services.GetRequiredService<IOptions<DeveloperInteractiveSeedOptions>>()
+            .Value.SpaClients.Where(spaClient => spaClient.ShouldSeed)
             .ToList();
 
     [Fact]

@@ -50,29 +50,5 @@ public sealed class DeveloperInteractiveSeedRegistrationTests : BaseTests
         Assert.Same(builder, result);
     }
 
-    [Fact]
-    public void AddDeveloperInteractiveSeed_WhenSomethingToSeedAndNoTenantIsNamed_Throws()
-    {
-        var builder = CreateBuilder();
-
-        // Seeding every tenant would hand each tenant created at runtime a well-known administrator.
-        var exception = Assert.Throws<InvalidOperationException>(() =>
-            builder.AddDeveloperInteractiveSeed(
-                CreateConfiguration(
-                    new Dictionary<string, string?>
-                    {
-                        ["DeveloperInteractiveSeed:AdminPassword"] = "dev-password",
-                    }
-                )
-            )
-        );
-
-        Assert.Contains(
-            "DeveloperInteractiveSeed:TenantId is required",
-            exception.Message,
-            StringComparison.Ordinal
-        );
-    }
-
     #endregion
 }

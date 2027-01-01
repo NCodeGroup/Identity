@@ -1,0 +1,276 @@
+// Copyright © NCode Group
+// SPDX-License-Identifier: Apache-2.0
+
+using System.Collections.Immutable;
+using System.Diagnostics.CodeAnalysis;
+using System.Text.Json;
+
+namespace NCode.Identity.OpenId.Connections.OpenIdConnect;
+
+/// <summary>
+/// The options of an <c>oidc</c> connection: a closed object that names one upstream OpenID provider and the client
+/// the tenant holds there.
+/// </summary>
+// See ADR-1562, ADR-1563 and ADR-1564.
+internal sealed class OpenIdConnectConnectionOptions
+{
+    internal const string IssuerMember = "issuer";
+    internal const string ClientIdMember = "client_id";
+    internal const string ClientAuthenticationMethodMember = "client_authentication_method";
+    internal const string ScopesMember = "scopes";
+    private const string OpenIdScope = "openid";
+
+    private static ImmutableArray<string> ClientAuthenticationMethods { get; } =
+    [
+        OpenIdProtocol.ClientAuthenticationMethods.ClientSecretBasic,
+        OpenIdProtocol.ClientAuthenticationMethods.ClientSecretPost,
+        OpenIdProtocol.ClientAuthenticationMethods.PrivateKeyJwt,
+    ];
+
+    private static ImmutableArray<string> KnownMembers { get; } =
+    [
+        IssuerMember,
+        ClientIdMember,
+        ClientAuthenticationMethodMember,
+        ScopesMember,
+        ConnectionClaimMappingMembers.ClaimMapping,
+    ];
+
+    /// <summary>
+    /// Gets the claims the <c>oidc</c> strategy reads when a mapping lists none, each from the upstream claim of the
+    /// same name.
+    /// </summary>
+    internal static IReadOnlyDictionary<string, ImmutableArray<string>> DefaultClaims { get; } =
+        new[]
+        {
+            "name",
+            "given_name",
+            "family_name",
+            "middle_name",
+            "nickname",
+            "preferred_username",
+            "profile",
+            "picture",
+            "website",
+            "gender",
+            "birthdate",
+            "zoneinfo",
+            "locale",
+            "email",
+            "phone_number",
+        }.ToImmutableDictionary(
+            claim => claim,
+            claim => ImmutableArray.Create(claim),
+            StringComparer.Ordinal
+        );
+
+    /// <summary>
+    /// Gets the scopes the connection sends when its options list none.
+    /// </summary>
+    private static ImmutableArray<string> DefaultScopes { get; } = ["openid", "profile", "email"];
+
+    /// <summary>
+    /// Gets the issuer of the upstream provider.
+    /// </summary>
+    public required string Issuer { get; init; }
+
+    /// <summary>
+    /// Gets the identifier of the client the tenant holds at the provider.
+    /// </summary>
+    public required string ClientId { get; init; }
+
+    /// <summary>
+    /// Gets the method the client authenticates with at the provider's token endpoint.
+    /// </summary>
+    public required string ClientAuthenticationMethod { get; init; }
+
+    /// <summary>
+    /// Gets the scopes the connection sends, <c>openid</c> first and once.
+    /// </summary>
+    public required ImmutableArray<string> Scopes { get; init; }
+
+    /// <summary>
+    /// Gets the mapping of the provider's claims.
+    /// </summary>
+    public required ConnectionClaimMapping ClaimMapping { get; init; }
+
+    /// <summary>
+    /// Determines whether a value is a scope token.
+    /// </summary>
+    private static bool IsScopeToken(string value) =>
+        value.Length > 0 && value.All(c => c is '!' or (>= '#' and <= '[') or (>= ']' and <= '~'));
+
+    private static string? ReadString(JsonElement options, string member) =>
+        options.TryGetProperty(member, out var element) && element.ValueKind == JsonValueKind.String
+            ? element.GetString()
+            : null;
+
+    private static bool TryParseIssuer(
+        JsonElement options,
+        [NotNullWhen(false)] out string? error,
+        out string issuer
+    )
+    {
+        issuer = string.Empty;
+        var value = ReadString(options, IssuerMember);
+        if (string.IsNullOrEmpty(value))
+        {
+            error =
+                $"{IssuerMember}: The options of an oidc connection must have an '{IssuerMember}' string.";
+            return false;
+        }
+
+        issuer = value;
+        var isAbsolute = Uri.TryCreate(issuer, UriKind.Absolute, out var uri);
+        if (
+            !isAbsolute
+            || uri is null
+            || uri.Scheme != Uri.UriSchemeHttps
+            || issuer.Contains('?')
+            || issuer.Contains('#')
+            || uri.UserInfo.Length > 0
+        )
+        {
+            error =
+                $"{IssuerMember}: The issuer must be an absolute https URL without a query or a fragment.";
+            return false;
+        }
+
+        error = null;
+        return true;
+    }
+
+    private static bool TryParseScopes(
+        JsonElement options,
+        [NotNullWhen(false)] out string? error,
+        out ImmutableArray<string> scopes
+    )
+    {
+        scopes = DefaultScopes;
+        if (!options.TryGetProperty(ScopesMember, out var element))
+        {
+            error = null;
+            return true;
+        }
+
+        if (element.ValueKind != JsonValueKind.Array)
+        {
+            error =
+                $"{ScopesMember}: The '{ScopesMember}' member must be an array of scope tokens.";
+            return false;
+        }
+
+        var builder = ImmutableArray.CreateBuilder<string>();
+        builder.Add(OpenIdScope);
+        foreach (var item in element.EnumerateArray())
+        {
+            var scope = item.ValueKind == JsonValueKind.String ? item.GetString() : null;
+            if (scope is null || !IsScopeToken(scope))
+            {
+                error =
+                    $"{ScopesMember}: Each scope must be a string without white space, quotes or backslashes.";
+                return false;
+            }
+
+            if (!builder.Contains(scope, StringComparer.Ordinal))
+            {
+                builder.Add(scope);
+            }
+        }
+
+        scopes = builder.ToImmutable();
+        error = null;
+        return true;
+    }
+
+    /// <summary>
+    /// Reads the options of an <c>oidc</c> connection.
+    /// </summary>
+    /// <param name="options">The options document.</param>
+    /// <param name="parsed">The options, when they are valid.</param>
+    /// <param name="error">A description that starts with the member it names and <c>": "</c>, when they are not.</param>
+    /// <returns><see langword="true"/> when the options are valid.</returns>
+    internal static bool TryParse(
+        JsonElement options,
+        [NotNullWhen(true)] out OpenIdConnectConnectionOptions? parsed,
+        [NotNullWhen(false)] out string? error
+    )
+    {
+        parsed = null;
+        if (options.ValueKind != JsonValueKind.Object)
+        {
+            error = $"{IssuerMember}: The options of an oidc connection must be a JSON object.";
+            return false;
+        }
+
+        foreach (var property in options.EnumerateObject())
+        {
+            if (!KnownMembers.Contains(property.Name))
+            {
+                error =
+                    $"{property.Name}: The options of an oidc connection have no '{property.Name}' member.";
+                return false;
+            }
+        }
+
+        if (!TryParseIssuer(options, out error, out var issuer))
+        {
+            return false;
+        }
+
+        var clientId = ReadString(options, ClientIdMember);
+        if (string.IsNullOrWhiteSpace(clientId))
+        {
+            error =
+                $"{ClientIdMember}: The options of an oidc connection must have a '{ClientIdMember}' string.";
+            return false;
+        }
+
+        var method = ReadString(options, ClientAuthenticationMethodMember);
+        if (method is null || !ClientAuthenticationMethods.Contains(method))
+        {
+            var allowed = string.Join(", ", ClientAuthenticationMethods);
+            error =
+                $"{ClientAuthenticationMethodMember}: The '{ClientAuthenticationMethodMember}' must be one of {allowed}.";
+            return false;
+        }
+
+        if (!TryParseScopes(options, out error, out var scopes))
+        {
+            return false;
+        }
+
+        var claimMapping = new ConnectionClaimMapping();
+        if (
+            options.TryGetProperty(
+                ConnectionClaimMappingMembers.ClaimMapping,
+                out var mappingElement
+            )
+        )
+        {
+            try
+            {
+                claimMapping =
+                    mappingElement.Deserialize<ConnectionClaimMapping>()
+                    ?? throw new JsonException("The claim mapping is null.");
+            }
+            catch (JsonException)
+            {
+                error =
+                    $"{ConnectionClaimMappingMembers.ClaimMapping}: The claim mapping is not valid.";
+                return false;
+            }
+        }
+
+        parsed = new OpenIdConnectConnectionOptions
+        {
+            Issuer = issuer,
+            ClientId = clientId,
+            ClientAuthenticationMethod = method,
+            Scopes = scopes,
+            ClaimMapping = claimMapping,
+        };
+        error = null;
+        return true;
+    }
+}

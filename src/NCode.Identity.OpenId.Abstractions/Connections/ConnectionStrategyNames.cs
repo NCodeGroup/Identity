@@ -18,6 +18,11 @@ public static class ConnectionStrategyNames
     public const string Local = "local";
 
     /// <summary>
+    /// The strategy of a connection that trusts one upstream OpenID provider.
+    /// </summary>
+    public const string OpenIdConnect = "oidc";
+
+    /// <summary>
     /// Determines whether a connection's strategy is the <see cref="Local"/> strategy.
     /// </summary>
     /// <param name="strategy">The name of the connection's strategy.</param>

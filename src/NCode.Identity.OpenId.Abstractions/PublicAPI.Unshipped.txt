@@ -1186,6 +1186,7 @@ NCode.Identity.OpenId.Connections.ConnectionAllowances
 static NCode.Identity.OpenId.Connections.ConnectionAllowances.IsAllowed(NCode.Identity.Settings.IReadOnlySettingCollection! clientSettings, string? connectionName) -> bool
 NCode.Identity.OpenId.Connections.ConnectionStrategyNames
 const NCode.Identity.OpenId.Connections.ConnectionStrategyNames.Local = "local" -> string!
+const NCode.Identity.OpenId.Connections.ConnectionStrategyNames.OpenIdConnect = "oidc" -> string!
 static NCode.Identity.OpenId.Connections.ConnectionStrategyNames.IsLocal(string? strategy) -> bool
 NCode.Identity.OpenId.Connections.ConnectionCredentials
 NCode.Identity.OpenId.Connections.ConnectionCredentials.ConnectionCredentials(System.Collections.Generic.IEnumerable<NCode.Secrets.Keys.SecretKey!>! keys) -> void

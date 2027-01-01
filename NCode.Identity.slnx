@@ -59,6 +59,7 @@
         <Project Path="src/NCode.Identity.OpenId.Authentication/NCode.Identity.OpenId.Authentication.csproj" />
         <Project Path="src/NCode.Identity.OpenId.Client.Abstractions/NCode.Identity.OpenId.Client.Abstractions.csproj" />
         <Project Path="src/NCode.Identity.OpenId.Client/NCode.Identity.OpenId.Client.csproj" />
+        <Project Path="src/NCode.Identity.OpenId.Connections.OpenIdConnect/NCode.Identity.OpenId.Connections.OpenIdConnect.csproj" />
         <Project Path="src/NCode.Identity.OpenId.Core/NCode.Identity.OpenId.Core.csproj" />
         <Project Path="src/NCode.Identity.OpenId.GlobalDirectory.Abstractions/NCode.Identity.OpenId.GlobalDirectory.Abstractions.csproj" />
         <Project Path="src/NCode.Identity.OpenId.GlobalDirectory.Server/NCode.Identity.OpenId.GlobalDirectory.Server.csproj" />
@@ -122,6 +123,7 @@
         <Project Path="tests/NCode.Identity.OpenId.Accounts.Management.Tests/NCode.Identity.OpenId.Accounts.Management.Tests.csproj" />
         <Project Path="tests/NCode.Identity.OpenId.Authentication.Interactive.Tests/NCode.Identity.OpenId.Authentication.Interactive.Tests.csproj" />
         <Project Path="tests/NCode.Identity.OpenId.Client.Tests/NCode.Identity.OpenId.Client.Tests.csproj" />
+        <Project Path="tests/NCode.Identity.OpenId.Connections.OpenIdConnect.Tests/NCode.Identity.OpenId.Connections.OpenIdConnect.Tests.csproj" />
         <Project Path="tests/NCode.Identity.OpenId.Core.Tests/NCode.Identity.OpenId.Core.Tests.csproj" />
         <Project Path="tests/NCode.Identity.OpenId.GlobalDirectory.Host.EndToEnd.Tests/NCode.Identity.OpenId.GlobalDirectory.Host.EndToEnd.Tests.csproj" />
         <Project Path="tests/NCode.Identity.OpenId.GlobalDirectory.Host.Tests/NCode.Identity.OpenId.GlobalDirectory.Host.Tests.csproj" />

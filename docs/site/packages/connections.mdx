@@ -1,0 +1,22 @@
+---
+title: Enterprise connections
+description: The package that connects a tenant to an upstream OpenID provider, so its users sign in through that provider.
+sidebar:
+  label: Enterprise connections
+  order: 16
+---
+
+An enterprise connection trusts one upstream identity provider. The Enterprise connections package holds the opt-in
+`oidc` connection strategy, which signs a tenant's users in through an upstream OpenID provider with the authorization
+code flow and PKCE, and judges the tokens that provider issued.
+
+## Packages
+
+- [`NCode.Identity.OpenId.Connections.OpenIdConnect`](https://www.nuget.org/packages/NCode.Identity.OpenId.Connections.OpenIdConnect)
+  is the opt-in `oidc` connection strategy: a tenant's connection that trusts one upstream OpenID provider, signs users
+  in through it and judges the tokens it issued.
+
+## Which package a host references
+
+A host that connects its tenants to upstream OpenID providers references
+`NCode.Identity.OpenId.Connections.OpenIdConnect`.

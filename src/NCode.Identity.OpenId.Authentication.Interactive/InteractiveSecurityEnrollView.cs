@@ -1,0 +1,19 @@
+// Copyright © NCode Group
+// SPDX-License-Identifier: Apache-2.0
+
+namespace NCode.Identity.OpenId.Authentication.Interactive;
+
+/// <summary>
+/// The content of the page that sets a pending second factor up.
+/// </summary>
+/// <param name="Kind">The kind of the second factor, which the form posts.</param>
+/// <param name="KindName">The name of the kind in the language of the page, which titles the page and is the name the
+/// form suggests.</param>
+/// <param name="FlowId">The handle of the pending enrollment, which the form posts.</param>
+/// <param name="Setup">What the end user sets the second factor up with. The caller owns it.</param>
+internal sealed record InteractiveSecurityEnrollView(
+    string Kind,
+    string KindName,
+    string FlowId,
+    InteractiveSecondFactorSetup Setup
+);

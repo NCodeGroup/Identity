@@ -11,6 +11,7 @@ using NCode.Identity.Persistence;
 using NCode.Identity.Persistence.Stores;
 using NCode.Identity.Secrets.Persistence;
 using NCode.Identity.Secrets.Persistence.DataContracts;
+using NCode.Secrets;
 
 namespace NCode.Identity.OpenId.Persistence.EntityFramework.Stores;
 
@@ -71,15 +72,28 @@ public sealed class ConnectionStoreSecretsTests : IAsyncLifetime
             dbContext
         );
 
-    private static PersistedSecret CreateSecret(string secretId) =>
+    // A shared secret the provider issued: it has no use, no algorithm and no public half.
+    private static PersistedSecret CreateSharedSecret(string secretId) =>
         new PersistedSecretBuilder
         {
             SecretId = secretId,
-            Use = "sig",
-            Algorithm = "PS256",
             Origin = SecretOrigins.Supplied,
             EncodedValue = $"value-of-{secretId}",
-            PublicKey = "public-key",
+        }.Build();
+
+    // A key pair the server generated, whose public half is stored beside it.
+    private static PersistedSecret CreateKeyPair(string secretId) =>
+        new PersistedSecretBuilder
+        {
+            SecretId = secretId,
+            Use = SecretKeyUses.Signature,
+            Algorithm = "PS256",
+            SecretType = SecretTypes.Rsa,
+            SecretEncoding = SecretEncodings.Pkcs8,
+            Origin = SecretOrigins.Generated,
+            KeySizeBits = 2048,
+            EncodedValue = $"value-of-{secretId}",
+            PublicKey = $"public-key-of-{secretId}",
         }.Build();
 
     private async ValueTask SeedAsync(CancellationToken cancellationToken)
@@ -103,7 +117,7 @@ public sealed class ConnectionStoreSecretsTests : IAsyncLifetime
                 TenantId = TenantId,
                 ConnectionId = ConnectionId,
                 Name = "corp",
-                Secrets = [CreateSecret("secret-1")],
+                Secrets = [CreateSharedSecret("secret-1")],
             }.Build(),
             cancellationToken
         );
@@ -113,7 +127,7 @@ public sealed class ConnectionStoreSecretsTests : IAsyncLifetime
                 TenantId = TenantId,
                 ConnectionId = OtherConnectionId,
                 Name = "other",
-                Secrets = [CreateSecret("other-secret")],
+                Secrets = [CreateSharedSecret("other-secret")],
             }.Build(),
             cancellationToken
         );
@@ -143,7 +157,7 @@ public sealed class ConnectionStoreSecretsTests : IAsyncLifetime
     #region AddAsync Tests
 
     [Fact]
-    public async Task AddAsync_WhenTheConnectionHoldsASecret_StoresItWithTheConnection()
+    public async Task AddAsync_WhenTheConnectionHoldsASharedSecret_StoresItWithTheConnection()
     {
         await SeedAsync(CancellationToken.None);
 
@@ -152,11 +166,36 @@ public sealed class ConnectionStoreSecretsTests : IAsyncLifetime
         var secret = Assert.Single(connection.Secrets.Value);
         Assert.Equal("secret-1", secret.SecretId);
         Assert.Equal("value-of-secret-1", secret.EncodedValue);
-        Assert.Equal("public-key", secret.PublicKey);
+        Assert.Null(secret.PublicKey);
         Assert.Equal(SecretOrigins.Supplied, secret.Origin);
         Assert.Equal(TenantId, connection.Secrets.TenantId);
         Assert.Equal(ConnectionId, connection.Secrets.ConnectionId);
         Assert.NotEmpty(connection.Secrets.ConcurrencyToken);
+    }
+
+    [Fact]
+    public async Task AddAsync_WhenTheConnectionHoldsAKeyPair_StoresItsPublicHalfBesideIt()
+    {
+        await SeedAsync(CancellationToken.None);
+        await Store.AddAsync(
+            new PersistedConnectionBuilder
+            {
+                TenantId = TenantId,
+                ConnectionId = "conn-3",
+                Name = "third",
+                Secrets = [CreateKeyPair("key-1")],
+            }.Build(),
+            CancellationToken.None
+        );
+        await SaveAsync(CancellationToken.None);
+
+        var connection = await Store.GetOrDefaultAsync("conn-3", CancellationToken.None);
+
+        Assert.NotNull(connection);
+        var secret = Assert.Single(connection.Secrets.Value);
+        Assert.Equal("value-of-key-1", secret.EncodedValue);
+        Assert.Equal("public-key-of-key-1", secret.PublicKey);
+        Assert.Equal(SecretOrigins.Generated, secret.Origin);
     }
 
     #endregion
@@ -240,7 +279,7 @@ public sealed class ConnectionStoreSecretsTests : IAsyncLifetime
                 TenantId = TenantId,
                 ConnectionId = "conn-3",
                 Name = "third",
-                Secrets = [CreateSecret("third-secret")],
+                Secrets = [CreateSharedSecret("third-secret")],
             }.Build(),
             CancellationToken.None
         );
@@ -317,7 +356,7 @@ public sealed class ConnectionStoreSecretsTests : IAsyncLifetime
     {
         await SeedAsync(CancellationToken.None);
         var before = await ReadAsync(CancellationToken.None);
-        var secret = CreateSecret("secret-2");
+        var secret = CreateSharedSecret("secret-2");
 
         await Store.AddSecretAsync(ConnectionId, secret, CancellationToken.None);
         await SaveAsync(CancellationToken.None);
@@ -338,7 +377,7 @@ public sealed class ConnectionStoreSecretsTests : IAsyncLifetime
         await Assert.ThrowsAsync<InvalidOperationException>(async () =>
             await Store.AddSecretAsync(
                 ConnectionId,
-                CreateSecret("Secret-1"),
+                CreateSharedSecret("Secret-1"),
                 CancellationToken.None
             )
         );
@@ -361,7 +400,7 @@ public sealed class ConnectionStoreSecretsTests : IAsyncLifetime
             var otherStore = CreateStore(otherContext);
             await otherStore.AddSecretAsync(
                 ConnectionId,
-                CreateSecret("secret-2"),
+                CreateSharedSecret("secret-2"),
                 CancellationToken.None
             );
             await otherContext.SaveChangesAsync();
@@ -383,8 +422,10 @@ public sealed class ConnectionStoreSecretsTests : IAsyncLifetime
     public async Task UpdateSecretAsync_ChangesTheMetadataAndKeepsTheMaterial()
     {
         await SeedAsync(CancellationToken.None);
+        await Store.AddSecretAsync(ConnectionId, CreateKeyPair("key-1"), CancellationToken.None);
+        await SaveAsync(CancellationToken.None);
         var before = await ReadAsync(CancellationToken.None);
-        var secret = Assert.Single(before.Secrets.Value);
+        var secret = before.Secrets.Value.Single(item => item.SecretId == "key-1");
         var expiresWhen = secret.ExpiresWhen.AddYears(1);
 
         await Store.UpdateSecretAsync(
@@ -400,10 +441,10 @@ public sealed class ConnectionStoreSecretsTests : IAsyncLifetime
         await SaveAsync(CancellationToken.None);
 
         var after = await ReadAsync(CancellationToken.None);
-        var updated = Assert.Single(after.Secrets.Value);
+        var updated = after.Secrets.Value.Single(item => item.SecretId == "key-1");
         Assert.Equal("RS256", updated.Algorithm);
         Assert.Equal(expiresWhen, updated.ExpiresWhen);
-        Assert.Equal("value-of-secret-1", updated.EncodedValue);
+        Assert.Equal("value-of-key-1", updated.EncodedValue);
         Assert.NotEqual(before.Secrets.ConcurrencyToken, after.Secrets.ConcurrencyToken);
     }
 
@@ -434,7 +475,7 @@ public sealed class ConnectionStoreSecretsTests : IAsyncLifetime
         var exception = await Assert.ThrowsAsync<InvalidOperationException>(async () =>
             await Store.UpdateSecretAsync(
                 ConnectionId,
-                CreateSecret("other-secret"),
+                CreateSharedSecret("other-secret"),
                 CancellationToken.None
             )
         );

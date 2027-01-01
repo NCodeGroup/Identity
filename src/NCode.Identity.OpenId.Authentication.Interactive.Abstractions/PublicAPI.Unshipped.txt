@@ -47,6 +47,8 @@ NCode.Identity.OpenId.Authentication.Interactive.InteractiveAuthenticationOption
 NCode.Identity.OpenId.Authentication.Interactive.InteractiveAuthenticationOptions.BundleRootPath.get -> string?
 NCode.Identity.OpenId.Authentication.Interactive.InteractiveAuthenticationOptions.BundleRootPath.set -> void
 NCode.Identity.OpenId.Authentication.Interactive.InteractiveAuthenticationOptions.InteractiveAuthenticationOptions() -> void
+NCode.Identity.OpenId.Authentication.Interactive.InteractiveAuthenticationOptions.RedirectSignInLifetime.get -> System.TimeSpan
+NCode.Identity.OpenId.Authentication.Interactive.InteractiveAuthenticationOptions.RedirectSignInLifetime.set -> void
 NCode.Identity.OpenId.Authentication.Interactive.InteractivePasswordChangeErrors
 const NCode.Identity.OpenId.Authentication.Interactive.InteractiveAuthenticationDefaults.AntiforgeryTokenCookieName = "__Host-XSRF-TOKEN" -> string!
 const NCode.Identity.OpenId.Authentication.Interactive.InteractiveAuthenticationDefaults.SessionCookieName = "__Host-NCode.Identity.Interactive" -> string!

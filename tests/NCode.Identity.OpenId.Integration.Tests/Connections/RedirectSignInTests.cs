@@ -241,8 +241,15 @@ public class RedirectSignInTests
 
     // Parks an authorization request of the client and returns the continue URL the login page is asked to return
     // to.
+    private static ValueTask<string> ParkAuthorizationRequestAsync(
+        HttpClient client,
+        CancellationToken cancellationToken
+    ) => ParkAuthorizationRequestAsync(client, extraQuery: string.Empty, cancellationToken);
+
+    // Parks an authorization request that carries the extra query text, such as a connection parameter.
     private static async ValueTask<string> ParkAuthorizationRequestAsync(
         HttpClient client,
+        string extraQuery,
         CancellationToken cancellationToken
     )
     {
@@ -250,7 +257,8 @@ public class RedirectSignInTests
             $"?client_id={Uri.EscapeDataString(ClientId)}"
             + $"&redirect_uri={Uri.EscapeDataString(RedirectUri)}"
             + "&response_type=code&scope=openid&state=abc123"
-            + TestPkce.QueryParameters;
+            + TestPkce.QueryParameters
+            + extraQuery;
         using var response = await client.GetAsync("/oauth2/authorize" + query, cancellationToken);
         var location = ReadLocation(response);
         Assert.Equal(LoginPath, location.AbsolutePath);
@@ -458,6 +466,78 @@ public class RedirectSignInTests
 
         AssertReturnedToLogin(response, "connection_unavailable");
         Assert.Null(ReadCookie(response, RedirectSignInCookieName));
+    }
+
+    #endregion
+
+    #region LoginPage Tests
+
+    [Fact]
+    public async Task LoginPage_WhenTheClientAllowsARedirectConnection_RendersItsButton()
+    {
+        await using var factory = new RedirectConnectionApplicationFactory();
+        await SeedAsync(factory, CancellationToken.None);
+        var client = CreateClient(factory);
+        var returnUrl = await ParkAuthorizationRequestAsync(client, CancellationToken.None);
+
+        using var response = await client.GetAsync(
+            $"{LoginPath}?ReturnUrl={Uri.EscapeDataString(returnUrl)}",
+            CancellationToken.None
+        );
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var body = await response.Content.ReadAsStringAsync(CancellationToken.None);
+        Assert.Contains($"id=\"connection-{ConnectionName}\"", body);
+    }
+
+    [Fact]
+    public async Task LoginPage_WhenTheRequestNamesTheConnection_BeginsItsSignIn()
+    {
+        await using var factory = new RedirectConnectionApplicationFactory();
+        await SeedAsync(factory, CancellationToken.None);
+        var client = CreateClient(factory);
+        var returnUrl = await ParkAuthorizationRequestAsync(
+            client,
+            $"&connection={ConnectionName}",
+            CancellationToken.None
+        );
+
+        using var response = await client.GetAsync(
+            $"{LoginPath}?ReturnUrl={Uri.EscapeDataString(returnUrl)}",
+            CancellationToken.None
+        );
+
+        var location = ReadLocation(response);
+        Assert.Equal(
+            TestRedirectConnectionStrategy.AuthorizeEndpoint,
+            location.GetLeftPart(UriPartial.Path)
+        );
+        Assert.NotNull(ReadCookie(response, RedirectSignInCookieName));
+    }
+
+    [Fact]
+    public async Task LoginPage_WhenTheRequestNamesItWithAcrValues_BeginsItsSignIn()
+    {
+        await using var factory = new RedirectConnectionApplicationFactory();
+        await SeedAsync(factory, CancellationToken.None);
+        var client = CreateClient(factory);
+        var returnUrl = await ParkAuthorizationRequestAsync(
+            client,
+            $"&acr_values={Uri.EscapeDataString("idp:" + ConnectionName)}",
+            CancellationToken.None
+        );
+
+        using var response = await client.GetAsync(
+            $"{LoginPath}?ReturnUrl={Uri.EscapeDataString(returnUrl)}",
+            CancellationToken.None
+        );
+
+        var location = ReadLocation(response);
+        Assert.Equal(
+            TestRedirectConnectionStrategy.AuthorizeEndpoint,
+            location.GetLeftPart(UriPartial.Path)
+        );
+        Assert.NotNull(ReadCookie(response, RedirectSignInCookieName));
     }
 
     #endregion

@@ -425,12 +425,17 @@ public sealed class ConnectionStoreSecretsTests : IAsyncLifetime
     {
         await SeedAsync(CancellationToken.None);
 
-        await Assert.ThrowsAsync<InvalidOperationException>(async () =>
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(async () =>
             await Store.UpdateSecretAsync(
                 ConnectionId,
                 CreateSecret("other-secret"),
                 CancellationToken.None
             )
+        );
+
+        Assert.Equal(
+            "A secret with SecretId='other-secret' was not found for the connection with ConnectionId='conn-1'.",
+            exception.Message
         );
     }
 

@@ -66,9 +66,16 @@ internal class ConnectionSecretApiEndpointHandler(
     ILogger<ConnectionSecretApiEndpointHandler> logger
 ) : BaseApiEndpointHandler, IEndpointProvider
 {
+    /// <summary>
+    /// Contains the detail of the <c>400 Bad Request</c> answer to a key pair without a use or an algorithm.
+    /// </summary>
     private const string KeyPairNamesItsUseDetail =
         "A connection's key pair must name its use and its algorithm.";
 
+    /// <summary>
+    /// Contains the detail of the <c>400 Bad Request</c> answer to a change of a shared secret that names more than its
+    /// expiry.
+    /// </summary>
     private const string SharedSecretHasItsExpiryAloneDetail =
         "A connection's shared secret takes no use, algorithm, activation or retirement: its expiry alone changes.";
 
@@ -107,16 +114,59 @@ internal class ConnectionSecretApiEndpointHandler(
             string.Equals(secret.SecretId, secretId, StringComparison.OrdinalIgnoreCase)
         );
 
+    /// <summary>
+    /// Gets the factory of the unit of work that each endpoint reads and writes in.
+    /// </summary>
     private IStoreManagerFactory StoreManagerFactory { get; } = storeManagerFactory;
+
+    /// <summary>
+    /// Gets the registered strategies, which say whether a connection presents a credential.
+    /// </summary>
     private IConnectionStrategyCatalog StrategyCatalog { get; } = strategyCatalog;
+
+    /// <summary>
+    /// Gets the validator of a supplied value and of the metadata a request gives a secret.
+    /// </summary>
     private ISecretValidator SecretValidator { get; } = secretValidator;
+
+    /// <summary>
+    /// Gets the registered key types, which say whether a type generates a key pair.
+    /// </summary>
     private ISecretKeyTypeCatalog SecretKeyTypeCatalog { get; } = secretKeyTypeCatalog;
+
+    /// <summary>
+    /// Gets the generator of a key pair, which also imports a shared secret the provider issued.
+    /// </summary>
     private ISecretGenerator SecretGenerator { get; } = secretGenerator;
+
+    /// <summary>
+    /// Gets the serializer that reads the public half of a stored key pair.
+    /// </summary>
     private ISecretSerializer SecretSerializer { get; } = secretSerializer;
+
+    /// <summary>
+    /// Gets the converter that answers the public half of a stored key pair.
+    /// </summary>
     private ISecretPublicKeyConverter SecretPublicKeyConverter { get; } = secretPublicKeyConverter;
+
+    /// <summary>
+    /// Gets the provider of the protector that seals a secret under the tenant's master key.
+    /// </summary>
     private ISecretProtectorProvider SecretProtectorProvider { get; } = secretProtectorProvider;
+
+    /// <summary>
+    /// Gets the clock that a secret's instants are judged by.
+    /// </summary>
     private TimeProvider TimeProvider { get; } = timeProvider;
+
+    /// <summary>
+    /// Gets the recorder of the audit event of each change.
+    /// </summary>
     private IManagementAuditRecorder ManagementAuditRecorder { get; } = managementAuditRecorder;
+
+    /// <summary>
+    /// Gets the logger.
+    /// </summary>
     private ILogger Logger { get; } = logger;
 
     /// <inheritdoc />

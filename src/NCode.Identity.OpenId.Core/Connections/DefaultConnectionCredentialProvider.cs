@@ -25,13 +25,38 @@ internal sealed class DefaultConnectionCredentialProvider(
     TimeProvider timeProvider
 ) : IConnectionCredentialProvider
 {
+    /// <summary>
+    /// Determines whether a secret is a key pair that the connection decrypts with: one whose use is <c>enc</c>.
+    /// </summary>
+    /// <param name="secret">The stored secret.</param>
+    /// <returns><see langword="true"/> when the secret decrypts; <see langword="false"/> when the connection presents
+    /// or signs with it.</returns>
     private static bool IsForEncryption(PersistedSecret secret) =>
         string.Equals(secret.Use, SecretKeyUses.Encryption, StringComparison.Ordinal);
 
+    /// <summary>
+    /// Gets the factory of the unit of work that each read of the secrets opens.
+    /// </summary>
     private IStoreManagerFactory StoreManagerFactory { get; } = storeManagerFactory;
+
+    /// <summary>
+    /// Gets the accessor that scopes a read to the tenant of the connection.
+    /// </summary>
     private IAmbientTenantAccessor AmbientTenantAccessor { get; } = ambientTenantAccessor;
+
+    /// <summary>
+    /// Gets the provider of the protector that unprotects the secrets under the tenant's master keys.
+    /// </summary>
     private ISecretProtectorProvider SecretProtectorProvider { get; } = secretProtectorProvider;
+
+    /// <summary>
+    /// Gets the serializer that turns a stored secret into its key.
+    /// </summary>
     private ISecretSerializer SecretSerializer { get; } = secretSerializer;
+
+    /// <summary>
+    /// Gets the clock that a secret's active window and expiry are judged by.
+    /// </summary>
     private TimeProvider TimeProvider { get; } = timeProvider;
 
     /// <inheritdoc />

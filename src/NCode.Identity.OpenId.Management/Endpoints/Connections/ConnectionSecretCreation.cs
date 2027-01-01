@@ -13,6 +13,13 @@ namespace NCode.Identity.OpenId.Management.Endpoints.Connections;
 /// </summary>
 internal sealed class ConnectionSecretCreation
 {
+    /// <summary>
+    /// Initializes a new instance of the <see cref="ConnectionSecretCreation"/> class. Exactly one of the two arguments
+    /// is given.
+    /// </summary>
+    /// <param name="secret">The protected secret, or <see langword="null"/> when the request is refused.</param>
+    /// <param name="refusal">The response that refuses the request, or <see langword="null"/> when the secret is ready
+    /// to be stored.</param>
     private ConnectionSecretCreation(PersistedSecret? secret, IResult? refusal)
     {
         Secret = secret;

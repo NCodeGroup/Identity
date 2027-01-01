@@ -39,6 +39,18 @@ public sealed class ConnectionSecretApiEndpointHandlerTests : IDisposable
     private const string SecretId = "secret-1";
     private const string NewSecretId = "secret-new";
     private const string Value = "the-value-the-provider-issued";
+    private const string ValidatorDetail = "The validator refuses it.";
+    private const string NoCredentialDetail =
+        "The connection's strategy presents no credential or is not registered.";
+    private const string NoValueDetail =
+        "The request must supply the value of the shared secret that the provider issued.";
+    private const string KeyPairNamesItsUseDetail =
+        "A connection's key pair must name its use and its algorithm.";
+    private const string IdentifierTakenDetail =
+        "A secret with the specified identifier already exists.";
+    private const string NotFoundDetail = "The resource does not exist.";
+    private const string StaleDetail =
+        "The supplied If-Match entity tag does not match the current secret.";
 
     private static DateTimeOffset Now { get; } = new(2026, 12, 31, 12, 0, 0, TimeSpan.Zero);
 
@@ -352,8 +364,15 @@ public sealed class ConnectionSecretApiEndpointHandlerTests : IDisposable
     private static int? StatusCodeOf(IResult result) =>
         Assert.IsType<ProblemHttpResult>(result).StatusCode;
 
+    private static void AssertProblem(int statusCode, string detail, IResult result)
+    {
+        var problem = Assert.IsType<ProblemHttpResult>(result);
+        Assert.Equal(statusCode, problem.StatusCode);
+        Assert.Equal(detail, problem.ProblemDetails.Detail);
+    }
+
     private static ManagementError Error(int statusCode) =>
-        new() { StatusCode = statusCode, Detail = "Refused." };
+        new() { StatusCode = statusCode, Detail = ValidatorDetail };
 
     #endregion
 
@@ -654,7 +673,7 @@ public sealed class ConnectionSecretApiEndpointHandlerTests : IDisposable
             CancellationToken.None
         );
 
-        Assert.Equal(StatusCodes.Status409Conflict, StatusCodeOf(result));
+        AssertProblem(StatusCodes.Status409Conflict, NoCredentialDetail, result);
     }
 
     [Fact]
@@ -674,7 +693,7 @@ public sealed class ConnectionSecretApiEndpointHandlerTests : IDisposable
             CancellationToken.None
         );
 
-        Assert.Equal(StatusCodes.Status400BadRequest, StatusCodeOf(result));
+        AssertProblem(StatusCodes.Status400BadRequest, ValidatorDetail, result);
     }
 
     [Fact]
@@ -692,7 +711,7 @@ public sealed class ConnectionSecretApiEndpointHandlerTests : IDisposable
             CancellationToken.None
         );
 
-        Assert.Equal(StatusCodes.Status400BadRequest, StatusCodeOf(result));
+        AssertProblem(StatusCodes.Status400BadRequest, NoValueDetail, result);
     }
 
     [Fact]
@@ -713,7 +732,7 @@ public sealed class ConnectionSecretApiEndpointHandlerTests : IDisposable
             CancellationToken.None
         );
 
-        Assert.Equal(StatusCodes.Status409Conflict, StatusCodeOf(result));
+        AssertProblem(StatusCodes.Status409Conflict, IdentifierTakenDetail, result);
     }
 
     [Fact]
@@ -791,7 +810,7 @@ public sealed class ConnectionSecretApiEndpointHandlerTests : IDisposable
             CancellationToken.None
         );
 
-        Assert.Equal(StatusCodes.Status409Conflict, StatusCodeOf(result));
+        AssertProblem(StatusCodes.Status409Conflict, NoCredentialDetail, result);
     }
 
     [Fact]
@@ -829,7 +848,7 @@ public sealed class ConnectionSecretApiEndpointHandlerTests : IDisposable
             CancellationToken.None
         );
 
-        Assert.Equal(StatusCodes.Status409Conflict, StatusCodeOf(result));
+        AssertProblem(StatusCodes.Status409Conflict, IdentifierTakenDetail, result);
     }
 
     [Fact]
@@ -851,19 +870,32 @@ public sealed class ConnectionSecretApiEndpointHandlerTests : IDisposable
             CancellationToken.None
         );
 
-        Assert.Equal(StatusCodes.Status400BadRequest, StatusCodeOf(result));
+        AssertProblem(StatusCodes.Status400BadRequest, ValidatorDetail, result);
     }
 
     [Theory]
-    [InlineData("symmetric", "sig", "HS256", false)]
-    [InlineData("ecc", null, "ES256", false)]
-    [InlineData("ecc", "sig", null, false)]
-    [InlineData("ecc", "sig", "ES256", true)]
+    [InlineData(
+        "symmetric",
+        "sig",
+        "HS256",
+        false,
+        "A connection generates key pairs alone; store a shared secret that the provider issued at 'secrets/shared'."
+    )]
+    [InlineData("ecc", null, "ES256", false, KeyPairNamesItsUseDetail)]
+    [InlineData("ecc", "sig", null, false, KeyPairNamesItsUseDetail)]
+    [InlineData(
+        "ecc",
+        "sig",
+        "ES256",
+        true,
+        "A connection's key pair cannot roll over by itself, because the provider must know the new public key first; rotate it instead."
+    )]
     public async Task CreateSecretAsync_WhenItIsNoKeyPairAConnectionCanUse_ReturnsBadRequest(
         string secretType,
         string? use,
         string? algorithm,
-        bool automaticRollover
+        bool automaticRollover,
+        string detail
     )
     {
         SetupAuthorization(Operations.Create);
@@ -880,7 +912,7 @@ public sealed class ConnectionSecretApiEndpointHandlerTests : IDisposable
             CancellationToken.None
         );
 
-        Assert.Equal(StatusCodes.Status400BadRequest, StatusCodeOf(result));
+        AssertProblem(StatusCodes.Status400BadRequest, detail, result);
     }
 
     [Fact]
@@ -906,7 +938,11 @@ public sealed class ConnectionSecretApiEndpointHandlerTests : IDisposable
             CancellationToken.None
         );
 
-        Assert.Equal(StatusCodes.Status400BadRequest, StatusCodeOf(result));
+        AssertProblem(
+            StatusCodes.Status400BadRequest,
+            "The key pair could not be generated from the supplied parameters.",
+            result
+        );
     }
 
     [Fact]
@@ -1049,7 +1085,7 @@ public sealed class ConnectionSecretApiEndpointHandlerTests : IDisposable
             CancellationToken.None
         );
 
-        Assert.Equal(StatusCodes.Status409Conflict, StatusCodeOf(result));
+        AssertProblem(StatusCodes.Status409Conflict, NoCredentialDetail, result);
     }
 
     [Fact]
@@ -1081,15 +1117,20 @@ public sealed class ConnectionSecretApiEndpointHandlerTests : IDisposable
             CancellationToken.None
         );
 
-        Assert.Equal(StatusCodes.Status412PreconditionFailed, StatusCodeOf(result));
+        AssertProblem(StatusCodes.Status412PreconditionFailed, StaleDetail, result);
     }
 
     [Theory]
-    [InlineData(null, false)]
-    [InlineData("ignored", true)]
+    [InlineData(null, false, NoValueDetail)]
+    [InlineData(
+        "ignored",
+        true,
+        "A shared secret has no activation of its own: it is presented as soon as it is stored."
+    )]
     public async Task RotateSecretAsync_WhenASharedSecretHasNoValueOrNamesAnActivation_ReturnsBadRequest(
         string? text,
-        bool namesActivation
+        bool namesActivation,
+        string detail
     )
     {
         using var value = text is null ? null : Secret.Create<char>(text);
@@ -1108,15 +1149,24 @@ public sealed class ConnectionSecretApiEndpointHandlerTests : IDisposable
             CancellationToken.None
         );
 
-        Assert.Equal(StatusCodes.Status400BadRequest, StatusCodeOf(result));
+        AssertProblem(StatusCodes.Status400BadRequest, detail, result);
     }
 
     [Theory]
-    [InlineData("supplied", true)]
-    [InlineData(null, false)]
+    [InlineData(
+        "supplied",
+        true,
+        "The replacement of a key pair is generated by the server, so the request names no value."
+    )]
+    [InlineData(
+        null,
+        false,
+        "The rotation of a key pair must name when its replacement activates, so that its public key can be registered at the provider first."
+    )]
     public async Task RotateSecretAsync_WhenAKeyPairNamesAValueOrNoActivation_ReturnsBadRequest(
         string? text,
-        bool namesActivation
+        bool namesActivation,
+        string detail
     )
     {
         using var value = text is null ? null : Secret.Create<char>(text);
@@ -1135,7 +1185,7 @@ public sealed class ConnectionSecretApiEndpointHandlerTests : IDisposable
             CancellationToken.None
         );
 
-        Assert.Equal(StatusCodes.Status400BadRequest, StatusCodeOf(result));
+        AssertProblem(StatusCodes.Status400BadRequest, detail, result);
     }
 
     [Fact]
@@ -1357,7 +1407,7 @@ public sealed class ConnectionSecretApiEndpointHandlerTests : IDisposable
             CancellationToken.None
         );
 
-        Assert.Equal(StatusCodes.Status409Conflict, StatusCodeOf(result));
+        AssertProblem(StatusCodes.Status409Conflict, NoCredentialDetail, result);
     }
 
     [Fact]
@@ -1373,7 +1423,7 @@ public sealed class ConnectionSecretApiEndpointHandlerTests : IDisposable
             CancellationToken.None
         );
 
-        Assert.Equal(StatusCodes.Status412PreconditionFailed, StatusCodeOf(result));
+        AssertProblem(StatusCodes.Status412PreconditionFailed, StaleDetail, result);
     }
 
     [Theory]
@@ -1399,7 +1449,7 @@ public sealed class ConnectionSecretApiEndpointHandlerTests : IDisposable
             CancellationToken.None
         );
 
-        Assert.Equal(StatusCodes.Status400BadRequest, StatusCodeOf(result));
+        AssertProblem(StatusCodes.Status400BadRequest, KeyPairNamesItsUseDetail, result);
     }
 
     [Fact]
@@ -1421,7 +1471,7 @@ public sealed class ConnectionSecretApiEndpointHandlerTests : IDisposable
             CancellationToken.None
         );
 
-        Assert.Equal(StatusCodes.Status400BadRequest, StatusCodeOf(result));
+        AssertProblem(StatusCodes.Status400BadRequest, ValidatorDetail, result);
     }
 
     [Theory]
@@ -1500,7 +1550,11 @@ public sealed class ConnectionSecretApiEndpointHandlerTests : IDisposable
             CancellationToken.None
         );
 
-        Assert.Equal(StatusCodes.Status400BadRequest, StatusCodeOf(result));
+        AssertProblem(
+            StatusCodes.Status400BadRequest,
+            "A connection's shared secret takes no use, algorithm, activation or retirement: its expiry alone changes.",
+            result
+        );
     }
 
     #endregion
@@ -1557,11 +1611,12 @@ public sealed class ConnectionSecretApiEndpointHandlerTests : IDisposable
     }
 
     [Theory]
-    [InlineData(true, StatusCodes.Status404NotFound)]
-    [InlineData(false, StatusCodes.Status409Conflict)]
+    [InlineData(true, StatusCodes.Status404NotFound, NotFoundDetail)]
+    [InlineData(false, StatusCodes.Status409Conflict, NoCredentialDetail)]
     public async Task DeleteSecretAsync_WhenTheConnectionLacksIt_AnswersByItsStrategy(
         bool presentsCredential,
-        int statusCode
+        int statusCode,
+        string detail
     )
     {
         SetupAuthorization(Operations.Delete);
@@ -1570,7 +1625,7 @@ public sealed class ConnectionSecretApiEndpointHandlerTests : IDisposable
 
         var result = await DeleteAsync(CancellationToken.None);
 
-        Assert.Equal(statusCode, StatusCodeOf(result));
+        AssertProblem(statusCode, detail, result);
     }
 
     #endregion

@@ -61,7 +61,8 @@ so `draft` is `yes`; the merge gate (the `main` ruleset, its required checks, NC
 queue, which runs the checks on the merged result one pull request at a time, project-template ADR-0064 and ADR-0904) is
 complete, so a clean pull request lands through auto-merge and `merge` is `auto` (project-template ADR-0065); the epics
 that span the family's repositories live in the organization's private planning repository, so `planning` is
-`NCodeGroup/planning` (project-template ADR-0057); `gate` is the push protocol's local pre-push gate
+`NCodeGroup/planning` (project-template ADR-0057); `gate` is the push protocol's local pre-push gate, at the cap of two
+that lets it share the machine with other sessions
 ([ADR-1263](../../docs/decisions/1263-branches-and-pull-requests-run-an-affected-gate-and-the-merge-queue-runs-the-full-gate.md));
 NCode Review reviews every pull request (`.github/workflows/code-review.yml`), so `review-bots` is `ncode-review`; the
 gate's `brand kit` stage runs Node.js, so `prelude` is `./.template/Use-Node.ps1`, the project template's selector,

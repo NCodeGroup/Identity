@@ -70,9 +70,9 @@ Work that wholly follows a committed change runs on its own bounded token, never
    `Warning` (the limit fails closed). Entries carry the tenant id, and the subject id for terminations, and never the
    account key or the reason. The change answers success. A confirmation that can't read its account's authenticators
    after its save, or withdraw those past the limit, logs `AuthenticatorLimitCheckFailed` at `Error` with the tenant id
-   and the local account id, and the authenticator stands, audited and mailed. A sign-in or a completed factor that
-   can't be recorded in the session's proof logs `SessionProofNotRecorded` at `Error` with the tenant id and the subject
-   id, and the next change of second factors asks for it again.
+   and the local account id, and the authenticator stands, audited and mailed. A sign-in, a confirmed password or a
+   completed factor that can't be recorded in the session's proof logs `SessionProofNotRecorded` at `Error` with the
+   tenant id and the subject id, and the next change of second factors asks for it again.
 8. **Order and call sites.** The order is commit, then security effects, then the audit record. The call sites are:
    - blocking a principal (`UserBlocked`);
    - disabling a local account (`AccountDisabled`);
@@ -85,7 +85,7 @@ Work that wholly follows a committed change runs on its own bounded token, never
    - a completed second factor of the interactive sign-in or of the confirmation page (clearing its failed attempts);
    - the mail that notifies an end user of a second factor's enrollment or removal;
    - the withdrawal of the authenticators past the limit, after a confirmation stores one;
-   - the start of a session's proof, after a sign-in creates the session;
+   - the start of a session's proof, after a sign-in creates the session or the confirmation page verifies the password;
    - the record of a completed factor in a session's proof, after an enrollment or on the confirmation page;
    - the recovery of an administrator, `recover-admin` (`PasswordReset` for an account that exists, plus clearing failed
      attempts).

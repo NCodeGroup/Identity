@@ -31,8 +31,18 @@ back. Forces:
 
 **Each way to prove a second factor is a kind, registered by name behind the seam `IInteractiveSecondFactor`, and
 enrollment is a second seam. An account that holds an authenticator, such as an authenticator app or a passkey, is
-always asked for one of its factors, `mfa_required` has every other account enroll one as it signs in, and the
-authentication context, the audit trail and the end of sessions follow what the factor proves.**
+always asked for one of its factors, `mfa_required` refuses every other account, which enrolls one on its security page,
+and the authentication context, the audit trail and the end of sessions follow what the factor proves.**
+
+The product does the rest of this record, and these parts are decided and pending:
+
+- passkeys and the rename of a credential, in [#1380](https://github.com/NCodeGroup/Identity/issues/1380) and
+  [#1381](https://github.com/NCodeGroup/Identity/issues/1381);
+- recovery codes, in [#1382](https://github.com/NCodeGroup/Identity/issues/1382);
+- the enrollment during a sign-in, in [#1383](https://github.com/NCodeGroup/Identity/issues/1383);
+- setup's requirement, which builds on that enrollment, in [#1387](https://github.com/NCodeGroup/Identity/issues/1387);
+- the mail about an administrator's removal, a new set of recovery codes and a sign-in with one, in
+  [#1466](https://github.com/NCodeGroup/Identity/issues/1466).
 
 1. **The kinds.** `SecondFactorKinds` holds the known names, which the audit trail's `factor` uses too. Another package
    adds a kind by registering it.
@@ -88,10 +98,11 @@ authentication context, the audit trail and the end of sessions follow what the 
    a 256-bit handle names it, its key names the kind, the account and the session or the pending sign-in that began it
    too, its secret is an envelope under the tenant's master key with the purpose of item 5, bound to the account, the
    kind and the handle, and it lives 10 minutes. So a store holds no unconfirmed authenticator, and an abandoned
-   enrollment leaves nothing behind. A set of recovery codes has nothing to prove: its `BeginAsync` stores the set and
-   returns the codes, with no pending enrollment and nothing to confirm. `IInteractiveSecondFactorManager` lists and
-   removes the signed-in end user's credentials, and its default reports that none are supported, so the surface serves
-   no security page.
+   enrollment leaves nothing behind. A record that can't be read, because it is malformed or the master key of its
+   secret is gone, ends the enrollment and is logged as `PendingEnrollmentNotRead`. A set of recovery codes has nothing
+   to prove: its `BeginAsync` stores the set and returns the codes, with no pending enrollment and nothing to confirm.
+   `IInteractiveSecondFactorManager` lists and removes the signed-in end user's credentials, and its default reports
+   that none are supported, so the surface serves no security page.
 4. **Where the code lives.** The three seams, `IInteractivePasswordConfirmer` of item 10 and `SecondFactorKinds` are in
    `NCode.Identity.OpenId.Authentication.Interactive.Abstractions`. The credential contracts are in
    `NCode.Identity.OpenId.Accounts.Abstractions`. The four kinds are implemented for local accounts in
@@ -144,14 +155,14 @@ authentication context, the audit trail and the end of sessions follow what the 
    package registers an enabling setting of its own.
 7. **What a sign-in asks for.** The surface decides after the password and the end user's standing pass:
 
-   | The account                                                                  | `mfa_required` | `email_mfa_required` | The sign-in                       |
-   | ---------------------------------------------------------------------------- | -------------- | -------------------- | --------------------------------- |
-   | Holds an authenticator, and can complete one of its kinds or a recovery code | Either         | Either               | Asks for one of them              |
-   | Holds an authenticator, and can complete neither                             | Either         | Either               | Is refused with `access_denied`   |
-   | Holds none                                                                   | On             | Either               | Enrolls an authenticator (item 8) |
-   | Holds none and has an email address                                          | Off            | On                   | Asks for a mailed code            |
-   | Holds none and has no email address                                          | Off            | On                   | Enrolls an authenticator (item 8) |
-   | Holds none                                                                   | Off            | Off                  | Completes with the password       |
+   | The account                                                                  | `mfa_required` | `email_mfa_required` | The sign-in                              |
+   | ---------------------------------------------------------------------------- | -------------- | -------------------- | ---------------------------------------- |
+   | Holds an authenticator, and can complete one of its kinds or a recovery code | Either         | Either               | Asks for one of them                     |
+   | Holds an authenticator, and can complete neither                             | Either         | Either               | Is refused with `access_denied`          |
+   | Holds none                                                                   | On             | Either               | Is refused with `access_denied` (item 8) |
+   | Holds none and has an email address                                          | Off            | On                   | Asks for a mailed code                   |
+   | Holds none and has no email address                                          | Off            | On                   | Is refused with `access_denied` (item 8) |
+   | Holds none                                                                   | Off            | Off                  | Completes with the password              |
 
    - An account holds an authenticator when it has one of a kind that is on, whether or not it can be used at that
      moment, except a passkey registered for another address of the tenant (ADR-1568).
@@ -163,12 +174,15 @@ authentication context, the audit trail and the end of sessions follow what the 
      being able to complete one of them.
    - The challenge page lists every kind the account can complete, in `Order`, and the end user chooses.
    - No browser is remembered in place of a factor.
-8. **A sign-in can enroll.** An account that must enroll is sent to an enrollment page for that sign-in, which offers
-   each standalone kind that the account can enroll. The pending sign-in cookie authorizes an enrollment for its own
-   principal and nothing else, within its 15 minutes from the password check (ADR-1533). A confirmed enrollment
-   completes the second factor. It is confirmed only while the account holds no authenticator, so a pending sign-in that
-   began before another enrollment adds no factor. The sign-in is refused with `access_denied` when no standalone kind
-   can be enrolled, such as when every one is off or the connection's store holds no credentials.
+8. **A sign-in enrolls nothing, and its enrollment is pending.** An account that would have to enroll is refused with
+   `access_denied`, so its end user enrolls on the security page before the requirement binds them. The enrollment
+   during the sign-in is pending in [#1383](https://github.com/NCodeGroup/Identity/issues/1383) and decided as follows.
+   The account is sent to an enrollment page for that sign-in, which offers each standalone kind that the account can
+   enroll. The pending sign-in cookie authorizes an enrollment for its own principal and nothing else, within its 15
+   minutes from the password check (ADR-1533). A confirmed enrollment completes the second factor. It is confirmed only
+   while the account holds no authenticator, so a pending sign-in that began before another enrollment adds no factor.
+   The sign-in is refused with `access_denied` when no standalone kind can be enrolled, such as when every one is off or
+   the connection's store holds no credentials.
 9. **Failed attempts are counted per account.** The surface counts each attempt before it is judged, in a coordination
    counter of its own per `(tenant, connection, account)` that every kind whose `RaisesAuthenticationContext` is `true`
    shares, and `password_failed_attempts_limit` and `password_failed_attempts_window` bound it as they bound failed
@@ -182,13 +196,15 @@ authentication context, the audit trail and the end of sessions follow what the 
     generating recovery codes each need a recent proof of the end user: a verified password and, when the account holds
     an authenticator, a completed factor of a kind whose `RaisesAuthenticationContext` is `true`.
     - The proof is a coordination record keyed by the session's `sid`, with its instant and whether a factor completed
-      it, that expires after 5 minutes. A sign-in writes it as it creates the session. Otherwise a confirmation page
-      asks for the password through `IInteractivePasswordConfirmer`, under the limit on failed passwords, and then for a
-      factor through the seam of item 2, whose challenge the record names while the end user answers it.
+      it, that expires after 5 minutes. A record that can't be read proves nothing and is logged as
+      `SessionProofNotRead`. A sign-in writes it as it creates the session. Otherwise a confirmation page asks for the
+      password through `IInteractivePasswordConfirmer`, under the limit on failed passwords, and then for a factor
+      through the seam of item 2, whose challenge the record names while the end user answers it.
     - An enrollment needs the proof when it begins, when its page shows the secret and when it is confirmed.
     - Confirming an enrollment counts as completing that factor in the current proof and doesn't extend it, so an end
       user can enroll a second authenticator right after the first.
-    - An enrollment during a sign-in needs no proof beyond the pending cookie. The 5 minutes are fixed, not a setting.
+    - The enrollment during a sign-in (item 8) needs no proof beyond the pending cookie. The 5 minutes are fixed, not a
+      setting.
 11. **What a factor adds to the authentication context.** The surface adds the kind's `amr` values
     ([RFC 8176](https://www.rfc-editor.org/rfc/rfc8176)) to those that the principal has from its first factor, `pwd`
     for a password:
@@ -226,9 +242,13 @@ authentication context, the audit trail and the end of sessions follow what the 
       ([ADR-1085](1085-ciba-is-a-pending-request-in-the-grant-store-delivered-by-poll-ping-or-push.md)) is the
       deployment's own authentication of the end user on a separate device. The server authenticates nobody there, so
       the deployment asks for the factor.
-13. **Setup requires a second factor.** Setup, by the wizard and by the headless command alike, writes `mfa_required` as
-    `true` into the settings of the tenant it creates the administrator in, the control-plane tenant or a workload
-    cell's management tenant, in the same save, unless that tenant already has a value of its own
+13. **Setup requires a second factor once a sign-in can enroll.** Until then (item 8), setup leaves `mfa_required`
+    unset, because the requirement would refuse the administrator it creates. The requirement is pending in
+    [#1387](https://github.com/NCodeGroup/Identity/issues/1387), which builds on
+    [#1383](https://github.com/NCodeGroup/Identity/issues/1383). With the enrollment during a sign-in, setup, by the
+    wizard and by the headless command alike, writes `mfa_required` as `true` into the settings of the tenant it creates
+    the administrator in, the control-plane tenant or a workload cell's management tenant, in the same save, unless that
+    tenant already has a value of its own
     ([ADR-1512](1512-an-instance-is-set-up-once-through-a-one-time-setup-token-that-creates-a-root-global-administrator.md)).
     The first sign-in enrolls an authenticator, which needs no mail transport. `recover-admin` removes every credential
     of the administrator it restores, and `recover-sign-in` clears both floors
@@ -247,7 +267,7 @@ authentication context, the audit trail and the end of sessions follow what the 
     `subject.second_factor`. Each has the account as its resource, and the first three write the kind and the
     credential's identifier as details. `second_factor.enrollment` is written when the credential is stored, so an
     enrollment that is never confirmed writes none. A new set of recovery codes is an enrollment of `recovery_code`, and
-    a sign-in that enrolls records the enrollment and then the second factor. An administrator's removal is the
+    a sign-in that enrolls (item 8) records the enrollment and then the second factor. An administrator's removal is the
     management event of a changed local account, and names the kinds and identifiers removed. No record holds a code, a
     secret, a credential's name, its public key or its WebAuthn identifier
     ([ADR-1283](1283-audit-records-are-cloudtrail-shaped-json-with-an-indexable-envelope.md)).
@@ -280,8 +300,8 @@ authentication context, the audit trail and the end of sessions follow what the 
   a requirement by default.
 - **Asking for an enrolled factor only where the policy requires one.** Rejected: the end user who enrolled one would be
   signed in without it.
-- **Refusing an account that has no factor when one is required.** Rejected: turning the requirement on would lock out
-  every account that hasn't enrolled.
+- **Refusing an account that has no factor when one is required, for good.** Rejected: turning the requirement on locks
+  out every account that hasn't enrolled. A sign-in refuses it only while its enrollment is pending (item 8).
 - **Offering the mailed code as a fallback to an account that holds an authenticator.** Rejected: whoever holds the
   password and the mailbox would pass the stronger factor.
 - **Counting second-factor failures in the password counter.** Rejected: each verified password clears it, so it never
@@ -304,14 +324,16 @@ authentication context, the audit trail and the end of sessions follow what the 
 - A sibling package adds a kind by registering a strategy, an enroller when it has something to enroll, and a setting.
 - `mfa_required` on a connection whose store holds no credentials, such as one over ASP.NET Core Identity, refuses every
   sign-in through it.
-- A tenant under `mfa_required` signs no end user in through another provider, which includes the tenant that setup
-  prepares (item 13) until an administrator changes the setting.
-- Until an account enrolls, whoever knows its password can enroll a factor of their own under `mfa_required`. The
-  enrollment is audited and mailed, and an administrator's removal undoes it.
+- Turning `mfa_required` on refuses every account that holds no authenticator, so a tenant has its end users enroll on
+  their security pages first. An end user who hasn't is let in only by turning it off again (item 8).
+- A tenant under `mfa_required` signs no end user in through another provider. The tenant that setup prepares is one
+  once setup writes the setting (item 13), until an administrator changes it.
+- Until an account enrolls, whoever knows its password can enroll a factor of their own, where the password alone signs
+  them in. The enrollment is audited and mailed, and an administrator's removal undoes it.
 - Turning a kind off, or moving a tenant's issuer to another host, leaves an account that held nothing else to enroll
   again with its password alone.
-- Every local account of the tenant that setup prepares, and not only the first administrator, needs a second factor
-  until an administrator changes the setting.
+- Once setup writes `mfa_required` (item 13), every local account of the tenant it prepares, and not only the first
+  administrator, needs a second factor until an administrator changes the setting.
 - A relying party that reads only `amr` sees `mfa` for a mailed code as for a passkey; `acr` tells them apart.
 - A second factor costs a sign-in one read of the account's credentials, one counter increment and one write.
 

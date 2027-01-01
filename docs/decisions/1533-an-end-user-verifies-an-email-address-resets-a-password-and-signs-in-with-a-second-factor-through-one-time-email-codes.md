@@ -65,7 +65,7 @@ off until the tenant or the end user's connection turns it on.**
    check, however many codes are resent, in a data-protected pending cookie,
    `__Host-NCode.Identity.Interactive.PendingSignIn` (`SameSite=Strict`), and mails a code to the account's address,
    verified or not, because the code proves the mailbox, which a right code then marks verified. An account without an
-   address enrolls an authenticator instead, as that record decides. A right code adds `otp` and `mfa` to `amr`
+   address is refused with `access_denied`, as that record decides. A right code adds `otp` and `mfa` to `amr`
    ([RFC 8176](https://www.rfc-editor.org/rfc/rfc8176)) and creates the session. The resource-owner password grant is
    refused for a connection that requires a second factor, because it cannot carry one.
 6. **Seams carry the three flows.** The surface's `IInteractivePasswordResetter` and `IInteractiveEmailVerifier` default

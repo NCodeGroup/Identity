@@ -1,6 +1,7 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: Apache-2.0
 
+using System.Collections.Immutable;
 using System.Text.Json;
 using NCode.Identity.Cryptography;
 using NCode.Identity.Events.Audit;
@@ -12,6 +13,7 @@ using NCode.Identity.OpenId.Management.Endpoints.Connections;
 using NCode.Identity.OpenId.Persistence.DataContracts;
 using NCode.Identity.OpenId.Persistence.Stores;
 using NCode.Identity.OpenId.Settings;
+using NCode.Identity.Persistence.Stores;
 using NCode.Identity.Settings;
 
 namespace NCode.Identity.OpenId.Management.Promotions;
@@ -30,9 +32,35 @@ internal class ConnectionPromotionContributor(
     ISettingSerializer settingSerializer,
     IConnectionStrategyCatalog strategyCatalog,
     IEffectiveSettingsResolver effectiveSettingsResolver,
-    ICryptoService cryptoService
+    ICryptoService cryptoService,
+    IEnumerable<IConnectionDependentSource> dependentSources
 ) : ITenantPromotionContributor
 {
+    /// <summary>
+    /// Determines whether a connection holds federated identities or local accounts, as the registered
+    /// <see cref="IConnectionDependentSource"/>s report.
+    /// </summary>
+    /// <param name="storeManager">The store manager of the connection's tenant.</param>
+    /// <param name="connection">The connection.</param>
+    /// <param name="cancellationToken">The token to monitor for cancellation requests.</param>
+    /// <returns><see langword="true"/> when any source reports a dependent.</returns>
+    private async ValueTask<bool> HasDependentsAsync(
+        IStoreManager storeManager,
+        PersistedConnection connection,
+        CancellationToken cancellationToken
+    )
+    {
+        foreach (var source in DependentSources)
+        {
+            if (await source.HasDependentsAsync(storeManager, connection, cancellationToken))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     /// <summary>
     /// Applies a promotion to the target tenant's existing connection and records its audit event.
     /// </summary>
@@ -219,6 +247,9 @@ internal class ConnectionPromotionContributor(
         effectiveSettingsResolver;
 
     private ICryptoService CryptoService { get; } = cryptoService;
+
+    private ImmutableArray<IConnectionDependentSource> DependentSources { get; } =
+    [.. dependentSources];
 
     /// <inheritdoc />
     public int Order => TenantPromotionOrders.Connections;
@@ -415,7 +446,18 @@ internal class ConnectionPromotionContributor(
             }
             else if (strategy is not null)
             {
-                AddOptionsErrors(source, target, strategy, options, tenantSettings, errors);
+                var hasDependents =
+                    target is not null
+                    && await HasDependentsAsync(context.StoreManager, target, cancellationToken);
+                AddOptionsErrors(
+                    source,
+                    target,
+                    strategy,
+                    options,
+                    tenantSettings,
+                    hasDependents,
+                    errors
+                );
             }
 
             // A connection the target signs users in through already stays enabled; none is enabled without the
@@ -570,6 +612,7 @@ internal class ConnectionPromotionContributor(
     /// <param name="strategy">The strategy of the connection.</param>
     /// <param name="options">The options the connection would hold once promoted.</param>
     /// <param name="tenantSettings">The effective settings the target tenant has once promoted.</param>
+    /// <param name="hasDependents">Whether the target's connection holds federated identities or local accounts.</param>
     /// <param name="errors">The list that receives the errors.</param>
     private static void AddOptionsErrors(
         TenantConfigurationConnection source,
@@ -577,6 +620,7 @@ internal class ConnectionPromotionContributor(
         IConnectionStrategy strategy,
         JsonElement options,
         IReadOnlySettingCollection tenantSettings,
+        bool hasDependents,
         List<string> errors
     )
     {
@@ -594,7 +638,7 @@ internal class ConnectionPromotionContributor(
             return;
         }
 
-        var changeError = strategy.ValidateOptionsChange(target.Options, options);
+        var changeError = strategy.ValidateOptionsChange(target.Options, options, hasDependents);
         if (changeError is not null)
         {
             errors.Add(

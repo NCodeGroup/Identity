@@ -111,7 +111,8 @@ public sealed class ConnectionPromotionContributorTests : IDisposable
             MockSettingSerializer.Object,
             MockStrategyCatalog.Object,
             MockEffectiveSettingsResolver.Object,
-            MockCryptoService.Object
+            MockCryptoService.Object,
+            []
         );
 
     // Differs from the target tenant's stored settings, so a test tells which of the two judged the options.
@@ -228,7 +229,11 @@ public sealed class ConnectionPromotionContributorTests : IDisposable
         {
             MockStrategy
                 .Setup(x =>
-                    x.ValidateOptionsChange(It.IsAny<JsonElement>(), It.IsAny<JsonElement>())
+                    x.ValidateOptionsChange(
+                        It.IsAny<JsonElement>(),
+                        It.IsAny<JsonElement>(),
+                        It.IsAny<bool>()
+                    )
                 )
                 .Returns(changeError)
                 .Verifiable();

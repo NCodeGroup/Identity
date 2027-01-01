@@ -39,7 +39,11 @@ public class DefaultConnectionResolverTests : BaseTests
             IReadOnlySettingCollection tenantSettings
         ) => null;
 
-        public string? ValidateOptionsChange(JsonElement current, JsonElement proposed) => null;
+        public string? ValidateOptionsChange(
+            JsonElement current,
+            JsonElement proposed,
+            bool hasDependents
+        ) => null;
     }
 
     private Mock<IStoreManagerFactory> MockStoreManagerFactory { get; }

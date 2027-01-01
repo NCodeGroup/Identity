@@ -58,7 +58,9 @@ public interface IConnectionStrategy
     /// <param name="options">The options document, a JSON object.</param>
     /// <param name="tenantSettings">The effective settings of the tenant that owns the connection, which the options
     /// can depend on, such as the claim types a mapping cannot produce.</param>
-    /// <returns>A description of why the options are invalid, or <see langword="null"/> when they are valid.</returns>
+    /// <returns>A description of why the options are invalid, or <see langword="null"/> when they are valid. A
+    /// description starts with the options member it names and a colon and a space, such as
+    /// <c>issuer: must be an https URL.</c>, so a form can show it on that member's field.</returns>
     string? ValidateOptions(JsonElement options, IReadOnlySettingCollection tenantSettings);
 
     /// <summary>
@@ -68,6 +70,8 @@ public interface IConnectionStrategy
     /// </summary>
     /// <param name="current">The options document the connection has, a JSON object.</param>
     /// <param name="proposed">The options document the connection would have, a JSON object.</param>
+    /// <param name="hasDependents">Whether the connection holds federated identities or local accounts, as the
+    /// registered <see cref="IConnectionDependentSource"/>s report.</param>
     /// <returns>A description of why the change is refused, or <see langword="null"/> when it is allowed.</returns>
-    string? ValidateOptionsChange(JsonElement current, JsonElement proposed);
+    string? ValidateOptionsChange(JsonElement current, JsonElement proposed, bool hasDependents);
 }

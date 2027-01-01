@@ -71,7 +71,7 @@ public sealed class LocalConnectionStrategyTests
         var description = Validate("""{"store":"default","client_secret":"the-value"}""");
 
         Assert.Equal(
-            "The options of a local connection have no 'client_secret' member.",
+            "store: The options of a local connection have no 'client_secret' member.",
             description
         );
     }
@@ -84,7 +84,8 @@ public sealed class LocalConnectionStrategyTests
         CreateStrategy()
             .ValidateOptionsChange(
                 JsonSerializer.Deserialize<JsonElement>(currentJson),
-                JsonSerializer.Deserialize<JsonElement>(proposedJson)
+                JsonSerializer.Deserialize<JsonElement>(proposedJson),
+                hasDependents: false
             );
 
     [Fact]

@@ -45,32 +45,36 @@ internal sealed class LocalConnectionStrategy(LocalAccountStoreCatalog catalog)
     {
         if (options.ValueKind != JsonValueKind.Object)
         {
-            return "The options of a local connection must be a JSON object.";
+            return "store: The options of a local connection must be a JSON object.";
         }
 
         foreach (var property in options.EnumerateObject())
         {
             if (!string.Equals(property.Name, StoreProperty, StringComparison.Ordinal))
             {
-                return $"The options of a local connection have no '{property.Name}' member.";
+                return $"store: The options of a local connection have no '{property.Name}' member.";
             }
         }
 
         if (!options.TryGetPropertyValue<string>(StoreProperty, out var storeName))
         {
-            return $"The options of a local connection must have a string '{StoreProperty}' that names a local-account store.";
+            return $"store: The options of a local connection must have a string '{StoreProperty}' that names a local-account store.";
         }
 
         if (!catalog.Contains(storeName))
         {
-            return $"The local-account store '{storeName}' is not registered.";
+            return $"store: The local-account store '{storeName}' is not registered.";
         }
 
         return null;
     }
 
     /// <inheritdoc/>
-    public string? ValidateOptionsChange(JsonElement current, JsonElement proposed)
+    public string? ValidateOptionsChange(
+        JsonElement current,
+        JsonElement proposed,
+        bool hasDependents
+    )
     {
         // The store holds the connection's accounts, so a different store would leave them unreachable.
         var currentStore = ReadStore(current);

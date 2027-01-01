@@ -27,7 +27,11 @@ public class DefaultConnectionStrategyCatalogTests
             IReadOnlySettingCollection tenantSettings
         ) => null;
 
-        public string? ValidateOptionsChange(JsonElement current, JsonElement proposed) => null;
+        public string? ValidateOptionsChange(
+            JsonElement current,
+            JsonElement proposed,
+            bool hasDependents
+        ) => null;
     }
 
     private sealed class TestRedirectStrategy(string name) : IRedirectConnectionStrategy
@@ -49,7 +53,11 @@ public class DefaultConnectionStrategyCatalogTests
             IReadOnlySettingCollection tenantSettings
         ) => null;
 
-        public string? ValidateOptionsChange(JsonElement current, JsonElement proposed) => null;
+        public string? ValidateOptionsChange(
+            JsonElement current,
+            JsonElement proposed,
+            bool hasDependents
+        ) => null;
 
         public ValueTask<RedirectSignInStart> BeginAsync(
             RedirectSignInBeginContext context,

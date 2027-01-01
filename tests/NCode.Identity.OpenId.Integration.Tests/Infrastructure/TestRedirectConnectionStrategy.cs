@@ -65,7 +65,11 @@ public sealed class TestRedirectConnectionStrategy : IRedirectConnectionStrategy
     ) => options.ValueKind == JsonValueKind.Object ? null : "The options are not an object.";
 
     /// <inheritdoc />
-    public string? ValidateOptionsChange(JsonElement current, JsonElement proposed) => null;
+    public string? ValidateOptionsChange(
+        JsonElement current,
+        JsonElement proposed,
+        bool hasDependents
+    ) => null;
 
     /// <inheritdoc />
     public ValueTask<RedirectSignInStart> BeginAsync(

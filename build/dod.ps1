@@ -23,8 +23,8 @@
     build of main does, and a stable package with a prerelease dependency fails the pack (NU5104) in a pull request and
     in the merge queue, before it reaches main (ADR-1263).
 
-    The dod runner stage runs the fixture tests of this script against a stub dotnet, so they are build-free: the cap
-    -MaxCpuCount gives reaches the restore, build and test commands.
+    The dod runner stage runs the fixture tests of this script against a stub dotnet, so they are build-free, and they
+    check that the cap given by -MaxCpuCount reaches the restore, build and test commands.
 
     The instruction topics stage runs the fixture tests of ./build/instruction-topics.ps1, which end with the
     repository's own files: AGENTS.md links each instruction file, or its core file's index names it for a C# topic;

@@ -1028,7 +1028,8 @@ internal class ConnectionSecretApiEndpointHandler(
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
     /// <response code="204">The credential was deleted.</response>
     /// <response code="404">The connection or the secret does not exist.</response>
-    /// <response code="409">The connection's strategy presents no credential, so the connection holds none.</response>
+    /// <response code="409">The connection holds no such secret, and its strategy presents no credential or is not
+    /// registered.</response>
     [EndpointName("api/connections/secrets/delete")]
     internal virtual async ValueTask<IResult> DeleteSecretAsync(
         HttpContext httpContext,
@@ -1060,7 +1061,7 @@ internal class ConnectionSecretApiEndpointHandler(
             return ManagementProblems.ResourceNotFound();
         }
 
-        // A credential the connection holds can always be deleted, also once its strategy is no longer registered.
+        // A credential the connection holds can always be deleted, also when its strategy isn't registered.
         var secret = FindSecretOrDefault(connection, secretId);
         if (secret is null)
         {

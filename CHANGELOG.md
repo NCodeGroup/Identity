@@ -1104,8 +1104,8 @@ Until the first stable release, the [Unreleased] section describes the product a
   JWKS shape) persists and deserializes unambiguously, and a certificate is a family plus the `x509` encoding. The
   import format is a name the key type lists, such as `jwk`, `pem` or `certificate`, which
   `SecretKeyImportRequest.Format` carries as a string. `ISecretImporter` with `SecretKeyImportRequest` imports at the
-  persistence layer; every secret owner (tenant, client, resource server) has a `POST …/secrets/import` endpoint taking
-  the `ImportSecretRequest` management contract and returning the material-free `SecretResource`, advertised by the
+  persistence layer; a tenant, a client and a resource server each have a `POST …/secrets/import` endpoint taking the
+  `ImportSecretRequest` management contract and returning the material-free `SecretResource`, advertised by the
   capabilities response's `supportsPublicKeyImport`. The management endpoints, the secret importer and client-key import
   reject a format the secret type does not list, with a `400` message listing the type's formats; `format` compares
   ordinally, so `JWK` is rejected. Import is public-only by construction (a private or symmetric key is rejected), so
@@ -2154,13 +2154,13 @@ Until the first stable release, the [Unreleased] section describes the product a
   `platform_encryption_keys`, `teams`, `team_settings`, `tenants`) are seeded only into the control-plane cell's root
   tenant, the control-plane tenant the tenant strategy names (`ITenantStrategy.GetControlPlaneTenantId()`):
   `TenantResolution:Root:TenantId` (default `"root"`) under the host and path strategies, and the configured tenant
-  under the static single-tenant strategy; the tenant-plane families (a tenant's own settings and secrets, its clients,
-  client secrets, resource servers, resource-server secrets, client grants and grants) are seeded into every tenant. The
-  plane-aware system-resource-server seeder merges every provider that contributes to one audience into one resource
-  server per tenant. Under the static single-tenant strategy the one tenant it serves is the root tenant, so a
-  single-tenant control-plane cell has its control plane in the tenant that issues its tokens, with no extra
-  configuration; every other cell seeds its root tenant in the workload plane, because it validates management tokens
-  against the keys replicated into it. See
+  under the static single-tenant strategy; the tenant-plane families (a tenant's own settings and secrets, its
+  connections and their secrets, its clients, client secrets, resource servers, resource-server secrets, client grants
+  and grants) are seeded into every tenant. The plane-aware system-resource-server seeder merges every provider that
+  contributes to one audience into one resource server per tenant. Under the static single-tenant strategy the one
+  tenant it serves is the root tenant, so a single-tenant control-plane cell has its control plane in the tenant that
+  issues its tokens, with no extra configuration; every other cell seeds its root tenant in the workload plane, because
+  it validates management tokens against the keys replicated into it. See
   [ADR-1417](docs/decisions/1417-management-authority-is-a-role-assignment-at-a-node-of-the-platform-team-and-tenant-hierarchy.md),
   [ADR-1411](docs/decisions/1411-a-platform-is-a-global-directory-over-independent-cells-and-a-cells-tenants-share-one-database.md),
   [ADR-1536](docs/decisions/1536-a-platforms-global-plane-is-a-standalone-directory-and-a-dedicated-control-plane-cell-and-every-other-cell-runs-and-is-managed-on-its-own.md),
@@ -2394,11 +2394,12 @@ Until the first stable release, the [Unreleased] section describes the product a
   [ADR-1391](docs/decisions/1391-a-client-secret-is-a-one-way-verifier-unless-its-method-keys-from-its-utf-8-octets.md)).
 
 - **The management API reads an asymmetric secret's public key.** The read-only sub-resource
-  `GET /api/…/{tenants|clients|resource-servers}/{ownerId}/secrets/{secretId}/public-key` returns a `PublicKeyResource`
-  carrying both a JWK (RFC 7517, the representation the JWKS endpoint publishes, produced by the key's
-  `ISecretKeyTypeDescriptor.ExportPublicKey` seam) and a SubjectPublicKeyInfo PEM (`-----BEGIN PUBLIC KEY-----`) for an
-  admin UI or crypto tooling. Private key material is never exposed; a symmetric secret has no public-key sub-resource
-  and answers `404 Not Found`. The read is gated by the same `Operations.Read` authorization as reading the secret. See
+  `GET /api/…/{tenants|clients|resource-servers}/{ownerId}/secrets/{secretId}/public-key`, and the same sub-resource of
+  a connection's secret, returns a `PublicKeyResource` carrying both a JWK (RFC 7517, the representation the JWKS
+  endpoint publishes, produced by the key's `ISecretKeyTypeDescriptor.ExportPublicKey` seam) and a SubjectPublicKeyInfo
+  PEM (`-----BEGIN PUBLIC KEY-----`) for an admin UI or crypto tooling. Private key material is never exposed; a
+  symmetric secret has no public-key sub-resource and answers `404 Not Found`. The read is gated by the same
+  `Operations.Read` authorization as reading the secret. See
   [ADR-1268](docs/decisions/1268-an-asymmetric-secrets-public-key-is-stored-beside-it-and-read-without-its-private-key.md).
 
 - **Rotating a client secret keeps the rotated secret beside its replacement.**
@@ -4099,13 +4100,13 @@ Until the first stable release, the [Unreleased] section describes the product a
   applies it, on the target tenant's cell. The source is another tenant of the target's team in the same cell
   (`sourceTenantId`) or an inline configuration document (`source`), which `GET /api/tenants/{tenantId}/configuration`
   exports on every cell; a document from another region is refused with `422`, so a promotion stays within one region.
-  It copies the tenant's settings, its resource servers and scopes, its clients (keeping their `client_id`) and client
-  grants, never secrets, keys, grants, principals, role assignments, a client the host configures, a machine client, or
-  a setting whose value belongs to the environment (`SettingDescriptor.IsEnvironmentBound`, such as `redirect_uris`),
-  whose target values the request may supply. A promotion needs read authority on the source and creation authority on
-  the target, so a parent team's administrators promote between a child team's tenants, and a promoted limit needs the
-  authority that sets it (`403` naming the limit). It records each change and `tenant.promoted`, and the console offers
-  it on a team's tenants page
+  It copies the tenant's settings, its connections, its resource servers and scopes, its clients (keeping their
+  `client_id`) and client grants, never secrets, keys, grants, principals, role assignments, a client the host
+  configures, a machine client, or a setting whose value belongs to the environment
+  (`SettingDescriptor.IsEnvironmentBound`, such as `redirect_uris`), whose target values the request may supply. A
+  promotion needs read authority on the source and creation authority on the target, so a parent team's administrators
+  promote between a child team's tenants, and a promoted limit needs the authority that sets it (`403` naming the
+  limit). It records each change and `tenant.promoted`, and the console offers it on a team's tenants page
   ([ADR-1426](docs/decisions/1426-a-team-can-nest-beneath-a-parent-team-and-its-subtree-is-walked-depth-first.md),
   [ADR-1425](docs/decisions/1425-a-team-promotes-one-tenants-configuration-to-another-and-environment-bound-values-stay.md),
   [ADR-1466](docs/decisions/1466-a-client-is-its-own-principal-and-a-machine-client-acts-only-within-its-owning-node.md),

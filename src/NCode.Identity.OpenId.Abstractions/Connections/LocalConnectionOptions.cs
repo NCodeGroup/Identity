@@ -21,7 +21,8 @@ public sealed class LocalConnectionOptions
     public required string Store { get; init; }
 
     /// <summary>
-    /// Gets or sets the members that this version of the type does not know, so that they survive a round trip.
+    /// Gets or sets the members that this type does not declare, which deserialization keeps. The <c>local</c> strategy
+    /// refuses a connection whose options hold one.
     /// </summary>
     [JsonExtensionData]
     public Dictionary<string, JsonElement>? ExtensionData { get; set; }

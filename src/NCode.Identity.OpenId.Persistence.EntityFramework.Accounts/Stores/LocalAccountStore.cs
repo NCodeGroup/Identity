@@ -698,25 +698,10 @@ internal sealed class LocalAccountStore(
     /// <returns>The persisted credential.</returns>
     private static PersistedLocalAccountCredential MapFromCredentialEntity(
         LocalAccountCredentialEntity entity
-    ) =>
-        new()
-        {
-            TenantId = entity.Tenant.TenantId,
-            LocalAccountId = entity.Account.LocalAccountId,
-            CredentialId = entity.CredentialId,
-            Kind = entity.Kind,
-            Name = entity.Name,
-            ExternalId = entity.ExternalId,
-            CreatedWhen = entity.CreatedWhen,
-            LastUsedWhen = entity.LastUsedWhen,
-            FailureCount = entity.FailureCount,
-            Data = entity.DataJson,
-            HasSecret = entity.ProtectedSecret is not null,
-            ConcurrencyToken = entity.ConcurrencyToken,
-        };
+    ) => CompiledCredentialMetadata(entity);
 
     /// <summary>
-    /// Projects a credential's metadata from the database, leaving the protected secret's envelope unread.
+    /// Gets the projection that reads a credential's metadata, leaving the protected secret's envelope unread.
     /// </summary>
     private static Expression<
         Func<LocalAccountCredentialEntity, PersistedLocalAccountCredential>
@@ -736,6 +721,14 @@ internal sealed class LocalAccountStore(
             HasSecret = entity.ProtectedSecret != null,
             ConcurrencyToken = entity.ConcurrencyToken,
         };
+
+    /// <summary>
+    /// Gets <see cref="CredentialMetadata"/> compiled, to map a loaded credential entity without a query.
+    /// </summary>
+    private static Func<
+        LocalAccountCredentialEntity,
+        PersistedLocalAccountCredential
+    > CompiledCredentialMetadata { get; } = CredentialMetadata.Compile();
 
     /// <summary>
     /// Maps a credential entity to a transfer record, which carries the protected secret. The entity needs its

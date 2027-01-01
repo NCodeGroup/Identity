@@ -248,7 +248,9 @@ internal sealed class ConnectionStore(
             SettingsJson = persistedConnection.Settings.Value,
             ConcurrencyToken = persistedConnection.ConcurrencyToken,
             SettingsConcurrencyToken = persistedConnection.Settings.ConcurrencyToken,
+            SecretsConcurrencyToken = NextConcurrencyToken(),
             Tenant = tenantEntity,
+            Secrets = [],
         };
 
         await DbContext.Connections.AddAsync(connectionEntity, cancellationToken);

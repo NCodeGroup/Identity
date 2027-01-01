@@ -306,10 +306,6 @@ public sealed class DefaultConnectionValidatorTests : IDisposable
         Assert.Null(result);
     }
 
-    #endregion
-
-    #region ValidateUpdateAsync Tests
-
     [Fact]
     public async Task ValidateCreateAsync_MissingTenant_ReturnsNotFound()
     {
@@ -355,6 +351,10 @@ public sealed class DefaultConnectionValidatorTests : IDisposable
 
         Assert.Same(failure, exception);
     }
+
+    #endregion
+
+    #region ValidateUpdateAsync Tests
 
     [Fact]
     public async Task ValidateUpdateAsync_MissingTenant_ReturnsNotFound()

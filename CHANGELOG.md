@@ -2203,10 +2203,10 @@ Until the first stable release, the [Unreleased] section describes the product a
 - **A team or the platform owns its machine clients.** `POST`/`GET /api/teams/{teamId}/clients` and
   `POST`/`GET /api/platform/clients` create and list the control-plane clients that the team or the platform owns
   (`PersistedClient.OwningNodeType`/`OwningNodeId`, `ClientResource.owningNodeType`/`owningNodeId`,
-  `IClientStore.GetPageByOwningNodeAsync`), with creation or read authority at that node. A machine client obtains
-  tokens only for itself (its `grant_types_supported` is `client_credentials` alone, `400` otherwise), is managed
-  through the control-plane tenant's client routes by its owner's administrators, holds roles only at its owning node or
-  beneath it, and is left alone by promotions; a team that owns one cannot be deleted (`409`)
+  `IClientStore.GetSummaryProjectionPageByOwningNodeAsync`), with creation or read authority at that node. A machine
+  client obtains tokens only for itself (its `grant_types_supported` is `client_credentials` alone, `400` otherwise), is
+  managed through the control-plane tenant's client routes by its owner's administrators, holds roles only at its owning
+  node or beneath it, and is left alone by promotions; a team that owns one cannot be deleted (`409`)
   ([#588](https://github.com/NCodeGroup/Identity/issues/588),
   [ADR-1466](docs/decisions/1466-a-client-is-its-own-principal-and-a-machine-client-acts-only-within-its-owning-node.md)).
 
@@ -2997,8 +2997,8 @@ Until the first stable release, the [Unreleased] section describes the product a
   ([#843](https://github.com/NCodeGroup/Identity/issues/843),
   [ADR-1517](docs/decisions/1517-internal-surrogate-keys-are-uuidv7-minted-in-process-behind-one-seam-and-never-reach-a-caller.md)).
 
-- **Store queries take extensible parameter records.** Every store's `GetPageAsync` pages with a shared `PageRequest {
-  Cursor, Limit }` init-only record struct (in `NCode.Identity.Persistence.Stores`, beside `PagedResult<T>`) across
+- **Store queries take extensible parameter records.** Every store's paged read takes a shared `PageRequest { Cursor,
+  Limit }` init-only record struct (in `NCode.Identity.Persistence.Stores`, beside `PagedResult<T>`) across
   `IGrantStore`, `IClientStore`, `IClientGrantStore`, `IResourceServerStore`, `IPlatformStore`, `ITeamStore`,
   `ITenantStore`, `ILocalAccountStore` and the generic `BaseStore`, and the grant store's `GetPageAsync` and
   `RevokeWhereAsync` select grants with a `GrantFilter` init-only record struct (`SubjectId`, `ClientId`, `SessionId`,
@@ -5704,7 +5704,7 @@ Until the first stable release, the [Unreleased] section describes the product a
   access token hides. A client bound to a resource server is accepted at no other endpoint, and every other endpoint
   refuses it unless it opts in. An integration that introspects access tokens uses a client bound to its resource
   server: `OpenIdClient` and `PersistedClient` carry `ResourceServerId` (a foreign key in the client table),
-  `IClientStore` exposes `GetPageByResourceServerAsync`, `IntrospectTokenCommand` carries the caller's
+  `IClientStore` exposes `GetSummaryProjectionPageByResourceServerAsync`, `IntrospectTokenCommand` carries the caller's
   `ResolvedResourceServer`, and `IOpenIdClientFactory.CreatePublicClientAsync` takes an `OpenIdClientDefinition`
   ([ADR-1168](docs/decisions/1168-introspection-reports-a-token-active-only-to-the-party-that-consumes-it.md)).
 

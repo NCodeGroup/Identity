@@ -7,7 +7,7 @@ namespace NCode.Identity.Persistence.Stores;
 
 /// <summary>
 /// Describes the pagination window for a keyset-paginated store query: the continuation cursor and the maximum number
-/// of items to return. It pairs with <see cref="PagedResult{T}"/> on every <c>GetPageAsync</c> store method.
+/// of items to return. It pairs with <see cref="PagedResult{T}"/> on every store's paged read.
 /// </summary>
 /// <remarks>
 /// This is a growable request: new pagination criteria (such as a sort direction) are added as optional init-only

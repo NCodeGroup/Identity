@@ -16904,7 +16904,7 @@
       "signatures": [
         "public readonly record struct PageRequest"
       ],
-      "summary": "Describes the pagination window for a keyset-paginated store query: the continuation cursor and the maximum number of items to return. It pairs with `PagedResult` on every `GetPageAsync` store method.",
+      "summary": "Describes the pagination window for a keyset-paginated store query: the continuation cursor and the maximum number of items to return. It pairs with `PagedResult` on every store's paged read.",
       "page": "/packages/persistence/",
       "package": "NCode.Identity.Persistence.Abstractions"
     },

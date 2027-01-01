@@ -12,8 +12,9 @@ registers a store of your own under the name a local connection's `store` option
 `IServiceBuilder<LocalAccountLibrary>`. The stores the family ships register themselves the same way.
 
 A store keeps an account's claims as they are written. `LocalAccountClaimTypes.CanHold` says which types an account may
-hold: a claim the server states about a token, a session or an authentication, such as `amr`, is refused where the
-family writes an account's claims and dropped where it serves them.
+hold. The family's management API and configuration seeders refuse any other, such as `amr`, and its sign-in principal
+and UserInfo response drop one that a store holds. A tenant transfer and the management API's claims route carry the
+stored claims as they are.
 
 ## Related Packages
 

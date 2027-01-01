@@ -10,9 +10,9 @@ using NCode.Jose;
 namespace NCode.Identity.OpenId.Accounts;
 
 /// <summary>
-/// Answers which claim types a local account may hold. A path that writes an account's claims refuses a claim of any
-/// other type, and a path that builds a principal or a UserInfo response from them drops it, whichever store they come
-/// from.
+/// Answers which claim types a local account may hold. A path that takes an account's claims from a request or a
+/// configuration refuses a claim of any other type, and a path that builds a principal or a UserInfo response from them
+/// drops it, whichever store they come from.
 /// </summary>
 // See ADR-1051.
 [PublicAPI]

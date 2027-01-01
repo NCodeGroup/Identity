@@ -195,7 +195,8 @@ account's `EmailVerified` field holds that fact. A package that stamps a claim o
 registers the type, and one that says nothing keeps the type off an account.
 
 `LocalAccountClaimTypes.CanHold`, in `NCode.Identity.OpenId.Accounts.Abstractions`, is the one rule, over
-`IServerOwnedClaimTypeCatalog` and the effective settings of the account's connection. Every path applies it:
+`IServerOwnedClaimTypeCatalog` and the effective settings of the account's connection. Every path that takes an
+account's claims from a request or a configuration, or states them about a user, applies it:
 
 - **A write refuses the claim.** `ILocalAccountValidator` answers a create or a replacement of the claims with `400` and
   names the claim type, or the field to set in its place, and a configuration seeder's `SeededLocalAccountValidator`
@@ -205,8 +206,8 @@ registers the type, and one that says nothing keeps the type off an account.
   custom store, a tenant import and a type that the tenant adds to `subject_claim_types` later all put a claim in a
   store without a check.
 
-A tenant import keeps the stored claims as they are, because a claim that no read serves is no reason to refuse a whole
-tenant.
+A tenant import and the management API's claims route carry the stored claims as they are. A claim that no sign-in
+states is no reason to refuse a whole tenant, and an administrator has to see it to remove it.
 
 ### Borrowed from ASP.NET Core Identity
 

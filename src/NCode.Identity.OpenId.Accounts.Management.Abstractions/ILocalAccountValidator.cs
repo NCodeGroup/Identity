@@ -118,7 +118,8 @@ public interface ILocalAccountValidator
     /// Validates that the claims of the specified local account may be replaced. The default implementation reports 412
     /// when the <c>If-Match</c> precondition fails, 404 when the tenant is not found, and 400 when a claim is of a type
     /// <see cref="LocalAccountClaimTypes"/> says the account may not hold: <c>name</c>, which is the display name, or a
-    /// type the server states itself, such as <c>sub</c>, <c>amr</c> or <c>email_verified</c>.
+    /// type the server states itself, such as <c>sub</c>, <c>amr</c> or <c>email_verified</c>. An empty replacement
+    /// reads no settings, so only the <c>If-Match</c> precondition refuses it.
     /// </summary>
     /// <param name="connection">The local <see cref="PersistedConnection"/> that holds the account.</param>
     /// <param name="account">The current <see cref="PersistedLocalAccount"/> whose claims are replaced.</param>

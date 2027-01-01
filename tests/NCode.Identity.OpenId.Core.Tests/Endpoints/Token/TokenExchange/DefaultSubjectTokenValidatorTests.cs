@@ -1,14 +1,21 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: Apache-2.0
 
+using System.Security.Claims;
 using Moq;
 using NCode.Identity.OpenId.Authentication.Clients;
+using NCode.Identity.OpenId.Authentication.Connections;
 using NCode.Identity.OpenId.Authentication.Endpoints.Token.TokenExchange;
 using NCode.Identity.OpenId.Authentication.Tokens;
+using NCode.Identity.OpenId.Connections;
 using NCode.Identity.OpenId.Contexts;
 using NCode.Identity.OpenId.Errors;
 using NCode.Identity.OpenId.Messages;
+using NCode.Identity.OpenId.Persistence.DataContracts;
+using NCode.Identity.OpenId.Tenants;
+using NCode.Identity.Settings;
 using NCode.Jose;
+using NCode.Jose.Json;
 using NCode.Jwt.Validation;
 using Xunit;
 
@@ -18,28 +25,90 @@ public class DefaultSubjectTokenValidatorTests : BaseTests
 {
     private const string Token = "subject-token";
     private const string Subject = "subject-1";
+    private const string TenantIssuer = "https://op.test/acme";
+    private const string UpstreamIssuer = "https://idp.test";
 
     private Mock<IIssuedTokenValidator> MockIssuedTokenValidator { get; }
+    private Mock<IPresentedTokenValidator> MockPresentedTokenValidator { get; }
+    private Mock<IConnectionStrategyCatalog> MockCatalog { get; }
     private Mock<OpenIdContext> MockContext { get; }
     private Mock<OpenIdClient> MockClient { get; }
     private Mock<IOpenIdError> MockError { get; }
     private List<string> CreatedErrorCodes { get; } = [];
+    private List<IConnectionStrategy> Strategies { get; } = [];
     private DefaultSubjectTokenValidator Validator { get; }
 
     public DefaultSubjectTokenValidatorTests()
     {
         MockIssuedTokenValidator = CreateStrictMock<IIssuedTokenValidator>();
+        MockPresentedTokenValidator = CreateStrictMock<IPresentedTokenValidator>();
+        MockCatalog = CreateStrictMock<IConnectionStrategyCatalog>();
+        MockCatalog.SetupGet(x => x.Strategies).Returns(() => Strategies);
         MockContext = CreateStrictMock<OpenIdContext>();
         MockClient = CreateStrictMock<OpenIdClient>();
         MockError = CreateLooseMock<IOpenIdError>();
         SetupErrorFactory();
 
-        Validator = new DefaultSubjectTokenValidator(MockIssuedTokenValidator.Object);
+        var mockTenant = CreateStrictMock<OpenIdTenant>();
+        mockTenant.SetupGet(x => x.Issuer).Returns(TenantIssuer);
+        MockContext.SetupGet(x => x.Tenant).Returns(mockTenant.Object);
+
+        Validator = new DefaultSubjectTokenValidator(
+            MockIssuedTokenValidator.Object,
+            MockPresentedTokenValidator.Object,
+            MockCatalog.Object
+        );
     }
 
     #region Scaffolding
 
-    // The validator reads the error factory on every path.
+    private void AddStrategyReadingIssuer(string? issuer)
+    {
+        var mockStrategy = CreateStrictMock<IPresentedTokenStrategy>();
+        var readIssuer = issuer;
+        mockStrategy.Setup(x => x.TryReadIssuer(Token, out readIssuer)).Returns(issuer is not null);
+        Strategies.Add(mockStrategy.Object);
+    }
+
+    private ResolvedConnection CreateConnection()
+    {
+        var projection = new PersistedConnectionBuilder
+        {
+            TenantId = "tenant-1",
+            ConnectionId = "id-upstream",
+            Name = "upstream",
+            DisplayName = "upstream",
+            Options = JsonElements.EmptyObject,
+        }.BuildSignInProjection();
+
+        return new ResolvedConnection
+        {
+            Connection = projection,
+            Strategy = CreateStrictMock<IPresentedTokenStrategy>().Object,
+            Settings = CreateLooseMock<IReadOnlySettingCollection>().Object,
+        };
+    }
+
+    private void SetupPresentedValidation(
+        PresentedTokenValidationResult result,
+        string? connectionName
+    ) =>
+        MockPresentedTokenValidator
+            .Setup(x =>
+                x.ValidateAsync(
+                    MockContext.Object,
+                    MockClient.Object,
+                    Token,
+                    OpenIdProtocol.TokenTypeIdentifiers.Jwt,
+                    PresentedTokenUses.SubjectToken,
+                    connectionName,
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .ReturnsAsync(result)
+            .Verifiable();
+
+    // The validator reads the error factory only on a path that fails.
     private void SetupErrorFactory()
     {
         var mockErrorFactory = CreateLooseMock<IOpenIdErrorFactory>();
@@ -47,7 +116,7 @@ public class DefaultSubjectTokenValidatorTests : BaseTests
             .Setup(x => x.Create(It.IsAny<string>()))
             .Callback((string errorCode) => CreatedErrorCodes.Add(errorCode))
             .Returns(MockError.Object);
-        MockContext.SetupGet(x => x.ErrorFactory).Returns(mockErrorFactory.Object).Verifiable();
+        MockContext.SetupGet(x => x.ErrorFactory).Returns(mockErrorFactory.Object);
     }
 
     private static JwtValidationResult ValidResult() =>
@@ -88,6 +157,7 @@ public class DefaultSubjectTokenValidatorTests : BaseTests
             MockClient.Object,
             Token,
             tokenTypeIdentifier,
+            connectionName: null,
             cancellationToken
         );
 
@@ -205,6 +275,108 @@ public class DefaultSubjectTokenValidatorTests : BaseTests
 
         Assert.False(result.IsValid);
         Assert.Same(MockError.Object, result.Error);
+    }
+
+    [Fact]
+    public async Task ValidateAsync_WhenTheTokenIsUnreadable_GoesToTheIssuedTokenValidator()
+    {
+        AddStrategyReadingIssuer(null);
+        SetupAccessTokenValidation(ValidResult());
+
+        var result = await ValidateAsync(
+            OpenIdProtocol.TokenTypeIdentifiers.AccessToken,
+            CancellationToken.None
+        );
+
+        Assert.True(result.IsValid);
+        Assert.Null(result.Connection);
+        MockPresentedTokenValidator.VerifyNoOtherCalls();
+    }
+
+    [Fact]
+    public async Task ValidateAsync_WhenTheTokenIsOfTheTenantsIssuer_GoesToTheIssuedTokenValidator()
+    {
+        AddStrategyReadingIssuer(TenantIssuer);
+        SetupAccessTokenValidation(ValidResult());
+
+        var result = await ValidateAsync(
+            OpenIdProtocol.TokenTypeIdentifiers.AccessToken,
+            CancellationToken.None
+        );
+
+        Assert.True(result.IsValid);
+        MockPresentedTokenValidator.VerifyNoOtherCalls();
+    }
+
+    [Fact]
+    public async Task ValidateAsync_WhenAnotherIssuerIssuedTheToken_GoesToThePresentedTokenValidator()
+    {
+        AddStrategyReadingIssuer(UpstreamIssuer);
+        var connection = CreateConnection();
+        var principal = new ClaimsPrincipal(new ClaimsIdentity());
+        SetupPresentedValidation(
+            PresentedTokenValidationResult.Success(connection, principal, JsonElements.EmptyObject),
+            "upstream"
+        );
+
+        var result = await Validator.ValidateAsync(
+            MockContext.Object,
+            MockClient.Object,
+            Token,
+            OpenIdProtocol.TokenTypeIdentifiers.Jwt,
+            "upstream",
+            CancellationToken.None
+        );
+
+        Assert.True(result.IsValid);
+        Assert.Same(connection, result.Connection);
+        Assert.Same(principal, result.Principal);
+        Assert.Equal(OpenIdProtocol.TokenTypeIdentifiers.Jwt, result.TokenTypeIdentifier);
+        MockPresentedTokenValidator.Verify();
+        MockIssuedTokenValidator.VerifyNoOtherCalls();
+    }
+
+    [Fact]
+    public async Task ValidateAsync_WhenThePresentedTokenFails_AnswersTheOneDescription()
+    {
+        AddStrategyReadingIssuer(UpstreamIssuer);
+        SetupPresentedValidation(
+            PresentedTokenValidationResult.Fail("invalid_signature", connection: null),
+            connectionName: null
+        );
+
+        var result = await ValidateAsync(
+            OpenIdProtocol.TokenTypeIdentifiers.Jwt,
+            CancellationToken.None
+        );
+
+        Assert.False(result.IsValid);
+        Assert.Same(MockError.Object, result.Error);
+        var errorCode = Assert.Single(CreatedErrorCodes);
+        Assert.Equal(OpenIdProtocol.ErrorCodes.InvalidRequest, errorCode);
+    }
+
+    #endregion
+
+    #region ValidateActorAsync Tests
+
+    [Fact]
+    public async Task ValidateActorAsync_WhenAnotherIssuerIssuedTheToken_NeverCallsThePresentedTokenValidator()
+    {
+        AddStrategyReadingIssuer(UpstreamIssuer);
+        SetupAccessTokenValidation(TestJwtValidationResults.Invalid(Token));
+        SetupIdTokenValidation(TestJwtValidationResults.Invalid(Token));
+
+        var result = await Validator.ValidateActorAsync(
+            MockContext.Object,
+            MockClient.Object,
+            Token,
+            OpenIdProtocol.TokenTypeIdentifiers.Jwt,
+            CancellationToken.None
+        );
+
+        Assert.False(result.IsValid);
+        MockPresentedTokenValidator.VerifyNoOtherCalls();
     }
 
     #endregion

@@ -115,6 +115,7 @@ public class DefaultTokenExchangeGrantHandlerTests : BaseTests
         string? actorToken = null,
         string? actorTokenType = null,
         string? requestedTokenType = null,
+        string? connection = null,
         RequestReads readsThrough = RequestReads.ActorToken
     )
     {
@@ -123,6 +124,7 @@ public class DefaultTokenExchangeGrantHandlerTests : BaseTests
         if (readsThrough >= RequestReads.SubjectTokenType)
         {
             mock.SetupGet(x => x.SubjectTokenType).Returns(subjectTokenType).Verifiable();
+            mock.SetupGet(x => x.Connection).Returns(connection);
         }
 
         if (readsThrough >= RequestReads.RequestedTokenType)
@@ -166,6 +168,37 @@ public class DefaultTokenExchangeGrantHandlerTests : BaseTests
         MockSubjectTokenValidator
             .Setup(x =>
                 x.ValidateAsync(
+                    It.IsAny<OpenIdContext>(),
+                    It.IsAny<OpenIdClient>(),
+                    token,
+                    It.IsAny<string>(),
+                    It.IsAny<string?>(),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .Returns(
+                new ValueTask<SubjectTokenValidationResult>(
+                    SubjectTokenValidationResult.Success(
+                        principal,
+                        Payload(payloadJson),
+                        OpenIdProtocol.TokenTypeIdentifiers.AccessToken
+                    )
+                )
+            )
+            .Verifiable();
+        return principal;
+    }
+
+    private ClaimsPrincipal SetupActorValidatorSuccess(
+        string token,
+        string payloadJson,
+        params Claim[] claims
+    )
+    {
+        var principal = new ClaimsPrincipal(new ClaimsIdentity(claims));
+        MockSubjectTokenValidator
+            .Setup(x =>
+                x.ValidateActorAsync(
                     It.IsAny<OpenIdContext>(),
                     It.IsAny<OpenIdClient>(),
                     token,
@@ -392,6 +425,7 @@ public class DefaultTokenExchangeGrantHandlerTests : BaseTests
                     It.IsAny<OpenIdClient>(),
                     "subject.jwt",
                     It.IsAny<string>(),
+                    It.IsAny<string?>(),
                     It.IsAny<CancellationToken>()
                 )
             )
@@ -411,6 +445,47 @@ public class DefaultTokenExchangeGrantHandlerTests : BaseTests
         );
 
         Assert.Same(mockValidatorError.Object, result);
+    }
+
+    [Fact]
+    public async Task HandleAsync_WhenTheRequestNamesAConnection_PassesItToTheSubjectTokenValidator()
+    {
+        var (mockContext, _) = SetupContextWithErrorFactory();
+        var mockClient = SetupConfidentialClient(readsClientId: false);
+        var mockTokenRequest = SetupTokenRequest(
+            connection: "upstream",
+            readsThrough: RequestReads.SubjectTokenType
+        );
+        var mockValidatorError = CreateLooseMock<IOpenIdError>();
+
+        MockSubjectTokenValidator
+            .Setup(x =>
+                x.ValidateAsync(
+                    It.IsAny<OpenIdContext>(),
+                    It.IsAny<OpenIdClient>(),
+                    "subject.jwt",
+                    It.IsAny<string>(),
+                    "upstream",
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .Returns(
+                new ValueTask<SubjectTokenValidationResult>(
+                    SubjectTokenValidationResult.Fail(mockValidatorError.Object)
+                )
+            )
+            .Verifiable();
+
+        var result = await Handler.HandleAsync(
+            mockContext.Object,
+            mockClient.Object,
+            mockTokenRequest.Object,
+            ProofOfPossessionBinding.Unbound,
+            CancellationToken.None
+        );
+
+        Assert.Same(mockValidatorError.Object, result);
+        MockSubjectTokenValidator.Verify();
     }
 
     [Fact]
@@ -614,7 +689,7 @@ public class DefaultTokenExchangeGrantHandlerTests : BaseTests
             "subject.jwt",
             $$"""{"sub":"alice","client_id":"{{RequesterClientId}}"}"""
         );
-        SetupSubjectValidatorSuccess(
+        SetupActorValidatorSuccess(
             "actor.jwt",
             $$"""{"sub":"alice","client_id":"{{RequesterClientId}}"}"""
         );
@@ -646,7 +721,7 @@ public class DefaultTokenExchangeGrantHandlerTests : BaseTests
             "subject.jwt",
             $$"""{"sub":"alice","client_id":"{{RequesterClientId}}"}"""
         );
-        SetupSubjectValidatorSuccess(
+        SetupActorValidatorSuccess(
             "actor.jwt",
             $$"""{"sub":"service-agent","client_id":"{{RequesterClientId}}"}"""
         );
@@ -677,10 +752,7 @@ public class DefaultTokenExchangeGrantHandlerTests : BaseTests
             "subject.jwt",
             $$"""{"sub":"alice","client_id":"{{RequesterClientId}}"}"""
         );
-        SetupSubjectValidatorSuccess(
-            "actor.jwt",
-            """{"sub":"service-agent","client_id":"other"}"""
-        );
+        SetupActorValidatorSuccess("actor.jwt", """{"sub":"service-agent","client_id":"other"}""");
 
         var result = await Handler.HandleAsync(
             mockContext.Object,
@@ -708,7 +780,7 @@ public class DefaultTokenExchangeGrantHandlerTests : BaseTests
             "subject.jwt",
             $$"""{"sub":"alice","client_id":"{{RequesterClientId}}"}"""
         );
-        SetupSubjectValidatorSuccess("actor.jwt", $$"""{"client_id":"{{RequesterClientId}}"}""");
+        SetupActorValidatorSuccess("actor.jwt", $$"""{"client_id":"{{RequesterClientId}}"}""");
 
         var result = await Handler.HandleAsync(
             mockContext.Object,
@@ -747,7 +819,7 @@ public class DefaultTokenExchangeGrantHandlerTests : BaseTests
             "subject.jwt",
             $$"""{"sub":"alice","client_id":"{{RequesterClientId}}","may_act":{{mayAct}}}"""
         );
-        SetupSubjectValidatorSuccess(
+        SetupActorValidatorSuccess(
             "actor.jwt",
             $$"""{"sub":"service-agent","client_id":"{{RequesterClientId}}"}"""
         );

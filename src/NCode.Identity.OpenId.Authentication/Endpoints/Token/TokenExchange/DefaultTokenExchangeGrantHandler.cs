@@ -102,6 +102,7 @@ internal class DefaultTokenExchangeGrantHandler(
             openIdClient,
             subjectToken,
             subjectTokenType,
+            tokenRequest.Connection,
             cancellationToken
         );
         if (!subjectResult.IsValid)
@@ -334,7 +335,7 @@ internal class DefaultTokenExchangeGrantHandler(
             return new DelegationResult(missingActorTokenTypeError, null, null);
         }
 
-        var actorResult = await SubjectTokenValidator.ValidateAsync(
+        var actorResult = await SubjectTokenValidator.ValidateActorAsync(
             openIdContext,
             openIdClient,
             actorToken,

@@ -234,7 +234,7 @@ public class LocalAccountEmailCodeSecondFactorTests : BaseTests
     #region Properties Tests
 
     [Fact]
-    public void Properties_DescribeTheEmailCodeKind()
+    public void Properties_Always_DescribeTheEmailCodeKind()
     {
         Assert.Equal(SecondFactorKinds.EmailCode, Factor.Kind);
         Assert.Equal(3, Factor.Order);

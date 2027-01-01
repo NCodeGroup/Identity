@@ -15,7 +15,7 @@ namespace NCode.Identity.OpenId.Persistence.EntityFramework.Accounts.Entities;
 
 /// <summary>
 /// Entity framework data contract for a credential, such as a second factor, owned by a
-/// <see cref="LocalAccountEntity"/>. The complimentary DTO is <c>PersistedLocalAccountCredential</c>. The kind's own
+/// <see cref="LocalAccountEntity"/>. The complementary DTO is <c>PersistedLocalAccountCredential</c>. The kind's own
 /// data is never a secret; the secret, if any, is held protected in <see cref="ProtectedSecret"/>. The unique index on
 /// the external identifier is filtered in the model contributor, so a credential without one takes no part in it.
 /// </summary>

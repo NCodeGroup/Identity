@@ -126,6 +126,12 @@ internal sealed class DefaultClaimShaperCatalog : IClaimShaperCatalog
     /// Finds the position of the shaper that a relation names, <c>before</c> or <c>after</c>, and refuses a name that
     /// no registration holds.
     /// </summary>
+    /// <param name="indexByName">The registration index of each shaper, by name.</param>
+    /// <param name="name">The name of the shaper that holds the relation.</param>
+    /// <param name="relation">The relation, <c>before</c> or <c>after</c>.</param>
+    /// <param name="other">The name of the shaper that the relation names.</param>
+    /// <returns>The registration index of the named shaper.</returns>
+    /// <exception cref="InvalidOperationException">The relation names a shaper that isn't registered.</exception>
     private static int Resolve(
         Dictionary<string, int> indexByName,
         string name,

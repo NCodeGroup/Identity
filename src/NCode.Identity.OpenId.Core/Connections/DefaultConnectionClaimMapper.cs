@@ -1,6 +1,7 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: Apache-2.0
 
+using System.Collections.Immutable;
 using System.Security.Claims;
 using NCode.Jose;
 
@@ -19,8 +20,8 @@ internal class DefaultConnectionClaimMapper : IConnectionClaimMapper
     /// <param name="sources">The upstream claim types, in the order the mapping lists them.</param>
     /// <returns>The upstream claim type, or <see langword="null"/> when the provider asserts none of them.</returns>
     private static string? FindAssertedSourceOrDefault(
-        IReadOnlyList<Claim> upstreamClaims,
-        IReadOnlyList<string> sources
+        ImmutableArray<Claim> upstreamClaims,
+        ImmutableArray<string> sources
     ) =>
         sources.FirstOrDefault(source =>
             upstreamClaims.Any(claim => string.Equals(claim.Type, source, StringComparison.Ordinal))
@@ -79,7 +80,7 @@ internal class DefaultConnectionClaimMapper : IConnectionClaimMapper
     /// <param name="trustedDomains">The domains the mapping lists.</param>
     /// <param name="domain">The domain of an address, in its comparable form.</param>
     /// <returns><see langword="true"/> when an entry names the domain itself.</returns>
-    private static bool IsTrustedDomain(IReadOnlyList<string> trustedDomains, string domain) =>
+    private static bool IsTrustedDomain(ImmutableArray<string> trustedDomains, string domain) =>
         trustedDomains.Any(trustedDomain =>
             EmailDomains.TryNormalize(trustedDomain, out var normalizedDomain)
             && string.Equals(normalizedDomain, domain, StringComparison.Ordinal)
@@ -135,7 +136,7 @@ internal class DefaultConnectionClaimMapper : IConnectionClaimMapper
 
         return new MappedUpstreamClaims
         {
-            Claims = mappedClaims,
+            Claims = [.. mappedClaims],
             IsEmailVerified = isEmailVerified,
         };
     }

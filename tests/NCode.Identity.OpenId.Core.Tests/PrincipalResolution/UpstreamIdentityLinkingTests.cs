@@ -1,6 +1,7 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: Apache-2.0
 
+using System.Collections.Immutable;
 using System.Security.Claims;
 using Microsoft.Extensions.Time.Testing;
 using Moq;
@@ -32,7 +33,7 @@ public sealed class UpstreamIdentityLinkingTests : BaseTests
     private static ConnectionClaimMapping TrustsPartner { get; } =
         new()
         {
-            Claims = new Dictionary<string, IReadOnlyList<string>>
+            Claims = new Dictionary<string, ImmutableArray<string>>
             {
                 ["Email_Verified"] = ["forged"],
                 ["email"] = ["email"],
@@ -43,7 +44,7 @@ public sealed class UpstreamIdentityLinkingTests : BaseTests
     private static ConnectionClaimMapping MapsEmployeeId { get; } =
         new()
         {
-            Claims = new Dictionary<string, IReadOnlyList<string>>
+            Claims = new Dictionary<string, ImmutableArray<string>>
             {
                 ["employee_id"] = ["employee"],
                 ["employee_id_verified"] = ["employee_checked"],
@@ -108,9 +109,9 @@ public sealed class UpstreamIdentityLinkingTests : BaseTests
         {
             Subject = "subject-1",
             Issuer = "https://upstream.example",
-            Claims = claims,
+            Claims = [.. claims],
             ClaimMapping = claimMapping,
-            DefaultClaims = new Dictionary<string, IReadOnlyList<string>>(),
+            DefaultClaims = new Dictionary<string, ImmutableArray<string>>(),
         };
 
         var resolver = CreateStrictMock<IAuthenticationContextReferenceResolver>();

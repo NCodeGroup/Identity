@@ -1,6 +1,7 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: Apache-2.0
 
+using System.Collections.Immutable;
 using System.Security.Claims;
 using JetBrains.Annotations;
 
@@ -17,7 +18,7 @@ public sealed class MappedUpstreamClaims
     /// Gets the claims the mapping lists, under the claim types it gives them. A claim of a type the server owns can be
     /// among them, and <see cref="IUpstreamPrincipalFactory"/> drops it.
     /// </summary>
-    public required IReadOnlyList<Claim> Claims { get; init; }
+    public required ImmutableArray<Claim> Claims { get; init; }
 
     /// <summary>
     /// Gets a value indicating whether the mapped email address counts as verified: the mapping produced one address,

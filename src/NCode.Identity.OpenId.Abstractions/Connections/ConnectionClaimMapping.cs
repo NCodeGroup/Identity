@@ -1,6 +1,8 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: Apache-2.0
 
+using System.Collections.Immutable;
+using System.Collections.ObjectModel;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using JetBrains.Annotations;
@@ -20,18 +22,36 @@ public sealed class ConnectionClaimMapping
     /// <summary>
     /// Gets each claim type the identity gets with the upstream claim types it is read from, or <see langword="null"/>
     /// when the strategy's default mapping applies. The first source the provider asserts supplies every value. An
-    /// empty object maps no claim.
+    /// empty object maps no claim. The mapping keeps its own copy, in the order of the entries it is given, and
+    /// compares claim types ordinally, so two that differ only in case stay two entries.
     /// </summary>
     [JsonPropertyName(ConnectionClaimMappingMembers.Claims)]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public IReadOnlyDictionary<string, IReadOnlyList<string>>? Claims { get; init; }
+    public IReadOnlyDictionary<string, ImmutableArray<string>>? Claims
+    {
+        get;
+        init
+        {
+            if (value is null)
+            {
+                field = null;
+                return;
+            }
+
+            var claims = new OrderedDictionary<string, ImmutableArray<string>>(
+                value,
+                StringComparer.Ordinal
+            );
+            field = new ReadOnlyDictionary<string, ImmutableArray<string>>(claims);
+        }
+    }
 
     /// <summary>
     /// Gets the domains whose email addresses the connection's provider speaks for. An entry names one domain and
     /// covers no subdomain. It is empty by default, so no address of the connection counts as verified.
     /// </summary>
     [JsonPropertyName(ConnectionClaimMappingMembers.TrustedEmailDomains)]
-    public IReadOnlyList<string> TrustedEmailDomains { get; init; } = [];
+    public ImmutableArray<string> TrustedEmailDomains { get; init; } = [];
 
     /// <summary>
     /// Gets a value indicating whether an address in a trusted domain counts as verified when the provider asserts

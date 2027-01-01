@@ -1126,7 +1126,7 @@ NCode.Identity.OpenId.Connections.ServerOwnedClaimType.Name.get -> string!
 NCode.Identity.OpenId.Connections.ServerOwnedClaimType.Name.init -> void
 NCode.Identity.OpenId.Connections.ServerOwnedClaimType.ServerOwnedClaimType() -> void
 NCode.Identity.OpenId.Connections.ConnectionClaimMapping
-NCode.Identity.OpenId.Connections.ConnectionClaimMapping.Claims.get -> System.Collections.Generic.IReadOnlyDictionary<string!, System.Collections.Generic.IReadOnlyList<string!>!>?
+NCode.Identity.OpenId.Connections.ConnectionClaimMapping.Claims.get -> System.Collections.Generic.IReadOnlyDictionary<string!, System.Collections.Immutable.ImmutableArray<string!>>?
 NCode.Identity.OpenId.Connections.ConnectionClaimMapping.Claims.init -> void
 NCode.Identity.OpenId.Connections.ConnectionClaimMapping.ConnectionClaimMapping() -> void
 NCode.Identity.OpenId.Connections.ConnectionClaimMapping.ExtensionData.get -> System.Collections.Generic.Dictionary<string!, System.Text.Json.JsonElement>?
@@ -1135,7 +1135,7 @@ NCode.Identity.OpenId.Connections.ConnectionClaimMapping.TrustAuthenticationMeth
 NCode.Identity.OpenId.Connections.ConnectionClaimMapping.TrustAuthenticationMethods.init -> void
 NCode.Identity.OpenId.Connections.ConnectionClaimMapping.TrustUnmarkedEmail.get -> bool
 NCode.Identity.OpenId.Connections.ConnectionClaimMapping.TrustUnmarkedEmail.init -> void
-NCode.Identity.OpenId.Connections.ConnectionClaimMapping.TrustedEmailDomains.get -> System.Collections.Generic.IReadOnlyList<string!>!
+NCode.Identity.OpenId.Connections.ConnectionClaimMapping.TrustedEmailDomains.get -> System.Collections.Immutable.ImmutableArray<string!>
 NCode.Identity.OpenId.Connections.ConnectionClaimMapping.TrustedEmailDomains.init -> void
 NCode.Identity.OpenId.Connections.ConnectionClaimMappingMembers
 const NCode.Identity.OpenId.Connections.ConnectionClaimMappingMembers.ClaimMapping = "claim_mapping" -> string!
@@ -1148,21 +1148,21 @@ NCode.Identity.OpenId.Connections.IConnectionClaimMappingValidator.Validate(Syst
 NCode.Identity.OpenId.Connections.IConnectionClaimMapper
 NCode.Identity.OpenId.Connections.IConnectionClaimMapper.Map(NCode.Identity.OpenId.Connections.UpstreamIdentity! upstreamIdentity) -> NCode.Identity.OpenId.Connections.MappedUpstreamClaims!
 NCode.Identity.OpenId.Connections.MappedUpstreamClaims
-NCode.Identity.OpenId.Connections.MappedUpstreamClaims.Claims.get -> System.Collections.Generic.IReadOnlyList<System.Security.Claims.Claim!>!
+NCode.Identity.OpenId.Connections.MappedUpstreamClaims.Claims.get -> System.Collections.Immutable.ImmutableArray<System.Security.Claims.Claim!>
 NCode.Identity.OpenId.Connections.MappedUpstreamClaims.Claims.init -> void
 NCode.Identity.OpenId.Connections.MappedUpstreamClaims.IsEmailVerified.get -> bool
 NCode.Identity.OpenId.Connections.MappedUpstreamClaims.IsEmailVerified.init -> void
 NCode.Identity.OpenId.Connections.MappedUpstreamClaims.MappedUpstreamClaims() -> void
 NCode.Identity.OpenId.Connections.UpstreamIdentity
-NCode.Identity.OpenId.Connections.UpstreamIdentity.AuthenticationMethods.get -> System.Collections.Generic.IReadOnlyList<string!>!
+NCode.Identity.OpenId.Connections.UpstreamIdentity.AuthenticationMethods.get -> System.Collections.Immutable.ImmutableArray<string!>
 NCode.Identity.OpenId.Connections.UpstreamIdentity.AuthenticationMethods.init -> void
 NCode.Identity.OpenId.Connections.UpstreamIdentity.AuthenticationTime.get -> System.DateTimeOffset?
 NCode.Identity.OpenId.Connections.UpstreamIdentity.AuthenticationTime.init -> void
 NCode.Identity.OpenId.Connections.UpstreamIdentity.ClaimMapping.get -> NCode.Identity.OpenId.Connections.ConnectionClaimMapping!
 NCode.Identity.OpenId.Connections.UpstreamIdentity.ClaimMapping.init -> void
-NCode.Identity.OpenId.Connections.UpstreamIdentity.Claims.get -> System.Collections.Generic.IReadOnlyList<System.Security.Claims.Claim!>!
+NCode.Identity.OpenId.Connections.UpstreamIdentity.Claims.get -> System.Collections.Immutable.ImmutableArray<System.Security.Claims.Claim!>
 NCode.Identity.OpenId.Connections.UpstreamIdentity.Claims.init -> void
-NCode.Identity.OpenId.Connections.UpstreamIdentity.DefaultClaims.get -> System.Collections.Generic.IReadOnlyDictionary<string!, System.Collections.Generic.IReadOnlyList<string!>!>!
+NCode.Identity.OpenId.Connections.UpstreamIdentity.DefaultClaims.get -> System.Collections.Generic.IReadOnlyDictionary<string!, System.Collections.Immutable.ImmutableArray<string!>>!
 NCode.Identity.OpenId.Connections.UpstreamIdentity.DefaultClaims.init -> void
 NCode.Identity.OpenId.Connections.UpstreamIdentity.Issuer.get -> string?
 NCode.Identity.OpenId.Connections.UpstreamIdentity.Issuer.init -> void

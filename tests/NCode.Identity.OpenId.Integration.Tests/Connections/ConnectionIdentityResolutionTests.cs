@@ -1,6 +1,7 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: Apache-2.0
 
+using System.Collections.Immutable;
 using System.Security.Claims;
 using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
@@ -189,12 +190,15 @@ public class ConnectionIdentityResolutionTests
         {
             Subject = subject,
             Issuer = "https://upstream.example.test",
-            Claims = VerifiedEmail,
+            Claims = [.. VerifiedEmail],
             ClaimMapping = new ConnectionClaimMapping
             {
                 TrustedEmailDomains = [trustedEmailDomain],
             },
-            DefaultClaims = new Dictionary<string, IReadOnlyList<string>> { ["email"] = ["email"] },
+            DefaultClaims = new Dictionary<string, ImmutableArray<string>>
+            {
+                ["email"] = ["email"],
+            },
         };
         var user = await serviceProvider
             .GetRequiredService<IUpstreamPrincipalFactory>()

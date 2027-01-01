@@ -1,6 +1,7 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: Apache-2.0
 
+using System.Collections.Immutable;
 using System.Globalization;
 using System.Security.Claims;
 using Microsoft.Extensions.Time.Testing;
@@ -101,7 +102,7 @@ public class DefaultUpstreamPrincipalFactoryTests : BaseTests
             .Verifiable();
 
     private static UpstreamIdentity CreateIdentity(
-        IReadOnlyList<Claim>? claims = null,
+        ImmutableArray<Claim>? claims = null,
         ConnectionClaimMapping? claimMapping = null,
         DateTimeOffset? authenticationTime = null,
         string subject = Subject
@@ -112,7 +113,7 @@ public class DefaultUpstreamPrincipalFactoryTests : BaseTests
             Issuer = "https://upstream.example",
             Claims = claims ?? [],
             ClaimMapping = claimMapping ?? new ConnectionClaimMapping(),
-            DefaultClaims = new Dictionary<string, IReadOnlyList<string>> { ["name"] = ["name"] },
+            DefaultClaims = new Dictionary<string, ImmutableArray<string>> { ["name"] = ["name"] },
             AuthenticationTime = authenticationTime,
             AuthenticationMethods = ["pwd", "mfa"],
         };
@@ -122,7 +123,7 @@ public class DefaultUpstreamPrincipalFactoryTests : BaseTests
         {
             Claims = targets.ToDictionary(
                 target => target,
-                IReadOnlyList<string> (_) => ["source"]
+                ImmutableArray<string> (_) => ["source"]
             ),
             TrustedEmailDomains = ["partner.example"],
             TrustUnmarkedEmail = true,

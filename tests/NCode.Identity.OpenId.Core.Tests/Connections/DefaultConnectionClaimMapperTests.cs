@@ -1,6 +1,7 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: Apache-2.0
 
+using System.Collections.Immutable;
 using System.Security.Claims;
 using NCode.Identity.OpenId.Connections;
 using Xunit;
@@ -11,7 +12,7 @@ public class DefaultConnectionClaimMapperTests
 {
     private const string Address = "user@partner.example";
 
-    private static Dictionary<string, IReadOnlyList<string>> MapsEmail { get; } =
+    private static Dictionary<string, ImmutableArray<string>> MapsEmail { get; } =
         new() { ["email"] = ["email"] };
 
     private static MappedUpstreamClaims Map(
@@ -23,9 +24,9 @@ public class DefaultConnectionClaimMapperTests
         {
             Subject = "subject-1",
             Issuer = null,
-            Claims = claims,
+            Claims = [.. claims],
             ClaimMapping = claimMapping,
-            DefaultClaims = new Dictionary<string, IReadOnlyList<string>>
+            DefaultClaims = new Dictionary<string, ImmutableArray<string>>
             {
                 ["name"] = ["name"],
                 ["email"] = ["email"],
@@ -52,7 +53,7 @@ public class DefaultConnectionClaimMapperTests
     {
         var mapping = new ConnectionClaimMapping
         {
-            Claims = new Dictionary<string, IReadOnlyList<string>>
+            Claims = new Dictionary<string, ImmutableArray<string>>
             {
                 ["department"] = ["https://claims.partner.example/department"],
             },
@@ -73,7 +74,7 @@ public class DefaultConnectionClaimMapperTests
     {
         var mapping = new ConnectionClaimMapping
         {
-            Claims = new Dictionary<string, IReadOnlyList<string>>
+            Claims = new Dictionary<string, ImmutableArray<string>>
             {
                 ["group"] = ["missing", "groups", "roles"],
             },
@@ -95,7 +96,7 @@ public class DefaultConnectionClaimMapperTests
         var mapped = Map(
             new ConnectionClaimMapping
             {
-                Claims = new Dictionary<string, IReadOnlyList<string>> { ["name"] = ["name"] },
+                Claims = new Dictionary<string, ImmutableArray<string>> { ["name"] = ["name"] },
             },
             new Claim("Name", "User")
         );
@@ -120,7 +121,7 @@ public class DefaultConnectionClaimMapperTests
     {
         var mapping = new ConnectionClaimMapping
         {
-            Claims = new Dictionary<string, IReadOnlyList<string>>(),
+            Claims = new Dictionary<string, ImmutableArray<string>>(),
         };
 
         var mapped = Map(mapping, new Claim("name", "User"));
@@ -134,7 +135,7 @@ public class DefaultConnectionClaimMapperTests
         var mapped = Map(
             new ConnectionClaimMapping
             {
-                Claims = new Dictionary<string, IReadOnlyList<string>> { ["age"] = ["age"] },
+                Claims = new Dictionary<string, ImmutableArray<string>> { ["age"] = ["age"] },
             },
             new Claim("age", "42", ClaimValueTypes.Integer64, "https://upstream.example")
         );
@@ -230,7 +231,7 @@ public class DefaultConnectionClaimMapperTests
             new Claim("email_verified", "true")
         );
 
-        Assert.Equal(2, mapped.Claims.Count);
+        Assert.Equal(2, mapped.Claims.Length);
         Assert.False(mapped.IsEmailVerified);
     }
 
@@ -239,7 +240,7 @@ public class DefaultConnectionClaimMapperTests
     {
         var mapping = new ConnectionClaimMapping
         {
-            Claims = new Dictionary<string, IReadOnlyList<string>>
+            Claims = new Dictionary<string, ImmutableArray<string>>
             {
                 ["Email"] = ["upn"],
                 ["email"] = ["email"],
@@ -307,7 +308,10 @@ public class DefaultConnectionClaimMapperTests
     {
         var mapping = new ConnectionClaimMapping
         {
-            Claims = new Dictionary<string, IReadOnlyList<string>> { ["email"] = ["upn", "email"] },
+            Claims = new Dictionary<string, ImmutableArray<string>>
+            {
+                ["email"] = ["upn", "email"],
+            },
             TrustedEmailDomains = ["partner.example"],
             TrustUnmarkedEmail = trustUnmarkedEmail,
         };

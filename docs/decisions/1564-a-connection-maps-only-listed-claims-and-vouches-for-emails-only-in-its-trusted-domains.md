@@ -88,8 +88,7 @@ Every strategy of an upstream provider embeds the same object in its options, as
   [ADR-1574](1574-a-saml-sign-in-takes-one-solicited-signed-assertion-and-one-name-identifier-format.md) section 6
   lists.
 - A mapping holds no template, expression or constant. A deployment that must compute a claim replaces the factory or
-  registers a handler in the claims pipeline
-  ([ADR-1055](1055-subject-metadata-lives-on-the-principal-and-projects-into-tokens-as-nested-claims-at-issuance.md)).
+  registers a claim shaper ([ADR-1570](1570-claim-shapers-shape-a-stages-claims-through-a-guarded-context.md)).
 - `IConnectionClaimMappingValidator` validates the document when the connection is written, against the effective
   settings of the connection's tenant, which `IConnectionStrategy.ValidateOptions` receives: a target that the server
   owns, a target that is empty or holds white space, two targets that differ only in case, an empty source list, an
@@ -258,6 +257,8 @@ Chosen: a closed list of claims, a registered list of the server's own, and an e
 - [ADR-1055](1055-subject-metadata-lives-on-the-principal-and-projects-into-tokens-as-nested-claims-at-issuance.md):
   Subject metadata lives on the principal and projects into tokens as nested claims at issuance
 - [ADR-1150](1150-vocabularies-are-open-unless-provably-closed.md): Vocabularies are open unless provably closed
+- [ADR-1570](1570-claim-shapers-shape-a-stages-claims-through-a-guarded-context.md): Claim shapers shape a stage's
+  claims through a guarded context
 - [ADR-1562](1562-a-redirect-connection-signs-a-user-in-through-a-single-use-transaction-bound-to-the-browser.md): A
   redirect connection signs a user in through a single-use transaction bound to the browser
 - [ADR-1565](1565-an-upstream-token-selects-its-connection-by-issuer-and-counts-only-for-opted-in-uses.md): An upstream

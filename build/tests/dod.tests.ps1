@@ -17,6 +17,7 @@ $ErrorActionPreference = 'Stop'
 
 $buildFolder = Join-Path $PSScriptRoot '..'
 $fixture = Join-Path ([System.IO.Path]::GetTempPath()) "identity-dod-$([guid]::NewGuid().ToString('N'))"
+$stub = Join-Path $fixture 'stubs' ($IsWindows ? 'dotnet.cmd' : 'dotnet')
 $testCount = 0
 
 function Write-FixtureFile([string]$Path, [string]$Text) {
@@ -25,12 +26,17 @@ function Write-FixtureFile([string]$Path, [string]$Text) {
 }
 
 # Runs the fixture's dod.ps1 in a child process, so its strict mode and throw stay in it, with the stub dotnet first on
-# PATH and outside GitHub Actions, whose job summary the child would write to.
+# PATH and outside GitHub Actions, whose job summary the child would write to. The stub answers a command with the
+# command itself, so a run starts only once dotnet --version shows that dotnet is the stub and that it runs.
 function Invoke-DefinitionOfDone([string[]]$Arguments) {
     $saved = @{ PATH = $env:PATH; GITHUB_ACTIONS = $env:GITHUB_ACTIONS }
     try {
-        $env:PATH = "$(Join-Path $fixture 'stubs')$([System.IO.Path]::PathSeparator)$($saved.PATH)"
+        $env:PATH = "$(Split-Path -Parent $stub)$([System.IO.Path]::PathSeparator)$($saved.PATH)"
         $env:GITHUB_ACTIONS = $null
+        $answer = try { & dotnet --version 2>&1 } catch { $_ }
+        if ("$answer" -cne 'dotnet --version') {
+            throw "The fixture's dotnet must be the stub '$stub', but 'dotnet --version' answers: $answer"
+        }
         $output = @(& pwsh -NoProfile -File (Join-Path $fixture 'build' 'dod.ps1') @Arguments 2>&1 | ForEach-Object { "$_" })
         return [pscustomobject]@{ ExitCode = $LASTEXITCODE; Output = $output }
     }
@@ -70,12 +76,14 @@ try {
         Write-FixtureFile (Join-Path $fixture 'tests' "$name.Tests" "$name.Tests.csproj") "<Project Sdk=`"Microsoft.NET.Sdk`" />`n"
     }
     if ($IsWindows) {
-        Write-FixtureFile (Join-Path $fixture 'stubs' 'dotnet.cmd') "@echo dotnet %*`r`n@exit /b 0`r`n"
+        Write-FixtureFile $stub "@echo dotnet %*`r`n@exit /b 0`r`n"
     }
     else {
-        $stub = Join-Path $fixture 'stubs' 'dotnet'
         Write-FixtureFile $stub "#!/bin/sh`necho `"dotnet `$*`"`nexit 0`n"
         & chmod +x $stub
+        if ($LASTEXITCODE -ne 0) {
+            throw "chmod could not make the stub dotnet '$stub' executable."
+        }
     }
 
     Assert-Commands 'the fast gate sets no cap by default' @('-Fast') @(

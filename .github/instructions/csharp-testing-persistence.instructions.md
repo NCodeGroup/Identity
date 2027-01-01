@@ -47,7 +47,7 @@ NCode.Identity's rules for tests over a store, a database or a password. They ad
   `HostApplicationFactory.ReplaceTenantSettingsAsync` writes the document through the store and leaves the materialized
   tenant cached, so the token still validates and the management request reads the document
   (`UnreadableSettingsDocumentTests`). A handler test that a read authorizes before it resolves gives the strict
-  resolver no setup (`GetEffectiveSettingsAsync_WhenForbidden_ReturnsForbidWithoutResolvingTheSettings`).
+  resolver no setup (`GetEffectiveSettingsAsync_WhenForbidden_ReturnsForbiddenWithoutReadingTheClient`).
 - 👁 **A global query filter is bypassed for change-tracked entities** — template
   [Entity Framework Core](csharp-tests.instructions.md#entity-framework-core); the tenant-scoping filter
   ([ADR-1018](../../docs/decisions/1018-tenant-selection-is-shared-and-tenant-bound-rows-are-scoped-at-the-persistence-layer.md))

@@ -338,6 +338,22 @@ NCode.Identity.OpenId.Persistence.DataContracts.PersistedTenantSettings
 NCode.Identity.OpenId.Persistence.DataContracts.PersistedTenantSettings.PersistedTenantSettings() -> void
 NCode.Identity.OpenId.Persistence.DataContracts.PersistedTenantUsage.Cell.get -> string!
 NCode.Identity.OpenId.Persistence.DataContracts.PersistedTenantUsage.Cell.init -> void
+NCode.Identity.OpenId.Persistence.DataContracts.ResourceServerConfigurationProjection
+NCode.Identity.OpenId.Persistence.DataContracts.ResourceServerConfigurationProjection.Identifier.get -> string!
+NCode.Identity.OpenId.Persistence.DataContracts.ResourceServerConfigurationProjection.Identifier.init -> void
+NCode.Identity.OpenId.Persistence.DataContracts.ResourceServerConfigurationProjection.IsDisabled.get -> bool
+NCode.Identity.OpenId.Persistence.DataContracts.ResourceServerConfigurationProjection.IsDisabled.init -> void
+NCode.Identity.OpenId.Persistence.DataContracts.ResourceServerConfigurationProjection.IsSystem.get -> bool
+NCode.Identity.OpenId.Persistence.DataContracts.ResourceServerConfigurationProjection.IsSystem.init -> void
+NCode.Identity.OpenId.Persistence.DataContracts.ResourceServerConfigurationProjection.Name.get -> string!
+NCode.Identity.OpenId.Persistence.DataContracts.ResourceServerConfigurationProjection.Name.init -> void
+NCode.Identity.OpenId.Persistence.DataContracts.ResourceServerConfigurationProjection.ResourceServerConfigurationProjection() -> void
+NCode.Identity.OpenId.Persistence.DataContracts.ResourceServerConfigurationProjection.ResourceServerId.get -> string!
+NCode.Identity.OpenId.Persistence.DataContracts.ResourceServerConfigurationProjection.ResourceServerId.init -> void
+NCode.Identity.OpenId.Persistence.DataContracts.ResourceServerConfigurationProjection.Scopes.get -> System.Collections.Generic.IReadOnlyCollection<NCode.Identity.OpenId.Persistence.DataContracts.PersistedScope!>!
+NCode.Identity.OpenId.Persistence.DataContracts.ResourceServerConfigurationProjection.Scopes.init -> void
+NCode.Identity.OpenId.Persistence.DataContracts.ResourceServerConfigurationProjection.Settings.get -> System.Text.Json.JsonElement
+NCode.Identity.OpenId.Persistence.DataContracts.ResourceServerConfigurationProjection.Settings.init -> void
 NCode.Identity.OpenId.Persistence.DataContracts.ResourceServerScopeProjection
 NCode.Identity.OpenId.Persistence.DataContracts.ResourceServerScopeProjection.Identifier.get -> string!
 NCode.Identity.OpenId.Persistence.DataContracts.ResourceServerScopeProjection.Identifier.init -> void
@@ -348,6 +364,24 @@ NCode.Identity.OpenId.Persistence.DataContracts.ResourceServerScopeProjection.Re
 NCode.Identity.OpenId.Persistence.DataContracts.ResourceServerScopeProjection.ResourceServerScopeProjection() -> void
 NCode.Identity.OpenId.Persistence.DataContracts.ResourceServerScopeProjection.ScopeValues.get -> System.Collections.Generic.IReadOnlyCollection<string!>!
 NCode.Identity.OpenId.Persistence.DataContracts.ResourceServerScopeProjection.ScopeValues.init -> void
+NCode.Identity.OpenId.Persistence.DataContracts.ResourceServerSummaryProjection
+NCode.Identity.OpenId.Persistence.DataContracts.ResourceServerSummaryProjection.ConcurrencyToken.get -> string!
+NCode.Identity.OpenId.Persistence.DataContracts.ResourceServerSummaryProjection.ConcurrencyToken.init -> void
+NCode.Identity.OpenId.Persistence.DataContracts.ResourceServerSummaryProjection.Identifier.get -> string!
+NCode.Identity.OpenId.Persistence.DataContracts.ResourceServerSummaryProjection.Identifier.init -> void
+NCode.Identity.OpenId.Persistence.DataContracts.ResourceServerSummaryProjection.IsDisabled.get -> bool
+NCode.Identity.OpenId.Persistence.DataContracts.ResourceServerSummaryProjection.IsDisabled.init -> void
+NCode.Identity.OpenId.Persistence.DataContracts.ResourceServerSummaryProjection.IsSystem.get -> bool
+NCode.Identity.OpenId.Persistence.DataContracts.ResourceServerSummaryProjection.IsSystem.init -> void
+NCode.Identity.OpenId.Persistence.DataContracts.ResourceServerSummaryProjection.Name.get -> string!
+NCode.Identity.OpenId.Persistence.DataContracts.ResourceServerSummaryProjection.Name.init -> void
+NCode.Identity.OpenId.Persistence.DataContracts.ResourceServerSummaryProjection.ResourceServerId.get -> string!
+NCode.Identity.OpenId.Persistence.DataContracts.ResourceServerSummaryProjection.ResourceServerId.init -> void
+NCode.Identity.OpenId.Persistence.DataContracts.ResourceServerSummaryProjection.ResourceServerSummaryProjection() -> void
+NCode.Identity.OpenId.Persistence.DataContracts.ResourceServerSummaryProjection.Scopes.get -> System.Collections.Generic.IReadOnlyCollection<NCode.Identity.OpenId.Persistence.DataContracts.PersistedScope!>!
+NCode.Identity.OpenId.Persistence.DataContracts.ResourceServerSummaryProjection.Scopes.init -> void
+NCode.Identity.OpenId.Persistence.DataContracts.ResourceServerSummaryProjection.TenantId.get -> string!
+NCode.Identity.OpenId.Persistence.DataContracts.ResourceServerSummaryProjection.TenantId.init -> void
 NCode.Identity.OpenId.Persistence.ISupportClientId
 NCode.Identity.OpenId.Persistence.ISupportClientId.ClientId.get -> string!
 NCode.Identity.OpenId.Persistence.ISupportResourceServerId
@@ -428,6 +462,7 @@ NCode.Identity.OpenId.Persistence.Stores.IResourceServerStore.AddScopeAsync(stri
 NCode.Identity.OpenId.Persistence.Stores.IResourceServerStore.AddSecretAsync(string! resourceServerId, NCode.Identity.Secrets.Persistence.DataContracts.PersistedSecret! persistedSecret, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
 NCode.Identity.OpenId.Persistence.Stores.IResourceServerStore.FindEnabledByScopesAsync(System.Collections.Generic.IReadOnlyCollection<string!>! scopeValues, System.Collections.Generic.IReadOnlyCollection<string!>? identifiers, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<System.Collections.Generic.IReadOnlyCollection<NCode.Identity.OpenId.Persistence.DataContracts.PersistedResourceServer!>!>
 NCode.Identity.OpenId.Persistence.Stores.IResourceServerStore.GetByIdentifierOrDefaultAsync(string! identifier, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<NCode.Identity.OpenId.Persistence.DataContracts.PersistedResourceServer?>
+NCode.Identity.OpenId.Persistence.Stores.IResourceServerStore.GetConfigurationProjectionPageAsync(NCode.Identity.Persistence.Stores.PageRequest page, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<NCode.Identity.Persistence.Stores.PagedResult<NCode.Identity.OpenId.Persistence.DataContracts.ResourceServerConfigurationProjection!>!>
 NCode.Identity.OpenId.Persistence.Stores.IResourceServerStore.GetEnabledIdentifiersAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<System.Collections.Generic.IReadOnlyCollection<string!>!>
 NCode.Identity.OpenId.Persistence.Stores.IResourceServerStore.GetEnabledScopeProjectionsByScopesAsync(System.Collections.Generic.IReadOnlyCollection<string!>! scopeValues, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<System.Collections.Generic.IReadOnlyCollection<NCode.Identity.OpenId.Persistence.DataContracts.ResourceServerScopeProjection!>!>
 NCode.Identity.OpenId.Persistence.Stores.IResourceServerStore.GetEnabledScopeProjectionsBySystemOrIdsAsync(System.Collections.Generic.IReadOnlyCollection<string!>! resourceServerIds, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<System.Collections.Generic.IReadOnlyCollection<NCode.Identity.OpenId.Persistence.DataContracts.ResourceServerScopeProjection!>!>
@@ -437,6 +472,7 @@ NCode.Identity.OpenId.Persistence.Stores.IResourceServerStore.GetOrDefaultAsync(
 NCode.Identity.OpenId.Persistence.Stores.IResourceServerStore.GetPageAsync(NCode.Identity.Persistence.Stores.PageRequest page, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<NCode.Identity.Persistence.Stores.PagedResult<NCode.Identity.OpenId.Persistence.DataContracts.PersistedResourceServer!>!>
 NCode.Identity.OpenId.Persistence.Stores.IResourceServerStore.GetSecretOrDefaultAsync(string! resourceServerId, string! secretId, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<NCode.Identity.OpenId.Persistence.DataContracts.PersistedResourceServerSecret?>
 NCode.Identity.OpenId.Persistence.Stores.IResourceServerStore.GetSecretsOrDefaultAsync(string! resourceServerId, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<NCode.Identity.OpenId.Persistence.DataContracts.PersistedResourceServerSecrets?>
+NCode.Identity.OpenId.Persistence.Stores.IResourceServerStore.GetSummaryProjectionPageAsync(NCode.Identity.Persistence.Stores.PageRequest page, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<NCode.Identity.Persistence.Stores.PagedResult<NCode.Identity.OpenId.Persistence.DataContracts.ResourceServerSummaryProjection!>!>
 NCode.Identity.OpenId.Persistence.Stores.IResourceServerStore.HasDependentsAsync(string! resourceServerId, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<bool>
 NCode.Identity.OpenId.Persistence.Stores.IResourceServerStore.RemoveAsync(string! resourceServerId, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
 NCode.Identity.OpenId.Persistence.Stores.IResourceServerStore.RemoveScopeAsync(string! resourceServerId, string! scopeValue, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<bool>

@@ -23,6 +23,67 @@ internal class ResourceServerStore(
     OpenIdDbContext openIdDbContext
 ) : CoreBaseStoreWithResourceId<PersistedResourceServer, ResourceServerEntity>, IResourceServerStore
 {
+    /// <summary>
+    /// Gets the columns that a list of resource servers reads, with the surrogate key that a page continues from. The
+    /// query neither joins nor tracks the secrets.
+    /// </summary>
+    private static Expression<
+        Func<ResourceServerEntity, ProjectionRow<ResourceServerSummaryProjection>>
+    > SummaryRow { get; } =
+        entity => new ProjectionRow<ResourceServerSummaryProjection>
+        {
+            Id = entity.Id,
+            Projection = new ResourceServerSummaryProjection
+            {
+                TenantId = entity.Tenant.TenantId,
+                ResourceServerId = entity.ResourceServerId,
+                ConcurrencyToken = entity.ConcurrencyToken,
+                Identifier = entity.Identifier,
+                Name = entity.Name,
+                IsSystem = entity.IsSystem,
+                IsDisabled = entity.IsDisabled,
+                Scopes = entity
+                    .Scopes.OrderBy(scope => scope.Id)
+                    .Select(scope => new PersistedScope
+                    {
+                        Value = scope.Value,
+                        Description = scope.Description,
+                        IsSystem = scope.IsSystem,
+                    })
+                    .ToList(),
+            },
+        };
+
+    /// <summary>
+    /// Gets the columns that a copy of a resource server's configuration reads, with the surrogate key that a page
+    /// continues from. The query neither joins nor tracks the secrets.
+    /// </summary>
+    private static Expression<
+        Func<ResourceServerEntity, ProjectionRow<ResourceServerConfigurationProjection>>
+    > ConfigurationRow { get; } =
+        entity => new ProjectionRow<ResourceServerConfigurationProjection>
+        {
+            Id = entity.Id,
+            Projection = new ResourceServerConfigurationProjection
+            {
+                ResourceServerId = entity.ResourceServerId,
+                Identifier = entity.Identifier,
+                Name = entity.Name,
+                IsSystem = entity.IsSystem,
+                IsDisabled = entity.IsDisabled,
+                Settings = entity.SettingsJson,
+                Scopes = entity
+                    .Scopes.OrderBy(scope => scope.Id)
+                    .Select(scope => new PersistedScope
+                    {
+                        Value = scope.Value,
+                        Description = scope.Description,
+                        IsSystem = scope.IsSystem,
+                    })
+                    .ToList(),
+            },
+        };
+
     /// <inheritdoc />
     protected override IStoreProvider StoreProvider { get; } = storeProvider;
 
@@ -168,6 +229,24 @@ internal class ResourceServerStore(
 
     /// <inheritdoc />
     protected override Guid GetSortKey(ResourceServerEntity entity) => entity.Id;
+
+    /// <inheritdoc />
+    public async ValueTask<
+        PagedResult<ResourceServerSummaryProjection>
+    > GetSummaryProjectionPageAsync(PageRequest page, CancellationToken cancellationToken)
+    {
+        var rows = DbContext.ResourceServers.Select(SummaryRow);
+        return await GetProjectionPageAsync(rows, page, cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public async ValueTask<
+        PagedResult<ResourceServerConfigurationProjection>
+    > GetConfigurationProjectionPageAsync(PageRequest page, CancellationToken cancellationToken)
+    {
+        var rows = DbContext.ResourceServers.Select(ConfigurationRow);
+        return await GetProjectionPageAsync(rows, page, cancellationToken);
+    }
 
     /// <inheritdoc />
     public async ValueTask<IReadOnlyCollection<PersistedScope>> GetEnabledScopesAsync(

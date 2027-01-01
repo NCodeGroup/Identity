@@ -13,7 +13,8 @@ namespace NCode.Identity.OpenId.Persistence.DataContracts;
 /// defaults to the most common fixture value; <see cref="Build"/> copies the tenant and resource server identifiers
 /// into the nested settings and secrets documents, whose concurrency tokens come from
 /// <see cref="SettingsConcurrencyToken"/> and <see cref="SecretsConcurrencyToken"/>. <see cref="BuildSettings"/> and
-/// <see cref="BuildSecrets"/> build those documents alone.
+/// <see cref="BuildSecrets"/> build those documents alone, and <see cref="BuildSummaryProjection"/> and
+/// <see cref="BuildConfigurationProjection"/> build the projections that a list and a configuration export read.
 /// </summary>
 [ExcludeFromCodeCoverage]
 public sealed record PersistedResourceServerBuilder
@@ -108,6 +109,45 @@ public sealed record PersistedResourceServerBuilder
             ResourceServerId = ResourceServerId,
             ConcurrencyToken = SecretsConcurrencyToken,
             Value = [.. Secrets],
+        };
+
+    /// <summary>
+    /// Builds the resource server's <see cref="ResourceServerSummaryProjection"/> alone.
+    /// </summary>
+    /// <returns>
+    /// A new <see cref="ResourceServerSummaryProjection"/> that carries the members a list of resource servers reads
+    /// and neither the resource server's <see cref="Settings"/> nor its <see cref="Secrets"/>.
+    /// </returns>
+    public ResourceServerSummaryProjection BuildSummaryProjection() =>
+        new()
+        {
+            TenantId = TenantId,
+            ResourceServerId = ResourceServerId,
+            ConcurrencyToken = ConcurrencyToken,
+            Identifier = Identifier,
+            Name = Name,
+            IsSystem = IsSystem,
+            IsDisabled = IsDisabled,
+            Scopes = [.. Scopes],
+        };
+
+    /// <summary>
+    /// Builds the resource server's <see cref="ResourceServerConfigurationProjection"/> alone.
+    /// </summary>
+    /// <returns>
+    /// A new <see cref="ResourceServerConfigurationProjection"/> that carries the resource server's
+    /// <see cref="Settings"/> and none of its <see cref="Secrets"/>.
+    /// </returns>
+    public ResourceServerConfigurationProjection BuildConfigurationProjection() =>
+        new()
+        {
+            ResourceServerId = ResourceServerId,
+            Identifier = Identifier,
+            Name = Name,
+            IsSystem = IsSystem,
+            IsDisabled = IsDisabled,
+            Settings = Settings,
+            Scopes = [.. Scopes],
         };
 
     /// <summary>

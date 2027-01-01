@@ -11,8 +11,8 @@ using NCode.Identity.OpenId.Persistence.Stores;
 namespace NCode.Identity.Server.DevelopmentEnvironment;
 
 /// <summary>
-/// Persists the <see cref="BuiltInRoles.GlobalAdmin"/> role assignment at the platform node that gives a principal a
-/// development seeder owns every management authority.
+/// Persists, for a principal that a development seeder owns, the <see cref="BuiltInRoles.GlobalAdmin"/> role assignment
+/// at the platform node, which gives the principal every management authority.
 /// </summary>
 // See ADR-1417: authority is a persisted role assignment, never a role claim.
 internal static class GlobalAdminRoleAssignment

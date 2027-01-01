@@ -72,7 +72,9 @@ Work that wholly follows a committed change runs on its own bounded token, never
    after its save, or withdraw those past the limit, logs `AuthenticatorLimitCheckFailed` at `Error` with the tenant id
    and the local account id, and the authenticator stands, audited and mailed. A sign-in, a confirmed password or a
    completed factor that can't be recorded in the session's proof logs `SessionProofNotRecorded` at `Error` with the
-   tenant id and the subject id, and the next change of second factors asks for it again.
+   tenant id and the subject id, and the next change of second factors asks for it again. A mail about a changed second
+   factor that can't be queued logs `SecondFactorNoticeFailed` at `Error` with the tenant id and the local account id,
+   never the address, and the change stands.
 8. **Order and call sites.** The order is commit, then security effects, then the audit record. The call sites are:
    - blocking a principal (`UserBlocked`);
    - disabling a local account (`AccountDisabled`);

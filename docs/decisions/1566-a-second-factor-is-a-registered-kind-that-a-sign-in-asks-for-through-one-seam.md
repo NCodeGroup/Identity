@@ -99,10 +99,10 @@ The product does the rest of this record, and these parts are decided and pendin
    too, its secret is an envelope under the tenant's master key with the purpose of item 5, bound to the account, the
    kind and the handle, and it lives 10 minutes. So a store holds no unconfirmed authenticator, and an abandoned
    enrollment leaves nothing behind. A record that can't be read, because it is malformed or the master key of its
-   secret is gone, ends the enrollment and is logged as `PendingEnrollmentNotRead`. A set of recovery codes has nothing
-   to prove: its `BeginAsync` stores the set and returns the codes, with no pending enrollment and nothing to confirm.
-   `IInteractiveSecondFactorManager` lists and removes the signed-in end user's credentials, and its default reports
-   that none are supported, so the surface serves no security page.
+   secret is gone, ends the enrollment and is logged as `PendingEnrollmentNotRead` at `Warning`. A set of recovery codes
+   has nothing to prove: its `BeginAsync` stores the set and returns the codes, with no pending enrollment and nothing
+   to confirm. `IInteractiveSecondFactorManager` lists and removes the signed-in end user's credentials, and its default
+   reports that none are supported, so the surface serves no security page.
 4. **Where the code lives.** The three seams, `IInteractivePasswordConfirmer` of item 10 and `SecondFactorKinds` are in
    `NCode.Identity.OpenId.Authentication.Interactive.Abstractions`. The credential contracts are in
    `NCode.Identity.OpenId.Accounts.Abstractions`. The four kinds are implemented for local accounts in
@@ -134,8 +134,8 @@ The product does the rest of this record, and these parts are decided and pendin
      three times in total, as a grant's is
      ([ADR-1222](1222-a-grant-is-changed-by-a-read-modify-write-and-a-revocation-that-retry-a-lost-race.md)). A response
      that loses each attempt was neither accepted nor wrong: it is refused with `second_factor_unavailable` and logged
-     as `SecondFactorCodeNotSaved`, and no failed factor is audited, though the surface has counted the attempt (item
-     9). A removal that loses each attempt fails.
+     as `SecondFactorCodeNotSaved` at `Warning`, and no failed factor is audited, though the surface has counted the
+     attempt (item 9). A removal that loses each attempt fails.
    - Deleting an account deletes its credentials. A password reset, by the end user or an administrator, keeps them.
 6. **Two floors and three ceilings are the policy.** Each setting applies to tenants and connections and is not
    discoverable ([ADR-1149](1149-settings-declare-the-scopes-they-apply-to-and-the-scopes-are-a-registered-cascade.md)).
@@ -197,9 +197,10 @@ The product does the rest of this record, and these parts are decided and pendin
     an authenticator, a completed factor of a kind whose `RaisesAuthenticationContext` is `true`.
     - The proof is a coordination record keyed by the session's `sid`, with its instant and whether a factor completed
       it, that expires after 5 minutes. A record that can't be read proves nothing and is logged as
-      `SessionProofNotRead`. A sign-in writes it as it creates the session. Otherwise a confirmation page asks for the
-      password through `IInteractivePasswordConfirmer`, under the limit on failed passwords, and then for a factor
-      through the seam of item 2, whose challenge the record names while the end user answers it.
+      `SessionProofNotRead` at `Warning`, with the tenant's identifier alone. A sign-in writes it as it creates the
+      session, before it answers, so a change right after the sign-in asks for nothing again. Otherwise a confirmation
+      page asks for the password through `IInteractivePasswordConfirmer`, under the limit on failed passwords, and then
+      for a factor through the seam of item 2, whose challenge the record names while the end user answers it.
     - An enrollment needs the proof when it begins, when its page shows the secret and when it is confirmed.
     - Confirming an enrollment counts as completing that factor in the current proof and doesn't extend it, so an end
       user can enroll a second authenticator right after the first.
@@ -276,7 +277,7 @@ The product does the rest of this record, and these parts are decided and pendin
     `IMailTransport.IsConfigured` says
     ([ADR-1532](1532-outbound-mail-is-a-port-that-composes-each-queued-message-at-delivery-for-a-replaceable-transport-with-smtp-and-amazon-ses-adapters.md)).
     The mail says what changed and whom to contact and holds no link or code. It follows the commit on its own bounded
-    token, and a failure is logged
+    token, and a failure is logged as `SecondFactorNoticeFailed`
     ([ADR-1351](1351-work-that-follows-a-committed-change-runs-on-its-own-bounded-token.md)).
 17. **A tenant's move carries the credentials.** The export writes each account's credentials whole, with their secrets
     as the envelopes that the tenant's master keys, which travel too, open in the target cell
@@ -336,6 +337,9 @@ The product does the rest of this record, and these parts are decided and pendin
   administrator, needs a second factor until an administrator changes the setting.
 - A relying party that reads only `amr` sees `mfa` for a mailed code as for a passkey; `acr` tells them apart.
 - A second factor costs a sign-in one read of the account's credentials, one counter increment and one write.
+- The proof of item 10 costs every sign-in one coordination write, whether or not its end user opens the security page,
+  and two more calls when the session still has a proof. The bound of ADR-1351 limits what a slow store adds to the
+  sign-in, and a store that fails costs the end user a confirmation, never the sign-in.
 
 ## References
 

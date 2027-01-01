@@ -245,6 +245,18 @@ public class LocalAccountEmailCodeSecondFactorTests : BaseTests
 
     #endregion
 
+    #region IsEnabled Tests
+
+    [Fact]
+    public void IsEnabled_Always_IsTrue()
+    {
+        var isEnabled = Factor.IsEnabled(Connection);
+
+        Assert.True(isEnabled);
+    }
+
+    #endregion
+
     #region GetStateAsync Tests
 
     [Fact]

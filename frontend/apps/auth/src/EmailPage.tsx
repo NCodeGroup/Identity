@@ -10,6 +10,7 @@ import Typography from '@mui/material/Typography';
 import {
   ACCOUNT_PATH,
   ANTIFORGERY_FIELD,
+  CODE_FIELD,
   EMAIL_PATH,
   EMAIL_SEND_ACTION,
   EMAIL_STATUS_ENDPOINT,
@@ -174,7 +175,7 @@ export function EmailPage({
                 <Typography variant="body2">{text.codePrompt}</Typography>
                 <TextField
                   id="code"
-                  name="code"
+                  name={CODE_FIELD}
                   label={text.code}
                   autoComplete="one-time-code"
                   autoFocus

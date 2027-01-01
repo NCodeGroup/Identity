@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 using System.Buffers;
+using System.Globalization;
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using NCode.Identity.AspNetCore;
@@ -100,6 +101,72 @@ internal static class InteractiveAuthenticationPageRenderer
     /// The path of the second-factor chooser page, relative to the surface the page's base names.
     /// </summary>
     public const string SecondFactorFormAction = "login/second-factor";
+
+    /// <summary>
+    /// The path of the security page, relative to the surface the page's base names.
+    /// </summary>
+    public const string SecurityPageHref = "security";
+
+    /// <summary>
+    /// The path of the page that confirms the end user before a change of second factors, relative to the surface the
+    /// page's base names.
+    /// </summary>
+    public const string SecurityConfirmFormAction = "security/confirm";
+
+    /// <summary>
+    /// The path of the page that sets a pending second factor up, relative to the surface the page's base names.
+    /// </summary>
+    public const string SecurityEnrollFormAction = "security/enroll";
+
+    /// <summary>
+    /// The path that begins the enrollment of a second factor, relative to the surface the page's base names.
+    /// </summary>
+    public const string SecurityEnrollBeginFormAction = "security/enroll/begin";
+
+    /// <summary>
+    /// The path that removes a second factor, relative to the surface the page's base names.
+    /// </summary>
+    public const string SecurityRemoveFormAction = "security/remove";
+
+    /// <summary>
+    /// The name of the form field that carries the identifier of the second factor to remove.
+    /// </summary>
+    public const string CredentialIdFieldName = "credential_id";
+
+    /// <summary>
+    /// The name of the form field that carries the name the end user gives a second factor.
+    /// </summary>
+    public const string FactorNameFieldName = "name";
+
+    /// <summary>
+    /// The <c>data-moment</c> of the moment a second factor was added, by which the bundle finds it.
+    /// </summary>
+    private const string AddedMomentName = "added";
+
+    /// <summary>
+    /// The <c>data-moment</c> of the moment a second factor was last used, by which the bundle finds it.
+    /// </summary>
+    private const string LastUsedMomentName = "last-used";
+
+    /// <summary>
+    /// The format of the UTC instant of a <c>time</c> element's <c>datetime</c>, an ISO 8601 text to the second.
+    /// </summary>
+    private const string MomentInstantFormat = "yyyy-MM-dd'T'HH:mm:ss'Z'";
+
+    /// <summary>
+    /// The format of the UTC date that a <c>time</c> element shows, which reads the same in every locale.
+    /// </summary>
+    private const string MomentDateFormat = "yyyy-MM-dd";
+
+    /// <summary>
+    /// The number of characters to ask the buffer for before a moment or a number is formatted into it.
+    /// </summary>
+    private const int MaxInvariantTextLength = 32;
+
+    /// <summary>
+    /// The name of the form field that carries the end user's password.
+    /// </summary>
+    public const string PasswordFieldName = "password";
 
     private const string ConsentPromptPlaceholder = "{0}";
 
@@ -411,6 +478,320 @@ internal static class InteractiveAuthenticationPageRenderer
         }
 
         Write(writer, "</form></main>");
+        WriteTail(writer, frame);
+    }
+
+    /// <summary>
+    /// Renders the security page: the second factors the end user holds, each with a form that removes it, and a form
+    /// with a button per kind the end user can add. The bundle reads the same list from the page's <c>data-</c>
+    /// attributes and <c>time</c> elements.
+    /// </summary>
+    /// <param name="writer">The buffer the page is written to.</param>
+    /// <param name="frame">The document the page is written into.</param>
+    /// <param name="form">The antiforgery token the forms echo and the messages above them.</param>
+    /// <param name="view">The second factors the page lists and the kinds it offers.</param>
+    // See ADR-1566.
+    public static void RenderSecurityPage(
+        IBufferWriter<char> writer,
+        InteractivePageFrame frame,
+        InteractivePageForm form,
+        InteractiveSecurityView view
+    )
+    {
+        var locale = frame.Locale;
+        var messages = locale.Messages;
+        WriteHead(writer, frame, messages.SecurityTitle);
+        Write(writer, "<main class=\"auth-card\" id=\"security\"><h1>");
+        WriteEncoded(writer, messages.SecurityTitle);
+        Write(writer, "</h1>");
+        WriteError(writer, form.ErrorMessage);
+        WriteStatus(writer, form.StatusMessage);
+        Write(writer, "<p>");
+        WriteEncoded(writer, messages.SecurityPrompt);
+        Write(writer, "</p><h2>");
+        WriteEncoded(writer, messages.SecurityFactorsTitle);
+        Write(writer, "</h2>");
+        if (view.Factors.Count == 0)
+        {
+            Write(writer, "<p id=\"no-second-factors\">");
+            WriteEncoded(writer, messages.SecurityNoFactors);
+            Write(writer, "</p>");
+        }
+        else
+        {
+            Write(writer, "<ul id=\"second-factors\">");
+            foreach (var factor in view.Factors)
+            {
+                WriteSecurityFactor(writer, form, locale, factor);
+            }
+
+            Write(writer, "</ul>");
+        }
+
+        if (view.Kinds.Count > 0)
+        {
+            Write(writer, "<h2>");
+            WriteEncoded(writer, messages.SecurityAddTitle);
+            Write(
+                writer,
+                "</h2><form id=\"add-second-factor\" method=\"post\" action=\""
+                    + SecurityEnrollBeginFormAction
+                    + "\">"
+            );
+            WriteTokenFields(writer, form, locale);
+            WriteKindButtons(writer, view.Kinds);
+            Write(writer, "</form>");
+        }
+
+        Write(writer, "<p><a href=\"./\">");
+        WriteEncoded(writer, messages.BackToAccountLink);
+        Write(writer, "</a></p></main>");
+        WriteTail(writer, frame);
+    }
+
+    /// <summary>
+    /// Writes one second factor of the security page with the form that removes it. The moments are written in UTC.
+    /// </summary>
+    /// <param name="writer">The buffer the item is written to.</param>
+    /// <param name="form">The antiforgery token the form echoes.</param>
+    /// <param name="locale">The language of the page.</param>
+    /// <param name="factor">The second factor.</param>
+    private static void WriteSecurityFactor(
+        IBufferWriter<char> writer,
+        InteractivePageForm form,
+        InteractiveLocale locale,
+        InteractiveSecurityFactor factor
+    )
+    {
+        var messages = locale.Messages;
+        var credential = factor.Credential;
+        Write(writer, "<li data-credential-id=\"");
+        WriteEncoded(writer, credential.CredentialId);
+        Write(writer, credential.IsSuspended ? "\" data-suspended><strong>" : "\"><strong>");
+        WriteEncoded(writer, credential.Name);
+        Write(writer, "</strong> <span>");
+        WriteEncoded(writer, factor.KindName);
+        Write(writer, "</span><br />");
+        WriteEncoded(writer, messages.SecurityAddedLabel);
+        WriteMoment(writer, AddedMomentName, credential.CreatedWhen);
+        Write(writer, "<br />");
+        WriteEncoded(writer, messages.SecurityLastUsedLabel);
+        if (credential.LastUsedWhen is { } lastUsedWhen)
+        {
+            WriteMoment(writer, LastUsedMomentName, lastUsedWhen);
+        }
+        else
+        {
+            Write(writer, ": ");
+            WriteEncoded(writer, messages.SecurityNeverUsed);
+        }
+
+        if (credential.IsSuspended)
+        {
+            Write(writer, "<br /><em>");
+            WriteEncoded(writer, messages.SecuritySuspended);
+            Write(writer, "</em>");
+        }
+
+        Write(writer, "<form method=\"post\" action=\"" + SecurityRemoveFormAction + "\">");
+        WriteTokenFields(writer, form, locale);
+        Write(writer, "<input type=\"hidden\" name=\"" + CredentialIdFieldName + "\" value=\"");
+        WriteEncoded(writer, credential.CredentialId);
+        Write(writer, "\" /><button type=\"submit\">");
+        WriteEncoded(writer, messages.SecurityRemoveButton);
+        Write(writer, "</button></form></li>");
+    }
+
+    /// <summary>
+    /// Writes a moment after its label, as a <c>time</c> element whose text is its UTC date.
+    /// </summary>
+    /// <param name="writer">The buffer the moment is written to.</param>
+    /// <param name="name">The name the element's <c>data-moment</c> attribute carries.</param>
+    /// <param name="moment">The moment.</param>
+    private static void WriteMoment(IBufferWriter<char> writer, string name, DateTimeOffset moment)
+    {
+        var utc = moment.UtcDateTime;
+        Write(writer, ": <time data-moment=\"" + name + "\" datetime=\"");
+        WriteInvariant(writer, utc, MomentInstantFormat);
+        Write(writer, "\">");
+        WriteInvariant(writer, utc, MomentDateFormat);
+        Write(writer, "</time>");
+    }
+
+    /// <summary>
+    /// Writes a submit button for each second-factor kind, which posts the kind. The button of a kind that only the
+    /// bundle's page can offer is hidden until the bundle draws it.
+    /// </summary>
+    /// <param name="writer">The buffer the buttons are written to.</param>
+    /// <param name="kinds">The kinds, each with its label.</param>
+    private static void WriteKindButtons(
+        IBufferWriter<char> writer,
+        IReadOnlyList<InteractiveSecondFactorOption> kinds
+    )
+    {
+        foreach (var kind in kinds)
+        {
+            Write(
+                writer,
+                kind.RequiresScript
+                    ? "<p hidden><button name=\"" + KindFieldName + "\" type=\"submit\" value=\""
+                    : "<p><button name=\"" + KindFieldName + "\" type=\"submit\" value=\""
+            );
+            WriteEncoded(writer, kind.Kind);
+            Write(writer, "\">");
+            WriteEncoded(writer, kind.DisplayName);
+            Write(writer, "</button></p>");
+        }
+    }
+
+    /// <summary>
+    /// Renders the page that confirms the end user before a change of second factors: a form that posts the password,
+    /// or one that posts the code of a second factor, and a button per kind when the end user has a choice.
+    /// </summary>
+    /// <param name="writer">The buffer the page is written to.</param>
+    /// <param name="frame">The document the page is written into.</param>
+    /// <param name="form">The form the page posts, whose return URL is the page the end user came from.</param>
+    /// <param name="view">What the page asks for.</param>
+    // See ADR-1566.
+    public static void RenderSecurityConfirmPage(
+        IBufferWriter<char> writer,
+        InteractivePageFrame frame,
+        InteractivePageForm form,
+        InteractiveSecurityConfirmView view
+    )
+    {
+        var locale = frame.Locale;
+        var messages = locale.Messages;
+        WriteHead(writer, frame, messages.SecondFactorTitle);
+        Write(writer, "<main class=\"auth-card\" id=\"security-confirm\"><h1>");
+        WriteEncoded(writer, messages.SecondFactorTitle);
+        Write(writer, "</h1>");
+        WriteError(writer, form.ErrorMessage);
+        const string formStart =
+            "<form method=\"post\" action=\"" + SecurityConfirmFormAction + "\">";
+        if (view.AsksForPassword)
+        {
+            Write(writer, formStart);
+            WriteHiddenFields(writer, form, locale);
+            Write(writer, "<p>");
+            WriteEncoded(writer, messages.SecurityConfirmPrompt);
+            Write(writer, "</p><p><label for=\"password\">");
+            WriteEncoded(writer, messages.PasswordLabel);
+            Write(
+                writer,
+                "</label><br /><input id=\"password\" name=\""
+                    + PasswordFieldName
+                    + "\" type=\"password\" autocomplete=\"current-password\" autofocus required /></p>"
+                    + "<button id=\"confirm-password\" type=\"submit\">"
+            );
+            WriteEncoded(writer, messages.ContinueButton);
+            Write(writer, "</button></form>");
+        }
+
+        if (view.AsksForCode)
+        {
+            Write(writer, formStart);
+            WriteHiddenFields(writer, form, locale);
+            Write(writer, "<p>");
+            WriteEncoded(writer, messages.SecurityConfirmCodePrompt);
+            Write(writer, "</p><p><label for=\"code\">");
+            WriteEncoded(writer, messages.CodeLabel);
+            Write(
+                writer,
+                "</label><br /><input id=\"code\" name=\""
+                    + CodeFieldName
+                    + "\" type=\"text\" autocomplete=\"one-time-code\" autofocus required /></p>"
+                    + "<button id=\"confirm-code\" type=\"submit\">"
+            );
+            WriteEncoded(writer, messages.VerifyCodeButton);
+            Write(writer, "</button></form>");
+        }
+
+        if (view.Kinds.Count > 0)
+        {
+            Write(writer, "<p>");
+            WriteEncoded(writer, messages.SecondFactorChooserPrompt);
+            Write(writer, "</p>" + formStart);
+            WriteHiddenFields(writer, form, locale);
+            WriteKindButtons(writer, view.Kinds);
+            Write(writer, "</form>");
+        }
+
+        Write(writer, "<p><a href=\"./\">");
+        WriteEncoded(writer, messages.BackToAccountLink);
+        Write(writer, "</a></p></main>");
+        WriteTail(writer, frame);
+    }
+
+    /// <summary>
+    /// Renders the page that sets a pending second factor up: the setup key and the setup URI as text, and a form that
+    /// posts the confirming code and the name of the second factor. The bundle draws the URI as a QR code as well.
+    /// </summary>
+    /// <param name="writer">The buffer the page is written to, which is sensitive because the page holds the
+    /// secret.</param>
+    /// <param name="frame">The document the page is written into.</param>
+    /// <param name="form">The antiforgery token the form echoes and the message above it.</param>
+    /// <param name="view">The pending second factor.</param>
+    // See ADR-1567.
+    public static void RenderSecurityEnrollPage(
+        IBufferWriter<char> writer,
+        InteractivePageFrame frame,
+        InteractivePageForm form,
+        InteractiveSecurityEnrollView view
+    )
+    {
+        var locale = frame.Locale;
+        var messages = locale.Messages;
+        WriteHead(writer, frame, view.KindName);
+        Write(writer, "<main class=\"auth-card\" id=\"security-enroll\"><h1>");
+        WriteEncoded(writer, view.KindName);
+        Write(writer, "</h1>");
+        WriteError(writer, form.ErrorMessage);
+        Write(writer, "<p>");
+        WriteEncoded(writer, messages.SecurityEnrollPrompt);
+        Write(writer, "</p><p>");
+        WriteEncoded(writer, messages.SetupKeyLabel);
+        Write(writer, "<br /><code id=\"setup-key\">");
+        var setupKey = view.Setup.SetupKey.Reveal();
+        WriteEncoded(writer, setupKey);
+        Write(writer, "</code></p><p>");
+        WriteEncoded(writer, messages.SetupUriLabel);
+        Write(writer, "<br /><code id=\"setup-uri\">");
+        var setupUri = view.Setup.SetupUri.Reveal();
+        WriteEncoded(writer, setupUri);
+        Write(
+            writer,
+            "</code></p><form method=\"post\" action=\"" + SecurityEnrollFormAction + "\">"
+        );
+        WriteTokenFields(writer, form, locale);
+        Write(writer, "<input type=\"hidden\" name=\"" + KindFieldName + "\" value=\"");
+        WriteEncoded(writer, view.Kind);
+        Write(writer, "\" /><input type=\"hidden\" name=\"" + FlowFieldName + "\" value=\"");
+        WriteEncoded(writer, view.FlowId);
+        Write(writer, "\" /><p><label for=\"code\">");
+        WriteEncoded(writer, messages.CodeLabel);
+        Write(
+            writer,
+            "</label><br /><input id=\"code\" name=\""
+                + CodeFieldName
+                + "\" type=\"text\" inputmode=\"numeric\" autocomplete=\"one-time-code\" autofocus required /></p>"
+                + "<p><label for=\"factor-name\">"
+        );
+        WriteEncoded(writer, messages.FactorNameLabel);
+        Write(
+            writer,
+            "</label><br /><input id=\"factor-name\" name=\""
+                + FactorNameFieldName
+                + "\" type=\"text\" autocomplete=\"off\" maxlength=\""
+        );
+        WriteInvariant(writer, view.MaxNameLength, format: default);
+        Write(writer, "\" value=\"");
+        WriteEncoded(writer, view.KindName);
+        Write(writer, "\" /></p><button id=\"enroll\" type=\"submit\">");
+        WriteEncoded(writer, messages.SecurityEnrollButton);
+        Write(writer, "</button></form><p><a href=\"" + SecurityPageHref + "\">");
+        WriteEncoded(writer, messages.SecurityTitle);
+        Write(writer, "</a></p></main>");
         WriteTail(writer, frame);
     }
 
@@ -735,6 +1116,22 @@ internal static class InteractiveAuthenticationPageRenderer
         Write(writer, "<input type=\"hidden\" name=\"" + ReturnUrlFieldName + "\" value=\"");
         WriteEncoded(writer, form.ReturnUrl);
         Write(writer, "\" />");
+        WriteTokenFields(writer, form, locale);
+    }
+
+    /// <summary>
+    /// Writes the hidden inputs of a form that carries no return URL: its antiforgery token and the language tag of its
+    /// page.
+    /// </summary>
+    /// <param name="writer">The buffer the inputs are written to.</param>
+    /// <param name="form">The form that carries the antiforgery token.</param>
+    /// <param name="locale">The language of the page, which the post carries back.</param>
+    private static void WriteTokenFields(
+        IBufferWriter<char> writer,
+        InteractivePageForm form,
+        InteractiveLocale locale
+    )
+    {
         WriteAntiforgeryField(writer, form);
         Write(writer, "<input type=\"hidden\" name=\"" + UiLocalesFieldName + "\" value=\"");
         WriteEncoded(writer, locale.LanguageTag);
@@ -880,6 +1277,29 @@ internal static class InteractiveAuthenticationPageRenderer
 
     private static void Write(IBufferWriter<char> writer, ReadOnlySpan<char> value) =>
         writer.Write(value);
+
+    /// <summary>
+    /// Formats a value in the invariant culture, straight into the buffer. The text isn't encoded, so the format must
+    /// yield no character that HTML escapes.
+    /// </summary>
+    /// <param name="writer">The buffer the text is written to.</param>
+    /// <param name="value">The value.</param>
+    /// <param name="format">The format of the text, or an empty one for the value's default format.</param>
+    /// <typeparam name="TValue">The type of the value.</typeparam>
+    /// <exception cref="InvalidOperationException">The text does not fit the buffer's next span.</exception>
+    private static void WriteInvariant<TValue>(
+        IBufferWriter<char> writer,
+        TValue value,
+        ReadOnlySpan<char> format
+    )
+        where TValue : ISpanFormattable
+    {
+        var destination = writer.GetSpan(MaxInvariantTextLength);
+        if (!value.TryFormat(destination, out var written, format, CultureInfo.InvariantCulture))
+            throw new InvalidOperationException("The value does not fit its buffer.");
+
+        writer.Advance(written);
+    }
 
     private static void WriteEncoded(IBufferWriter<char> writer, ReadOnlySpan<char> value)
     {

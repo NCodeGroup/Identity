@@ -11,6 +11,9 @@ namespace NCode.Identity.Mail;
 internal sealed class UnconfiguredMailTransport : IMailTransport
 {
     /// <inheritdoc />
+    public bool IsConfigured => false;
+
+    /// <inheritdoc />
     public ValueTask DeliverAsync(MailMessage message, CancellationToken cancellationToken) =>
         throw new InvalidOperationException(
             "No mail transport is registered, so the message is not sent. Register one, such as AddSmtpMailTransport with a 'Mail:Smtp' section."

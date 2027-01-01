@@ -3,6 +3,7 @@
 
 using Microsoft.Extensions.Options;
 using NCode.Coordination;
+using NCode.Identity.Coordination;
 
 namespace NCode.Identity.OpenId.Authentication.Coordination;
 
@@ -20,9 +21,6 @@ internal sealed class TenantKeyspaces(IOptions<CoordinationHostOptions> hostOpti
     /// </summary>
     /// <param name="tenantId">The identifier of the tenant.</param>
     /// <returns>The host's keyspace with the tenant's identifier as its last segment.</returns>
-    public Keyspace ForTenant(string tenantId)
-    {
-        var options = HostOptions.Value;
-        return new Keyspace(options.Cluster, [.. options.KeyspaceSegments, tenantId]);
-    }
+    public Keyspace ForTenant(string tenantId) =>
+        CoordinationKeyspaces.ForTenant(HostOptions.Value, tenantId);
 }

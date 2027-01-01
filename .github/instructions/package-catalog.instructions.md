@@ -66,7 +66,9 @@ adds, renames or removes a package, a host, an analyzer or a web app keeps this 
   ([ADR-1062](../../docs/decisions/1062-the-op-serves-an-opt-in-interactive-sign-in-and-consent-surface-with-a-pluggable-credential-verifier.md));
   the surface verifies email addresses, resets passwords and requires an email second factor through seams the
   local-account capability implements
-  ([ADR-1533](../../docs/decisions/1533-an-end-user-verifies-an-email-address-resets-a-password-and-signs-in-with-a-second-factor-through-one-time-email-codes.md))
+  ([ADR-1533](../../docs/decisions/1533-an-end-user-verifies-an-email-address-resets-a-password-and-signs-in-with-a-second-factor-through-one-time-email-codes.md));
+  its security page lists and removes second factors and enrolls authenticator apps
+  ([ADR-1566](../../docs/decisions/1566-a-second-factor-is-a-registered-kind-that-a-sign-in-asks-for-through-one-seam.md))
 - **Instance setup** — `NCode.Identity.OpenId.Setup(.Abstractions)`: the one-time `/setup` wizard and `setup` command
   that create the root administrator
   ([ADR-1512](../../docs/decisions/1512-an-instance-is-set-up-once-through-a-one-time-setup-token-that-creates-a-root-global-administrator.md))
@@ -105,9 +107,9 @@ adds, renames or removes a package, a host, an analyzer or a web app keeps this 
   `NCode.Identity.Events(.Abstractions)`, `NCode.Identity.Mail(.Abstractions)` (outbound mail), its MIME form
   `NCode.Identity.Mail.Mime` and its opt-in `NCode.Identity.Mail.Smtp` and `NCode.Identity.Mail.AmazonSes` adapters
   ([ADR-1532](../../docs/decisions/1532-outbound-mail-is-a-port-that-composes-each-queued-message-at-delivery-for-a-replaceable-transport-with-smtp-and-amazon-ses-adapters.md)),
-  `NCode.Identity.Coordination.Abstractions` (the coordination keys, their digest and the periodic pass's window claim
-  that the packages share) and `NCode.Identity.Coordination` (`AddIdentityCoordination()`, the hosts' composition of the
-  NCode.Coordination product, its provider binding and each need's guarantees —
+  `NCode.Identity.Coordination.Abstractions` (the coordination keys, the tenant keyspaces, their digest and the periodic
+  pass's window claim that the packages share) and `NCode.Identity.Coordination` (`AddIdentityCoordination()`, the
+  hosts' composition of the NCode.Coordination product, its provider binding and each need's guarantees —
   [ADR-1554](../../docs/decisions/1554-the-hosts-compose-ncode-coordination-through-one-package-that-binds-the-configured-provider-and-requires-each-needs-guarantees.md))
 - **Rate limiting** — `NCode.Identity.RateLimiting(.Abstractions)`: the surface-neutral rate-limit descriptors, scope,
   stages and decision, and the limiter that counts them in the shared NCode.Coordination counters, which the OpenID

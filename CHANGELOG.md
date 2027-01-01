@@ -6669,8 +6669,9 @@ Until the first stable release, the [Unreleased] section describes the product a
   answers the same and does the same remote work whether or not an account exists; a failed SMTP delivery reports the
   server's numeric status, never its reply text or the recipient; Amazon SES reports only its error code and status; a
   decoy request's entries expire within a minute; the queued mail's model prints neither its code nor its address; a
-  stored flow that lacks a member refuses every code; passwords and codes cross the interactive surface's interfaces as
-  `Secret<char>`; `Mail:Smtp:Tls=None` is refused outside local development
+  stored flow that can't be read, such as one that lacks a member, refuses every code and is logged without the code
+  (event 40005); passwords and codes cross the interactive surface's interfaces as `Secret<char>`; `Mail:Smtp:Tls=None`
+  is refused outside local development
   ([ADR-1533](docs/decisions/1533-an-end-user-verifies-an-email-address-resets-a-password-and-signs-in-with-a-second-factor-through-one-time-email-codes.md),
   [ADR-1532](docs/decisions/1532-outbound-mail-is-a-port-that-composes-each-queued-message-at-delivery-for-a-replaceable-transport-with-smtp-and-amazon-ses-adapters.md),
   [#911](https://github.com/NCodeGroup/Identity/issues/911),

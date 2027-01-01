@@ -321,6 +321,25 @@ public static class DefaultRegistration
                 IInteractiveSecondFactorCatalog,
                 DefaultInteractiveSecondFactorCatalog
             >();
+            serviceCollection.TryAddSingleton<InteractiveSecondFactorVerifier>();
+
+            // A kind the end user enrolls registers an IInteractiveSecondFactorEnroller beside it.
+            serviceCollection.TryAddSingleton<InteractiveSecondFactorEnrollers>();
+
+            // A credential backend that stores second factors replaces these defaults, which support nothing.
+            serviceCollection.TryAddSingleton<
+                IInteractiveSecondFactorManager,
+                DefaultInteractiveSecondFactorManager
+            >();
+            serviceCollection.TryAddSingleton<
+                IInteractivePasswordConfirmer,
+                DefaultInteractivePasswordConfirmer
+            >();
+            serviceCollection.TryAddSingleton<
+                IInteractiveSessionProofs,
+                DefaultInteractiveSessionProofs
+            >();
+            serviceCollection.TryAddSingleton<InteractiveSessionProofRecorder>();
 
             // The branding settings join the descriptor catalog only where the surface that shows them is registered.
             serviceCollection.TryAddEnumerableSingleton<

@@ -6,6 +6,7 @@ import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 import { useLocale } from './i18n/LocaleContext.js';
 import {
+  ACTION_FIELD,
   ANTIFORGERY_FIELD,
   LOGOUT_CONFIRM_PATH,
   RETURN_URL_FIELD,
@@ -70,7 +71,7 @@ export function LogoutConfirmPage({
             <Stack direction="row" spacing={2}>
               <Button
                 id="logout-cancel"
-                name="action"
+                name={ACTION_FIELD}
                 value="cancel"
                 type="submit"
                 variant="outlined"
@@ -80,7 +81,7 @@ export function LogoutConfirmPage({
               </Button>
               <Button
                 id="logout-confirm"
-                name="action"
+                name={ACTION_FIELD}
                 value="logout"
                 type="submit"
                 variant="contained"

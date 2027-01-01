@@ -6,8 +6,9 @@
  * The pages the host renders before the bundle mounts carry the same wording for each shipped locale in
  * `InteractiveLocales` (`src/NCode.Identity.OpenId.Authentication.Interactive/InteractiveLocales.cs`), so the first
  * paint and the mounted page read the same. A change to a page's wording in a shipped locale is made in both: the
- * host's `InteractiveLocalesTests` reads these catalogs and fails when a message of a shipped locale is missing from
- * its catalog.
+ * host's `InteractiveLocalesTests` reads these catalogs and fails when a catalog lacks a message both sides word. The
+ * names of the kinds of second factor are in no catalog: the host writes them into the page, in the page's language,
+ * and the bundle shows them as they are, so a kind a host registers needs no message here.
  */
 export type Messages = {
   readonly login: {
@@ -133,10 +134,6 @@ export type Messages = {
     readonly title: string;
     readonly codePrompt: string;
     readonly chooserPrompt: string;
-    readonly emailCode: string;
-    readonly authenticatorApp: string;
-    readonly recoveryCode: string;
-    readonly passkey: string;
     readonly tooManyAttempts: string;
   };
   /** The messages the email-code pages show for the `error` codes the host redirects back with. */
@@ -164,6 +161,45 @@ export type Messages = {
     readonly unavailable: string;
     readonly loading: string;
     readonly back: string;
+  };
+  readonly security: {
+    readonly title: string;
+    readonly titleFor: (productName: string) => string;
+    readonly prompt: string;
+    readonly factors: string;
+    readonly empty: string;
+    readonly add: string;
+    readonly added: string;
+    readonly lastUsed: string;
+    readonly neverUsed: string;
+    readonly suspended: string;
+    readonly remove: string;
+    readonly enrolled: string;
+    readonly removed: string;
+    readonly back: string;
+    readonly confirmPrompt: string;
+    readonly confirmCodePrompt: string;
+    readonly continue: string;
+    readonly enrollPrompt: string;
+    readonly setupKey: string;
+    readonly setupUri: string;
+    readonly name: string;
+    readonly enroll: string;
+    readonly loading: string;
+    /** The sentence above the QR code, which only the bundle draws. */
+    readonly scan: string;
+    /** The text that stands for the QR code for an end-user who can't see it. */
+    readonly qrCode: string;
+  };
+  /** The messages the security pages show for the `error` codes the host redirects back with. */
+  readonly securityErrors: {
+    readonly invalidPassword: string;
+    /** The message of a refused name, given the number of characters a name has at most. */
+    readonly invalidNameFor: (maxLength: number) => string;
+    readonly enrollmentEnded: string;
+    readonly tooManyFactors: string;
+    readonly unavailable: string;
+    readonly tooManyAttempts: string;
   };
   /** The banner of a tenant that is not a production one, given the environment's label. */
   readonly environmentBanner: (label: string) => string;

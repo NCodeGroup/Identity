@@ -14,6 +14,13 @@ namespace NCode.Identity.Mail;
 public interface IMailTransport
 {
     /// <summary>
+    /// Gets a value indicating whether the transport can deliver a message. The transport that stands in until a host
+    /// registers one answers <see langword="false"/>, so a feature whose mail is a courtesy, such as the notice of a
+    /// changed second factor, queues none.
+    /// </summary>
+    bool IsConfigured => true;
+
+    /// <summary>
     /// Delivers <paramref name="message"/> to the mail provider. The caller owns the message and disposes it, so the
     /// transport never does.
     /// </summary>

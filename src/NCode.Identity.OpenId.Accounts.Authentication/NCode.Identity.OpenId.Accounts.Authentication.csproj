@@ -4,7 +4,7 @@
         <ImplicitUsings>enable</ImplicitUsings>
         <Nullable>enable</Nullable>
         <RootNamespace>NCode.Identity.OpenId.Accounts.Authentication</RootNamespace>
-        <Description>Sign-in against NCode.Identity's local accounts: the resource-owner password grant, the account-sourced UserInfo claims, the refusal of a subject whose account is disabled or gone, and the interactive surface's credential verification, password change and reset, email verification and email sign-in codes, with failed attempts limited per account.</Description>
+        <Description>Sign-in against NCode.Identity's local accounts: the resource-owner password grant, the account-sourced UserInfo claims, the refusal of a subject whose account is disabled or gone, and the interactive surface's credential verification, password change and reset, email verification, email sign-in codes and authenticator apps, with failed attempts limited per account.</Description>
     </PropertyGroup>
 
     <ItemGroup>
@@ -15,6 +15,7 @@
     <ItemGroup>
         <ProjectReference Include="..\NCode.Identity.Coordination.Abstractions\NCode.Identity.Coordination.Abstractions.csproj" />
         <ProjectReference Include="..\NCode.Identity.Cryptography.Abstractions\NCode.Identity.Cryptography.Abstractions.csproj" />
+        <ProjectReference Include="..\NCode.Identity.Json\NCode.Identity.Json.csproj" />
         <PackageReference Include="NCode.Jose.Abstractions" />
         <ProjectReference Include="..\NCode.Identity.Mail.Abstractions\NCode.Identity.Mail.Abstractions.csproj" />
         <ProjectReference Include="..\NCode.Identity.OpenId.Abstractions\NCode.Identity.OpenId.Abstractions.csproj" />
@@ -23,6 +24,7 @@
         <ProjectReference Include="..\NCode.Identity.OpenId.Authentication.Interactive.Abstractions\NCode.Identity.OpenId.Authentication.Interactive.Abstractions.csproj" />
         <ProjectReference Include="..\NCode.Identity.OpenId.Persistence.Abstractions\NCode.Identity.OpenId.Persistence.Abstractions.csproj" />
         <ProjectReference Include="..\NCode.Identity.Persistence.Abstractions\NCode.Identity.Persistence.Abstractions.csproj" />
+        <ProjectReference Include="..\NCode.Identity.Secrets.Persistence.Abstractions\NCode.Identity.Secrets.Persistence.Abstractions.csproj" />
     </ItemGroup>
 
     <ItemGroup>

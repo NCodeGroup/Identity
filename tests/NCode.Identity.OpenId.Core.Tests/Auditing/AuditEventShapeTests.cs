@@ -538,6 +538,88 @@ public sealed class AuditEventShapeTests
 
     #endregion
 
+    #region SecondFactorEnrollmentAuditEvent Tests
+
+    [Fact]
+    public void Serialize_WhenASecondFactorIsEnrolled_WritesTheKindAndTheCredentialAsTheDetails()
+    {
+        var auditEvent = new SecondFactorEnrollmentAuditEvent
+        {
+            EventSource = AuditEventSources.OpenId,
+            Outcome = AuditOutcome.Success,
+            LocalAccountId = "account-1",
+            Kind = AuditCredentialFactors.Totp,
+            CredentialId = "credential-1",
+        };
+
+        var record = ParseRecord(auditEvent);
+
+        Assert.Equal(AuditEventCategories.Authentication, auditEvent.EventCategory);
+        Assert.Equal(
+            new AuditResource(AuditResourceTypes.LocalAccount, "account-1"),
+            Assert.Single(auditEvent.Resources)
+        );
+        Assert.Equal(
+            """{"kind":"totp","credential_id":"credential-1"}""",
+            record.GetProperty("details").GetRawText()
+        );
+    }
+
+    #endregion
+
+    #region SecondFactorRemovalAuditEvent Tests
+
+    [Fact]
+    public void Serialize_WhenASecondFactorIsRemoved_WritesTheKindAndTheCredentialAsTheDetails()
+    {
+        var auditEvent = new SecondFactorRemovalAuditEvent
+        {
+            EventSource = AuditEventSources.OpenId,
+            Outcome = AuditOutcome.Success,
+            LocalAccountId = "account-1",
+            Kind = AuditCredentialFactors.Totp,
+            CredentialId = "credential-1",
+        };
+
+        var record = ParseRecord(auditEvent);
+
+        Assert.Equal(AuditEventCategories.Authentication, auditEvent.EventCategory);
+        Assert.Equal(
+            new AuditResource(AuditResourceTypes.LocalAccount, "account-1"),
+            Assert.Single(auditEvent.Resources)
+        );
+        Assert.Equal(
+            """{"kind":"totp","credential_id":"credential-1"}""",
+            record.GetProperty("details").GetRawText()
+        );
+    }
+
+    #endregion
+
+    #region ReauthenticationAuditEvent Tests
+
+    [Fact]
+    public void Serialize_WhenAPasswordIsPresentedAgain_ListsTheAccountAndWritesNoDetails()
+    {
+        var auditEvent = new ReauthenticationAuditEvent
+        {
+            EventSource = AuditEventSources.OpenId,
+            Outcome = AuditOutcome.Success,
+            LocalAccountId = "account-1",
+        };
+
+        var record = ParseRecord(auditEvent);
+
+        Assert.Equal(AuditEventCategories.Authentication, auditEvent.EventCategory);
+        Assert.Equal(
+            new AuditResource(AuditResourceTypes.LocalAccount, "account-1"),
+            Assert.Single(auditEvent.Resources)
+        );
+        Assert.False(record.TryGetProperty("details", out _));
+    }
+
+    #endregion
+
     #region Helpers
 
     private static JsonElement ParseRecord(IAuditEvent auditEvent)

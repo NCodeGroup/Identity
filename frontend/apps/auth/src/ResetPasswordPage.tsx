@@ -9,6 +9,7 @@ import { TenantCard } from '@ncodegroup/identity-ui';
 import { useLocale } from './i18n/LocaleContext.js';
 import {
   ANTIFORGERY_FIELD,
+  CODE_FIELD,
   FLOW_FIELD,
   PASSWORD_RESET_PATH,
   RETURN_URL_FIELD,
@@ -76,7 +77,7 @@ export function ResetPasswordPage({
 
             <TextField
               id="code"
-              name="code"
+              name={CODE_FIELD}
               label={text.code}
               autoComplete="one-time-code"
               autoFocus

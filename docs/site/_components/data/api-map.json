@@ -2125,6 +2125,18 @@
       "package": "NCode.Identity.Coordination.Abstractions"
     },
     {
+      "id": "ncode-identity-coordination-coordinationkeyspaces",
+      "group": "ncode-identity-coordination-abstractions",
+      "type": "CoordinationKeyspaces",
+      "member": null,
+      "signatures": [
+        "public static class CoordinationKeyspaces"
+      ],
+      "summary": "Builds the coordination keyspaces the packages record in.",
+      "page": "/packages/infrastructure-ports/",
+      "package": "NCode.Identity.Coordination.Abstractions"
+    },
+    {
       "id": "ncode-identity-coordination-periodicpassclaims",
       "group": "ncode-identity-coordination-abstractions",
       "type": "PeriodicPassClaims",
@@ -6380,7 +6392,7 @@
       "signatures": [
         "public static class AuditCredentialFactors"
       ],
-      "summary": "The well-known credential factors an end user proves as a second factor at sign-in, recorded as the `details.factor` of a `SecondFactorAuditEvent`.",
+      "summary": "The well-known credential factors an end user proves as a second factor at sign-in or while confirming their identity, recorded as the `details.factor` of a `SecondFactorAuditEvent`.",
       "page": "/packages/openid/",
       "package": "NCode.Identity.OpenId.Authentication.Abstractions"
     },
@@ -6517,6 +6529,18 @@
       "package": "NCode.Identity.OpenId.Authentication.Abstractions"
     },
     {
+      "id": "ncode-identity-openid-authentication-auditing-reauthenticationauditevent",
+      "group": "ncode-identity-openid-authentication-abstractions",
+      "type": "ReauthenticationAuditEvent",
+      "member": null,
+      "signatures": [
+        "public sealed record ReauthenticationAuditEvent"
+      ],
+      "summary": "An audit event raised when a signed-in end user presents their password again, before a change of their second factors. The `Outcome` distinguishes a right password from a refused one; the password is never recorded. A second factor that the confirmation asks for as well is a `SecondFactorAuditEvent`.",
+      "page": "/packages/openid/",
+      "package": "NCode.Identity.OpenId.Authentication.Abstractions"
+    },
+    {
       "id": "ncode-identity-openid-authentication-auditing-refreshtokenreplayauditevent",
       "group": "ncode-identity-openid-authentication-abstractions",
       "type": "RefreshTokenReplayAuditEvent",
@@ -6548,7 +6572,31 @@
       "signatures": [
         "public sealed record SecondFactorAuditEvent"
       ],
-      "summary": "An audit event raised when an end user completes, or fails, a second factor at sign-in. The `Outcome` distinguishes a completed factor from a refused one; neither the code nor the account's address is ever recorded.",
+      "summary": "An audit event raised when an end user completes, or fails, a second factor at sign-in or while confirming their identity. The `Outcome` distinguishes a completed factor from a refused one; neither the code nor the account's address is ever recorded.",
+      "page": "/packages/openid/",
+      "package": "NCode.Identity.OpenId.Authentication.Abstractions"
+    },
+    {
+      "id": "ncode-identity-openid-authentication-auditing-secondfactorenrollmentauditevent",
+      "group": "ncode-identity-openid-authentication-abstractions",
+      "type": "SecondFactorEnrollmentAuditEvent",
+      "member": null,
+      "signatures": [
+        "public sealed record SecondFactorEnrollmentAuditEvent"
+      ],
+      "summary": "An audit event raised when an end user enrolls a second-factor credential, such as an authenticator app. An enrollment that is never confirmed stores no credential and raises none.",
+      "page": "/packages/openid/",
+      "package": "NCode.Identity.OpenId.Authentication.Abstractions"
+    },
+    {
+      "id": "ncode-identity-openid-authentication-auditing-secondfactorremovalauditevent",
+      "group": "ncode-identity-openid-authentication-abstractions",
+      "type": "SecondFactorRemovalAuditEvent",
+      "member": null,
+      "signatures": [
+        "public sealed record SecondFactorRemovalAuditEvent"
+      ],
+      "summary": "An audit event raised when an end user removes one of their second-factor credentials, or when their confirmation of an enrollment removes one past the limit that another confirmation stored. An administrator's removal is the management event of a changed local account instead.",
       "page": "/packages/openid/",
       "package": "NCode.Identity.OpenId.Authentication.Abstractions"
     },
@@ -9289,6 +9337,18 @@
       "package": "NCode.Identity.OpenId.Authentication.Interactive.Abstractions"
     },
     {
+      "id": "ncode-identity-openid-authentication-interactive-iinteractivepasswordconfirmer",
+      "group": "ncode-identity-openid-authentication-interactive-abstractions",
+      "type": "IInteractivePasswordConfirmer",
+      "member": null,
+      "signatures": [
+        "public interface IInteractivePasswordConfirmer"
+      ],
+      "summary": "Verifies the password of the end user who is signed in to the interactive surface, before a change that needs a recent proof of them. A backend that holds passwords replaces the default, which confirms none.",
+      "page": "/packages/interactive-sign-in/",
+      "package": "NCode.Identity.OpenId.Authentication.Interactive.Abstractions"
+    },
+    {
       "id": "ncode-identity-openid-authentication-interactive-iinteractivepasswordresetter",
       "group": "ncode-identity-openid-authentication-interactive-abstractions",
       "type": "IInteractivePasswordResetter",
@@ -9321,6 +9381,30 @@
         "public interface IInteractiveSecondFactorCatalog"
       ],
       "summary": "Holds the registered second-factor kinds.",
+      "page": "/packages/interactive-sign-in/",
+      "package": "NCode.Identity.OpenId.Authentication.Interactive.Abstractions"
+    },
+    {
+      "id": "ncode-identity-openid-authentication-interactive-iinteractivesecondfactorenroller",
+      "group": "ncode-identity-openid-authentication-interactive-abstractions",
+      "type": "IInteractiveSecondFactorEnroller",
+      "member": null,
+      "signatures": [
+        "public interface IInteractiveSecondFactorEnroller"
+      ],
+      "summary": "Enrolls credentials of a second-factor kind for the end user. Each kind that an end user enrolls registers one implementation beside its `IInteractiveSecondFactor`. The surface asks for a recent proof of the end user before it calls `BeginAsync` and `ConfirmAsync`.",
+      "page": "/packages/interactive-sign-in/",
+      "package": "NCode.Identity.OpenId.Authentication.Interactive.Abstractions"
+    },
+    {
+      "id": "ncode-identity-openid-authentication-interactive-iinteractivesecondfactormanager",
+      "group": "ncode-identity-openid-authentication-interactive-abstractions",
+      "type": "IInteractiveSecondFactorManager",
+      "member": null,
+      "signatures": [
+        "public interface IInteractiveSecondFactorManager"
+      ],
+      "summary": "Lists and removes the second-factor credentials of the end user who is signed in to the interactive surface, and tells whether their account can hold any. A backend that stores credentials replaces the default, which reports that none are supported, so the surface offers no security page. The surface asks for a recent proof of the end user before it calls `RemoveAsync`.",
       "page": "/packages/interactive-sign-in/",
       "package": "NCode.Identity.OpenId.Authentication.Interactive.Abstractions"
     },
@@ -9404,7 +9488,7 @@
       "signatures": [
         "public sealed record InteractiveMessages"
       ],
-      "summary": "The text of the pages the interactive surface renders on the server, and of the mail it sends, in one locale: the no-JavaScript login, consent, logout confirmation, authorization error and too-many-requests pages, and the messages the login page shows for a sign-in that fails. Every page value is written HTML-encoded, so a message holds plain text; the mail subjects and body formats are plain text the mail carries as they are.",
+      "summary": "The text of the pages the interactive surface renders on the server, and of the mail it sends, in one locale: the no-JavaScript login, consent, logout confirmation, security, authorization error and too-many-requests pages, and the messages the login page shows for a sign-in that fails. Every page value is written HTML-encoded, so a message holds plain text; the mail subjects and body formats are plain text the mail carries as they are.",
       "page": "/packages/interactive-sign-in/",
       "package": "NCode.Identity.OpenId.Authentication.Interactive.Abstractions"
     },
@@ -9457,6 +9541,42 @@
       "package": "NCode.Identity.OpenId.Authentication.Interactive.Abstractions"
     },
     {
+      "id": "ncode-identity-openid-authentication-interactive-interactivesecondfactorcredential",
+      "group": "ncode-identity-openid-authentication-interactive-abstractions",
+      "type": "InteractiveSecondFactorCredential",
+      "member": null,
+      "signatures": [
+        "public sealed class InteractiveSecondFactorCredential"
+      ],
+      "summary": "Describes a second-factor credential that the signed-in end user holds, as the security page lists it. It carries no secret.",
+      "page": "/packages/interactive-sign-in/",
+      "package": "NCode.Identity.OpenId.Authentication.Interactive.Abstractions"
+    },
+    {
+      "id": "ncode-identity-openid-authentication-interactive-interactivesecondfactorenrollmentcontext",
+      "group": "ncode-identity-openid-authentication-interactive-abstractions",
+      "type": "InteractiveSecondFactorEnrollmentContext",
+      "member": null,
+      "signatures": [
+        "public sealed class InteractiveSecondFactorEnrollmentContext"
+      ],
+      "summary": "Describes the request that enrolls a second factor: the end user, the connection they signed in through, what the enrollment is bound to and the locale that words anything the kind sends.",
+      "page": "/packages/interactive-sign-in/",
+      "package": "NCode.Identity.OpenId.Authentication.Interactive.Abstractions"
+    },
+    {
+      "id": "ncode-identity-openid-authentication-interactive-interactivesecondfactorenrollmentresult",
+      "group": "ncode-identity-openid-authentication-interactive-abstractions",
+      "type": "InteractiveSecondFactorEnrollmentResult",
+      "member": null,
+      "signatures": [
+        "public sealed class InteractiveSecondFactorEnrollmentResult"
+      ],
+      "summary": "Describes the outcome of a step of an enrollment: the enrollment is pending, its credential is stored, or the step is refused with the error code the page shows.",
+      "page": "/packages/interactive-sign-in/",
+      "package": "NCode.Identity.OpenId.Authentication.Interactive.Abstractions"
+    },
+    {
       "id": "ncode-identity-openid-authentication-interactive-interactivesecondfactorerrors",
       "group": "ncode-identity-openid-authentication-interactive-abstractions",
       "type": "InteractiveSecondFactorErrors",
@@ -9465,6 +9585,18 @@
         "public static class InteractiveSecondFactorErrors"
       ],
       "summary": "Contains the error codes the second-factor seam reports. The vocabulary is open: a kind reports a code of its own.",
+      "page": "/packages/interactive-sign-in/",
+      "package": "NCode.Identity.OpenId.Authentication.Interactive.Abstractions"
+    },
+    {
+      "id": "ncode-identity-openid-authentication-interactive-interactivesecondfactorsetup",
+      "group": "ncode-identity-openid-authentication-interactive-abstractions",
+      "type": "InteractiveSecondFactorSetup",
+      "member": null,
+      "signatures": [
+        "public sealed class InteractiveSecondFactorSetup"
+      ],
+      "summary": "Contains what an end user sets a pending second factor up with. It is secret: the surface writes it only into the body of an uncacheable page, and disposing it clears it.",
       "page": "/packages/interactive-sign-in/",
       "package": "NCode.Identity.OpenId.Authentication.Interactive.Abstractions"
     },

@@ -69,7 +69,7 @@ public class LocalAccountInteractivePasswordChangerTests : BaseTests
             ),
             catalog,
             MockPasswordPolicy.Object,
-            MockPasswordAttemptLimiter.Object,
+            new LocalAccountCurrentPasswordVerifier(catalog, MockPasswordAttemptLimiter.Object),
             MockAuditEventRecorder.Object
         );
     }

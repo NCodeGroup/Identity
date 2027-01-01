@@ -13,7 +13,7 @@ namespace NCode.Identity.OpenId.Authentication.Interactive.Tests;
 /// </summary>
 public class InteractiveLocalesTests
 {
-    #region All Tests
+    #region All Property Tests
 
     [Fact]
     public void All_Always_ListsEnglishFirstThenGermanSpanishAndFrench()
@@ -33,7 +33,7 @@ public class InteractiveLocalesTests
 
     #endregion
 
-    #region ConnectionLabel Tests
+    #region ConnectionLabel Property Tests
 
     [Theory]
     [InlineData("en", "Sign in with")]
@@ -133,9 +133,42 @@ public class InteractiveLocalesTests
             messages.RecoveryCodeOption,
             messages.PasskeyOption,
             messages.TooManyAttemptsError,
+            messages.SecurityTitle,
+            messages.SecurityPrompt,
+            messages.SecurityFactorsTitle,
+            messages.SecurityNoFactors,
+            messages.SecurityAddTitle,
+            messages.SecurityAddedLabel,
+            messages.SecurityLastUsedLabel,
+            messages.SecurityNeverUsed,
+            messages.SecuritySuspended,
+            messages.SecurityRemoveButton,
+            messages.SecurityEnrolledStatus,
+            messages.SecurityRemovedStatus,
+            messages.BackToAccountLink,
+            messages.SecurityConfirmPrompt,
+            messages.SecurityConfirmCodePrompt,
+            messages.ContinueButton,
+            messages.SecurityEnrollPrompt,
+            messages.SetupKeyLabel,
+            messages.SetupUriLabel,
+            messages.FactorNameLabel,
+            messages.SecurityEnrollButton,
+            messages.AuthenticatorAppName,
+            messages.InvalidPasswordError,
+            messages.InvalidNameErrorFormat,
+            messages.EnrollmentEndedError,
+            messages.TooManyFactorsError,
+            messages.SecondFactorUnavailableError,
+            messages.ConfirmTooManyAttemptsError,
+            messages.SecondFactorAddedMailSubject,
+            messages.SecondFactorAddedMailBodyFormat,
+            messages.SecondFactorRemovedMailSubject,
+            messages.SecondFactorRemovedMailBodyFormat,
         ];
         Assert.All(values, value => Assert.False(string.IsNullOrWhiteSpace(value)));
         Assert.Contains("{0}", messages.ConsentPromptFormat, StringComparison.Ordinal);
+        Assert.Contains("{0}", messages.InvalidNameErrorFormat, StringComparison.Ordinal);
         string[] mailBodyFormats =
         [
             messages.VerificationMailBodyFormat,
@@ -149,6 +182,12 @@ public class InteractiveLocalesTests
                 Assert.Contains("{0}", format, StringComparison.Ordinal);
                 Assert.Contains("{1}", format, StringComparison.Ordinal);
             }
+        );
+        Assert.Contains("{0}", messages.SecondFactorAddedMailBodyFormat, StringComparison.Ordinal);
+        Assert.Contains(
+            "{0}",
+            messages.SecondFactorRemovedMailBodyFormat,
+            StringComparison.Ordinal
         );
     }
 
@@ -184,7 +223,9 @@ public class InteractiveLocalesTests
     {
         // The bundle draws the same page over the one the server rendered, so a change to a page's wording in a shipped
         // locale is made on both sides; the bundle's catalog source is read from the build output, where the project
-        // links it. A sentence that places the application's name is a template literal in the catalog.
+        // links it. A sentence that places a value, such as the application's name, is a template literal in the
+        // catalog. The names of the kinds of second factor are left out: the bundle shows the ones the page carries, so
+        // its catalogs hold none.
         var locale = Assert.Single(
             InteractiveLocales.All,
             candidate => candidate.LanguageTag == languageTag
@@ -242,11 +283,38 @@ public class InteractiveLocalesTests
             messages.SecondFactorTitle,
             messages.SecondFactorCodePrompt,
             messages.SecondFactorChooserPrompt,
-            messages.EmailCodeOption,
-            messages.AuthenticatorAppOption,
-            messages.RecoveryCodeOption,
-            messages.PasskeyOption,
             messages.TooManyAttemptsError,
+            messages.SecurityTitle,
+            messages.SecurityPrompt,
+            messages.SecurityFactorsTitle,
+            messages.SecurityNoFactors,
+            messages.SecurityAddTitle,
+            messages.SecurityAddedLabel,
+            messages.SecurityLastUsedLabel,
+            messages.SecurityNeverUsed,
+            messages.SecuritySuspended,
+            messages.SecurityRemoveButton,
+            messages.SecurityEnrolledStatus,
+            messages.SecurityRemovedStatus,
+            messages.BackToAccountLink,
+            messages.SecurityConfirmPrompt,
+            messages.SecurityConfirmCodePrompt,
+            messages.ContinueButton,
+            messages.SecurityEnrollPrompt,
+            messages.SetupKeyLabel,
+            messages.SetupUriLabel,
+            messages.FactorNameLabel,
+            messages.SecurityEnrollButton,
+            messages.InvalidPasswordError,
+            string.Format(
+                CultureInfo.InvariantCulture,
+                messages.InvalidNameErrorFormat,
+                "${maxLength}"
+            ),
+            messages.EnrollmentEndedError,
+            messages.TooManyFactorsError,
+            messages.SecondFactorUnavailableError,
+            messages.ConfirmTooManyAttemptsError,
         ];
         Assert.All(expected, text => Assert.Contains(text, catalog, StringComparison.Ordinal));
     }

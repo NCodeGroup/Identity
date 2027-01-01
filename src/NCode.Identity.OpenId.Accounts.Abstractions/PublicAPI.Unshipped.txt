@@ -235,6 +235,7 @@ NCode.Identity.OpenId.Accounts.Stores.LocalAccountStoreRegistration.Name.get -> 
 NCode.Identity.OpenId.Accounts.Stores.LocalAccountStoreRegistration.Name.init -> void
 NCode.Identity.OpenId.Accounts.DataContracts.LocalAccountCredentialLimits
 const NCode.Identity.OpenId.Accounts.DataContracts.LocalAccountCredentialLimits.SuspendedFailureCount = 100 -> int
+static NCode.Identity.OpenId.Accounts.DataContracts.LocalAccountCredentialLimits.IsSuspended(NCode.Identity.OpenId.Accounts.DataContracts.PersistedLocalAccountCredential! credential) -> bool
 NCode.Identity.OpenId.Accounts.Stores.LocalAccountAttemptKeys
 static NCode.Identity.OpenId.Accounts.Stores.LocalAccountAttemptKeys.ForAccount(string! localAccountId) -> string!
 static NCode.Identity.OpenId.Accounts.Stores.LocalAccountAttemptKeys.ForIdentifier(string! submitted) -> string!

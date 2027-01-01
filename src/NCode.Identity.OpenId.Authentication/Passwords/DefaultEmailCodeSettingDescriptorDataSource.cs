@@ -12,11 +12,11 @@ namespace NCode.Identity.OpenId.Authentication.Passwords;
 /// <summary>
 /// Provides an additive <see cref="SettingDescriptor"/> data source for the email-code settings, composed with the base
 /// descriptor catalog from the core slice: how long a mailed one-time code is accepted, how many may be mailed per
-/// hour, and whether a tenant's accounts reset a password, verify an address or complete a sign-in with one. The code
-/// lifetime and the sends per hour apply to tenants; the other settings apply to tenants and to their connections. No
-/// setting is advertised.
+/// hour, whether a tenant's accounts reset a password, verify an address or complete a sign-in with one, whether every
+/// sign-in completes a second factor, and whether an authenticator app is one. The code lifetime and the sends per hour
+/// apply to tenants; the other settings apply to tenants and to their connections. No setting is advertised.
 /// </summary>
-// See ADR-1533.
+// See ADR-1533 and ADR-1566.
 internal class DefaultEmailCodeSettingDescriptorDataSource
     : ICollectionDataSource<SettingDescriptor>
 {
@@ -104,6 +104,18 @@ internal class DefaultEmailCodeSettingDescriptorDataSource
                 Default = false,
                 IsDiscoverable = false,
                 OnMerge = SettingMerge.Or,
+            };
+
+            // totp_enabled: whether an end user can enroll an authenticator app and sign in with its codes. Default
+            // true. And: a narrower scope may turn it off, never back on.
+            // See ADR-1566 decision 6.
+            yield return new SettingDescriptor<bool>
+            {
+                Name = OpenIdSettingNames.TotpEnabled,
+                AppliesTo = TenantsAndConnections,
+                Default = true,
+                IsDiscoverable = false,
+                OnMerge = SettingMerge.And,
             };
         }
     }

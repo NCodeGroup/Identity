@@ -10,6 +10,7 @@ import Typography from '@mui/material/Typography';
 import { TenantCard } from '@ncodegroup/identity-ui';
 import { useLocale } from './i18n/LocaleContext.js';
 import {
+  ACTION_FIELD,
   ANTIFORGERY_FIELD,
   CONSENT_ACTION,
   CONSENT_DETAILS_ENDPOINT,
@@ -169,7 +170,7 @@ export function ConsentForm({
             <Stack direction="row" spacing={2}>
               <Button
                 id="consent-deny"
-                name="action"
+                name={ACTION_FIELD}
                 value="deny"
                 type="submit"
                 variant="outlined"
@@ -179,7 +180,7 @@ export function ConsentForm({
               </Button>
               <Button
                 id="consent-allow"
-                name="action"
+                name={ACTION_FIELD}
                 value="allow"
                 type="submit"
                 variant="contained"

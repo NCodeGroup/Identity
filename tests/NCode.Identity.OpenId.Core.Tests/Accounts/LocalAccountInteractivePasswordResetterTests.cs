@@ -1,6 +1,7 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: Apache-2.0
 
+using Microsoft.Extensions.Logging.Testing;
 using Moq;
 using NCode.Buffers;
 using NCode.Coordination;
@@ -664,7 +665,8 @@ public class LocalAccountInteractivePasswordResetterTests : BaseTests
             hostOptions,
             mockMailSender.Object,
             MockCryptoService.Object,
-            TimeProvider.System
+            TimeProvider.System,
+            new FakeLogger<DefaultLocalAccountEmailCodes>()
         );
         var resetter = new LocalAccountInteractivePasswordResetter(
             MockStoreManagerFactory.Object,

@@ -59,9 +59,10 @@ NCode.Coordination primitive.**
    one release, and only the hosts reference it. `NCode.Identity.Coordination.Abstractions`, its abstractions half
    ([ADR-1500](1500-every-package-names-one-capability-under-the-ncode-identity-prefix-as-an-abstractions-and-implementation-pair.md)),
    holds the helpers the libraries share over `NCode.Coordination.Abstractions` and its hosting options:
-   `CoordinationKeys`, which builds a key from a purpose and the digest of its components, and `PeriodicPassClaims`,
-   which claims a periodic pass's window. A library takes the primitives' services from
-   `NCode.Coordination.Abstractions` and registers none of them, and no library registers an `IDistributedCache`.
+   `CoordinationKeys`, which builds a key from a purpose and the digest of its components, `CoordinationKeyspaces`,
+   which names a tenant's keyspace, and `PeriodicPassClaims`, which claims a periodic pass's window. A library takes the
+   primitives' services from `NCode.Coordination.Abstractions` and registers none of them, and no library registers an
+   `IDistributedCache`.
 2. **The provider is configuration.** `Coordination:Provider` names the one provider every primitive is bound to:
    `in-process`, the default, which keeps its promises only while one node runs and so declares a single node; `resp`;
    or `postgresql`. The networked providers connect with `ConnectionStrings:coordination`, or with its parts under
@@ -76,10 +77,12 @@ NCode.Coordination primitive.**
    keep one fails to start, the requirement named. The needs and their primitives:
    - an occurrence records each key NCode.Jose's `IReplayCache` adds: a DPoP proof's, a client assertion's, a directory
      assertion's and a management proof's, so of any number of concurrent presentations exactly one is accepted;
-   - a record holds a DPoP nonce, a login transaction, an email code, a tenant transfer key, a BFF session, the guard
-     that creates an audit stream once, a team's settings reconciliation lease, and the replay record of a handled
-     logout token, which is looked up at validation and created only once the client has handled the token; a record is
-     taken once, or replaced by compare-and-swap on the revision the caller read;
+   - a record holds a DPoP nonce, a login transaction, an email code, a pending enrollment of a second factor, a
+     session's recent proof of its end user
+     ([ADR-1566](1566-a-second-factor-is-a-registered-kind-that-a-sign-in-asks-for-through-one-seam.md)), a tenant
+     transfer key, a BFF session, the guard that creates an audit stream once, a team's settings reconciliation lease,
+     and the replay record of a handled logout token, which is looked up at validation and created only once the client
+     has handled the token; a record is taken once, or replaced by compare-and-swap on the revision the caller read;
    - records index the BFF's sessions by `sid`, `sub` and client, listed page by page, and a transaction that is atomic
      across partitions writes a session's record with its index entries and removes them together;
    - a lease lets one request refresh a BFF session's tokens, and one replica retire the sessions of a removed or

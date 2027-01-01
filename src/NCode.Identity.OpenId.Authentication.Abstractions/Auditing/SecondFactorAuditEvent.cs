@@ -8,9 +8,9 @@ using NCode.Identity.Events.Audit;
 namespace NCode.Identity.OpenId.Authentication.Auditing;
 
 /// <summary>
-/// An audit event raised when an end user completes, or fails, a second factor at sign-in. The
-/// <see cref="IAuditEvent.Outcome"/> distinguishes a completed factor from a refused one; neither the code nor the
-/// account's address is ever recorded.
+/// An audit event raised when an end user completes, or fails, a second factor at sign-in or while confirming their
+/// identity. The <see cref="IAuditEvent.Outcome"/> distinguishes a completed factor from a refused one; neither the
+/// code nor the account's address is ever recorded.
 /// </summary>
 // See ADR-1533.
 [PublicAPI]

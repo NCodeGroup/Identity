@@ -172,6 +172,63 @@ try {
     $null = $fapi | ConvertFrom-Json -AsHashtable
     Complete-Test $name
 
+    $name = 'the Basic OP template waits for the recorded code on the redirect URI error page'
+    $basicConfig = $basic | ConvertFrom-Json -AsHashtable
+    $redirectWait = @($basicConfig.override['oidcc-ensure-registered-redirect-uri'].browser[0].tasks[0].commands[0])
+    Assert-True $name ($redirectWait[1] -ceq 'id' -and $redirectWait[2] -ceq 'authorization-error' -and $redirectWait[4] -ceq '^\s*invalid_request\s*$') "got '$($redirectWait -join ' ')'."
+    Complete-Test $name
+
+    $name = 'the FAPI template requests two scopes and waits on the OP''s error pages'
+    $fapiConfig = $fapi | ConvertFrom-Json -AsHashtable
+    Assert-True $name ($fapiConfig.client.scope -ceq 'openid profile' -and $fapiConfig.client2.scope -ceq 'openid profile') "the scopes are '$($fapiConfig.client.scope)' and '$($fapiConfig.client2.scope)'."
+    $errorPages = @(
+        @('fapi1-advanced-final-ensure-authorization-request-without-request-object-fails', '^\s*invalid_request\s*$'),
+        @('fapi1-advanced-final-par-attempt-reuse-request_uri', '^\s*invalid_request_uri\s*$'),
+        @('fapi1-advanced-final-par-attempt-to-use-expired-request_uri', '^\s*invalid_request_uri\s*$')
+    )
+    foreach ($errorPage in $errorPages) {
+        $entries = @($fapiConfig.override[$errorPage[0]].browser)
+        $wait = @($entries[-1].tasks[-1].commands[0])
+        Assert-True $name ($wait[0] -ceq 'wait' -and $wait[2] -ceq 'authorization-error' -and $wait[4] -ceq $errorPage[1] -and $wait[5] -ceq 'update-image-placeholder-optional') "the override of $($errorPage[0]) does not wait for its error page."
+    }
+    $reuse = @($fapiConfig.override['fapi1-advanced-final-par-attempt-reuse-request_uri'].browser)
+    Assert-True $name ($reuse.Count -eq 2 -and $reuse[0]['match-limit'] -eq 1) 'the reuse override does not sign in once before its error page.'
+    Complete-Test $name
+
+    $name = 'the FAPI template cancels the sign-in in the user-rejects module'
+    $rejectTasks = @($fapiConfig.override['fapi1-advanced-final-user-rejects-authentication'].browser[0].tasks)
+    $cancel = @($rejectTasks | Where-Object { $_.task -ceq 'Cancel the sign-in' })
+    Assert-True $name ($cancel.Count -eq 1 -and $cancel[0].match -ceq 'https://op.test/account/login*' -and (@($cancel[0].commands[0]) -join ' ') -ceq 'click id login-cancel') 'the module does not click login-cancel on the sign-in page.'
+    Assert-True $name (-not $fapi.Contains('consent-deny')) 'the template still clicks consent-deny.'
+    Complete-Test $name
+
+    $name = 'the FAPI template leaves the reused request_uri module''s first login page alone'
+    $reused = @($fapiConfig.override['fapi1-advanced-final-par-ensure-reused-request-uri-prior-to-auth-completion-succeeds'].browser)
+    Assert-True $name ($reused.Count -eq 2 -and $reused[0]['match-limit'] -eq 1 -and @($reused[0].tasks).Count -eq 1 -and (@($reused[0].tasks[0].commands[0]) -join ' ') -ceq 'wait id username 10') 'the first visit does not only wait on the login page.'
+    Assert-True $name (@($reused[1].tasks | Where-Object { $_.task -ceq 'Login' }).Count -eq 1) 'the second visit does not sign in.'
+    Complete-Test $name
+
+    $name = 'a missing hosts entry names the command that adds it'
+    $linuxCommand = Get-HostsEntryCommand 'host.docker.internal' $false
+    $windowsCommand = Get-HostsEntryCommand 'host.docker.internal' $true
+    Assert-True $name ($linuxCommand -ceq "echo '127.0.0.1  host.docker.internal' | sudo tee -a /etc/hosts") "got '$linuxCommand'."
+    Assert-True $name ($windowsCommand.Contains('System32\drivers\etc\hosts') -and $windowsCommand.Contains('127.0.0.1  host.docker.internal')) "got '$windowsCommand'."
+    Complete-Test $name
+
+    $name = 'the suite starts with the host-gateway compose override'
+    $composeArguments = Get-SuiteComposeArguments 'suite.yml' 'override.yml'
+    Assert-True $name (($composeArguments -join ' ') -ceq '-f suite.yml -f override.yml') "got '$($composeArguments -join ' ')'."
+    $override = Get-Content -LiteralPath (Join-Path $repoRoot 'build' 'conformance' 'docker-compose.host-gateway.yml') -Raw
+    Assert-True $name ($override.Contains('- "host.docker.internal:host-gateway"')) 'the override does not map host.docker.internal to the Docker host.'
+    $runner = Get-Content -LiteralPath (Join-Path $repoRoot 'build' 'conformance' 'run-conformance.ps1') -Raw
+    Assert-True $name (([regex]::Matches($runner, 'docker compose @\(Get-SuiteComposeArguments ')).Count -eq 2) 'run-conformance.ps1 does not start and stop the suite with the override.'
+    Complete-Test $name
+
+    $name = 'the Python probe answers a command that runs Python 3, or nothing'
+    $python = Get-PythonCommand
+    Assert-True $name ($null -eq $python -or $python -cin @('python', 'python3')) "got '$python'."
+    Complete-Test $name
+
     Write-Host "$testCount conformance-seed-credentials checks passed."
 }
 finally {

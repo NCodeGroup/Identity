@@ -34,7 +34,10 @@ Several weaknesses follow from anything looser than an ordinal comparison of the
    each registered string. It is never parsed, normalized or compared by `Uri` equality, so a value that differs in any
    character (the case of the host, a trailing slash, a query) does not match. More than one `redirect_uri` value is
    refused, because the values would otherwise be joined into one string. An unregistered URI is refused with
-   `unauthorized_client`, answered `400`, and is not redirected.
+   `invalid_request`, answered `400`, and is not redirected, at the authorization endpoint and at the PAR endpoint
+   alike. RFC 6749 §4.1.2.1 names no error code for an invalid redirect URI and defines `unauthorized_client` for a
+   client that may not request a code that way, and RFC 9126 §2.3 answers a pushed request with the codes of RFC 6749
+   §5.2, of which `invalid_request` names an invalid parameter.
 2. **Only the port of a registered loopback IP redirect URI may differ.** When the requested and the registered URI both
    begin with `http://127.0.0.1` or `http://[::1]`, and are ordinally equal after their optional port, the path and the
    query included, the two match. The client setting `allow_loopback_redirect` controls the exception (default `true`,
@@ -107,6 +110,11 @@ Several weaknesses follow from anything looser than an ordinal comparison of the
   endpoint inside an accepted response.
 - **A closed enum of redirect URI schemes.** Rejected: a sibling package may need another kind, so the kinds are an open
   vocabulary that settings narrow.
+- **Refuse an unregistered redirect URI with `unauthorized_client`.** Rejected: RFC 6749 §4.1.2.1 defines that code for
+  a client that may not request a code that way, not for a parameter that is invalid, and the OpenID Foundation's
+  conformance suites expect `invalid_request` at the PAR endpoint.
+- **`invalid_request` at the PAR endpoint and `unauthorized_client` at the authorization endpoint.** Rejected: one check
+  in the delivery resolver serves both endpoints (decision 5), and two codes for one refusal would split it.
 - **Exact ordinal match of the string as written, with a port-only loopback exception and kinds narrowed by settings.**
   Chosen: it follows RFC 9700 and RFC 8252 and keeps one check for every path.
 

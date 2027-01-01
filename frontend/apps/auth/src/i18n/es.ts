@@ -9,6 +9,7 @@ export const es: Messages = {
     password: 'Contraseña',
     connection: 'Iniciar sesión con',
     submit: 'Iniciar sesión',
+    cancel: 'Cancelar',
     forgotPassword: '¿Ha olvidado su contraseña?',
     passwordReset: 'Su contraseña ha sido restablecida. Inicie sesión con su nueva contraseña.',
   },

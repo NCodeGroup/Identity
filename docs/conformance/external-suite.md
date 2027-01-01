@@ -104,12 +104,13 @@ Each module below exercises OP behavior that a specification requires; the OP be
   `IReadOnlySettingCollection.GetValueOrNull<TValue>()` (struct constraint, genuine `Nullable<TValue>`) reads optional
   values. A 32-concurrent `prompt=none` integration test guards it.
 - **`oidcc-ensure-registered-redirect-uri`** — the OP refuses an unregistered `redirect_uri` with a 400
-  `unauthorized_client` and renders the non-redirectable error page (OIDC Core §3.1.2.4); 4xx `OpenIdException`s log at
-  Warning. A per-module `override` block in
-  [`oidcc-basic.template.json`](../../build/conformance/oidcc-basic.template.json) waits for that error page (matched by
-  the `unauthorized_client` error code in the rendered body) instead of the happy-path `submission_complete` callback
-  and snapshots it as the review placeholder, so the module lands on the `REVIEW` the suite expects ("Show redirect URI
-  error page", OIDCC-3.1.2.1).
+  `invalid_request`
+  ([ADR-1203](../decisions/1203-redirect-uris-are-matched-exactly-as-written-and-their-kinds-are-narrowed-by-settings.md))
+  and renders the non-redirectable error page (OIDC Core §3.1.2.4); 4xx `OpenIdException`s log at Warning. A per-module
+  `override` block in [`oidcc-basic.template.json`](../../build/conformance/oidcc-basic.template.json) waits for that
+  error page (its `authorization-error` element, whose text is the `invalid_request` code) instead of the happy-path
+  `submission_complete` callback and snapshots it as the review placeholder, so the module lands on the `REVIEW` the
+  suite expects ("Show redirect URI error page", OIDCC-3.1.2.1).
 - **UserInfo scope claims and ID-token claim placement (`oidcc-server`, `oidcc-scope-{profile,email,address,phone,all}`,
   `oidcc-alternate-happy-flow`, `oidcc-claims-essential`)** — per OIDC Core §5.4 the `profile`/`email`/`address`/`phone`
   scope claims belong in the **UserInfo** response, not the `id_token`, whenever an access token is issued (the code
@@ -137,9 +138,13 @@ Each module below exercises OP behavior that a specification requires; the OP be
   the bearer token as an `access_token` form parameter (RFC 6750 §2.2 / OIDC §5.3.1) for a non-GET
   `application/x-www-form-urlencoded` request, in addition to the preferred `Authorization: Bearer` header (which takes
   precedence when both are present); the URI-query form (§2.3) is unsupported because RFC 9700 deprecates it.
-- **`alg:none` request object → `request_not_supported`** — OIDC Core §6.1: `DefaultLoadAuthorizationRequestHandler`
-  detects an unsigned (`alg:none`) request object (inline `request` or a fetched `request_uri`) up front and returns
-  exactly `request_not_supported`; a malformed request object returns `invalid_request_object`.
+- **`alg:none` request object → `invalid_request_object`** — RFC 9101 §6.2: `DefaultLoadAuthorizationRequestHandler`
+  detects an unsigned (`alg:none`) request object (inline `request` or a fetched `request_uri`) up front and refuses it
+  with `invalid_request_object`, at the authorization and the PAR endpoint, as it refuses a malformed one;
+  `request_not_supported` answers only a client that may not send a request object at all
+  ([ADR-1202](../decisions/1202-fapi-1-0-advanced-is-a-registered-profile-and-only-a-request-objects-parameters-count.md)).
+  The FAPI 1.0 Advanced plan's `ensure-request-object-signature-algorithm-is-not-none` module expects that code; the
+  Basic OP plan's unsigned-request-object modules are skipped, because `none` is not advertised.
 - **Access-token revocation on authorization-code reuse (`oidcc-codereuse-30seconds`)** — RFC 6749 §4.1.2 says the OP
   SHOULD revoke the tokens issued from a reused code _"when possible"_. The OP rejects the second code use with
   `invalid_grant` (one-time codes), enforces PKCE `S256`, and treats a second redemption of a consumed code as a
@@ -185,6 +190,24 @@ advertise the OPTIONAL `alg:none` value in `id_token_signing_alg_values_supporte
   `.gitlab-ci/local-provider-oidcc-conformance-config.json` override for the same two modules and is deterministic (no
   polling, no separate authenticated POST). Both modules reach `FINISHED`/`REVIEW` in about 3 s with 0 failing
   conditions, and the Basic OP plan runs in about 46 s.
+- **The FAPI 1.0 Advanced plan's scripted browser.** The plan's `client` and `client2` request `openid profile`, so
+  `ensure-other-scope-order-succeeds` has two scopes to reorder. Three modules end at an error page the OP renders
+  rather than at the client's callback, and each has an `override` block in
+  [`fapi1-advanced.template.json`](../../build/conformance/fapi1-advanced.template.json) that waits on the page's
+  `authorization-error` element and snapshots it as the review placeholder:
+  `ensure-authorization-request-without-request-object-fails` (`invalid_request`: the FAPI clients require pushed
+  authorization requests), and `par-attempt-reuse-request_uri` and `par-attempt-to-use-expired-request_uri`
+  (`invalid_request_uri`, RFC 9126 §4). The reuse module's first `browser` entry carries `match-limit: 1`, so its first
+  visit signs in and only its second visit waits on the error page.
+- **Linux Docker Engine.** `run-conformance.ps1` starts the suite with
+  [`docker-compose.host-gateway.yml`](../../build/conformance/docker-compose.host-gateway.yml) after the suite's own
+  compose file, which maps `host.docker.internal` to the Docker host (`host-gateway`) in the suite's `server` container,
+  so the suite reaches the OP on a Linux Docker Engine as on Docker Desktop. The script runs `python` or `python3`,
+  whichever is Python 3, and the pre-flight uses a pinned Node.js and pnpm already on PATH without NVS. The host
+  restricts the TLS cipher suites on Linux and macOS
+  ([ADR-1499](../decisions/1499-the-host-accepts-only-tls-1-2-and-1-3-with-aead-cipher-suites.md)), which the FAPI
+  plan's `DisallowInsecureCipher` check probes; `HostHttpsDefaultsTests` proves a CBC suite is refused in a real
+  handshake there.
 - **A hard wall-clock bound on each plan.** `run-conformance.ps1` runs each `run-test-plan.py` invocation under a
   watchdog (`Invoke-WithDeadline`, `-PlanTimeoutSeconds`, default `1800`) that kills the plan's whole process tree and
   fails fast on overrun, so a suite container that drops out mid-plan cannot hang the run behind the suite script's

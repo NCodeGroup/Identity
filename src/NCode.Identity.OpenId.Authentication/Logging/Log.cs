@@ -810,4 +810,16 @@ internal static partial class Log
         Exception exception,
         string auditEventName
     );
+
+    // See ADR-1089.
+    [LoggerMessage(
+        EventId = EventIds.PushedAuthorizationRequestReused,
+        Level = LogLevel.Warning,
+        Message = "Client '{ClientId}' of tenant '{TenantId}' presented a pushed authorization request that an authorization was already issued from; it is refused with invalid_request_uri."
+    )]
+    internal static partial void PushedAuthorizationRequestReused(
+        this ILogger logger,
+        string clientId,
+        string tenantId
+    );
 }

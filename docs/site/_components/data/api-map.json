@@ -7628,7 +7628,7 @@
       "signatures": [
         "public readonly record struct PushedAuthorizationGrant"
       ],
-      "summary": "Represents the payload of a pushed authorization request (RFC 9126). The request parameters the client pushed to the pushed authorization request endpoint are persisted keyed by the opaque reference embedded in the issued `request_uri`, then consumed once at the authorization endpoint to replay the request.",
+      "summary": "Represents the payload of a pushed authorization request (RFC 9126). The request parameters the client pushed to the pushed authorization request endpoint are persisted keyed by the opaque reference embedded in the issued `request_uri`, then read at the authorization endpoint to replay the request until an authorization is issued from it, which uses it up.",
       "page": "/packages/openid/",
       "package": "NCode.Identity.OpenId.Authentication.Abstractions"
     },
@@ -7640,7 +7640,7 @@
       "signatures": [
         "public interface IPushedAuthorizationRequestService"
       ],
-      "summary": "Provides an abstraction to store and consume pushed authorization requests (RFC 9126).",
+      "summary": "Provides an abstraction to store, read and use pushed authorization requests (RFC 9126).",
       "page": "/packages/openid/",
       "package": "NCode.Identity.OpenId.Authentication.Abstractions"
     },

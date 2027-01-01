@@ -10,7 +10,7 @@ using NCode.Identity.OpenId.Contexts;
 namespace NCode.Identity.OpenId.Authentication.Endpoints.PushedAuthorization;
 
 /// <summary>
-/// Provides an abstraction to store and consume pushed authorization requests (RFC 9126).
+/// Provides an abstraction to store, read and use pushed authorization requests (RFC 9126).
 /// </summary>
 [PublicAPI]
 public interface IPushedAuthorizationRequestService
@@ -33,8 +33,9 @@ public interface IPushedAuthorizationRequestService
     );
 
     /// <summary>
-    /// Consumes a previously-stored pushed authorization request and returns its replayed parameters. The request is
-    /// single-use; a second consumption of the same <c>request_uri</c> fails.
+    /// Reads a previously-stored pushed authorization request, without using it, and returns its replayed parameters.
+    /// The user agent may present the same <c>request_uri</c> again until an authorization is issued from it, which
+    /// <see cref="CompleteAsync"/> records (RFC 9126 §4).
     /// </summary>
     /// <param name="openIdContext">The <see cref="OpenIdContext"/> associated with the current request.</param>
     /// <param name="openIdClient">The authenticated <see cref="OpenIdClient"/> invoking the authorization endpoint,
@@ -44,11 +45,29 @@ public interface IPushedAuthorizationRequestService
     /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing the replayed
     /// <see cref="IRequestValues"/> of the pushed request.</returns>
     /// <exception cref="NCode.Identity.OpenId.Exceptions.OpenIdException">Thrown as an <c>invalid_request_uri</c> error
-    /// when the <paramref name="requestUri"/> is unknown, expired, already consumed, or was not issued to
+    /// when the <paramref name="requestUri"/> is unknown, expired, already used, or was not issued to
     /// <paramref name="openIdClient"/>.</exception>
-    ValueTask<IRequestValues> ConsumeAsync(
+    ValueTask<IRequestValues> ReadAsync(
         OpenIdContext openIdContext,
         OpenIdClient openIdClient,
+        string requestUri,
+        CancellationToken cancellationToken
+    );
+
+    /// <summary>
+    /// Records that an authorization is issued from a pushed authorization request, so no second one is, whether or not
+    /// the request's lifetime has passed since the authorization endpoint read it.
+    /// </summary>
+    /// <param name="openIdContext">The <see cref="OpenIdContext"/> associated with the current request.</param>
+    /// <param name="requestUri">The <c>request_uri</c> the authorization request was expanded from.</param>
+    /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
+    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing <c>true</c> when
+    /// this call used the pushed request, and <c>false</c> when an authorization was already issued from it or it is
+    /// unknown.</returns>
+    /// <exception cref="NCode.Identity.OpenId.Exceptions.OpenIdException">Thrown as an <c>invalid_request_uri</c> error
+    /// when the <paramref name="requestUri"/> is not a pushed authorization request's.</exception>
+    ValueTask<bool> CompleteAsync(
+        OpenIdContext openIdContext,
         string requestUri,
         CancellationToken cancellationToken
     );

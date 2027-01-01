@@ -61,6 +61,12 @@ internal static class InteractiveAuthenticationPageRenderer
     public const string ActionFieldName = "action";
 
     /// <summary>
+    /// The value of <see cref="ActionFieldName"/> that the login page's cancel button posts, which declines the
+    /// authorization request the sign-in serves.
+    /// </summary>
+    public const string CancelActionValue = "cancel";
+
+    /// <summary>
     /// The value of the action field that asks the sign-in code page for a new code.
     /// </summary>
     public const string ResendActionValue = "resend";
@@ -144,6 +150,15 @@ internal static class InteractiveAuthenticationPageRenderer
                 + "<button id=\"login\" name=\"login\" value=\"login\" type=\"submit\">"
         );
         WriteEncoded(writer, messages.SignInButton);
+        Write(
+            writer,
+            "</button><button id=\"login-cancel\" name=\""
+                + ActionFieldName
+                + "\" value=\""
+                + CancelActionValue
+                + "\" type=\"submit\" formnovalidate>"
+        );
+        WriteEncoded(writer, messages.CancelSignInButton);
         Write(writer, "</button>");
         if (!string.IsNullOrEmpty(form.ForgotPasswordHref))
         {

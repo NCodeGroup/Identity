@@ -1341,9 +1341,11 @@ Until the first stable release, the [Unreleased] section describes the product a
   loaded and validated exactly as the authorization endpoint would, persisted as a single-use grant and answered with
   `201 Created`, an opaque `request_uri` (`urn:ietf:params:oauth:request_uri:<reference>`) and `expires_in`. The client
   then calls the authorization endpoint with `client_id` and `request_uri`, and the pushed parameters are replayed from
-  storage. The setting `require_pushed_authorization_requests` (opt-in, advertised in discovery) rejects a direct
-  authorization request without a pushed `request_uri`, and `pushed_authorization_request_lifetime` defaults to 90
-  seconds. The endpoint is advertised in discovery.
+  storage, as often as the user agent loads the `request_uri` until an authorization is issued from it, which uses it
+  up, so a reload before the end user signs in works and a second authorization is refused with `invalid_request_uri`
+  ([#1394](https://github.com/NCodeGroup/Identity/issues/1394)). The setting `require_pushed_authorization_requests`
+  (opt-in, advertised in discovery) rejects a direct authorization request without a pushed `request_uri`, and
+  `pushed_authorization_request_lifetime` defaults to 90 seconds. The endpoint is advertised in discovery.
 
 - **Request objects carry numeric and boolean claims.** Standard JWT claims such as `iat`, `nbf` and `exp`, and
   parameters such as `max_age`, are read from their JSON number or boolean form as their string form, so a conformant
@@ -3309,7 +3311,7 @@ Until the first stable release, the [Unreleased] section describes the product a
   [#245](https://github.com/NCodeGroup/Identity/issues/245)).
 
 - **The OpenID exception handler logs a rejected client request at Warning.** A 4xx `OpenIdException`, such as
-  `unauthorized_client` for an unregistered `redirect_uri`, logs at Warning with its error code; only 5xx and unexpected
+  `invalid_request` for an unregistered `redirect_uri`, logs at Warning with its error code; only 5xx and unexpected
   faults log at Error (issue [#131](https://github.com/NCodeGroup/Identity/issues/131)).
 
 - **The self-issued access-token authenticator logs why it rejects a token.** It writes a Debug log with the triggering
@@ -5402,11 +5404,13 @@ Until the first stable release, the [Unreleased] section describes the product a
   ([ADR-1187](docs/decisions/1187-a-client-signed-jwt-is-short-lived-its-lifetime-capped-from-its-earliest-asserted-start.md),
   [ADR-1202](docs/decisions/1202-fapi-1-0-advanced-is-a-registered-profile-and-only-a-request-objects-parameters-count.md)).
 
-- **An unsigned (`alg:none`) request object is rejected with `request_not_supported`** (issue
-  [#131](https://github.com/NCodeGroup/Identity/issues/131)). As OpenID Connect Core 1.0 §6.1 requires,
-  `DefaultLoadAuthorizationRequestHandler` detects an `alg:none` request object, inline `request` or fetched
-  `request_uri`, up front, while a malformed request object returns `invalid_request_object`, so the OP never accepts an
-  unsigned request object.
+- **An unsigned (`alg:none`) request object is rejected with `invalid_request_object`** (issues
+  [#131](https://github.com/NCodeGroup/Identity/issues/131),
+  [#1391](https://github.com/NCodeGroup/Identity/issues/1391),
+  [ADR-1202](docs/decisions/1202-fapi-1-0-advanced-is-a-registered-profile-and-only-a-request-objects-parameters-count.md)).
+  As RFC 9101 §6.2 requires, `DefaultLoadAuthorizationRequestHandler` detects an `alg:none` request object, inline
+  `request` or fetched `request_uri`, up front, at the authorization and the PAR endpoint, and refuses it as it refuses
+  a malformed one, so the OP never accepts an unsigned request object.
 
 - **Request objects, CIBA requests, and client assertions are accepted only with the algorithms the client's settings
   permit.** A request object is verified under the client's effective `request_object_signing_alg_values_supported` and
@@ -5432,13 +5436,14 @@ Until the first stable release, the [Unreleased] section describes the product a
   ([NCodeGroup/Jose ADR-1392](https://github.com/NCodeGroup/Jose/blob/v0.1.0/docs/decisions/1392-ecdsa-and-eddsa-algorithms-are-fully-specified-and-bound-to-their-curve-and-es256k-is-opt-in.md),
   issue [#333](https://github.com/NCodeGroup/Identity/issues/333)).
 
-- **A pushed `request_uri` is consumed once and bound to the client that pushed it, and client secrets are never
+- **A pushed `request_uri` authorizes once and is bound to the client that pushed it, and client secrets are never
   persisted with it**
   ([ADR-1089](docs/decisions/1089-a-pushed-authorization-request-is-a-single-use-client-bound-grant-expanded-before-anything-is-trusted.md)).
-  A replay is rejected, a `request_uri` issued to another client is rejected with `invalid_request_uri`, and
-  `client_secret`, `client_assertion` and `client_assertion_type` are stripped before persistence and never replayed.
-  The PAR endpoint derives the response delivery when a request is pushed (RFC 9126 §2.1), so it refuses a
-  `redirect_uri` the client has not registered at push time rather than at the authorization endpoint
+  A second authorization from it is rejected, a `request_uri` issued to another client is rejected with
+  `invalid_request_uri`, and `client_secret`, `client_assertion` and `client_assertion_type` are stripped before
+  persistence and never replayed. The PAR endpoint derives the response delivery when a request is pushed (RFC 9126
+  §2.1), so it refuses a `redirect_uri` the client has not registered at push time rather than at the authorization
+  endpoint
   ([ADR-1201](docs/decisions/1201-authorization-responses-are-delivered-by-registered-response-mode-handlers.md), issue
   [#238](https://github.com/NCodeGroup/Identity/issues/238)).
 

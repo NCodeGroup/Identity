@@ -36,6 +36,7 @@ public static class InteractiveLocales
                 ConnectionLabel = "Sign in with",
                 PasswordLabel = "Password",
                 SignInButton = "Sign in",
+                CancelSignInButton = "Cancel",
                 AuthorizeAccessTitle = "Authorize access",
                 ConsentPromptFormat =
                     "{0} is requesting access to your account. Choose what to allow:",
@@ -108,6 +109,7 @@ public static class InteractiveLocales
                 ConnectionLabel = "Anmelden mit",
                 PasswordLabel = "Passwort",
                 SignInButton = "Anmelden",
+                CancelSignInButton = "Abbrechen",
                 AuthorizeAccessTitle = "Zugriff autorisieren",
                 ConsentPromptFormat =
                     "{0} fordert Zugriff auf Ihr Konto an. Wählen Sie, was Sie erlauben möchten:",
@@ -185,6 +187,7 @@ public static class InteractiveLocales
                 ConnectionLabel = "Iniciar sesión con",
                 PasswordLabel = "Contraseña",
                 SignInButton = "Iniciar sesión",
+                CancelSignInButton = "Cancelar",
                 AuthorizeAccessTitle = "Autorizar acceso",
                 ConsentPromptFormat = "{0} solicita acceso a su cuenta. Elija qué permitir:",
                 DenyButton = "Denegar",
@@ -257,6 +260,7 @@ public static class InteractiveLocales
                 ConnectionLabel = "Se connecter avec",
                 PasswordLabel = "Mot de passe",
                 SignInButton = "Se connecter",
+                CancelSignInButton = "Annuler",
                 AuthorizeAccessTitle = "Autoriser l’accès",
                 ConsentPromptFormat =
                     "{0} demande l’accès à votre compte. Choisissez ce que vous autorisez :",

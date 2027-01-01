@@ -134,17 +134,16 @@ internal class DefaultLoadAuthorizationRequestHandler(
             return null;
         }
 
-        // OpenID Connect Core 1.0 §6.1: an OP that does not support unsigned request objects must answer exactly
-        // 'request_not_supported' (not a generic 'invalid_request_object' decode error) for an 'alg':'none' request
-        // object. The OP never accepts an unsigned request object, so detect the unsigned case up front and reject it
-        // with the precise error the spec requires.
+        // The OP verifies every request object as a signed JWT and never accepts an unsigned one, so an 'alg':'none'
+        // request object is invalid (RFC 9101 §6.2) and is refused up front with 'invalid_request_object', before any
+        // key is resolved (ADR-1202).
         // See NCodeGroup/Jose ADR-1154: https://github.com/NCodeGroup/Jose/blob/v0.1.0/docs/decisions/1154-jwts-are-validated-only-as-signed-tokens-by-requirements-and-handlers-under-the-callers-stated-policy.md
         if (IsUnsignedRequestObject(requestJwt))
         {
             throw errorFactory
-                .Create(OpenIdProtocol.ErrorCodes.RequestNotSupported)
+                .Create(OpenIdProtocol.ErrorCodes.InvalidRequestJwt)
                 .WithDescription(
-                    "The authorization server does not support unsigned ('alg':'none') request objects."
+                    "The authorization server does not accept unsigned ('alg':'none') request objects."
                 )
                 .AsException();
         }

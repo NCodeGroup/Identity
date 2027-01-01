@@ -1,0 +1,374 @@
+// Copyright © NCode Group
+// SPDX-License-Identifier: Apache-2.0
+
+using System.Diagnostics.CodeAnalysis;
+using System.Security.Claims;
+using NCode.Buffers;
+using NCode.Identity.Json;
+using NCode.Identity.OpenId.Accounts.DataContracts;
+using NCode.Identity.OpenId.Accounts.Stores;
+using NCode.Identity.OpenId.Authentication.Auditing;
+using NCode.Identity.OpenId.Authentication.Interactive;
+using NCode.Identity.OpenId.Connections;
+using NCode.Identity.OpenId.Contexts;
+using NCode.Identity.OpenId.Settings;
+using NCode.Identity.Persistence.Stores;
+
+namespace NCode.Identity.OpenId.Accounts.Authentication.Totp;
+
+/// <summary>
+/// Provides the local-account implementation of the <see cref="IInteractiveSecondFactor"/> seam for the
+/// <see cref="SecondFactorKinds.Totp"/> kind, backed by the configured <see cref="ILocalAccountCredentialStore"/>. It
+/// judges a code against each authenticator of the account that isn't suspended, accepts each time step once and audits
+/// each attempt. A wrong code counts one more consecutive failure of each authenticator it was judged against, and an
+/// authenticator that reaches the limit is suspended.
+/// </summary>
+// See ADR-1566 and ADR-1567.
+internal sealed class LocalAccountTotpSecondFactor(
+    IStoreManagerFactory storeManagerFactory,
+    LocalAccountSignedInAccountFinder signedInAccountFinder,
+    LocalAccountStoreCatalog localAccountStoreCatalog,
+    IPersistedPayloadSerializer payloadSerializer,
+    IAuditEventRecorder auditEventRecorder,
+    TimeProvider timeProvider
+) : IInteractiveSecondFactor
+{
+    /// <summary>
+    /// The number of times a code is judged again after another request changed an authenticator at the same time.
+    /// </summary>
+    private const int MaxRounds = 5;
+
+    private IStoreManagerFactory StoreManagerFactory { get; } = storeManagerFactory;
+    private LocalAccountSignedInAccountFinder SignedInAccountFinder { get; } =
+        signedInAccountFinder;
+    private LocalAccountStoreCatalog LocalAccountStoreCatalog { get; } = localAccountStoreCatalog;
+    private IPersistedPayloadSerializer PayloadSerializer { get; } = payloadSerializer;
+    private IAuditEventRecorder AuditEventRecorder { get; } = auditEventRecorder;
+    private TimeProvider TimeProvider { get; } = timeProvider;
+
+    /// <inheritdoc />
+    public string Kind => SecondFactorKinds.Totp;
+
+    /// <inheritdoc />
+    public int Order => 2;
+
+    /// <inheritdoc />
+    public bool RequiresScript => false;
+
+    /// <inheritdoc />
+    public bool IsStandalone => true;
+
+    /// <inheritdoc />
+    public bool RaisesAuthenticationContext => true;
+
+    /// <inheritdoc />
+    public string GetDisplayName(InteractiveLocale locale) =>
+        locale.Messages.AuthenticatorAppOption;
+
+    /// <summary>
+    /// Determines whether a credential is an authenticator of this kind.
+    /// </summary>
+    /// <param name="credential">The credential.</param>
+    /// <returns><see langword="true"/> when the credential is of this kind.</returns>
+    internal static bool IsAuthenticator(PersistedLocalAccountCredential credential) =>
+        string.Equals(credential.Kind, SecondFactorKinds.Totp, StringComparison.Ordinal);
+
+    /// <summary>
+    /// Determines whether too many wrong codes suspended a credential.
+    /// </summary>
+    /// <param name="credential">The credential.</param>
+    /// <returns><see langword="true"/> when the credential judges no code.</returns>
+    internal static bool IsSuspended(PersistedLocalAccountCredential credential) =>
+        credential.FailureCount >= LocalAccountCredentialLimits.SuspendedFailureCount;
+
+    /// <inheritdoc />
+    public async ValueTask<InteractiveSecondFactorState> GetStateAsync(
+        OpenIdContext openIdContext,
+        ResolvedConnection connection,
+        ClaimsPrincipal principal,
+        CancellationToken cancellationToken
+    )
+    {
+        // An authenticator of a kind that is off is kept, and counts as not held until the kind is on again.
+        if (!connection.Settings.GetValue(OpenIdSettingKeys.TotpEnabled))
+        {
+            return InteractiveSecondFactorState.None;
+        }
+
+        await using var storeManager = await StoreManagerFactory.CreateAsync(cancellationToken);
+        var found = await FindAuthenticatorsAsync(
+            storeManager,
+            openIdContext,
+            principal,
+            cancellationToken
+        );
+        if (found is not { Authenticators: { Count: > 0 } authenticators })
+        {
+            return InteractiveSecondFactorState.None;
+        }
+
+        var canComplete = false;
+        foreach (var authenticator in authenticators)
+            canComplete |= !IsSuspended(authenticator);
+
+        return InteractiveSecondFactorState.Create(holdsCredential: true, canComplete);
+    }
+
+    /// <inheritdoc />
+    public async ValueTask<InteractiveSecondFactorBeginResult> BeginAsync(
+        OpenIdContext openIdContext,
+        ResolvedConnection connection,
+        ClaimsPrincipal principal,
+        InteractiveLocale locale,
+        CancellationToken cancellationToken
+    )
+    {
+        var state = await GetStateAsync(openIdContext, connection, principal, cancellationToken);
+
+        // The app needs no challenge, so the flow has no state and the kind stands for its handle.
+        return state.CanComplete
+            ? InteractiveSecondFactorBeginResult.Accepted(Kind, isDelivered: false)
+            : InteractiveSecondFactorBeginResult.Refused(InteractiveSecondFactorErrors.Unavailable);
+    }
+
+    /// <inheritdoc />
+    public async ValueTask<InteractiveSecondFactorCompleteResult> CompleteAsync(
+        OpenIdContext openIdContext,
+        ResolvedConnection connection,
+        ClaimsPrincipal principal,
+        string flowId,
+        Secret<char> response,
+        CancellationToken cancellationToken
+    )
+    {
+        if (!connection.Settings.GetValue(OpenIdSettingKeys.TotpEnabled))
+        {
+            return InteractiveSecondFactorCompleteResult.Refused(
+                InteractiveSecondFactorErrors.Unavailable
+            );
+        }
+
+        for (var round = 1; ; round++)
+        {
+            await using var storeManager = await StoreManagerFactory.CreateAsync(cancellationToken);
+            var found = await FindAuthenticatorsAsync(
+                storeManager,
+                openIdContext,
+                principal,
+                cancellationToken
+            );
+            if (found is not { Account: var account, Store: var store } located)
+            {
+                return InteractiveSecondFactorCompleteResult.Refused(
+                    InteractiveSecondFactorErrors.Unavailable
+                );
+            }
+
+            var subjectId = openIdContext.GetSubjectId(principal);
+            ArgumentException.ThrowIfNullOrEmpty(subjectId);
+
+            var (judgedCount, isAccepted) = await JudgeAsync(
+                store,
+                located.Authenticators,
+                response,
+                cancellationToken
+            );
+            if (judgedCount == 0)
+            {
+                return await RefuseAsync(
+                    openIdContext,
+                    subjectId,
+                    account,
+                    InteractiveSecondFactorErrors.Unavailable
+                );
+            }
+
+            try
+            {
+                // One conditional write spends the time step or counts the failure, before what the code allows, so two
+                // requests that present one code never both succeed. A failure is counted even when the client
+                // disconnects.
+                var saveToken = isAccepted ? cancellationToken : CancellationToken.None;
+                await storeManager.SaveChangesAsync(saveToken);
+            }
+            catch (StoreConcurrencyException) when (round < MaxRounds)
+            {
+                // Another request changed an authenticator, so the code is judged again against what it left.
+                continue;
+            }
+            catch (StoreConcurrencyException)
+            {
+                isAccepted = false;
+            }
+
+            if (!isAccepted)
+            {
+                return await RefuseAsync(
+                    openIdContext,
+                    subjectId,
+                    account,
+                    InteractiveSecondFactorErrors.InvalidCode
+                );
+            }
+
+            await AuditEventRecorder.RecordSecondFactorVerifiedAsync(
+                openIdContext,
+                subjectId,
+                account.LocalAccountId,
+                AuditCredentialFactors.Totp
+            );
+            return InteractiveSecondFactorCompleteResult.Accepted([
+                OpenIdProtocol.AuthenticationMethods.OneTimePassword,
+                OpenIdProtocol.AuthenticationMethods.MultiFactorAuthentication,
+            ]);
+        }
+    }
+
+    /// <summary>
+    /// Audits that a code was refused and returns the refusal.
+    /// </summary>
+    /// <param name="openIdContext">The context of the request.</param>
+    /// <param name="subjectId">The identifier of the subject that presented the code.</param>
+    /// <param name="account">The account the code was presented for.</param>
+    /// <param name="error">The error code of the refusal.</param>
+    /// <returns>The refusal.</returns>
+    [SuppressMessage(
+        "Design",
+        "NCID0003",
+        Justification = "A refused code is audited even when the client disconnects, so no caller can pass a token that drops it (ADR-1351)."
+    )]
+    private async ValueTask<InteractiveSecondFactorCompleteResult> RefuseAsync(
+        OpenIdContext openIdContext,
+        string subjectId,
+        PersistedLocalAccount account,
+        string error
+    )
+    {
+        await AuditEventRecorder.RecordSecondFactorFailedAsync(
+            openIdContext,
+            subjectId,
+            account.LocalAccountId,
+            AuditCredentialFactors.Totp,
+            error,
+            CancellationToken.None
+        );
+        return InteractiveSecondFactorCompleteResult.Refused(error);
+    }
+
+    /// <summary>
+    /// Finds the enabled local account of the end user and the authenticators it holds.
+    /// </summary>
+    /// <param name="storeManager">The unit of work that reads the account.</param>
+    /// <param name="openIdContext">The context of the request.</param>
+    /// <param name="principal">The principal of the end user.</param>
+    /// <param name="cancellationToken">The token to monitor for cancellation requests.</param>
+    /// <returns>The account, the store that holds its credentials and its authenticators, or <see langword="null"/>
+    /// when there is no such account or its store holds no credentials.</returns>
+    private async ValueTask<(
+        PersistedLocalAccount Account,
+        ILocalAccountCredentialStore Store,
+        IReadOnlyList<PersistedLocalAccountCredential> Authenticators
+    )?> FindAuthenticatorsAsync(
+        IStoreManager storeManager,
+        OpenIdContext openIdContext,
+        ClaimsPrincipal principal,
+        CancellationToken cancellationToken
+    )
+    {
+        var found = await SignedInAccountFinder.FindAsync(
+            storeManager,
+            openIdContext,
+            principal,
+            cancellationToken
+        );
+        if (
+            found is not { Account: { IsEnabled: true } account, Connection: var accountConnection }
+        )
+        {
+            return null;
+        }
+
+        var store = LocalAccountStoreCatalog.GetCredentialStoreOrDefault(
+            storeManager,
+            accountConnection.Connection
+        );
+        if (store is null)
+        {
+            return null;
+        }
+
+        var credentials = await store.GetByAccountAsync(account.LocalAccountId, cancellationToken);
+        var authenticators = new List<PersistedLocalAccountCredential>(credentials.Count);
+        foreach (var credential in credentials)
+        {
+            if (IsAuthenticator(credential))
+                authenticators.Add(credential);
+        }
+
+        return (account, store, authenticators);
+    }
+
+    /// <summary>
+    /// Judges a code against each authenticator that isn't suspended and stages what it changes: the spent time step
+    /// and the last use of the authenticator it belongs to, or one more failure of each it was judged against.
+    /// </summary>
+    /// <param name="store">The store that holds the authenticators.</param>
+    /// <param name="authenticators">The authenticators of the account.</param>
+    /// <param name="response">The code the end user presented.</param>
+    /// <param name="cancellationToken">The token to monitor for cancellation requests.</param>
+    /// <returns>The number of authenticators the code was judged against and whether one accepts it.</returns>
+    private async ValueTask<(int JudgedCount, bool IsAccepted)> JudgeAsync(
+        ILocalAccountCredentialStore store,
+        IReadOnlyList<PersistedLocalAccountCredential> authenticators,
+        Secret<char> response,
+        CancellationToken cancellationToken
+    )
+    {
+        var now = TimeProvider.GetUtcNow();
+        var judged = new List<PersistedLocalAccountCredential>(authenticators.Count);
+        foreach (var authenticator in authenticators)
+        {
+            if (IsSuspended(authenticator))
+                continue;
+
+            using var secretBuffer = BufferFactory.CreateContiguousBufferWriter(isSensitive: true);
+            var isRevealed = await store.RevealSecretAsync(
+                authenticator.LocalAccountId,
+                authenticator.CredentialId,
+                secretBuffer,
+                cancellationToken
+            );
+            if (!isRevealed)
+                continue;
+
+            judged.Add(authenticator);
+
+            var jsonOptions = TotpJsonContext.Default.Options;
+            var data = PayloadSerializer.Deserialize<TotpCredentialData>(
+                authenticator.Data,
+                jsonOptions
+            );
+            var responseChars = response.Reveal();
+            if (!TotpCodes.TryParse(responseChars, data.Digits, out var code))
+                continue;
+
+            if (TotpCodes.FindStep(data, secretBuffer.WrittenSpan, code, now) is not { } step)
+                continue;
+
+            var spent = data with { LastAcceptedStep = step };
+            authenticator.Data = PayloadSerializer.Serialize(spent, jsonOptions);
+            authenticator.LastUsedWhen = now;
+            authenticator.FailureCount = 0;
+            await store.UpdateAsync(authenticator, cancellationToken);
+            return (judged.Count, true);
+        }
+
+        foreach (var authenticator in judged)
+        {
+            authenticator.FailureCount++;
+            await store.UpdateAsync(authenticator, CancellationToken.None);
+        }
+
+        return (judged.Count, false);
+    }
+}

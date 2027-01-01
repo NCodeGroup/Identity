@@ -485,7 +485,8 @@ public sealed class CallerApiEndpointHandlerTests : IDisposable
                     It.IsAny<CancellationToken>()
                 )
             )
-            .ReturnsAsync([CreateTeam("team-a"), CreateTeam("team-b")])
+            // The store answers in the order of its own keys, which is not the order of the identifiers.
+            .ReturnsAsync([CreateTeam("team-b"), CreateTeam("team-a")])
             .Verifiable();
 
         var result = await Handler.ListTeamsAsync(CreateHttpContext(), CancellationToken.None);
@@ -572,7 +573,8 @@ public sealed class CallerApiEndpointHandlerTests : IDisposable
                     It.IsAny<CancellationToken>()
                 )
             )
-            .ReturnsAsync([CreateTenant("tenant-a", "team-1"), CreateTenant("tenant-b", "team-1")])
+            // The store answers in the order of its own keys, which is not the order of the identifiers.
+            .ReturnsAsync([CreateTenant("tenant-b", "team-1"), CreateTenant("tenant-a", "team-1")])
             .Verifiable();
 
         var result = await Handler.ListTenantsAsync(CreateHttpContext(), CancellationToken.None);

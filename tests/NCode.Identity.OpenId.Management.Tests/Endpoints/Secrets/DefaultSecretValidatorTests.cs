@@ -1072,18 +1072,23 @@ public sealed class DefaultSecretValidatorTests : IAsyncLifetime
     }
 
     [Theory]
-    [InlineData(0, false)]
-    [InlineData(1, true)]
-    [InlineData(SharedSecretPolicy.MaximumSuppliedLength, true)]
-    [InlineData(SharedSecretPolicy.MaximumSuppliedLength + 1, false)]
-    public void ValidateSharedSecret_WhenTheLengthIsAtABound_RefusesWhatIsOutside(
-        int length,
-        bool isValid
-    )
+    [InlineData(1)]
+    [InlineData(SharedSecretPolicy.MaximumSuppliedLength)]
+    public void ValidateSharedSecret_WhenTheLengthIsAtABound_ReturnsNull(int length)
+    {
+        Assert.Null(ValidateSharedSecret(new string('a', length), CreatedWhen.AddYears(1)));
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(SharedSecretPolicy.MaximumSuppliedLength + 1)]
+    public void ValidateSharedSecret_WhenTheLengthIsOutsideABound_ReturnsBadRequest(int length)
     {
         var error = ValidateSharedSecret(new string('a', length), CreatedWhen.AddYears(1));
 
-        Assert.Equal(isValid, error is null);
+        Assert.NotNull(error);
+        Assert.Equal(StatusCodes.Status400BadRequest, error.StatusCode);
+        Assert.Equal("The shared secret must have 1 to 4096 characters.", error.Detail);
     }
 
     [Fact]
@@ -1093,6 +1098,11 @@ public sealed class DefaultSecretValidatorTests : IAsyncLifetime
 
         Assert.NotNull(error);
         Assert.Equal(StatusCodes.Status400BadRequest, error.StatusCode);
+        // A shared secret activates when it is created and retires when it expires.
+        Assert.Equal(
+            "The secret cannot retire (1969-12-31T23:59:59.0000000+00:00) before it activates (1970-01-01T00:00:00.0000000+00:00).",
+            error.Detail
+        );
     }
 
     #endregion

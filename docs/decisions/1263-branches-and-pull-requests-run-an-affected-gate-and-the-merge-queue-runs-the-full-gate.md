@@ -108,8 +108,7 @@ merged result passed the full gate.
 - A pull request runs only the tests its change reaches, and a docs-only change runs none.
 - A merge waits in the merge queue for the full gate on the merged result. A dependency edge that `-Affected` misses, or
   a pair of pull requests that break each other, fails the queue's full gate before it reaches `main`.
-- A capped gate takes longer: on four cores, a build of the whole solution from nothing takes about a fifth longer at a
-  cap of two than without one.
+- A capped gate takes longer than an uncapped one on the same machine, because fewer projects build at once.
 - A pull request into `main` may skip its tests and its coverage report; its required check still reports, and Codecov
   shows only patch coverage.
 - A pull request into a release line runs the full gate and must be up to date with its line before it merges.

@@ -16,7 +16,8 @@ namespace NCode.Identity.OpenId.Client.Http;
 /// Holds the resilience pipelines that bound a request to an OpenID Provider and selects the one that fits a request. A
 /// request that is safe to resend — a GET or HEAD without a body or a DPoP proof, while retries are turned on — runs
 /// through the total timeout, a bounded and jittered retry, and a per-attempt timeout; any other request runs through
-/// the total timeout only, so it is never sent twice.
+/// the total timeout only, so it is never sent twice. Each transport has its own bounds: the host's are the root
+/// options' timeouts and the upstream's are those of <see cref="OpenIdClientOptions.Upstream"/>.
 /// </summary>
 /// <param name="options">The <see cref="OpenIdClientOptions"/> that hold the limits.</param>
 /// <param name="metrics">The <see cref="ProviderMetrics"/> that count the retries and the timeouts.</param>
@@ -26,19 +27,61 @@ internal sealed class ProviderResiliencePipelines(
     ProviderMetrics metrics
 )
 {
-    private ResiliencePipeline<HttpResponseMessage> Retrying { get; } =
-        Build(options.Value, options.Value.MaxRetryAttempts, metrics);
+    private ResiliencePipeline<HttpResponseMessage> HostRetrying { get; } =
+        Build(
+            options.Value,
+            options.Value.MaxRetryAttempts,
+            options.Value.TotalTimeout,
+            options.Value.AttemptTimeout,
+            metrics
+        );
 
-    private ResiliencePipeline<HttpResponseMessage> Bounded { get; } =
-        Build(options.Value, maxRetryAttempts: 0, metrics);
+    private ResiliencePipeline<HttpResponseMessage> HostBounded { get; } =
+        Build(
+            options.Value,
+            maxRetryAttempts: 0,
+            options.Value.TotalTimeout,
+            options.Value.AttemptTimeout,
+            metrics
+        );
+
+    private ResiliencePipeline<HttpResponseMessage> UpstreamRetrying { get; } =
+        Build(
+            options.Value,
+            options.Value.MaxRetryAttempts,
+            options.Value.Upstream.TotalTimeout,
+            options.Value.Upstream.AttemptTimeout,
+            metrics
+        );
+
+    private ResiliencePipeline<HttpResponseMessage> UpstreamBounded { get; } =
+        Build(
+            options.Value,
+            maxRetryAttempts: 0,
+            options.Value.Upstream.TotalTimeout,
+            options.Value.Upstream.AttemptTimeout,
+            metrics
+        );
 
     /// <summary>
-    /// Selects the pipeline that bounds <paramref name="request"/>.
+    /// Selects the pipeline that bounds <paramref name="request"/> on <paramref name="transport"/>.
     /// </summary>
     /// <param name="request">The request that is about to be sent.</param>
+    /// <param name="transport">The transport of the request, one of <see cref="OpenIdClientTransports"/>.</param>
     /// <returns>The pipeline that runs the request.</returns>
-    public ResiliencePipeline<HttpResponseMessage> Select(HttpRequestMessage request) =>
-        IsRetryable(request) ? Retrying : Bounded;
+    public ResiliencePipeline<HttpResponseMessage> Select(
+        HttpRequestMessage request,
+        string transport
+    )
+    {
+        ProviderTransports.ThrowIfUnknown(transport, nameof(transport));
+
+        var isRetryable = IsRetryable(request);
+        if (ProviderTransports.IsUpstream(transport))
+            return isRetryable ? UpstreamRetrying : UpstreamBounded;
+
+        return isRetryable ? HostRetrying : HostBounded;
+    }
 
     /// <summary>
     /// Determines whether <paramref name="request"/> may be sent again after a failed attempt. A request with a body is
@@ -143,12 +186,14 @@ internal sealed class ProviderResiliencePipelines(
     private static ResiliencePipeline<HttpResponseMessage> Build(
         OpenIdClientOptions options,
         int maxRetryAttempts,
+        TimeSpan totalTimeoutValue,
+        TimeSpan attemptTimeoutValue,
         ProviderMetrics metrics
     )
     {
         var builder = new ResiliencePipelineBuilder<HttpResponseMessage>();
         var totalTimeout = CreateTimeout(
-            options.TotalTimeout,
+            totalTimeoutValue,
             ProviderMetrics.TotalTimeoutScope,
             metrics
         );
@@ -177,7 +222,7 @@ internal sealed class ProviderResiliencePipelines(
             };
             builder.AddRetry(retryOptions);
             var attemptTimeout = CreateTimeout(
-                options.AttemptTimeout,
+                attemptTimeoutValue,
                 ProviderMetrics.AttemptTimeoutScope,
                 metrics
             );

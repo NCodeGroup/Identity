@@ -180,6 +180,26 @@ public sealed class DefaultRegistrationTests : IAsyncLifetime
     }
 
     [Fact]
+    public void AddOpenIdClientLibrary_BoundsTheUpstreamClient()
+    {
+        JwtBuilder.AddOpenIdClientLibrary();
+
+        var provider = BuildProvider();
+
+        var handler = provider
+            .GetRequiredService<IHttpMessageHandlerFactory>()
+            .CreateHandler(OpenIdClientDefaults.UpstreamHttpClientName);
+        var isBounded = false;
+        while (handler is DelegatingHandler delegating)
+        {
+            isBounded |= delegating is ProviderResilienceHandler;
+            handler = delegating.InnerHandler!;
+        }
+
+        Assert.True(isBounded);
+    }
+
+    [Fact]
     public void AddOpenIdClientLibrary_DisablesTheHttpClientTimeout()
     {
         JwtBuilder.AddOpenIdClientLibrary();

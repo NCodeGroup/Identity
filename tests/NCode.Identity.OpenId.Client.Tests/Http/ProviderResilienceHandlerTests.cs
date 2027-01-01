@@ -22,7 +22,8 @@ public class ProviderResilienceHandlerTests : BaseTests, IAsyncLifetime
 
     private ProviderResilienceHandler CreateHandler(
         HttpMessageHandler innerHandler,
-        OpenIdClientOptions? options = null
+        OpenIdClientOptions? options = null,
+        string transport = OpenIdClientTransports.Host
     )
     {
         var clientOptions = options ?? new OpenIdClientOptions { RetryDelay = TimeSpan.Zero };
@@ -31,7 +32,7 @@ public class ProviderResilienceHandlerTests : BaseTests, IAsyncLifetime
             wrappedOptions,
             Metrics.CreateProviderMetrics()
         );
-        return new ProviderResilienceHandler(pipelines) { InnerHandler = innerHandler };
+        return new ProviderResilienceHandler(pipelines, transport) { InnerHandler = innerHandler };
     }
 
     private static HttpResponseMessage CreateResponse(HttpStatusCode statusCode) =>
@@ -190,6 +191,40 @@ public class ProviderResilienceHandlerTests : BaseTests, IAsyncLifetime
             ["attempt"],
             Measured(ProviderMetrics.TimeoutsName, ProviderMetrics.TimeoutScopeAttribute)
         );
+    }
+
+    [Fact]
+    public async Task SendAsync_WhenTheUpstreamAttemptTimeoutElapses_RetriesWithinTheUpstreamTotalTimeout()
+    {
+        var stub = new StubHttpMessageHandler(
+            async (_, token) =>
+            {
+                await Task.Delay(Timeout.InfiniteTimeSpan, token);
+                return CreateResponse(HttpStatusCode.OK);
+            }
+        );
+        var options = new OpenIdClientOptions
+        {
+            TotalTimeout = TimeSpan.FromSeconds(30),
+            AttemptTimeout = TimeSpan.FromSeconds(30),
+            RetryDelay = TimeSpan.Zero,
+            Upstream =
+            {
+                AttemptTimeout = TimeSpan.FromMilliseconds(50),
+                TotalTimeout = TimeSpan.FromMilliseconds(200),
+            },
+        };
+        using var handler = CreateHandler(stub, options, OpenIdClientTransports.Upstream);
+        using var invoker = new HttpMessageInvoker(handler);
+        using var request = new HttpRequestMessage(HttpMethod.Get, "https://op.example/jwks");
+        using var cancellation = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+
+        var exception = await Assert.ThrowsAsync<TaskCanceledException>(async () =>
+            await invoker.SendAsync(request, cancellation.Token)
+        );
+
+        Assert.IsType<TimeoutException>(exception.InnerException);
+        Assert.True(stub.Requests.Count > 1);
     }
 
     [Fact]

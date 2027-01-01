@@ -145,8 +145,8 @@ public class ProviderResiliencePipelinesTests : BaseTests, IAsyncLifetime
         using var get = new HttpRequestMessage(HttpMethod.Get, "https://op.example/jwks");
         using var head = new HttpRequestMessage(HttpMethod.Head, "https://op.example/jwks");
 
-        var forGet = pipelines.Select(get);
-        var forHead = pipelines.Select(head);
+        var forGet = pipelines.Select(get, OpenIdClientTransports.Host);
+        var forHead = pipelines.Select(head, OpenIdClientTransports.Host);
 
         Assert.Same(forGet, forHead);
     }
@@ -158,10 +158,31 @@ public class ProviderResiliencePipelinesTests : BaseTests, IAsyncLifetime
         using var get = new HttpRequestMessage(HttpMethod.Get, "https://op.example/jwks");
         using var post = new HttpRequestMessage(HttpMethod.Post, "https://op.example/token");
 
-        var forGet = pipelines.Select(get);
-        var forPost = pipelines.Select(post);
+        var forGet = pipelines.Select(get, OpenIdClientTransports.Host);
+        var forPost = pipelines.Select(post, OpenIdClientTransports.Host);
 
         Assert.NotSame(forGet, forPost);
+    }
+
+    [Fact]
+    public void Select_WhenTheTransportIsUpstream_ReturnsAnotherPipelineThanTheHosts()
+    {
+        var pipelines = CreatePipelines();
+        using var request = new HttpRequestMessage(HttpMethod.Get, "https://op.example/jwks");
+
+        var forHost = pipelines.Select(request, OpenIdClientTransports.Host);
+        var forUpstream = pipelines.Select(request, OpenIdClientTransports.Upstream);
+
+        Assert.NotSame(forHost, forUpstream);
+    }
+
+    [Fact]
+    public void Select_WhenTheTransportIsUnknown_Throws()
+    {
+        var pipelines = CreatePipelines();
+        using var request = new HttpRequestMessage(HttpMethod.Get, "https://op.example/jwks");
+
+        Assert.Throws<ArgumentException>(() => pipelines.Select(request, "unknown"));
     }
 
     #endregion

@@ -13,6 +13,7 @@ const NCode.Identity.Secrets.Persistence.SecretResourceTypes.Secrets = "secrets"
 const NCode.Identity.Secrets.Persistence.SecretTypes.Ecc = "ecc" -> string!
 const NCode.Identity.Secrets.Persistence.SecretTypes.Rsa = "rsa" -> string!
 const NCode.Identity.Secrets.Persistence.SecretTypes.Symmetric = "symmetric" -> string!
+const NCode.Identity.Secrets.Persistence.SharedSecretPolicy.MaximumSuppliedLength = 4096 -> int
 const NCode.Identity.Secrets.Persistence.SharedSecretPolicy.MinimumEntropyBits = 256 -> int
 NCode.Identity.Secrets.Persistence.DataContracts.PersistedSecret
 NCode.Identity.Secrets.Persistence.DataContracts.PersistedSecret.Algorithm.get -> string?
@@ -281,6 +282,7 @@ NCode.Identity.Secrets.Persistence.ISecretGenerator.GenerateSharedSecretVerifier
 NCode.Identity.Secrets.Persistence.ISecretGenerator.GenerateReversibleSharedSecret(NCode.Identity.Secrets.Persistence.Protection.ISecretProtector! protector, NCode.Identity.Secrets.Persistence.SharedSecretRequest! request) -> NCode.Identity.Secrets.Persistence.GeneratedSecret!
 NCode.Identity.Secrets.Persistence.ISecretGenerator.ImportSharedSecretVerifier(NCode.Identity.Secrets.Persistence.Protection.ISecretProtector! protector, NCode.Identity.Secrets.Persistence.SharedSecretRequest! request, System.ReadOnlySpan<byte> secretValue) -> NCode.Identity.Secrets.Persistence.DataContracts.PersistedSecret!
 NCode.Identity.Secrets.Persistence.ISecretGenerator.ImportReversibleSharedSecret(NCode.Identity.Secrets.Persistence.Protection.ISecretProtector! protector, NCode.Identity.Secrets.Persistence.SharedSecretRequest! request, System.ReadOnlySpan<byte> secretValue) -> NCode.Identity.Secrets.Persistence.DataContracts.PersistedSecret!
+NCode.Identity.Secrets.Persistence.ISecretGenerator.ImportReversibleSharedSecret(NCode.Identity.Secrets.Persistence.Protection.ISecretProtector! protector, NCode.Identity.Secrets.Persistence.SharedSecretRequest! request, NCode.Buffers.Secret<char>! secretValue) -> NCode.Identity.Secrets.Persistence.DataContracts.PersistedSecret!
 NCode.Identity.Secrets.Persistence.ISecretGenerator.ConvertToSharedSecretVerifier(NCode.Identity.Secrets.Persistence.Protection.ISecretProtector! protector, NCode.Identity.Secrets.Persistence.DataContracts.PersistedSecret! secret, string! secretId) -> NCode.Identity.Secrets.Persistence.DataContracts.PersistedSecret!
 NCode.Identity.Secrets.Persistence.ISecretGenerator.BindRemoteSecretAsync(NCode.Identity.Secrets.Persistence.BindRemoteSecretRequest! request, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<NCode.Identity.Secrets.Persistence.DataContracts.PersistedSecret!>
 NCode.Identity.Secrets.Persistence.ISecretGenerator.GenerateRemoteSecretAsync(NCode.Identity.Secrets.Persistence.GenerateRemoteSecretRequest! request, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<NCode.Identity.Secrets.Persistence.DataContracts.PersistedSecret!>

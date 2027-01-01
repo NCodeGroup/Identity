@@ -134,23 +134,14 @@ public sealed class CellSetupTests
                 x.GetByNameOrDefaultAsync(ConnectionDefaults.Name, It.IsAny<CancellationToken>())
             )
             .ReturnsAsync(
-                new PersistedConnection
+                new PersistedConnectionBuilder
                 {
                     TenantId = TenantId,
                     ConnectionId = "local-connection-id",
                     Name = ConnectionDefaults.Name,
                     Strategy = ConnectionStrategyNames.Local,
-                    DisplayName = "Username and password",
-                    IsSystem = false,
-                    IsEnabled = true,
                     Options = JsonSerializer.SerializeToElement(new { }),
-                    Settings = new PersistedConnectionSettings
-                    {
-                        TenantId = TenantId,
-                        ConnectionId = "local-connection-id",
-                        Value = JsonSerializer.SerializeToElement(new { }),
-                    },
-                }
+                }.Build()
             );
         MockLocalAccountCreator
             .Setup(x =>

@@ -63,6 +63,12 @@ internal sealed class LocalConnectionSeedHandler(ICryptoService cryptoService)
                 ConnectionId = connectionId,
                 Value = JsonElements.EmptyObject,
             },
+            Secrets = new PersistedConnectionSecrets
+            {
+                TenantId = context.TenantId,
+                ConnectionId = connectionId,
+                Value = [],
+            },
         };
 
         await store.AddAsync(connection, cancellationToken);

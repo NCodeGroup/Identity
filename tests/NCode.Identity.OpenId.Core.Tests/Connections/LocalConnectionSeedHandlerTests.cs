@@ -88,23 +88,12 @@ public sealed class LocalConnectionSeedHandlerTests
         var store = mocks.Create<IConnectionStore>();
         var crypto = mocks.Create<ICryptoService>();
 
-        var existing = new PersistedConnection
+        var existing = new PersistedConnectionBuilder
         {
             TenantId = TenantId,
             ConnectionId = "existing",
-            Name = "local",
-            Strategy = "local",
-            DisplayName = "Username and password",
-            IsSystem = false,
-            IsEnabled = true,
             Options = JsonElements.EmptyObject,
-            Settings = new PersistedConnectionSettings
-            {
-                TenantId = TenantId,
-                ConnectionId = "existing",
-                Value = JsonElements.EmptyObject,
-            },
-        };
+        }.Build();
 
         manager.Setup(x => x.GetStore<IConnectionStore>()).Returns(store.Object).Verifiable();
         store

@@ -768,6 +768,10 @@ NCode.Identity.OpenId.Persistence.EntityFramework.Core.Entities.ConnectionEntity
 NCode.Identity.OpenId.Persistence.EntityFramework.Core.Entities.ConnectionEntity.NormalizedTenantId.init -> void
 NCode.Identity.OpenId.Persistence.EntityFramework.Core.Entities.ConnectionEntity.OptionsJson.get -> System.Text.Json.JsonElement
 NCode.Identity.OpenId.Persistence.EntityFramework.Core.Entities.ConnectionEntity.OptionsJson.set -> void
+NCode.Identity.OpenId.Persistence.EntityFramework.Core.Entities.ConnectionEntity.Secrets.get -> System.Collections.Generic.IEnumerable<NCode.Identity.OpenId.Persistence.EntityFramework.Core.Entities.ConnectionSecretEntity!>!
+NCode.Identity.OpenId.Persistence.EntityFramework.Core.Entities.ConnectionEntity.Secrets.init -> void
+NCode.Identity.OpenId.Persistence.EntityFramework.Core.Entities.ConnectionEntity.SecretsConcurrencyToken.get -> string!
+NCode.Identity.OpenId.Persistence.EntityFramework.Core.Entities.ConnectionEntity.SecretsConcurrencyToken.set -> void
 NCode.Identity.OpenId.Persistence.EntityFramework.Core.Entities.ConnectionEntity.SettingsConcurrencyToken.get -> string!
 NCode.Identity.OpenId.Persistence.EntityFramework.Core.Entities.ConnectionEntity.SettingsConcurrencyToken.set -> void
 NCode.Identity.OpenId.Persistence.EntityFramework.Core.Entities.ConnectionEntity.SettingsJson.get -> System.Text.Json.JsonElement
@@ -778,6 +782,24 @@ NCode.Identity.OpenId.Persistence.EntityFramework.Core.Entities.ConnectionEntity
 NCode.Identity.OpenId.Persistence.EntityFramework.Core.Entities.ConnectionEntity.Tenant.init -> void
 NCode.Identity.OpenId.Persistence.EntityFramework.Core.Entities.ConnectionEntity.TenantId.get -> System.Guid
 NCode.Identity.OpenId.Persistence.EntityFramework.Core.Entities.ConnectionEntity.TenantId.init -> void
+NCode.Identity.OpenId.Persistence.EntityFramework.Core.Entities.ConnectionSecretEntity
+NCode.Identity.OpenId.Persistence.EntityFramework.Core.Entities.ConnectionSecretEntity.Connection.get -> NCode.Identity.OpenId.Persistence.EntityFramework.Core.Entities.ConnectionEntity!
+NCode.Identity.OpenId.Persistence.EntityFramework.Core.Entities.ConnectionSecretEntity.Connection.init -> void
+NCode.Identity.OpenId.Persistence.EntityFramework.Core.Entities.ConnectionSecretEntity.ConnectionId.get -> System.Guid
+NCode.Identity.OpenId.Persistence.EntityFramework.Core.Entities.ConnectionSecretEntity.ConnectionId.init -> void
+NCode.Identity.OpenId.Persistence.EntityFramework.Core.Entities.ConnectionSecretEntity.ConnectionSecretEntity() -> void
+NCode.Identity.OpenId.Persistence.EntityFramework.Core.Entities.ConnectionSecretEntity.Id.get -> System.Guid
+NCode.Identity.OpenId.Persistence.EntityFramework.Core.Entities.ConnectionSecretEntity.Id.init -> void
+NCode.Identity.OpenId.Persistence.EntityFramework.Core.Entities.ConnectionSecretEntity.NormalizedTenantId.get -> string!
+NCode.Identity.OpenId.Persistence.EntityFramework.Core.Entities.ConnectionSecretEntity.NormalizedTenantId.init -> void
+NCode.Identity.OpenId.Persistence.EntityFramework.Core.Entities.ConnectionSecretEntity.Secret.get -> NCode.Identity.OpenId.Persistence.EntityFramework.Core.Entities.SecretEntity!
+NCode.Identity.OpenId.Persistence.EntityFramework.Core.Entities.ConnectionSecretEntity.Secret.init -> void
+NCode.Identity.OpenId.Persistence.EntityFramework.Core.Entities.ConnectionSecretEntity.SecretId.get -> System.Guid
+NCode.Identity.OpenId.Persistence.EntityFramework.Core.Entities.ConnectionSecretEntity.SecretId.init -> void
+NCode.Identity.OpenId.Persistence.EntityFramework.Core.Entities.ConnectionSecretEntity.Tenant.get -> NCode.Identity.OpenId.Persistence.EntityFramework.Core.Entities.TenantEntity!
+NCode.Identity.OpenId.Persistence.EntityFramework.Core.Entities.ConnectionSecretEntity.Tenant.init -> void
+NCode.Identity.OpenId.Persistence.EntityFramework.Core.Entities.ConnectionSecretEntity.TenantId.get -> System.Guid
+NCode.Identity.OpenId.Persistence.EntityFramework.Core.Entities.ConnectionSecretEntity.TenantId.init -> void
 NCode.Identity.OpenId.Persistence.EntityFramework.Core.Entities.ReplicatedDocumentEntity
 NCode.Identity.OpenId.Persistence.EntityFramework.Core.Entities.ReplicatedDocumentEntity.ConcurrencyToken.get -> string!
 NCode.Identity.OpenId.Persistence.EntityFramework.Core.Entities.ReplicatedDocumentEntity.ConcurrencyToken.set -> void

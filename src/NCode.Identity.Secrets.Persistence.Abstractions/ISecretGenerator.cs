@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 using JetBrains.Annotations;
+using NCode.Buffers;
 using NCode.Identity.Secrets.Persistence.DataContracts;
 using NCode.Identity.Secrets.Persistence.Protection;
 using NCode.Identity.Secrets.Verifiers;
@@ -111,6 +112,24 @@ public interface ISecretGenerator
         ISecretProtector protector,
         SharedSecretRequest request,
         ReadOnlySpan<byte> secretValue
+    );
+
+    /// <summary>
+    /// Persists a <strong>caller-supplied</strong> shared-secret value that the server presents to the party that
+    /// issued it (for example the <c>client_secret</c> an upstream provider gave a connection) as
+    /// <see cref="ImportReversibleSharedSecret(ISecretProtector, SharedSecretRequest, ReadOnlySpan{byte})"/> does, from
+    /// its text. The caller keeps ownership of <paramref name="secretValue"/>.
+    /// </summary>
+    /// <param name="protector">The <see cref="ISecretProtector"/> for the owner of the secret.</param>
+    /// <param name="request">The <see cref="SharedSecretRequest"/> describing the secret's metadata.</param>
+    /// <param name="secretValue">The opaque shared-secret string. Must not be empty.</param>
+    /// <returns>The imported <see cref="PersistedSecret"/> with the protected UTF-8 key material.</returns>
+    /// <exception cref="System.ArgumentException"><paramref name="secretValue"/> is empty.</exception>
+    // See ADR-1563.
+    PersistedSecret ImportReversibleSharedSecret(
+        ISecretProtector protector,
+        SharedSecretRequest request,
+        Secret<char> secretValue
     );
 
     /// <summary>

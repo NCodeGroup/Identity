@@ -12,8 +12,8 @@ namespace NCode.Identity.OpenId.Persistence.EntityFramework.Core.Stores;
 
 /// <summary>
 /// Provides a default implementation of <see cref="ISecretEnvelopeStore"/> that uses Entity Framework Core for
-/// persistence. It reads the secrets of an owner through the join rows of the tenant, its clients and its resource
-/// servers, and rewrites only the protected value of a secret.
+/// persistence. It reads the secrets of an owner through the join rows of the tenant, its clients, its resource servers
+/// and its connections, and rewrites only the protected value of a secret.
 /// </summary>
 /// <remarks>
 /// This store does not save changes. The caller's store manager commits them. The caller opens the owner tenant's
@@ -152,6 +152,7 @@ internal class SecretEnvelopeStore(
             var tenantSecrets = DbContext.TenantSecrets;
             var clientSecrets = DbContext.ClientSecrets;
             var resourceServerSecrets = DbContext.ResourceServerSecrets;
+            var connectionSecrets = DbContext.ConnectionSecrets;
 
             return DbContext
                 .Secrets.AsNoTracking()
@@ -163,6 +164,9 @@ internal class SecretEnvelopeStore(
                         join.SecretId == secret.Id && join.NormalizedTenantId == normalizedOwnerId
                     )
                     || resourceServerSecrets.Any(join =>
+                        join.SecretId == secret.Id && join.NormalizedTenantId == normalizedOwnerId
+                    )
+                    || connectionSecrets.Any(join =>
                         join.SecretId == secret.Id && join.NormalizedTenantId == normalizedOwnerId
                     )
                 );
@@ -203,6 +207,16 @@ internal class SecretEnvelopeStore(
         if (resourceServer is not null)
         {
             resourceServer.SecretsConcurrencyToken = token;
+            return;
+        }
+
+        var connection = await DbContext
+            .ConnectionSecrets.Where(join => join.SecretId == secretId)
+            .Select(join => join.Connection)
+            .FirstOrDefaultAsync(cancellationToken);
+        if (connection is not null)
+        {
+            connection.SecretsConcurrencyToken = token;
         }
     }
 }

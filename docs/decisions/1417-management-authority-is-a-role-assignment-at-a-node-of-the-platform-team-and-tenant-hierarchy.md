@@ -95,11 +95,11 @@ are one mechanism.
    `Operations.Create` at the node, so an `Owner` cannot.
 9. **The management scopes.** Scopes are `{verb}:{family}` (`ManagementScopes`) on the one reserved system resource
    server `urn:ncode:management`. `ManagementResourceServerSeedHandler` seeds it on the `SeedTenantCommand` fan-out into
-   every tenant that lacks it, with `tenant_settings`, `tenant_secrets`, `encryption_keys`, `clients`, `client_secrets`,
-   `resource_servers`, `resource_server_secrets`, `client_grants`, `local_accounts`, `read:grants` and `delete:grants`.
-   Into the control-plane cell's root tenant (`TenantPlane.Root`) only, it also seeds `platform_settings`,
-   `platform_encryption_keys`, `teams`, `team_settings` and `tenants`, so a workload tenant never holds them though it
-   shares the audience.
+   every tenant that lacks it, with `tenant_settings`, `tenant_secrets`, `encryption_keys`, `connections`,
+   `connection_secrets`, `clients`, `client_secrets`, `resource_servers`, `resource_server_secrets`, `client_grants`,
+   `local_accounts`, `read:grants` and `delete:grants`. Into the control-plane cell's root tenant (`TenantPlane.Root`)
+   only, it also seeds `platform_settings`, `platform_encryption_keys`, `teams`, `team_settings` and `tenants`, so a
+   workload tenant never holds them though it shares the audience.
 
 ## Options considered
 

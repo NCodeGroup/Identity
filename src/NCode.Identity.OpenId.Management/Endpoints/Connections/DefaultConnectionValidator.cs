@@ -8,6 +8,7 @@ using NCode.Identity.OpenId.Connections;
 using NCode.Identity.OpenId.Persistence.DataContracts;
 using NCode.Identity.OpenId.Persistence.Stores;
 using NCode.Identity.Persistence.Stores;
+using NCode.Identity.Secrets.Persistence;
 
 namespace NCode.Identity.OpenId.Management.Endpoints.Connections;
 
@@ -88,7 +89,59 @@ internal sealed class DefaultConnectionValidator(IConnectionStrategyCatalog stra
         }
 
         var changeError = strategy.ValidateOptionsChange(previousOptions, connection.Options);
-        return changeError is null ? null : BadRequest(changeError);
+        return changeError is null
+            ? GetIssuerChangeErrorOrDefault(connection, strategy, previousOptions)
+            : BadRequest(changeError);
+    }
+
+    /// <summary>
+    /// Refuses a change of the provider while the connection holds a shared secret, expired ones included: an
+    /// administrator who cannot read the secret could otherwise have the server send it to an address of their own.
+    /// </summary>
+    /// <param name="connection">The connection with its updated values and the secrets it holds.</param>
+    /// <param name="strategy">The connection's strategy.</param>
+    /// <param name="previousOptions">The options the connection had before the update.</param>
+    /// <returns>The <c>409 Conflict</c> error, or <see langword="null"/> when the change is allowed.</returns>
+    // See ADR-1563.
+    private static ManagementError? GetIssuerChangeErrorOrDefault(
+        PersistedConnection connection,
+        IConnectionStrategy strategy,
+        JsonElement previousOptions
+    )
+    {
+        var holdsSharedSecret = connection.Secrets.Value.Any(secret =>
+            string.Equals(secret.SecretType, SecretTypes.Symmetric, StringComparison.Ordinal)
+        );
+        if (
+            !holdsSharedSecret
+            || strategy.IssuerOption is not { } issuerOption
+            || IsSameMember(previousOptions, connection.Options, issuerOption)
+        )
+        {
+            return null;
+        }
+
+        return new ManagementError
+        {
+            StatusCode = StatusCodes.Status409Conflict,
+            Detail =
+                $"The connection's '{issuerOption}' cannot change while the connection holds a shared secret, which goes only to the provider that issued it. Delete the shared secret first.",
+        };
+    }
+
+    /// <summary>
+    /// Determines whether two options documents have the same value of a member, or both lack it.
+    /// </summary>
+    /// <param name="first">The first options document, a JSON object.</param>
+    /// <param name="second">The second options document, a JSON object.</param>
+    /// <param name="name">The name of the member.</param>
+    /// <returns><see langword="true"/> when the member is the same in both.</returns>
+    private static bool IsSameMember(JsonElement first, JsonElement second, string name)
+    {
+        var isInFirst = first.TryGetProperty(name, out var firstValue);
+        var isInSecond = second.TryGetProperty(name, out var secondValue);
+        return isInFirst == isInSecond
+            && (!isInFirst || JsonElement.DeepEquals(firstValue, secondValue));
     }
 
     /// <summary>

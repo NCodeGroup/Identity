@@ -36,23 +36,12 @@ public sealed class InteractiveSecondFactorVerifierTests : IDisposable
         MockEffects = MockRepository.Create<IPostCommitSecurityEffects>();
         Connection = new ResolvedConnection
         {
-            Connection = new PersistedConnection
+            Connection = new PersistedConnectionBuilder
             {
-                TenantId = "tenant-1",
-                ConnectionId = "connection-1",
-                Name = "local",
                 Strategy = ConnectionStrategyNames.Local,
                 DisplayName = "Local",
-                IsSystem = false,
-                IsEnabled = true,
                 Options = JsonElements.EmptyObject,
-                Settings = new PersistedConnectionSettings
-                {
-                    TenantId = "tenant-1",
-                    ConnectionId = "connection-1",
-                    Value = JsonElements.EmptyObject,
-                },
-            },
+            }.BuildSignInProjection(),
             Strategy = MockRepository.Create<IConnectionStrategy>().Object,
             Settings = MockRepository.Create<IReadOnlySettingCollection>().Object,
         };

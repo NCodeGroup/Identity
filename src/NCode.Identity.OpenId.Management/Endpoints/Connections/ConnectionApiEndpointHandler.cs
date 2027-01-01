@@ -126,6 +126,7 @@ internal class ConnectionApiEndpointHandler(
             .ProducesProblem(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status403Forbidden)
             .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict)
             .ProducesProblem(StatusCodes.Status412PreconditionFailed)
             .ProducesProblem(StatusCodes.Status415UnsupportedMediaType);
         connections
@@ -186,6 +187,27 @@ internal class ConnectionApiEndpointHandler(
         };
 
     /// <summary>
+    /// Maps a <see cref="ConnectionSummaryProjection"/> to its <see cref="ConnectionResource"/> representation.
+    /// </summary>
+    /// <param name="projection">The <see cref="ConnectionSummaryProjection"/> to map.</param>
+    /// <returns>The mapped <see cref="ConnectionResource"/>.</returns>
+    internal virtual ConnectionResource ToConnectionResource(
+        ConnectionSummaryProjection projection
+    ) =>
+        new()
+        {
+            TenantId = projection.TenantId,
+            ConnectionId = projection.ConnectionId,
+            ConcurrencyToken = projection.ConcurrencyToken,
+            Name = projection.Name,
+            DisplayName = projection.DisplayName,
+            Strategy = projection.Strategy,
+            IsSystem = projection.IsSystem,
+            IsEnabled = projection.IsEnabled,
+            Options = projection.Options,
+        };
+
+    /// <summary>
     /// Lists the connections of a tenant.
     /// </summary>
     /// <param name="httpContext">The <see cref="HttpContext"/> for the current request.</param>
@@ -217,7 +239,7 @@ internal class ConnectionApiEndpointHandler(
                 );
                 var store = storeManager.GetStore<IConnectionStore>();
                 var pageRequest = new PageRequest { Cursor = cursor, Limit = effectiveLimit };
-                return await store.GetPageAsync(pageRequest, cancellationToken);
+                return await store.GetSummaryProjectionPageAsync(pageRequest, cancellationToken);
             },
             ToConnectionResource,
             cancellationToken
@@ -293,6 +315,12 @@ internal class ConnectionApiEndpointHandler(
                 TenantId = tenantId,
                 ConnectionId = connectionId,
                 Value = settingsElement,
+            },
+            Secrets = new PersistedConnectionSecrets
+            {
+                TenantId = tenantId,
+                ConnectionId = connectionId,
+                Value = [],
             },
         };
 
@@ -394,6 +422,8 @@ internal class ConnectionApiEndpointHandler(
     /// <response code="400">The JSON Patch document cannot be applied, or the patched connection is invalid as for a
     /// create.</response>
     /// <response code="404">The connection does not exist.</response>
+    /// <response code="409">The patch changes the provider of a connection that holds a shared secret, which goes only to
+    /// the provider that issued it.</response>
     /// <response code="412">The supplied <c>If-Match</c> header does not match the current connection's entity tag, or
     /// is malformed.</response>
     [EndpointName("api/connections/update")]
@@ -497,7 +527,7 @@ internal class ConnectionApiEndpointHandler(
     }
 
     /// <summary>
-    /// Deletes a connection with its settings.
+    /// Deletes a connection with its settings and its credentials.
     /// </summary>
     /// <param name="httpContext">The <see cref="HttpContext"/> for the current request.</param>
     /// <param name="tenantId">The identifier of the OpenID Tenant.</param>

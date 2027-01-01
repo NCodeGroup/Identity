@@ -227,7 +227,7 @@ public sealed class ConnectionApiEndpointHandlerTests : IDisposable
         bool isEnabled = true,
         string concurrencyToken = ConcurrencyToken
     ) =>
-        new()
+        new PersistedConnectionBuilder
         {
             TenantId = TenantId,
             ConnectionId = connectionId,
@@ -235,16 +235,8 @@ public sealed class ConnectionApiEndpointHandlerTests : IDisposable
             Name = "corp",
             Strategy = ConnectionStrategyNames.Local,
             DisplayName = displayName,
-            IsSystem = false,
             IsEnabled = isEnabled,
-            Options = JsonSerializer.SerializeToElement(new { store = "default" }),
-            Settings = new PersistedConnectionSettings
-            {
-                TenantId = TenantId,
-                ConnectionId = connectionId,
-                Value = JsonElements.EmptyObject,
-            },
-        };
+        }.Build();
 
     private static CreateConnectionRequest CreateRequest() =>
         new()
@@ -281,14 +273,30 @@ public sealed class ConnectionApiEndpointHandlerTests : IDisposable
     [Fact]
     public async Task ListAsync_WhenAuthorized_ReturnsThePage()
     {
+        var projection = new PersistedConnectionBuilder
+        {
+            TenantId = TenantId,
+            ConnectionId = ConnectionId,
+            ConcurrencyToken = ConcurrencyToken,
+            Name = "corp",
+            Strategy = "upstream",
+            DisplayName = "Corporate",
+            IsSystem = true,
+            IsEnabled = false,
+        }.BuildSummaryProjection();
         SetupAuthorization(AuthorizationResult.Success());
         SetupStore();
         MockConnectionStore
-            .Setup(x => x.GetPageAsync(It.IsAny<PageRequest>(), It.IsAny<CancellationToken>()))
+            .Setup(x =>
+                x.GetSummaryProjectionPageAsync(
+                    It.IsAny<PageRequest>(),
+                    It.IsAny<CancellationToken>()
+                )
+            )
             .ReturnsAsync(
-                new PagedResult<PersistedConnection>
+                new PagedResult<ConnectionSummaryProjection>
                 {
-                    Items = [CreateConnection()],
+                    Items = [projection],
                     NextCursor = "next",
                 }
             )
@@ -304,8 +312,17 @@ public sealed class ConnectionApiEndpointHandlerTests : IDisposable
 
         var json = Assert.IsType<JsonHttpResult<CollectionResource<ConnectionResource>>>(result);
         Assert.NotNull(json.Value);
-        Assert.Equal(ConnectionId, Assert.Single(json.Value.Items).ConnectionId);
         Assert.Equal("next", json.Value.ContinuationToken);
+        var resource = Assert.Single(json.Value.Items);
+        Assert.Equal(TenantId, resource.TenantId);
+        Assert.Equal(ConnectionId, resource.ConnectionId);
+        Assert.Equal(ConcurrencyToken, resource.ConcurrencyToken);
+        Assert.Equal("corp", resource.Name);
+        Assert.Equal("upstream", resource.Strategy);
+        Assert.Equal("Corporate", resource.DisplayName);
+        Assert.True(resource.IsSystem);
+        Assert.False(resource.IsEnabled);
+        Assert.Equal("default", resource.Options.GetProperty("store").GetString());
     }
 
     #endregion
@@ -778,7 +795,7 @@ public sealed class ConnectionApiEndpointHandlerTests : IDisposable
         SetupAuthorization(AuthorizationResult.Success());
         SetupStore();
         var connection = CreateConnection();
-        var systemConnection = new PersistedConnection
+        var systemConnection = new PersistedConnectionBuilder
         {
             TenantId = connection.TenantId,
             ConnectionId = connection.ConnectionId,
@@ -789,8 +806,8 @@ public sealed class ConnectionApiEndpointHandlerTests : IDisposable
             IsSystem = true,
             IsEnabled = connection.IsEnabled,
             Options = connection.Options,
-            Settings = connection.Settings,
-        };
+            Settings = connection.Settings.Value,
+        }.Build();
         SetupGetConnection(systemConnection);
 
         var result = await Handler.DeleteAsync(
@@ -1231,7 +1248,11 @@ public sealed class ConnectionApiEndpointHandlerTests : IDisposable
     [InlineData("GET", "/connections", new[] { 400, 401, 403 })]
     [InlineData("POST", "/connections", new[] { 400, 401, 403, 404, 409, 412, 415 })]
     [InlineData("GET", "/connections/{connectionId}", new[] { 401, 403, 404 })]
-    [InlineData("PATCH", "/connections/{connectionId}", new[] { 400, 401, 403, 404, 412, 415 })]
+    [InlineData(
+        "PATCH",
+        "/connections/{connectionId}",
+        new[] { 400, 401, 403, 404, 409, 412, 415 }
+    )]
     [InlineData("DELETE", "/connections/{connectionId}", new[] { 401, 403, 404, 409, 412 })]
     [InlineData("GET", "/connections/{connectionId}/settings", new[] { 401, 403, 404 })]
     [InlineData("GET", "/connections/{connectionId}/settings/limits", new[] { 401, 403, 404 })]

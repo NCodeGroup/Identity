@@ -54,9 +54,10 @@ the connections it accepts.**
 ### 1. A connection is a tenant-scoped resource
 
 The vocabulary (`IConnectionStrategy`, `IConnectionStrategyCatalog`, `IConnectionResolver`,
-`IConnectionDependentSource`, `ResolvedConnection`, `ConnectionSelection`, the name rules, the claim type and the
-default names) lives in `NCode.Identity.OpenId.Abstractions`, namespace `NCode.Identity.OpenId.Connections`. Its
-persistence contracts (`PersistedConnection`, `PersistedConnectionSettings`, `IConnectionStore`) live in
+`IConnectionDependentSource`, `IConnectionCredentialProvider`, `ResolvedConnection`, `ConnectionSelection`, the name
+rules, the claim type and the default names) lives in `NCode.Identity.OpenId.Abstractions`, namespace
+`NCode.Identity.OpenId.Connections`. Its persistence contracts (`PersistedConnection`, `PersistedConnectionSettings`,
+`PersistedConnectionSecrets`, `ConnectionSignInProjection`, `ConnectionSummaryProjection`, `IConnectionStore`) live in
 `NCode.Identity.OpenId.Persistence.Abstractions` and their Entity Framework store in
 `NCode.Identity.OpenId.Persistence.EntityFramework.Core`. Its runtime (`DefaultConnectionStrategyCatalog`,
 `DefaultConnectionResolver` and the seed of the `local` connection) lives in `NCode.Identity.OpenId.Core`, and its
@@ -76,7 +77,11 @@ management API in `NCode.Identity.OpenId.Management`.
 A strategy is an `IConnectionStrategy` registered with `TryAddEnumerable`, one class per strategy, and indexed by
 `IConnectionStrategyCatalog`, which rejects a duplicate name, as the tenant environment types are
 ([ADR-1289](1289-a-tenant-declares-its-environment-type-which-selects-its-guardrails.md)). A strategy has a `Name`, a
-`SignInMethod`, `ValidateOptions` and `ValidateOptionsChange`, which return an error description or `null`; the
+`SignInMethod`, `CredentialOptions` and `IssuerOption`, which say whether its connections present a credential and which
+options members that credential belongs to
+([ADR-1563](1563-a-connection-owns-its-upstream-credentials-as-secrets-and-fetches-provider-documents-on-use.md)), and
+`ValidateOptions` and `ValidateOptionsChange`, which return an error description or `null`. A strategy validates its
+options as a closed object: a member it does not know is refused, so a credential never lands in the document. The
 management API calls `ValidateOptionsChange` with an existing connection's current and proposed options, so the `store`
 of a `local` connection is fixed at create, because its accounts stay in that store. The sign-in method is an open
 vocabulary: `password` means the server verifies a password, so the interactive form serves the connection. No
@@ -90,14 +95,16 @@ answers `409`, so an operator turns sign-in through it off by disabling it, and 
 change. A tenant transfer carries the flag; a promotion never changes a target connection's flag.
 
 The management API serves `/tenants/{tenantId}/connections` (list, create), `/{connectionId}` (get, patch, delete),
-`/{connectionId}/settings` (get, patch), `/{connectionId}/settings/limits` and `/{connectionId}/effective-settings`,
+`/{connectionId}/settings` (get, patch), `/{connectionId}/settings/limits`, `/{connectionId}/effective-settings` and the
+credentials of a connection at `/{connectionId}/secrets`
+([ADR-1563](1563-a-connection-owns-its-upstream-credentials-as-secrets-and-fetches-provider-documents-on-use.md)),
 authorized at the tenant's node with `TenantScopeResource.For(tenantId)`
 ([ADR-1424](1424-a-management-route-authorizes-at-the-node-it-names-before-it-reads-through-replaceable-validators.md)).
-Deleting a connection answers `409` while any registered `IConnectionDependentSource` reports dependents: core reports
-its federated identities, and `NCode.Identity.OpenId.Accounts.Management` reports the local accounts in the connection's
-store. The local-account routes nest under their connection,
-`/tenants/{tenantId}/connections/{connectionId}/local-accounts`, so a route names the store, and
-`/platform/local-accounts` uses the platform tenant's `default_connection`.
+Deleting a connection removes its settings and its credentials with it, and answers `409` while any registered
+`IConnectionDependentSource` reports dependents: core reports its federated identities, and
+`NCode.Identity.OpenId.Accounts.Management` reports the local accounts in the connection's store. The local-account
+routes nest under their connection, `/tenants/{tenantId}/connections/{connectionId}/local-accounts`, so a route names
+the store, and `/platform/local-accounts` uses the platform tenant's `default_connection`.
 
 ### 2. An identity is keyed by its connection
 

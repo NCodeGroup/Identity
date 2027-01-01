@@ -1,6 +1,7 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: Apache-2.0
 
+using System.Buffers;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -10,7 +11,10 @@ using NCode.Identity.OpenId.Accounts.Stores;
 using NCode.Identity.OpenId.Integration.Tests.Infrastructure;
 using NCode.Identity.OpenId.Persistence.Stores;
 using NCode.Identity.Persistence.Stores;
+using NCode.Identity.Secrets.Persistence;
+using NCode.Identity.Secrets.Persistence.Protection;
 using NCode.Secrets;
+using NCode.Secrets.Keys;
 using NCode.Secrets.RemoteKeys;
 using Xunit;
 
@@ -27,6 +31,7 @@ public class TenantMoveTests
     private const string TenantId = "acme";
     private const string UserName = "move-user";
     private const string Password = "move-user-password-long";
+    private const string CredentialValue = "value-the-provider-issued";
     private const string CellA = "cell-a";
     private const string CellB = "cell-b";
     private const string CellC = "cell-c";
@@ -68,6 +73,10 @@ public class TenantMoveTests
             CancellationToken.None
         );
         await CreateLocalAccountAsync(administratorA, CancellationToken.None);
+        var connectionId = await CreateConnectionWithCredentialAsync(
+            administratorA,
+            CancellationToken.None
+        );
         var keyIds = await GetRemoteKeyIdsAsync(cellA, CancellationToken.None);
         Assert.NotEmpty(keyIds);
         Assert.Empty(keyIds.Except(await ListKeyIdsAsync(provider, CellA, CancellationToken.None)));
@@ -128,6 +137,12 @@ public class TenantMoveTests
         );
 
         Assert.True(await VerifyPasswordAsync(cellB, CancellationToken.None));
+
+        // The connection's credential moves as it is stored, under the tenant's master key.
+        Assert.Equal(
+            CredentialValue,
+            await ReadCredentialAsync(cellB, connectionId, CancellationToken.None)
+        );
 
         Assert.Empty(keyIds.Except(await ListKeyIdsAsync(provider, CellB, CancellationToken.None)));
         Assert.Empty(
@@ -346,6 +361,73 @@ public class TenantMoveTests
         );
         var body = await response.Content.ReadAsStringAsync(cancellationToken);
         Assert.True(response.StatusCode == HttpStatusCode.Created, body);
+    }
+
+    private static async ValueTask<string> CreateConnectionWithCredentialAsync(
+        HttpClient administrator,
+        CancellationToken cancellationToken
+    )
+    {
+        using var connection = await administrator.PostAsJsonAsync(
+            $"/api/tenants/{TenantId}/connections",
+            new
+            {
+                name = "corp",
+                displayName = "Corporate",
+                strategy = UpstreamConnectionStrategy.StrategyName,
+                options = new { issuer = "https://idp.example.test", client_id = "client-1" },
+            },
+            cancellationToken
+        );
+        var connectionBody = await connection.Content.ReadAsStringAsync(cancellationToken);
+        Assert.True(connection.StatusCode == HttpStatusCode.Created, connectionBody);
+        var connectionId = JsonElement
+            .Parse(connectionBody)
+            .GetProperty("connectionId")
+            .GetString();
+        Assert.NotNull(connectionId);
+
+        using var secret = await administrator.PostAsJsonAsync(
+            $"/api/tenants/{TenantId}/connections/{connectionId}/secrets/shared",
+            new { value = CredentialValue, expiresWhen = DateTimeOffset.UtcNow.AddYears(1) },
+            cancellationToken
+        );
+        var secretBody = await secret.Content.ReadAsStringAsync(cancellationToken);
+        Assert.True(secret.StatusCode == HttpStatusCode.Created, secretBody);
+        return connectionId;
+    }
+
+    // Unprotects the connection's one credential with the tenant's master key in the cell.
+    private static async ValueTask<string> ReadCredentialAsync(
+        HostApplicationFactory factory,
+        string connectionId,
+        CancellationToken cancellationToken
+    )
+    {
+        using var serviceScope = factory.CreateTenantScope(TenantId);
+        var serviceProvider = serviceScope.ServiceProvider;
+        await using var storeManager = await serviceProvider
+            .GetRequiredService<IStoreManagerFactory>()
+            .CreateAsync(cancellationToken);
+        var secrets = await storeManager
+            .GetStore<IConnectionStore>()
+            .GetSecretsOrDefaultAsync(connectionId, cancellationToken);
+        Assert.NotNull(secrets);
+        var secret = Assert.Single(secrets.Value);
+        var protector = await serviceProvider
+            .GetRequiredService<ISecretProtectorProvider>()
+            .GetProtectorForSecretsAsync(
+                SecretOwner.ForTenant(TenantId),
+                [secret],
+                cancellationToken
+            );
+        var key = serviceProvider
+            .GetRequiredService<ISecretSerializer>()
+            .DeserializeSecret(protector, secret);
+        using var disposable = key as IDisposable;
+        var writer = new ArrayBufferWriter<byte>();
+        Assert.IsAssignableFrom<SymmetricSecretKey>(key).ExportPrivateKey(ref writer);
+        return SecureEncoding.UTF8.GetString(writer.WrittenSpan);
     }
 
     private static async ValueTask SetDisabledAsync(

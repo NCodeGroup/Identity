@@ -298,6 +298,24 @@ public sealed class ManagementAuditEventShapeTests
 
     #endregion
 
+    #region ConnectionSecretChangedAuditEvent Tests
+
+    [Fact]
+    public void Resources_WhenAConnectionSecretChanges_ListsTheSecretThenTheConnection()
+    {
+        var auditEvent = CreateConnectionSecretChangedEvent();
+
+        Assert.Equal(
+            [
+                new AuditResource(ManagementResourceTypes.ConnectionSecret, "secret-1"),
+                new AuditResource(ManagementResourceTypes.Connection, "connection-1"),
+            ],
+            auditEvent.Resources
+        );
+    }
+
+    #endregion
+
     #region RoleAssignmentChangedAuditEvent Tests
 
     [Fact]
@@ -377,6 +395,18 @@ public sealed class ManagementAuditEventShapeTests
             EventSource = AuditEventSources.Management,
             Outcome = AuditOutcome.Success,
             ResourceServerId = "resource-server-1",
+            ResourceId = "secret-1",
+            ChangeType = ResourceChangeTypes.Created,
+        };
+
+    private static ConnectionSecretChangedAuditEvent CreateConnectionSecretChangedEvent() =>
+        new()
+        {
+            EventId = Guid.NewGuid(),
+            EventTime = DateTimeOffset.UnixEpoch,
+            EventSource = AuditEventSources.Management,
+            Outcome = AuditOutcome.Success,
+            ConnectionId = "connection-1",
             ResourceId = "secret-1",
             ChangeType = ResourceChangeTypes.Created,
         };

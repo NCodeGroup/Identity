@@ -31,8 +31,8 @@ An operator who manages a tenant through the management API needs more than prov
 - **Clients and operators learn what a provider holds.** The key identifier of a KMS key (an ARN, a vault URL, a key
   ring path) names the deployment's infrastructure and stays out of the resource, while the console and other clients
   need each provider's algorithms to offer only what works.
-- **Only tenants hold remote keys.** The shared create and import requests also serve clients and resource servers,
-  which hold none.
+- **Only tenants hold remote keys.** The shared create and import requests also serve clients, resource servers and, for
+  creation, connections, none of which holds one.
 
 ## Decision
 
@@ -48,7 +48,7 @@ the operator names and proving that the key signs or decrypts under the deployme
    `POST /api/tenants/{tenantId}/secrets/remote` (`CreateRemoteSecretRequest`) and
    `POST /api/tenants/{tenantId}/secrets/remote/import` (`ImportRemoteSecretRequest`). Each answers `201` with a
    `SecretResource` and declares `400`, `401`, `403`, `404`, `409`, `412`, `415` and `502`. The shared create and import
-   contracts carry none of these fields, because clients and resource servers hold no remote keys.
+   contracts carry none of these fields, because no other owner holds remote keys.
 3. **The requests name the key's kind and algorithm, not a use or a public half.** Both requests carry
    `RemoteKeyProvider`, `SecretType`, `KeySizeBits`, `Curve`, `Algorithm` and the lifecycle (`ActivatesWhen`,
    `RetiresWhen`, `ExpiresWhen`); import adds `RemoteKeyId`. Neither names a use, because the row of the provider's

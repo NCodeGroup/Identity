@@ -156,6 +156,8 @@ internal static class TestOpenIdDbContextSetup
             SettingsJson = JsonSerializer.SerializeToElement(new Dictionary<string, object>()),
             ConcurrencyToken = string.Empty,
             SettingsConcurrencyToken = string.Empty,
+            SecretsConcurrencyToken = string.Empty,
+            Secrets = [],
         };
         dbContext.Set<ConnectionEntity>().Add(entity);
         dbContext.SaveChanges();

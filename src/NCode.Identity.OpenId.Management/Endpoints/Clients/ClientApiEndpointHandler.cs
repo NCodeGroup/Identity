@@ -32,7 +32,6 @@ using NCode.Identity.OpenId.Settings;
 using NCode.Identity.Persistence.Stores;
 using NCode.Identity.Registration.AspNetCore;
 using NCode.Identity.Secrets.Persistence;
-using NCode.Identity.Secrets.Persistence.DataContracts;
 using NCode.Identity.Secrets.Persistence.Protection;
 using NCode.Identity.Settings;
 using SystemTextJsonPatch;
@@ -145,18 +144,6 @@ internal class ClientApiEndpointHandler(
                     pair.Value.Select(message => new SettingError(pair.Key, message))
                 ),
             ];
-
-    /// <summary>
-    /// Returns the earlier of two instants.
-    /// </summary>
-    private static DateTimeOffset Min(DateTimeOffset left, DateTimeOffset right) =>
-        left < right ? left : right;
-
-    /// <summary>
-    /// Returns the later of two instants.
-    /// </summary>
-    private static DateTimeOffset Max(DateTimeOffset left, DateTimeOffset right) =>
-        left > right ? left : right;
 
     /// <summary>
     /// Refuses a create request that names an activation or a retirement for a shared secret, which has no lifecycle of
@@ -2604,30 +2591,12 @@ internal class ClientApiEndpointHandler(
         httpContext.Response.RegisterForDispose(generatedSecret);
 
         // The replacement is added beside the rotated secret in one unit of work; the rotated secret keeps
-        // authenticating until its (possibly shortened) expiry passes or it is deleted (ADR-1320). A requested expiry
-        // in the past stops it at once; one before its creation stops it at its creation, the earliest instant its
-        // lifecycle can hold (ADR-1403).
-        var rotatedExpiresWhen =
-            request.RotatedExpiresWhen is { } requested && requested < secret.ExpiresWhen
-                ? Max(requested, secret.CreatedWhen)
-                : secret.ExpiresWhen;
-
+        // authenticating until its (possibly shortened) expiry passes or it is deleted (ADR-1320).
         await store.AddSecretAsync(clientId, generatedSecret.Secret, cancellationToken);
 
-        PersistedSecret? shortened = null;
-        if (rotatedExpiresWhen != secret.ExpiresWhen)
+        var shortened = GetShortenedSecretOrDefault(secret, request.RotatedExpiresWhen);
+        if (shortened is not null)
         {
-            // The shortened expiry bounds the secret's active window with it: a secret stopped at once neither signs
-            // nor authenticates from that instant, whatever its activation and retirement were.
-            var shortenedMetadata = new UpdateSecretRequest
-            {
-                Use = secret.Use,
-                Algorithm = secret.Algorithm,
-                ExpiresWhen = rotatedExpiresWhen,
-                ActivatesWhen = Min(secret.ActivatesWhen, rotatedExpiresWhen),
-                RetiresWhen = Min(secret.RetiresWhen, rotatedExpiresWhen),
-            };
-            shortened = WithUpdate(secret, shortenedMetadata);
             await store.UpdateSecretAsync(clientId, shortened, cancellationToken);
         }
 

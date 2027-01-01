@@ -114,6 +114,21 @@ public sealed class ManagementResourceServerSeedHandlerTests : IDisposable
         Assert.Contains("update:platform_encryption_keys", values);
     }
 
+    [Theory]
+    [InlineData(TenantPlane.Workload)]
+    [InlineData(TenantPlane.Root)]
+    public async Task HandleAsync_InEveryTenant_SeedsTheConnectionFamilies(TenantPlane plane)
+    {
+        var captured = await SeedAsync(plane, false, CancellationToken.None);
+
+        Assert.NotNull(captured);
+        string[] verbs = ["read", "create", "update", "delete"];
+        string[] families = ["connections", "connection_secrets"];
+        var expected = families.SelectMany(family => verbs.Select(verb => $"{verb}:{family}"));
+        var values = captured.Scopes.Select(scope => scope.Value).ToHashSet(StringComparer.Ordinal);
+        Assert.Superset(expected.ToHashSet(StringComparer.Ordinal), values);
+    }
+
     [Fact]
     public async Task HandleAsync_WhenAbsent_SeedsEmptyObjectSettings()
     {

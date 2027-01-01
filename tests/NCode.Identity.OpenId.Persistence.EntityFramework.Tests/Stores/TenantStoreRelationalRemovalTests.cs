@@ -1,7 +1,6 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: Apache-2.0
 
-using System.Text.Json;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -246,23 +245,12 @@ public sealed class TenantStoreRelationalRemovalTests : IAsyncLifetime
         await DbContext.SaveChangesAsync(cancellationToken);
 
         await connectionStore.AddAsync(
-            new PersistedConnection
+            new PersistedConnectionBuilder
             {
                 TenantId = tenantId,
                 ConnectionId = $"{tenantId}-connection",
-                Name = "local",
-                Strategy = "local",
-                DisplayName = "Username and password",
-                IsSystem = false,
-                IsEnabled = true,
-                Options = JsonSerializer.SerializeToElement(new { store = "default" }),
-                Settings = new PersistedConnectionSettings
-                {
-                    TenantId = tenantId,
-                    ConnectionId = $"{tenantId}-connection",
-                    Value = JsonSerializer.SerializeToElement(new Dictionary<string, object>()),
-                },
-            },
+                Secrets = [CreateSecret($"{tenantId}-connection-secret")],
+            }.Build(),
             cancellationToken
         );
         await DbContext.SaveChangesAsync(cancellationToken);
@@ -411,6 +399,15 @@ public sealed class TenantStoreRelationalRemovalTests : IAsyncLifetime
             await DbContext.FederatedIdentities.IgnoreQueryFilters().ToListAsync()
         );
         Assert.Equal(TenantTwoId, identity.NormalizedTenantId);
+
+        var connectionSecret = Assert.Single(
+            await DbContext.ConnectionSecrets.IgnoreQueryFilters().ToListAsync()
+        );
+        Assert.Equal(TenantTwoId, connectionSecret.NormalizedTenantId);
+        Assert.All(
+            await DbContext.Secrets.ToListAsync(),
+            entity => Assert.Contains(TenantTwoId, entity.SecretId)
+        );
     }
 
     [Fact]

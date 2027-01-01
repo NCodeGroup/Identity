@@ -68,23 +68,15 @@ public class ConnectionIdentityResolutionTests
         await storeManager
             .GetStore<IConnectionStore>()
             .AddAsync(
-                new PersistedConnection
+                new PersistedConnectionBuilder
                 {
                     TenantId = HostApplicationFactory.TenantId,
                     ConnectionId = connectionId,
                     Name = name,
                     Strategy = ConnectionStrategyNames.Local,
                     DisplayName = name,
-                    IsSystem = false,
-                    IsEnabled = true,
-                    Options = JsonSerializer.SerializeToElement(new { store = "default" }),
-                    Settings = new PersistedConnectionSettings
-                    {
-                        TenantId = HostApplicationFactory.TenantId,
-                        ConnectionId = connectionId,
-                        Value = JsonSerializer.SerializeToElement(settings),
-                    },
-                },
+                    Settings = JsonSerializer.SerializeToElement(settings),
+                }.Build(),
                 cancellationToken
             );
         await storeManager.SaveChangesAsync(cancellationToken);

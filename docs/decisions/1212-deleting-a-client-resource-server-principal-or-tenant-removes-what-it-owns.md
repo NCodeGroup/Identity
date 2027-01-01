@@ -66,9 +66,15 @@ that leaves a dependent behind (issue [#250](https://github.com/NCodeGroup/Ident
    runs in an unscoped scope (ADR-1018). `TenantStore.RemoveAsync` also removes the assignments that the principals of
    the deleted tenant hold in other tenants. The removal of a principal follows the termination of its sessions
    ([ADR-1229](1229-a-blocked-disabled-or-deleted-end-user-loses-its-sessions-and-is-refused-with-access-denied.md)).
-8. **The last owner of a resource can be deleted.** Deletion is erasure, and the resource stays manageable through roles
+8. **A connection is removed with its settings, its secrets and every role assignment at its node.**
+   `ConnectionStore.RemoveAsync` removes the credentials the connection presents to its provider in the same unit of
+   work
+   ([ADR-1563](1563-a-connection-owns-its-upstream-credentials-as-secrets-and-fetches-provider-documents-on-use.md)). A
+   connection that still has identities or accounts is refused with `409 Conflict`
+   ([ADR-1535](1535-a-tenant-signs-users-in-through-named-connections-and-a-local-account-belongs-to-one.md)).
+9. **The last owner of a resource can be deleted.** Deletion is erasure, and the resource stays manageable through roles
    at the nodes of its ancestors.
-9. **What erasure means.** Deleting a tenant crypto-shreds its master key
+10. **What erasure means.** Deleting a tenant crypto-shreds its master key
    ([ADR-1235](1235-stored-secrets-and-grant-payloads-are-protected-by-a-key-hierarchy-under-an-external-root-key.md)),
    so its stored secrets and grant payloads are unreadable at once, and the store removes its rows in the same unit of
    work. Audit records stay in their cell until their 90-day retention ends
@@ -101,7 +107,7 @@ that leaves a dependent behind (issue [#250](https://github.com/NCodeGroup/Ident
 - Deleting a client ends every refresh token and every reference grant issued to it at once. The JWT access tokens that
   were issued run to their expiry.
 - Deleting a tenant erases its users irreversibly.
-- A deleted client or resource server leaves no role assignment at its node.
+- A deleted client, resource server or connection leaves no role assignment at its node.
 - A deleted principal leaves no role assignment in any tenant, and no consent or grant.
 - A contributed tenant-owned entity is erased with its tenant without a change to the store.
 - Local accounts and their claims have a foreign key to their tenant and are erased with it by the tenant store.

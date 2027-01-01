@@ -20,9 +20,11 @@ namespace NCode.Identity.OpenId.Management.Promotions;
 /// Provides an implementation of <see cref="ITenantPromotionContributor"/> that promotes the source tenant's
 /// connections. A connection is matched by its name, compared case-insensitively, and a created one gets an identifier
 /// that the target tenant mints. A promotion names a connection by its name in its changes, errors and environment
-/// settings, because the identifier of a created connection exists only once the promotion applies.
+/// settings, because the identifier of a created connection exists only once the promotion applies. No credential is
+/// promoted: the target keeps its own registration at the provider. A promotion never turns on a connection that needs
+/// a credential it does not hold, and never turns off, for want of a credential, one that the target already enabled.
 /// </summary>
-// See ADR-1535.
+// See ADR-1535 and ADR-1563.
 internal class ConnectionPromotionContributor(
     IPromotedSettingsComposer promotedSettingsComposer,
     ISettingSerializer settingSerializer,
@@ -48,11 +50,11 @@ internal class ConnectionPromotionContributor(
         var store = context.StoreManager.GetStore<IConnectionStore>();
         var source = promotion.Source;
 
-        if (IsConnectionChanged(source, target))
+        if (IsConnectionChanged(source, promotion.Options, promotion.IsEnabled, target))
         {
             target.DisplayName = source.DisplayName;
-            target.IsEnabled = source.IsEnabled;
-            target.Options = source.Options;
+            target.IsEnabled = promotion.IsEnabled;
+            target.Options = promotion.Options;
             await store.UpdateAsync(target, cancellationToken);
         }
 
@@ -66,18 +68,66 @@ internal class ConnectionPromotionContributor(
     }
 
     /// <summary>
-    /// Determines whether the source connection differs from the target's in display name, enabled state or options.
+    /// Determines whether the promoted connection differs from the target's in display name, enabled state or options.
     /// </summary>
     /// <param name="source">The source tenant's connection.</param>
+    /// <param name="options">The options the connection holds once promoted.</param>
+    /// <param name="isEnabled">Whether the connection is enabled once promoted.</param>
     /// <param name="target">The target tenant's connection.</param>
     /// <returns><see langword="true"/> when the target needs updating; otherwise, <see langword="false"/>.</returns>
     private static bool IsConnectionChanged(
         TenantConfigurationConnection source,
+        JsonElement options,
+        bool isEnabled,
         PersistedConnection target
     ) =>
         !string.Equals(target.DisplayName, source.DisplayName, StringComparison.Ordinal)
-        || target.IsEnabled != source.IsEnabled
-        || !JsonElement.DeepEquals(target.Options, source.Options);
+        || target.IsEnabled != isEnabled
+        || !JsonElement.DeepEquals(target.Options, options);
+
+    /// <summary>
+    /// Composes the options a promoted connection holds: the source's, with the target's value of each member that a
+    /// credential belongs to, or without the member when the target lacks it. The target's credential therefore stays
+    /// with the registration that issued it.
+    /// </summary>
+    /// <param name="source">The source connection's options.</param>
+    /// <param name="target">The target connection's options, or <see langword="null"/> when the promotion creates the
+    /// connection, which takes the source's options whole.</param>
+    /// <param name="credentialOptions">The names of the members that a credential belongs to.</param>
+    /// <returns>The composed options.</returns>
+    // See ADR-1563.
+    private static JsonElement ComposeOptions(
+        JsonElement source,
+        JsonElement? target,
+        IReadOnlyCollection<string> credentialOptions
+    )
+    {
+        if (
+            target is not { ValueKind: JsonValueKind.Object } targetOptions
+            || source.ValueKind != JsonValueKind.Object
+            || credentialOptions.Count == 0
+        )
+        {
+            return source;
+        }
+
+        var composed = new Dictionary<string, JsonElement>(StringComparer.Ordinal);
+        foreach (var property in source.EnumerateObject())
+        {
+            composed[property.Name] = property.Value;
+        }
+
+        foreach (var name in credentialOptions)
+        {
+            composed.Remove(name);
+            if (targetOptions.TryGetProperty(name, out var value))
+            {
+                composed[name] = value;
+            }
+        }
+
+        return JsonSerializer.SerializeToElement(composed);
+    }
 
     /// <summary>
     /// Adds the audit event of a connection change to the promotion context.
@@ -214,6 +264,19 @@ internal class ConnectionPromotionContributor(
                 context.AddNote(unsetNote);
             }
 
+            if (promotion.IsCredentialRequired)
+            {
+                var credentialNote = new TenantPromotionNoteResource
+                {
+                    ResourceType = ManagementResourceTypes.Connection,
+                    ResourceId = name,
+                    Code = TenantPromotionNoteCodes.CredentialRequired,
+                    Detail =
+                        "The connection presents a credential to its provider, and the target tenant holds none for it, so the target needs its own registration at the provider and its credential before the connection is enabled.",
+                };
+                context.AddNote(credentialNote);
+            }
+
             if (
                 promotion.Action == TenantPromotionActions.Updated
                 && promotion.IsSettingsChanged
@@ -284,13 +347,19 @@ internal class ConnectionPromotionContributor(
             Strategy = source.Strategy,
             DisplayName = source.DisplayName,
             IsSystem = false,
-            IsEnabled = source.IsEnabled,
-            Options = source.Options,
+            IsEnabled = promotion.IsEnabled,
+            Options = promotion.Options,
             Settings = new PersistedConnectionSettings
             {
                 TenantId = tenantId,
                 ConnectionId = connectionId,
                 Value = promotion.Settings.Document,
+            },
+            Secrets = new PersistedConnectionSecrets
+            {
+                TenantId = tenantId,
+                ConnectionId = connectionId,
+                Value = [],
             },
         };
 
@@ -322,7 +391,21 @@ internal class ConnectionPromotionContributor(
 
             var errors = new List<string>();
             AddContentErrors(source, seenNames, errors);
-            AddStrategyErrors(source, target, errors);
+
+            var strategy = GetStrategyOrDefault(source, target, errors);
+            var credentialOptions = strategy?.CredentialOptions ?? [];
+            var options = ComposeOptions(source.Options, target?.Options, credentialOptions);
+            if (strategy is not null)
+            {
+                AddOptionsErrors(source, target, strategy, options, errors);
+            }
+
+            // A connection the target signs users in through already stays enabled; none is enabled without the
+            // credential it needs, so promoting again before the operator completes it changes nothing (ADR-1563).
+            var isCredentialRequired =
+                credentialOptions.Count > 0 && (target is null || target.Secrets.Value.Count == 0);
+            var isEnabled =
+                source.IsEnabled && (!isCredentialRequired || target is { IsEnabled: true });
 
             var environmentSettings = context.GetEnvironmentSettingsOrDefault(
                 ManagementResourceTypes.Connection,
@@ -360,7 +443,7 @@ internal class ConnectionPromotionContributor(
             {
                 action = TenantPromotionActions.Created;
             }
-            else if (IsConnectionChanged(source, target) || isSettingsChanged)
+            else if (IsConnectionChanged(source, options, isEnabled, target) || isSettingsChanged)
             {
                 action = TenantPromotionActions.Updated;
             }
@@ -377,6 +460,9 @@ internal class ConnectionPromotionContributor(
                 Action = action,
                 Errors = errors,
                 IsSettingsChanged = isSettingsChanged,
+                Options = options,
+                IsEnabled = isEnabled,
+                IsCredentialRequired = isCredentialRequired,
             };
             computation.Promotions.Add(connectionPromotion);
         }
@@ -385,12 +471,14 @@ internal class ConnectionPromotionContributor(
     }
 
     /// <summary>
-    /// Adds an error when a source connection's strategy or options cannot be promoted onto the target.
+    /// Gets the registered strategy of a source connection, or adds the error that keeps it from being promoted: the
+    /// target's connection uses another strategy, or the strategy is not registered.
     /// </summary>
     /// <param name="source">The source tenant's connection.</param>
     /// <param name="target">The target tenant's connection of the same name, or <see langword="null"/>.</param>
-    /// <param name="errors">The list that receives the errors.</param>
-    private void AddStrategyErrors(
+    /// <param name="errors">The list that receives the error.</param>
+    /// <returns>The strategy, or <see langword="null"/> when an error was added.</returns>
+    private IConnectionStrategy? GetStrategyOrDefault(
         TenantConfigurationConnection source,
         PersistedConnection? target,
         List<string> errors
@@ -404,7 +492,7 @@ internal class ConnectionPromotionContributor(
             errors.Add(
                 $"The target tenant's connection '{source.Name}' uses the strategy '{target.Strategy}', not '{source.Strategy}', and a connection's strategy cannot change."
             );
-            return;
+            return null;
         }
 
         if (!StrategyCatalog.TryGetStrategy(source.Strategy, out var strategy))
@@ -412,10 +500,30 @@ internal class ConnectionPromotionContributor(
             errors.Add(
                 $"The strategy '{source.Strategy}' of the connection '{source.Name}' is not registered in the target."
             );
-            return;
+            return null;
         }
 
-        var optionsError = strategy.ValidateOptions(source.Options);
+        return strategy;
+    }
+
+    /// <summary>
+    /// Adds an error when a strategy refuses the options a connection would hold once promoted, or their change from
+    /// the target's.
+    /// </summary>
+    /// <param name="source">The source tenant's connection.</param>
+    /// <param name="target">The target tenant's connection of the same name, or <see langword="null"/>.</param>
+    /// <param name="strategy">The strategy of the connection.</param>
+    /// <param name="options">The options the connection would hold once promoted.</param>
+    /// <param name="errors">The list that receives the errors.</param>
+    private static void AddOptionsErrors(
+        TenantConfigurationConnection source,
+        PersistedConnection? target,
+        IConnectionStrategy strategy,
+        JsonElement options,
+        List<string> errors
+    )
+    {
+        var optionsError = strategy.ValidateOptions(options);
         if (optionsError is not null)
         {
             errors.Add(
@@ -429,7 +537,7 @@ internal class ConnectionPromotionContributor(
             return;
         }
 
-        var changeError = strategy.ValidateOptionsChange(target.Options, source.Options);
+        var changeError = strategy.ValidateOptionsChange(target.Options, options);
         if (changeError is not null)
         {
             errors.Add(

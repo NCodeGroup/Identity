@@ -1,7 +1,6 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: Apache-2.0
 
-using System.Text.Json;
 using NCode.Identity.OpenId.Accounts.DataContracts;
 using NCode.Identity.OpenId.Accounts.Stores;
 using NCode.Identity.OpenId.Connections;
@@ -45,23 +44,12 @@ public sealed class LocalAccountConnectionDependentSourceTests : IDisposable
     private static PersistedConnection CreateConnection(
         string strategy = ConnectionStrategyNames.Local
     ) =>
-        new()
+        new PersistedConnectionBuilder
         {
             TenantId = TenantId,
             ConnectionId = ConnectionId,
-            Name = "local",
             Strategy = strategy,
-            DisplayName = "Username and password",
-            IsSystem = false,
-            IsEnabled = true,
-            Options = JsonSerializer.SerializeToElement(new { store = "default" }),
-            Settings = new PersistedConnectionSettings
-            {
-                TenantId = TenantId,
-                ConnectionId = ConnectionId,
-                Value = JsonSerializer.SerializeToElement(new { }),
-            },
-        };
+        }.Build();
 
     private static PersistedLocalAccount CreateAccount() =>
         new()

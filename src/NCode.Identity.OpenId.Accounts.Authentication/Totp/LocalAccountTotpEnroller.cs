@@ -1,6 +1,8 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: Apache-2.0
 
+using System.Diagnostics.CodeAnalysis;
+using System.Runtime.CompilerServices;
 using NCode.Buffers;
 using NCode.Identity.Json;
 using NCode.Identity.OpenId.Accounts.Authentication.Enrollments;
@@ -10,6 +12,7 @@ using NCode.Identity.OpenId.Accounts.Stores;
 using NCode.Identity.OpenId.Authentication.Auditing;
 using NCode.Identity.OpenId.Authentication.Interactive;
 using NCode.Identity.OpenId.Settings;
+using NCode.Identity.Persistence;
 using NCode.Identity.Persistence.Stores;
 
 namespace NCode.Identity.OpenId.Accounts.Authentication.Totp;
@@ -150,6 +153,16 @@ internal sealed class LocalAccountTotpEnroller(
     )
     {
         var credentials = await store.GetByAccountAsync(account.LocalAccountId, cancellationToken);
+        return CountAuthenticators(credentials) >= MaxAuthenticators;
+    }
+
+    /// <summary>
+    /// Counts the authenticators among the credentials of an account.
+    /// </summary>
+    /// <param name="credentials">The credentials of the account.</param>
+    /// <returns>The number of authenticators.</returns>
+    private static int CountAuthenticators(IEnumerable<PersistedLocalAccountCredential> credentials)
+    {
         var count = 0;
         foreach (var credential in credentials)
         {
@@ -157,7 +170,52 @@ internal sealed class LocalAccountTotpEnroller(
                 count++;
         }
 
-        return count >= MaxAuthenticators;
+        return count;
+    }
+
+    /// <summary>
+    /// Removes a stored authenticator when its account holds more authenticators than it can.
+    /// </summary>
+    /// <param name="storeManager">The unit of work that stored the authenticator.</param>
+    /// <param name="store">The store that holds the credentials.</param>
+    /// <param name="account">The account.</param>
+    /// <param name="credentialId">The identifier of the stored authenticator.</param>
+    /// <returns><see langword="true"/> when the authenticator is removed.</returns>
+    [SuppressMessage(
+        "Design",
+        "NCID0003",
+        Justification = "The work follows a committed change and runs on its own bounded token, so no caller can pass a token that drops it (ADR-1351)."
+    )]
+    private async ValueTask<bool> TryWithdrawExcessAsync(
+        IStoreManager storeManager,
+        ILocalAccountCredentialStore store,
+        PersistedLocalAccount account,
+        string credentialId
+    )
+    {
+        // Confirmations at once each pass the check before the add, so the one that finds too many after its own save
+        // withdraws. The authenticator is committed by then, so the caller's cancellation doesn't stop this.
+        var isWithdrawn = new StrongBox<bool>();
+        await PostCommitWork.RunAsync(
+            TimeProvider,
+            static async (state, cancellationToken) =>
+            {
+                var credentials = await state.store.GetByAccountAsync(
+                    state.account.LocalAccountId,
+                    cancellationToken
+                );
+                if (CountAuthenticators(credentials) <= MaxAuthenticators)
+                    return;
+
+                // The instance that was read carries the stored concurrency token.
+                var stored = credentials.Single(x => x.CredentialId == state.credentialId);
+                await state.store.RemoveAsync(stored, cancellationToken);
+                await state.storeManager.SaveChangesAsync(cancellationToken);
+                state.isWithdrawn.Value = true;
+            },
+            (storeManager, store, account, credentialId, isWithdrawn)
+        );
+        return isWithdrawn.Value;
     }
 
     /// <inheritdoc />
@@ -359,6 +417,13 @@ internal sealed class LocalAccountTotpEnroller(
         };
         await store.AddAsync(credential, secretBuffer.WrittenMemory, cancellationToken);
         await storeManager.SaveChangesAsync(cancellationToken);
+
+        if (await TryWithdrawExcessAsync(storeManager, store, account, credential.CredentialId))
+        {
+            return InteractiveSecondFactorEnrollmentResult.Refused(
+                InteractiveSecondFactorErrors.TooManyCredentials
+            );
+        }
 
         var subjectId = openIdContext.GetSubjectId(context.Principal);
         ArgumentException.ThrowIfNullOrEmpty(subjectId);

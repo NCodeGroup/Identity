@@ -53,12 +53,14 @@ A collection `GET` answers `CollectionResource<TResource>`, `{ items, continuati
 `?limit=`. `ManagementApiEndpointHandler` clamps the limit: `DefaultPageSize` is 50 and `MaxPageSize` is 100.
 
 Stores page through a method that takes a `PageRequest { Cursor, Limit }` and returns `PagedResult<T>` (`Items`,
-`NextCursor`), such as `GetPageAsync` or `GetSummaryProjectionPageAsync`. A page is ordered by the surrogate `Id` and
-fetched with `limit + 1` rows, and `BaseStore` protects the last key into the cursor through `IPageCursorProtector`,
+`NextCursor`), such as `GetPageAsync` or `GetSummaryProjectionPageAsync`. A store built on `BaseStore` orders a page by
+the surrogate `Id`, fetches `limit + 1` rows and protects the last key into the cursor through `IPageCursorProtector`,
 which encrypts and authenticates it under the host's Data Protection key ring and binds it to the collection, and treats
-a cursor that is malformed, tampered with, from another collection or undecryptable as the start of the list. A store
-supplies only its query: `BaseStore.GetPageAsync` pages the entities it fetches, and
-`CoreBaseStore.GetProjectionPageAsync` the projections it selects.
+a cursor that is malformed, tampered with, from another collection or undecryptable as the start of the list.
+`BaseStore.GetPageAsync` and `BuildPageAsync` page the entities such a store fetches, and
+`CoreBaseStore.GetProjectionPageAsync` the projections it selects. The audit record store lists newest first, and its
+protected cursor holds the event time and `Id` of the last record
+([ADR-1303](1303-audit-records-are-kept-in-an-indexed-store-that-each-replica-writes-in-batches.md)).
 
 A list is authorized once per request, at its node or tenant scope, with `Operations.List`, never per item. Tenant-bound
 lists are confined by the persistence query filter under the route's tenant. The authority itself is the caller's role

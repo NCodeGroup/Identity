@@ -200,7 +200,7 @@ public sealed class ConnectionStoreSecretsTests : IAsyncLifetime
 
     #endregion
 
-    #region GetAsync Tests
+    #region GetSecretsOrDefaultAsync Tests
 
     [Fact]
     public async Task GetSecretsOrDefaultAsync_WhenTheConnectionExists_ReturnsItsSecretsOnly()
@@ -222,6 +222,10 @@ public sealed class ConnectionStoreSecretsTests : IAsyncLifetime
 
         Assert.Null(secrets);
     }
+
+    #endregion
+
+    #region GetSecretOrDefaultAsync Tests
 
     [Fact]
     public async Task GetSecretOrDefaultAsync_WhenTheConnectionHoldsIt_ReturnsItWithItsOwner()
@@ -253,6 +257,10 @@ public sealed class ConnectionStoreSecretsTests : IAsyncLifetime
 
         Assert.Null(secret);
     }
+
+    #endregion
+
+    #region GetOrDefaultAsync Tests
 
     [Fact]
     public async Task GetOrDefaultAsync_WhenTheConnectionIsTrackedWithoutItsSecrets_LoadsThem()
@@ -488,7 +496,7 @@ public sealed class ConnectionStoreSecretsTests : IAsyncLifetime
 
     #endregion
 
-    #region Removal Tests
+    #region RemoveSecretAsync Tests
 
     [Fact]
     public async Task RemoveSecretAsync_RemovesItsRowsAndChangesTheSecretsToken()
@@ -524,6 +532,10 @@ public sealed class ConnectionStoreSecretsTests : IAsyncLifetime
 
         Assert.False(removed);
     }
+
+    #endregion
+
+    #region RemoveAsync Tests
 
     [Fact]
     public async Task RemoveAsync_RemovesTheSecretsOfTheConnectionOnly()

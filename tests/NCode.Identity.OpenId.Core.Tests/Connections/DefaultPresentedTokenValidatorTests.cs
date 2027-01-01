@@ -192,6 +192,7 @@ public class DefaultPresentedTokenValidatorTests : BaseTests
                         MockContext.Object,
                         It.IsAny<ResolvedConnection>(),
                         It.IsAny<string>(),
+                        It.IsAny<TimeSpan>(),
                         It.IsAny<CancellationToken>()
                     )
                 )
@@ -455,6 +456,32 @@ public class DefaultPresentedTokenValidatorTests : BaseTests
         var expectedPayload = validation.Payload.GetRawText();
         var actualPayload = result.Payload.GetRawText();
         Assert.Equal(expectedPayload, actualPayload);
+    }
+
+    [Fact]
+    public async Task ValidateAsync_WhenTheStrategyValidates_PassesTheClientsClockSkew()
+    {
+        var validation = Valid(JwtHeader, TenantAudiencePayload);
+        var connection = AddConnection("corp", SubjectOnly, validation);
+        SetupPrincipal();
+        MockClientSettings
+            .Setup(x => x.GetValue(OpenIdSettingKeys.ClockSkew))
+            .Returns(TimeSpan.FromSeconds(42));
+
+        await ValidateAsync();
+
+        Strategies[0]
+            .Verify(
+                x =>
+                    x.ValidateAsync(
+                        MockContext.Object,
+                        connection,
+                        Token,
+                        TimeSpan.FromSeconds(42),
+                        It.IsAny<CancellationToken>()
+                    ),
+                Times.Once
+            );
     }
 
     [Fact]

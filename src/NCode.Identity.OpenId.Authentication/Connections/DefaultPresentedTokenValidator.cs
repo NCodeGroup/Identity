@@ -107,10 +107,12 @@ internal class DefaultPresentedTokenValidator(
 
         var (connection, strategy, options) = candidates[0];
 
+        var clockSkew = openIdClient.Settings.GetValue(OpenIdSettingKeys.ClockSkew);
         var validation = await strategy.ValidateAsync(
             openIdContext,
             connection,
             token,
+            clockSkew,
             cancellationToken
         );
         if (!validation.IsValid)

@@ -52,17 +52,20 @@ public interface IPresentedTokenStrategy : IConnectionStrategy
 
     /// <summary>
     /// Validates a token the connection's provider issued. It verifies the signature with the connection's keys alone
-    /// and the times with the connection's effective <c>clock_skew</c>.
+    /// and the times within <paramref name="clockSkew"/>.
     /// </summary>
     /// <param name="openIdContext">The <see cref="OpenIdContext"/> associated with the current HTTP request.</param>
     /// <param name="connection">The <see cref="ResolvedConnection"/> that issued the token.</param>
     /// <param name="token">The encoded token.</param>
+    /// <param name="clockSkew">The leeway allowed when the token's times are compared with the current time: the
+    /// effective <c>clock_skew</c> of the client that presents the token.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> to observe.</param>
     /// <returns>The <see cref="PresentedTokenValidation"/> of the token.</returns>
     ValueTask<PresentedTokenValidation> ValidateAsync(
         OpenIdContext openIdContext,
         ResolvedConnection connection,
         string token,
+        TimeSpan clockSkew,
         CancellationToken cancellationToken
     );
 }

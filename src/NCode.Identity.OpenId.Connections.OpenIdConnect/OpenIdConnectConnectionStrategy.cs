@@ -2,33 +2,44 @@
 // SPDX-License-Identifier: Apache-2.0
 
 using System.Collections.Immutable;
+using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
+using System.Runtime.ExceptionServices;
 using System.Security.Claims;
 using System.Security.Cryptography;
 using System.Text.Json;
 using NCode.Buffers;
 using NCode.Identity.OpenId.Client;
+using NCode.Identity.OpenId.Contexts;
 using NCode.Identity.Settings;
+using NCode.Jose;
+using NCode.Jose.Algorithms;
 using NCode.Jose.Json;
+using NCode.Jwt.Validation;
+using NCode.Secrets.Collections;
 using NCode.Secrets.Keys;
 
 namespace NCode.Identity.OpenId.Connections.OpenIdConnect;
 
 /// <summary>
-/// The <c>oidc</c> connection strategy: a connection that trusts one upstream OpenID provider and signs users in
-/// through it with the authorization code flow and PKCE.
+/// The <c>oidc</c> connection strategy: a connection that trusts one upstream OpenID provider, signs users in
+/// through it with the authorization code flow and PKCE, and judges the tokens it issued.
 /// </summary>
-// See ADR-1562, ADR-1563 and ADR-1564.
+// See ADR-1562, ADR-1563, ADR-1564 and ADR-1565.
 internal sealed class OpenIdConnectConnectionStrategy(
     IConnectionClaimMappingValidator claimMappingValidator,
     OpenIdConnectProvider provider,
     ITokenClient tokenClient,
     IIdTokenValidator idTokenValidator,
+    IAlgorithmCollectionProvider algorithmCollectionProvider,
+    IJwtValidator jwtValidator,
     TimeProvider timeProvider
-) : IRedirectConnectionStrategy
+) : IRedirectConnectionStrategy, IPresentedTokenStrategy
 {
     private const int RandomSizeBytes = 32;
     private const int MaxVerifierBytes = 64;
+    private const int JwsSegmentCount = 3;
+    private const int PayloadSegment = 1;
 
     private const string ErrorParameter = "error";
     private const string IssuerParameter = OpenIdProtocol.Parameters.IssuerShort;
@@ -59,6 +70,11 @@ internal sealed class OpenIdConnectConnectionStrategy(
     private ITokenClient TokenClient { get; } = tokenClient;
 
     private IIdTokenValidator IdTokenValidator { get; } = idTokenValidator;
+
+    private IAlgorithmCollectionProvider AlgorithmCollectionProvider { get; } =
+        algorithmCollectionProvider;
+
+    private IJwtValidator JwtValidator { get; } = jwtValidator;
 
     private TimeProvider TimeProvider { get; } = timeProvider;
 
@@ -324,10 +340,202 @@ internal sealed class OpenIdConnectConnectionStrategy(
             return RedirectSignInResult.Fail(failure);
         }
 
-        var identity = CreateIdentity(options, validation.Payload);
+        var authenticationTime = ReadAuthenticationTime(validation.Payload);
+        var identity = CreateIdentity(options, validation.Payload, authenticationTime);
         return identity is null
             ? RedirectSignInResult.Fail("invalid_id_token")
             : RedirectSignInResult.Success(identity);
+    }
+
+    /// <inheritdoc />
+    public IReadOnlyCollection<string> TokenTypeIdentifiers { get; } =
+    [
+        OpenIdProtocol.TokenTypeIdentifiers.IdToken,
+        OpenIdProtocol.TokenTypeIdentifiers.AccessToken,
+        OpenIdProtocol.TokenTypeIdentifiers.Jwt,
+    ];
+
+    /// <inheritdoc />
+    public bool TryReadIssuer(string token, [NotNullWhen(true)] out string? issuer)
+    {
+        issuer = null;
+        ArgumentNullException.ThrowIfNull(token);
+
+        Span<Range> ranges = stackalloc Range[JwsSegmentCount + 1];
+        var span = token.AsSpan();
+        var count = span.Split(ranges, '.');
+        if (count != JwsSegmentCount)
+        {
+            return false;
+        }
+
+        var segment = span[ranges[PayloadSegment]];
+        var maxLength = BinaryTextEncoding.GetMaxDecodedLength(
+            segment.Length,
+            BinaryTextFormat.Base64UrlStrict
+        );
+        using var lease = BufferFactory.Rent(maxLength, isSensitive: false, out Span<byte> buffer);
+        if (
+            !BinaryTextEncoding.TryDecode(
+                segment,
+                BinaryTextFormat.Base64UrlStrict,
+                buffer,
+                out var written
+            )
+        )
+        {
+            return false;
+        }
+
+        JsonElement payload;
+        try
+        {
+            payload = JsonElement.Parse(buffer[..written]);
+        }
+        catch (JsonException)
+        {
+            return false;
+        }
+
+        if (payload.ValueKind != JsonValueKind.Object)
+        {
+            return false;
+        }
+
+        var value = ReadString(payload, OpenIdProtocol.Parameters.IssuerShort);
+        if (string.IsNullOrEmpty(value))
+        {
+            return false;
+        }
+
+        issuer = value;
+        return true;
+    }
+
+    /// <inheritdoc />
+    public bool NamesIssuer(JsonElement options, string issuer)
+    {
+        ArgumentNullException.ThrowIfNull(issuer);
+
+        var optionsIssuer = ReadIssuer(options);
+        return string.Equals(optionsIssuer, issuer, StringComparison.Ordinal);
+    }
+
+    /// <inheritdoc />
+    public PresentedTokenOptions GetPresentedTokenOptions(JsonElement options) =>
+        OpenIdConnectConnectionOptions.TryParse(options, out var parsed, out _)
+            ? parsed.PresentedTokens
+            : PresentedTokenOptions.Empty;
+
+    /// <inheritdoc />
+    public async ValueTask<PresentedTokenValidation> ValidateAsync(
+        OpenIdContext openIdContext,
+        ResolvedConnection connection,
+        string token,
+        TimeSpan clockSkew,
+        CancellationToken cancellationToken
+    )
+    {
+        ArgumentNullException.ThrowIfNull(connection);
+        ArgumentNullException.ThrowIfNull(token);
+
+        var optionsDocument = connection.Connection.Options;
+        if (!OpenIdConnectConnectionOptions.TryParse(optionsDocument, out var options, out _))
+        {
+            throw new InvalidOperationException("The connection's options are invalid.");
+        }
+
+        var keys = await Provider.GetSigningKeysOrDefaultAsync(
+            connection,
+            options,
+            cancellationToken
+        );
+        if (keys is null)
+        {
+            return PresentedTokenValidation.Fail("provider_unavailable");
+        }
+
+        var algorithms = AlgorithmCollectionProvider.Collection.GetAsymmetricSignatureAlgorithms();
+        var algorithmNames = algorithms.Select(algorithm => algorithm.Name).ToList();
+        var parameters = new JwtValidationParameters
+        {
+            ClockSkew = clockSkew,
+            ValidSignatureAlgorithms = algorithmNames,
+            ValidKeyManagementAlgorithms = [],
+            ValidContentEncryptionAlgorithms = [],
+            ValidCompressionAlgorithms = [],
+            ResolveValidationKeysAsync = (jose, _, _, ct) =>
+                ResolvePresentedTokenKeysAsync(connection, options, keys, jose, ct),
+        }
+            .ValidateIssuer(options.Issuer)
+            .ValidateTokenLifetime();
+
+        var result = await JwtValidator.ValidateAsync(token, parameters, cancellationToken);
+        if (!result.IsValid)
+        {
+            var exception = result.Exception;
+            if (exception is OperationCanceledException)
+            {
+                ExceptionDispatchInfo.Capture(exception).Throw();
+            }
+
+            return exception is JwtDecodeException or JwtSecretKeyNotFoundException
+                ? PresentedTokenValidation.Fail("invalid_signature")
+                : PresentedTokenValidation.Fail("invalid_token");
+        }
+
+        var header = result.DecodedJwt.Header;
+        var payload = result.DecodedJwt.Payload;
+        var authenticationTime = ReadPresentedAuthenticationTime(payload);
+        var identity = CreateIdentity(options, payload, authenticationTime);
+        return identity is null
+            ? PresentedTokenValidation.Fail("invalid_token")
+            : PresentedTokenValidation.Success(identity, header, payload);
+    }
+
+    private async ValueTask<IReadOnlyCollection<SecretKey>> ResolvePresentedTokenKeysAsync(
+        ResolvedConnection connection,
+        OpenIdConnectConnectionOptions options,
+        ISecretKeyCollection keys,
+        JoseToken jose,
+        CancellationToken cancellationToken
+    )
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var hasKeyId = jose.Header.TryGetPropertyValue<string>(
+            JoseClaimNames.Header.Kid,
+            out var kid
+        );
+        if (!hasKeyId || string.IsNullOrEmpty(kid))
+        {
+            return keys;
+        }
+
+        if (keys.TryGetByKeyId(kid, out var key))
+        {
+            return [key];
+        }
+
+        var refreshed = await Provider.RefreshSigningKeysOrDefaultAsync(
+            connection,
+            options,
+            cancellationToken
+        );
+        return refreshed is not null && refreshed.TryGetByKeyId(kid, out key) ? [key] : [];
+    }
+
+    private DateTimeOffset? ReadPresentedAuthenticationTime(JsonElement payload)
+    {
+        var authenticationTime = ReadAuthenticationTime(payload);
+        authenticationTime ??= ReadNumericDate(payload, OpenIdProtocol.Parameters.IssuedAt);
+        if (authenticationTime is not { } time)
+        {
+            return null;
+        }
+
+        var now = TimeProvider.GetUtcNow();
+        return time > now ? now : time;
     }
 
     private static bool HasCredential(
@@ -354,7 +562,8 @@ internal sealed class OpenIdConnectConnectionStrategy(
 
     private static UpstreamIdentity? CreateIdentity(
         OpenIdConnectConnectionOptions options,
-        JsonElement payload
+        JsonElement payload,
+        DateTimeOffset? authenticationTime
     )
     {
         if (payload.ValueKind != JsonValueKind.Object)
@@ -396,7 +605,7 @@ internal sealed class OpenIdConnectConnectionStrategy(
             Claims = claims.ToImmutable(),
             ClaimMapping = options.ClaimMapping,
             DefaultClaims = OpenIdConnectConnectionOptions.DefaultClaims,
-            AuthenticationTime = ReadAuthenticationTime(payload),
+            AuthenticationTime = authenticationTime,
             AuthenticationMethods = ReadAuthenticationMethods(payload),
         };
     }
@@ -440,17 +649,20 @@ internal sealed class OpenIdConnectConnectionStrategy(
             ? element.GetString()
             : null;
 
-    private static DateTimeOffset? ReadAuthenticationTime(JsonElement payload)
+    private static DateTimeOffset? ReadAuthenticationTime(JsonElement payload) =>
+        ReadNumericDate(payload, OpenIdProtocol.Parameters.AuthTime);
+
+    private static DateTimeOffset? ReadNumericDate(JsonElement payload, string name)
     {
         if (
-            !payload.TryGetProperty(OpenIdProtocol.Parameters.AuthTime, out var element)
-            || !element.TryGetNumericDate(out var authenticationTime)
+            !payload.TryGetProperty(name, out var element)
+            || !element.TryGetNumericDate(out var date)
         )
         {
             return null;
         }
 
-        return authenticationTime;
+        return date;
     }
 
     private static ImmutableArray<string> ReadAuthenticationMethods(JsonElement payload)

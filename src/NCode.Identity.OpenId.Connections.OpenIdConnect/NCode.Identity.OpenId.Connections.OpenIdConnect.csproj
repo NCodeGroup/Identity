@@ -21,5 +21,7 @@
         <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
         <PackageReference Include="Microsoft.Extensions.Options" />
         <PackageReference Include="NCode.Buffers" />
+        <PackageReference Include="NCode.Jose.Abstractions" />
+        <PackageReference Include="NCode.Jwt.Abstractions" />
     </ItemGroup>
 </Project>

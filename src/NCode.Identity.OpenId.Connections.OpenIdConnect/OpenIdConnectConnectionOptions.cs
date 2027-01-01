@@ -18,6 +18,7 @@ internal sealed class OpenIdConnectConnectionOptions
     internal const string ClientIdMember = "client_id";
     internal const string ClientAuthenticationMethodMember = "client_authentication_method";
     internal const string ScopesMember = "scopes";
+    internal const string PresentedTokensMember = "presented_tokens";
     private const string OpenIdScope = "openid";
 
     private static ImmutableArray<string> ClientAuthenticationMethods { get; } =
@@ -34,6 +35,7 @@ internal sealed class OpenIdConnectConnectionOptions
         ClientAuthenticationMethodMember,
         ScopesMember,
         ConnectionClaimMappingMembers.ClaimMapping,
+        PresentedTokensMember,
     ];
 
     /// <summary>
@@ -93,6 +95,11 @@ internal sealed class OpenIdConnectConnectionOptions
     /// Gets the mapping of the provider's claims.
     /// </summary>
     public required ConnectionClaimMapping ClaimMapping { get; init; }
+
+    /// <summary>
+    /// Gets the options for the tokens the provider issued that a client presents to this server.
+    /// </summary>
+    public PresentedTokenOptions PresentedTokens { get; init; } = PresentedTokenOptions.Empty;
 
     /// <summary>
     /// Determines whether a value is a scope token.
@@ -262,6 +269,15 @@ internal sealed class OpenIdConnectConnectionOptions
             }
         }
 
+        var presentedTokens = PresentedTokenOptions.Empty;
+        if (
+            options.TryGetProperty(PresentedTokensMember, out var presentedElement)
+            && !PresentedTokenOptions.TryParse(presentedElement, out presentedTokens, out error)
+        )
+        {
+            return false;
+        }
+
         parsed = new OpenIdConnectConnectionOptions
         {
             Issuer = issuer,
@@ -269,6 +285,7 @@ internal sealed class OpenIdConnectConnectionOptions
             ClientAuthenticationMethod = method,
             Scopes = scopes,
             ClaimMapping = claimMapping,
+            PresentedTokens = presentedTokens,
         };
         error = null;
         return true;

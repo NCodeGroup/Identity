@@ -12,6 +12,8 @@ using NCode.Identity.OpenId.Client;
 using NCode.Identity.OpenId.Contexts;
 using NCode.Identity.OpenId.Persistence.DataContracts;
 using NCode.Identity.Settings;
+using NCode.Jose.Algorithms;
+using NCode.Jwt.Validation;
 using NCode.Secrets;
 using NCode.Secrets.KeyMaterial;
 using NCode.Secrets.Keys;
@@ -44,7 +46,9 @@ public class OpenIdConnectConnectionStrategyTests : BaseTests, IAsyncLifetime
         IConnectionClaimMappingValidator? validator = null,
         OpenIdConnectProvider? provider = null,
         ITokenClient? tokenClient = null,
-        IIdTokenValidator? idTokenValidator = null
+        IIdTokenValidator? idTokenValidator = null,
+        IAlgorithmCollectionProvider? algorithmCollectionProvider = null,
+        IJwtValidator? jwtValidator = null
     )
     {
         var claimMappingValidator =
@@ -52,11 +56,16 @@ public class OpenIdConnectConnectionStrategyTests : BaseTests, IAsyncLifetime
         var connectionProvider = provider ?? CreateProviderMock().Object;
         var tokens = tokenClient ?? CreateStrictMock<ITokenClient>().Object;
         var idTokens = idTokenValidator ?? CreateStrictMock<IIdTokenValidator>().Object;
+        var algorithms =
+            algorithmCollectionProvider ?? CreateStrictMock<IAlgorithmCollectionProvider>().Object;
+        var jwts = jwtValidator ?? CreateStrictMock<IJwtValidator>().Object;
         return new OpenIdConnectConnectionStrategy(
             claimMappingValidator,
             connectionProvider,
             tokens,
             idTokens,
+            algorithms,
+            jwts,
             TimeProvider
         );
     }
@@ -199,6 +208,27 @@ public class OpenIdConnectConnectionStrategyTests : BaseTests, IAsyncLifetime
 
         Assert.NotNull(error);
         Assert.StartsWith(prefix, error, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ValidateOptions_WhenPresentedTokensAreValid_ReturnsNull()
+    {
+        var members = ""","presented_tokens":{"uses":["subject_token"]}""";
+
+        var error = Validate(Options(members));
+
+        Assert.Null(error);
+    }
+
+    [Fact]
+    public void ValidateOptions_WhenPresentedTokensAreInvalid_ReturnsItsError()
+    {
+        var members = ""","presented_tokens":{"uses":[]}""";
+
+        var error = Validate(Options(members));
+
+        Assert.NotNull(error);
+        Assert.StartsWith("presented_tokens: ", error, StringComparison.Ordinal);
     }
 
     [Fact]

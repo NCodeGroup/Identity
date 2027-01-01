@@ -233,7 +233,7 @@ public class LocalAccountMailComposerTests
 
     #endregion
 
-    #region ModelName Tests
+    #region ModelName Property Tests
 
     [Fact]
     public void ModelName_IsTheStableNameOfTheCodeMail()

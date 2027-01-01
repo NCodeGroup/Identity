@@ -58,7 +58,7 @@ public sealed class InteractiveSecondFactorEnrollersTests : IDisposable
 
     #endregion
 
-    #region All Tests
+    #region All Property Tests
 
     [Fact]
     public void All_Always_FollowsTheOrderOfTheKinds()

@@ -107,17 +107,64 @@ public sealed class LocalAccountTotpSecondFactorTests : BaseSignedInAccountTests
         );
     }
 
-    #region Properties Tests
+    #region Kind Property Tests
 
     [Fact]
-    public void Properties_Always_DescribeTheTotpKind()
+    public void Kind_Always_IsTotp()
     {
         Assert.Equal(SecondFactorKinds.Totp, Factor.Kind);
+    }
+
+    #endregion
+
+    #region Order Property Tests
+
+    [Fact]
+    public void Order_Always_IsSecond()
+    {
         Assert.Equal(2, Factor.Order);
+    }
+
+    #endregion
+
+    #region RequiresScript Property Tests
+
+    [Fact]
+    public void RequiresScript_Always_IsFalse()
+    {
         Assert.False(Factor.RequiresScript);
+    }
+
+    #endregion
+
+    #region IsStandalone Property Tests
+
+    [Fact]
+    public void IsStandalone_Always_IsTrue()
+    {
         Assert.True(Factor.IsStandalone);
+    }
+
+    #endregion
+
+    #region RaisesAuthenticationContext Property Tests
+
+    [Fact]
+    public void RaisesAuthenticationContext_Always_IsTrue()
+    {
         Assert.True(Factor.RaisesAuthenticationContext);
-        Assert.Equal("AuthenticatorAppOption", Factor.GetDisplayName(Locale));
+    }
+
+    #endregion
+
+    #region GetDisplayName Tests
+
+    [Fact]
+    public void GetDisplayName_Locale_ReturnsItsWording()
+    {
+        var displayName = Factor.GetDisplayName(Locale);
+
+        Assert.Equal("AuthenticatorAppOption", displayName);
     }
 
     #endregion

@@ -13,7 +13,7 @@ namespace NCode.Identity.OpenId.Authentication.Interactive.Tests;
 /// </summary>
 public class InteractiveLocalesTests
 {
-    #region All Tests
+    #region All Property Tests
 
     [Fact]
     public void All_Always_ListsEnglishFirstThenGermanSpanishAndFrench()
@@ -33,7 +33,7 @@ public class InteractiveLocalesTests
 
     #endregion
 
-    #region ConnectionLabel Tests
+    #region ConnectionLabel Property Tests
 
     [Theory]
     [InlineData("en", "Sign in with")]

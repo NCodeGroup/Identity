@@ -9,6 +9,7 @@ using Moq;
 using NCode.Buffers;
 using NCode.Identity.Cryptography;
 using NCode.Identity.Mail;
+using NCode.Identity.OpenId.Accounts;
 using NCode.Identity.OpenId.Accounts.Authentication;
 using NCode.Identity.OpenId.Accounts.Authentication.Enrollments;
 using NCode.Identity.OpenId.Accounts.Authentication.SecondFactorNotices;
@@ -162,14 +163,44 @@ public sealed class LocalAccountTotpEnrollerTests : BaseSignedInAccountTests
         );
     }
 
-    #region Properties Tests
+    #region Kind Property Tests
 
     [Fact]
-    public void Properties_Always_DescribeTheTotpKind()
+    public void Kind_Always_IsTotp()
     {
         Assert.Equal(SecondFactorKinds.Totp, Enroller.Kind);
+    }
+
+    #endregion
+
+    #region RequiresScript Property Tests
+
+    [Fact]
+    public void RequiresScript_Always_IsFalse()
+    {
         Assert.False(Enroller.RequiresScript);
-        Assert.Equal("AuthenticatorAppName", Enroller.GetDisplayName(Locale));
+    }
+
+    #endregion
+
+    #region MaxNameLength Property Tests
+
+    [Fact]
+    public void MaxNameLength_Always_IsTheLimitOfAStoredCredential()
+    {
+        Assert.Equal(AccountMaxLengths.CredentialName, Enroller.MaxNameLength);
+    }
+
+    #endregion
+
+    #region GetDisplayName Tests
+
+    [Fact]
+    public void GetDisplayName_Locale_ReturnsItsWording()
+    {
+        var displayName = Enroller.GetDisplayName(Locale);
+
+        Assert.Equal("AuthenticatorAppName", displayName);
     }
 
     #endregion

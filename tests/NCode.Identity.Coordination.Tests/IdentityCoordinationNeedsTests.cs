@@ -8,7 +8,7 @@ namespace NCode.Identity.Coordination.Tests;
 
 public sealed class IdentityCoordinationNeedsTests
 {
-    #region All Tests
+    #region All Property Tests
 
     [Fact]
     public void All_Always_ListsEachNeedOnce()
@@ -20,10 +20,23 @@ public sealed class IdentityCoordinationNeedsTests
         Assert.Contains("identity.session-proof", features);
     }
 
+    #endregion
+
+    #region SecondFactorEnrollment Property Tests
+
     [Fact]
-    public void All_Always_KeepsAnEnrollmentAndASessionProofInRecords()
+    public void SecondFactorEnrollment_Always_IsARecord()
     {
         Assert.Equal(Primitives.Record, IdentityCoordinationNeeds.SecondFactorEnrollment.Primitive);
+    }
+
+    #endregion
+
+    #region SessionProof Property Tests
+
+    [Fact]
+    public void SessionProof_Always_IsARecord()
+    {
         Assert.Equal(Primitives.Record, IdentityCoordinationNeeds.SessionProof.Primitive);
     }
 

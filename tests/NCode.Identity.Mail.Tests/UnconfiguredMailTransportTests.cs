@@ -13,7 +13,7 @@ public class UnconfiguredMailTransportTests : BaseTests
             ValueTask.CompletedTask;
     }
 
-    #region IsConfigured Tests
+    #region IsConfigured Property Tests
 
     [Fact]
     public void IsConfigured_StandInTransport_IsFalse()

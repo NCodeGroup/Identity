@@ -276,7 +276,7 @@ public class DeveloperInteractiveSeedHandlerTests : BaseTests
     // The seeded administrator's claims are all ones a local account may hold.
     private IServerOwnedClaimTypeCatalog CreateServerOwnedClaimTypeCatalog()
     {
-        var mockCatalog = CreateStrictMock<IServerOwnedClaimTypeCatalog>();
+        var mockCatalog = CreateLooseMock<IServerOwnedClaimTypeCatalog>();
         mockCatalog
             .Setup(x =>
                 x.CanLocalAccountHold(

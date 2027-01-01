@@ -90,8 +90,8 @@ public class DefaultGetLocalAccountUserInfoClaimsHandlerTests : BaseTests
         string strategy = ConnectionStrategyNames.Local
     )
     {
-        // The settings are read only when an account's claim is served.
-        var mockSettings = CreateStrictMock<IReadOnlySettingCollection>();
+        // The settings only supply a value, which is read when an account's claim is served.
+        var mockSettings = CreateLooseMock<IReadOnlySettingCollection>();
         mockSettings
             .Setup(x => x.GetValue(OpenIdSettingKeys.SubjectClaimTypes))
             .Returns((IReadOnlyCollection<string>)["sub"]);

@@ -41,7 +41,7 @@ namespace NCode.Identity.OpenId.Authentication.Interactive;
 /// antiforgery token, so the server-driven cookie challenge/redirect flow is preserved. The self-service surface serves
 /// the cookie only while the session it names is active.
 /// </summary>
-internal sealed class InteractiveAuthenticationEndpointHandler(
+internal sealed partial class InteractiveAuthenticationEndpointHandler(
     IInteractiveCredentialVerifier credentialVerifier,
     IPrincipalResolver principalResolver,
     IConsentService consentService,
@@ -1012,6 +1012,41 @@ internal sealed class InteractiveAuthenticationEndpointHandler(
             return TypedResults.Redirect(invalidCredentialsRedirect);
         }
 
+        return await FinalizeSignInAsync(
+            httpContext,
+            openIdContext,
+            selectedConnection,
+            principal,
+            safeReturnUrl,
+            languageTag,
+            httpContext.RequestAborted
+        );
+    }
+
+    /// <summary>
+    /// Finalizes a sign-in whose credential is verified: every sign-in runs it once its credential is verified
+    /// (ADR-1562 section 6). It normalizes the subject to the stable principal, validates the end user's standing,
+    /// selects and begins a second factor when the account needs one, and otherwise creates the session and redirects
+    /// to the return URL.
+    /// </summary>
+    /// <param name="httpContext">The current request.</param>
+    /// <param name="openIdContext">The <see cref="OpenIdContext"/> associated with the current request.</param>
+    /// <param name="connection">The connection that verified the credential.</param>
+    /// <param name="principal">The principal whose credential is verified.</param>
+    /// <param name="safeReturnUrl">The return URL, which is local to the server.</param>
+    /// <param name="languageTag">The language tag the page carries, or <see langword="null"/>.</param>
+    /// <param name="cancellationToken">The token to monitor for cancellation requests.</param>
+    /// <returns>The response that continues or refuses the sign-in.</returns>
+    private async ValueTask<IResult> FinalizeSignInAsync(
+        HttpContext httpContext,
+        OpenIdContext openIdContext,
+        ResolvedConnection connection,
+        ClaimsPrincipal principal,
+        string safeReturnUrl,
+        string? languageTag,
+        CancellationToken cancellationToken
+    )
+    {
         // Resolve the verified credential to the stable, server-owned principal id and normalize the cookie subject to
         // it, so the session, every subsequent authorize request, and the grants they issue all key on the single
         // principal regardless of how the user authenticates (ADR-1035). Without this the interactive path would carry
@@ -1020,19 +1055,15 @@ internal sealed class InteractiveAuthenticationEndpointHandler(
         // every ticket-construction site (ADR-1035).
         principal = await NormalizeSubjectToPrincipalAsync(
             openIdContext,
-            selectedConnection,
+            connection,
             principal,
-            httpContext.RequestAborted
+            cancellationToken
         );
 
         // The end user's standing is validated before a session is created, so a blocked principal or a disabled
         // account signs in nowhere.
         // See ADR-1229.
-        var standing = await ValidateStandingAsync(
-            openIdContext,
-            principal,
-            httpContext.RequestAborted
-        );
+        var standing = await ValidateStandingAsync(openIdContext, principal, cancellationToken);
         if (standing.HasError)
         {
             return await RefuseSignInAsync(
@@ -1041,7 +1072,7 @@ internal sealed class InteractiveAuthenticationEndpointHandler(
                 safeReturnUrl,
                 languageTag,
                 standing.Error,
-                httpContext.RequestAborted
+                cancellationToken
             );
         }
 
@@ -1050,9 +1081,9 @@ internal sealed class InteractiveAuthenticationEndpointHandler(
         // See ADR-1566.
         var offeredFactors = await SelectSecondFactorsAsync(
             openIdContext,
-            selectedConnection,
+            connection,
             principal,
-            httpContext.RequestAborted
+            cancellationToken
         );
         if (offeredFactors is null)
         {
@@ -1065,7 +1096,7 @@ internal sealed class InteractiveAuthenticationEndpointHandler(
                 safeReturnUrl,
                 languageTag,
                 accessDenied,
-                httpContext.RequestAborted
+                cancellationToken
             );
         }
 
@@ -1074,14 +1105,14 @@ internal sealed class InteractiveAuthenticationEndpointHandler(
             return await BeginSecondFactorAsync(
                 httpContext,
                 openIdContext,
-                selectedConnection,
+                connection,
                 principal,
                 offeredFactors[0],
                 [offeredFactors[0].Kind],
                 safeReturnUrl,
                 languageTag,
                 pending: null,
-                httpContext.RequestAborted
+                cancellationToken
             );
         }
 
@@ -1114,12 +1145,7 @@ internal sealed class InteractiveAuthenticationEndpointHandler(
 
         // Establish a server-side session and mint its opaque `sid` onto the cookie principal so every subsequent
         // authorize request resolves the same session and the `sid` claim can be emitted into issued tokens.
-        return await CompleteSignInAsync(
-            httpContext,
-            principal,
-            safeReturnUrl,
-            httpContext.RequestAborted
-        );
+        return await CompleteSignInAsync(httpContext, principal, safeReturnUrl, cancellationToken);
     }
 
     /// <summary>

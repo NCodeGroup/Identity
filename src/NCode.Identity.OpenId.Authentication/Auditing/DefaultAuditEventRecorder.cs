@@ -731,6 +731,130 @@ internal class DefaultAuditEventRecorder(
         return EventPublisher.PublishAsync(auditEvent, cancellationToken);
     }
 
+    /// <inheritdoc />
+    // See ADR-1351 and ADR-1566.
+    [SuppressMessage(
+        "Design",
+        "NCID0003",
+        Justification = "The work follows a committed change and runs on its own bounded token, so no caller can pass a token that drops it (ADR-1351)."
+    )]
+    public ValueTask RecordSecondFactorEnrolledAsync(
+        OpenIdContext openIdContext,
+        string subjectId,
+        string localAccountId,
+        string kind,
+        string credentialId
+    )
+    {
+        var now = TimeProvider.GetUtcNow();
+        var auditEvent = new SecondFactorEnrollmentAuditEvent
+        {
+            EventId = Guid.CreateVersion7(now),
+            EventTime = now,
+            EventSource = AuditEventSources.OpenId,
+            TenantId = openIdContext.Tenant.TenantId,
+            TenantEnvironmentType = GetTenantEnvironmentType(openIdContext),
+            SubjectId = subjectId,
+            Actor = AuditActor.EndUser(subjectId),
+            Request = CreateRequest(openIdContext),
+            Outcome = AuditOutcome.Success,
+            LocalAccountId = localAccountId,
+            Kind = kind,
+            CredentialId = credentialId,
+        };
+
+        return PublishAfterCommitAsync(auditEvent);
+    }
+
+    /// <inheritdoc />
+    // See ADR-1351 and ADR-1566.
+    [SuppressMessage(
+        "Design",
+        "NCID0003",
+        Justification = "The work follows a committed change and runs on its own bounded token, so no caller can pass a token that drops it (ADR-1351)."
+    )]
+    public ValueTask RecordSecondFactorRemovedAsync(
+        OpenIdContext openIdContext,
+        string subjectId,
+        string localAccountId,
+        string kind,
+        string credentialId
+    )
+    {
+        var now = TimeProvider.GetUtcNow();
+        var auditEvent = new SecondFactorRemovalAuditEvent
+        {
+            EventId = Guid.CreateVersion7(now),
+            EventTime = now,
+            EventSource = AuditEventSources.OpenId,
+            TenantId = openIdContext.Tenant.TenantId,
+            TenantEnvironmentType = GetTenantEnvironmentType(openIdContext),
+            SubjectId = subjectId,
+            Actor = AuditActor.EndUser(subjectId),
+            Request = CreateRequest(openIdContext),
+            Outcome = AuditOutcome.Success,
+            LocalAccountId = localAccountId,
+            Kind = kind,
+            CredentialId = credentialId,
+        };
+
+        return PublishAfterCommitAsync(auditEvent);
+    }
+
+    /// <inheritdoc />
+    public ValueTask RecordReauthenticatedAsync(
+        OpenIdContext openIdContext,
+        string subjectId,
+        string localAccountId,
+        CancellationToken cancellationToken
+    )
+    {
+        var now = TimeProvider.GetUtcNow();
+        var auditEvent = new ReauthenticationAuditEvent
+        {
+            EventId = Guid.CreateVersion7(now),
+            EventTime = now,
+            EventSource = AuditEventSources.OpenId,
+            TenantId = openIdContext.Tenant.TenantId,
+            TenantEnvironmentType = GetTenantEnvironmentType(openIdContext),
+            SubjectId = subjectId,
+            Actor = AuditActor.EndUser(subjectId),
+            Request = CreateRequest(openIdContext),
+            Outcome = AuditOutcome.Success,
+            LocalAccountId = localAccountId,
+        };
+
+        return EventPublisher.PublishAsync(auditEvent, cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public ValueTask RecordReauthenticationFailedAsync(
+        OpenIdContext openIdContext,
+        string subjectId,
+        string localAccountId,
+        string errorCode,
+        CancellationToken cancellationToken
+    )
+    {
+        var now = TimeProvider.GetUtcNow();
+        var auditEvent = new ReauthenticationAuditEvent
+        {
+            EventId = Guid.CreateVersion7(now),
+            EventTime = now,
+            EventSource = AuditEventSources.OpenId,
+            TenantId = openIdContext.Tenant.TenantId,
+            TenantEnvironmentType = GetTenantEnvironmentType(openIdContext),
+            SubjectId = subjectId,
+            Actor = AuditActor.EndUser(subjectId),
+            Request = CreateRequest(openIdContext),
+            Outcome = AuditOutcome.Failure,
+            Error = new AuditError(errorCode),
+            LocalAccountId = localAccountId,
+        };
+
+        return EventPublisher.PublishAsync(auditEvent, cancellationToken);
+    }
+
     /// <summary>
     /// Publishes an audit record that follows a committed change on one bounded token of its own, so the request's
     /// cancellation never drops it. A failure, its timeout included, is logged and never turns a committed change into

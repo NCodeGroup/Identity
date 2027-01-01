@@ -97,8 +97,27 @@ public static class OpenIdAuditEventNames
     public const string EmailVerification = "email.verification";
 
     /// <summary>
-    /// An end user completed, or failed, a second factor at sign-in.
+    /// An end user completed, or failed, a second factor at sign-in or while confirming their identity.
     /// </summary>
     // See ADR-1533.
     public const string SecondFactor = "subject.second_factor";
+
+    /// <summary>
+    /// A signed-in end user presented their password again, and it was right or refused, before a change of their
+    /// second factors.
+    /// </summary>
+    // See ADR-1566.
+    public const string Reauthentication = "subject.reauthentication";
+
+    /// <summary>
+    /// An end user enrolled a second-factor credential.
+    /// </summary>
+    // See ADR-1566.
+    public const string SecondFactorEnrollment = "second_factor.enrollment";
+
+    /// <summary>
+    /// An end user removed one of their second-factor credentials.
+    /// </summary>
+    // See ADR-1566.
+    public const string SecondFactorRemoval = "second_factor.removal";
 }

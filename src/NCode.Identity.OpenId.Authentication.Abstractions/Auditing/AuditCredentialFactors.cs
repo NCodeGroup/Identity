@@ -6,8 +6,8 @@ using JetBrains.Annotations;
 namespace NCode.Identity.OpenId.Authentication.Auditing;
 
 /// <summary>
-/// The well-known credential factors an end user proves as a second factor at sign-in, recorded as the
-/// <c>details.factor</c> of a <see cref="SecondFactorAuditEvent"/>.
+/// The well-known credential factors an end user proves as a second factor at sign-in or while confirming their
+/// identity, recorded as the <c>details.factor</c> of a <see cref="SecondFactorAuditEvent"/>.
 /// </summary>
 /// <remarks>
 /// The factors are an open vocabulary: an extension that adds a second factor of its own passes its own name. Names are
@@ -22,4 +22,10 @@ public static class AuditCredentialFactors
     /// </summary>
     // See ADR-1533.
     public const string EmailCode = "email_code";
+
+    /// <summary>
+    /// The second factor that a code of an authenticator app proves.
+    /// </summary>
+    // See ADR-1567.
+    public const string Totp = "totp";
 }

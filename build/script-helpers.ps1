@@ -6,7 +6,8 @@
 .DESCRIPTION
     Get-RelativePath returns the path from a base folder to a path with `/` separators. Get-Field returns a property of
     an object that ConvertFrom-Json made, matching the name case-sensitively, and $null when the value is not such an
-    object or has no such property. The file sets no strict mode and declares no parameters: the caller's apply.
+    object or has no such property. Get-MaxCpuCountArgument returns the MSBuild argument that caps its parallel nodes.
+    The file sets no strict mode and declares no parameters: the caller's apply.
 #>
 
 # The path from $Base to $Path with `/` separators, as a problem or report names a file.
@@ -25,4 +26,13 @@ function Get-Field([object]$Value, [string]$Name) {
         return $null
     }
     return $property.Value
+}
+
+# The argument that caps the parallel nodes of dotnet restore, build and test, which all pass it to MSBuild; 0 lets
+# MSBuild start one for each core.
+function Get-MaxCpuCountArgument([int]$MaxCpuCount) {
+    if ($MaxCpuCount -gt 0) {
+        return "-maxcpucount:$MaxCpuCount"
+    }
+    return '-maxcpucount'
 }

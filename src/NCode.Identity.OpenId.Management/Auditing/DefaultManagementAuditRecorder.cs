@@ -420,6 +420,34 @@ internal class DefaultManagementAuditRecorder(
     }
 
     /// <inheritdoc />
+    public ValueTask RecordConnectionSecretChangedAsync(
+        HttpContext httpContext,
+        string tenantId,
+        string connectionId,
+        string secretId,
+        string changeType,
+        JsonElement? resourceValues
+    )
+    {
+        var now = TimeProvider.GetUtcNow();
+        var auditEvent = new ConnectionSecretChangedAuditEvent
+        {
+            EventId = Guid.CreateVersion7(now),
+            EventTime = now,
+            EventSource = AuditEventSources.Management,
+            TenantId = tenantId,
+            Request = CreateRequest(httpContext),
+            Outcome = AuditOutcome.Success,
+            ConnectionId = connectionId,
+            ResourceId = secretId,
+            ChangeType = changeType,
+            ResourceValues = resourceValues,
+        };
+
+        return RecordAsync(httpContext, tenantId, auditEvent);
+    }
+
+    /// <inheritdoc />
     public ValueTask RecordResourceChangeAsync(
         HttpContext httpContext,
         ResourceChangeAuditEvent auditEvent

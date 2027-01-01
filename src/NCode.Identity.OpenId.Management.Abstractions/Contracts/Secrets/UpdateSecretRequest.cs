@@ -8,8 +8,13 @@ namespace NCode.Identity.OpenId.Management.Contracts.Secrets;
 
 /// <summary>
 /// Represents the request body to update the metadata of an existing owner's secret. Key material is immutable once
-/// generated; to replace it, create a new one and delete the old one, or rotate a client secret.
+/// stored; to replace it, create a new one and delete the old one, or rotate a client's secret, a tenant's key or a
+/// connection's secret.
 /// </summary>
+/// <remarks>
+/// A connection's shared secret takes <see cref="ExpiresWhen"/> alone, at which it also retires, and an update that
+/// names any other member for one is refused.
+/// </remarks>
 [PublicAPI]
 [ExcludeFromCodeCoverage]
 public sealed class UpdateSecretRequest

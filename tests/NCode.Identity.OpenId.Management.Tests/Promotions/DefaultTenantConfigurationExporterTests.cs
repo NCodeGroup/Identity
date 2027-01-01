@@ -162,23 +162,16 @@ public sealed class DefaultTenantConfigurationExporterTests : IDisposable
             .Verifiable();
 
     private static PersistedConnection CreateConnection(string name) =>
-        new()
+        new PersistedConnectionBuilder
         {
             TenantId = TenantId,
             ConnectionId = $"id-of-{name}",
             Name = name,
-            Strategy = "local",
             DisplayName = $"Display of {name}",
-            IsSystem = false,
             IsEnabled = false,
             Options = Json("""{"store":"default"}"""),
-            Settings = new PersistedConnectionSettings
-            {
-                TenantId = TenantId,
-                ConnectionId = $"id-of-{name}",
-                Value = Json("""{"connection-setting":4}"""),
-            },
-        };
+            Settings = Json("""{"connection-setting":4}"""),
+        }.Build();
 
     private static JsonElement Json(string json) => JsonElement.Parse(json);
 

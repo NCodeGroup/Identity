@@ -751,6 +751,8 @@ const NCode.Identity.OpenId.Persistence.DataContracts.BasePersistedConnectionRes
 abstract NCode.Identity.OpenId.Persistence.DataContracts.BasePersistedConnectionResource.ResourceType.get -> string!
 virtual NCode.Identity.OpenId.Persistence.DataContracts.BasePersistedConnectionResource.ResourceId.get -> string!
 override NCode.Identity.OpenId.Persistence.DataContracts.PersistedConnection.ResourceType.get -> string!
+override NCode.Identity.OpenId.Persistence.DataContracts.PersistedConnectionSecret.ResourceType.get -> string!
+override NCode.Identity.OpenId.Persistence.DataContracts.PersistedConnectionSecrets.ResourceType.get -> string!
 override NCode.Identity.OpenId.Persistence.DataContracts.PersistedConnectionSettings.ResourceType.get -> string!
 NCode.Identity.OpenId.Persistence.DataContracts.BasePersistedConnectionResource
 NCode.Identity.OpenId.Persistence.DataContracts.BasePersistedConnectionResource.BasePersistedConnectionResource() -> void
@@ -760,6 +762,44 @@ NCode.Identity.OpenId.Persistence.DataContracts.BasePersistedConnectionResource.
 NCode.Identity.OpenId.Persistence.DataContracts.BasePersistedConnectionResource.ConnectionId.init -> void
 NCode.Identity.OpenId.Persistence.DataContracts.BasePersistedConnectionResource.TenantId.get -> string!
 NCode.Identity.OpenId.Persistence.DataContracts.BasePersistedConnectionResource.TenantId.init -> void
+NCode.Identity.OpenId.Persistence.DataContracts.ConnectionSignInProjection
+NCode.Identity.OpenId.Persistence.DataContracts.ConnectionSignInProjection.ConnectionId.get -> string!
+NCode.Identity.OpenId.Persistence.DataContracts.ConnectionSignInProjection.ConnectionId.init -> void
+NCode.Identity.OpenId.Persistence.DataContracts.ConnectionSignInProjection.ConnectionSignInProjection() -> void
+NCode.Identity.OpenId.Persistence.DataContracts.ConnectionSignInProjection.DisplayName.get -> string!
+NCode.Identity.OpenId.Persistence.DataContracts.ConnectionSignInProjection.DisplayName.init -> void
+NCode.Identity.OpenId.Persistence.DataContracts.ConnectionSignInProjection.IsEnabled.get -> bool
+NCode.Identity.OpenId.Persistence.DataContracts.ConnectionSignInProjection.IsEnabled.init -> void
+NCode.Identity.OpenId.Persistence.DataContracts.ConnectionSignInProjection.Name.get -> string!
+NCode.Identity.OpenId.Persistence.DataContracts.ConnectionSignInProjection.Name.init -> void
+NCode.Identity.OpenId.Persistence.DataContracts.ConnectionSignInProjection.Options.get -> System.Text.Json.JsonElement
+NCode.Identity.OpenId.Persistence.DataContracts.ConnectionSignInProjection.Options.init -> void
+NCode.Identity.OpenId.Persistence.DataContracts.ConnectionSignInProjection.Settings.get -> System.Text.Json.JsonElement
+NCode.Identity.OpenId.Persistence.DataContracts.ConnectionSignInProjection.Settings.init -> void
+NCode.Identity.OpenId.Persistence.DataContracts.ConnectionSignInProjection.Strategy.get -> string!
+NCode.Identity.OpenId.Persistence.DataContracts.ConnectionSignInProjection.Strategy.init -> void
+NCode.Identity.OpenId.Persistence.DataContracts.ConnectionSignInProjection.TenantId.get -> string!
+NCode.Identity.OpenId.Persistence.DataContracts.ConnectionSignInProjection.TenantId.init -> void
+NCode.Identity.OpenId.Persistence.DataContracts.ConnectionSummaryProjection
+NCode.Identity.OpenId.Persistence.DataContracts.ConnectionSummaryProjection.ConcurrencyToken.get -> string!
+NCode.Identity.OpenId.Persistence.DataContracts.ConnectionSummaryProjection.ConcurrencyToken.init -> void
+NCode.Identity.OpenId.Persistence.DataContracts.ConnectionSummaryProjection.ConnectionId.get -> string!
+NCode.Identity.OpenId.Persistence.DataContracts.ConnectionSummaryProjection.ConnectionId.init -> void
+NCode.Identity.OpenId.Persistence.DataContracts.ConnectionSummaryProjection.ConnectionSummaryProjection() -> void
+NCode.Identity.OpenId.Persistence.DataContracts.ConnectionSummaryProjection.DisplayName.get -> string!
+NCode.Identity.OpenId.Persistence.DataContracts.ConnectionSummaryProjection.DisplayName.init -> void
+NCode.Identity.OpenId.Persistence.DataContracts.ConnectionSummaryProjection.IsEnabled.get -> bool
+NCode.Identity.OpenId.Persistence.DataContracts.ConnectionSummaryProjection.IsEnabled.init -> void
+NCode.Identity.OpenId.Persistence.DataContracts.ConnectionSummaryProjection.IsSystem.get -> bool
+NCode.Identity.OpenId.Persistence.DataContracts.ConnectionSummaryProjection.IsSystem.init -> void
+NCode.Identity.OpenId.Persistence.DataContracts.ConnectionSummaryProjection.Name.get -> string!
+NCode.Identity.OpenId.Persistence.DataContracts.ConnectionSummaryProjection.Name.init -> void
+NCode.Identity.OpenId.Persistence.DataContracts.ConnectionSummaryProjection.Options.get -> System.Text.Json.JsonElement
+NCode.Identity.OpenId.Persistence.DataContracts.ConnectionSummaryProjection.Options.init -> void
+NCode.Identity.OpenId.Persistence.DataContracts.ConnectionSummaryProjection.Strategy.get -> string!
+NCode.Identity.OpenId.Persistence.DataContracts.ConnectionSummaryProjection.Strategy.init -> void
+NCode.Identity.OpenId.Persistence.DataContracts.ConnectionSummaryProjection.TenantId.get -> string!
+NCode.Identity.OpenId.Persistence.DataContracts.ConnectionSummaryProjection.TenantId.init -> void
 NCode.Identity.OpenId.Persistence.DataContracts.ISupportPersistedConnectionResource
 NCode.Identity.OpenId.Persistence.DataContracts.PersistedConnection
 NCode.Identity.OpenId.Persistence.DataContracts.PersistedConnection.DisplayName.get -> string!
@@ -773,6 +813,8 @@ NCode.Identity.OpenId.Persistence.DataContracts.PersistedConnection.Name.init ->
 NCode.Identity.OpenId.Persistence.DataContracts.PersistedConnection.Options.get -> System.Text.Json.JsonElement
 NCode.Identity.OpenId.Persistence.DataContracts.PersistedConnection.Options.set -> void
 NCode.Identity.OpenId.Persistence.DataContracts.PersistedConnection.PersistedConnection() -> void
+NCode.Identity.OpenId.Persistence.DataContracts.PersistedConnection.Secrets.get -> NCode.Identity.OpenId.Persistence.DataContracts.PersistedConnectionSecrets!
+NCode.Identity.OpenId.Persistence.DataContracts.PersistedConnection.Secrets.set -> void
 NCode.Identity.OpenId.Persistence.DataContracts.PersistedConnection.Settings.get -> NCode.Identity.OpenId.Persistence.DataContracts.PersistedConnectionSettings!
 NCode.Identity.OpenId.Persistence.DataContracts.PersistedConnection.Settings.set -> void
 NCode.Identity.OpenId.Persistence.DataContracts.PersistedConnection.Strategy.get -> string!
@@ -781,18 +823,33 @@ NCode.Identity.OpenId.Persistence.DataContracts.PersistedConnectionResource<TVal
 NCode.Identity.OpenId.Persistence.DataContracts.PersistedConnectionResource<TValue>.PersistedConnectionResource() -> void
 NCode.Identity.OpenId.Persistence.DataContracts.PersistedConnectionResource<TValue>.Value.get -> TValue
 NCode.Identity.OpenId.Persistence.DataContracts.PersistedConnectionResource<TValue>.Value.set -> void
+NCode.Identity.OpenId.Persistence.DataContracts.PersistedConnectionSecret
+NCode.Identity.OpenId.Persistence.DataContracts.PersistedConnectionSecret.PersistedConnectionSecret() -> void
+NCode.Identity.OpenId.Persistence.DataContracts.PersistedConnectionSecrets
+NCode.Identity.OpenId.Persistence.DataContracts.PersistedConnectionSecrets.PersistedConnectionSecrets() -> void
 NCode.Identity.OpenId.Persistence.DataContracts.PersistedConnectionSettings
 NCode.Identity.OpenId.Persistence.DataContracts.PersistedConnectionSettings.PersistedConnectionSettings() -> void
 NCode.Identity.OpenId.Persistence.ISupportConnectionId
 NCode.Identity.OpenId.Persistence.ISupportConnectionId.ConnectionId.get -> string!
+NCode.Identity.OpenId.Persistence.ISupportConnectionStrategy
+NCode.Identity.OpenId.Persistence.ISupportConnectionStrategy.Name.get -> string!
+NCode.Identity.OpenId.Persistence.ISupportConnectionStrategy.Options.get -> System.Text.Json.JsonElement
+NCode.Identity.OpenId.Persistence.ISupportConnectionStrategy.Strategy.get -> string!
 NCode.Identity.OpenId.Persistence.Stores.IConnectionStore
+NCode.Identity.OpenId.Persistence.Stores.IConnectionStore.AddSecretAsync(string! connectionId, NCode.Identity.Secrets.Persistence.DataContracts.PersistedSecret! persistedSecret, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
 NCode.Identity.OpenId.Persistence.Stores.IConnectionStore.GetAllAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<System.Collections.Generic.IReadOnlyList<NCode.Identity.OpenId.Persistence.DataContracts.PersistedConnection!>!>
-NCode.Identity.OpenId.Persistence.Stores.IConnectionStore.GetByStrategyAsync(string! strategy, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<System.Collections.Generic.IReadOnlyList<NCode.Identity.OpenId.Persistence.DataContracts.PersistedConnection!>!>
-NCode.Identity.OpenId.Persistence.Stores.IConnectionStore.GetEnabledAsync(System.Collections.Generic.IReadOnlyCollection<string!>? names, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<System.Collections.Generic.IReadOnlyList<NCode.Identity.OpenId.Persistence.DataContracts.PersistedConnection!>!>
+NCode.Identity.OpenId.Persistence.Stores.IConnectionStore.GetEnabledSignInProjectionsAsync(System.Collections.Generic.IReadOnlyCollection<string!>? names, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<System.Collections.Generic.IReadOnlyList<NCode.Identity.OpenId.Persistence.DataContracts.ConnectionSignInProjection!>!>
 NCode.Identity.OpenId.Persistence.Stores.IConnectionStore.GetByNameOrDefaultAsync(string! name, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<NCode.Identity.OpenId.Persistence.DataContracts.PersistedConnection?>
 NCode.Identity.OpenId.Persistence.Stores.IConnectionStore.GetOrDefaultAsync(string! connectionId, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<NCode.Identity.OpenId.Persistence.DataContracts.PersistedConnection?>
-NCode.Identity.OpenId.Persistence.Stores.IConnectionStore.GetPageAsync(NCode.Identity.Persistence.Stores.PageRequest page, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<NCode.Identity.Persistence.Stores.PagedResult<NCode.Identity.OpenId.Persistence.DataContracts.PersistedConnection!>!>
+NCode.Identity.OpenId.Persistence.Stores.IConnectionStore.GetSecretOrDefaultAsync(string! connectionId, string! secretId, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<NCode.Identity.OpenId.Persistence.DataContracts.PersistedConnectionSecret?>
+NCode.Identity.OpenId.Persistence.Stores.IConnectionStore.GetSecretsOrDefaultAsync(string! connectionId, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<NCode.Identity.OpenId.Persistence.DataContracts.PersistedConnectionSecrets?>
+NCode.Identity.OpenId.Persistence.Stores.IConnectionStore.GetSignInProjectionByNameOrDefaultAsync(string! name, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<NCode.Identity.OpenId.Persistence.DataContracts.ConnectionSignInProjection?>
+NCode.Identity.OpenId.Persistence.Stores.IConnectionStore.GetSignInProjectionOrDefaultAsync(string! connectionId, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<NCode.Identity.OpenId.Persistence.DataContracts.ConnectionSignInProjection?>
+NCode.Identity.OpenId.Persistence.Stores.IConnectionStore.GetSummaryProjectionPageAsync(NCode.Identity.Persistence.Stores.PageRequest page, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<NCode.Identity.Persistence.Stores.PagedResult<NCode.Identity.OpenId.Persistence.DataContracts.ConnectionSummaryProjection!>!>
+NCode.Identity.OpenId.Persistence.Stores.IConnectionStore.GetSummaryProjectionsByStrategyAsync(string! strategy, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<System.Collections.Generic.IReadOnlyList<NCode.Identity.OpenId.Persistence.DataContracts.ConnectionSummaryProjection!>!>
 NCode.Identity.OpenId.Persistence.Stores.IConnectionStore.RemoveAsync(string! connectionId, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
+NCode.Identity.OpenId.Persistence.Stores.IConnectionStore.RemoveSecretAsync(string! connectionId, string! secretId, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<bool>
+NCode.Identity.OpenId.Persistence.Stores.IConnectionStore.UpdateSecretAsync(string! connectionId, NCode.Identity.Secrets.Persistence.DataContracts.PersistedSecret! persistedSecret, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
 NCode.Identity.OpenId.Persistence.Stores.IConnectionStore.UpdateSettingsAsync(NCode.Identity.OpenId.Persistence.DataContracts.PersistedConnectionSettings! persistedConnectionSettings, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
 const NCode.Identity.OpenId.Persistence.DataContracts.PersistedRevokedManagementKey.ControlPlaneSource = "control-plane" -> string!
 const NCode.Identity.OpenId.Persistence.DataContracts.PersistedRevokedManagementKey.OfflineSource = "offline" -> string!

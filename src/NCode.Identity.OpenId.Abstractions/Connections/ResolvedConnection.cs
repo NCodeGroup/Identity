@@ -8,16 +8,17 @@ using NCode.Identity.Settings;
 namespace NCode.Identity.OpenId.Connections;
 
 /// <summary>
-/// Contains a connection of a tenant together with its registered strategy and its effective settings.
+/// Contains a connection of a tenant together with its registered strategy and its effective settings. It carries none
+/// of the connection's credentials, which <see cref="IConnectionCredentialProvider"/> reads on each use.
 /// </summary>
-// See ADR-1535.
+// See ADR-1535 and ADR-1563.
 [PublicAPI]
 public sealed class ResolvedConnection
 {
     /// <summary>
-    /// Gets the persisted connection.
+    /// Gets the sign-in projection of the connection.
     /// </summary>
-    public required PersistedConnection Connection { get; init; }
+    public required ConnectionSignInProjection Connection { get; init; }
 
     /// <summary>
     /// Gets the registered strategy of the connection.

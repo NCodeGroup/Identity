@@ -1,7 +1,6 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: Apache-2.0
 
-using System.Text.Json;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -80,6 +79,7 @@ public sealed class TenantStoreCellRemovalTests : IAsyncLifetime
         int ResourceServers,
         int Scopes,
         int ResourceServerSecrets,
+        int ConnectionSecrets,
         int RoleAssignments,
         int Grants,
         int FederatedPrincipals,
@@ -242,23 +242,12 @@ public sealed class TenantStoreCellRemovalTests : IAsyncLifetime
         await DbContext.SaveChangesAsync(cancellationToken);
 
         await connectionStore.AddAsync(
-            new PersistedConnection
+            new PersistedConnectionBuilder
             {
                 TenantId = tenantId,
                 ConnectionId = $"{tenantId}-connection",
-                Name = "local",
-                Strategy = "local",
-                DisplayName = "Username and password",
-                IsSystem = false,
-                IsEnabled = true,
-                Options = JsonSerializer.SerializeToElement(new { store = "default" }),
-                Settings = new PersistedConnectionSettings
-                {
-                    TenantId = tenantId,
-                    ConnectionId = $"{tenantId}-connection",
-                    Value = JsonSerializer.SerializeToElement(new Dictionary<string, object>()),
-                },
-            },
+                Secrets = [CreateSecret($"{tenantId}-connection-secret")],
+            }.Build(),
             cancellationToken
         );
         await DbContext.SaveChangesAsync(cancellationToken);
@@ -376,6 +365,10 @@ public sealed class TenantStoreCellRemovalTests : IAsyncLifetime
                 .Set<ResourceServerSecretEntity>()
                 .IgnoreQueryFilters()
                 .CountAsync(cancellationToken),
+            ConnectionSecrets: await DbContext
+                .Set<ConnectionSecretEntity>()
+                .IgnoreQueryFilters()
+                .CountAsync(cancellationToken),
             RoleAssignments: await DbContext
                 .Set<RoleAssignmentEntity>()
                 .IgnoreQueryFilters()
@@ -408,7 +401,7 @@ public sealed class TenantStoreCellRemovalTests : IAsyncLifetime
         await SeedFullTenantAsync(TenantTwoId, CancellationToken.None);
 
         Assert.Equal(
-            new RowCounts(2, 4, 6, 2, 4, 2, 2, 2, 2, 2, 2, 2),
+            new RowCounts(2, 4, 8, 2, 4, 2, 2, 2, 2, 2, 2, 2, 2),
             await CountRowsAsync(CancellationToken.None)
         );
 
@@ -418,7 +411,7 @@ public sealed class TenantStoreCellRemovalTests : IAsyncLifetime
 
         Assert.True(removed);
         Assert.Equal(
-            new RowCounts(1, 2, 3, 1, 2, 1, 1, 1, 1, 1, 1, 1),
+            new RowCounts(1, 2, 4, 1, 2, 1, 1, 1, 1, 1, 1, 1, 1),
             await CountRowsAsync(CancellationToken.None)
         );
 

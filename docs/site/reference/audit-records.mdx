@@ -199,6 +199,8 @@ protocol and the management planes (`AuditResourceTypes`). The management types 
 | `client.secret`          | A secret belonging to a client.                                                                                                                                        |
 | `tenant`                 | An OpenID tenant.                                                                                                                                                      |
 | `tenant.secret`          | A secret belonging to a tenant.                                                                                                                                        |
+| `connection`             | A connection that a tenant signs users in through.                                                                                                                     |
+| `connection.secret`      | A credential that a connection presents to its upstream provider.                                                                                                      |
 | `platform`               | The platform, the deployment root.                                                                                                                                     |
 | `team`                   | A team: a grouping of related tenants.                                                                                                                                 |
 | `resource_server`        | A resource server (an API, in Auth0 terms).                                                                                                                            |
@@ -462,6 +464,8 @@ promotion's report. An export and a release are recorded in the source cell and 
 | `client.secret`                     | `client`                                                                       |
 | `tenant`                            | `team`                                                                         |
 | `tenant.secret`                     | `tenant`                                                                       |
+| `connection`                        | none                                                                           |
+| `connection.secret`                 | `connection`                                                                   |
 | `platform`                          | none                                                                           |
 | `team`                              | none                                                                           |
 | `resource_server`                   | none                                                                           |
@@ -473,10 +477,12 @@ promotion's report. An export and a release are recorded in the source cell and 
 | `local_account`                     | none                                                                           |
 | `audit_stream`                      | none                                                                           |
 
-For example, `client.secret.created` lists the secret first and its client second. An initial access token is recorded
-as `initial_access_token.created`; the record never carries the token itself. A role a principal is granted or revoked
-is recorded as `role_assignment.created` or `role_assignment.deleted`: `subject_id` is the principal, `resource_values`
-carries the `assignmentId`, `principalId` and `roleName`, and a grant the principal already holds records nothing.
+For example, `client.secret.created` lists the secret first and its client second. A rotation of a connection's
+credential records `connection.secret.created` for the replacement and, when it bounds the rotated one's expiry,
+`connection.secret.updated` for that. An initial access token is recorded as `initial_access_token.created`; the record
+never carries the token itself. A role a principal is granted or revoked is recorded as `role_assignment.created` or
+`role_assignment.deleted`: `subject_id` is the principal, `resource_values` carries the `assignmentId`, `principalId`
+and `roleName`, and a grant the principal already holds records nothing.
 
 ## Where records go
 

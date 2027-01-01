@@ -64,23 +64,15 @@ public sealed class DefaultFederatedIdentityLinkingPolicyTests : BaseTests
 
         return new ResolvedConnection
         {
-            Connection = new PersistedConnection
+            Connection = new PersistedConnectionBuilder
             {
                 TenantId = TenantId,
                 ConnectionId = ConnectionId,
                 Name = "upstream",
                 Strategy = ConnectionStrategyNames.Local,
                 DisplayName = "Upstream",
-                IsSystem = false,
-                IsEnabled = true,
                 Options = JsonElements.EmptyObject,
-                Settings = new PersistedConnectionSettings
-                {
-                    TenantId = TenantId,
-                    ConnectionId = ConnectionId,
-                    Value = JsonElements.EmptyObject,
-                },
-            },
+            }.BuildSignInProjection(),
             Strategy = CreateLooseMock<IConnectionStrategy>().Object,
             Settings = settings.Object,
         };

@@ -16,15 +16,21 @@ public sealed class SecretEnvelopeStoreTests : IAsyncLifetime
     private const string TenantId = "tenant-1";
     private const string OtherTenantId = "tenant-2";
 
+    private MockRepository MockRepository { get; } = new(MockBehavior.Strict);
+    private Mock<IStoreProvider> MockStoreProvider { get; }
     private ServiceProvider Provider { get; }
     private OpenIdDbContext DbContext { get; }
     private TenantStore TenantStore { get; }
     private ClientStore ClientStore { get; }
     private ResourceServerStore ResourceServerStore { get; }
+    private ConnectionStore ConnectionStore { get; }
     private SecretEnvelopeStore Store { get; }
 
     public SecretEnvelopeStoreTests()
     {
+        // The stores keep the provider and ask it for no other store here, so a strict mock has nothing to set up.
+        MockStoreProvider = MockRepository.Create<IStoreProvider>();
+
         var serviceCollection = new ServiceCollection();
         serviceCollection.AddTestOpenIdDbContext(options =>
             options.UseInMemoryDatabase(Guid.NewGuid().ToString("N"))
@@ -34,26 +40,32 @@ public sealed class SecretEnvelopeStoreTests : IAsyncLifetime
         DbContext = Provider.GetRequiredService<OpenIdDbContext>();
         var keyGenerator = Provider.GetRequiredService<ISurrogateKeyGenerator>();
         TenantStore = new TenantStore(
-            Mock.Of<IStoreProvider>(),
+            MockStoreProvider.Object,
             keyGenerator,
             TestPageCursorProtector.Instance,
             DbContext
         );
         ClientStore = new ClientStore(
-            Mock.Of<IStoreProvider>(),
+            MockStoreProvider.Object,
             keyGenerator,
             TestPageCursorProtector.Instance,
             DbContext,
             TestCryptoServices.CreateResourceIdGenerator()
         );
         ResourceServerStore = new ResourceServerStore(
-            Mock.Of<IStoreProvider>(),
+            MockStoreProvider.Object,
+            keyGenerator,
+            TestPageCursorProtector.Instance,
+            DbContext
+        );
+        ConnectionStore = new ConnectionStore(
+            MockStoreProvider.Object,
             keyGenerator,
             TestPageCursorProtector.Instance,
             DbContext
         );
         Store = new SecretEnvelopeStore(
-            Mock.Of<IStoreProvider>(),
+            MockStoreProvider.Object,
             TestPageCursorProtector.Instance,
             DbContext
         );
@@ -65,6 +77,7 @@ public sealed class SecretEnvelopeStoreTests : IAsyncLifetime
     {
         await DbContext.DisposeAsync();
         await Provider.DisposeAsync();
+        MockRepository.Verify();
     }
 
     private static PersistedSecret CreateSecret(string secretId, string encodedValue) =>
@@ -124,6 +137,25 @@ public sealed class SecretEnvelopeStoreTests : IAsyncLifetime
             Secrets = secrets,
         }.Build();
         await ResourceServerStore.AddAsync(resourceServer, cancellationToken);
+        await DbContext.SaveChangesAsync(cancellationToken);
+        DbContext.ChangeTracker.Clear();
+    }
+
+    private async ValueTask SeedConnectionAsync(
+        string tenantId,
+        string connectionId,
+        PersistedSecret[] secrets,
+        CancellationToken cancellationToken
+    )
+    {
+        var connection = new PersistedConnectionBuilder
+        {
+            TenantId = tenantId,
+            ConnectionId = connectionId,
+            Name = connectionId,
+            Secrets = secrets,
+        }.Build();
+        await ConnectionStore.AddAsync(connection, cancellationToken);
         await DbContext.SaveChangesAsync(cancellationToken);
         DbContext.ChangeTracker.Clear();
     }
@@ -210,6 +242,30 @@ public sealed class SecretEnvelopeStoreTests : IAsyncLifetime
 
         var value = Assert.Single(values);
         Assert.Equal("rs-secret", value.RecordId);
+    }
+
+    [Fact]
+    public async Task GetPage_TenantOwner_ReturnsTheSecretsOfItsConnections()
+    {
+        await SeedTenantAsync(TenantId, [], CancellationToken.None);
+        await SeedTenantAsync(OtherTenantId, [], CancellationToken.None);
+        await SeedConnectionAsync(
+            TenantId,
+            "conn-1",
+            [CreateSecret("conn-secret", "v1")],
+            CancellationToken.None
+        );
+        await SeedConnectionAsync(
+            OtherTenantId,
+            "conn-2",
+            [CreateSecret("other-conn-secret", "v2")],
+            CancellationToken.None
+        );
+
+        var values = await ReadAllAsync(SecretOwner.ForTenant(TenantId), CancellationToken.None);
+
+        var value = Assert.Single(values);
+        Assert.Equal("conn-secret", value.RecordId);
     }
 
     [Fact]
@@ -415,6 +471,38 @@ public sealed class SecretEnvelopeStoreTests : IAsyncLifetime
             await DbContext
                 .ResourceServers.AsNoTracking()
                 .SingleAsync(x => x.NormalizedResourceServerId == "rs-1")
+        ).SecretsConcurrencyToken;
+        Assert.NotEqual(before, after);
+    }
+
+    [Fact]
+    public async Task Update_ConnectionSecret_ChangesTheConnectionsSecretsToken()
+    {
+        await SeedTenantAsync(TenantId, [], CancellationToken.None);
+        await SeedConnectionAsync(
+            TenantId,
+            "conn-1",
+            [CreateSecret("conn-secret", "v1")],
+            CancellationToken.None
+        );
+        var before = (
+            await DbContext
+                .Connections.AsNoTracking()
+                .SingleAsync(x => x.NormalizedConnectionId == "conn-1")
+        ).SecretsConcurrencyToken;
+        var value = Assert.Single(
+            await ReadAllAsync(SecretOwner.ForTenant(TenantId), CancellationToken.None)
+        );
+        value.ProtectedValue = "rewrapped";
+
+        await Store.UpdateAsync(value, CancellationToken.None);
+        await DbContext.SaveChangesAsync();
+        DbContext.ChangeTracker.Clear();
+
+        var after = (
+            await DbContext
+                .Connections.AsNoTracking()
+                .SingleAsync(x => x.NormalizedConnectionId == "conn-1")
         ).SecretsConcurrencyToken;
         Assert.NotEqual(before, after);
     }

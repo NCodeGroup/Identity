@@ -17,6 +17,10 @@ public class DefaultConnectionStrategyCatalogTests
 
         public string SignInMethod => ConnectionSignInMethods.Password;
 
+        public IReadOnlyCollection<string> CredentialOptions { get; init; } = [];
+
+        public string? IssuerOption { get; init; }
+
         public string? ValidateOptions(JsonElement options) => null;
 
         public string? ValidateOptionsChange(JsonElement current, JsonElement proposed) => null;
@@ -83,6 +87,60 @@ public class DefaultConnectionStrategyCatalogTests
     {
         Assert.Throws<InvalidOperationException>(() =>
             new DefaultConnectionStrategyCatalog([new TestStrategy("  ")])
+        );
+    }
+
+    [Fact]
+    public void Constructor_WhenTheCredentialOptionsNameTheIssuer_RegistersTheStrategy()
+    {
+        var strategy = new TestStrategy("corp")
+        {
+            CredentialOptions = ["issuer", "client_id"],
+            IssuerOption = "issuer",
+        };
+
+        var catalog = new DefaultConnectionStrategyCatalog([strategy]);
+
+        Assert.Same(strategy, Assert.Single(catalog.Strategies));
+    }
+
+    [Fact]
+    public void Constructor_WhenAStrategyWithoutCredentialsNamesItsIssuer_RegistersTheStrategy()
+    {
+        var strategy = new TestStrategy("corp") { IssuerOption = "issuer" };
+
+        var catalog = new DefaultConnectionStrategyCatalog([strategy]);
+
+        Assert.Same(strategy, Assert.Single(catalog.Strategies));
+    }
+
+    [Theory]
+    [InlineData("issuer", "issuer", "have a blank or repeated member 'issuer'.")]
+    [InlineData("issuer", " ", "have a blank or repeated member ' '.")]
+    [InlineData(
+        "client_id",
+        "client_authentication_method",
+        "leave out its issuer option 'issuer'."
+    )]
+    public void Constructor_WhenTheCredentialOptionsAreInvalid_Throws(
+        string first,
+        string second,
+        string reason
+    )
+    {
+        var strategy = new TestStrategy("corp")
+        {
+            CredentialOptions = [first, second],
+            IssuerOption = "issuer",
+        };
+
+        var exception = Assert.Throws<InvalidOperationException>(() =>
+            new DefaultConnectionStrategyCatalog([strategy])
+        );
+
+        Assert.Equal(
+            $"The credential options of the connection strategy 'corp' {reason}",
+            exception.Message
         );
     }
 

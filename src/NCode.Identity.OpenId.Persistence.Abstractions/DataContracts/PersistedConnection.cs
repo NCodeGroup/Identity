@@ -15,7 +15,9 @@ namespace NCode.Identity.OpenId.Persistence.DataContracts;
 /// </summary>
 [PublicAPI]
 [ExcludeFromCodeCoverage]
-public sealed class PersistedConnection : BasePersistedConnectionResource
+public sealed class PersistedConnection
+    : BasePersistedConnectionResource,
+        ISupportConnectionStrategy
 {
     /// <inheritdoc/>
     [MaxLength(MaxLengths.ResourceType)]
@@ -60,4 +62,11 @@ public sealed class PersistedConnection : BasePersistedConnectionResource
     /// Gets or sets the settings document of this connection.
     /// </summary>
     public required PersistedConnectionSettings Settings { get; set; }
+
+    /// <summary>
+    /// Gets or sets the collection of secrets owned by this connection. A credential is held only here, never in
+    /// <see cref="Options"/>.
+    /// </summary>
+    // See ADR-1563.
+    public required PersistedConnectionSecrets Secrets { get; set; }
 }

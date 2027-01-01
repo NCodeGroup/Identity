@@ -15,7 +15,6 @@ using NCode.Identity.OpenId.Persistence.DataContracts;
 using NCode.Identity.OpenId.Persistence.Stores;
 using NCode.Identity.OpenId.Settings;
 using NCode.Identity.Persistence.Stores;
-using NCode.Jose.Json;
 using Xunit;
 
 namespace NCode.Identity.OpenId.Integration.Tests.Endpoints;
@@ -727,25 +726,16 @@ public class InteractiveTenantRouteTests
     }
 
     private static PersistedConnection CreateLocalConnection(string tenantId) =>
-        new()
+        new PersistedConnectionBuilder
         {
             TenantId = tenantId,
             ConnectionId = LocalConnectionId,
             Name = ConnectionDefaults.Name,
             Strategy = ConnectionStrategyNames.Local,
-            DisplayName = "Username and password",
-            IsSystem = false,
-            IsEnabled = true,
             Options = JsonSerializer.SerializeToElement(
                 new LocalConnectionOptions { Store = LocalAccountStoreNames.Default }
             ),
-            Settings = new PersistedConnectionSettings
-            {
-                TenantId = tenantId,
-                ConnectionId = LocalConnectionId,
-                Value = JsonElements.EmptyObject,
-            },
-        };
+        }.Build();
 
     private static async ValueTask SeedLocalAccountAsync(
         HostApplicationFactory factory,

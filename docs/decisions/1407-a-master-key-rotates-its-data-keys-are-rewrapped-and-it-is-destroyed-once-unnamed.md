@@ -50,8 +50,8 @@ a retired key is destroyed once a scan finds no value that still names it. The p
    `RewrapAsync(owner, masterKeyIds)` rewraps every value of the source that names one of the keys, and
    `FindReferencedAsync(owner, masterKeyIds)` answers the subset that a value still names. Every source is asked once
    per owner, and a source ignores an owner it holds nothing for. The family registers five: the stored secrets of a
-   tenant (its tenant record, clients and resource servers), the grant payloads of a tenant, the signing secrets of a
-   tenant's audit streams
+   tenant (its tenant record, clients, resource servers and connections), the grant payloads of a tenant, the signing
+   secrets of a tenant's audit streams
    ([ADR-1534](1534-a-tenants-audit-records-stream-to-its-endpoints-read-forward-from-the-audit-store-and-signed-as-standard-webhooks.md)),
    the payloads of the pending and parked jobs of a tenant or the platform
    ([ADR-1558](1558-a-dispatched-job-commits-with-its-change-to-a-database-outbox-that-the-cells-replicas-drain-under-claims.md)),

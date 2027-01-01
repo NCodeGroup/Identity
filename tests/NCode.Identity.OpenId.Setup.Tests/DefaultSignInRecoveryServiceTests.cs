@@ -145,23 +145,15 @@ public sealed class DefaultSignInRecoveryServiceTests
     private static JsonElement Json(string text) => JsonSerializer.Deserialize<JsonElement>(text);
 
     private static PersistedConnection CreateConnection(bool isEnabled) =>
-        new()
+        new PersistedConnectionBuilder
         {
             TenantId = TenantId,
             ConnectionId = ConnectionId,
             Name = ConnectionDefaults.Name,
             Strategy = ConnectionStrategyNames.Local,
-            DisplayName = "Username and password",
-            IsSystem = false,
             IsEnabled = isEnabled,
             Options = JsonElements.EmptyObject,
-            Settings = new PersistedConnectionSettings
-            {
-                TenantId = TenantId,
-                ConnectionId = ConnectionId,
-                Value = JsonElements.EmptyObject,
-            },
-        };
+        }.Build();
 
     private void SetupHealthyResources()
     {

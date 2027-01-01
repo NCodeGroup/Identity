@@ -135,23 +135,14 @@ public sealed class LocalAccountStoreCatalogTests
         };
 
     private static PersistedConnection CreateConnection(string strategy, string optionsJson) =>
-        new()
+        new PersistedConnectionBuilder
         {
             TenantId = "tenant",
             ConnectionId = "connection-id",
-            Name = "local",
             Strategy = strategy,
             DisplayName = "Local",
-            IsSystem = false,
-            IsEnabled = true,
             Options = JsonSerializer.Deserialize<JsonElement>(optionsJson),
-            Settings = new PersistedConnectionSettings
-            {
-                TenantId = "tenant",
-                ConnectionId = "connection-id",
-                Value = JsonSerializer.Deserialize<JsonElement>("{}"),
-            },
-        };
+        }.Build();
 
     private static LocalAccountStoreCatalog CreateCatalog() =>
         new([CreateRegistration("default", new FakeStore(), new FakeTransferStore())]);
@@ -209,6 +200,22 @@ public sealed class LocalAccountStoreCatalogTests
 
         Assert.Same(store, catalog.GetStore(new FakeStoreManager(), connection));
         Assert.Same(transferStore, catalog.GetTransferStore(new FakeStoreManager(), connection));
+    }
+
+    [Fact]
+    public void GetStore_WhenGivenASignInProjection_ReturnsTheStoreItsOptionsName()
+    {
+        var store = new FakeStore();
+        var catalog = new LocalAccountStoreCatalog([
+            CreateRegistration("default", new FakeStore(), new FakeTransferStore()),
+            CreateRegistration("other", store, new FakeTransferStore()),
+        ]);
+        var connection = new PersistedConnectionBuilder
+        {
+            Options = JsonSerializer.Deserialize<JsonElement>("""{"store":"other"}"""),
+        }.BuildSignInProjection();
+
+        Assert.Same(store, catalog.GetStore(new FakeStoreManager(), connection));
     }
 
     [Fact]

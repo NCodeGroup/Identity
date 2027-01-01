@@ -53,23 +53,12 @@ public sealed class DefaultLocalAccountCreatorTests : IDisposable
         MockEffectiveSettingsResolver = MockRepository.Create<IEffectiveSettingsResolver>();
         MockPasswordPolicy = MockRepository.Create<IPasswordPolicy>();
 
-        Connection = new PersistedConnection
+        Connection = new PersistedConnectionBuilder
         {
             TenantId = TenantId,
             ConnectionId = ConnectionId,
-            Name = "local",
             Strategy = ConnectionStrategyNames.Local,
-            DisplayName = "Username and password",
-            IsSystem = false,
-            IsEnabled = true,
-            Options = JsonSerializer.SerializeToElement(new { store = "default" }),
-            Settings = new PersistedConnectionSettings
-            {
-                TenantId = TenantId,
-                ConnectionId = ConnectionId,
-                Value = JsonSerializer.SerializeToElement(new { }),
-            },
-        };
+        }.Build();
         var catalog = new LocalAccountStoreCatalog([
             new LocalAccountStoreRegistration
             {

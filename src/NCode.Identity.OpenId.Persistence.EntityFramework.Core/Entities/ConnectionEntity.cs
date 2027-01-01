@@ -114,10 +114,23 @@ public sealed class ConnectionEntity : ISupportTenantEntity, ISupportConcurrency
     [MaxLength(MaxLengths.ConcurrencyToken)]
     public required string SettingsConcurrencyToken { get; set; }
 
+    /// <summary>
+    /// Gets or sets the concurrency token of the secrets sub-resource, which every write to the connection's secrets
+    /// changes.
+    /// </summary>
+    [Unicode(false)]
+    [MaxLength(MaxLengths.ConcurrencyToken)]
+    public required string SecretsConcurrencyToken { get; set; }
+
     // navigational properties
 
     /// <summary>
     /// Gets the owning tenant.
     /// </summary>
     public required TenantEntity Tenant { get; init; }
+
+    /// <summary>
+    /// Gets the collection of secrets owned by this connection.
+    /// </summary>
+    public required IEnumerable<ConnectionSecretEntity> Secrets { get; init; }
 }

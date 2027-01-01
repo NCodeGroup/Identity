@@ -39,9 +39,11 @@ of a key applies the windows.**
    (`DefaultSecretValidator`) applies it to every create, import and update, answering `400` with the pair out of order.
    `PersistedSecret` is a record, so every change to a stored secret's metadata is a `with` copy that keeps every other
    member. A management update that omits an instant keeps the stored one, the retirement bounded by the new expiry
-   (`ResolveUpdate`), so a retired or upcoming key stays so unless the update names the instant. An update whose new
-   expiry precedes the stored activation is answered `400`: a key that resumes signing is a deliberate act, never the
-   side effect of extending an expiry.
+   (`ResolveUpdate`), so a retired or upcoming key stays so unless the update names the instant. A connection's shared
+   secret retires when it expires, after every update
+   ([ADR-1563](1563-a-connection-owns-its-upstream-credentials-as-secrets-and-fetches-provider-documents-on-use.md)). An
+   update whose new expiry precedes the stored activation is answered `400`: a key that resumes signing is a deliberate
+   act, never the side effect of extending an expiry.
 3. **A secret with no lifecycle of its own is active for its whole validity.** A shared secret is a credential its
    holder presents, so it activates when it is created and retires when it expires. `SharedSecretRequest` names no inner
    instants, and a client secret create that names an activation or a retirement is answered `400`, because an instant
@@ -72,8 +74,9 @@ of a key applies the windows.**
    management console's `SecretTable` shows the three instants, derives the same state from them
    (`getSecretLifecycleState`) and flags a key that is upcoming, retired or expired.
 
-The rule applies to every owner's secrets: a tenant's keys, a client's keys and shared secrets, a server's keys and a
-resource server's keys. Only the keys the server provisions for a tenant move through the windows on their own
+The rule applies to every owner's secrets: a tenant's keys, a client's keys and shared secrets, a server's keys, a
+resource server's keys and a connection's credentials and keys. Only the keys the server provisions for a tenant move
+through the windows on their own
 ([ADR-1404](1404-a-tenants-provisioned-keys-roll-over-ahead-of-retirement-and-expire-after-a-grace.md)); every other
 secret keeps the instants its creator gave it.
 

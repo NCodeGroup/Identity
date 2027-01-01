@@ -133,24 +133,19 @@ public sealed class CoreTenantTransferContributorTests : IDisposable
         }.Build();
 
     private static PersistedConnection CreateConnection() =>
-        new()
+        new PersistedConnectionBuilder
         {
             TenantId = TenantId,
             ConnectionId = "connection-1",
-            Name = "local",
-            Strategy = "local",
-            DisplayName = "Username and password",
-            IsSystem = false,
-            IsEnabled = true,
             ConcurrencyToken = "connection-concurrency-token",
             Options = Json("""{"store":"default"}"""),
-            Settings = new PersistedConnectionSettings
-            {
-                TenantId = TenantId,
-                ConnectionId = "connection-1",
-                Value = Json("""{"connection-setting":4}"""),
-            },
-        };
+            Settings = Json("""{"connection-setting":4}"""),
+            Secrets =
+            [
+                CreateSecret("connection-secret-1", "connection-envelope"),
+                CreateSecret("connection-secret-2", "test-kms:key-4", SecretEncodings.Remote),
+            ],
+        }.Build();
 
     private static PersistedResourceServer CreateResourceServer() =>
         new PersistedResourceServerBuilder
@@ -385,6 +380,8 @@ public sealed class CoreTenantTransferContributorTests : IDisposable
             "tenant" => document["tenant"]!,
             "settings" => document["tenant"]!["settings"]!,
             "secrets" => document["tenant"]!["secrets"]!,
+            "connectionSettings" => document["connections"]![0]!["settings"]!,
+            "connectionSecrets" => document["connections"]![0]!["secrets"]!,
             _ => document[group]![0]!,
         };
         record["tenantId"] = "tenant-2";
@@ -468,6 +465,11 @@ public sealed class CoreTenantTransferContributorTests : IDisposable
         var connection = Assert.Single(section.Json.GetProperty("connections").EnumerateArray());
         Assert.Equal("local", connection.GetProperty("name").GetString());
         Assert.Equal("local", connection.GetProperty("strategy").GetString());
+        var connectionSecret = connection.GetProperty("secrets").GetProperty("value")[0];
+        Assert.Equal(
+            "connection-envelope",
+            connectionSecret.GetProperty("encodedValue").GetString()
+        );
 
         var resourceServer = Assert.Single(
             section.Json.GetProperty("resourceServers").EnumerateArray()
@@ -565,6 +567,8 @@ public sealed class CoreTenantTransferContributorTests : IDisposable
     [InlineData("settings")]
     [InlineData("secrets")]
     [InlineData("connections")]
+    [InlineData("connectionSettings")]
+    [InlineData("connectionSecrets")]
     [InlineData("resourceServers")]
     [InlineData("clients")]
     [InlineData("clientGrants")]
@@ -655,6 +659,7 @@ public sealed class CoreTenantTransferContributorTests : IDisposable
 
         Assert.Equal(
             [
+                new RemoteKeyReference("test-kms", "key-4"),
                 new RemoteKeyReference("test-kms", "key-1"),
                 new RemoteKeyReference("test-kms", "key-2"),
             ],
@@ -696,6 +701,7 @@ public sealed class CoreTenantTransferContributorTests : IDisposable
             sourceConnection.Settings.Value.GetRawText(),
             connection.Settings.Value.GetRawText()
         );
+        Assert.Equal(sourceConnection.Secrets.Value, connection.Secrets.Value);
 
         var sourceResourceServer = CreateResourceServer();
         var resourceServer = Assert.Single(AddedResourceServers);

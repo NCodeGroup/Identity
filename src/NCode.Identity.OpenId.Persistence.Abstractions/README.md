@@ -1,8 +1,9 @@
 # NCode.Identity.OpenId.Persistence.Abstractions
 
-The persisted models of NCode.Identity's OpenID Connect provider: platforms, teams, tenants, clients, resource servers
-and their scopes, client grants, consents, grants, sessions, role assignments, federated identities, and the secrets and
-settings each owner keeps, with the projections and resource contracts the stores and the management API share.
+The persisted models of NCode.Identity's OpenID Connect provider: platforms, teams, tenants, connections, clients,
+resource servers and their scopes, client grants, consents, grants, sessions, role assignments, federated identities,
+and the secrets and settings each owner keeps, with the projections and resource contracts the stores and the management
+API share.
 
 ## Registration
 

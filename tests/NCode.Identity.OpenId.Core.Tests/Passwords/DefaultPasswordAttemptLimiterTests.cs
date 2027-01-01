@@ -81,23 +81,14 @@ public sealed class DefaultPasswordAttemptLimiterTests : BaseTests, IAsyncLifeti
     private ResolvedConnection CreateConnection(Mock<IReadOnlySettingCollection> mockSettings) =>
         new()
         {
-            Connection = new PersistedConnection
+            Connection = new PersistedConnectionBuilder
             {
                 TenantId = TenantId,
                 ConnectionId = ConnectionId,
-                Name = "local",
                 Strategy = ConnectionStrategyNames.Local,
                 DisplayName = "Local",
-                IsSystem = false,
-                IsEnabled = true,
                 Options = JsonElements.EmptyObject,
-                Settings = new PersistedConnectionSettings
-                {
-                    TenantId = TenantId,
-                    ConnectionId = ConnectionId,
-                    Value = JsonElements.EmptyObject,
-                },
-            },
+            }.BuildSignInProjection(),
             Strategy = CreateLooseMock<IConnectionStrategy>().Object,
             Settings = mockSettings.Object,
         };

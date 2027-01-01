@@ -45,23 +45,16 @@ public sealed class DefaultPrincipalResolverTests : BaseTests
     private static ResolvedConnection CreateConnection(bool isEnabled) =>
         new()
         {
-            Connection = new PersistedConnection
+            Connection = new PersistedConnectionBuilder
             {
                 TenantId = TenantId,
                 ConnectionId = ConnectionId,
                 Name = ConnectionId,
                 Strategy = ConnectionStrategyNames.Local,
                 DisplayName = ConnectionId,
-                IsSystem = false,
                 IsEnabled = isEnabled,
                 Options = JsonElements.EmptyObject,
-                Settings = new PersistedConnectionSettings
-                {
-                    TenantId = TenantId,
-                    ConnectionId = ConnectionId,
-                    Value = JsonElements.EmptyObject,
-                },
-            },
+            }.BuildSignInProjection(),
             Strategy = new Mock<IConnectionStrategy>().Object,
             Settings = new Mock<IReadOnlySettingCollection>().Object,
         };

@@ -22,5 +22,6 @@
 
     <ItemGroup>
         <ProjectReference Include="..\..\src\NCode.Identity.OpenId.Accounts\NCode.Identity.OpenId.Accounts.csproj" />
+        <ProjectReference Include="..\NCode.Identity.OpenId.Persistence.TestSupport\NCode.Identity.OpenId.Persistence.TestSupport.csproj" />
     </ItemGroup>
 </Project>

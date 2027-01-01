@@ -86,6 +86,75 @@ Content-Type: application/json
 GET {{host}}/api/tenants/{{tenantId}}/connections/{{connectionId}}/local-accounts?limit=50
 Accept: application/json
 
+### Store the shared secret that a connection's upstream provider issued. No route returns its value. A connection whose
+### strategy presents no credential, such as local, answers 409.
+POST {{host}}/api/tenants/{{tenantId}}/connections/{{connectionId}}/secrets/shared
+Content-Type: application/json
+
+{
+  "value": "REPLACE_WITH_THE_VALUE_THE_PROVIDER_ISSUED",
+  "expiresWhen": "2030-01-01T00:00:00Z"
+}
+
+### Generate a key pair that a connection signs with. Its private half never leaves the server.
+POST {{host}}/api/tenants/{{tenantId}}/connections/{{connectionId}}/secrets
+Content-Type: application/json
+
+{
+  "secretType": "ecc",
+  "keySizeBits": 256,
+  "curve": "P-256",
+  "use": "sig",
+  "algorithm": "ES256",
+  "expiresWhen": "2030-01-01T00:00:00Z"
+}
+
+### List a connection's credentials, without their values
+GET {{host}}/api/tenants/{{tenantId}}/connections/{{connectionId}}/secrets
+Accept: application/json
+
+### Get one of a connection's credentials, without its value. An update or a rotation takes its ETag as If-Match.
+GET {{host}}/api/tenants/{{tenantId}}/connections/{{connectionId}}/secrets/REPLACE_WITH_SecretId
+Accept: application/json
+
+### Get the public half of a connection's key pair, to register at the provider
+GET {{host}}/api/tenants/{{tenantId}}/connections/{{connectionId}}/secrets/REPLACE_WITH_SecretId/public-key
+Accept: application/json
+
+### Rotate a connection's shared secret: the replacement is presented at once, and the rotated secret stays until it
+### expires or is deleted
+POST {{host}}/api/tenants/{{tenantId}}/connections/{{connectionId}}/secrets/REPLACE_WITH_SecretId/rotate
+Content-Type: application/json
+
+{
+  "value": "REPLACE_WITH_THE_NEW_VALUE_THE_PROVIDER_ISSUED",
+  "expiresWhen": "2031-01-01T00:00:00Z",
+  "rotatedExpiresWhen": "2030-01-08T00:00:00Z"
+}
+
+### Rotate a connection's key pair: activatesWhen leaves time to register the new public key at the provider first
+POST {{host}}/api/tenants/{{tenantId}}/connections/{{connectionId}}/secrets/REPLACE_WITH_SecretId/rotate
+Content-Type: application/json
+
+{
+  "activatesWhen": "2029-12-01T00:00:00Z",
+  "expiresWhen": "2031-01-01T00:00:00Z"
+}
+
+### Update the metadata of a connection's key pair: use and algorithm are replaced, and it must name both;
+### an activatesWhen or retiresWhen left out keeps the stored one. A shared secret takes expiresWhen alone. Returns 204.
+PUT {{host}}/api/tenants/{{tenantId}}/connections/{{connectionId}}/secrets/REPLACE_WITH_SecretId
+Content-Type: application/json
+
+{
+  "use": "sig",
+  "algorithm": "ES256",
+  "expiresWhen": "2030-06-01T00:00:00Z"
+}
+
+### Delete a connection's credential
+DELETE {{host}}/api/tenants/{{tenantId}}/connections/{{connectionId}}/secrets/REPLACE_WITH_SecretId
+
 ### List teams (central-admin)
 GET {{host}}/api/teams?limit=50
 Accept: application/json

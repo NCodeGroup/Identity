@@ -1462,6 +1462,68 @@ public sealed class DefaultManagementAuditRecorderTests : IDisposable
 
     #endregion
 
+    #region RecordConnectionSecretChangedAsync Tests
+
+    [Fact]
+    public async Task RecordConnectionSecretChangedAsync_PublishesSecretChangedAuditEventWithIds()
+    {
+        var mockPublisher = MockRepository.Create<IEventPublisher>();
+
+        ConnectionSecretChangedAuditEvent? captured = null;
+        mockPublisher
+            .Setup(x =>
+                x.PublishAsync(
+                    It.IsAny<ConnectionSecretChangedAuditEvent>(),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .Callback(
+                (ConnectionSecretChangedAuditEvent auditEvent, CancellationToken _) =>
+                    captured = auditEvent
+            )
+            .Returns(ValueTask.CompletedTask)
+            .Verifiable();
+
+        var recorder = CreateRecorder(mockPublisher.Object);
+
+        var httpContext = CreateHttpContext("admin-1");
+
+        await recorder.RecordConnectionSecretChangedAsync(
+            httpContext,
+            "tenant-1",
+            "connection-1",
+            "secret-1",
+            ResourceChangeTypes.Deleted,
+            resourceValues: null
+        );
+
+        Assert.NotNull(captured);
+        Assert.Equal(AuditEventSources.Management, captured.EventSource);
+        Assert.Equal(ManagementResourceTypes.ConnectionSecret, captured.ResourceType);
+        Assert.Equal(ResourceChangeTypes.Deleted, captured.ChangeType);
+        Assert.Equal(AuditOutcome.Success, captured.Outcome);
+        Assert.Equal("tenant-1", captured.TenantId);
+        Assert.Equal(TenantEnvironmentType, captured.TenantEnvironmentType);
+        Assert.Equal("connection-1", captured.ConnectionId);
+        Assert.Equal("secret-1", captured.ResourceId);
+        Assert.Equal(AuditActorTypes.Administrator, captured.Actor.Type);
+        Assert.Equal("admin-1", captured.Actor.Id);
+        Assert.NotNull(captured.Request);
+        Assert.Equal("trace-1", captured.Request.RequestId);
+        Assert.Equal("test-endpoint", captured.Request.Endpoint);
+        Assert.Equal(7, captured.EventId.Version);
+        Assert.Equal(
+            [
+                new AuditResource(ManagementResourceTypes.ConnectionSecret, "secret-1"),
+                new AuditResource(ManagementResourceTypes.Connection, "connection-1"),
+            ],
+            captured.Resources
+        );
+        Assert.Null(captured.ResourceValues);
+    }
+
+    #endregion
+
     #region RecordResourceChangeAsync Tests
 
     [Fact]

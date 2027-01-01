@@ -198,6 +198,10 @@ export {
   type LocalAccountClaimsEditorProps,
 } from './components/LocalAccountClaimsEditor.js';
 export {
+  ConnectionCredentialsPanel,
+  type ConnectionCredentialsPanelProps,
+} from './components/ConnectionCredentialsPanel.js';
+export {
   LocalAccountSecondFactorList,
   type LocalAccountSecondFactorListProps,
 } from './components/LocalAccountSecondFactorList.js';

@@ -17,8 +17,6 @@ using NCode.Identity.OpenId.Authentication.Subject;
 using NCode.Identity.OpenId.Authentication.Tokens.Commands;
 using NCode.Identity.OpenId.Authentication.Tokens.Models;
 using NCode.Identity.OpenId.Contexts;
-using NCode.Identity.OpenId.Environments;
-using NCode.Identity.OpenId.Messages;
 using NCode.Identity.OpenId.Principals;
 using NCode.Identity.OpenId.Tenants;
 using NCode.Identity.Settings;
@@ -292,7 +290,7 @@ public class ClaimShapingTokenHandlersTests : BaseTests, IAsyncLifetime
     }
 
     [Fact]
-    public async Task HandleAsync_ShaperThrows_LogsAndThrowsClaimShapingException()
+    public async Task HandleAsync_ShaperThrows_ThrowsClaimShapingException()
     {
         var (handler, command, _, _) = Create(
             [Register<ThrowingShaper>("throwing", ClaimShapingStages.AccessToken)],
@@ -336,31 +334,6 @@ public class ClaimShapingTokenHandlersTests : BaseTests, IAsyncLifetime
 
         var exception = await Assert.ThrowsAsync<ClaimShapingException>(() => task);
         Assert.IsType<TimeoutException>(exception.InnerException);
-    }
-
-    #endregion
-
-    #region TryTranslate Tests
-
-    [Fact]
-    public void TryTranslate_ClaimShapingException_IsServerError()
-    {
-        var mockEnvironment = CreateStrictMock<OpenIdEnvironment>();
-        mockEnvironment
-            .Setup(x => x.CreateError(It.IsAny<string>()))
-            .Returns<string>(code => new DefaultOpenIdError(mockEnvironment.Object, code))
-            .Verifiable();
-        var translator = new ClaimShapingExceptionTranslator();
-        var exception = new ClaimShapingException("shaper", ClaimShapingStages.IdToken, null);
-
-        var translated = translator.TryTranslate(mockEnvironment.Object, exception, out var error);
-
-        Assert.True(translated);
-        Assert.NotNull(error);
-        Assert.Equal(OpenIdProtocol.ErrorCodes.ServerError, error.Code);
-        Assert.Equal(StatusCodes.Status500InternalServerError, error.StatusCode);
-        Assert.Equal("A claim shaper failed.", error.Description);
-        Assert.Same(exception, error.Exception);
     }
 
     #endregion

@@ -204,6 +204,8 @@ public class ClaimShapingMetricsTests : BaseTests, IAsyncLifetime
         );
 
         AssertTags("throwing", ClaimShapingStages.IdToken, FailedOutcome);
+        var message = Assert.Single(Logger.Messages);
+        Assert.Contains("throwing", message, StringComparison.Ordinal);
     }
 
     #endregion

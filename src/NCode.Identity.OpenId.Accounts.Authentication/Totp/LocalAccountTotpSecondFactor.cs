@@ -23,8 +23,9 @@ namespace NCode.Identity.OpenId.Accounts.Authentication.Totp;
 /// <see cref="SecondFactorKinds.Totp"/> kind, backed by the configured <see cref="ILocalAccountCredentialStore"/>. It
 /// judges a code against each authenticator of the account that isn't suspended, accepts each time step once and audits
 /// each code it accepts or refuses. A wrong code counts one more consecutive failure of each authenticator it was
-/// judged against, and an authenticator that reaches the limit is suspended. A code whose result loses each save to
-/// other requests is logged and refused as unavailable, with no audit record.
+/// judged against, and an authenticator that reaches the limit is suspended. That limit is beside the one the surface
+/// applies to every attempt of an account before it calls this kind. A code whose result loses each save to other
+/// requests is logged and refused as unavailable, with no audit record.
 /// </summary>
 // See ADR-1566 and ADR-1567.
 internal sealed class LocalAccountTotpSecondFactor(
@@ -252,7 +253,9 @@ internal sealed class LocalAccountTotpSecondFactor(
         catch (StoreConcurrencyException exception) when (isLastAttempt)
         {
             // Nothing was saved, so the code is neither accepted nor wrong, and no failed factor is audited. The
-            // surface counted the attempt before the code was judged.
+            // surface counted the attempt before the code was judged. The exception ends here, so the end user can
+            // enter another code instead of losing the sign-in to an error.
+            // See ADR-1566 and ADR-1567.
             Logger.SecondFactorCodeNotSaved(exception, account.TenantId, account.LocalAccountId);
             return null;
         }

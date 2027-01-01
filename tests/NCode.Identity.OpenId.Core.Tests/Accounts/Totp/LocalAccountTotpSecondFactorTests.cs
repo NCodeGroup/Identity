@@ -1,6 +1,7 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: Apache-2.0
 
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Testing;
 using Microsoft.Extensions.Time.Testing;
 using Moq;
@@ -419,6 +420,7 @@ public sealed class LocalAccountTotpSecondFactorTests : BaseSignedInAccountTests
         Assert.Equal(InteractiveSecondFactorErrors.Unavailable, result.Error);
         var record = Assert.Single(Logger.Collector.GetSnapshot());
         Assert.Equal(40003, record.Id.Id);
+        Assert.Equal(LogLevel.Warning, record.Level);
         Assert.IsType<StoreConcurrencyException>(record.Exception);
     }
 

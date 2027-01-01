@@ -30,6 +30,8 @@ public sealed class LocalAccountCredentialQueriesTests
             ConcurrencyToken = "token-1",
         };
 
+    #region OfKind Tests
+
     [Fact]
     public void OfKind_MixedKinds_KeepsTheKindInTheStoresOrder()
     {
@@ -40,6 +42,10 @@ public sealed class LocalAccountCredentialQueriesTests
             selected.Select(credential => credential.CredentialId)
         );
     }
+
+    #endregion
+
+    #region FindOrDefault Tests
 
     [Fact]
     public void FindOrDefault_HeldCredential_ReturnsIt()
@@ -58,4 +64,6 @@ public sealed class LocalAccountCredentialQueriesTests
 
         Assert.Null(found);
     }
+
+    #endregion
 }

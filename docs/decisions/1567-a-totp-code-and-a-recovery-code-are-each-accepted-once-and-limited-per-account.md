@@ -43,7 +43,9 @@ A code of either kind is accepted once, and 100 consecutive failures suspend the
    90 seconds. No clock offset is learned or stored.
 4. **A time step is accepted once.** The credential keeps the last step it accepted, and only a later one is accepted.
    The new step is saved by the one conditional write of ADR-1566 decision 5, so of two requests with one code exactly
-   one signs in.
+   one signs in. A code whose save loses each of its three attempts is refused with `second_factor_unavailable`, not
+   thrown to the caller as a grant's last loss is, so the end user enters another code instead of losing the sign-in to
+   an error.
 5. **An enrollment is confirmed with a current code.** `BeginAsync` creates the secret in the pending enrollment, and
    `ConfirmAsync` stores the credential once a code made from the secret is right. A wrong code leaves the enrollment
    pending until its 10 minutes end, and five wrong codes end it. The step of the confirming code is stored as accepted,

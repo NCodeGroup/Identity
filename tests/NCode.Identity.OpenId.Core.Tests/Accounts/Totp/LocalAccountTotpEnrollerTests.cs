@@ -74,6 +74,13 @@ public sealed class LocalAccountTotpEnrollerTests : BaseSignedInAccountTests
             Logger
         );
 
+    private void AssertLogsTheFailedLimitCheck()
+    {
+        var record = Assert.Single(Logger.Collector.GetSnapshot());
+        Assert.Equal(40002, record.Id.Id);
+        Assert.Equal(LogLevel.Error, record.Level);
+    }
+
     private void SetupEnabled(bool isEnabled = true) =>
         MockSettings
             .Setup(x => x.GetValue(OpenIdSettingKeys.TotpEnabled))
@@ -791,7 +798,7 @@ public sealed class LocalAccountTotpEnrollerTests : BaseSignedInAccountTests
         );
 
         Assert.Equal(CredentialId, result.CredentialId);
-        Assert.Equal(40002, Logger.LatestRecord.Id.Id);
+        AssertLogsTheFailedLimitCheck();
     }
 
     [Fact]
@@ -846,7 +853,7 @@ public sealed class LocalAccountTotpEnrollerTests : BaseSignedInAccountTests
         );
 
         Assert.True(result.IsAccepted);
-        Assert.Equal(40002, Logger.LatestRecord.Id.Id);
+        AssertLogsTheFailedLimitCheck();
     }
 
     [Fact]

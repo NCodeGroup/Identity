@@ -113,6 +113,32 @@ public sealed class DefaultPendingEnrollmentsTests : BaseSignedInAccountTests, I
         Assert.Equal(LogLevel.Warning, record.Level);
     }
 
+    // Enrollments over a store whose record holds this value. The strict mock refuses every write of it.
+    private DefaultPendingEnrollments CreateEnrollmentsOverRecord(byte[] value)
+    {
+        var mockRecordService = CreateStrictMock<IRecordService>();
+        mockRecordService
+            .Setup(x =>
+                x.ReadAsync(It.IsAny<CoordinationKey>(), null, It.IsAny<CancellationToken>())
+            )
+            .ReturnsAsync(
+                (CoordinationKey key, OperationOptions? _, CancellationToken _) =>
+                    new StoredRecord(key, value, new Revision(1))
+            )
+            .Verifiable();
+        return CreateEnrollments(mockRecordService.Object);
+    }
+
+    // Enrollments over a store that still holds the record of an enrollment this node's clock has ended.
+    private DefaultPendingEnrollments CreateEnrollmentsOverEndedRecord()
+    {
+        var value = JsonSerializer.SerializeToUtf8Bytes(
+            new PendingEnrollmentState("envelope", Attempts: 0, Now),
+            PendingEnrollmentJsonContext.Default.PendingEnrollmentState
+        );
+        return CreateEnrollmentsOverRecord(value);
+    }
+
     // The records of the provider behind a gate: the first reads, one of each racing call, are held until each of them
     // has its record, so every racing call swaps the same revision and all but one lose.
     private IRecordService CreateRacingRecords(int racers, Times reads)
@@ -272,18 +298,7 @@ public sealed class DefaultPendingEnrollmentsTests : BaseSignedInAccountTests, I
     [InlineData("""{"protected_secret":"envelope","attempts":1}""")]
     public async Task TryRevealAsync_RecordLacksAMember_LogsItAndReturnsFalse(string text)
     {
-        var value = SecureEncoding.UTF8.GetBytes(text);
-        var mockRecordService = CreateStrictMock<IRecordService>();
-        mockRecordService
-            .Setup(x =>
-                x.ReadAsync(It.IsAny<CoordinationKey>(), null, It.IsAny<CancellationToken>())
-            )
-            .ReturnsAsync(
-                (CoordinationKey key, OperationOptions? _, CancellationToken _) =>
-                    new StoredRecord(key, value, new Revision(1))
-            )
-            .Verifiable();
-        var enrollments = CreateEnrollments(mockRecordService.Object);
+        var enrollments = CreateEnrollmentsOverRecord(SecureEncoding.UTF8.GetBytes(text));
 
         var isRevealed = await enrollments.TryRevealAsync(
             MockContext.Object,
@@ -295,6 +310,23 @@ public sealed class DefaultPendingEnrollmentsTests : BaseSignedInAccountTests, I
 
         Assert.False(isRevealed);
         AssertLogsTheUnreadRecord();
+    }
+
+    [Fact]
+    public async Task TryRevealAsync_EndedEnrollmentTheStoreStillHolds_ReturnsFalse()
+    {
+        var enrollments = CreateEnrollmentsOverEndedRecord();
+
+        var isRevealed = await enrollments.TryRevealAsync(
+            MockContext.Object,
+            Owner,
+            EnrollmentId,
+            new ArrayBufferWriter<byte>(),
+            CancellationToken.None
+        );
+
+        Assert.False(isRevealed);
+        Assert.Empty(Logger.Collector.GetSnapshot());
     }
 
     #endregion
@@ -317,6 +349,21 @@ public sealed class DefaultPendingEnrollmentsTests : BaseSignedInAccountTests, I
     public async Task CountAttemptAsync_NoEnrollment_ReturnsNull()
     {
         Assert.Null(await CountAttemptAsync(CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task CountAttemptAsync_EndedEnrollmentTheStoreStillHolds_CountsNothing()
+    {
+        var enrollments = CreateEnrollmentsOverEndedRecord();
+
+        var remaining = await enrollments.CountAttemptAsync(
+            MockContext.Object,
+            Owner,
+            EnrollmentId,
+            CancellationToken.None
+        );
+
+        Assert.Null(remaining);
     }
 
     [Fact]

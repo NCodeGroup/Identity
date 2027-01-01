@@ -57,8 +57,9 @@ internal interface IPendingEnrollments
     /// <param name="owner">Who the enrollment belongs to.</param>
     /// <param name="enrollmentId">The handle of the enrollment.</param>
     /// <param name="cancellationToken">The token to monitor for cancellation requests.</param>
-    /// <returns>The number of responses the enrollment still takes after this one, or <see langword="null"/> when the
-    /// owner has no such pending enrollment or it took its last response.</returns>
+    /// <returns>The number of responses the enrollment still takes after this one, which is <c>0</c> for the last one
+    /// it takes and which the caller still judges, or <see langword="null"/> when this response isn't counted, because
+    /// the owner has no such pending enrollment or earlier responses used up its attempts.</returns>
     ValueTask<int?> CountAttemptAsync(
         OpenIdContext openIdContext,
         PendingEnrollmentOwner owner,

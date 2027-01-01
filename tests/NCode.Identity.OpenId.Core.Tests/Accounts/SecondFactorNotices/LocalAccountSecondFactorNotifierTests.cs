@@ -104,6 +104,7 @@ public sealed class LocalAccountSecondFactorNotifierTests : BaseSignedInAccountT
         await Notifier.NotifyAddedAsync(MockContext.Object, CreateAccount(), Locale, KindName);
 
         var record = Assert.Single(Logger.Collector.GetSnapshot());
+        Assert.Equal(40001, record.Id.Id);
         Assert.Equal(LogLevel.Error, record.Level);
         Assert.Same(exception, record.Exception);
         Assert.DoesNotContain(Email, record.Message, StringComparison.Ordinal);

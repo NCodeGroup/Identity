@@ -6,7 +6,11 @@ The design and the suite results live in [`docs/conformance-testing.md`](../../d
 [`docs/conformance/external-suite.md`](../../docs/conformance/external-suite.md).
 
 This harness is **not** part of [`build/dod.ps1`](../dod.ps1): the external suite needs Docker + Python 3 and is slow,
-so it runs as an opt-in / nightly gate while the `dod.ps1` inner loop stays fast and hermetic.
+so it runs as an opt-in / nightly gate while the `dod.ps1` inner loop stays fast and hermetic. The
+[`Conformance`](../../.github/workflows/conformance.yml) workflow runs it every night and on `workflow_dispatch`: the
+Basic OP plan (`-IncludeBrowserPlans`) and the FAPI 1.0 Advanced Final plans (`-Fapi1Advanced`), one OP each, with each
+run's result zips and `report.html` uploaded as the artifacts `conformance-basic` and `conformance-fapi1-advanced`; the
+workflow fails when either run exits non-zero.
 
 ## Contents
 

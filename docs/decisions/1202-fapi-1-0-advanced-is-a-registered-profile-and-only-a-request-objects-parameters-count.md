@@ -130,7 +130,7 @@ all require using only the request object's parameters.
   response modes. The seed accepts a client's `Jwks`, imported under the same client-key policy as a dynamically
   registered `jwks` so a key set the policy refuses stops the seeding, and its `SecurityProfiles`. Keys and certificates
   go to a gitignored folder so no private key is committed, and the coverage matrix has a `profile-fapi1-advanced` row.
-  The first end-to-end run is pending in [#124](https://github.com/NCodeGroup/Identity/issues/124).
+  The `Conformance` workflow runs these plans every night.
 - A host that omits `AllowAnyClientCertificate()` has Kestrel refuse every self-signed certificate and every certificate
   from a tenant's own PKI before the OP sees it.
 

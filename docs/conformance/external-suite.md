@@ -49,16 +49,14 @@ coverage is split across three actors and the harness runs the first two locally
 
 ## Not part of `dod.ps1`
 
-The suite needs Docker + Python 3 and is slow, so the harness is an **opt-in / nightly** gate, not part of the hermetic
+The [`Conformance`](../../.github/workflows/conformance.yml) workflow runs the Basic OP and the FAPI 1.0 Advanced plans
+every night and on `workflow_dispatch`, and uploads each run's result zips and `report.html`. The suite needs Docker +
+Python 3 and is slow, so the harness is an **opt-in / nightly** gate, not part of the hermetic
 [`build/dod.ps1`](../../build/dod.ps1) inner loop — consistent with
 [`docs/conformance-testing.md`](../conformance-testing.md) prerequisite #9.
 
 ## Pending work
 
-- **Nightly CI pipeline** ([#129](https://github.com/NCodeGroup/Identity/issues/129)). No workflow runs the harness: a
-  separate, opt-in / nightly job (`docker compose` + Python 3, no local Java) that invokes `run-conformance.ps1` and
-  publishes the `.results/` zips as artifacts is wired together with the repository's broader CI rather than as a
-  one-off.
 - **Profile expansion** beyond Basic + Config (Form Post / Dynamic OP / FAPI) as those capabilities are verified
   end-to-end. The FAPI 1.0 Advanced Final plans are wired (`run-conformance.ps1 -Fapi1Advanced`, see the
   [harness README](../../build/conformance/README.md#run)); running them against the suite and committing their baseline

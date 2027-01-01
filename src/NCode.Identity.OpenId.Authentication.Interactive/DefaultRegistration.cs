@@ -339,6 +339,7 @@ public static class DefaultRegistration
                 IInteractiveSessionProofs,
                 DefaultInteractiveSessionProofs
             >();
+            serviceCollection.TryAddSingleton<InteractiveSessionProofRecorder>();
 
             // The branding settings join the descriptor catalog only where the surface that shows them is registered.
             serviceCollection.TryAddEnumerableSingleton<

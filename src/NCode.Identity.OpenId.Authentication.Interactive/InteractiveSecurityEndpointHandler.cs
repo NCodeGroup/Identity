@@ -1,7 +1,6 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: Apache-2.0
 
-using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Builder;
@@ -9,16 +8,13 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Routing;
-using Microsoft.Extensions.Logging;
 using NCode.Buffers;
 using NCode.Identity.AspNetCore;
-using NCode.Identity.OpenId.Authentication.Interactive.Logging;
 using NCode.Identity.OpenId.Authentication.Sessions;
 using NCode.Identity.OpenId.Authentication.Subject;
 using NCode.Identity.OpenId.Connections;
 using NCode.Identity.OpenId.Contexts;
 using NCode.Identity.OpenId.Tenants;
-using NCode.Identity.Persistence;
 using NCode.Identity.Registration.AspNetCore;
 using NCode.Jose;
 
@@ -28,7 +24,8 @@ namespace NCode.Identity.OpenId.Authentication.Interactive;
 /// Maps the security pages of the interactive surface, where the signed-in end user lists, enrolls and removes their
 /// second factors. Every change needs a proof of the end user no older than 5 minutes: a verified password and, for an
 /// account that holds an authenticator, a completed second factor, which the confirmation page asks for. The pages are
-/// not found while the backend stores no second factor for the end user's account.
+/// not found for an end user whose account can't hold a second factor, as with a backend that stores none; an account
+/// that can hold one but holds none sees them.
 /// </summary>
 // See ADR-1566 and ADR-1567.
 internal sealed class InteractiveSecurityEndpointHandler(
@@ -38,6 +35,7 @@ internal sealed class InteractiveSecurityEndpointHandler(
     InteractiveSecondFactorVerifier secondFactorVerifier,
     IInteractivePasswordConfirmer passwordConfirmer,
     IInteractiveSessionProofs sessionProofs,
+    InteractiveSessionProofRecorder sessionProofRecorder,
     IPostCommitSecurityEffects postCommitSecurityEffects,
     IConnectionResolver connectionResolver,
     ISessionService sessionService,
@@ -45,9 +43,7 @@ internal sealed class InteractiveSecurityEndpointHandler(
     SinglePageBundle<InteractiveBundleShell> bundle,
     InteractiveSurfacePaths surfacePaths,
     ITenantEnvironmentCatalog tenantEnvironmentCatalog,
-    InteractiveLocaleSelector localeSelector,
-    TimeProvider timeProvider,
-    ILogger<InteractiveSecurityEndpointHandler> logger
+    InteractiveLocaleSelector localeSelector
 )
     : BaseInteractiveEndpointHandler(
         connectionResolver,
@@ -111,20 +107,15 @@ internal sealed class InteractiveSecurityEndpointHandler(
     private IInteractiveSessionProofs SessionProofs { get; } = sessionProofs;
 
     /// <summary>
+    /// Gets the recorder that notes a completed second factor in the recent proof of a session's end user.
+    /// </summary>
+    private InteractiveSessionProofRecorder SessionProofRecorder { get; } = sessionProofRecorder;
+
+    /// <summary>
     /// Gets the security effects that follow a committed change.
     /// </summary>
     private IPostCommitSecurityEffects PostCommitSecurityEffects { get; } =
         postCommitSecurityEffects;
-
-    /// <summary>
-    /// Gets the clock that bounds the work that follows a committed change.
-    /// </summary>
-    private TimeProvider TimeProvider { get; } = timeProvider;
-
-    /// <summary>
-    /// Gets the logger of the failures that follow a completed factor.
-    /// </summary>
-    private ILogger<InteractiveSecurityEndpointHandler> Logger { get; } = logger;
 
     /// <inheritdoc />
     public void Map(IEndpointRouteBuilder endpoints)
@@ -422,8 +413,15 @@ internal sealed class InteractiveSecurityEndpointHandler(
         }
 
         var securityUrl = ResolveReturnUrl(httpContext, requestedReturnUrl: null);
-        if (!await IsProvenAsync(session, httpContext.RequestAborted))
-            return RedirectToConfirm(httpContext, securityUrl, languageTag, error: null);
+        var confirm = await GetConfirmRedirectOrDefaultAsync(
+            httpContext,
+            session,
+            securityUrl,
+            languageTag,
+            httpContext.RequestAborted
+        );
+        if (confirm is not null)
+            return confirm;
 
         var locale = SelectLocale(httpContext, languageTag);
         var enrollmentContext = CreateEnrollmentContext(session, locale);
@@ -465,11 +463,16 @@ internal sealed class InteractiveSecurityEndpointHandler(
         if (!SecondFactorEnrollers.TryGet(kind, out var enroller))
             return RedirectToUnavailable(httpContext, languageTag);
 
-        if (!await IsProvenAsync(session, httpContext.RequestAborted))
-        {
-            var enrollUrl = BuildEnrollUrl(httpContext, kind, flowId);
-            return RedirectToConfirm(httpContext, enrollUrl, languageTag, error: null);
-        }
+        var enrollUrl = BuildEnrollUrl(httpContext, kind, flowId);
+        var confirm = await GetConfirmRedirectOrDefaultAsync(
+            httpContext,
+            session,
+            enrollUrl,
+            languageTag,
+            httpContext.RequestAborted
+        );
+        if (confirm is not null)
+            return confirm;
 
         var locale = SelectLocale(httpContext, languageTag);
         var enrollmentContext = CreateEnrollmentContext(session, locale);
@@ -546,11 +549,16 @@ internal sealed class InteractiveSecurityEndpointHandler(
             return RedirectToUnavailable(httpContext, languageTag);
         }
 
-        if (!await IsProvenAsync(session, httpContext.RequestAborted))
-        {
-            var enrollUrl = BuildEnrollUrl(httpContext, kind, flow);
-            return RedirectToConfirm(httpContext, enrollUrl, languageTag, error: null);
-        }
+        var enrollUrl = BuildEnrollUrl(httpContext, kind, flow);
+        var confirm = await GetConfirmRedirectOrDefaultAsync(
+            httpContext,
+            session,
+            enrollUrl,
+            languageTag,
+            httpContext.RequestAborted
+        );
+        if (confirm is not null)
+            return confirm;
 
         string? error;
         if (string.IsNullOrEmpty(code))
@@ -575,7 +583,11 @@ internal sealed class InteractiveSecurityEndpointHandler(
             );
             if (confirmed.IsAccepted)
             {
-                await RecordCompletedFactorAsync(session);
+                await SessionProofRecorder.RecordFactorAsync(
+                    session.OpenIdContext,
+                    session.Principal,
+                    session.SessionId
+                );
                 return RedirectToSurfacePage(
                     httpContext,
                     InteractiveAuthenticationDefaults.SecurityPath,
@@ -630,8 +642,15 @@ internal sealed class InteractiveSecurityEndpointHandler(
         var session = access.Session;
         var languageTag = LocaleSelector.GetCarriedLanguageTag(uiLocales);
         var securityUrl = ResolveReturnUrl(httpContext, requestedReturnUrl: null);
-        if (!await IsProvenAsync(session, httpContext.RequestAborted))
-            return RedirectToConfirm(httpContext, securityUrl, languageTag, error: null);
+        var confirm = await GetConfirmRedirectOrDefaultAsync(
+            httpContext,
+            session,
+            securityUrl,
+            languageTag,
+            httpContext.RequestAborted
+        );
+        if (confirm is not null)
+            return confirm;
 
         var locale = SelectLocale(httpContext, languageTag);
         var isRemoved =
@@ -810,49 +829,12 @@ internal sealed class InteractiveSecurityEndpointHandler(
         if (!completed.IsAccepted)
             return completed.Error;
 
-        await RecordCompletedFactorAsync(session);
+        await SessionProofRecorder.RecordFactorAsync(
+            session.OpenIdContext,
+            session.Principal,
+            session.SessionId
+        );
         return null;
-    }
-
-    /// <summary>
-    /// Records a completed factor in the session's proof. The factor is stored or its code is spent by then, so the
-    /// write runs on its own bounded token, and a failure is logged, never thrown.
-    /// </summary>
-    /// <param name="session">The session of the end user.</param>
-    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation.</returns>
-    // See ADR-1351.
-    [SuppressMessage(
-        "Design",
-        "NCID0003",
-        Justification = "The work follows a committed change and runs on its own bounded token, so no caller can pass a token that drops it (ADR-1351)."
-    )]
-    private async ValueTask RecordCompletedFactorAsync(InteractiveSecuritySession session)
-    {
-        try
-        {
-            await PostCommitWork.RunAsync(
-                TimeProvider,
-                static (state, cancellationToken) =>
-                    state.SessionProofs.UpdateAsync(
-                        state.session.OpenIdContext,
-                        state.session.SessionId,
-                        proof =>
-                            proof with
-                            {
-                                HasFactor = true,
-                                PendingKind = null,
-                                PendingFlowId = null,
-                            },
-                        cancellationToken
-                    ),
-                (SessionProofs, session)
-            );
-        }
-        catch (Exception exception)
-        {
-            var tenantId = session.OpenIdContext.Tenant.TenantId;
-            Logger.SessionProofNotRecorded(exception, tenantId, session.SubjectId);
-        }
     }
 
     /// <summary>
@@ -938,6 +920,29 @@ internal sealed class InteractiveSecurityEndpointHandler(
 
         var held = await GetHeldAsync(session, cancellationToken);
         return !held.HoldsAuthenticator;
+    }
+
+    /// <summary>
+    /// Gets the redirect of a change of second factors that lacks a recent proof of the end user.
+    /// </summary>
+    /// <param name="httpContext">The current request.</param>
+    /// <param name="session">The session of the end user.</param>
+    /// <param name="returnUrl">The address the confirmation page returns to once the end user is confirmed.</param>
+    /// <param name="languageTag">The language tag the form carried, or <see langword="null"/>.</param>
+    /// <param name="cancellationToken">The token to monitor for cancellation requests.</param>
+    /// <returns>The redirect to the confirmation page, or <see langword="null"/> when the proof is complete.</returns>
+    private async ValueTask<RedirectHttpResult?> GetConfirmRedirectOrDefaultAsync(
+        HttpContext httpContext,
+        InteractiveSecuritySession session,
+        string returnUrl,
+        string? languageTag,
+        CancellationToken cancellationToken
+    )
+    {
+        var isProven = await IsProvenAsync(session, cancellationToken);
+        return isProven
+            ? null
+            : RedirectToConfirm(httpContext, returnUrl, languageTag, error: null);
     }
 
     /// <summary>

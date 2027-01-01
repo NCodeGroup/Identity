@@ -63,7 +63,7 @@ public sealed class InteractiveSecurityEndpointHandlerTests : IAsyncLifetime
     private ServiceProvider ServiceProvider { get; }
     private SinglePageBundle<InteractiveBundleShell> Bundle { get; } = new(null, _ => null);
 
-    private FakeLogger<InteractiveSecurityEndpointHandler> Logger { get; } = new();
+    private FakeLogger<InteractiveSessionProofRecorder> Logger { get; } = new();
 
     // The proof of the session, which the handler's calls read and change as the coordination record does.
     private InteractiveSessionProof? Proof { get; set; }
@@ -437,6 +437,7 @@ public sealed class InteractiveSecurityEndpointHandlerTests : IAsyncLifetime
             new InteractiveSecondFactorVerifier(catalog, MockLimiter.Object, MockEffects.Object),
             MockConfirmer.Object,
             MockProofs.Object,
+            new InteractiveSessionProofRecorder(MockProofs.Object, new FakeTimeProvider(), Logger),
             MockEffects.Object,
             mockConnectionResolver.Object,
             mockSessionService.Object,
@@ -447,9 +448,7 @@ public sealed class InteractiveSecurityEndpointHandlerTests : IAsyncLifetime
                 ServiceProvider.GetRequiredService<TemplateBinderFactory>()
             ),
             MockEnvironments.Object,
-            new InteractiveLocaleSelector(MockLocales.Object),
-            new FakeTimeProvider(),
-            Logger
+            new InteractiveLocaleSelector(MockLocales.Object)
         );
         var httpContext = new DefaultHttpContext
         {

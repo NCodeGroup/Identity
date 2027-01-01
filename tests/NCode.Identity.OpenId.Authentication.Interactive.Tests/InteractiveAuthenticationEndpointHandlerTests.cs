@@ -42,7 +42,7 @@ public sealed class InteractiveAuthenticationEndpointHandlerTests : IDisposable
     private const string AttemptKey = "second-factor:subject-1";
 
     private MockRepository MockRepository { get; } = new(MockBehavior.Strict);
-    private FakeLogger<InteractiveAuthenticationEndpointHandler> Logger { get; } = new();
+    private FakeLogger<InteractiveSessionProofRecorder> Logger { get; } = new();
 
     public void Dispose() => MockRepository.Verify();
 
@@ -3204,13 +3204,16 @@ public sealed class InteractiveAuthenticationEndpointHandlerTests : IDisposable
                 securityEffects
             ),
             MockRepository.Create<IInteractiveSecondFactorManager>().Object,
-            sessionProofs ?? MockRepository.Create<IInteractiveSessionProofs>().Object,
+            new InteractiveSessionProofRecorder(
+                sessionProofs ?? MockRepository.Create<IInteractiveSessionProofs>().Object,
+                TimeProvider.System,
+                Logger
+            ),
             authenticationContextReferenceResolver
                 ?? MockRepository.Create<IAuthenticationContextReferenceResolver>().Object,
             sessionService ?? MockRepository.Create<ISessionService>().Object,
             securityEffects,
             TimeProvider.System,
-            Logger,
             antiforgery ?? MockRepository.Create<IAntiforgery>().Object,
             bundle,
             new InteractiveSurfacePaths(

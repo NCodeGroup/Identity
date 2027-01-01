@@ -21,7 +21,6 @@ namespace NCode.Identity.OpenId.Persistence.EntityFramework.Accounts.Entities;
 /// </summary>
 [Index(nameof(NormalizedTenantId), nameof(NormalizedCredentialId), IsUnique = true)]
 [Index(nameof(NormalizedTenantId), nameof(LocalAccountId))]
-[Index(nameof(NormalizedTenantId), nameof(Kind), nameof(ExternalId), IsUnique = true)]
 internal sealed class LocalAccountCredentialEntity : ISupportTenantEntity, ISupportConcurrencyToken
 {
     [Key]

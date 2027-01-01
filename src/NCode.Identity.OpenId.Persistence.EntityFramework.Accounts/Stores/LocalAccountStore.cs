@@ -975,7 +975,13 @@ internal sealed class LocalAccountStore(
             .ThenBy(entity => entity.CredentialId)
             .ToListAsync(cancellationToken);
 
-        var removed = entities.Select(MapFromCredentialEntity).ToList();
+        var removed = new List<PersistedLocalAccountCredential>(entities.Count);
+        foreach (var entity in entities)
+        {
+            var mapped = MapFromCredentialEntity(entity);
+            removed.Add(mapped);
+        }
+
         Credentials.RemoveRange(entities);
         return removed;
     }

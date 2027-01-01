@@ -442,6 +442,9 @@ NCode.Identity.OpenId.Persistence.Stores.ITenantStore.GetSecretsAsync(string! te
 NCode.Identity.OpenId.Persistence.Stores.ITenantStore.GetSecretsOrDefaultAsync(string! tenantId, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<NCode.Identity.OpenId.Persistence.DataContracts.PersistedTenantSecrets?>
 NCode.Identity.OpenId.Persistence.Stores.ITenantStore.GetSettingsAsync(string! tenantId, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<NCode.Identity.OpenId.Persistence.DataContracts.PersistedTenantSettings!>
 NCode.Identity.OpenId.Persistence.Stores.ITenantStore.GetSettingsOrDefaultAsync(string! tenantId, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<NCode.Identity.OpenId.Persistence.DataContracts.PersistedTenantSettings?>
+NCode.Identity.OpenId.Persistence.Stores.ITenantStore.GetSummaryProjectionPageAsync(NCode.Identity.Persistence.Stores.PageRequest page, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<NCode.Identity.Persistence.Stores.PagedResult<NCode.Identity.OpenId.Persistence.DataContracts.TenantSummaryProjection!>!>
+NCode.Identity.OpenId.Persistence.Stores.ITenantStore.GetSummaryProjectionPageAsync(string! teamId, NCode.Identity.Persistence.Stores.PageRequest page, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<NCode.Identity.Persistence.Stores.PagedResult<NCode.Identity.OpenId.Persistence.DataContracts.TenantSummaryProjection!>!>
+NCode.Identity.OpenId.Persistence.Stores.ITenantStore.GetSummaryProjectionsAsync(System.Collections.Generic.IReadOnlyCollection<string!>! tenantIds, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<System.Collections.Generic.IReadOnlyList<NCode.Identity.OpenId.Persistence.DataContracts.TenantSummaryProjection!>!>
 NCode.Identity.OpenId.Persistence.Stores.ITenantStore.HasDependentsAsync(string! tenantId, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<bool>
 NCode.Identity.OpenId.Persistence.Stores.ITenantStore.MarkSecretsChangedAsync(string! tenantId, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<bool>
 NCode.Identity.OpenId.Persistence.Stores.ITenantStore.RemoveAsync(string! tenantId, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<bool>
@@ -800,6 +803,24 @@ NCode.Identity.OpenId.Persistence.DataContracts.ConnectionSummaryProjection.Stra
 NCode.Identity.OpenId.Persistence.DataContracts.ConnectionSummaryProjection.Strategy.init -> void
 NCode.Identity.OpenId.Persistence.DataContracts.ConnectionSummaryProjection.TenantId.get -> string!
 NCode.Identity.OpenId.Persistence.DataContracts.ConnectionSummaryProjection.TenantId.init -> void
+NCode.Identity.OpenId.Persistence.DataContracts.TenantSummaryProjection
+NCode.Identity.OpenId.Persistence.DataContracts.TenantSummaryProjection.ConcurrencyToken.get -> string!
+NCode.Identity.OpenId.Persistence.DataContracts.TenantSummaryProjection.ConcurrencyToken.init -> void
+NCode.Identity.OpenId.Persistence.DataContracts.TenantSummaryProjection.DisplayName.get -> string!
+NCode.Identity.OpenId.Persistence.DataContracts.TenantSummaryProjection.DisplayName.init -> void
+NCode.Identity.OpenId.Persistence.DataContracts.TenantSummaryProjection.IsDisabled.get -> bool
+NCode.Identity.OpenId.Persistence.DataContracts.TenantSummaryProjection.IsDisabled.init -> void
+NCode.Identity.OpenId.Persistence.DataContracts.TenantSummaryProjection.Issuer.get -> string?
+NCode.Identity.OpenId.Persistence.DataContracts.TenantSummaryProjection.Issuer.init -> void
+NCode.Identity.OpenId.Persistence.DataContracts.TenantSummaryProjection.MtlsEndpointAliasAuthority.get -> string?
+NCode.Identity.OpenId.Persistence.DataContracts.TenantSummaryProjection.MtlsEndpointAliasAuthority.init -> void
+NCode.Identity.OpenId.Persistence.DataContracts.TenantSummaryProjection.Settings.get -> System.Text.Json.JsonElement
+NCode.Identity.OpenId.Persistence.DataContracts.TenantSummaryProjection.Settings.init -> void
+NCode.Identity.OpenId.Persistence.DataContracts.TenantSummaryProjection.TeamId.get -> string!
+NCode.Identity.OpenId.Persistence.DataContracts.TenantSummaryProjection.TeamId.init -> void
+NCode.Identity.OpenId.Persistence.DataContracts.TenantSummaryProjection.TenantId.get -> string!
+NCode.Identity.OpenId.Persistence.DataContracts.TenantSummaryProjection.TenantId.init -> void
+NCode.Identity.OpenId.Persistence.DataContracts.TenantSummaryProjection.TenantSummaryProjection() -> void
 NCode.Identity.OpenId.Persistence.DataContracts.ISupportPersistedConnectionResource
 NCode.Identity.OpenId.Persistence.DataContracts.PersistedConnection
 NCode.Identity.OpenId.Persistence.DataContracts.PersistedConnection.DisplayName.get -> string!

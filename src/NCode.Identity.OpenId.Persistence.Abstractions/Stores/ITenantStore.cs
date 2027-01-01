@@ -82,6 +82,51 @@ public interface ITenantStore : IStore<PersistedTenant>
     );
 
     /// <summary>
+    /// Gets a single page of the summary projections of every tenant, ordered by the tenant's identifier, using keyset
+    /// (cursor) pagination. The result reads no secret, and it reads the database, so it omits a tenant added earlier
+    /// in the same unit of work.
+    /// </summary>
+    /// <param name="page">The <see cref="PageRequest"/> describing the pagination window (cursor and limit).</param>
+    /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
+    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing the page and the
+    /// cursor for the next page.</returns>
+    ValueTask<PagedResult<TenantSummaryProjection>> GetSummaryProjectionPageAsync(
+        PageRequest page,
+        CancellationToken cancellationToken
+    );
+
+    /// <summary>
+    /// Gets a single page of the summary projections of the tenants that belong to a team, ordered by the tenant's
+    /// identifier, using keyset (cursor) pagination. The result reads no secret, and it reads the database, so it omits
+    /// a tenant added earlier in the same unit of work.
+    /// </summary>
+    /// <param name="teamId">The identifier of the team whose tenants to get.</param>
+    /// <param name="page">The <see cref="PageRequest"/> describing the pagination window (cursor and limit).</param>
+    /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
+    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing the page and the
+    /// cursor for the next page.</returns>
+    // See ADR-1411.
+    ValueTask<PagedResult<TenantSummaryProjection>> GetSummaryProjectionPageAsync(
+        string teamId,
+        PageRequest page,
+        CancellationToken cancellationToken
+    );
+
+    /// <summary>
+    /// Gets the summary projections of the tenants with the specified identifiers in one read, ordered by the tenant's
+    /// identifier; an identifier that has no tenant is skipped. The result reads no secret, and it reads the database,
+    /// so it omits a tenant added earlier in the same unit of work.
+    /// </summary>
+    /// <param name="tenantIds">The identifiers of the tenants to get.</param>
+    /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
+    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing the projections of
+    /// the tenants that exist.</returns>
+    ValueTask<IReadOnlyList<TenantSummaryProjection>> GetSummaryProjectionsAsync(
+        IReadOnlyCollection<string> tenantIds,
+        CancellationToken cancellationToken
+    );
+
+    /// <summary>
     /// Counts the tenants of a team and of every team beneath it.
     /// </summary>
     /// <param name="teamId">The identifier of the team whose tenants to count.</param>

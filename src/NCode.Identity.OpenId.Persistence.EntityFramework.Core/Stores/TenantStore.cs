@@ -67,6 +67,29 @@ internal class TenantStore(
             },
         };
 
+    /// <summary>
+    /// Gets the columns that a list of tenants reads, with the surrogate key that a page continues from. The query
+    /// neither joins nor tracks the secrets.
+    /// </summary>
+    private static Expression<
+        Func<TenantEntity, ProjectionRow<TenantSummaryProjection>>
+    > SummaryRow { get; } =
+        tenant => new ProjectionRow<TenantSummaryProjection>
+        {
+            Id = tenant.Id,
+            Projection = new TenantSummaryProjection
+            {
+                TenantId = tenant.TenantId,
+                TeamId = tenant.Team.TeamId,
+                ConcurrencyToken = tenant.ConcurrencyToken,
+                Issuer = tenant.Issuer,
+                MtlsEndpointAliasAuthority = tenant.MtlsEndpointAliasAuthority,
+                IsDisabled = tenant.IsDisabled,
+                DisplayName = tenant.DisplayName,
+                Settings = tenant.SettingsJson,
+            },
+        };
+
     /// <inheritdoc />
     protected override IStoreProvider StoreProvider { get; } = storeProvider;
 
@@ -253,6 +276,47 @@ internal class TenantStore(
             .Tenants.Where(tenant => tenant.Team.NormalizedTeamId == normalizedTeamId)
             .Select(SettingsRow);
         return await GetProjectionPageAsync(rows, page, cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public async ValueTask<PagedResult<TenantSummaryProjection>> GetSummaryProjectionPageAsync(
+        PageRequest page,
+        CancellationToken cancellationToken
+    )
+    {
+        var rows = DbContext.Tenants.Select(SummaryRow);
+        return await GetProjectionPageAsync(rows, page, cancellationToken);
+    }
+
+    /// <inheritdoc />
+    // See ADR-1411.
+    public async ValueTask<PagedResult<TenantSummaryProjection>> GetSummaryProjectionPageAsync(
+        string teamId,
+        PageRequest page,
+        CancellationToken cancellationToken
+    )
+    {
+        var normalizedTeamId = Normalize(teamId);
+        var rows = DbContext
+            .Tenants.Where(tenant => tenant.Team.NormalizedTeamId == normalizedTeamId)
+            .Select(SummaryRow);
+        return await GetProjectionPageAsync(rows, page, cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public async ValueTask<IReadOnlyList<TenantSummaryProjection>> GetSummaryProjectionsAsync(
+        IReadOnlyCollection<string> tenantIds,
+        CancellationToken cancellationToken
+    )
+    {
+        List<string?> normalizedTenantIds = [.. tenantIds.Select(Normalize)];
+        var rows = await DbContext
+            .Tenants.Where(tenant => normalizedTenantIds.Contains(tenant.NormalizedTenantId))
+            .OrderBy(tenant => tenant.Id)
+            .Select(SummaryRow)
+            .ToListAsync(cancellationToken);
+
+        return rows.Select(row => row.Projection).ToList();
     }
 
     /// <inheritdoc />

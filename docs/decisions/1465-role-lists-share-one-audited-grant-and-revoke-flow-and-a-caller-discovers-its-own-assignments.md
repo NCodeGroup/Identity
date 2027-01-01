@@ -46,9 +46,10 @@ and a caller reads its own assignments, teams and tenants from `GET /api/me`.**
    node, serves the assignments that are read across nodes.
 3. **`canChange` says whether the caller's grant or revoke of the role at the node passes every refusal that does not
    depend on the principal named.** Those refusals are `Update` at the node for owners, `Create` for the administrators
-   of a team and a tenant, `Update` at the cell's node for a cell's administrators (a `CellAdmin` creates nothing, so
-   its holders manage their own list as team and tenant administrators do with `Create`), and, for a client's owners, a
-   client the host does not manage and custody of a machine client
+   of a team and a tenant, `Update` at the cell's node for a cell's administrators (a `CellAdmin` creates inside the
+   tenants its cell holds but nothing at the cell's node, so its holders manage their own list with `Update` there, as
+   team and tenant administrators manage theirs with `Create`), and, for a client's owners, a client the host does not
+   manage and custody of a machine client
    ([ADR-1466](1466-a-client-is-its-own-principal-and-a-machine-client-acts-only-within-its-owning-node.md)). The
    last-owner rule depends on the principal, so it stays a `409` on the revoke.
 4. **A list route authorizes `Read` at the node before it reads** (see

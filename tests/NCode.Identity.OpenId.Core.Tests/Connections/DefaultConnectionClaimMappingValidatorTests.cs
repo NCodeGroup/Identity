@@ -11,20 +11,31 @@ namespace NCode.Identity.OpenId.Core.Tests.Connections;
 
 public class DefaultConnectionClaimMappingValidatorTests : BaseTests
 {
-    // The tenant's subject claim types are read only for a claim type that no package registered.
-    private string? Validate(string mappingJson)
+    private static string? Validate(string mappingJson, IReadOnlySettingCollection settings)
     {
-        var settings = CreateStrictMock<IReadOnlySettingCollection>();
-        settings
-            .Setup(x => x.GetValue(OpenIdSettingKeys.SubjectClaimTypes))
-            .Returns(["sub", "employee_number"]);
         var catalog = new DefaultServerOwnedClaimTypeCatalog([
             new DefaultServerOwnedClaimTypeDataSource(),
         ]);
         var validator = new DefaultConnectionClaimMappingValidator(catalog);
 
         var claimMapping = JsonSerializer.Deserialize<JsonElement>(mappingJson);
-        return validator.Validate(claimMapping, settings.Object);
+        return validator.Validate(claimMapping, settings);
+    }
+
+    // A mapping with no claim type of its own never reads the tenant's settings, which a strict mock without a setup
+    // proves.
+    private string? Validate(string mappingJson) =>
+        Validate(mappingJson, CreateStrictMock<IReadOnlySettingCollection>().Object);
+
+    // The tenant's subject claim types are read only for a claim type that no package registered.
+    private string? ValidateAgainstTenant(string mappingJson)
+    {
+        var settings = CreateStrictMock<IReadOnlySettingCollection>();
+        settings
+            .Setup(x => x.GetValue(OpenIdSettingKeys.SubjectClaimTypes))
+            .Returns(["sub", "employee_number"])
+            .Verifiable();
+        return Validate(mappingJson, settings.Object);
     }
 
     #region Validate Tests
@@ -32,8 +43,15 @@ public class DefaultConnectionClaimMappingValidatorTests : BaseTests
     [Theory]
     [InlineData("{}")]
     [InlineData("""{"claims":{}}""")]
-    [InlineData(
-        """
+    public void Validate_WhenTheMappingIsValid_ReturnsNull(string mappingJson)
+    {
+        Assert.Null(Validate(mappingJson));
+    }
+
+    [Fact]
+    public void Validate_WhenEveryMemberIsSet_ReturnsNull()
+    {
+        const string mappingJson = """
             {
               "claims": {
                 "name": ["name"],
@@ -45,11 +63,9 @@ public class DefaultConnectionClaimMappingValidatorTests : BaseTests
               "trust_unmarked_email": false,
               "trust_authentication_methods": true
             }
-            """
-    )]
-    public void Validate_WhenTheMappingIsValid_ReturnsNull(string mappingJson)
-    {
-        Assert.Null(Validate(mappingJson));
+            """;
+
+        Assert.Null(ValidateAgainstTenant(mappingJson));
     }
 
     [Fact]
@@ -88,14 +104,15 @@ public class DefaultConnectionClaimMappingValidatorTests : BaseTests
     [InlineData("employee_number")]
     public void Validate_WhenTheServerOwnsATarget_NamesIt(string target)
     {
-        var error = Validate($$$"""{"claims":{"name":["name"],"{{{target}}}":["x"]}}""");
+        var error = ValidateAgainstTenant(
+            $$$"""{"claims":{"name":["name"],"{{{target}}}":["x"]}}"""
+        );
 
         Assert.NotNull(error);
         Assert.Contains($"'{target}', which only the server states", error);
     }
 
     [Theory]
-    [InlineData("""{"claims":{"email":["email"],"Email":["upn"]}}""", "'Email' more than once")]
     [InlineData("""{"claims":{"":["x"]}}""", "'', which is empty")]
     [InlineData("""{"claims":{"a b":["x"]}}""", "'a b', which is empty or contains white space")]
     public void Validate_WhenATargetIsMalformedOrRepeated_NamesIt(
@@ -109,6 +126,15 @@ public class DefaultConnectionClaimMappingValidatorTests : BaseTests
         Assert.Contains(expected, error);
     }
 
+    [Fact]
+    public void Validate_WhenATargetIsRepeatedInAnotherCase_NamesIt()
+    {
+        var error = ValidateAgainstTenant("""{"claims":{"email":["email"],"Email":["upn"]}}""");
+
+        Assert.NotNull(error);
+        Assert.Contains("'Email' more than once", error);
+    }
+
     [Theory]
     [InlineData("[]")]
     [InlineData("null")]
@@ -117,7 +143,7 @@ public class DefaultConnectionClaimMappingValidatorTests : BaseTests
     [InlineData("[\"name\",\"\"]")]
     public void Validate_WhenATargetHasNoSourceList_NamesIt(string sourcesJson)
     {
-        var error = Validate($$$"""{"claims":{"name":{{{sourcesJson}}}}}""");
+        var error = ValidateAgainstTenant($$$"""{"claims":{"name":{{{sourcesJson}}}}}""");
 
         Assert.NotNull(error);
         Assert.Contains("at least one upstream claim type for 'name'", error);

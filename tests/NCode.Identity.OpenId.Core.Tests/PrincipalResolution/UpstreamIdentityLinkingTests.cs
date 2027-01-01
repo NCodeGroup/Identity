@@ -121,7 +121,7 @@ public sealed class UpstreamIdentityLinkingTests : BaseTests
                     CancellationToken.None
                 )
             )
-            .Returns(() => ValueTask.FromResult<string?>(null))
+            .ReturnsAsync((string?)null)
             .Verifiable();
         var catalog = new DefaultServerOwnedClaimTypeCatalog([
             new DefaultServerOwnedClaimTypeDataSource(),

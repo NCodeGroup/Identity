@@ -94,9 +94,9 @@ public class DefaultUpstreamPrincipalFactoryTests : BaseTests
                     CancellationToken.None
                 )
             )
-            .Returns(
+            .ReturnsAsync(
                 (AuthenticationContextReferenceRequest request, CancellationToken _) =>
-                    ValueTask.FromResult<string?>(string.Join(' ', request.AuthenticationMethods))
+                    string.Join(' ', request.AuthenticationMethods)
             )
             .Verifiable();
 

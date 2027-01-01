@@ -53,13 +53,18 @@ public class DefaultProviderKeySetResolverTests : BaseTests, IAsyncLifetime
     private DefaultProviderKeySetResolver CreateResolver(
         HttpMessageHandler handler,
         string jwksUri = JwksUri,
-        bool sendsRequest = true
+        bool sendsRequest = true,
+        string transport = OpenIdClientTransports.Host
     )
     {
         if (sendsRequest)
         {
+            var httpClientName =
+                transport == OpenIdClientTransports.Upstream
+                    ? OpenIdClientDefaults.UpstreamHttpClientName
+                    : OpenIdClientDefaults.HttpClientName;
             MockHttpClientFactory
-                .Setup(x => x.CreateClient(OpenIdClientDefaults.HttpClientName))
+                .Setup(x => x.CreateClient(httpClientName))
                 .Returns(new HttpClient(handler, disposeHandler: false))
                 .Verifiable();
         }
@@ -71,7 +76,7 @@ public class DefaultProviderKeySetResolverTests : BaseTests, IAsyncLifetime
             JwksUri = jwksUri,
         };
         MockMetadataResolver
-            .Setup(x => x.GetMetadataAsync(Authority, It.IsAny<CancellationToken>()))
+            .Setup(x => x.GetMetadataAsync(Authority, transport, It.IsAny<CancellationToken>()))
             .ReturnsAsync(metadata)
             .Verifiable();
 
@@ -104,7 +109,11 @@ public class DefaultProviderKeySetResolverTests : BaseTests, IAsyncLifetime
         var handler = StubHttpMessageHandler.Respond(HttpStatusCode.OK, CreateKeySet());
         var resolver = CreateResolver(handler);
 
-        var keys = await resolver.GetSigningKeysAsync(Authority, CancellationToken.None);
+        var keys = await resolver.GetSigningKeysAsync(
+            Authority,
+            OpenIdClientTransports.Host,
+            CancellationToken.None
+        );
 
         Assert.True(keys.TryGetByKeyId("k1", out var key));
         Assert.Equal("k1", key.KeyId);
@@ -119,8 +128,16 @@ public class DefaultProviderKeySetResolverTests : BaseTests, IAsyncLifetime
         var handler = StubHttpMessageHandler.Respond(HttpStatusCode.OK, CreateKeySet());
         var resolver = CreateResolver(handler);
 
-        var first = await resolver.GetSigningKeysAsync(Authority, CancellationToken.None);
-        var second = await resolver.GetSigningKeysAsync(Authority, CancellationToken.None);
+        var first = await resolver.GetSigningKeysAsync(
+            Authority,
+            OpenIdClientTransports.Host,
+            CancellationToken.None
+        );
+        var second = await resolver.GetSigningKeysAsync(
+            Authority,
+            OpenIdClientTransports.Host,
+            CancellationToken.None
+        );
 
         Assert.Same(first, second);
         Assert.Single(handler.Requests);
@@ -136,7 +153,11 @@ public class DefaultProviderKeySetResolverTests : BaseTests, IAsyncLifetime
         var resolver = CreateResolver(handler);
 
         await Assert.ThrowsAsync<OpenIdProviderException>(async () =>
-            await resolver.GetSigningKeysAsync(Authority, CancellationToken.None)
+            await resolver.GetSigningKeysAsync(
+                Authority,
+                OpenIdClientTransports.Host,
+                CancellationToken.None
+            )
         );
     }
 
@@ -147,7 +168,11 @@ public class DefaultProviderKeySetResolverTests : BaseTests, IAsyncLifetime
         var resolver = CreateResolver(handler);
 
         await Assert.ThrowsAsync<OpenIdProviderException>(async () =>
-            await resolver.GetSigningKeysAsync(Authority, CancellationToken.None)
+            await resolver.GetSigningKeysAsync(
+                Authority,
+                OpenIdClientTransports.Host,
+                CancellationToken.None
+            )
         );
     }
 
@@ -162,7 +187,11 @@ public class DefaultProviderKeySetResolverTests : BaseTests, IAsyncLifetime
         );
 
         await Assert.ThrowsAsync<OpenIdProviderException>(async () =>
-            await resolver.GetSigningKeysAsync(Authority, CancellationToken.None)
+            await resolver.GetSigningKeysAsync(
+                Authority,
+                OpenIdClientTransports.Host,
+                CancellationToken.None
+            )
         );
 
         Assert.Empty(handler.Requests);
@@ -177,7 +206,11 @@ public class DefaultProviderKeySetResolverTests : BaseTests, IAsyncLifetime
         var resolver = CreateResolver(handler);
 
         var exception = await Assert.ThrowsAsync<OpenIdProviderException>(async () =>
-            await resolver.GetSigningKeysAsync(Authority, CancellationToken.None)
+            await resolver.GetSigningKeysAsync(
+                Authority,
+                OpenIdClientTransports.Host,
+                CancellationToken.None
+            )
         );
 
         Assert.IsType<HttpRequestException>(exception.InnerException);
@@ -190,7 +223,11 @@ public class DefaultProviderKeySetResolverTests : BaseTests, IAsyncLifetime
         var resolver = CreateResolver(handler);
 
         await Assert.ThrowsAsync<OpenIdProviderException>(async () =>
-            await resolver.GetSigningKeysAsync(Authority, CancellationToken.None)
+            await resolver.GetSigningKeysAsync(
+                Authority,
+                OpenIdClientTransports.Host,
+                CancellationToken.None
+            )
         );
     }
 
@@ -203,9 +240,17 @@ public class DefaultProviderKeySetResolverTests : BaseTests, IAsyncLifetime
     {
         var handler = StubHttpMessageHandler.Respond(HttpStatusCode.OK, CreateKeySet());
         var resolver = CreateResolver(handler);
-        await resolver.GetSigningKeysAsync(Authority, CancellationToken.None);
+        await resolver.GetSigningKeysAsync(
+            Authority,
+            OpenIdClientTransports.Host,
+            CancellationToken.None
+        );
 
-        await resolver.RefreshSigningKeysAsync(Authority, CancellationToken.None);
+        await resolver.RefreshSigningKeysAsync(
+            Authority,
+            OpenIdClientTransports.Host,
+            CancellationToken.None
+        );
 
         Assert.Single(handler.Requests);
     }
@@ -215,12 +260,41 @@ public class DefaultProviderKeySetResolverTests : BaseTests, IAsyncLifetime
     {
         var handler = StubHttpMessageHandler.Respond(HttpStatusCode.OK, CreateKeySet());
         var resolver = CreateResolver(handler);
-        await resolver.GetSigningKeysAsync(Authority, CancellationToken.None);
+        await resolver.GetSigningKeysAsync(
+            Authority,
+            OpenIdClientTransports.Host,
+            CancellationToken.None
+        );
         TimeProvider.Advance(TimeSpan.FromMinutes(6));
 
-        await resolver.RefreshSigningKeysAsync(Authority, CancellationToken.None);
+        await resolver.RefreshSigningKeysAsync(
+            Authority,
+            OpenIdClientTransports.Host,
+            CancellationToken.None
+        );
 
         Assert.Equal(2, handler.Requests.Count);
+    }
+
+    [Fact]
+    public async Task RefreshSigningKeysAsync_WhenUpstreamWithinFiveMinutes_DoesNotFetchAgain()
+    {
+        var handler = StubHttpMessageHandler.Respond(HttpStatusCode.OK, CreateKeySet());
+        var resolver = CreateResolver(handler, transport: OpenIdClientTransports.Upstream);
+        await resolver.GetSigningKeysAsync(
+            Authority,
+            OpenIdClientTransports.Upstream,
+            CancellationToken.None
+        );
+        TimeProvider.Advance(TimeSpan.FromMinutes(4));
+
+        await resolver.RefreshSigningKeysAsync(
+            Authority,
+            OpenIdClientTransports.Upstream,
+            CancellationToken.None
+        );
+
+        Assert.Single(handler.Requests);
     }
 
     #endregion

@@ -15,7 +15,8 @@ public class RefreshingCacheTests : BaseTests
         new(
             RefreshInterval: TimeSpan.FromHours(1),
             MinimumRefreshInterval: TimeSpan.FromMinutes(5),
-            StaleLifetime: TimeSpan.FromHours(24)
+            StaleLifetime: TimeSpan.FromHours(24),
+            FailureLifetime: TimeSpan.Zero
         );
 
     private FakeTimeProvider TimeProvider { get; } = new(DateTimeOffset.UnixEpoch);

@@ -86,7 +86,13 @@ public sealed class DefaultUserInfoClientTests : BaseTests, IAsyncLifetime
     )
     {
         MockMetadataResolver
-            .Setup(x => x.GetMetadataAsync(Authority, It.IsAny<CancellationToken>()))
+            .Setup(x =>
+                x.GetMetadataAsync(
+                    Authority,
+                    OpenIdClientTransports.Host,
+                    It.IsAny<CancellationToken>()
+                )
+            )
             .ReturnsAsync(
                 new OpenIdProviderMetadata
                 {
@@ -157,7 +163,13 @@ public sealed class DefaultUserInfoClientTests : BaseTests, IAsyncLifetime
     private Mock<IProviderKeySetResolver> CreateKeySetMock()
     {
         var mock = CreateStrictMock<IProviderKeySetResolver>();
-        mock.Setup(x => x.GetSigningKeysAsync(Authority, It.IsAny<CancellationToken>()))
+        mock.Setup(x =>
+                x.GetSigningKeysAsync(
+                    Authority,
+                    OpenIdClientTransports.Host,
+                    It.IsAny<CancellationToken>()
+                )
+            )
             .ReturnsAsync(
                 JwtProvider.GetRequiredService<ISecretKeyCollectionFactory>().Create([ProviderKey])
             )

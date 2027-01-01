@@ -34,33 +34,46 @@ internal class DefaultProviderMetadataResolver(
     /// <inheritdoc />
     public async ValueTask<OpenIdProviderMetadata> GetMetadataAsync(
         string authority,
+        string transport,
         CancellationToken cancellationToken
     )
     {
         ArgumentNullException.ThrowIfNull(authority);
+        ArgumentNullException.ThrowIfNull(transport);
 
-        if (!ProviderUri.TryParseEndpoint(authority, out _) || authority.Contains('?'))
+        if (!OpenIdClientTransports.IsKnown(transport))
+            throw new ArgumentException("The transport is not known.", nameof(transport));
+
+        var isUpstream = IsUpstream(transport);
+        if (!IsAcceptable(authority, isUpstream) || authority.Contains('?'))
             throw new ArgumentException(
-                "The authority must be an absolute https URL (or http on a loopback host) without a query.",
+                isUpstream
+                    ? "The authority must be an absolute https URL without a query."
+                    : "The authority must be an absolute https URL (or http on a loopback host) without a query.",
                 nameof(authority)
             );
 
-        var policy = new RefreshingCachePolicy(
-            Options.MetadataRefreshInterval,
-            Options.MinimumRefreshInterval,
-            Options.StaleLifetime
-        );
+        var policy = RefreshingCachePolicy.Create(Options, transport);
+        var key = transport + "\n" + authority;
 
         return await Cache.GetAsync(
-            authority,
+            key,
             policy,
-            token => FetchAsync(authority, token),
+            token => FetchAsync(authority, isUpstream, token),
             cancellationToken
         );
     }
 
+    private static bool IsUpstream(string transport) =>
+        string.Equals(transport, OpenIdClientTransports.Upstream, StringComparison.Ordinal);
+
+    private static bool IsAcceptable(string? value, bool isUpstream) =>
+        ProviderUri.TryParseEndpoint(value, out var uri)
+        && (!isUpstream || uri.Scheme == Uri.UriSchemeHttps);
+
     private async ValueTask<OpenIdProviderMetadata> FetchAsync(
         string authority,
+        bool isUpstream,
         CancellationToken cancellationToken
     )
     {
@@ -69,10 +82,18 @@ internal class DefaultProviderMetadataResolver(
         var acceptHeader = new MediaTypeWithQualityHeaderValue(OpenIdProtocol.MediaTypes.Json);
         request.Headers.Accept.Add(acceptHeader);
 
+        var httpClientName = isUpstream
+            ? OpenIdClientDefaults.UpstreamHttpClientName
+            : OpenIdClientDefaults.HttpClientName;
+
         ProviderHttpResponse response;
         try
         {
-            response = await ProviderHttpClient.SendAsync(request, cancellationToken);
+            response = await ProviderHttpClient.SendAsync(
+                request,
+                httpClientName,
+                cancellationToken
+            );
         }
         catch (OpenIdProviderException exception)
         {
@@ -130,7 +151,7 @@ internal class DefaultProviderMetadataResolver(
             }
         )
         {
-            if (value is not null && !ProviderUri.TryParseEndpoint(value, out _))
+            if (value is not null && !IsAcceptable(value, isUpstream))
                 throw Fail(
                     authority,
                     $"The {name} of the discovery document is not an https URL (or http on a loopback host)."
@@ -141,7 +162,7 @@ internal class DefaultProviderMetadataResolver(
         {
             foreach (var (name, value) in metadata.MtlsEndpointAliases)
             {
-                if (!ProviderUri.TryParseEndpoint(value, out _))
+                if (!IsAcceptable(value, isUpstream))
                     throw Fail(
                         authority,
                         $"The {OpenIdProtocol.MetadataNames.MtlsEndpointAliases} entry '{name}' of the discovery document is not an https URL (or http on a loopback host)."

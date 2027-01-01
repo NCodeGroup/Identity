@@ -43,6 +43,7 @@ internal class DefaultIdTokenValidator(
 
         var metadata = await MetadataResolver.GetMetadataAsync(
             registration.Authority,
+            registration.Transport,
             cancellationToken
         );
 

@@ -254,7 +254,11 @@ public class TokenClientDPoPEndToEndTests
 
         var metadata = await provider
             .GetRequiredService<IProviderMetadataResolver>()
-            .GetMetadataAsync(registration.Authority, CancellationToken.None);
+            .GetMetadataAsync(
+                registration.Authority,
+                OpenIdClientTransports.Host,
+                CancellationToken.None
+            );
         Assert.Contains("ES256", metadata.DPoPSigningAlgValuesSupported ?? []);
 
         var (result, code) = await AuthorizeAsync(

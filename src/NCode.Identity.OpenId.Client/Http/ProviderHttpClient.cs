@@ -38,10 +38,25 @@ internal class ProviderHttpClient(
     {
         cancellationToken.ThrowIfCancellationRequested();
 
+        var isUpstream = string.Equals(
+            httpClientName,
+            OpenIdClientDefaults.UpstreamHttpClientName,
+            StringComparison.Ordinal
+        );
+        var totalTimeout = isUpstream ? Options.Upstream.TotalTimeout : Options.TotalTimeout;
+        var maxResponseSizeBytes = isUpstream
+            ? Options.Upstream.MaxResponseSizeBytes
+            : Options.MaxResponseSizeBytes;
+
+        if (isUpstream && request.RequestUri?.Scheme != Uri.UriSchemeHttps)
+            throw new OpenIdProviderException(
+                $"The upstream request to '{request.RequestUri}' is not an https URL."
+            );
+
         using var timeoutSource = CancellationTokenSource.CreateLinkedTokenSource(
             cancellationToken
         );
-        timeoutSource.CancelAfter(Options.TotalTimeout);
+        timeoutSource.CancelAfter(totalTimeout);
         var token = timeoutSource.Token;
 
         try
@@ -55,10 +70,15 @@ internal class ProviderHttpClient(
             );
 
             using var body = BufferFactory.CreateContiguousBufferWriter(isSensitive: true);
-            var withinLimit = await TryReadBodyAsync(response.Content, body, token);
+            var withinLimit = await TryReadBodyAsync(
+                response.Content,
+                body,
+                maxResponseSizeBytes,
+                token
+            );
             if (!withinLimit)
                 throw new OpenIdProviderException(
-                    $"The response from '{request.RequestUri}' is larger than {Options.MaxResponseSizeBytes} bytes."
+                    $"The response from '{request.RequestUri}' is larger than {maxResponseSizeBytes} bytes."
                 );
 
             var content = body.WrittenMemory;
@@ -169,20 +189,23 @@ internal class ProviderHttpClient(
 
     /// <summary>
     /// Streams the response body into <paramref name="destination"/> while enforcing
-    /// <see cref="OpenIdClientOptions.MaxResponseSizeBytes"/>: the declared <c>Content-Length</c> is checked first, and
+    /// <see cref="OpenIdClientOptions.MaxResponseSizeBytes"/> or the transport's own bound: the declared
+    /// <c>Content-Length</c> is checked first, and
     /// the running total is checked again before each chunk is committed.
     /// </summary>
     /// <param name="content">The response content to read.</param>
     /// <param name="destination">The writer that receives the body's bytes.</param>
+    /// <param name="maxResponseSizeBytes">The size limit of the body.</param>
     /// <param name="cancellationToken">A token to observe while waiting for the body.</param>
     /// <returns><c>true</c> when the whole body was read; <c>false</c> when it exceeds the size limit.</returns>
-    private async ValueTask<bool> TryReadBodyAsync(
+    private static async ValueTask<bool> TryReadBodyAsync(
         HttpContent content,
         ContiguousBufferWriter<byte> destination,
+        int maxResponseSizeBytes,
         CancellationToken cancellationToken
     )
     {
-        if (content.Headers.ContentLength > Options.MaxResponseSizeBytes)
+        if (content.Headers.ContentLength > maxResponseSizeBytes)
             return false;
 
         await using var stream = await content.ReadAsStreamAsync(cancellationToken);
@@ -196,7 +219,7 @@ internal class ProviderHttpClient(
                 return true;
 
             // Enforce the cap before committing the chunk, so overflow bytes are never exposed to the caller.
-            if (total + read > Options.MaxResponseSizeBytes)
+            if (total + read > maxResponseSizeBytes)
                 return false;
 
             total += read;

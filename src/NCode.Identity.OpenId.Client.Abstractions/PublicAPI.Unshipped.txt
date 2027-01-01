@@ -135,10 +135,10 @@ NCode.Identity.OpenId.Client.ILogoutTokenValidator
 NCode.Identity.OpenId.Client.ILogoutTokenValidator.ValidateAsync(NCode.Identity.OpenId.Client.ClientRegistration! registration, NCode.Identity.OpenId.Client.LogoutTokenValidationRequest! request, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<NCode.Identity.OpenId.Client.LogoutTokenValidationResult!>
 NCode.Identity.OpenId.Client.ILogoutTokenValidator.TryRecordHandledAsync(NCode.Identity.OpenId.Client.ClientRegistration! registration, NCode.Identity.OpenId.Client.LogoutTokenValidationResult! result, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<bool>
 NCode.Identity.OpenId.Client.IProviderKeySetResolver
-NCode.Identity.OpenId.Client.IProviderKeySetResolver.GetSigningKeysAsync(string! authority, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<NCode.Secrets.Collections.ISecretKeyCollection!>
-NCode.Identity.OpenId.Client.IProviderKeySetResolver.RefreshSigningKeysAsync(string! authority, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<NCode.Secrets.Collections.ISecretKeyCollection!>
+NCode.Identity.OpenId.Client.IProviderKeySetResolver.GetSigningKeysAsync(string! authority, string! transport, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<NCode.Secrets.Collections.ISecretKeyCollection!>
+NCode.Identity.OpenId.Client.IProviderKeySetResolver.RefreshSigningKeysAsync(string! authority, string! transport, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<NCode.Secrets.Collections.ISecretKeyCollection!>
 NCode.Identity.OpenId.Client.IProviderMetadataResolver
-NCode.Identity.OpenId.Client.IProviderMetadataResolver.GetMetadataAsync(string! authority, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<NCode.Identity.OpenId.Client.OpenIdProviderMetadata!>
+NCode.Identity.OpenId.Client.IProviderMetadataResolver.GetMetadataAsync(string! authority, string! transport, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<NCode.Identity.OpenId.Client.OpenIdProviderMetadata!>
 NCode.Identity.OpenId.Client.IssuerAccessTokenResult
 NCode.Identity.OpenId.Client.IssuerAccessTokenResult.FailureCode.get -> string?
 NCode.Identity.OpenId.Client.IssuerAccessTokenResult.FailureReason.get -> string?

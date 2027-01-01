@@ -16,4 +16,8 @@ internal sealed class RefreshingCacheEntry<TValue>
     public DateTimeOffset FetchedAt { get; set; }
 
     public DateTimeOffset LastAttemptAt { get; set; }
+
+    public OpenIdProviderException? Failure { get; set; }
+
+    public DateTimeOffset FailedAt { get; set; }
 }

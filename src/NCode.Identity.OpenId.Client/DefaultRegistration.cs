@@ -77,6 +77,16 @@ public static class DefaultRegistration
                 )
                 .AddHttpMessageHandler<ProviderResilienceHandler>();
 
+            // The upstream client reaches a tenant's connections; its primary handler is configured by the package
+            // that guards its outbound connections.
+            serviceCollection
+                .AddHttpClient(OpenIdClientDefaults.UpstreamHttpClientName)
+                .ConfigureHttpClient(static client => client.Timeout = Timeout.InfiniteTimeSpan)
+                .ConfigurePrimaryHttpMessageHandler(static () =>
+                    new SocketsHttpHandler { AllowAutoRedirect = false, UseCookies = false }
+                )
+                .AddHttpMessageHandler<ProviderResilienceHandler>();
+
             serviceCollection.TryAddSingleton<ClientCertificateProvider>();
             serviceCollection.TryAddEnumerableSingleton<
                 IConfigureOptions<HttpClientFactoryOptions>,

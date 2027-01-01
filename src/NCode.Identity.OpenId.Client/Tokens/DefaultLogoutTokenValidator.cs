@@ -54,6 +54,7 @@ internal class DefaultLogoutTokenValidator(
 
         var metadata = await MetadataResolver.GetMetadataAsync(
             registration.Authority,
+            registration.Transport,
             cancellationToken
         );
 

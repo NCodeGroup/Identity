@@ -19,10 +19,16 @@ public interface IProviderMetadataResolver
     /// <summary>
     /// Gets the validated metadata of the specified authority, from the cache when it is fresh.
     /// </summary>
+    /// <remarks>
+    /// A document fetched over one transport never answers the other. An unknown transport is an
+    /// <see cref="ArgumentException"/>.
+    /// </remarks>
     /// <param name="authority">The issuer identifier of the provider.</param>
+    /// <param name="transport">The transport that reaches the provider, see <see cref="OpenIdClientTransports"/>.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> to observe.</param>
     ValueTask<OpenIdProviderMetadata> GetMetadataAsync(
         string authority,
+        string transport,
         CancellationToken cancellationToken
     );
 }

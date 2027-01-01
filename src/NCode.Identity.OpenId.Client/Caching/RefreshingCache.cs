@@ -85,20 +85,41 @@ internal sealed class RefreshingCache<TValue>(TimeProvider timeProvider)
             )
                 return current;
 
+            if (
+                current is null
+                && entry.Failure is { } remembered
+                && TimeProvider.GetUtcNow() - entry.FailedAt < policy.FailureLifetime
+            )
+                throw remembered;
+
             entry.LastAttemptAt = TimeProvider.GetUtcNow();
             try
             {
                 var fetched = await fetchAsync(cancellationToken);
                 entry.Value = fetched;
+                entry.Failure = null;
                 entry.FetchedAt = TimeProvider.GetUtcNow();
                 return fetched;
             }
-            catch (OpenIdProviderException)
-                when (entry.Value is not null
-                    && TimeProvider.GetUtcNow() - entry.FetchedAt < policy.StaleLifetime
-                )
+            catch (OpenIdProviderException exception)
             {
-                return entry.Value;
+                var stale = entry.Value;
+                if (stale is not null)
+                {
+                    if (TimeProvider.GetUtcNow() - entry.FetchedAt < policy.StaleLifetime)
+                        return stale;
+
+                    // Nothing older than the stale lifetime is served.
+                    entry.Value = null;
+                }
+
+                if (policy.FailureLifetime > TimeSpan.Zero)
+                {
+                    entry.Failure = exception;
+                    entry.FailedAt = TimeProvider.GetUtcNow();
+                }
+
+                throw;
             }
         }
         finally

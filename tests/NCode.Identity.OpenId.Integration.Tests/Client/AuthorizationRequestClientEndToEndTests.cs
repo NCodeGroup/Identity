@@ -372,7 +372,11 @@ public class AuthorizationRequestClientEndToEndTests
         );
         var metadata = await provider
             .GetRequiredService<IProviderMetadataResolver>()
-            .GetMetadataAsync(registration.Authority, CancellationToken.None);
+            .GetMetadataAsync(
+                registration.Authority,
+                OpenIdClientTransports.Host,
+                CancellationToken.None
+            );
         Assert.True(metadata.RequirePushedAuthorizationRequests);
         var request = CreateAuthorizationRequest();
 
@@ -416,7 +420,11 @@ public class AuthorizationRequestClientEndToEndTests
         );
         var metadata = await provider
             .GetRequiredService<IProviderMetadataResolver>()
-            .GetMetadataAsync(registration.Authority, CancellationToken.None);
+            .GetMetadataAsync(
+                registration.Authority,
+                OpenIdClientTransports.Host,
+                CancellationToken.None
+            );
         Assert.False(metadata.RequirePushedAuthorizationRequests);
         var request = CreateAuthorizationRequest();
 

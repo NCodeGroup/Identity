@@ -1,0 +1,113 @@
+---
+title: 'Connections'
+description: 'A connection is a tenant''s named way to sign users in: the local accounts, or an upstream OpenID provider the tenant trusts.'
+sidebar:
+  label: 'Connections'
+  order: 10
+---
+
+> **A connection says which identity provider a tenant believes, and for what.** The tenant's own accounts are one
+> connection, and each upstream OpenID provider is another. A connection trusts one issuer, maps only the claims its
+> operator listed, links a user to an existing account only by an email address in a domain the operator named, and
+> accepts a token its provider issued only for the uses the operator opted in.
+
+## What a connection is
+
+A connection is a tenant's named resource of a registered strategy. The strategy decides how the connection
+authenticates a user and what its `options` hold. Two strategies are registered:
+
+- `local` signs users in against the tenant's own accounts. Every tenant has one, named `local`.
+- `oidc` signs users in at an upstream OpenID provider, a browser redirect away.
+
+A client enables connections with its `allowed_connections` setting, the names of the connections it may sign users in
+through. When the setting is unset, the client may use every connection of its tenant. A client may also name a
+`default_connection`, the connection preselected for sign-in when a request names none, `local` by default. A request
+that names a connection the client does not allow is refused.
+
+## What an `oidc` connection trusts
+
+An `oidc` connection trusts one issuer. Its options are a closed object: the `issuer` (an absolute `https` address
+without a query or fragment), the `client_id` the tenant holds at that provider, the `client_authentication_method`
+(`client_secret_basic`, `client_secret_post` or `private_key_jwt`), the `scopes` to request, the `claim_mapping` and the
+`presented_tokens`. A member it does not know is refused.
+
+- **Metadata and keys are fetched on use.** Saving a connection makes no outbound call. The provider's metadata is
+  fetched when a sign-in first needs it, its key set when a signature does, and the metadata's `issuer` must equal the
+  connection's.
+- **The calls go over a guarded transport.** Every call to the provider uses the `upstream` transport, which speaks
+  `https` alone and connects through the outbound forgery guard, so a provider address that resolves to a loopback or
+  private network is refused.
+- **Its credential is a stored secret.** A client secret is written through the management API and stored encrypted
+  under the tenant's master key, and a key pair for `private_key_jwt` is generated inside the server. No route returns a
+  secret's value, and the options never hold one, so a `client_secret` member is refused, not stored.
+
+## How claims are mapped
+
+An upstream provider chooses the claims it sends, so the connection copies only the ones its `claim_mapping` lists:
+
+- `claims` names each claim the identity gets and the upstream claims it is read from. An upstream claim no entry reads
+  is dropped. Without `claims`, the `oidc` strategy copies the standard profile claims, such as `name`,
+  `preferred_username`, `email` and `phone_number`, under their own names.
+- The server owns some claims, such as `sub`, `iss`, `aud`, `amr`, `acr` and `idp`. A mapping that targets one is
+  refused, and one a provider sends is never copied. The user's identity is the provider's subject within the
+  connection, never an email address or a name.
+
+An upstream email links to an existing account only when it is verified, and the server marks it verified only when all
+of these hold:
+
+1. The mapping produced one address.
+2. The address's domain equals an entry of the connection's `trusted_email_domains`. An entry names one domain and
+   covers no subdomain.
+3. The provider asserted `email_verified` as `true`. When it asserted nothing, `trust_unmarked_email` decides, `false`
+   by default.
+
+`trusted_email_domains` is empty by default, so a connection links nobody until its operator says which domains its
+provider speaks for. Without that rule, the administrator of a partner's provider could send any address of your tenant
+with `email_verified` set and sign in as that user.
+
+## The redirect sign-in
+
+The sign-in pages offer a client's allowed `oidc` connections as buttons beside the password form. A request that names
+one with `connection`, or with an `idp:<name>` value of `acr_values`, goes straight to the provider.
+
+1. The browser posts to the connection's start address, `/account/connections/{name}/start`. The server stores one
+   transaction, bound to the browser by a secret cookie, and redirects to the provider's authorization endpoint with a
+   state and a PKCE challenge.
+2. The provider redirects the browser back to the connection's callback address, `/account/connections/{name}/callback`,
+   with an authorization code. The server registers that address, and nothing else, as the redirect address at the
+   provider.
+3. The callback takes the transaction in one atomic step, so a state counts once on every replica, checks that the
+   browser's cookie opens it and that the connection is still enabled and allowed to the client, then exchanges the code
+   and validates the provider's ID token.
+4. The identity then follows the same finalization as a password sign-in, including a second factor the tenant requires.
+
+When a sign-in fails, the browser returns to the login page with an error code of the page's own: `connection_failed`,
+or `connection_unavailable` for a connection that is disabled or not allowed. A callback that no transaction explains,
+such as a replayed or expired one, gets the error page with `sign_in_expired`. Nothing the provider sent as an `error`
+or `error_description` reaches a page, a header or a log.
+
+## Presented tokens
+
+A token the provider issued can also be presented to this server, as the `subject_token` of a token exchange or as the
+assertion of the JWT bearer grant. A connection accepts none until it opts in with `presented_tokens`:
+
+- `uses` lists what its tokens may be presented for, `subject_token` and `assertion`. It is empty by default.
+- `audiences` maps an audience the provider writes into its tokens to the client identifiers of the tenant that may
+  present a token carrying it.
+
+The token's issuer selects the connection, and only that connection's keys verify it. A token that names an unknown
+issuer, a connection without the use, or a client that is not listed is refused with one answer that names no reason:
+`invalid_request` for a token exchange and `invalid_grant` for the JWT bearer grant.
+
+## Further reading
+
+- [ADR-1535](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1535-a-tenant-signs-users-in-through-named-connections-and-a-local-account-belongs-to-one.md)
+  names a tenant's connections and ties a local account to one.
+- [ADR-1562](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1562-a-redirect-connection-signs-a-user-in-through-a-single-use-transaction-bound-to-the-browser.md)
+  describes the redirect sign-in's single-use transaction.
+- [ADR-1563](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1563-a-connection-owns-its-upstream-credentials-as-secrets-and-fetches-provider-documents-on-use.md)
+  makes a connection own its credentials and fetch provider documents on use.
+- [ADR-1564](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1564-a-connection-maps-only-listed-claims-and-vouches-for-emails-only-in-its-trusted-domains.md)
+  maps only listed claims and vouches for emails only in trusted domains.
+- [ADR-1565](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1565-an-upstream-token-selects-its-connection-by-issuer-and-counts-only-for-opted-in-uses.md)
+  lets an upstream token count only for the uses a connection opted in.

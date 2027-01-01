@@ -9404,7 +9404,7 @@
       "signatures": [
         "public interface IInteractiveSecondFactorManager"
       ],
-      "summary": "Lists and removes the second-factor credentials of the end user who is signed in to the interactive surface. A backend that stores credentials replaces the default, which reports that none are supported, so the surface offers no security page. The surface asks for a recent proof of the end user before it calls `RemoveAsync`.",
+      "summary": "Lists and removes the second-factor credentials of the end user who is signed in to the interactive surface, and tells whether their account can hold any. A backend that stores credentials replaces the default, which reports that none are supported, so the surface offers no security page. The surface asks for a recent proof of the end user before it calls `RemoveAsync`.",
       "page": "/packages/interactive-sign-in/",
       "package": "NCode.Identity.OpenId.Authentication.Interactive.Abstractions"
     },

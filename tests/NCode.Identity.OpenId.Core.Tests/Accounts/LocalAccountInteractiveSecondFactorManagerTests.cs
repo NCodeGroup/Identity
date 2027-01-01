@@ -100,6 +100,46 @@ public sealed class LocalAccountInteractiveSecondFactorManagerTests : BaseSigned
         MockEnroller.Setup(x => x.GetDisplayName(Locale)).Returns("Authenticator app").Verifiable();
     }
 
+    #region CanHoldAsync Tests
+
+    // The credential store is a strict mock without a setup, so a read of the credentials fails the test.
+    [Fact]
+    public async Task CanHoldAsync_Account_ReturnsTrueWithoutReadingItsCredentials()
+    {
+        SetupAccount(CreateAccount());
+
+        Assert.True(
+            await Manager.CanHoldAsync(MockContext.Object, Principal, CancellationToken.None)
+        );
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task CanHoldAsync_NoUsableAccount_ReturnsFalse(bool isDisabled)
+    {
+        SetupAccount(isDisabled ? CreateAccount(isEnabled: false) : null);
+
+        Assert.False(
+            await Manager.CanHoldAsync(MockContext.Object, Principal, CancellationToken.None)
+        );
+    }
+
+    [Fact]
+    public async Task CanHoldAsync_StoreWithoutCredentials_ReturnsFalse()
+    {
+        SetupAccount(CreateAccount());
+        var manager = CreateManager(
+            CreateAccountFinder(LocalAccountStoreSetup.CreateCatalog(MockLocalAccountStore))
+        );
+
+        Assert.False(
+            await manager.CanHoldAsync(MockContext.Object, Principal, CancellationToken.None)
+        );
+    }
+
+    #endregion
+
     #region ListOrDefaultAsync Tests
 
     [Fact]

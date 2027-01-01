@@ -188,11 +188,19 @@ internal sealed class InteractiveSecurityEndpointHandler(
     /// <returns>The page, or the response that refuses the request.</returns>
     public async ValueTask<IResult> GetSecurityPageAsync(HttpContext httpContext)
     {
-        var access = await AuthorizeAsync(httpContext, httpContext.RequestAborted);
+        var access = await ReadSessionAsync(httpContext, httpContext.RequestAborted);
         if (!access.IsGranted)
             return access.Refusal;
 
         var session = access.Session;
+        var credentials = await SecondFactorManager.ListOrDefaultAsync(
+            session.OpenIdContext,
+            session.Principal,
+            httpContext.RequestAborted
+        );
+        if (credentials is null)
+            return TypedResults.NotFound();
+
         var query = httpContext.Request.Query;
         var errorQueryValue = query[ErrorQueryName].ToString();
         var statusQueryValue = query[StatusQueryName].ToString();
@@ -217,8 +225,8 @@ internal sealed class InteractiveSecurityEndpointHandler(
                 _ => null,
             },
         };
-        var factors = new List<InteractiveSecurityFactor>(session.Credentials.Count);
-        foreach (var credential in session.Credentials)
+        var factors = new List<InteractiveSecurityFactor>(credentials.Count);
+        foreach (var credential in credentials)
         {
             var kindName = GetKindName(credential.Kind, locale);
             var factor = new InteractiveSecurityFactor(credential, kindName);
@@ -883,14 +891,14 @@ internal sealed class InteractiveSecurityEndpointHandler(
     }
 
     /// <summary>
-    /// Authenticates the end user's session and reads their second factors. A request without an active session is
-    /// redirected to the login page, which returns to the security page, and the pages are not found for an end user
-    /// whose account can't hold a second factor.
+    /// Authenticates the end user's session and reads whom it names. A request without an active session is redirected
+    /// to the login page, which returns to the security page, and the pages are not found for a session whose
+    /// connection doesn't resolve.
     /// </summary>
     /// <param name="httpContext">The current request.</param>
     /// <param name="cancellationToken">The token to monitor for cancellation requests.</param>
     /// <returns>The session, or the response that refuses the request.</returns>
-    private async ValueTask<InteractiveSecurityAccess> AuthorizeAsync(
+    private async ValueTask<InteractiveSecurityAccess> ReadSessionAsync(
         HttpContext httpContext,
         CancellationToken cancellationToken
     )
@@ -905,17 +913,8 @@ internal sealed class InteractiveSecurityEndpointHandler(
             return new InteractiveSecurityAccess(Session: null, login);
         }
 
-        var notFound = TypedResults.NotFound();
         var principal = authenticated.Principal;
         var openIdContext = httpContext.GetOpenIdContext();
-        var credentials = await SecondFactorManager.ListOrDefaultAsync(
-            openIdContext,
-            principal,
-            cancellationToken
-        );
-        if (credentials is null)
-            return new InteractiveSecurityAccess(Session: null, notFound);
-
         var connection = await ResolveConnectionAsync(openIdContext, principal, cancellationToken);
         var subjectId = openIdContext.GetSubjectId(principal);
         var sessionId = principal.FindFirst(JoseClaimNames.Payload.Sid)?.Value;
@@ -925,6 +924,7 @@ internal sealed class InteractiveSecurityEndpointHandler(
             || string.IsNullOrEmpty(sessionId)
         )
         {
+            var notFound = TypedResults.NotFound();
             return new InteractiveSecurityAccess(Session: null, notFound);
         }
 
@@ -935,9 +935,37 @@ internal sealed class InteractiveSecurityEndpointHandler(
             SubjectId = subjectId,
             SessionId = sessionId,
             Connection = connection,
-            Credentials = credentials,
         };
         return new InteractiveSecurityAccess(session, Refusal: null);
+    }
+
+    /// <summary>
+    /// Reads the end user's session and checks that their account can hold a second factor. The pages are not found for
+    /// an end user whose account can't. Each request but the security page's own is authorized here, since only that
+    /// page reads the second factors the account holds.
+    /// </summary>
+    /// <param name="httpContext">The current request.</param>
+    /// <param name="cancellationToken">The token to monitor for cancellation requests.</param>
+    /// <returns>The session, or the response that refuses the request.</returns>
+    private async ValueTask<InteractiveSecurityAccess> AuthorizeAsync(
+        HttpContext httpContext,
+        CancellationToken cancellationToken
+    )
+    {
+        var access = await ReadSessionAsync(httpContext, cancellationToken);
+        if (!access.IsGranted)
+            return access;
+
+        var canHold = await SecondFactorManager.CanHoldAsync(
+            access.Session.OpenIdContext,
+            access.Session.Principal,
+            cancellationToken
+        );
+        if (canHold)
+            return access;
+
+        var notFound = TypedResults.NotFound();
+        return new InteractiveSecurityAccess(Session: null, notFound);
     }
 
     /// <summary>

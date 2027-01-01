@@ -14,6 +14,13 @@ namespace NCode.Identity.OpenId.Authentication.Interactive;
 internal sealed class DefaultInteractiveSecondFactorManager : IInteractiveSecondFactorManager
 {
     /// <inheritdoc />
+    public ValueTask<bool> CanHoldAsync(
+        OpenIdContext openIdContext,
+        ClaimsPrincipal principal,
+        CancellationToken cancellationToken
+    ) => ValueTask.FromResult(false);
+
+    /// <inheritdoc />
     public ValueTask<IReadOnlyList<InteractiveSecondFactorCredential>?> ListOrDefaultAsync(
         OpenIdContext openIdContext,
         ClaimsPrincipal principal,

@@ -917,17 +917,12 @@ internal sealed class InteractiveAuthenticationEndpointHandler(
             principal,
             httpContext.RequestAborted
         );
-        var secondFactors = await SecondFactorManager.ListOrDefaultAsync(
+        var secondFactors = await SecondFactorManager.CanHoldAsync(
             openIdContext,
             principal,
             httpContext.RequestAborted
         );
-        var meResponse = BuildMeResponse(
-            principal,
-            subjectId,
-            emailVerification,
-            secondFactors is not null
-        );
+        var meResponse = BuildMeResponse(principal, subjectId, emailVerification, secondFactors);
         return TypedResults.Json(meResponse);
     }
 

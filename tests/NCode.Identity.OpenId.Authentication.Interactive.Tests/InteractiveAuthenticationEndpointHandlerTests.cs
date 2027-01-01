@@ -243,6 +243,99 @@ public sealed class InteractiveAuthenticationEndpointHandlerTests : IDisposable
 
     #endregion
 
+    #region GetMeAsync Tests
+
+    // The manager is a strict mock, so a read of the credentials fails the test.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task GetMeAsync_Session_TellsWhetherTheAccountCanHoldSecondFactors(bool canHold)
+    {
+        var mockCatalog = MockRepository.Create<IUiLocaleCatalog>();
+        mockCatalog.SetupGet(x => x.Locales).Returns([TestLocales.Xx]).Verifiable();
+        var identity = new ClaimsIdentity(
+            [
+                new Claim(JoseClaimNames.Payload.Sid, "session-1"),
+                new Claim(ConnectionClaimTypes.Connection, "connection-1"),
+            ],
+            authenticationType: "cookie"
+        );
+        var principal = new ClaimsPrincipal(identity);
+        var mockContext = MockRepository.Create<OpenIdContext>();
+        mockContext.Setup(x => x.GetSubjectId(principal)).Returns("subject-1").Verifiable();
+        var mockFeature = MockRepository.Create<IOpenIdContextFeature>();
+        mockFeature.SetupGet(x => x.OpenIdContext).Returns(mockContext.Object).Verifiable();
+        var ticket = new AuthenticationTicket(
+            principal,
+            InteractiveAuthenticationDefaults.CookieSchemeName
+        );
+        var mockAuthentication = MockRepository.Create<IAuthenticationService>();
+        mockAuthentication
+            .Setup(x =>
+                x.AuthenticateAsync(
+                    It.IsAny<HttpContext>(),
+                    InteractiveAuthenticationDefaults.CookieSchemeName
+                )
+            )
+            .ReturnsAsync(AuthenticateResult.Success(ticket))
+            .Verifiable();
+        var mockSessionService = MockRepository.Create<ISessionService>();
+        mockSessionService
+            .Setup(x =>
+                x.ValidateAndTouchAsync(
+                    mockContext.Object,
+                    "session-1",
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .ReturnsAsync(true)
+            .Verifiable();
+        var mockConnectionResolver = MockRepository.Create<IConnectionResolver>();
+        mockConnectionResolver
+            .Setup(x =>
+                x.GetByIdOrDefaultAsync(
+                    mockContext.Object,
+                    "connection-1",
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .ReturnsAsync(CreateConnection(emailVerificationEnabled: false))
+            .Verifiable();
+        var mockManager = MockRepository.Create<IInteractiveSecondFactorManager>();
+        mockManager
+            .Setup(x =>
+                x.CanHoldAsync(mockContext.Object, principal, It.IsAny<CancellationToken>())
+            )
+            .ReturnsAsync(canHold)
+            .Verifiable();
+
+        var mockTenantResolver = MockRepository.Create<ITenantResolver>();
+        await using var serviceProvider = new ServiceCollection()
+            .AddRouting()
+            .AddSingleton(mockAuthentication.Object)
+            .BuildServiceProvider();
+        using var bundle = new SinglePageBundle<InteractiveBundleShell>(null, _ => null);
+        var handler = CreateHandler(
+            mockCatalog.Object,
+            mockTenantResolver.Object,
+            serviceProvider,
+            bundle,
+            connectionResolver: mockConnectionResolver.Object,
+            sessionService: mockSessionService.Object,
+            secondFactorManager: mockManager.Object
+        );
+        var httpContext = new DefaultHttpContext { RequestServices = serviceProvider };
+        httpContext.Features.Set(mockFeature.Object);
+
+        var result = await handler.GetMeAsync(httpContext);
+
+        var json = Assert.IsType<JsonHttpResult<AccountMeResponse>>(result);
+        Assert.NotNull(json.Value);
+        Assert.Equal(canHold, json.Value.SecondFactors);
+    }
+
+    #endregion
+
     #region PostForgotPasswordAsync Tests
 
     [Fact]
@@ -3276,7 +3369,8 @@ public sealed class InteractiveAuthenticationEndpointHandlerTests : IDisposable
         IPostCommitSecurityEffects? postCommitSecurityEffects = null,
         IAntiforgery? antiforgery = null,
         ITenantEnvironmentCatalog? tenantEnvironmentCatalog = null,
-        IInteractiveSessionProofs? sessionProofs = null
+        IInteractiveSessionProofs? sessionProofs = null,
+        IInteractiveSecondFactorManager? secondFactorManager = null
     )
     {
         var factorCatalog =
@@ -3299,7 +3393,7 @@ public sealed class InteractiveAuthenticationEndpointHandlerTests : IDisposable
                 passwordAttemptLimiter ?? MockRepository.Create<IPasswordAttemptLimiter>().Object,
                 securityEffects
             ),
-            MockRepository.Create<IInteractiveSecondFactorManager>().Object,
+            secondFactorManager ?? MockRepository.Create<IInteractiveSecondFactorManager>().Object,
             new InteractiveSessionProofRecorder(
                 sessionProofs ?? MockRepository.Create<IInteractiveSessionProofs>().Object,
                 TimeProvider.System,

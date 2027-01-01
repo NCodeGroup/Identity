@@ -15,7 +15,8 @@ namespace NCode.Identity.OpenId.Accounts.Authentication;
 /// <summary>
 /// Provides the local-account implementation of the <see cref="IInteractiveSecondFactorManager"/> seam, backed by the
 /// configured <see cref="ILocalAccountCredentialStore"/>. It lists the credentials of the signed-in end user's single
-/// enabled local account and removes one, which it audits and mails the account's address about.
+/// enabled local account, tells whether the account's store can hold any, and removes one, which it audits and mails
+/// the account's address about.
 /// </summary>
 // See ADR-1566.
 internal sealed class LocalAccountInteractiveSecondFactorManager(
@@ -68,6 +69,23 @@ internal sealed class LocalAccountInteractiveSecondFactorManager(
         }
 
         return kind;
+    }
+
+    /// <inheritdoc />
+    public async ValueTask<bool> CanHoldAsync(
+        OpenIdContext openIdContext,
+        ClaimsPrincipal principal,
+        CancellationToken cancellationToken
+    )
+    {
+        await using var storeManager = await StoreManagerFactory.CreateAsync(cancellationToken);
+        var found = await SignedInAccountFinder.FindCredentialHolderAsync(
+            storeManager,
+            openIdContext,
+            principal,
+            cancellationToken
+        );
+        return found is not null;
     }
 
     /// <inheritdoc />

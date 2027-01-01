@@ -209,6 +209,14 @@ public sealed class InteractiveSecurityEndpointHandlerTests : IAsyncLifetime
             .ReturnsAsync(credentials)
             .Verifiable();
 
+    private void SetupCanHold(bool canHold = true) =>
+        MockManager
+            .Setup(x =>
+                x.CanHoldAsync(MockContext.Object, Principal, It.IsAny<CancellationToken>())
+            )
+            .ReturnsAsync(canHold)
+            .Verifiable();
+
     private static InteractiveSecondFactorCredential CreateCredential(string kind = "totp") =>
         new()
         {
@@ -701,7 +709,7 @@ public sealed class InteractiveSecurityEndpointHandlerTests : IAsyncLifetime
             [CreateFactor("totp", readsState: false)],
             query: "",
             isSignedIn: true,
-            resolvesConnection: null,
+            resolvesConnection: true,
             buildsPaths: false,
             CancellationToken.None
         );
@@ -712,8 +720,6 @@ public sealed class InteractiveSecurityEndpointHandlerTests : IAsyncLifetime
     [Fact]
     public async Task GetSecurityPageAsync_ConnectionThatDoesNotResolve_IsNotFound()
     {
-        SetupCredentials([]);
-
         var result = await CallAsync(
             (handler, httpContext) => handler.GetSecurityPageAsync(httpContext),
             [CreateFactor("totp", readsState: false)],
@@ -733,7 +739,6 @@ public sealed class InteractiveSecurityEndpointHandlerTests : IAsyncLifetime
         var identity = Assert.Single(Principal.Identities);
         identity.RemoveClaim(identity.FindFirst(ConnectionClaimTypes.Connection));
         MockContext.Setup(x => x.GetSubjectId(Principal)).Returns("subject-1").Verifiable();
-        SetupCredentials([]);
 
         var result = await CallAsync(
             (handler, httpContext) => handler.GetSecurityPageAsync(httpContext),
@@ -839,6 +844,19 @@ public sealed class InteractiveSecurityEndpointHandlerTests : IAsyncLifetime
     #region GetConfirmPageAsync Tests
 
     [Fact]
+    public async Task GetConfirmPageAsync_AccountThatCannotHoldOne_IsNotFound()
+    {
+        SetupCanHold(canHold: false);
+
+        var result = await CallAsync(
+            (handler, httpContext) => handler.GetConfirmPageAsync(httpContext),
+            buildsPaths: false
+        );
+
+        Assert.IsType<NotFound>(result);
+    }
+
+    [Fact]
     public async Task GetConfirmPageAsync_WithoutASession_RedirectsToTheLogin()
     {
         await AssertRedirectsToTheLoginAsync(
@@ -852,7 +870,7 @@ public sealed class InteractiveSecurityEndpointHandlerTests : IAsyncLifetime
     {
         SetupPage();
         SetupReadProof();
-        SetupCredentials([]);
+        SetupCanHold();
 
         var result = await CallAsync(
             (handler, httpContext) => handler.GetConfirmPageAsync(httpContext),
@@ -876,7 +894,7 @@ public sealed class InteractiveSecurityEndpointHandlerTests : IAsyncLifetime
     public async Task GetConfirmPageAsync_CompleteProof_RedirectsToTheReturnUrl(bool hasFactor)
     {
         SetupReadProof();
-        SetupCredentials([]);
+        SetupCanHold();
         Proof = CreateProof(hasFactor);
 
         var result = await CallAsync(
@@ -893,7 +911,7 @@ public sealed class InteractiveSecurityEndpointHandlerTests : IAsyncLifetime
     public async Task GetConfirmPageAsync_AuthenticatorThatCannotComplete_ReturnsWithAnError()
     {
         SetupReadProof();
-        SetupCredentials([]);
+        SetupCanHold();
         Proof = CreateProof();
 
         var result = await CallAsync(
@@ -909,7 +927,7 @@ public sealed class InteractiveSecurityEndpointHandlerTests : IAsyncLifetime
     {
         SetupPage();
         SetupReadProof();
-        SetupCredentials([]);
+        SetupCanHold();
         Proof = CreateProof(pendingKind: "totp");
 
         var result = await CallAsync(
@@ -957,7 +975,7 @@ public sealed class InteractiveSecurityEndpointHandlerTests : IAsyncLifetime
     {
         SetupStartProof();
         SetupReadProof();
-        SetupCredentials([]);
+        SetupCanHold();
         SetupPassword(isConfirmed: true);
 
         var result = await CallAsync(PostConfirm(password: "password"), CreateFactor("totp"));
@@ -978,7 +996,7 @@ public sealed class InteractiveSecurityEndpointHandlerTests : IAsyncLifetime
         MockContext.SetupGet(x => x.Tenant).Returns(MockTenant.Object).Verifiable();
         MockTenant.SetupGet(x => x.TenantId).Returns("tenant-1").Verifiable();
         SetupReadProof();
-        SetupCredentials([]);
+        SetupCanHold();
         SetupPassword(isConfirmed: true);
 
         var result = await CallAsync(PostConfirm(password: "password"));
@@ -994,7 +1012,7 @@ public sealed class InteractiveSecurityEndpointHandlerTests : IAsyncLifetime
         SetupReadProof();
         SetupUpdateProof();
         SetupLocale();
-        SetupCredentials([]);
+        SetupCanHold();
         SetupPassword(isConfirmed: true);
         var factor = CreateFactor("totp", holdsCredential: true, canComplete: true);
         SetupBegin(
@@ -1022,7 +1040,7 @@ public sealed class InteractiveSecurityEndpointHandlerTests : IAsyncLifetime
     public async Task PostConfirmAsync_WrongPassword_StartsNoProof()
     {
         SetupNoStartedProof();
-        SetupCredentials([]);
+        SetupCanHold();
         SetupPassword(isConfirmed: false);
 
         var result = await CallAsync(PostConfirm(password: "password"));
@@ -1034,7 +1052,7 @@ public sealed class InteractiveSecurityEndpointHandlerTests : IAsyncLifetime
     public async Task PostConfirmAsync_NothingPosted_IsRefused()
     {
         SetupNoStartedProof();
-        SetupCredentials([]);
+        SetupCanHold();
 
         var result = await CallAsync(PostConfirm());
 
@@ -1050,7 +1068,7 @@ public sealed class InteractiveSecurityEndpointHandlerTests : IAsyncLifetime
     )
     {
         SetupReadProof();
-        SetupCredentials([]);
+        SetupCanHold();
         Proof = CreateProof();
         var factor = CreateFactor("totp", holdsCredential: true, canComplete: true);
         if (expectedError is null)
@@ -1079,7 +1097,7 @@ public sealed class InteractiveSecurityEndpointHandlerTests : IAsyncLifetime
     {
         SetupReadProof();
         SetupLocale();
-        SetupCredentials([]);
+        SetupCanHold();
         Proof = CreateProof();
         var factor = CreateFactor("totp", holdsCredential: true, canComplete: true);
         SetupBegin(factor, InteractiveSecondFactorBeginResult.Refused("some_error"));
@@ -1095,7 +1113,7 @@ public sealed class InteractiveSecurityEndpointHandlerTests : IAsyncLifetime
     public async Task PostConfirmAsync_KindWithACompleteProof_AsksForNothing(bool hasFactor)
     {
         SetupReadProof();
-        SetupCredentials([]);
+        SetupCanHold();
         Proof = CreateProof(hasFactor);
 
         // The strict factor refuses to begin.
@@ -1117,7 +1135,7 @@ public sealed class InteractiveSecurityEndpointHandlerTests : IAsyncLifetime
     )
     {
         SetupReadProof();
-        SetupCredentials([]);
+        SetupCanHold();
 
         var result = await CallAsync(PostConfirm(kind: kind, code: code));
 
@@ -1131,7 +1149,7 @@ public sealed class InteractiveSecurityEndpointHandlerTests : IAsyncLifetime
     public async Task PostConfirmAsync_Code_CompletesTheProofOnlyWhenItIsRight(bool isRight)
     {
         SetupReadProof();
-        SetupCredentials([]);
+        SetupCanHold();
         Proof = CreateProof(pendingKind: "totp");
         var factor = CreateFactor("totp", readsState: false);
         factor
@@ -1224,7 +1242,7 @@ public sealed class InteractiveSecurityEndpointHandlerTests : IAsyncLifetime
     {
         SetupReadProof();
         SetupLocale();
-        SetupCredentials([]);
+        SetupCanHold();
         Proof = CreateProof();
         SetupBeginEnrollment(InteractiveSecondFactorEnrollmentResult.Pending("flow-1"));
 
@@ -1236,7 +1254,7 @@ public sealed class InteractiveSecurityEndpointHandlerTests : IAsyncLifetime
     {
         SetupReadProof();
         SetupLocale();
-        SetupCredentials([]);
+        SetupCanHold();
         Proof = CreateProof();
         SetupBeginEnrollment(
             InteractiveSecondFactorEnrollmentResult.Refused("too_many_credentials")
@@ -1253,7 +1271,7 @@ public sealed class InteractiveSecurityEndpointHandlerTests : IAsyncLifetime
     [InlineData("other")]
     public async Task PostBeginEnrollmentAsync_UnknownKind_ReturnsWithAnError(string? kind)
     {
-        SetupCredentials([]);
+        SetupCanHold();
 
         AssertRedirects(
             SecurityPath + "?error=second_factor_unavailable",
@@ -1267,7 +1285,7 @@ public sealed class InteractiveSecurityEndpointHandlerTests : IAsyncLifetime
     public async Task PostBeginEnrollmentAsync_IncompleteProof_AsksForIt(bool hasPassword)
     {
         SetupReadProof();
-        SetupCredentials([]);
+        SetupCanHold();
         Proof = hasPassword ? CreateProof() : null;
 
         var result = await CallAsync(
@@ -1309,7 +1327,7 @@ public sealed class InteractiveSecurityEndpointHandlerTests : IAsyncLifetime
         SetupEnrollerName();
         MockEnroller.SetupGet(x => x.MaxNameLength).Returns(40).Verifiable();
         SetupReadProof();
-        SetupCredentials([]);
+        SetupCanHold();
         Proof = CreateProof();
         SetupSetup(
             new InteractiveSecondFactorSetup(
@@ -1336,7 +1354,7 @@ public sealed class InteractiveSecurityEndpointHandlerTests : IAsyncLifetime
     {
         SetupReadProof();
         SetupLocale();
-        SetupCredentials([]);
+        SetupCanHold();
         Proof = CreateProof();
         SetupSetup(null);
 
@@ -1350,7 +1368,7 @@ public sealed class InteractiveSecurityEndpointHandlerTests : IAsyncLifetime
     public async Task GetEnrollPageAsync_NoProof_AsksForItAndReturnsToTheEnrollment()
     {
         SetupReadProof();
-        SetupCredentials([]);
+        SetupCanHold();
 
         AssertRedirects(
             ConfirmForEnroll,
@@ -1361,7 +1379,7 @@ public sealed class InteractiveSecurityEndpointHandlerTests : IAsyncLifetime
     [Fact]
     public async Task GetEnrollPageAsync_UnknownKind_ReturnsWithAnError()
     {
-        SetupCredentials([]);
+        SetupCanHold();
 
         AssertRedirects(
             SecurityPath + "?error=second_factor_unavailable",
@@ -1393,7 +1411,7 @@ public sealed class InteractiveSecurityEndpointHandlerTests : IAsyncLifetime
         if (string.IsNullOrWhiteSpace(name))
             SetupEnrollerName();
 
-        SetupCredentials([]);
+        SetupCanHold();
         Proof = CreateProof();
         SetupConfirmEnrollment(
             expectedName,
@@ -1411,7 +1429,7 @@ public sealed class InteractiveSecurityEndpointHandlerTests : IAsyncLifetime
     {
         SetupReadProof();
         SetupLocale();
-        SetupCredentials([]);
+        SetupCanHold();
         Proof = CreateProof();
         SetupConfirmEnrollment(
             "Phone",
@@ -1448,7 +1466,7 @@ public sealed class InteractiveSecurityEndpointHandlerTests : IAsyncLifetime
     {
         SetupReadProof();
         SetupLocale();
-        SetupCredentials([]);
+        SetupCanHold();
         Proof = CreateProof();
         SetupConfirmEnrollment("Phone", InteractiveSecondFactorEnrollmentResult.Refused(error));
 
@@ -1462,7 +1480,7 @@ public sealed class InteractiveSecurityEndpointHandlerTests : IAsyncLifetime
     public async Task PostConfirmEnrollmentAsync_NoCode_IsRefused()
     {
         SetupReadProof();
-        SetupCredentials([]);
+        SetupCanHold();
         Proof = CreateProof();
 
         var result = await CallAsync(PostEnroll(code: null), CreateFactor("totp"));
@@ -1474,7 +1492,7 @@ public sealed class InteractiveSecurityEndpointHandlerTests : IAsyncLifetime
     public async Task PostConfirmEnrollmentAsync_NoProof_AsksForItAndReturnsToTheEnrollment()
     {
         SetupReadProof();
-        SetupCredentials([]);
+        SetupCanHold();
 
         var result = await CallAsync(PostEnroll());
 
@@ -1490,7 +1508,7 @@ public sealed class InteractiveSecurityEndpointHandlerTests : IAsyncLifetime
         string? flow
     )
     {
-        SetupCredentials([]);
+        SetupCanHold();
 
         var result = await CallAsync(PostEnroll(kind, flow));
 
@@ -1512,7 +1530,7 @@ public sealed class InteractiveSecurityEndpointHandlerTests : IAsyncLifetime
     {
         SetupReadProof();
         SetupLocale();
-        SetupCredentials([CreateCredential()]);
+        SetupCanHold();
         Proof = CreateProof();
         SetupRemove(isRemoved: true);
         MockEffects
@@ -1538,7 +1556,7 @@ public sealed class InteractiveSecurityEndpointHandlerTests : IAsyncLifetime
     {
         SetupReadProof();
         SetupLocale();
-        SetupCredentials([]);
+        SetupCanHold();
         Proof = CreateProof();
         SetupRemove(isRemoved: false);
 
@@ -1553,7 +1571,7 @@ public sealed class InteractiveSecurityEndpointHandlerTests : IAsyncLifetime
     {
         SetupReadProof();
         SetupLocale();
-        SetupCredentials([]);
+        SetupCanHold();
         Proof = CreateProof();
 
         AssertRedirects(SecurityPath, await CallAsync(PostRemove(null), CreateFactor("totp")));
@@ -1563,7 +1581,7 @@ public sealed class InteractiveSecurityEndpointHandlerTests : IAsyncLifetime
     public async Task PostRemoveAsync_NoProof_AsksForIt()
     {
         SetupReadProof();
-        SetupCredentials([CreateCredential()]);
+        SetupCanHold();
 
         AssertRedirects(ConfirmForSecurity, await CallAsync(PostRemove("credential-1")));
     }

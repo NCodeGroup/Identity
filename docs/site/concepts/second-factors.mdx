@@ -117,7 +117,8 @@ account's sessions.
 
 A kind is open to another package. It registers an `IInteractiveSecondFactor`, which the sign-in and the confirmation
 page ask for, and, when the end user enrolls it, an `IInteractiveSecondFactorEnroller`, which the security page offers.
-A backend that stores the credentials registers the `IInteractiveSecondFactorManager` that lists and removes them.
+A backend that stores the credentials registers the `IInteractiveSecondFactorManager` that lists and removes them and
+tells whether an account can hold any.
 
 ## Audit
 

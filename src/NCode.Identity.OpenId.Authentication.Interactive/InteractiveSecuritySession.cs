@@ -36,9 +36,4 @@ internal sealed record InteractiveSecuritySession
     /// Gets the connection the end user signed in through.
     /// </summary>
     public required ResolvedConnection Connection { get; init; }
-
-    /// <summary>
-    /// Gets the second factors the end user holds.
-    /// </summary>
-    public required IReadOnlyList<InteractiveSecondFactorCredential> Credentials { get; init; }
 }

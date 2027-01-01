@@ -23,6 +23,22 @@ public sealed class DefaultInteractiveSecondFactorManagerTests : IDisposable
 
     public void Dispose() => MockRepository.Verify();
 
+    #region CanHoldAsync Tests
+
+    [Fact]
+    public async Task CanHoldAsync_Always_ReportsThatNoneAreSupported()
+    {
+        var canHold = await Manager.CanHoldAsync(
+            MockContext.Object,
+            Principal,
+            CancellationToken.None
+        );
+
+        Assert.False(canHold);
+    }
+
+    #endregion
+
     #region ListOrDefaultAsync Tests
 
     [Fact]

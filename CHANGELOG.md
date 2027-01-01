@@ -917,10 +917,10 @@ Until the first stable release, the [Unreleased] section describes the product a
   name `activatesWhen` and `retiresWhen`, each optional, and a request out of order is refused (`400`); a shared secret
   activates when it is created and retires when it expires. A management update that omits an instant keeps the stored
   one, the retirement bounded by the new expiry, so a retired or upcoming key stays so unless the update names the
-  instant; a rotation that stops the rotated secret at once collapses its active window with its expiry.
-  `SecretResource` and `CreatedSecretResource` show both instants, `PersistedSecret.GetLifecycleState` names the state
-  (`SecretLifecycleStates`: `upcoming`, `active`, `retired`, `expired`), and the management console's secrets table
-  shows the instants and the state
+  instant. A connection's shared secret retires when it expires, after every update. A rotation that stops the rotated
+  secret at once collapses its active window with its expiry. `SecretResource` and `CreatedSecretResource` show both
+  instants, `PersistedSecret.GetLifecycleState` names the state (`SecretLifecycleStates`: `upcoming`, `active`,
+  `retired`, `expired`), and the management console's secrets table shows the instants and the state
   ([ADR-1403](docs/decisions/1403-a-stored-secret-has-an-active-window-inside-its-validity-window-honored-on-every-use.md),
   [#166](https://github.com/NCodeGroup/Identity/issues/166)).
 

@@ -41,6 +41,8 @@ public sealed class LocalConnectionStrategyTests
 
         Assert.Equal(ConnectionStrategyNames.Local, strategy.Name);
         Assert.Equal(ConnectionSignInMethods.Password, strategy.SignInMethod);
+        Assert.Empty(strategy.CredentialOptions);
+        Assert.Null(strategy.IssuerOption);
     }
 
     #endregion
@@ -61,6 +63,17 @@ public sealed class LocalConnectionStrategyTests
     public void ValidateOptions_WhenInvalid_ReturnsDescription(string optionsJson)
     {
         Assert.False(string.IsNullOrEmpty(Validate(optionsJson)));
+    }
+
+    [Fact]
+    public void ValidateOptions_WhenAMemberIsUnknown_NamesItAndNotItsValue()
+    {
+        var description = Validate("""{"store":"default","client_secret":"the-value"}""");
+
+        Assert.Equal(
+            "The options of a local connection have no 'client_secret' member.",
+            description
+        );
     }
 
     #endregion

@@ -455,7 +455,8 @@ namespace NCode.Identity.OpenId.Host.Database.Migrations.OpenId
                     OptionsJson = table.Column<string>(type: "text", nullable: false),
                     SettingsJson = table.Column<string>(type: "text", nullable: false),
                     ConcurrencyToken = table.Column<string>(type: "character varying(50)", unicode: false, maxLength: 50, nullable: false),
-                    SettingsConcurrencyToken = table.Column<string>(type: "character varying(50)", unicode: false, maxLength: 50, nullable: false)
+                    SettingsConcurrencyToken = table.Column<string>(type: "character varying(50)", unicode: false, maxLength: 50, nullable: false),
+                    SecretsConcurrencyToken = table.Column<string>(type: "character varying(50)", unicode: false, maxLength: 50, nullable: false)
                 },
                 constraints: table =>
                 {
@@ -640,6 +641,39 @@ namespace NCode.Identity.OpenId.Host.Database.Migrations.OpenId
                         onDelete: ReferentialAction.Restrict);
                     table.ForeignKey(
                         name: "FK_AuditStreamStates_Tenants_TenantId",
+                        column: x => x.TenantId,
+                        principalTable: "Tenants",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Restrict);
+                });
+
+            migrationBuilder.CreateTable(
+                name: "ConnectionSecrets",
+                columns: table => new
+                {
+                    Id = table.Column<Guid>(type: "uuid", nullable: false),
+                    TenantId = table.Column<Guid>(type: "uuid", nullable: false),
+                    NormalizedTenantId = table.Column<string>(type: "character varying(300)", unicode: false, maxLength: 300, nullable: false),
+                    ConnectionId = table.Column<Guid>(type: "uuid", nullable: false),
+                    SecretId = table.Column<Guid>(type: "uuid", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_ConnectionSecrets", x => x.Id);
+                    table.ForeignKey(
+                        name: "FK_ConnectionSecrets_Connections_ConnectionId",
+                        column: x => x.ConnectionId,
+                        principalTable: "Connections",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Restrict);
+                    table.ForeignKey(
+                        name: "FK_ConnectionSecrets_Secrets_SecretId",
+                        column: x => x.SecretId,
+                        principalTable: "Secrets",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Restrict);
+                    table.ForeignKey(
+                        name: "FK_ConnectionSecrets_Tenants_TenantId",
                         column: x => x.TenantId,
                         principalTable: "Tenants",
                         principalColumn: "Id",
@@ -1199,6 +1233,22 @@ namespace NCode.Identity.OpenId.Host.Database.Migrations.OpenId
                 column: "TenantId");
 
             migrationBuilder.CreateIndex(
+                name: "IX_ConnectionSecrets_ConnectionId",
+                table: "ConnectionSecrets",
+                column: "ConnectionId");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_ConnectionSecrets_SecretId",
+                table: "ConnectionSecrets",
+                column: "SecretId");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_ConnectionSecrets_TenantId_ConnectionId_SecretId",
+                table: "ConnectionSecrets",
+                columns: new[] { "TenantId", "ConnectionId", "SecretId" },
+                unique: true);
+
+            migrationBuilder.CreateIndex(
                 name: "IX_Consents_ClientId",
                 table: "Consents",
                 column: "ClientId");
@@ -1619,6 +1669,9 @@ namespace NCode.Identity.OpenId.Host.Database.Migrations.OpenId
 
             migrationBuilder.DropTable(
                 name: "ClientSecrets");
+
+            migrationBuilder.DropTable(
+                name: "ConnectionSecrets");
 
             migrationBuilder.DropTable(
                 name: "Consents");

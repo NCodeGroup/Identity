@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: Apache-2.0
 
 using System.Security.Claims;
-using System.Text.Json;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Http;
@@ -2419,23 +2418,12 @@ public sealed class InteractiveAuthenticationEndpointHandlerTests : IDisposable
 
         return new ResolvedConnection
         {
-            Connection = new PersistedConnection
+            Connection = new PersistedConnectionBuilder
             {
                 TenantId = "acme",
                 ConnectionId = "connection-1",
                 Name = name,
-                Strategy = "local",
-                DisplayName = "Username and password",
-                IsSystem = false,
-                IsEnabled = true,
-                Options = JsonSerializer.SerializeToElement(new { store = "default" }),
-                Settings = new PersistedConnectionSettings
-                {
-                    TenantId = "acme",
-                    ConnectionId = "connection-1",
-                    Value = JsonSerializer.SerializeToElement(new { }),
-                },
-            },
+            }.BuildSignInProjection(),
             Strategy = MockRepository.Create<IConnectionStrategy>().Object,
             Settings = mockConnectionSettings.Object,
         };

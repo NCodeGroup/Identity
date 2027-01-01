@@ -90,7 +90,7 @@ public sealed class UpstreamIdentityLinkingTests : BaseTests
                 TenantId = TenantId,
                 ConnectionId = ConnectionId,
                 Strategy = "test",
-            }.Build(),
+            }.BuildSignInProjection(),
             Strategy = CreateStrictMock<IConnectionStrategy>().Object,
             Settings = settings.Object,
         };

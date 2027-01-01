@@ -1187,7 +1187,16 @@ static NCode.Identity.OpenId.Connections.ConnectionAllowances.IsAllowed(NCode.Id
 NCode.Identity.OpenId.Connections.ConnectionStrategyNames
 const NCode.Identity.OpenId.Connections.ConnectionStrategyNames.Local = "local" -> string!
 static NCode.Identity.OpenId.Connections.ConnectionStrategyNames.IsLocal(string? strategy) -> bool
+NCode.Identity.OpenId.Connections.ConnectionCredentials
+NCode.Identity.OpenId.Connections.ConnectionCredentials.ConnectionCredentials(System.Collections.Generic.IEnumerable<NCode.Secrets.Keys.SecretKey!>! keys) -> void
+NCode.Identity.OpenId.Connections.ConnectionCredentials.Dispose() -> void
+NCode.Identity.OpenId.Connections.ConnectionCredentials.Keys.get -> System.Collections.Generic.IReadOnlyList<NCode.Secrets.Keys.SecretKey!>!
+NCode.Identity.OpenId.Connections.IConnectionCredentialProvider
+NCode.Identity.OpenId.Connections.IConnectionCredentialProvider.GetActiveAsync(NCode.Identity.OpenId.Connections.ResolvedConnection! connection, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<NCode.Identity.OpenId.Connections.ConnectionCredentials!>
+NCode.Identity.OpenId.Connections.IConnectionCredentialProvider.GetDecryptionKeysAsync(NCode.Identity.OpenId.Connections.ResolvedConnection! connection, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<NCode.Identity.OpenId.Connections.ConnectionCredentials!>
 NCode.Identity.OpenId.Connections.IConnectionStrategy
+NCode.Identity.OpenId.Connections.IConnectionStrategy.CredentialOptions.get -> System.Collections.Generic.IReadOnlyCollection<string!>!
+NCode.Identity.OpenId.Connections.IConnectionStrategy.IssuerOption.get -> string?
 NCode.Identity.OpenId.Connections.IConnectionStrategy.Name.get -> string!
 NCode.Identity.OpenId.Connections.IConnectionStrategy.SignInMethod.get -> string!
 NCode.Identity.OpenId.Connections.IConnectionStrategy.ValidateOptions(System.Text.Json.JsonElement options, NCode.Identity.Settings.IReadOnlySettingCollection! tenantSettings) -> string?
@@ -1234,7 +1243,7 @@ NCode.Identity.OpenId.Connections.IConnectionResolver.GetByIdOrDefaultAsync(NCod
 NCode.Identity.OpenId.Connections.IConnectionResolver.GetByNameOrDefaultAsync(NCode.Identity.OpenId.Contexts.OpenIdContext! openIdContext, string! name, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<NCode.Identity.OpenId.Connections.ResolvedConnection?>
 NCode.Identity.OpenId.Connections.IConnectionResolver.SelectAsync(NCode.Identity.OpenId.Contexts.OpenIdContext! openIdContext, NCode.Identity.Settings.IReadOnlySettingCollection! clientSettings, string? requestedName, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<NCode.Identity.OpenId.Connections.ConnectionSelection!>
 NCode.Identity.OpenId.Connections.ResolvedConnection
-NCode.Identity.OpenId.Connections.ResolvedConnection.Connection.get -> NCode.Identity.OpenId.Persistence.DataContracts.PersistedConnection!
+NCode.Identity.OpenId.Connections.ResolvedConnection.Connection.get -> NCode.Identity.OpenId.Persistence.DataContracts.ConnectionSignInProjection!
 NCode.Identity.OpenId.Connections.ResolvedConnection.Connection.init -> void
 NCode.Identity.OpenId.Connections.ResolvedConnection.ConnectionId.get -> string!
 NCode.Identity.OpenId.Connections.ResolvedConnection.Name.get -> string!

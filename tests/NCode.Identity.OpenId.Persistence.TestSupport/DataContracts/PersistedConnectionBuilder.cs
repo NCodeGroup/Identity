@@ -3,6 +3,7 @@
 
 using System.Diagnostics.CodeAnalysis;
 using System.Text.Json;
+using NCode.Identity.Secrets.Persistence.DataContracts;
 using NCode.Jose.Json;
 
 namespace NCode.Identity.OpenId.Persistence.DataContracts;
@@ -10,8 +11,10 @@ namespace NCode.Identity.OpenId.Persistence.DataContracts;
 /// <summary>
 /// Builds a <see cref="PersistedConnection"/> for tests. Each property holds a value a test may care about and defaults
 /// to the most common fixture value; <see cref="Build"/> copies the tenant and connection identifiers into the nested
-/// settings document, whose concurrency token comes from <see cref="SettingsConcurrencyToken"/>.
-/// <see cref="BuildSettings"/> builds that document alone.
+/// settings and secrets documents, whose concurrency tokens come from <see cref="SettingsConcurrencyToken"/> and
+/// <see cref="SecretsConcurrencyToken"/>. <see cref="BuildSettings"/> and <see cref="BuildSecrets"/> build those
+/// documents alone, <see cref="BuildSignInProjection"/> builds the projection that a resolved connection carries, and
+/// <see cref="BuildSummaryProjection"/> builds the one that a list of connections answers.
 /// </summary>
 [ExcludeFromCodeCoverage]
 public sealed record PersistedConnectionBuilder
@@ -68,9 +71,19 @@ public sealed record PersistedConnectionBuilder
     public string SettingsConcurrencyToken { get; init; } = string.Empty;
 
     /// <summary>
+    /// Gets the concurrency token of the connection's secrets document. Defaults to an empty string.
+    /// </summary>
+    public string SecretsConcurrencyToken { get; init; } = string.Empty;
+
+    /// <summary>
     /// Gets the value of the connection's settings document. Defaults to an empty JSON object.
     /// </summary>
     public JsonElement Settings { get; init; } = JsonElements.EmptyObject;
+
+    /// <summary>
+    /// Gets the secrets of the connection. Defaults to an empty collection.
+    /// </summary>
+    public IReadOnlyCollection<PersistedSecret> Secrets { get; init; } = [];
 
     /// <summary>
     /// Builds the connection's <see cref="PersistedConnectionSettings"/> alone.
@@ -89,10 +102,68 @@ public sealed record PersistedConnectionBuilder
         };
 
     /// <summary>
+    /// Builds the connection's <see cref="PersistedConnectionSecrets"/> alone.
+    /// </summary>
+    /// <returns>
+    /// A new <see cref="PersistedConnectionSecrets"/> that carries the tenant and connection identifiers,
+    /// <see cref="SecretsConcurrencyToken"/> and a copy of <see cref="Secrets"/>.
+    /// </returns>
+    public PersistedConnectionSecrets BuildSecrets() =>
+        new()
+        {
+            TenantId = TenantId,
+            ConnectionId = ConnectionId,
+            ConcurrencyToken = SecretsConcurrencyToken,
+            Value = [.. Secrets],
+        };
+
+    /// <summary>
+    /// Builds the connection's <see cref="ConnectionSignInProjection"/> alone.
+    /// </summary>
+    /// <returns>
+    /// A new <see cref="ConnectionSignInProjection"/> that carries the members a sign-in reads and none of the
+    /// connection's <see cref="Secrets"/>.
+    /// </returns>
+    public ConnectionSignInProjection BuildSignInProjection() =>
+        new()
+        {
+            TenantId = TenantId,
+            ConnectionId = ConnectionId,
+            Name = Name,
+            Strategy = Strategy,
+            DisplayName = DisplayName,
+            IsEnabled = IsEnabled,
+            Options = Options,
+            Settings = Settings,
+        };
+
+    /// <summary>
+    /// Builds the connection's <see cref="ConnectionSummaryProjection"/> alone.
+    /// </summary>
+    /// <returns>
+    /// A new <see cref="ConnectionSummaryProjection"/> that carries the members a list of connections reads and neither
+    /// the connection's <see cref="Settings"/> nor its <see cref="Secrets"/>.
+    /// </returns>
+    public ConnectionSummaryProjection BuildSummaryProjection() =>
+        new()
+        {
+            TenantId = TenantId,
+            ConnectionId = ConnectionId,
+            ConcurrencyToken = ConcurrencyToken,
+            Name = Name,
+            Strategy = Strategy,
+            DisplayName = DisplayName,
+            IsSystem = IsSystem,
+            IsEnabled = IsEnabled,
+            Options = Options,
+        };
+
+    /// <summary>
     /// Builds the <see cref="PersistedConnection"/>.
     /// </summary>
     /// <returns>
-    /// A new <see cref="PersistedConnection"/> whose settings come from <see cref="BuildSettings"/>.
+    /// A new <see cref="PersistedConnection"/> whose settings and secrets come from <see cref="BuildSettings"/> and
+    /// <see cref="BuildSecrets"/>.
     /// </returns>
     public PersistedConnection Build() =>
         new()
@@ -107,5 +178,6 @@ public sealed record PersistedConnectionBuilder
             IsEnabled = IsEnabled,
             Options = Options,
             Settings = BuildSettings(),
+            Secrets = BuildSecrets(),
         };
 }

@@ -244,7 +244,7 @@ public class DefaultTokenExchangeGrantHandlerTests : BaseTests
             {
                 ConnectionId = ConnectionId,
                 Name = ConnectionName,
-            }.Build(),
+            }.BuildSignInProjection(),
             Strategy = CreateStrictMock<IConnectionStrategy>().Object,
             Settings = CreateStrictMock<IReadOnlySettingCollection>().Object,
         };

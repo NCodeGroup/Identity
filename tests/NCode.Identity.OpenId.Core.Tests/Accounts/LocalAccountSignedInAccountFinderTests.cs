@@ -56,32 +56,13 @@ public class LocalAccountSignedInAccountFinderTests : BaseTests
         string tenantId,
         IReadOnlySettingCollection settings,
         string connectionId
-    )
-    {
-        var enabled = LocalAccountStoreSetup.CreateConnection(
+    ) =>
+        LocalAccountStoreSetup.CreateConnection(
             tenantId,
             settings,
-            connectionId: connectionId
+            connectionId: connectionId,
+            isEnabled: false
         );
-        var connection = enabled.Connection;
-        return new ResolvedConnection
-        {
-            Connection = new PersistedConnection
-            {
-                TenantId = connection.TenantId,
-                ConnectionId = connection.ConnectionId,
-                Name = connection.Name,
-                Strategy = connection.Strategy,
-                DisplayName = connection.DisplayName,
-                IsSystem = connection.IsSystem,
-                IsEnabled = false,
-                Options = connection.Options,
-                Settings = connection.Settings,
-            },
-            Strategy = enabled.Strategy,
-            Settings = enabled.Settings,
-        };
-    }
 
     private Mock<OpenIdContext> CreateContext(ClaimsPrincipal principal, string? principalId)
     {

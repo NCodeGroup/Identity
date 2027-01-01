@@ -917,10 +917,10 @@ Until the first stable release, the [Unreleased] section describes the product a
   name `activatesWhen` and `retiresWhen`, each optional, and a request out of order is refused (`400`); a shared secret
   activates when it is created and retires when it expires. A management update that omits an instant keeps the stored
   one, the retirement bounded by the new expiry, so a retired or upcoming key stays so unless the update names the
-  instant; a rotation that stops the rotated secret at once collapses its active window with its expiry.
-  `SecretResource` and `CreatedSecretResource` show both instants, `PersistedSecret.GetLifecycleState` names the state
-  (`SecretLifecycleStates`: `upcoming`, `active`, `retired`, `expired`), and the management console's secrets table
-  shows the instants and the state
+  instant. A connection's shared secret retires when it expires, after every update. A rotation that stops the rotated
+  secret at once collapses its active window with its expiry. `SecretResource` and `CreatedSecretResource` show both
+  instants, `PersistedSecret.GetLifecycleState` names the state (`SecretLifecycleStates`: `upcoming`, `active`,
+  `retired`, `expired`), and the management console's secrets table shows the instants and the state
   ([ADR-1403](docs/decisions/1403-a-stored-secret-has-an-active-window-inside-its-validity-window-honored-on-every-use.md),
   [#166](https://github.com/NCodeGroup/Identity/issues/166)).
 
@@ -1104,8 +1104,8 @@ Until the first stable release, the [Unreleased] section describes the product a
   JWKS shape) persists and deserializes unambiguously, and a certificate is a family plus the `x509` encoding. The
   import format is a name the key type lists, such as `jwk`, `pem` or `certificate`, which
   `SecretKeyImportRequest.Format` carries as a string. `ISecretImporter` with `SecretKeyImportRequest` imports at the
-  persistence layer; every secret owner (tenant, client, resource server) has a `POST …/secrets/import` endpoint taking
-  the `ImportSecretRequest` management contract and returning the material-free `SecretResource`, advertised by the
+  persistence layer; a tenant, a client and a resource server each have a `POST …/secrets/import` endpoint taking the
+  `ImportSecretRequest` management contract and returning the material-free `SecretResource`, advertised by the
   capabilities response's `supportsPublicKeyImport`. The management endpoints, the secret importer and client-key import
   reject a format the secret type does not list, with a `400` message listing the type's formats; `format` compares
   ordinally, so `JWK` is rejected. Import is public-only by construction (a private or symmetric key is rejected), so
@@ -2156,13 +2156,13 @@ Until the first stable release, the [Unreleased] section describes the product a
   `platform_encryption_keys`, `teams`, `team_settings`, `tenants`) are seeded only into the control-plane cell's root
   tenant, the control-plane tenant the tenant strategy names (`ITenantStrategy.GetControlPlaneTenantId()`):
   `TenantResolution:Root:TenantId` (default `"root"`) under the host and path strategies, and the configured tenant
-  under the static single-tenant strategy; the tenant-plane families (a tenant's own settings and secrets, its clients,
-  client secrets, resource servers, resource-server secrets, client grants and grants) are seeded into every tenant. The
-  plane-aware system-resource-server seeder merges every provider that contributes to one audience into one resource
-  server per tenant. Under the static single-tenant strategy the one tenant it serves is the root tenant, so a
-  single-tenant control-plane cell has its control plane in the tenant that issues its tokens, with no extra
-  configuration; every other cell seeds its root tenant in the workload plane, because it validates management tokens
-  against the keys replicated into it. See
+  under the static single-tenant strategy; the tenant-plane families (a tenant's own settings and secrets, its
+  connections and their secrets, its clients, client secrets, resource servers, resource-server secrets, client grants
+  and grants) are seeded into every tenant. The plane-aware system-resource-server seeder merges every provider that
+  contributes to one audience into one resource server per tenant. Under the static single-tenant strategy the one
+  tenant it serves is the root tenant, so a single-tenant control-plane cell has its control plane in the tenant that
+  issues its tokens, with no extra configuration; every other cell seeds its root tenant in the workload plane, because
+  it validates management tokens against the keys replicated into it. See
   [ADR-1417](docs/decisions/1417-management-authority-is-a-role-assignment-at-a-node-of-the-platform-team-and-tenant-hierarchy.md),
   [ADR-1411](docs/decisions/1411-a-platform-is-a-global-directory-over-independent-cells-and-a-cells-tenants-share-one-database.md),
   [ADR-1536](docs/decisions/1536-a-platforms-global-plane-is-a-standalone-directory-and-a-dedicated-control-plane-cell-and-every-other-cell-runs-and-is-managed-on-its-own.md),
@@ -2396,11 +2396,12 @@ Until the first stable release, the [Unreleased] section describes the product a
   [ADR-1391](docs/decisions/1391-a-client-secret-is-a-one-way-verifier-unless-its-method-keys-from-its-utf-8-octets.md)).
 
 - **The management API reads an asymmetric secret's public key.** The read-only sub-resource
-  `GET /api/…/{tenants|clients|resource-servers}/{ownerId}/secrets/{secretId}/public-key` returns a `PublicKeyResource`
-  carrying both a JWK (RFC 7517, the representation the JWKS endpoint publishes, produced by the key's
-  `ISecretKeyTypeDescriptor.ExportPublicKey` seam) and a SubjectPublicKeyInfo PEM (`-----BEGIN PUBLIC KEY-----`) for an
-  admin UI or crypto tooling. Private key material is never exposed; a symmetric secret has no public-key sub-resource
-  and answers `404 Not Found`. The read is gated by the same `Operations.Read` authorization as reading the secret. See
+  `GET /api/…/{tenants|clients|resource-servers}/{ownerId}/secrets/{secretId}/public-key`, and the same sub-resource of
+  a connection's secret, returns a `PublicKeyResource` carrying both a JWK (RFC 7517, the representation the JWKS
+  endpoint publishes, produced by the key's `ISecretKeyTypeDescriptor.ExportPublicKey` seam) and a SubjectPublicKeyInfo
+  PEM (`-----BEGIN PUBLIC KEY-----`) for an admin UI or crypto tooling. Private key material is never exposed; a
+  symmetric secret has no public-key sub-resource and answers `404 Not Found`. The read is gated by the same
+  `Operations.Read` authorization as reading the secret. See
   [ADR-1268](docs/decisions/1268-an-asymmetric-secrets-public-key-is-stored-beside-it-and-read-without-its-private-key.md).
 
 - **Rotating a client secret keeps the rotated secret beside its replacement.**
@@ -4103,13 +4104,13 @@ Until the first stable release, the [Unreleased] section describes the product a
   applies it, on the target tenant's cell. The source is another tenant of the target's team in the same cell
   (`sourceTenantId`) or an inline configuration document (`source`), which `GET /api/tenants/{tenantId}/configuration`
   exports on every cell; a document from another region is refused with `422`, so a promotion stays within one region.
-  It copies the tenant's settings, its resource servers and scopes, its clients (keeping their `client_id`) and client
-  grants, never secrets, keys, grants, principals, role assignments, a client the host configures, a machine client, or
-  a setting whose value belongs to the environment (`SettingDescriptor.IsEnvironmentBound`, such as `redirect_uris`),
-  whose target values the request may supply. A promotion needs read authority on the source and creation authority on
-  the target, so a parent team's administrators promote between a child team's tenants, and a promoted limit needs the
-  authority that sets it (`403` naming the limit). It records each change and `tenant.promoted`, and the console offers
-  it on a team's tenants page
+  It copies the tenant's settings, its connections, its resource servers and scopes, its clients (keeping their
+  `client_id`) and client grants, never secrets, keys, grants, principals, role assignments, a client the host
+  configures, a machine client, or a setting whose value belongs to the environment
+  (`SettingDescriptor.IsEnvironmentBound`, such as `redirect_uris`), whose target values the request may supply. A
+  promotion needs read authority on the source and creation authority on the target, so a parent team's administrators
+  promote between a child team's tenants, and a promoted limit needs the authority that sets it (`403` naming the
+  limit). It records each change and `tenant.promoted`, and the console offers it on a team's tenants page
   ([ADR-1426](docs/decisions/1426-a-team-can-nest-beneath-a-parent-team-and-its-subtree-is-walked-depth-first.md),
   [ADR-1425](docs/decisions/1425-a-team-promotes-one-tenants-configuration-to-another-and-environment-bound-values-stay.md),
   [ADR-1466](docs/decisions/1466-a-client-is-its-own-principal-and-a-machine-client-acts-only-within-its-owning-node.md),
@@ -4515,12 +4516,12 @@ Until the first stable release, the [Unreleased] section describes the product a
   re-activates the retired key. Every replica reloads an owner's keys within
   `SecretProtection:MasterKeys:RefreshInterval` (five minutes) without a KMS call and drops a destroyed key, and a
   notification makes them reload at once. The data keys that a retired key wraps are rewrapped under the active key by
-  `ISecretProtector.Rewrap`, which copies the payload unchanged, for the stored secrets of a tenant, its clients and its
-  resource servers and the grant payloads of a tenant. The rewrap and the destruction check read each owner's values
-  once, and only those under a retired key, and a value that cannot be rewrapped is logged and keeps its key. A retired
-  key is destroyed after `RetirementGrace` (30 days) once no registered `IProtectedValueSource` reports a value that
-  names it, and the Data Protection key ring keeps the retired platform key while a live ring key names it.
-  `IMasterKeyManager` reports, rotates, rewraps and destroys; `IMasterKeyChangeObserver` hears of each change;
+  `ISecretProtector.Rewrap`, which copies the payload unchanged, for the stored secrets of a tenant, its clients, its
+  resource servers and its connections and the grant payloads of a tenant. The rewrap and the destruction check read
+  each owner's values once, and only those under a retired key, and a value that cannot be rewrapped is logged and keeps
+  its key. A retired key is destroyed after `RetirementGrace` (30 days) once no registered `IProtectedValueSource`
+  reports a value that names it, and the Data Protection key ring keeps the retired platform key while a live ring key
+  names it. `IMasterKeyManager` reports, rotates, rewraps and destroys; `IMasterKeyChangeObserver` hears of each change;
   `master_key.rotated` and `master_key.destroyed` are `key` audit events; and the management console shows the keys of a
   tenant and of the platform with a confirmed "Rekey" action that says how long to wait when it comes too soon
   ([#171](https://github.com/NCodeGroup/Identity/issues/171),

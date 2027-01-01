@@ -20,6 +20,7 @@ internal static class DefaultRegistration
         public void AddConnectionEndpoint()
         {
             builder.AddEndpoint<ConnectionApiEndpointHandler>();
+            builder.AddEndpoint<ConnectionSecretApiEndpointHandler>();
             builder.ServiceCollection.TryAddSingleton<
                 IConnectionValidator,
                 DefaultConnectionValidator

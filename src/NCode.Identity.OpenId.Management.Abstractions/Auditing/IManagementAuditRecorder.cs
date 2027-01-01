@@ -353,6 +353,32 @@ public interface IManagementAuditRecorder
     );
 
     /// <summary>
+    /// Records that an administrator added, updated, or deleted a secret belonging to a connection.
+    /// </summary>
+    /// <param name="httpContext">The <see cref="HttpContext"/> for the current request.</param>
+    /// <param name="tenantId">The identifier of the tenant the connection belongs to.</param>
+    /// <param name="connectionId">The identifier of the connection the secret belongs to.</param>
+    /// <param name="secretId">The identifier of the affected secret.</param>
+    /// <param name="changeType">
+    /// The lifecycle transition that occurred; one of the <see cref="ResourceChangeTypes"/> values.
+    /// </param>
+    /// <param name="resourceValues">
+    /// A non-sensitive snapshot of the secret's metadata, or <c>null</c> when none is captured. Never contains secret
+    /// material.
+    /// </param>
+    /// <returns>
+    /// A <see cref="ValueTask"/> that represents the asynchronous operation.
+    /// </returns>
+    ValueTask RecordConnectionSecretChangedAsync(
+        HttpContext httpContext,
+        string tenantId,
+        string connectionId,
+        string secretId,
+        string changeType,
+        JsonElement? resourceValues
+    );
+
+    /// <summary>
     /// Records an arbitrary resource-change audit event, deriving the common audit envelope — the event id, event time,
     /// acting administrator, request context, and event source — from the current request and publishing through the
     /// event seam. This is the extension seam a capability package (for example, local accounts) uses to record its own

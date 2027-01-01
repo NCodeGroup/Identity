@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using NCode.Identity.OpenId.Connections;
 using NCode.Identity.OpenId.GlobalDirectory;
 using NCode.Identity.OpenId.Settings;
 using NCode.Secrets.RemoteKeys;
@@ -16,7 +17,8 @@ namespace NCode.Identity.OpenId.Integration.Tests.Infrastructure;
 /// database, key ring and root key, so two factories are two cells; the cells of a test share one
 /// <see cref="TestRemoteKeyProvider"/>, which stands for the cloud key store, and one
 /// <see cref="InMemoryTenantDirectory"/>, which stands for the global directory. Each host resolves tenants by host
-/// name beneath the root issuer <c>http://localhost</c>, and provisions the keys of a tenant in the provider.
+/// name beneath the root issuer <c>http://localhost</c>, and provisions the keys of a tenant in the provider. It has
+/// the <see cref="UpstreamConnectionStrategy"/>, so a tenant that moves can hold a connection's credential.
 /// </summary>
 public sealed class CellApplicationFactory(
     TestRemoteKeyProvider provider,
@@ -62,6 +64,7 @@ public sealed class CellApplicationFactory(
             serviceCollection.AddSingleton<ITenantDirectory>(directory);
             serviceCollection.AddSingleton<IRemoteKeyService>(provider);
             serviceCollection.AddSingleton<IRemoteKeyDescriptorSource>(provider);
+            serviceCollection.AddSingleton<IConnectionStrategy, UpstreamConnectionStrategy>();
         });
     }
 }

@@ -8,8 +8,8 @@ using Xunit;
 namespace NCode.Identity.OpenId.Integration.Tests.Endpoints;
 
 /// <summary>
-/// Reads the OpenAPI document the host serves and asserts that a revealed secret is described as the string its JSON
-/// converter writes.
+/// Reads the OpenAPI document the host serves and asserts that a revealed or supplied secret is described as the string
+/// its JSON converter writes and reads.
 /// </summary>
 public class RevealedSecretOpenApiSchemaTests
 {
@@ -48,6 +48,8 @@ public class RevealedSecretOpenApiSchemaTests
     [InlineData("RegisterClientResponse", "client_secret", "client_name")]
     [InlineData("RegisterClientResponse", "registration_access_token", "client_name")]
     [InlineData("CreatedInitialAccessTokenResource", "initialAccessToken", "grantId")]
+    [InlineData("CreateConnectionSharedSecretRequest", "value", "expiresWhen")]
+    [InlineData("RotateConnectionSecretRequest", "value", "activatesWhen")]
     public async Task RevealedSecret_Always_IsDescribedAsTheSameStringAsItsNeighbour(
         string schemaName,
         string secretProperty,

@@ -4,7 +4,7 @@
 using System.Text.Json;
 using JetBrains.Annotations;
 using NCode.Identity.OpenId.Connections;
-using NCode.Identity.OpenId.Persistence.DataContracts;
+using NCode.Identity.OpenId.Persistence;
 using NCode.Identity.Persistence.Stores;
 
 namespace NCode.Identity.OpenId.Accounts.Stores;
@@ -66,7 +66,10 @@ public sealed class LocalAccountStoreCatalog
     /// <returns>The store of the connection.</returns>
     /// <exception cref="InvalidOperationException">The connection is not a local connection, or its store is not
     /// registered.</exception>
-    public ILocalAccountStore GetStore(IStoreManager storeManager, PersistedConnection connection)
+    public ILocalAccountStore GetStore(
+        IStoreManager storeManager,
+        ISupportConnectionStrategy connection
+    )
     {
         var registration = GetRegistration(connection);
         return registration.CreateStore(storeManager);
@@ -82,7 +85,7 @@ public sealed class LocalAccountStoreCatalog
     /// registered.</exception>
     public ILocalAccountTransferStore GetTransferStore(
         IStoreManager storeManager,
-        PersistedConnection connection
+        ISupportConnectionStrategy connection
     )
     {
         var registration = GetRegistration(connection);
@@ -99,7 +102,7 @@ public sealed class LocalAccountStoreCatalog
     /// registered.</exception>
     public ILocalAccountCredentialStore? GetCredentialStoreOrDefault(
         IStoreManager storeManager,
-        PersistedConnection connection
+        ISupportConnectionStrategy connection
     )
     {
         var registration = GetRegistration(connection);
@@ -113,7 +116,7 @@ public sealed class LocalAccountStoreCatalog
     /// <returns>The registration of the connection's store.</returns>
     /// <exception cref="InvalidOperationException">The connection is not a local connection, or its store is not
     /// registered.</exception>
-    private LocalAccountStoreRegistration GetRegistration(PersistedConnection connection)
+    private LocalAccountStoreRegistration GetRegistration(ISupportConnectionStrategy connection)
     {
         ArgumentNullException.ThrowIfNull(connection);
 

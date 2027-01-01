@@ -14,7 +14,8 @@ and one copy of each tab. A fix to one copy, such as the cache tags that keep on
 owner and misses the others.
 
 The operations are the same for every owner except one: the Management API maps the rotation of a secret
-(`/secrets/{secretId}/rotate`) for clients alone, and a rotation keeps the rotated secret beside its replacement
+(`/secrets/{secretId}/rotate`) for clients, tenants and connections, each with a request of its own. A client's rotation
+keeps the rotated secret beside its replacement
 ([ADR-1320](1320-a-rotated-client-secret-overlaps-its-replacement-until-it-expires-or-is-deleted.md)).
 
 The API serves the operations of a client, a resource server and their scopes only under `/api/tenants/{tenantId}`. The
@@ -56,9 +57,9 @@ resource server are tenant resources, addressed by their tenant alone.**
 5. **Cache tags stay isolated per owner.** They come from `ownerTagId`, `ownerEffectiveTagId`, `ownerLimitsTagId` and
    `roleListTagId` within the owner's scope. The owner key is URI-encoded inside the tag, so ids that contain `:` never
    collide, and a mutation invalidates only its own owner's tags.
-6. **One set of owner containers renders every owner.** `OwnerSecretsTab` (offering rotation only for a client),
-   `OwnerSettingsTab`, `OwnerEncryptionKeysTab` and `OwnerAccessTab` in `apps/mgmt/src/containers/` each take a
-   `ManagementOwner` and wire the endpoints above to the shared managers, such as `SecretsManager` and
+6. **One set of owner containers renders every owner.** `OwnerSecretsTab` (offering rotation for a client and for a
+   tenant's key), `OwnerSettingsTab`, `OwnerEncryptionKeysTab` and `OwnerAccessTab` in `apps/mgmt/src/containers/` each
+   take a `ManagementOwner` and wire the endpoints above to the shared managers, such as `SecretsManager` and
    `SettingsManager`.
 
 ## Options considered

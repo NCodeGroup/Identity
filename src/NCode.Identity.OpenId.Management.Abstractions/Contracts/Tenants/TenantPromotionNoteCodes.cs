@@ -13,8 +13,8 @@ namespace NCode.Identity.OpenId.Management.Contracts.Tenants;
 public static class TenantPromotionNoteCodes
 {
     /// <summary>
-    /// The promoted client authenticates with a secret or key, and the target tenant's client holds none, because each
-    /// environment holds its own credentials.
+    /// The promoted client authenticates with a secret or key, or the promoted connection presents one to its upstream
+    /// provider, and the target tenant's resource holds none, because each environment holds its own credentials.
     /// </summary>
     public const string CredentialRequired = "credential_required";
 

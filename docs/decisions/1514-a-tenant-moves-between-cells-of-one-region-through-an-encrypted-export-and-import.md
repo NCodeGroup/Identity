@@ -60,16 +60,17 @@ tenant is created there instead.**
    its identifier, its sections and its master keys. The package carries a format version, a cell imports only its own
    format version, and a section's shape changes only with a new format version. The sections come from the
    `ITenantTransferContributor` strategy collection in `Order`: the core contributor carries the tenant row and its
-   settings, its clients with their secrets, its client grants, its resource servers with their scopes and secrets, its
-   own secrets and its tenant-level role assignments; the local accounts contributor carries each local account, its
-   claims and its password hash, through `ILocalAccountTransferStore`; `LocalAccountTransferRecord` carries the hash on
-   the public surface because the stores that implement the seam and the contributor that reads it are separate
-   packages, and it is a plain class whose `ToString()` writes none of it. Secret values stay as their protected
-   envelopes. `IMasterKeyTransfer` seals the owner's master keys to the same recipient key, with the owner's root key
-   reference when the tenant holds its own. A package is at most 64 MiB (`TenantTransferLimits.MaxPackageBytes`), the
-   tenant's local accounts included, and the export answers `422` for a larger one, so a move's memory is bounded in
-   both cells; the move offer recorded for it expires unused. The route is authorized with `Operations.Update` at the
-   platform node, writes the audit record `tenant.exported` and never logs its response.
+   settings, its connections with their secrets, its clients with their secrets, its client grants, its resource servers
+   with their scopes and secrets, its own secrets and its tenant-level role assignments; the local accounts contributor
+   carries each local account, its claims and its password hash, through `ILocalAccountTransferStore`;
+   `LocalAccountTransferRecord` carries the hash on the public surface because the stores that implement the seam and
+   the contributor that reads it are separate packages, and it is a plain class whose `ToString()` writes none of it.
+   Secret values stay as their protected envelopes. `IMasterKeyTransfer` seals the owner's master keys to the same
+   recipient key, with the owner's root key reference when the tenant holds its own. A package is at most 64 MiB
+   (`TenantTransferLimits.MaxPackageBytes`), the tenant's local accounts included, and the export answers `422` for a
+   larger one, so a move's memory is bounded in both cells; the move offer recorded for it expires unused. The route is
+   authorized with `Operations.Update` at the platform node, writes the audit record `tenant.exported` and never logs
+   its response.
 4. **The target imports the graph and rewraps the master key under its root.** `POST api/tenant-imports` takes the `kid`
    and the package in a request body of at most 64 MiB plus 64 KiB (`413` above it). It answers `422` for an empty
    `kid`, takes the private key once (`422` when it is gone), and answers `422` before it decrypts a package whose

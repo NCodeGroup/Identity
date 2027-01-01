@@ -1,6 +1,7 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: Apache-2.0
 
+using System.Text.Json;
 using NCode.Identity.OpenId.Management.Contracts.Tenants;
 using NCode.Identity.OpenId.Persistence.DataContracts;
 
@@ -43,4 +44,24 @@ internal sealed class ConnectionPromotion
     /// Gets a value indicating whether the settings document the target holds differs from the promoted document.
     /// </summary>
     public bool IsSettingsChanged { get; init; }
+
+    /// <summary>
+    /// Gets the options document the connection holds once promoted: the source's, with the target's own values of the
+    /// members that a credential belongs to.
+    /// </summary>
+    // See ADR-1563.
+    public required JsonElement Options { get; init; }
+
+    /// <summary>
+    /// Gets a value indicating whether the connection is enabled once promoted. A promotion never turns on a connection
+    /// that needs a credential and holds none, and never turns off, for want of a credential, one that the target
+    /// already enabled.
+    /// </summary>
+    // See ADR-1563.
+    public required bool IsEnabled { get; init; }
+
+    /// <summary>
+    /// Gets a value indicating whether the promoted connection needs a credential the target does not hold.
+    /// </summary>
+    public bool IsCredentialRequired { get; init; }
 }

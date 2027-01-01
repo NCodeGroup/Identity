@@ -3469,6 +3469,18 @@
       "package": "NCode.Identity.OpenId.Abstractions"
     },
     {
+      "id": "ncode-identity-openid-connections-connectioncredentials",
+      "group": "ncode-identity-openid-abstractions",
+      "type": "ConnectionCredentials",
+      "member": null,
+      "signatures": [
+        "public sealed class ConnectionCredentials"
+      ],
+      "summary": "Contains the unprotected credentials of a connection for one use: a shared secret as a `SymmetricSecretKey` whose bytes are the secret's UTF-8 octets, and a key pair as its private key. The caller uses them for one request to the provider and disposes this instance; it keeps none of them.",
+      "page": "/packages/openid/",
+      "package": "NCode.Identity.OpenId.Abstractions"
+    },
+    {
       "id": "ncode-identity-openid-connections-connectiondefaults",
       "group": "ncode-identity-openid-abstractions",
       "type": "ConnectionDefaults",
@@ -3573,6 +3585,18 @@
         "public interface IConnectionClaimMappingValidator"
       ],
       "summary": "Validates the claim mapping of a connection. A strategy that embeds a `ConnectionClaimMapping` in its options calls it from `ValidateOptions`.",
+      "page": "/packages/openid/",
+      "package": "NCode.Identity.OpenId.Abstractions"
+    },
+    {
+      "id": "ncode-identity-openid-connections-iconnectioncredentialprovider",
+      "group": "ncode-identity-openid-abstractions",
+      "type": "IConnectionCredentialProvider",
+      "member": null,
+      "signatures": [
+        "public interface IConnectionCredentialProvider"
+      ],
+      "summary": "Gives a connection strategy the credentials of a connection for one use. Each call reads the store and nothing is kept between calls, so a rotation, an expiry or a deletion holds on the next request of every replica.",
       "page": "/packages/openid/",
       "package": "NCode.Identity.OpenId.Abstractions"
     },
@@ -3704,7 +3728,7 @@
       "signatures": [
         "public sealed class ResolvedConnection"
       ],
-      "summary": "Contains a connection of a tenant together with its registered strategy and its effective settings.",
+      "summary": "Contains a connection of a tenant together with its registered strategy and its effective settings. It carries none of the connection's credentials, which `IConnectionCredentialProvider` reads on each use.",
       "page": "/packages/openid/",
       "package": "NCode.Identity.OpenId.Abstractions"
     },
@@ -11377,6 +11401,18 @@
       "package": "NCode.Identity.OpenId.Management.Abstractions"
     },
     {
+      "id": "ncode-identity-openid-management-auditing-connectionsecretchangedauditevent",
+      "group": "ncode-identity-openid-management-abstractions",
+      "type": "ConnectionSecretChangedAuditEvent",
+      "member": null,
+      "signatures": [
+        "public sealed record ConnectionSecretChangedAuditEvent"
+      ],
+      "summary": "An audit event raised when an administrator adds, generates, rotates, updates, or deletes a secret belonging to a connection. The owning connection is carried by `ConnectionId`, the owning tenant by `TenantId`, and the secret's identifier by `ResourceId`; the event never carries secret material.",
+      "page": "/packages/openid/",
+      "package": "NCode.Identity.OpenId.Management.Abstractions"
+    },
+    {
       "id": "ncode-identity-openid-management-auditing-grantrevokedauditevent",
       "group": "ncode-identity-openid-management-abstractions",
       "type": "GrantRevokedAuditEvent",
@@ -12085,6 +12121,18 @@
       "package": "NCode.Identity.OpenId.Management.Abstractions"
     },
     {
+      "id": "ncode-identity-openid-management-contracts-connections-connectionsecretsresource",
+      "group": "ncode-identity-openid-management-abstractions",
+      "type": "ConnectionSecretsResource",
+      "member": null,
+      "signatures": [
+        "public sealed class ConnectionSecretsResource"
+      ],
+      "summary": "Represents the REST resource for a `PersistedConnectionSecrets` instance: the metadata of the credentials a connection holds, never a value.",
+      "page": "/packages/openid/",
+      "package": "NCode.Identity.OpenId.Management.Abstractions"
+    },
+    {
       "id": "ncode-identity-openid-management-contracts-connections-connectionsettingsresource",
       "group": "ncode-identity-openid-management-abstractions",
       "type": "ConnectionSettingsResource",
@@ -12105,6 +12153,30 @@
         "public sealed class CreateConnectionRequest"
       ],
       "summary": "Represents the request body to create a new connection.",
+      "page": "/packages/openid/",
+      "package": "NCode.Identity.OpenId.Management.Abstractions"
+    },
+    {
+      "id": "ncode-identity-openid-management-contracts-connections-createconnectionsharedsecretrequest",
+      "group": "ncode-identity-openid-management-abstractions",
+      "type": "CreateConnectionSharedSecretRequest",
+      "member": null,
+      "signatures": [
+        "public sealed class CreateConnectionSharedSecretRequest"
+      ],
+      "summary": "Represents the request body to store a shared secret that a connection's upstream provider issued, such as its `client_secret`. No response returns the value.",
+      "page": "/packages/openid/",
+      "package": "NCode.Identity.OpenId.Management.Abstractions"
+    },
+    {
+      "id": "ncode-identity-openid-management-contracts-connections-rotateconnectionsecretrequest",
+      "group": "ncode-identity-openid-management-abstractions",
+      "type": "RotateConnectionSecretRequest",
+      "member": null,
+      "signatures": [
+        "public sealed class RotateConnectionSecretRequest"
+      ],
+      "summary": "Represents the request body to rotate a connection's credential: the server adds a replacement beside the rotated credential, so both are stored while the provider accepts both. No response returns a value.",
       "page": "/packages/openid/",
       "package": "NCode.Identity.OpenId.Management.Abstractions"
     },
@@ -12680,7 +12752,7 @@
       "signatures": [
         "public sealed class UpdateSecretRequest"
       ],
-      "summary": "Represents the request body to update the metadata of an existing owner's secret. Key material is immutable once generated; to replace it, create a new one and delete the old one, or rotate a client secret.",
+      "summary": "Represents the request body to update the metadata of an existing owner's secret. Key material is immutable once stored; to replace it, create a new one and delete the old one, or rotate a client's secret, a tenant's key or a connection's secret.",
       "page": "/packages/openid/",
       "package": "NCode.Identity.OpenId.Management.Abstractions"
     },
@@ -14065,6 +14137,30 @@
       "package": "NCode.Identity.OpenId.Persistence.Abstractions"
     },
     {
+      "id": "ncode-identity-openid-persistence-datacontracts-connectionsigninprojection",
+      "group": "ncode-identity-openid-persistence-abstractions",
+      "type": "ConnectionSignInProjection",
+      "member": null,
+      "signatures": [
+        "public sealed class ConnectionSignInProjection"
+      ],
+      "summary": "Contains a read projection of a connection for the paths that sign end users in and validate their subjects. It has no member for the connection's secrets, so a holder can't mistake it for a connection that owns none; a strategy reads the credentials of a connection at the moment it uses them.",
+      "page": "/packages/openid/",
+      "package": "NCode.Identity.OpenId.Persistence.Abstractions"
+    },
+    {
+      "id": "ncode-identity-openid-persistence-datacontracts-connectionsummaryprojection",
+      "group": "ncode-identity-openid-persistence-abstractions",
+      "type": "ConnectionSummaryProjection",
+      "member": null,
+      "signatures": [
+        "public sealed class ConnectionSummaryProjection"
+      ],
+      "summary": "Contains a read projection of a connection for a reader that lists connections or selects them by their strategy. It has no member for the connection's settings or secrets, so a holder can't mistake it for a connection that owns none.",
+      "page": "/packages/openid/",
+      "package": "NCode.Identity.OpenId.Persistence.Abstractions"
+    },
+    {
       "id": "ncode-identity-openid-persistence-datacontracts-federatedidentityjoinkey",
       "group": "ncode-identity-openid-persistence-abstractions",
       "type": "FederatedIdentityJoinKey",
@@ -14313,6 +14409,30 @@
         "public abstract class PersistedConnectionResource<TValue>"
       ],
       "summary": "Provides the base implementation for a persisted connection resource that holds a value.",
+      "page": "/packages/openid/",
+      "package": "NCode.Identity.OpenId.Persistence.Abstractions"
+    },
+    {
+      "id": "ncode-identity-openid-persistence-datacontracts-persistedconnectionsecret",
+      "group": "ncode-identity-openid-persistence-abstractions",
+      "type": "PersistedConnectionSecret",
+      "member": null,
+      "signatures": [
+        "public sealed class PersistedConnectionSecret"
+      ],
+      "summary": "Contains a single secret owned by a connection, resolved together with its owning tenant so that the caller reads it without loading the whole secret collection.",
+      "page": "/packages/openid/",
+      "package": "NCode.Identity.OpenId.Persistence.Abstractions"
+    },
+    {
+      "id": "ncode-identity-openid-persistence-datacontracts-persistedconnectionsecrets",
+      "group": "ncode-identity-openid-persistence-abstractions",
+      "type": "PersistedConnectionSecrets",
+      "member": null,
+      "signatures": [
+        "public sealed class PersistedConnectionSecrets"
+      ],
+      "summary": "Contains the collection of secrets owned by a connection: the credentials it presents to its upstream provider and the keys it decrypts with.",
       "page": "/packages/openid/",
       "package": "NCode.Identity.OpenId.Persistence.Abstractions"
     },
@@ -14709,6 +14829,18 @@
         "public interface ISupportConnectionId"
       ],
       "summary": "Indicates that an instance supports the `ConnectionId` property.",
+      "page": "/packages/openid/",
+      "package": "NCode.Identity.OpenId.Persistence.Abstractions"
+    },
+    {
+      "id": "ncode-identity-openid-persistence-isupportconnectionstrategy",
+      "group": "ncode-identity-openid-persistence-abstractions",
+      "type": "ISupportConnectionStrategy",
+      "member": null,
+      "signatures": [
+        "public interface ISupportConnectionStrategy"
+      ],
+      "summary": "Represents a resource or a projection that names a connection, its strategy and the options that the strategy reads.",
       "page": "/packages/openid/",
       "package": "NCode.Identity.OpenId.Persistence.Abstractions"
     },
@@ -15381,6 +15513,18 @@
         "public sealed class ConnectionEntity"
       ],
       "summary": "Represents an entity framework data contract for a connection: a tenant-scoped, named resource of a registered strategy that signs end users in. The complimentary DTO for this entity is `PersistedConnection`.",
+      "page": "/packages/openid/",
+      "package": "NCode.Identity.OpenId.Persistence.EntityFramework.Core"
+    },
+    {
+      "id": "ncode-identity-openid-persistence-entityframework-core-entities-connectionsecretentity",
+      "group": "ncode-identity-openid-persistence-entityframework-core",
+      "type": "ConnectionSecretEntity",
+      "member": null,
+      "signatures": [
+        "public sealed class ConnectionSecretEntity"
+      ],
+      "summary": "Represents an entity framework data contract for a relationship between a `ConnectionEntity` and a `SecretEntity`.",
       "page": "/packages/openid/",
       "package": "NCode.Identity.OpenId.Persistence.EntityFramework.Core"
     },

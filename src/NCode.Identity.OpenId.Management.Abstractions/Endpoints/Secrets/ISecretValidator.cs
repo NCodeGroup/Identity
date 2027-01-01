@@ -2,7 +2,9 @@
 // SPDX-License-Identifier: Apache-2.0
 
 using JetBrains.Annotations;
+using NCode.Buffers;
 using NCode.Identity.OpenId.Management.Contracts.Secrets;
+using NCode.Identity.Secrets.Persistence;
 using NCode.Identity.Secrets.Persistence.DataContracts;
 using NCode.Secrets.RemoteKeys;
 
@@ -14,8 +16,8 @@ namespace NCode.Identity.OpenId.Management.Endpoints.Secrets;
 /// custom implementation to replace or extend the default validation.
 /// </summary>
 /// <remarks>
-/// This validator asserts only the parameter-level coherence that is independent of the owning tenant, client or
-/// resource server; authorization and existence preconditions remain the responsibility of the calling endpoint.
+/// This validator asserts only the parameter-level coherence that is independent of the owning tenant, client, resource
+/// server or connection; authorization and existence preconditions remain the responsibility of the calling endpoint.
 /// </remarks>
 [PublicAPI]
 public interface ISecretValidator
@@ -33,6 +35,23 @@ public interface ISecretValidator
     /// <returns>The <see cref="SecretCreateValidation"/>: the generation parameters, or the first failed
     /// check.</returns>
     SecretCreateValidation ValidateCreate(CreateSecretRequest request, DateTimeOffset createdWhen);
+
+    /// <summary>
+    /// Validates a shared secret that an external party issued and the server presents to that party, such as the
+    /// <c>client_secret</c> of an upstream provider: it has 1 to <see cref="SharedSecretPolicy.MaximumSuppliedLength"/>
+    /// characters, each a <c>VSCHAR</c> of RFC 6749 Appendix A (printable ASCII, the space included), and does not
+    /// expire before it is created. An error never quotes the value.
+    /// </summary>
+    /// <param name="value">The shared secret's value, which the caller owns.</param>
+    /// <param name="createdWhen">The instant the secret is created at, which its expiry cannot precede.</param>
+    /// <param name="expiresWhen">The instant the secret expires.</param>
+    /// <returns>A <see cref="ManagementError"/> describing the first failed check, or <c>null</c> when valid.</returns>
+    // See ADR-1563.
+    ManagementError? ValidateSharedSecret(
+        Secret<char> value,
+        DateTimeOffset createdWhen,
+        DateTimeOffset expiresWhen
+    );
 
     /// <summary>
     /// Validates that the specified <see cref="ImportSecretRequest"/> describes a coherent public-key import. The

@@ -213,23 +213,16 @@ public class DefaultValidateSubjectAuthenticationHandlerTests : BaseTests
     {
         var resolved = new ResolvedConnection
         {
-            Connection = new PersistedConnection
+            Connection = new PersistedConnectionBuilder
             {
                 TenantId = TenantId,
                 ConnectionId = connectionId,
                 Name = name,
                 Strategy = ConnectionStrategyNames.Local,
                 DisplayName = name,
-                IsSystem = false,
                 IsEnabled = isEnabled,
                 Options = JsonElements.EmptyObject,
-                Settings = new PersistedConnectionSettings
-                {
-                    TenantId = TenantId,
-                    ConnectionId = connectionId,
-                    Value = JsonElements.EmptyObject,
-                },
-            },
+            }.BuildSignInProjection(),
             Strategy = CreateLooseMock<IConnectionStrategy>().Object,
             Settings = CreateLooseMock<IReadOnlySettingCollection>().Object,
         };

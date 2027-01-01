@@ -8,7 +8,6 @@ using NCode.Identity.OpenId.Accounts.Stores;
 using NCode.Identity.OpenId.Connections;
 using NCode.Identity.OpenId.Persistence.DataContracts;
 using NCode.Identity.Settings;
-using NCode.Jose.Json;
 
 namespace NCode.Identity.OpenId.Core.Tests.Accounts;
 
@@ -26,7 +25,8 @@ internal static class LocalAccountStoreSetup
         IReadOnlySettingCollection settings,
         string strategy = ConnectionStrategyNames.Local,
         string connectionId = ConnectionId,
-        string name = ConnectionName
+        string name = ConnectionName,
+        bool isEnabled = true
     )
     {
         var mockStrategy = new Mock<IConnectionStrategy>();
@@ -34,23 +34,16 @@ internal static class LocalAccountStoreSetup
         var options = new LocalConnectionOptions { Store = LocalAccountStoreNames.Default };
         return new ResolvedConnection
         {
-            Connection = new PersistedConnection
+            Connection = new PersistedConnectionBuilder
             {
                 TenantId = tenantId,
                 ConnectionId = connectionId,
                 Name = name,
                 Strategy = strategy,
                 DisplayName = name,
-                IsSystem = false,
-                IsEnabled = true,
+                IsEnabled = isEnabled,
                 Options = JsonSerializer.SerializeToElement(options),
-                Settings = new PersistedConnectionSettings
-                {
-                    TenantId = tenantId,
-                    ConnectionId = connectionId,
-                    Value = JsonElements.EmptyObject,
-                },
-            },
+            }.BuildSignInProjection(),
             Strategy = mockStrategy.Object,
             Settings = settings,
         };

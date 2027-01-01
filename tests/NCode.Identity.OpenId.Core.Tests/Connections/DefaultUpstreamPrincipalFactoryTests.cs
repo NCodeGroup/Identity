@@ -77,7 +77,7 @@ public class DefaultUpstreamPrincipalFactoryTests : BaseTests
                 ConnectionId = ConnectionId,
                 Name = ConnectionName,
                 Strategy = "test",
-            }.Build(),
+            }.BuildSignInProjection(),
             Strategy = CreateStrictMock<IConnectionStrategy>().Object,
             Settings = settings,
         };

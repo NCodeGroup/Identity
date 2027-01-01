@@ -30,6 +30,10 @@ public class DefaultConnectionResolverTests : BaseTests
 
         public string SignInMethod { get; } = signInMethod;
 
+        public IReadOnlyCollection<string> CredentialOptions => [];
+
+        public string? IssuerOption => null;
+
         public string? ValidateOptions(
             JsonElement options,
             IReadOnlySettingCollection tenantSettings
@@ -97,28 +101,21 @@ public class DefaultConnectionResolverTests : BaseTests
         );
     }
 
-    private static PersistedConnection Connection(
+    private static ConnectionSignInProjection Connection(
         string name,
         bool isEnabled = true,
         string strategy = "local"
     ) =>
-        new()
+        new PersistedConnectionBuilder
         {
             TenantId = TenantId,
             ConnectionId = $"id-{name}",
             Name = name,
             Strategy = strategy,
             DisplayName = name,
-            IsSystem = false,
             IsEnabled = isEnabled,
             Options = JsonElements.EmptyObject,
-            Settings = new PersistedConnectionSettings
-            {
-                TenantId = TenantId,
-                ConnectionId = $"id-{name}",
-                Value = JsonElements.EmptyObject,
-            },
-        };
+        }.BuildSignInProjection();
 
     // A client whose allowed_connections is set to the names, or unset when null, and whose default is defaultName.
     private IReadOnlySettingCollection ClientSettings(
@@ -140,7 +137,9 @@ public class DefaultConnectionResolverTests : BaseTests
     public async Task GetByIdOrDefaultAsync_WhenFound_ReturnsConnectionWithSettings()
     {
         MockStore
-            .Setup(x => x.GetOrDefaultAsync("id-local", It.IsAny<CancellationToken>()))
+            .Setup(x =>
+                x.GetSignInProjectionOrDefaultAsync("id-local", It.IsAny<CancellationToken>())
+            )
             .ReturnsAsync(Connection("local", isEnabled: false));
 
         var result = await Resolver.GetByIdOrDefaultAsync(
@@ -159,8 +158,10 @@ public class DefaultConnectionResolverTests : BaseTests
     public async Task GetByIdOrDefaultAsync_WhenMissing_ReturnsNull()
     {
         MockStore
-            .Setup(x => x.GetOrDefaultAsync("missing", It.IsAny<CancellationToken>()))
-            .ReturnsAsync((PersistedConnection?)null);
+            .Setup(x =>
+                x.GetSignInProjectionOrDefaultAsync("missing", It.IsAny<CancellationToken>())
+            )
+            .ReturnsAsync((ConnectionSignInProjection?)null);
 
         var result = await Resolver.GetByIdOrDefaultAsync(
             MockContext.Object,
@@ -175,7 +176,9 @@ public class DefaultConnectionResolverTests : BaseTests
     public async Task GetByNameOrDefaultAsync_WhenStrategyIsNotRegistered_ReturnsNull()
     {
         MockStore
-            .Setup(x => x.GetByNameOrDefaultAsync("corp", It.IsAny<CancellationToken>()))
+            .Setup(x =>
+                x.GetSignInProjectionByNameOrDefaultAsync("corp", It.IsAny<CancellationToken>())
+            )
             .ReturnsAsync(Connection("corp", strategy: "unregistered"));
 
         var result = await Resolver.GetByNameOrDefaultAsync(
@@ -191,7 +194,7 @@ public class DefaultConnectionResolverTests : BaseTests
     public async Task GetAllowedAsync_WhenNoAllowList_ReadsEveryEnabledConnectionOrderedByName()
     {
         MockStore
-            .Setup(x => x.GetEnabledAsync(null, It.IsAny<CancellationToken>()))
+            .Setup(x => x.GetEnabledSignInProjectionsAsync(null, It.IsAny<CancellationToken>()))
             .ReturnsAsync([
                 Connection("alpha"),
                 Connection("unregistered", strategy: "other"),
@@ -213,7 +216,7 @@ public class DefaultConnectionResolverTests : BaseTests
     {
         MockStore
             .Setup(x =>
-                x.GetEnabledAsync(
+                x.GetEnabledSignInProjectionsAsync(
                     It.Is<IReadOnlyCollection<string>>(names =>
                         names.SequenceEqual(new[] { "ZETA" })
                     ),
@@ -236,7 +239,7 @@ public class DefaultConnectionResolverTests : BaseTests
     public async Task GetAllowedAsync_WhenStrategyHasAnotherSignInMethod_OmitsIt()
     {
         MockStore
-            .Setup(x => x.GetEnabledAsync(null, It.IsAny<CancellationToken>()))
+            .Setup(x => x.GetEnabledSignInProjectionsAsync(null, It.IsAny<CancellationToken>()))
             .ReturnsAsync([Connection("alpha"), Connection("corp", strategy: "federated")]);
 
         var result = await Resolver.GetAllowedAsync(
@@ -253,7 +256,9 @@ public class DefaultConnectionResolverTests : BaseTests
     public async Task SelectAsync_WhenRequestedNameIsAllowed_SelectsIt()
     {
         MockStore
-            .Setup(x => x.GetByNameOrDefaultAsync("corp", It.IsAny<CancellationToken>()))
+            .Setup(x =>
+                x.GetSignInProjectionByNameOrDefaultAsync("corp", It.IsAny<CancellationToken>())
+            )
             .ReturnsAsync(Connection("corp"));
 
         var selection = await Resolver.SelectAsync(
@@ -271,8 +276,10 @@ public class DefaultConnectionResolverTests : BaseTests
     public async Task SelectAsync_WhenRequestedNameIsUnknown_IsRefused()
     {
         MockStore
-            .Setup(x => x.GetByNameOrDefaultAsync("corp", It.IsAny<CancellationToken>()))
-            .ReturnsAsync((PersistedConnection?)null);
+            .Setup(x =>
+                x.GetSignInProjectionByNameOrDefaultAsync("corp", It.IsAny<CancellationToken>())
+            )
+            .ReturnsAsync((ConnectionSignInProjection?)null);
 
         var selection = await Resolver.SelectAsync(
             MockContext.Object,
@@ -294,7 +301,9 @@ public class DefaultConnectionResolverTests : BaseTests
     public async Task SelectAsync_WhenRequestedNameIsDisabled_IsRefused()
     {
         MockStore
-            .Setup(x => x.GetByNameOrDefaultAsync("corp", It.IsAny<CancellationToken>()))
+            .Setup(x =>
+                x.GetSignInProjectionByNameOrDefaultAsync("corp", It.IsAny<CancellationToken>())
+            )
             .ReturnsAsync(Connection("corp", isEnabled: false));
 
         var selection = await Resolver.SelectAsync(
@@ -311,7 +320,9 @@ public class DefaultConnectionResolverTests : BaseTests
     public async Task SelectAsync_WhenRequestedNameIsNotAllowed_IsRefused()
     {
         MockStore
-            .Setup(x => x.GetByNameOrDefaultAsync("corp", It.IsAny<CancellationToken>()))
+            .Setup(x =>
+                x.GetSignInProjectionByNameOrDefaultAsync("corp", It.IsAny<CancellationToken>())
+            )
             .ReturnsAsync(Connection("corp"));
 
         var selection = await Resolver.SelectAsync(
@@ -328,7 +339,9 @@ public class DefaultConnectionResolverTests : BaseTests
     public async Task SelectAsync_WhenRequestedStrategyIsNotRegistered_IsRefused()
     {
         MockStore
-            .Setup(x => x.GetByNameOrDefaultAsync("corp", It.IsAny<CancellationToken>()))
+            .Setup(x =>
+                x.GetSignInProjectionByNameOrDefaultAsync("corp", It.IsAny<CancellationToken>())
+            )
             .ReturnsAsync(Connection("corp", strategy: "other"));
 
         var selection = await Resolver.SelectAsync(
@@ -345,7 +358,9 @@ public class DefaultConnectionResolverTests : BaseTests
     public async Task SelectAsync_WhenNothingIsRequested_SelectsTheDefaultConnection()
     {
         MockStore
-            .Setup(x => x.GetByNameOrDefaultAsync("local", It.IsAny<CancellationToken>()))
+            .Setup(x =>
+                x.GetSignInProjectionByNameOrDefaultAsync("local", It.IsAny<CancellationToken>())
+            )
             .ReturnsAsync(Connection("local"));
 
         var selection = await Resolver.SelectAsync(
@@ -363,7 +378,9 @@ public class DefaultConnectionResolverTests : BaseTests
     public async Task SelectAsync_WhenTheDefaultIsNotUsable_SelectsNoneWithoutRefusing()
     {
         MockStore
-            .Setup(x => x.GetByNameOrDefaultAsync("local", It.IsAny<CancellationToken>()))
+            .Setup(x =>
+                x.GetSignInProjectionByNameOrDefaultAsync("local", It.IsAny<CancellationToken>())
+            )
             .ReturnsAsync(Connection("local", isEnabled: false));
 
         var selection = await Resolver.SelectAsync(
@@ -381,7 +398,9 @@ public class DefaultConnectionResolverTests : BaseTests
     public async Task SelectAsync_WhenTheDefaultIsNotAllowed_SelectsNoneWithoutRefusing()
     {
         MockStore
-            .Setup(x => x.GetByNameOrDefaultAsync("local", It.IsAny<CancellationToken>()))
+            .Setup(x =>
+                x.GetSignInProjectionByNameOrDefaultAsync("local", It.IsAny<CancellationToken>())
+            )
             .ReturnsAsync(Connection("local"));
 
         var selection = await Resolver.SelectAsync(

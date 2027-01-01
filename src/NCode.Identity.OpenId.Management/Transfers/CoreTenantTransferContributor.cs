@@ -16,10 +16,10 @@ namespace NCode.Identity.OpenId.Management.Transfers;
 
 /// <summary>
 /// Provides an implementation of <see cref="ITenantTransferContributor"/> that carries a tenant's core records: the
-/// tenant row and its settings, its connections, its clients with their secrets, its client grants, its resource
-/// servers with their scopes and secrets, its own secrets and its tenant-level role assignments. Secret values stay as
-/// their protected envelopes. Grants, consents, sessions, federated principals and identities are not carried, and the
-/// audit and usage records stay in the cell that the tenant leaves.
+/// tenant row and its settings, its connections with their secrets, its clients with their secrets, its client grants,
+/// its resource servers with their scopes and secrets, its own secrets and its tenant-level role assignments. Secret
+/// values stay as their protected envelopes. Grants, consents, sessions, federated principals and identities are not
+/// carried, and the audit and usage records stay in the cell that the tenant leaves.
 /// </summary>
 // See ADR-1514.
 internal class CoreTenantTransferContributor(
@@ -156,6 +156,7 @@ internal class CoreTenantTransferContributor(
         {
             EnsureTenant(tenantId, connection.TenantId);
             EnsureTenant(tenantId, connection.Settings.TenantId);
+            EnsureTenant(tenantId, connection.Secrets.TenantId);
         });
         resourceServers.ForEach(resourceServer => EnsureTenant(tenantId, resourceServer.TenantId));
         clients.ForEach(client => EnsureTenant(tenantId, client.TenantId));
@@ -233,6 +234,7 @@ internal class CoreTenantTransferContributor(
         IEnumerable<PersistedSecret> secrets =
         [
             .. tenant.Secrets.Value,
+            .. connections.SelectMany(connection => connection.Secrets.Value),
             .. clients.SelectMany(client => client.Secrets.Value),
             .. resourceServers.SelectMany(resourceServer => resourceServer.Secrets.Value),
         ];

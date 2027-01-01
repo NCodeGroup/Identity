@@ -102,6 +102,8 @@ internal sealed class ManagementResourceServerSeedHandler(
             .. SettingsScopes(ManagementScopes.Families.TenantSettings, "tenant settings"),
             .. CrudScopes(ManagementScopes.Families.TenantSecrets, "tenant secrets"),
             .. SettingsScopes(ManagementScopes.Families.EncryptionKeys, "encryption keys"),
+            .. CrudScopes(ManagementScopes.Families.Connections, "connections"),
+            .. CrudScopes(ManagementScopes.Families.ConnectionSecrets, "connection secrets"),
             .. CrudScopes(ManagementScopes.Families.Clients, "clients"),
             .. CrudScopes(ManagementScopes.Families.ClientSecrets, "client secrets"),
             .. CrudScopes(ManagementScopes.Families.ResourceServers, "resource servers"),

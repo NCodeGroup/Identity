@@ -154,7 +154,7 @@ NCode.Identity.OpenId.Accounts.Stores.LocalAccountSignInIdentifier.ConnectionId.
 NCode.Identity.OpenId.Accounts.Stores.LocalAccountSignInIdentifier.Email.get -> string?
 NCode.Identity.OpenId.Accounts.Stores.LocalAccountSignInIdentifier.Email.init -> void
 NCode.Identity.OpenId.Accounts.Stores.LocalAccountSignInIdentifier.LocalAccountSignInIdentifier() -> void
-NCode.Identity.OpenId.Accounts.Stores.LocalAccountStoreCatalog.GetCredentialStoreOrDefault(NCode.Identity.Persistence.Stores.IStoreManager! storeManager, NCode.Identity.OpenId.Persistence.DataContracts.PersistedConnection! connection) -> NCode.Identity.OpenId.Accounts.Stores.ILocalAccountCredentialStore?
+NCode.Identity.OpenId.Accounts.Stores.LocalAccountStoreCatalog.GetCredentialStoreOrDefault(NCode.Identity.Persistence.Stores.IStoreManager! storeManager, NCode.Identity.OpenId.Persistence.ISupportConnectionStrategy! connection) -> NCode.Identity.OpenId.Accounts.Stores.ILocalAccountCredentialStore?
 NCode.Identity.OpenId.Accounts.Stores.LocalAccountStoreRegistration.CreateCredentialStore.get -> System.Func<NCode.Identity.Persistence.Stores.IStoreManager!, NCode.Identity.OpenId.Accounts.Stores.ILocalAccountCredentialStore!>?
 NCode.Identity.OpenId.Accounts.Stores.LocalAccountStoreRegistration.CreateCredentialStore.init -> void
 NCode.Identity.OpenId.Accounts.Stores.LocalAccountTransferRecord.Credentials.get -> System.Collections.Generic.IReadOnlyList<NCode.Identity.OpenId.Accounts.Stores.LocalAccountCredentialTransferRecord!>!
@@ -222,8 +222,8 @@ static NCode.Identity.OpenId.Accounts.LocalAccountClaimTypes.CanHold(NCode.Ident
 NCode.Identity.OpenId.Accounts.SubjectMetadataExtensions.extension(System.Security.Claims.ClaimsPrincipal!).TryGetMetadata(string! claimType, out System.Text.Json.JsonElement metadata) -> bool
 NCode.Identity.OpenId.Accounts.Stores.LocalAccountStoreCatalog
 NCode.Identity.OpenId.Accounts.Stores.LocalAccountStoreCatalog.Contains(string! name) -> bool
-NCode.Identity.OpenId.Accounts.Stores.LocalAccountStoreCatalog.GetStore(NCode.Identity.Persistence.Stores.IStoreManager! storeManager, NCode.Identity.OpenId.Persistence.DataContracts.PersistedConnection! connection) -> NCode.Identity.OpenId.Accounts.Stores.ILocalAccountStore!
-NCode.Identity.OpenId.Accounts.Stores.LocalAccountStoreCatalog.GetTransferStore(NCode.Identity.Persistence.Stores.IStoreManager! storeManager, NCode.Identity.OpenId.Persistence.DataContracts.PersistedConnection! connection) -> NCode.Identity.OpenId.Accounts.Stores.ILocalAccountTransferStore!
+NCode.Identity.OpenId.Accounts.Stores.LocalAccountStoreCatalog.GetStore(NCode.Identity.Persistence.Stores.IStoreManager! storeManager, NCode.Identity.OpenId.Persistence.ISupportConnectionStrategy! connection) -> NCode.Identity.OpenId.Accounts.Stores.ILocalAccountStore!
+NCode.Identity.OpenId.Accounts.Stores.LocalAccountStoreCatalog.GetTransferStore(NCode.Identity.Persistence.Stores.IStoreManager! storeManager, NCode.Identity.OpenId.Persistence.ISupportConnectionStrategy! connection) -> NCode.Identity.OpenId.Accounts.Stores.ILocalAccountTransferStore!
 NCode.Identity.OpenId.Accounts.Stores.LocalAccountStoreCatalog.LocalAccountStoreCatalog(System.Collections.Generic.IEnumerable<NCode.Identity.OpenId.Accounts.Stores.LocalAccountStoreRegistration!>! registrations) -> void
 NCode.Identity.OpenId.Accounts.Stores.LocalAccountStoreRegistration
 NCode.Identity.OpenId.Accounts.Stores.LocalAccountStoreRegistration.CreateStore.get -> System.Func<NCode.Identity.Persistence.Stores.IStoreManager!, NCode.Identity.OpenId.Accounts.Stores.ILocalAccountStore!>!

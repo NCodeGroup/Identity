@@ -75,23 +75,13 @@ public sealed class LocalAccountPrincipalDescriberTests : IDisposable
         string connectionId = ConnectionId,
         string strategy = ConnectionStrategyNames.Local
     ) =>
-        new()
+        new PersistedConnectionBuilder
         {
             TenantId = TenantId,
             ConnectionId = connectionId,
             Name = ConnectionName,
             Strategy = strategy,
-            DisplayName = "Username and password",
-            IsSystem = false,
-            IsEnabled = true,
-            Options = JsonSerializer.SerializeToElement(new { store = "default" }),
-            Settings = new PersistedConnectionSettings
-            {
-                TenantId = TenantId,
-                ConnectionId = connectionId,
-                Value = JsonSerializer.SerializeToElement(new { }),
-            },
-        };
+        }.Build();
 
     private MockRepository MockRepository { get; } = new(MockBehavior.Strict);
 

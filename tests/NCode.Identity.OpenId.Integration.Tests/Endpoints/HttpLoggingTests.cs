@@ -160,6 +160,8 @@ public sealed class HttpLoggingTests
     [InlineData(InteractiveAuthenticationDefaults.PasswordPath)]
     [InlineData("/local-accounts/{localAccountId}/password")]
     [InlineData("/clients/{clientId}/secrets")]
+    [InlineData("/connections/{connectionId}/secrets/shared")]
+    [InlineData("/connections/{connectionId}/secrets/{secretId}/rotate")]
     public async Task Endpoint_ThatCarriesCredentials_HasConfidentialBodies(string pathSuffix)
     {
         await using var factory = new HostApplicationFactory();

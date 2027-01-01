@@ -66,6 +66,16 @@ servers only:
 queries never materialize settings or secrets. Only the credential resolver, which must encrypt to one audience's keys,
 loads the full `PersistedResourceServer`.
 
+`DefaultConnectionResolver` reads a connection for a sign-in the same way, through the `IConnectionStore` methods
+`GetEnabledSignInProjectionsAsync`, `GetSignInProjectionOrDefaultAsync` and `GetSignInProjectionByNameOrDefaultAsync`.
+`ConnectionSignInProjection` has no member for the connection's secrets, so those queries never join them
+([ADR-1563](1563-a-connection-owns-its-upstream-credentials-as-secrets-and-fetches-provider-documents-on-use.md)).
+
+The management list of connections and the local accounts' tenant transfer read a connection through
+`GetSummaryProjectionPageAsync` and `GetSummaryProjectionsByStrategyAsync`. `ConnectionSummaryProjection` has no member
+for the settings document or the secrets, so neither query reads them. `GetAllAsync` answers the full
+`PersistedConnection`, because the tenant transfer exports the secrets it returns.
+
 ### Evolving criteria
 
 - **Optional and growing: an init-only DTO.** A set of optional selection criteria is a `readonly record struct` with

@@ -32,9 +32,12 @@ public interface IConnectionValidator
     );
 
     /// <summary>
-    /// Validates that the specified connection may be updated.
+    /// Validates that the specified connection may be updated. A change of the options member that names the provider,
+    /// the strategy's <c>IssuerOption</c>, is refused with <c>409</c> while the connection holds a shared secret,
+    /// because the server would send the secret to a provider that did not issue it.
     /// </summary>
-    /// <param name="connection">The current <see cref="PersistedConnection"/> being updated.</param>
+    /// <param name="connection">The current <see cref="PersistedConnection"/> being updated, with the secrets it
+    /// holds.</param>
     /// <param name="previousOptions">The options document the connection had before the update.</param>
     /// <param name="storeManager">The <see cref="IStoreManager"/> for the current unit of work.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>

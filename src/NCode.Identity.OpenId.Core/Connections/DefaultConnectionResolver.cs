@@ -13,9 +13,10 @@ namespace NCode.Identity.OpenId.Connections;
 
 /// <summary>
 /// Provides the default implementation of <see cref="IConnectionResolver"/> over the tenant's
-/// <see cref="IConnectionStore"/> and the registered <see cref="IConnectionStrategyCatalog"/>.
+/// <see cref="IConnectionStore"/> and the registered <see cref="IConnectionStrategyCatalog"/>. It reads no credential
+/// of a connection.
 /// </summary>
-// See ADR-1535.
+// See ADR-1535 and ADR-1563.
 internal sealed class DefaultConnectionResolver(
     IStoreManagerFactory storeManagerFactory,
     IAmbientTenantAccessor ambientTenantAccessor,
@@ -27,11 +28,11 @@ internal sealed class DefaultConnectionResolver(
     /// Determines whether a connection is enabled and allowed by the client.
     /// </summary>
     /// <param name="clientSettings">The client's effective settings.</param>
-    /// <param name="connection">The stored connection.</param>
+    /// <param name="connection">The sign-in projection of the connection.</param>
     /// <returns><see langword="true"/> when the connection is enabled and the client allows it.</returns>
     private static bool IsAllowed(
         IReadOnlySettingCollection clientSettings,
-        PersistedConnection connection
+        ConnectionSignInProjection connection
     )
     {
         if (!connection.IsEnabled)
@@ -60,7 +61,10 @@ internal sealed class DefaultConnectionResolver(
         await using var storeManager = await StoreManagerFactory.CreateAsync(cancellationToken);
         var store = storeManager.GetStore<IConnectionStore>();
 
-        var connection = await store.GetOrDefaultAsync(connectionId, cancellationToken);
+        var connection = await store.GetSignInProjectionOrDefaultAsync(
+            connectionId,
+            cancellationToken
+        );
         return connection is null ? null : Resolve(openIdContext, connection);
     }
 
@@ -78,7 +82,10 @@ internal sealed class DefaultConnectionResolver(
         await using var storeManager = await StoreManagerFactory.CreateAsync(cancellationToken);
         var store = storeManager.GetStore<IConnectionStore>();
 
-        var connection = await store.GetByNameOrDefaultAsync(name, cancellationToken);
+        var connection = await store.GetSignInProjectionByNameOrDefaultAsync(
+            name,
+            cancellationToken
+        );
         return connection is null ? null : Resolve(openIdContext, connection);
     }
 
@@ -103,7 +110,7 @@ internal sealed class DefaultConnectionResolver(
             ? listed
             : null;
         // The store returns the connections ordered by name ordinally, and the filter below keeps that order.
-        var connections = await store.GetEnabledAsync(names, cancellationToken);
+        var connections = await store.GetEnabledSignInProjectionsAsync(names, cancellationToken);
 
         var allowed = new List<ResolvedConnection>();
         foreach (var connection in connections)
@@ -186,7 +193,10 @@ internal sealed class DefaultConnectionResolver(
         CancellationToken cancellationToken
     )
     {
-        var connection = await store.GetByNameOrDefaultAsync(name, cancellationToken);
+        var connection = await store.GetSignInProjectionByNameOrDefaultAsync(
+            name,
+            cancellationToken
+        );
         return connection is not null && IsAllowed(clientSettings, connection)
             ? Resolve(openIdContext, connection)
             : null;
@@ -196,10 +206,13 @@ internal sealed class DefaultConnectionResolver(
     /// Resolves a stored connection through its registered strategy and its effective settings.
     /// </summary>
     /// <param name="openIdContext">The context of the request.</param>
-    /// <param name="connection">The stored connection.</param>
+    /// <param name="connection">The sign-in projection of the connection.</param>
     /// <returns>The resolved connection, or <see langword="null"/> when no strategy of its name is
     /// registered.</returns>
-    private ResolvedConnection? Resolve(OpenIdContext openIdContext, PersistedConnection connection)
+    private ResolvedConnection? Resolve(
+        OpenIdContext openIdContext,
+        ConnectionSignInProjection connection
+    )
     {
         return StrategyCatalog.TryGetStrategy(connection.Strategy, out var strategy)
             ? Resolve(openIdContext, connection, strategy)
@@ -210,12 +223,12 @@ internal sealed class DefaultConnectionResolver(
     /// Resolves a stored connection through a strategy already found and its effective settings.
     /// </summary>
     /// <param name="openIdContext">The context of the request.</param>
-    /// <param name="connection">The stored connection.</param>
+    /// <param name="connection">The sign-in projection of the connection.</param>
     /// <param name="strategy">The registered strategy of the connection.</param>
     /// <returns>The resolved connection.</returns>
     private ResolvedConnection Resolve(
         OpenIdContext openIdContext,
-        PersistedConnection connection,
+        ConnectionSignInProjection connection,
         IConnectionStrategy strategy
     )
     {
@@ -223,7 +236,7 @@ internal sealed class DefaultConnectionResolver(
             openIdContext.Tenant.SettingsProvider.Collection,
             OpenIdSettingScopes.Connection,
             connection.ConnectionId,
-            connection.Settings.Value
+            connection.Settings
         );
 
         return new ResolvedConnection

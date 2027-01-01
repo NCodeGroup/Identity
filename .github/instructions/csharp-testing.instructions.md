@@ -21,8 +21,8 @@ change that a line below describes, read that file, whichever file the change is
 - [`csharp-testing-end-to-end.instructions.md`](csharp-testing-end-to-end.instructions.md), when the change adds or
   edits an end-to-end suite.
 - [`csharp-testing-host.instructions.md`](csharp-testing-host.instructions.md), when the change composes or starts a
-  host, seeds a served tenant, checks a page's headers, or tests a contract with an artifact the .NET gate doesn't
-  build, such as a frontend bundle.
+  host, seeds a served tenant, checks a page's headers, changes configuration at runtime through the host's
+  `IConfigurationRoot`, or tests a contract with an artifact the .NET gate doesn't build, such as a frontend bundle.
 - [`csharp-testing-persistence.instructions.md`](csharp-testing-persistence.instructions.md), when the change reads or
   writes a database or through a store, seeds a settings document, or sets or verifies a password.
 - [`csharp-testing-protocol.instructions.md`](csharp-testing-protocol.instructions.md), when the change drives a

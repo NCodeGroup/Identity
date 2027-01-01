@@ -94,6 +94,7 @@ export function ConnectionsPage({ tenantId }: ConnectionsPageProps) {
   const formInitial: ConnectionFormValues =
     dialog.kind === 'edit'
       ? {
+          ...emptyConnectionFormValues,
           name: dialog.connection.name,
           displayName: dialog.connection.displayName,
           strategy: dialog.connection.strategy,

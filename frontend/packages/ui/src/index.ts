@@ -134,8 +134,12 @@ export {
   ConnectionFormDialog,
   emptyConnectionFormValues,
   isValidConnectionName,
+  toOidcOptions,
+  fromOidcOptions,
+  parseOptionsFieldError,
   type ConnectionFormDialogProps,
   type ConnectionFormValues,
+  type OidcClientAuthenticationMethod,
 } from './components/ConnectionFormDialog.js';
 export {
   ScopeFormDialog,

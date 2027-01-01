@@ -69,6 +69,9 @@ internal class ConnectionSecretApiEndpointHandler(
     private const string KeyPairNamesItsUseDetail =
         "A connection's key pair must name its use and its algorithm.";
 
+    private const string SharedSecretHasItsExpiryAloneDetail =
+        "A connection's shared secret takes no use, algorithm, activation or retirement: its expiry alone changes.";
+
     /// <summary>
     /// Creates the <c>400 Bad Request</c> response with the specified detail.
     /// </summary>
@@ -889,7 +892,7 @@ internal class ConnectionSecretApiEndpointHandler(
 
     /// <summary>
     /// Updates the metadata of a connection's credential. Its value and key material are immutable; rotate it to
-    /// replace them.
+    /// replace them. A shared secret's metadata is its expiry alone, which it also retires at.
     /// </summary>
     /// <param name="httpContext">The <see cref="HttpContext"/> for the current request.</param>
     /// <param name="tenantId">The identifier of the OpenID Tenant.</param>
@@ -902,7 +905,8 @@ internal class ConnectionSecretApiEndpointHandler(
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
     /// <response code="204">The credential was updated.</response>
     /// <response code="400">The new metadata is not valid for the secret: an unsupported use or algorithm, a key pair
-    /// without a use or an algorithm, or an incoherent lifecycle.</response>
+    /// without a use or an algorithm, a shared secret with a use, an algorithm, an activation or a retirement, or an
+    /// incoherent lifecycle.</response>
     /// <response code="404">The connection or the secret does not exist.</response>
     /// <response code="409">The connection's strategy presents no credential.</response>
     /// <response code="412">The supplied <c>If-Match</c> header does not match the current secret's entity tag, or is
@@ -962,18 +966,41 @@ internal class ConnectionSecretApiEndpointHandler(
             return ToErrorResult(preconditionError);
         }
 
-        if (secret.HasPublicKey() && (request.Use is null || request.Algorithm is null))
+        var isKeyPair = secret.HasPublicKey();
+        if (isKeyPair && (request.Use is null || request.Algorithm is null))
         {
             return BadRequest(KeyPairNamesItsUseDetail);
         }
 
-        var metadataError = SecretValidator.ValidateUpdate(secret, request);
+        if (
+            !isKeyPair
+            && (
+                request.Use is not null
+                || request.Algorithm is not null
+                || request.ActivatesWhen is not null
+                || request.RetiresWhen is not null
+            )
+        )
+        {
+            return BadRequest(SharedSecretHasItsExpiryAloneDetail);
+        }
+
+        // A shared secret is presented until it expires, so its retirement follows its expiry, later or earlier.
+        var metadata = isKeyPair
+            ? request
+            : new UpdateSecretRequest
+            {
+                ExpiresWhen = request.ExpiresWhen,
+                RetiresWhen = request.ExpiresWhen,
+            };
+
+        var metadataError = SecretValidator.ValidateUpdate(secret, metadata);
         if (metadataError is not null)
         {
             return ToErrorResult(metadataError);
         }
 
-        var updated = WithUpdate(secret, request);
+        var updated = WithUpdate(secret, metadata);
 
         await store.UpdateSecretAsync(connectionId, updated, cancellationToken);
         await storeManager.SaveChangesAsync(cancellationToken);

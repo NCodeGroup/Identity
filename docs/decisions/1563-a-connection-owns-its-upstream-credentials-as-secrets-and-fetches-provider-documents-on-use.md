@@ -83,6 +83,9 @@ Under `/tenants/{tenantId}/connections/{connectionId}`, authorized at the tenant
 - A key pair names its `use` and its `alg`, on create and after every metadata change, because they decide whether the
   connection signs or decrypts with it. It never rolls over by itself, because its public half has to be registered at
   the provider first.
+- A shared secret's metadata is its expiry alone, which it also retires at. It signs and decrypts nothing and is
+  presented as soon as it is stored, so a metadata change that names a use, an algorithm, an activation or a retirement
+  for one is refused with `400`.
 - A supplied value is bound to a `Secret<char>`, zeroed when the request ends, and appears in no response, log line,
   trace or audit record. The routes are uncacheable and carry the confidential-bodies mark
   ([ADR-1503](1503-http-logging-writes-a-body-only-for-an-endpoint-that-opts-in-and-never-for-one-that-carries-credentials.md)).

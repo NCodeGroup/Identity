@@ -1207,12 +1207,9 @@ public sealed class ConnectionSecretApiEndpointHandlerTests : IDisposable
         Assert.Equal(StatusCodes.Status400BadRequest, StatusCodeOf(result));
     }
 
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task UpdateSecretAsync_JudgesTheMetadataThroughTheValidator(bool isValid)
+    [Fact]
+    public async Task UpdateSecretAsync_WhenTheValidatorRefusesTheMetadata_ReturnsItsError()
     {
-        var expiresWhen = Now.AddDays(5);
         SetupAuthorization(Operations.Update);
         SetupConnection(CreateConnection(CreateShared()));
         SetupStrategy("issuer");
@@ -1220,25 +1217,54 @@ public sealed class ConnectionSecretApiEndpointHandlerTests : IDisposable
             .Setup(x =>
                 x.ValidateUpdate(It.IsAny<PersistedSecret>(), It.IsAny<UpdateSecretRequest>())
             )
-            .Returns(isValid ? null : Error(StatusCodes.Status400BadRequest))
+            .Returns(Error(StatusCodes.Status400BadRequest))
             .Verifiable();
-        if (isValid)
-        {
-            MockStore
-                .Setup(x =>
-                    x.UpdateSecretAsync(
-                        ConnectionId,
-                        It.Is<PersistedSecret>(secret =>
-                            secret.SecretId == SecretId && secret.ExpiresWhen == expiresWhen
-                        ),
-                        It.IsAny<CancellationToken>()
-                    )
+
+        var result = await UpdateAsync(
+            new UpdateSecretRequest { ExpiresWhen = Now.AddDays(5) },
+            ifMatch: null,
+            CancellationToken.None
+        );
+
+        Assert.Equal(StatusCodes.Status400BadRequest, StatusCodeOf(result));
+    }
+
+    [Theory]
+    [InlineData(5)]
+    [InlineData(90)]
+    public async Task UpdateSecretAsync_WhenASharedSecretsExpiryChanges_RetiresItAtTheExpiry(
+        int days
+    )
+    {
+        var expiresWhen = Now.AddDays(days);
+        SetupAuthorization(Operations.Update);
+        SetupConnection(CreateConnection(CreateShared()));
+        SetupStrategy("issuer");
+        MockSecretValidator
+            .Setup(x =>
+                x.ValidateUpdate(
+                    It.IsAny<PersistedSecret>(),
+                    It.Is<UpdateSecretRequest>(request => request.RetiresWhen == expiresWhen)
                 )
-                .Returns(ValueTask.CompletedTask)
-                .Verifiable();
-            SetupSave();
-            SetupAudit();
-        }
+            )
+            .Returns((ManagementError?)null)
+            .Verifiable();
+        MockStore
+            .Setup(x =>
+                x.UpdateSecretAsync(
+                    ConnectionId,
+                    It.Is<PersistedSecret>(secret =>
+                        secret.SecretId == SecretId
+                        && secret.ExpiresWhen == expiresWhen
+                        && secret.RetiresWhen == expiresWhen
+                    ),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .Returns(ValueTask.CompletedTask)
+            .Verifiable();
+        SetupSave();
+        SetupAudit();
 
         var result = await UpdateAsync(
             new UpdateSecretRequest { ExpiresWhen = expiresWhen },
@@ -1246,15 +1272,40 @@ public sealed class ConnectionSecretApiEndpointHandlerTests : IDisposable
             CancellationToken.None
         );
 
-        if (isValid)
-        {
-            Assert.IsType<NoContent>(result);
-            Assert.Equal(ResourceChangeTypes.Updated, Assert.Single(Audited).ChangeType);
-        }
-        else
-        {
-            Assert.Equal(StatusCodes.Status400BadRequest, StatusCodeOf(result));
-        }
+        Assert.IsType<NoContent>(result);
+        Assert.Equal(ResourceChangeTypes.Updated, Assert.Single(Audited).ChangeType);
+    }
+
+    [Theory]
+    [InlineData("enc", null, false, false)]
+    [InlineData(null, "PS256", false, false)]
+    [InlineData(null, null, true, false)]
+    [InlineData(null, null, false, true)]
+    public async Task UpdateSecretAsync_WhenASharedSecretNamesMoreThanItsExpiry_ReturnsBadRequest(
+        string? use,
+        string? algorithm,
+        bool namesActivation,
+        bool namesRetirement
+    )
+    {
+        SetupAuthorization(Operations.Update);
+        SetupConnection(CreateConnection(CreateShared()));
+        SetupStrategy("issuer");
+
+        var result = await UpdateAsync(
+            new UpdateSecretRequest
+            {
+                Use = use,
+                Algorithm = algorithm,
+                ActivatesWhen = namesActivation ? Now.AddDays(1) : null,
+                RetiresWhen = namesRetirement ? Now.AddDays(2) : null,
+                ExpiresWhen = Now.AddDays(5),
+            },
+            ifMatch: null,
+            CancellationToken.None
+        );
+
+        Assert.Equal(StatusCodes.Status400BadRequest, StatusCodeOf(result));
     }
 
     #endregion

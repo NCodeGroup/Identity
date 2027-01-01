@@ -141,8 +141,8 @@ Content-Type: application/json
   "expiresWhen": "2031-01-01T00:00:00Z"
 }
 
-### Update the metadata of a connection's credential: use and algorithm are replaced, and a key pair must name both;
-### an activatesWhen or retiresWhen left out keeps the stored one. Returns 204.
+### Update the metadata of a connection's key pair: use and algorithm are replaced, and it must name both;
+### an activatesWhen or retiresWhen left out keeps the stored one. A shared secret takes expiresWhen alone. Returns 204.
 PUT {{host}}/api/tenants/{{tenantId}}/connections/{{connectionId}}/secrets/REPLACE_WITH_SecretId
 Content-Type: application/json
 

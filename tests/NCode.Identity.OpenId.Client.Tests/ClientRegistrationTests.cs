@@ -378,4 +378,35 @@ public class ClientRegistrationTests
     }
 
     #endregion
+
+    #region Transport Tests
+
+    [Fact]
+    public void Transport_WhenNotSet_IsHost()
+    {
+        var registration = new ClientRegistration(
+            "https://issuer.example",
+            "client",
+            OpenIdProtocol.ClientAuthenticationMethods.ClientSecretBasic
+        );
+
+        Assert.Equal(OpenIdClientTransports.Host, registration.Transport);
+    }
+
+    [Fact]
+    public void Transport_WhenUnknown_Throws()
+    {
+        Assert.Throws<ArgumentException>(() =>
+            new ClientRegistration(
+                "https://issuer.example",
+                "client",
+                OpenIdProtocol.ClientAuthenticationMethods.ClientSecretBasic
+            )
+            {
+                Transport = "elsewhere",
+            }
+        );
+    }
+
+    #endregion
 }

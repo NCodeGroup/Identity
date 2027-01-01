@@ -239,5 +239,59 @@ public class OpenIdClientOptionsValidatorTests : BaseTests
         Assert.True(result.Succeeded);
     }
 
+    [Fact]
+    public void Validate_WhenTheUpstreamBoundsAreValid_Succeeds()
+    {
+        var result = Validator.Validate(
+            null,
+            new OpenIdClientOptions
+            {
+                Upstream = new OpenIdClientTransportOptions
+                {
+                    RefreshInterval = TimeSpan.FromMinutes(10),
+                    StaleLifetime = TimeSpan.FromMinutes(30),
+                    AttemptTimeout = TimeSpan.FromSeconds(5),
+                    TotalTimeout = TimeSpan.FromSeconds(5),
+                },
+            }
+        );
+
+        Assert.True(result.Succeeded);
+    }
+
+    [Fact]
+    public void Validate_WhenTheUpstreamStaleLifetimeIsBelowItsRefreshInterval_Fails()
+    {
+        var result = Validator.Validate(
+            null,
+            new OpenIdClientOptions
+            {
+                Upstream = new OpenIdClientTransportOptions
+                {
+                    RefreshInterval = TimeSpan.FromHours(2),
+                    StaleLifetime = TimeSpan.FromHours(1),
+                },
+            }
+        );
+
+        Assert.True(result.Failed);
+        Assert.Contains("Upstream:StaleLifetime", result.FailureMessage);
+    }
+
+    [Fact]
+    public void Validate_WhenAnUpstreamTimeIsNotPositive_Fails()
+    {
+        var result = Validator.Validate(
+            null,
+            new OpenIdClientOptions
+            {
+                Upstream = new OpenIdClientTransportOptions { FailureLifetime = TimeSpan.Zero },
+            }
+        );
+
+        Assert.True(result.Failed);
+        Assert.Contains("Upstream:FailureLifetime", result.FailureMessage);
+    }
+
     #endregion
 }

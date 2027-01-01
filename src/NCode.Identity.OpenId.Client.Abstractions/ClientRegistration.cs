@@ -3,6 +3,7 @@
 
 using JetBrains.Annotations;
 using NCode.Jose.Algorithms;
+using NCode.Secrets.Keys;
 
 namespace NCode.Identity.OpenId.Client;
 
@@ -41,6 +42,33 @@ public sealed class ClientRegistration(
     /// encrypted to it.
     /// </summary>
     public string? KeyRing { get; init; }
+
+    /// <summary>
+    /// Gets the transport that the registration's calls use, one of <see cref="OpenIdClientTransports"/>. The default
+    /// is <see cref="OpenIdClientTransports.Host"/>.
+    /// </summary>
+    // See ADR-1563.
+    public string Transport
+    {
+        get;
+        init
+        {
+            if (!OpenIdClientTransports.IsKnown(value))
+                throw new ArgumentException(
+                    $"The transport '{value}' is not known.",
+                    nameof(value)
+                );
+
+            field = value;
+        }
+    } = OpenIdClientTransports.Host;
+
+    /// <summary>
+    /// Gets the keys that the registration presents for one call, used in place of <see cref="KeyRing"/> when set. The
+    /// caller owns the keys and disposes them.
+    /// </summary>
+    // See ADR-1563.
+    public IReadOnlyList<SecretKey>? Credentials { get; init; }
 
     /// <summary>
     /// Gets the JOSE <c>alg</c> names that ID tokens of this client may be signed with, which is the

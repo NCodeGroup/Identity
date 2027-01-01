@@ -4,6 +4,9 @@ abstract NCode.Identity.OpenId.Client.TokenRequest.GrantType.get -> string!
 const NCode.Identity.OpenId.Client.OpenIdClientDefaults.HttpClientName = "NCode.Identity.OpenId.Client" -> string!
 const NCode.Identity.OpenId.Client.OpenIdClientDefaults.KeyRingsSectionName = "KeyRings" -> string!
 const NCode.Identity.OpenId.Client.OpenIdClientDefaults.MutualTlsHttpClientNamePrefix = "NCode.Identity.OpenId.Client.MutualTls:" -> string!
+const NCode.Identity.OpenId.Client.OpenIdClientDefaults.UpstreamHttpClientName = "NCode.Identity.OpenId.Client.Upstream" -> string!
+const NCode.Identity.OpenId.Client.OpenIdClientTransports.Host = "host" -> string!
+const NCode.Identity.OpenId.Client.OpenIdClientTransports.Upstream = "upstream" -> string!
 const NCode.Identity.OpenId.Client.TokenValidationFailureCodes.AlgorithmNotPermitted = "algorithm_not_permitted" -> string!
 const NCode.Identity.OpenId.Client.TokenValidationFailureCodes.DecryptionFailed = "decryption_failed" -> string!
 const NCode.Identity.OpenId.Client.TokenValidationFailureCodes.Expired = "expired" -> string!
@@ -78,6 +81,8 @@ NCode.Identity.OpenId.Client.ClientRegistration.ClientId.get -> string!
 NCode.Identity.OpenId.Client.ClientRegistration.ClientRegistration(string! authority, string! clientId, string! authenticationMethod) -> void
 NCode.Identity.OpenId.Client.ClientRegistration.DPoPBoundAccessTokens.get -> bool
 NCode.Identity.OpenId.Client.ClientRegistration.DPoPBoundAccessTokens.init -> void
+NCode.Identity.OpenId.Client.ClientRegistration.Credentials.get -> System.Collections.Generic.IReadOnlyList<NCode.Secrets.Keys.SecretKey!>?
+NCode.Identity.OpenId.Client.ClientRegistration.Credentials.init -> void
 NCode.Identity.OpenId.Client.ClientRegistration.DPoPKeyRing.get -> string?
 NCode.Identity.OpenId.Client.ClientRegistration.DPoPKeyRing.init -> void
 NCode.Identity.OpenId.Client.ClientRegistration.IdTokenContentEncryptionAlgorithms.get -> System.Collections.Generic.IReadOnlyList<string!>?
@@ -96,6 +101,8 @@ NCode.Identity.OpenId.Client.ClientRegistration.KeyRing.get -> string?
 NCode.Identity.OpenId.Client.ClientRegistration.KeyRing.init -> void
 NCode.Identity.OpenId.Client.ClientRegistration.RequirePushedAuthorizationRequests.get -> bool
 NCode.Identity.OpenId.Client.ClientRegistration.RequirePushedAuthorizationRequests.init -> void
+NCode.Identity.OpenId.Client.ClientRegistration.Transport.get -> string!
+NCode.Identity.OpenId.Client.ClientRegistration.Transport.init -> void
 NCode.Identity.OpenId.Client.IAuthorizationRequestClient
 NCode.Identity.OpenId.Client.IAuthorizationRequestClient.CreateAuthorizationUriAsync(NCode.Identity.OpenId.Client.ClientRegistration! registration, NCode.Identity.OpenId.Client.AuthorizationRequest! request, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<NCode.Identity.OpenId.Client.AuthorizationRequestResult!>
 NCode.Identity.OpenId.Client.IClientAuthenticator
@@ -187,6 +194,8 @@ NCode.Identity.OpenId.Client.LogoutTokenValidationResult.SessionId.get -> string
 NCode.Identity.OpenId.Client.LogoutTokenValidationResult.Subject.get -> string?
 NCode.Identity.OpenId.Client.LogoutTokenValidationResult.TokenId.get -> string?
 NCode.Identity.OpenId.Client.OpenIdClientDefaults
+NCode.Identity.OpenId.Client.OpenIdClientTransports
+static NCode.Identity.OpenId.Client.OpenIdClientTransports.IsKnown(string? transport) -> bool
 NCode.Identity.OpenId.Client.OpenIdClientLibrary
 NCode.Identity.OpenId.Client.OpenIdClientLibrary.OpenIdClientLibrary() -> void
 NCode.Identity.OpenId.Client.OpenIdProviderException

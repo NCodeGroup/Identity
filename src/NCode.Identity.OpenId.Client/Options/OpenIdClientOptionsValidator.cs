@@ -91,9 +91,81 @@ internal sealed class OpenIdClientOptionsValidator : IValidateOptions<OpenIdClie
             }
         }
 
+        AddUpstreamFailures(options.Upstream, failures);
+
         return failures.Count == 0
             ? ValidateOptionsResult.Success
             : ValidateOptionsResult.Fail(failures);
+    }
+
+    private static void AddUpstreamFailures(
+        OpenIdClientTransportOptions? upstream,
+        List<string> failures
+    )
+    {
+        if (upstream is null)
+        {
+            failures.Add($"{nameof(OpenIdClientOptions)}.Upstream must not be null.");
+            return;
+        }
+
+        AddNonPositiveTimeFailure(
+            failures,
+            nameof(upstream.RefreshInterval),
+            upstream.RefreshInterval
+        );
+        AddNonPositiveTimeFailure(failures, nameof(upstream.StaleLifetime), upstream.StaleLifetime);
+        AddNonPositiveTimeFailure(
+            failures,
+            nameof(upstream.MinimumRefreshInterval),
+            upstream.MinimumRefreshInterval
+        );
+        AddNonPositiveTimeFailure(
+            failures,
+            nameof(upstream.FailureLifetime),
+            upstream.FailureLifetime
+        );
+        AddNonPositiveTimeFailure(
+            failures,
+            nameof(upstream.AttemptTimeout),
+            upstream.AttemptTimeout
+        );
+        AddNonPositiveTimeFailure(failures, nameof(upstream.TotalTimeout), upstream.TotalTimeout);
+
+        if (upstream.MaxResponseSizeBytes <= 0)
+        {
+            failures.Add(
+                $"{nameof(OpenIdClientOptions)}.Upstream:{nameof(upstream.MaxResponseSizeBytes)} must be greater than zero; it is {upstream.MaxResponseSizeBytes}."
+            );
+        }
+
+        if (upstream.StaleLifetime < upstream.RefreshInterval)
+        {
+            failures.Add(
+                $"{nameof(OpenIdClientOptions)}.Upstream:{nameof(upstream.StaleLifetime)} must be at least {nameof(upstream.RefreshInterval)} ({upstream.RefreshInterval}); it is {upstream.StaleLifetime}."
+            );
+        }
+
+        if (upstream.TotalTimeout < upstream.AttemptTimeout)
+        {
+            failures.Add(
+                $"{nameof(OpenIdClientOptions)}.Upstream:{nameof(upstream.TotalTimeout)} must be at least {nameof(upstream.AttemptTimeout)} ({upstream.AttemptTimeout}); it is {upstream.TotalTimeout}."
+            );
+        }
+    }
+
+    private static void AddNonPositiveTimeFailure(
+        List<string> failures,
+        string member,
+        TimeSpan value
+    )
+    {
+        if (value > TimeSpan.Zero)
+            return;
+
+        failures.Add(
+            $"{nameof(OpenIdClientOptions)}.Upstream:{member} must be greater than zero; it is {value}."
+        );
     }
 
     private static void AddHttpFailures(OpenIdClientOptions options, List<string> failures)

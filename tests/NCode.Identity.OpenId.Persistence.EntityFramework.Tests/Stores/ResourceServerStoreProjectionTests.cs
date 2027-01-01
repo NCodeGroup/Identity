@@ -124,7 +124,7 @@ public sealed class ResourceServerStoreProjectionTests : IAsyncLifetime
     #region GetSummaryProjectionPageAsync Tests
 
     [Fact]
-    public async Task GetSummaryProjectionPageAsync_ReturnsAResourceServerAndItsScopesWithoutItsSettingsAndSecrets()
+    public async Task GetSummaryProjectionPageAsync_WhenResourceServersHoldSecrets_ReturnsThemAndTheirScopesWithoutThem()
     {
         var page = await Store.GetSummaryProjectionPageAsync(
             new PageRequest { Limit = 2 },
@@ -148,7 +148,7 @@ public sealed class ResourceServerStoreProjectionTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task GetSummaryProjectionPageAsync_TraversesEveryResourceServerExactlyOnce()
+    public async Task GetSummaryProjectionPageAsync_WhenTheListSpansPages_TraversesEveryResourceServerExactlyOnce()
     {
         var seen = new List<string>();
         string? cursor = null;
@@ -170,7 +170,7 @@ public sealed class ResourceServerStoreProjectionTests : IAsyncLifetime
     #region GetConfigurationProjectionPageAsync Tests
 
     [Fact]
-    public async Task GetConfigurationProjectionPageAsync_ReturnsTheConfigurationWithoutTheSecrets()
+    public async Task GetConfigurationProjectionPageAsync_WhenResourceServersHoldSecrets_ReturnsTheirConfigurationWithoutThem()
     {
         var page = await Store.GetConfigurationProjectionPageAsync(
             new PageRequest { Limit = 2 },

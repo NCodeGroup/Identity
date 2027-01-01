@@ -130,7 +130,7 @@ public sealed class ClientStoreProjectionTests : IAsyncLifetime
     #region GetSummaryProjectionPageAsync Tests
 
     [Fact]
-    public async Task GetSummaryProjectionPageAsync_ReturnsTheColumnsOfAClientWithoutItsSettingsAndSecrets()
+    public async Task GetSummaryProjectionPageAsync_WhenClientsHoldSecrets_ReturnsTheirColumnsWithoutSettingsAndSecrets()
     {
         var page = await Store.GetSummaryProjectionPageAsync(
             new PageRequest { Limit = 3 },
@@ -157,7 +157,7 @@ public sealed class ClientStoreProjectionTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task GetSummaryProjectionPageAsync_TraversesEveryClientExactlyOnce()
+    public async Task GetSummaryProjectionPageAsync_WhenTheListSpansPages_TraversesEveryClientExactlyOnce()
     {
         var seen = new List<string>();
         string? cursor = null;
@@ -182,7 +182,7 @@ public sealed class ClientStoreProjectionTests : IAsyncLifetime
     #region GetSummaryProjectionPageByResourceServerAsync Tests
 
     [Fact]
-    public async Task GetSummaryProjectionPageByResourceServerAsync_ReturnsOnlyTheClientsThatActForIt()
+    public async Task GetSummaryProjectionPageByResourceServerAsync_WhenOtherClientsExist_ReturnsOnlyTheClientsThatActForIt()
     {
         var seen = new List<string>();
         string? cursor = null;
@@ -207,7 +207,7 @@ public sealed class ClientStoreProjectionTests : IAsyncLifetime
     #region GetSummaryProjectionPageByOwningNodeAsync Tests
 
     [Fact]
-    public async Task GetSummaryProjectionPageByOwningNodeAsync_ReturnsOnlyTheClientsTheNodeOwns()
+    public async Task GetSummaryProjectionPageByOwningNodeAsync_WhenOtherClientsExist_ReturnsOnlyTheClientsTheNodeOwns()
     {
         var page = await Store.GetSummaryProjectionPageByOwningNodeAsync(
             "team",
@@ -227,7 +227,7 @@ public sealed class ClientStoreProjectionTests : IAsyncLifetime
     #region GetConfigurationProjectionPageAsync Tests
 
     [Fact]
-    public async Task GetConfigurationProjectionPageAsync_ReturnsTheConfigurationOfAClientWithoutItsSecrets()
+    public async Task GetConfigurationProjectionPageAsync_WhenClientsHoldSecrets_ReturnsTheirConfigurationWithoutThem()
     {
         var page = await Store.GetConfigurationProjectionPageAsync(
             new PageRequest { Limit = 3 },

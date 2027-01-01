@@ -95,7 +95,7 @@ public sealed class TenantStoreProjectionTests : IAsyncLifetime
     #region GetSummaryProjectionPageAsync Tests
 
     [Fact]
-    public async Task GetSummaryProjectionPageAsync_ReturnsTheColumnsOfATenantWithoutItsSecrets()
+    public async Task GetSummaryProjectionPageAsync_WhenTenantsHoldSecrets_ReturnsTheirColumnsWithoutThem()
     {
         var page = await Store.GetSummaryProjectionPageAsync(
             new PageRequest { Limit = 1 },
@@ -116,7 +116,7 @@ public sealed class TenantStoreProjectionTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task GetSummaryProjectionPageAsync_TraversesEveryTenantExactlyOnce()
+    public async Task GetSummaryProjectionPageAsync_WhenTheListSpansPages_TraversesEveryTenantExactlyOnce()
     {
         var seen = new List<string>();
         string? cursor = null;
@@ -160,7 +160,7 @@ public sealed class TenantStoreProjectionTests : IAsyncLifetime
     #region GetSummaryProjectionsAsync Tests
 
     [Fact]
-    public async Task GetSummaryProjectionsAsync_ReturnsTheExistingTenantsOrderedAndSkipsTheMissing()
+    public async Task GetSummaryProjectionsAsync_WhenAnIdentifierHasNoTenant_ReturnsTheOtherTenantsOrdered()
     {
         var projections = await Store.GetSummaryProjectionsAsync(
             ["A-TENANT-2", "missing-tenant", "b-tenant-1"],

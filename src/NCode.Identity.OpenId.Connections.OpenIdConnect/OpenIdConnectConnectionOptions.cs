@@ -4,6 +4,7 @@
 using System.Collections.Immutable;
 using System.Diagnostics.CodeAnalysis;
 using System.Text.Json;
+using NCode.Identity.OpenId.Persistence;
 
 namespace NCode.Identity.OpenId.Connections.OpenIdConnect;
 
@@ -128,18 +129,13 @@ internal sealed class OpenIdConnectConnectionOptions
         }
 
         issuer = value;
-        var isAbsolute = Uri.TryCreate(issuer, UriKind.Absolute, out var uri);
         if (
-            !isAbsolute
-            || uri is null
-            || uri.Scheme != Uri.UriSchemeHttps
-            || issuer.Contains('?')
-            || issuer.Contains('#')
-            || uri.UserInfo.Length > 0
+            value.Length > OpenIdMaxLengths.Issuer
+            || !AbsoluteUri.TryParseHttpsServiceUrl(value, out _)
         )
         {
             error =
-                $"{IssuerMember}: The issuer must be an absolute https URL without a query or a fragment.";
+                $"{IssuerMember}: The issuer must be an absolute https URL without a query or a fragment, of at most {OpenIdMaxLengths.Issuer} characters.";
             return false;
         }
 

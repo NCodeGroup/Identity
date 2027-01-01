@@ -198,6 +198,22 @@ public class OpenIdConnectConnectionStrategyTests : BaseTests, IAsyncLifetime
         """{"issuer":"https://idp.example","client_id":"c1","client_authentication_method":"client_secret_basic","scopes":"openid"}""",
         "scopes: "
     )]
+    [InlineData(
+        """{"issuer":"https://@idp.example","client_id":"c1","client_authentication_method":"client_secret_basic"}""",
+        "issuer: "
+    )]
+    [InlineData(
+        """{"issuer":" https://idp.example","client_id":"c1","client_authentication_method":"client_secret_basic"}""",
+        "issuer: "
+    )]
+    [InlineData(
+        """{"issuer":"https://idp.example ","client_id":"c1","client_authentication_method":"client_secret_basic"}""",
+        "issuer: "
+    )]
+    [InlineData(
+        """{"issuer":"https://idp.example?","client_id":"c1","client_authentication_method":"client_secret_basic"}""",
+        "issuer: "
+    )]
     [InlineData("[]", "issuer: ")]
     public void ValidateOptions_WhenOptionsAreInvalid_IsRefusedWithTheMember(
         string optionsJson,
@@ -208,6 +224,19 @@ public class OpenIdConnectConnectionStrategyTests : BaseTests, IAsyncLifetime
 
         Assert.NotNull(error);
         Assert.StartsWith(prefix, error, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ValidateOptions_WhenTheIssuerIsTooLong_IsRefusedWithTheMember()
+    {
+        var longIssuer = "https://idp.example/" + new string('a', 1000);
+        var optionsJson =
+            $$"""{"issuer":"{{longIssuer}}","client_id":"c1","client_authentication_method":"client_secret_basic"}""";
+
+        var error = Validate(optionsJson);
+
+        Assert.NotNull(error);
+        Assert.StartsWith("issuer: ", error, StringComparison.Ordinal);
     }
 
     [Fact]

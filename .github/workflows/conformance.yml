@@ -1,0 +1,100 @@
+# Conformance — the OpenID Foundation conformance suite against the OpenID host, through the committed harness
+# (build/conformance/run-conformance.ps1). It is a separate opt-in and nightly gate, never part of build/dod.ps1 or the
+# merge queue (docs/conformance-testing.md, prerequisite 9): the suite needs Docker and Python 3 and takes most of an
+# hour. It runs the browser-driven Basic OP plan and the FAPI 1.0 Advanced Final plans, one OP each, uploads each run's
+# result zips and report.html, and fails when either run exits non-zero.
+name: Conformance
+
+on:
+  schedule:
+    - cron: '37 3 * * *'
+  workflow_dispatch:
+
+# Least privilege: the job only reads the tree, and nothing here publishes.
+permissions:
+  contents: read
+
+# One run at a time: a dispatch while the nightly run is going waits for it.
+concurrency:
+  group: conformance
+  cancel-in-progress: false
+
+jobs:
+  conformance:
+    name: Conformance
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Nerdbank.GitVersioning needs the full history to compute the version of the host it builds.
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Install .NET
+        uses: ./.github/actions/install-dotnet
+
+      # The pre-flight's probe runner builds with the workspace's pnpm: the Node major .node-version pins and the pnpm
+      # frontend/package.json pins, as Frontend CI sets them up.
+      - name: Setup Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: frontend/package.json
+          cache: true
+          cache_dependency_path: frontend/pnpm-lock.yaml
+
+      # The harness runs the suite's own script with the runner image's Python 3 and its venv module.
+      - name: Check Python
+        run: python3 --version && python3 -m venv --help > /dev/null
+
+      # The suite's external base URL and the OP's issuer resolve to loopback from the runner
+      # (build/conformance/README.md, prerequisite 4); the suite's containers reach the host through the harness's
+      # host-gateway mapping.
+      - name: Add the hosts entries
+        run: |
+          for name in localhost.emobix.co.uk host.docker.internal; do
+            grep -Eq "^127\.0\.0\.1[[:space:]]+$name([[:space:]]|$)" /etc/hosts || echo "127.0.0.1  $name" | sudo tee -a /etc/hosts
+          done
+
+      - name: Basic OP and Config OP
+        id: basic
+        continue-on-error: true
+        shell: pwsh
+        run: ./build/conformance/run-conformance.ps1 -IncludeBrowserPlans -ExportDir build/conformance/.results/basic
+
+      - name: Upload the Basic OP results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: conformance-basic
+          path: build/conformance/.results/basic
+          retention-days: 14
+          if-no-files-found: warn
+
+      - name: FAPI 1.0 Advanced
+        id: fapi1
+        continue-on-error: true
+        shell: pwsh
+        run: ./build/conformance/run-conformance.ps1 -Fapi1Advanced -SkipFrontendInstall -ExportDir build/conformance/.results/fapi1
+
+      - name: Upload the FAPI 1.0 Advanced results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: conformance-fapi1-advanced
+          path: build/conformance/.results/fapi1
+          retention-days: 14
+          if-no-files-found: warn
+
+      - name: Fail when a run failed
+        if: steps.basic.outcome != 'success' || steps.fapi1.outcome != 'success'
+        run: |
+          echo "Basic OP: ${{ steps.basic.outcome }}; FAPI 1.0 Advanced: ${{ steps.fapi1.outcome }}"
+          exit 1

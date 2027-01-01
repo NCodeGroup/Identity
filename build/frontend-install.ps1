@@ -106,29 +106,35 @@ else {
     $env:PATH = $npmGlobalBin + [IO.Path]::PathSeparator + $env:PATH
 }
 
-Set-Location $frontendDir
-
-# This script is the workspace's installer, so pnpm may replace node_modules wholesale (a pnpm major or a changed
-# store layout requires it) without the interactive confirmation it otherwise asks for.
-pnpm install --frozen-lockfile --config.confirm-modules-purge=false
-if ($LASTEXITCODE -ne 0) {
-    throw "pnpm install failed with exit code $LASTEXITCODE."
-}
-
-# Self-heal: the frozen install above is a no-op when pnpm thinks node_modules is current, so it cannot rebuild links
-# that were lost out-of-band. Probe the symlinks and, only when something is actually broken, force a reinstall (the
-# one operation that rebuilds them). This keeps the common fresh-clone path fast while making a re-run the repair.
-if (-not (Test-FrontendNodeModulesIntact -Root $frontendDir)) {
-    Write-Host "node_modules is out of sync; repairing with a forced reinstall..." -ForegroundColor Yellow
-
-    pnpm install --force --config.confirm-modules-purge=false
+# The location belongs to the caller's session, not to this script, so the caller gets its own back, also on a failure.
+Push-Location -LiteralPath $frontendDir
+try {
+    # This script is the workspace's installer, so pnpm may replace node_modules wholesale (a pnpm major or a changed
+    # store layout requires it) without the interactive confirmation it otherwise asks for.
+    pnpm install --frozen-lockfile --config.confirm-modules-purge=false
     if ($LASTEXITCODE -ne 0) {
-        throw "pnpm install --force failed with exit code $LASTEXITCODE."
+        throw "pnpm install failed with exit code $LASTEXITCODE."
     }
 
+    # Self-heal: the frozen install above is a no-op when pnpm thinks node_modules is current, so it cannot rebuild
+    # links that were lost out-of-band. Probe the symlinks and, only when something is actually broken, force a
+    # reinstall (the one operation that rebuilds them). This keeps the common fresh-clone path fast while making a
+    # re-run the repair.
     if (-not (Test-FrontendNodeModulesIntact -Root $frontendDir)) {
-        throw "Frontend node_modules is still incomplete after a forced reinstall; inspect frontend manually."
+        Write-Host "node_modules is out of sync; repairing with a forced reinstall..." -ForegroundColor Yellow
+
+        pnpm install --force --config.confirm-modules-purge=false
+        if ($LASTEXITCODE -ne 0) {
+            throw "pnpm install --force failed with exit code $LASTEXITCODE."
+        }
+
+        if (-not (Test-FrontendNodeModulesIntact -Root $frontendDir)) {
+            throw "Frontend node_modules is still incomplete after a forced reinstall; inspect frontend manually."
+        }
     }
+}
+finally {
+    Pop-Location
 }
 
 # Export the ASP.NET Core development certificate as PEM (localhost.pem and localhost.key) for the standalone Vite dev

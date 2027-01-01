@@ -9,6 +9,8 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Routing.Patterns;
 using Microsoft.AspNetCore.Routing.Template;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Testing;
+using Microsoft.Extensions.Time.Testing;
 using Moq;
 using NCode.Buffers;
 using NCode.Identity.AspNetCore;
@@ -59,6 +61,8 @@ public sealed class InteractiveSecurityEndpointHandlerTests : IAsyncLifetime
     private ResolvedConnection Connection { get; }
     private ServiceProvider ServiceProvider { get; }
     private SinglePageBundle<InteractiveBundleShell> Bundle { get; } = new(null, _ => null);
+
+    private FakeLogger<InteractiveSecurityEndpointHandler> Logger { get; } = new();
 
     // The proof of the session, which the handler's calls read and change as the coordination record does.
     private InteractiveSessionProof? Proof { get; set; }
@@ -453,7 +457,9 @@ public sealed class InteractiveSecurityEndpointHandlerTests : IAsyncLifetime
                 ServiceProvider.GetRequiredService<TemplateBinderFactory>()
             ),
             MockEnvironments.Object,
-            new InteractiveLocaleSelector(MockLocales.Object)
+            new InteractiveLocaleSelector(MockLocales.Object),
+            new FakeTimeProvider(),
+            Logger
         );
         var httpContext = new DefaultHttpContext
         {
@@ -1188,6 +1194,37 @@ public sealed class InteractiveSecurityEndpointHandlerTests : IAsyncLifetime
 
         AssertRedirects(SecurityPath + "?status=enrolled", result);
         Assert.Equal(CreateProof(hasFactor: true), Proof);
+    }
+
+    [Fact]
+    public async Task PostConfirmEnrollmentAsync_TheProofCannotBeRecorded_AnswersEnrolled()
+    {
+        SetupReadProof();
+        SetupLocale();
+        SetupCredentials([]);
+        Proof = CreateProof();
+        SetupConfirmEnrollment(
+            "Phone",
+            InteractiveSecondFactorEnrollmentResult.Enrolled("credential-1")
+        );
+        MockProofs
+            .Setup(x =>
+                x.UpdateAsync(
+                    MockContext.Object,
+                    "session-1",
+                    It.IsAny<Func<InteractiveSessionProof, InteractiveSessionProof>>(),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .Throws(new InvalidOperationException("The coordination store is down."))
+            .Verifiable();
+        MockContext.SetupGet(x => x.Tenant).Returns(MockTenant.Object).Verifiable();
+        MockTenant.SetupGet(x => x.TenantId).Returns("tenant-1").Verifiable();
+
+        var result = await CallAsync(PostEnroll(), CreateFactor("totp"));
+
+        AssertRedirects(SecurityPath + "?status=enrolled", result);
+        Assert.Equal(41001, Logger.LatestRecord.Id.Id);
     }
 
     [Theory]

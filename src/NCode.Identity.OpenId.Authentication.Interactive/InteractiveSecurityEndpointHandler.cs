@@ -1,19 +1,23 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: Apache-2.0
 
+using System.Diagnostics.CodeAnalysis;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.Logging;
 using NCode.Buffers;
 using NCode.Identity.AspNetCore;
+using NCode.Identity.OpenId.Authentication.Interactive.Logging;
 using NCode.Identity.OpenId.Authentication.Sessions;
 using NCode.Identity.OpenId.Authentication.Subject;
 using NCode.Identity.OpenId.Connections;
 using NCode.Identity.OpenId.Contexts;
 using NCode.Identity.OpenId.Tenants;
+using NCode.Identity.Persistence;
 using NCode.Identity.Registration.AspNetCore;
 using NCode.Jose;
 
@@ -40,7 +44,9 @@ internal sealed class InteractiveSecurityEndpointHandler(
     SinglePageBundle<InteractiveBundleShell> bundle,
     InteractiveSurfacePaths surfacePaths,
     ITenantEnvironmentCatalog tenantEnvironmentCatalog,
-    InteractiveLocaleSelector localeSelector
+    InteractiveLocaleSelector localeSelector,
+    TimeProvider timeProvider,
+    ILogger<InteractiveSecurityEndpointHandler> logger
 )
     : BaseInteractiveEndpointHandler(
         connectionResolver,
@@ -78,6 +84,8 @@ internal sealed class InteractiveSecurityEndpointHandler(
     private IInteractiveSessionProofs SessionProofs { get; } = sessionProofs;
     private IPostCommitSecurityEffects PostCommitSecurityEffects { get; } =
         postCommitSecurityEffects;
+    private TimeProvider TimeProvider { get; } = timeProvider;
+    private ILogger<InteractiveSecurityEndpointHandler> Logger { get; } = logger;
 
     /// <inheritdoc />
     public void Map(IEndpointRouteBuilder endpoints)
@@ -503,19 +511,7 @@ internal sealed class InteractiveSecurityEndpointHandler(
             );
             if (confirmed.IsAccepted)
             {
-                // The second factor is stored, so what follows doesn't stop with the request.
-                await SessionProofs.UpdateAsync(
-                    session.OpenIdContext,
-                    session.SessionId,
-                    proof =>
-                        proof with
-                        {
-                            HasFactor = true,
-                            PendingKind = null,
-                            PendingFlowId = null,
-                        },
-                    CancellationToken.None
-                );
+                await RecordCompletedFactorAsync(session);
                 return RedirectToSurfacePage(
                     httpContext,
                     InteractiveAuthenticationDefaults.SecurityPath,
@@ -750,14 +746,49 @@ internal sealed class InteractiveSecurityEndpointHandler(
         if (!completed.IsAccepted)
             return completed.Error;
 
-        // The code is spent, so the proof it completes is kept even when the request ends.
-        await SessionProofs.UpdateAsync(
-            session.OpenIdContext,
-            session.SessionId,
-            current => current with { HasFactor = true, PendingKind = null, PendingFlowId = null },
-            CancellationToken.None
-        );
+        await RecordCompletedFactorAsync(session);
         return null;
+    }
+
+    /// <summary>
+    /// Records a completed factor in the session's proof. The factor is stored or its code is spent by then, so the
+    /// write runs on its own bounded token, and a failure is logged, never thrown.
+    /// </summary>
+    /// <param name="session">The session of the end user.</param>
+    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation.</returns>
+    // See ADR-1351.
+    [SuppressMessage(
+        "Design",
+        "NCID0003",
+        Justification = "The work follows a committed change and runs on its own bounded token, so no caller can pass a token that drops it (ADR-1351)."
+    )]
+    private async ValueTask RecordCompletedFactorAsync(InteractiveSecuritySession session)
+    {
+        try
+        {
+            await PostCommitWork.RunAsync(
+                TimeProvider,
+                static (state, cancellationToken) =>
+                    state.SessionProofs.UpdateAsync(
+                        state.session.OpenIdContext,
+                        state.session.SessionId,
+                        proof =>
+                            proof with
+                            {
+                                HasFactor = true,
+                                PendingKind = null,
+                                PendingFlowId = null,
+                            },
+                        cancellationToken
+                    ),
+                (SessionProofs, session)
+            );
+        }
+        catch (Exception exception)
+        {
+            var tenantId = session.OpenIdContext.Tenant.TenantId;
+            Logger.SessionProofNotRecorded(exception, tenantId, session.SubjectId);
+        }
     }
 
     /// <summary>

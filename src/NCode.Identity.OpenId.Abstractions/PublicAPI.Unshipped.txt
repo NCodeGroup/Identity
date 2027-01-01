@@ -1298,3 +1298,58 @@ const NCode.Identity.OpenId.Tenants.Keys.TenantKeyRotationStatuses.NotFound = "n
 const NCode.Identity.OpenId.Tenants.Keys.TenantKeyRotationStatuses.NotRotatable = "not_rotatable" -> string!
 const NCode.Identity.OpenId.Tenants.Keys.TenantKeyRotationStatuses.Rotated = "rotated" -> string!
 static NCode.Identity.OpenId.Settings.OpenIdSettingKeys.TenantCreationCells.get -> NCode.Identity.Settings.SettingKey<System.Collections.Generic.IReadOnlyCollection<string!>!>
+const NCode.Identity.OpenId.Connections.ConnectionSignInMethods.Redirect = "redirect" -> string!
+NCode.Identity.OpenId.Connections.IRedirectConnectionStrategy
+NCode.Identity.OpenId.Connections.IRedirectConnectionStrategy.AcceptsFormPost.get -> bool
+NCode.Identity.OpenId.Connections.IRedirectConnectionStrategy.BeginAsync(NCode.Identity.OpenId.Connections.RedirectSignInBeginContext! context, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<NCode.Identity.OpenId.Connections.RedirectSignInStart!>
+NCode.Identity.OpenId.Connections.IRedirectConnectionStrategy.CompleteAsync(NCode.Identity.OpenId.Connections.RedirectSignInCompleteContext! context, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<NCode.Identity.OpenId.Connections.RedirectSignInResult!>
+NCode.Identity.OpenId.Connections.IRedirectConnectionStrategy.StateParameterName.get -> string!
+NCode.Identity.OpenId.Connections.RedirectSignInBeginContext
+NCode.Identity.OpenId.Connections.RedirectSignInBeginContext.CallbackUri.get -> string!
+NCode.Identity.OpenId.Connections.RedirectSignInBeginContext.CallbackUri.init -> void
+NCode.Identity.OpenId.Connections.RedirectSignInBeginContext.Connection.get -> NCode.Identity.OpenId.Connections.ResolvedConnection!
+NCode.Identity.OpenId.Connections.RedirectSignInBeginContext.Connection.init -> void
+NCode.Identity.OpenId.Connections.RedirectSignInBeginContext.ForceAuthentication.get -> bool
+NCode.Identity.OpenId.Connections.RedirectSignInBeginContext.ForceAuthentication.init -> void
+NCode.Identity.OpenId.Connections.RedirectSignInBeginContext.MaxAge.get -> System.TimeSpan?
+NCode.Identity.OpenId.Connections.RedirectSignInBeginContext.MaxAge.init -> void
+NCode.Identity.OpenId.Connections.RedirectSignInBeginContext.OpenIdContext.get -> NCode.Identity.OpenId.Contexts.OpenIdContext!
+NCode.Identity.OpenId.Connections.RedirectSignInBeginContext.OpenIdContext.init -> void
+NCode.Identity.OpenId.Connections.RedirectSignInBeginContext.RedirectSignInBeginContext() -> void
+NCode.Identity.OpenId.Connections.RedirectSignInBeginContext.State.get -> string!
+NCode.Identity.OpenId.Connections.RedirectSignInBeginContext.State.init -> void
+NCode.Identity.OpenId.Connections.RedirectSignInCompleteContext
+NCode.Identity.OpenId.Connections.RedirectSignInCompleteContext.CallbackUri.get -> string!
+NCode.Identity.OpenId.Connections.RedirectSignInCompleteContext.CallbackUri.init -> void
+NCode.Identity.OpenId.Connections.RedirectSignInCompleteContext.Connection.get -> NCode.Identity.OpenId.Connections.ResolvedConnection!
+NCode.Identity.OpenId.Connections.RedirectSignInCompleteContext.Connection.init -> void
+NCode.Identity.OpenId.Connections.RedirectSignInCompleteContext.KeptState.get -> System.Text.Json.JsonElement
+NCode.Identity.OpenId.Connections.RedirectSignInCompleteContext.KeptState.init -> void
+NCode.Identity.OpenId.Connections.RedirectSignInCompleteContext.OpenIdContext.get -> NCode.Identity.OpenId.Contexts.OpenIdContext!
+NCode.Identity.OpenId.Connections.RedirectSignInCompleteContext.OpenIdContext.init -> void
+NCode.Identity.OpenId.Connections.RedirectSignInCompleteContext.Parameters.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!
+NCode.Identity.OpenId.Connections.RedirectSignInCompleteContext.Parameters.init -> void
+NCode.Identity.OpenId.Connections.RedirectSignInCompleteContext.RedirectSignInCompleteContext() -> void
+NCode.Identity.OpenId.Connections.RedirectSignInFailureReasons
+const NCode.Identity.OpenId.Connections.RedirectSignInFailureReasons.AuthenticationTooOld = "authentication_too_old" -> string!
+const NCode.Identity.OpenId.Connections.RedirectSignInFailureReasons.InvalidIdToken = "invalid_id_token" -> string!
+const NCode.Identity.OpenId.Connections.RedirectSignInFailureReasons.InvalidMetadata = "invalid_metadata" -> string!
+const NCode.Identity.OpenId.Connections.RedirectSignInFailureReasons.InvalidResponse = "invalid_response" -> string!
+const NCode.Identity.OpenId.Connections.RedirectSignInFailureReasons.IssuerMismatch = "issuer_mismatch" -> string!
+const NCode.Identity.OpenId.Connections.RedirectSignInFailureReasons.MissingCredential = "missing_credential" -> string!
+const NCode.Identity.OpenId.Connections.RedirectSignInFailureReasons.MissingIssuer = "missing_issuer" -> string!
+const NCode.Identity.OpenId.Connections.RedirectSignInFailureReasons.ProviderError = "provider_error" -> string!
+const NCode.Identity.OpenId.Connections.RedirectSignInFailureReasons.ProviderUnavailable = "provider_unavailable" -> string!
+const NCode.Identity.OpenId.Connections.RedirectSignInFailureReasons.TokenRequestFailed = "token_request_failed" -> string!
+NCode.Identity.OpenId.Connections.RedirectSignInResult
+NCode.Identity.OpenId.Connections.RedirectSignInResult.FailureReason.get -> string?
+NCode.Identity.OpenId.Connections.RedirectSignInResult.Identity.get -> NCode.Identity.OpenId.Connections.UpstreamIdentity?
+NCode.Identity.OpenId.Connections.RedirectSignInResult.IsSuccess.get -> bool
+NCode.Identity.OpenId.Connections.RedirectSignInStart
+NCode.Identity.OpenId.Connections.RedirectSignInStart.KeptState.get -> System.Text.Json.JsonElement
+NCode.Identity.OpenId.Connections.RedirectSignInStart.KeptState.init -> void
+NCode.Identity.OpenId.Connections.RedirectSignInStart.RedirectSignInStart() -> void
+NCode.Identity.OpenId.Connections.RedirectSignInStart.RedirectUri.get -> string!
+NCode.Identity.OpenId.Connections.RedirectSignInStart.RedirectUri.init -> void
+static NCode.Identity.OpenId.Connections.RedirectSignInResult.Fail(string! failureReason) -> NCode.Identity.OpenId.Connections.RedirectSignInResult!
+static NCode.Identity.OpenId.Connections.RedirectSignInResult.Success(NCode.Identity.OpenId.Connections.UpstreamIdentity! identity) -> NCode.Identity.OpenId.Connections.RedirectSignInResult!

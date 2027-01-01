@@ -26,4 +26,9 @@ internal static class EventIds
     /// Identifies the error that the limit on authenticators could not be enforced after a confirmation.
     /// </summary>
     public const int AuthenticatorLimitCheckFailed = Base + 2;
+
+    /// <summary>
+    /// Identifies the warning that the result of a second-factor code could not be saved.
+    /// </summary>
+    public const int SecondFactorCodeNotSaved = Base + 3;
 }

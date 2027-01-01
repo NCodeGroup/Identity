@@ -27,11 +27,6 @@ internal sealed class LocalAccountInteractiveSecondFactorManager(
 ) : IInteractiveSecondFactorManager
 {
     /// <summary>
-    /// The number of times a removal is tried again after another request changed the credential at the same time.
-    /// </summary>
-    private const int MaxRounds = 5;
-
-    /// <summary>
     /// Gets the factory of the units of work that read and change the accounts.
     /// </summary>
     private IStoreManagerFactory StoreManagerFactory { get; } = storeManagerFactory;
@@ -123,7 +118,7 @@ internal sealed class LocalAccountInteractiveSecondFactorManager(
         CancellationToken cancellationToken
     )
     {
-        for (var round = 1; ; round++)
+        for (var attempt = 1; ; attempt++)
         {
             await using var storeManager = await StoreManagerFactory.CreateAsync(cancellationToken);
             var found = await SignedInAccountFinder.FindCredentialHolderAsync(
@@ -136,6 +131,10 @@ internal sealed class LocalAccountInteractiveSecondFactorManager(
             {
                 return false;
             }
+
+            // The identifier is read before the change, so nothing between the commit and its audit record can fail.
+            var subjectId = openIdContext.GetSubjectId(principal);
+            ArgumentException.ThrowIfNullOrEmpty(subjectId);
 
             var credentials = await store.GetByAccountAsync(
                 account.LocalAccountId,
@@ -158,14 +157,13 @@ internal sealed class LocalAccountInteractiveSecondFactorManager(
                 await store.RemoveAsync(target, cancellationToken);
                 await storeManager.SaveChangesAsync(cancellationToken);
             }
-            catch (StoreConcurrencyException) when (round < MaxRounds)
+            catch (StoreConcurrencyException)
+                when (attempt < LocalAccountCredentialSaves.MaxAttempts)
             {
                 // Another request used or removed the credential, so it is read again.
                 continue;
             }
 
-            var subjectId = openIdContext.GetSubjectId(principal);
-            ArgumentException.ThrowIfNullOrEmpty(subjectId);
             await AuditEventRecorder.RecordSecondFactorRemovedAsync(
                 openIdContext,
                 subjectId,

@@ -1,6 +1,7 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: Apache-2.0
 
+using Microsoft.Extensions.Logging.Testing;
 using Microsoft.Extensions.Time.Testing;
 using Moq;
 using NCode.Buffers;
@@ -19,6 +20,7 @@ public sealed class LocalAccountTotpSecondFactorTests : BaseSignedInAccountTests
 {
     private static InteractiveLocale Locale { get; } = LocalAccountMailComposerTests.CreateLocale();
 
+    private FakeLogger<LocalAccountTotpSecondFactor> Logger { get; } = new();
     private LocalAccountTotpSecondFactor Factor { get; }
 
     public LocalAccountTotpSecondFactorTests()
@@ -34,7 +36,8 @@ public sealed class LocalAccountTotpSecondFactorTests : BaseSignedInAccountTests
             accountFinder,
             TotpTestData.CreateSerializer(),
             MockAuditEventRecorder.Object,
-            new FakeTimeProvider(TotpTestData.Now)
+            new FakeTimeProvider(TotpTestData.Now),
+            Logger
         );
 
     private void SetupEnabled(bool isEnabled = true) =>
@@ -339,8 +342,10 @@ public sealed class LocalAccountTotpSecondFactorTests : BaseSignedInAccountTests
         Assert.Equal(InteractiveSecondFactorErrors.InvalidCode, result.Error);
     }
 
-    [Fact]
-    public async Task CompleteAsync_EverySaveLosesItsRace_IsRefused()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task CompleteAsync_EachSaveLosesItsRace_IsUnavailableAndAuditsNothing(bool isRight)
     {
         SetupEnabled();
         SetupAccount(CreateAccount());
@@ -358,15 +363,16 @@ public sealed class LocalAccountTotpSecondFactorTests : BaseSignedInAccountTests
         MockStoreManager
             .Setup(x => x.SaveChangesAsync(It.IsAny<CancellationToken>()))
             .Throws<StoreConcurrencyException>()
-            .Verifiable(Times.Exactly(5));
-        SetupFailureRecorded(InteractiveSecondFactorErrors.InvalidCode);
+            .Verifiable(Times.Exactly(3));
+        var code = isRight ? TotpTestData.GetCode(TotpTestData.CurrentStep) : "not a code";
 
-        var result = await CompleteAsync(
-            TotpTestData.GetCode(TotpTestData.CurrentStep),
-            CancellationToken.None
-        );
+        // The strict recorder refuses every audit record.
+        var result = await CompleteAsync(code, CancellationToken.None);
 
-        Assert.Equal(InteractiveSecondFactorErrors.InvalidCode, result.Error);
+        Assert.Equal(InteractiveSecondFactorErrors.Unavailable, result.Error);
+        var record = Assert.Single(Logger.Collector.GetSnapshot());
+        Assert.Equal(40003, record.Id.Id);
+        Assert.IsType<StoreConcurrencyException>(record.Exception);
     }
 
     [Fact]

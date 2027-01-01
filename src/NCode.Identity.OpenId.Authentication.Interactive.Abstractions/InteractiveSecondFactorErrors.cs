@@ -18,7 +18,8 @@ public static class InteractiveSecondFactorErrors
     public const string TooManyAttempts = "too_many_attempts";
 
     /// <summary>
-    /// The kind cannot challenge the end user, such as when it holds no credential for the account.
+    /// The kind cannot challenge the end user or judge the response, such as when it holds no credential for the
+    /// account, or when other requests kept changing the credential while it judged.
     /// </summary>
     public const string Unavailable = "second_factor_unavailable";
 

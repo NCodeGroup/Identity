@@ -117,7 +117,12 @@ authentication context, the audit trail and the end of sessions follow what the 
    - **One conditional write spends a factor.** A TOTP code's time step, a recovery code's removal and a passkey's
      counter are written with the last use, under the credential's concurrency token, after every check has passed and
      before what the factor allows, a session or a proof of item 10. A write that loses reads the credential again and
-     judges again, so two requests that present one code never both succeed.
+     judges again, so two requests that present one code never both succeed. A credential's change is tried at most
+     three times in total, as a grant's is
+     ([ADR-1222](1222-a-grant-is-changed-by-a-read-modify-write-and-a-revocation-that-retry-a-lost-race.md)). A response
+     that loses each attempt was neither accepted nor wrong: it is refused with `second_factor_unavailable` and logged
+     as `SecondFactorCodeNotSaved`, and no failed factor is audited, though the surface has counted the attempt (item
+     9). A removal that loses each attempt fails.
    - Deleting an account deletes its credentials. A password reset, by the end user or an administrator, keeps them.
 6. **Two floors and three ceilings are the policy.** Each setting applies to tenants and connections and is not
    discoverable ([ADR-1149](1149-settings-declare-the-scopes-they-apply-to-and-the-scopes-are-a-registered-cascade.md)).

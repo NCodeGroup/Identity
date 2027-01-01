@@ -212,6 +212,23 @@ public sealed class LocalAccountInteractiveSecondFactorManagerTests : BaseSigned
     }
 
     [Fact]
+    public async Task RemoveAsync_EachSaveLosesItsRace_ThrowsAfterThreeAttempts()
+    {
+        SetupAccount(CreateAccount());
+        var credential = TotpTestData.CreateCredential();
+        MockCredentialStore.SetupCredentials(() => [credential]);
+        SetupRemove(credential);
+        MockStoreManager
+            .Setup(x => x.SaveChangesAsync(It.IsAny<CancellationToken>()))
+            .Throws<StoreConcurrencyException>()
+            .Verifiable(Times.Exactly(3));
+
+        await Assert.ThrowsAsync<StoreConcurrencyException>(async () =>
+            await RemoveAsync("credential-1", CancellationToken.None)
+        );
+    }
+
+    [Fact]
     public async Task RemoveAsync_AnotherCredential_ReturnsFalse()
     {
         SetupAccount(CreateAccount());

@@ -3,8 +3,10 @@
 
 using System.Diagnostics.CodeAnalysis;
 using System.Security.Claims;
+using Microsoft.Extensions.Logging;
 using NCode.Buffers;
 using NCode.Identity.Json;
+using NCode.Identity.OpenId.Accounts.Authentication.Logging;
 using NCode.Identity.OpenId.Accounts.DataContracts;
 using NCode.Identity.OpenId.Accounts.Stores;
 using NCode.Identity.OpenId.Authentication.Auditing;
@@ -20,8 +22,9 @@ namespace NCode.Identity.OpenId.Accounts.Authentication.Totp;
 /// Provides the local-account implementation of the <see cref="IInteractiveSecondFactor"/> seam for the
 /// <see cref="SecondFactorKinds.Totp"/> kind, backed by the configured <see cref="ILocalAccountCredentialStore"/>. It
 /// judges a code against each authenticator of the account that isn't suspended, accepts each time step once and audits
-/// each attempt. A wrong code counts one more consecutive failure of each authenticator it was judged against, and an
-/// authenticator that reaches the limit is suspended.
+/// each code it accepts or refuses. A wrong code counts one more consecutive failure of each authenticator it was
+/// judged against, and an authenticator that reaches the limit is suspended. A code whose result loses each save to
+/// other requests is logged and refused as unavailable, with no audit record.
 /// </summary>
 // See ADR-1566 and ADR-1567.
 internal sealed class LocalAccountTotpSecondFactor(
@@ -29,14 +32,10 @@ internal sealed class LocalAccountTotpSecondFactor(
     LocalAccountSignedInAccountFinder signedInAccountFinder,
     IPersistedPayloadSerializer payloadSerializer,
     IAuditEventRecorder auditEventRecorder,
-    TimeProvider timeProvider
+    TimeProvider timeProvider,
+    ILogger<LocalAccountTotpSecondFactor> logger
 ) : IInteractiveSecondFactor
 {
-    /// <summary>
-    /// The number of times a code is judged again after another request changed an authenticator at the same time.
-    /// </summary>
-    private const int MaxRounds = 5;
-
     /// <summary>
     /// Gets the factory of the units of work that read and change the accounts.
     /// </summary>
@@ -62,6 +61,11 @@ internal sealed class LocalAccountTotpSecondFactor(
     /// Gets the clock that judges a code and dates its use.
     /// </summary>
     private TimeProvider TimeProvider { get; } = timeProvider;
+
+    /// <summary>
+    /// Gets the logger of the codes whose result could not be saved.
+    /// </summary>
+    private ILogger<LocalAccountTotpSecondFactor> Logger { get; } = logger;
 
     /// <inheritdoc />
     public string Kind => SecondFactorKinds.Totp;
@@ -161,7 +165,7 @@ internal sealed class LocalAccountTotpSecondFactor(
             );
         }
 
-        for (var round = 1; ; round++)
+        for (var attempt = 1; ; attempt++)
         {
             await using var storeManager = await StoreManagerFactory.CreateAsync(cancellationToken);
             var found = await FindAuthenticatorsAsync(
@@ -204,14 +208,24 @@ internal sealed class LocalAccountTotpSecondFactor(
                 var saveToken = isAccepted ? cancellationToken : CancellationToken.None;
                 await storeManager.SaveChangesAsync(saveToken);
             }
-            catch (StoreConcurrencyException) when (round < MaxRounds)
+            catch (StoreConcurrencyException)
+                when (attempt < LocalAccountCredentialSaves.MaxAttempts)
             {
                 // Another request changed an authenticator, so the code is judged again against what it left.
                 continue;
             }
-            catch (StoreConcurrencyException)
+            catch (StoreConcurrencyException exception)
             {
-                isAccepted = false;
+                // Nothing was saved, so the code is neither accepted nor wrong, and no failed factor is audited. The
+                // surface counted the attempt before the code was judged.
+                Logger.SecondFactorCodeNotSaved(
+                    exception,
+                    account.TenantId,
+                    account.LocalAccountId
+                );
+                return InteractiveSecondFactorCompleteResult.Refused(
+                    InteractiveSecondFactorErrors.Unavailable
+                );
             }
 
             if (!isAccepted)

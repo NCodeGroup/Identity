@@ -50,4 +50,24 @@ internal static partial class Log
         string tenantId,
         string localAccountId
     );
+
+    /// <summary>
+    /// Logs that the result of a second-factor code could not be saved, because other requests changed the account's
+    /// authenticators at each attempt.
+    /// </summary>
+    /// <param name="logger">The logger.</param>
+    /// <param name="exception">The conflict of the last attempt.</param>
+    /// <param name="tenantId">The identifier of the tenant.</param>
+    /// <param name="localAccountId">The identifier of the local account.</param>
+    [LoggerMessage(
+        EventId = EventIds.SecondFactorCodeNotSaved,
+        Level = LogLevel.Warning,
+        Message = "The result of a second-factor code could not be saved for local account '{LocalAccountId}' in tenant '{TenantId}', because other requests kept changing its authenticators, so the code is refused."
+    )]
+    internal static partial void SecondFactorCodeNotSaved(
+        this ILogger logger,
+        Exception exception,
+        string tenantId,
+        string localAccountId
+    );
 }

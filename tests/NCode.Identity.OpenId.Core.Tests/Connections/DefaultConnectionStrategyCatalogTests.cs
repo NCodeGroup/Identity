@@ -115,10 +115,18 @@ public class DefaultConnectionStrategyCatalogTests
     }
 
     [Theory]
-    [InlineData("issuer", "issuer")]
-    [InlineData("issuer", " ")]
-    [InlineData("client_id", "client_authentication_method")]
-    public void Constructor_WhenTheCredentialOptionsAreInvalid_Throws(string first, string second)
+    [InlineData("issuer", "issuer", "have a blank or repeated member 'issuer'.")]
+    [InlineData("issuer", " ", "have a blank or repeated member ' '.")]
+    [InlineData(
+        "client_id",
+        "client_authentication_method",
+        "leave out its issuer option 'issuer'."
+    )]
+    public void Constructor_WhenTheCredentialOptionsAreInvalid_Throws(
+        string first,
+        string second,
+        string reason
+    )
     {
         var strategy = new TestStrategy("corp")
         {
@@ -130,7 +138,10 @@ public class DefaultConnectionStrategyCatalogTests
             new DefaultConnectionStrategyCatalog([strategy])
         );
 
-        Assert.Contains("'corp'", exception.Message);
+        Assert.Equal(
+            $"The credential options of the connection strategy 'corp' {reason}",
+            exception.Message
+        );
     }
 
     [Fact]

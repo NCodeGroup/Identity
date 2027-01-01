@@ -10,8 +10,10 @@ import Typography from '@mui/material/Typography';
 import { TenantCard } from '@ncodegroup/identity-ui';
 import { useLocale } from './i18n/LocaleContext.js';
 import {
+  ACTION_FIELD,
   ANTIFORGERY_FIELD,
   LOGIN_ACTION,
+  PASSWORD_FIELD,
   RETURN_URL_FIELD,
   UI_LOCALES_FIELD,
   resolveSurfacePath,
@@ -159,7 +161,7 @@ export function LoginForm({
             />
             <TextField
               id="password"
-              name="password"
+              name={PASSWORD_FIELD}
               label={messages.login.password}
               type="password"
               autoComplete="current-password"
@@ -182,7 +184,7 @@ export function LoginForm({
 
             <Button
               id="login-cancel"
-              name="action"
+              name={ACTION_FIELD}
               value="cancel"
               type="submit"
               formNoValidate

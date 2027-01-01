@@ -9,6 +9,7 @@ import { PageCard } from './PageCard.js';
 import { useLocale } from './i18n/LocaleContext.js';
 import {
   ACCOUNT_PATH,
+  CREDENTIAL_ID_FIELD,
   SECURITY_ENROLL_BEGIN_ACTION,
   SECURITY_REMOVE_ACTION,
   resolveSurfacePath,
@@ -127,7 +128,7 @@ function FactorItem({
       {factor.isSuspended ? <Alert severity="warning">{text.suspended}</Alert> : null}
       <form method="post" action={resolveSurfacePath(SECURITY_REMOVE_ACTION)}>
         <HostFields antiforgeryToken={antiforgeryToken} />
-        <input type="hidden" name="credential_id" value={factor.credentialId} />
+        <input type="hidden" name={CREDENTIAL_ID_FIELD} value={factor.credentialId} />
         <Button
           type="submit"
           variant="outlined"

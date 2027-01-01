@@ -8,6 +8,8 @@ import { KindButtons } from './KindButtons.js';
 import { PageCard } from './PageCard.js';
 import { useLocale } from './i18n/LocaleContext.js';
 import {
+  CODE_FIELD,
+  PASSWORD_FIELD,
   RETURN_URL_FIELD,
   SECURITY_CONFIRM_PATH,
   SECURITY_PATH,
@@ -65,7 +67,7 @@ export function SecurityConfirmPage({
           <Typography variant="body2">{text.confirmPrompt}</Typography>
           <TextField
             id="password"
-            name="password"
+            name={PASSWORD_FIELD}
             type="password"
             label={messages.login.password}
             autoComplete="current-password"
@@ -86,7 +88,7 @@ export function SecurityConfirmPage({
           <Typography variant="body2">{text.confirmCodePrompt}</Typography>
           <TextField
             id="code"
-            name="code"
+            name={CODE_FIELD}
             label={messages.signInCode.code}
             autoComplete="one-time-code"
             autoFocus

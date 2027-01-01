@@ -27,6 +27,24 @@ export const ANTIFORGERY_FIELD = '__RequestVerificationToken';
 /** The form field and query parameter that carry the handle of an email-code flow back to the host. */
 export const FLOW_FIELD = 'flow';
 
+/** The form field that carries the password the end-user signs in with or confirms themselves with. */
+export const PASSWORD_FIELD = 'password';
+
+/** The form field that carries a mailed code or the code of another second factor. */
+export const CODE_FIELD = 'code';
+
+/** The form field that carries the kind of a second factor, which the host writes into its pages too. */
+export const KIND_FIELD = 'kind';
+
+/** The form field that carries the identifier of the second factor to remove. */
+export const CREDENTIAL_ID_FIELD = 'credential_id';
+
+/** The form field that carries the name the end-user gives a second factor. */
+export const FACTOR_NAME_FIELD = 'name';
+
+/** The form field that names which button of a form with several the end-user chose. */
+export const ACTION_FIELD = 'action';
+
 /** The surface path the login form posts credentials to. */
 export const LOGIN_ACTION = 'login';
 

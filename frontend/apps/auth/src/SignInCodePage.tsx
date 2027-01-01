@@ -7,7 +7,13 @@ import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import { TenantCard } from '@ncodegroup/identity-ui';
 import { useLocale } from './i18n/LocaleContext.js';
-import { ANTIFORGERY_FIELD, LOGIN_CODE_PATH, resolveSurfacePath } from './params.js';
+import {
+  ACTION_FIELD,
+  ANTIFORGERY_FIELD,
+  CODE_FIELD,
+  LOGIN_CODE_PATH,
+  resolveSurfacePath,
+} from './params.js';
 
 export type SignInCodePageProps = {
   /** The antiforgery request token echoed from the host-set cookie. */
@@ -72,7 +78,7 @@ export function SignInCodePage({
 
             <TextField
               id="code"
-              name="code"
+              name={CODE_FIELD}
               label={text.code}
               autoComplete="one-time-code"
               autoFocus
@@ -83,7 +89,7 @@ export function SignInCodePage({
 
             <Button
               id="verify"
-              name="action"
+              name={ACTION_FIELD}
               value="verify"
               type="submit"
               variant="contained"
@@ -94,7 +100,7 @@ export function SignInCodePage({
             {isDelivered ? (
               <Button
                 id="resend"
-                name="action"
+                name={ACTION_FIELD}
                 value="resend"
                 type="submit"
                 variant="text"

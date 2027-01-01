@@ -1,3 +1,5 @@
+import { FLOW_FIELD, KIND_FIELD, RETURN_URL_FIELD } from './params.js';
+
 /** A second factor the security page lists. */
 export type ServerSecondFactor = {
   /** The identifier the form that removes it posts. */
@@ -102,7 +104,7 @@ export function readSecondFactorPage(container: HTMLElement): ServerSecondFactor
     isSuspended: item.hasAttribute('data-suspended'),
   }));
   const kinds = Array.from(
-    container.querySelectorAll<HTMLButtonElement>('button[name="kind"]'),
+    container.querySelectorAll<HTMLButtonElement>(`button[name="${KIND_FIELD}"]`),
   ).map((button) => ({
     kind: button.value,
     // An element's textContent is never null.
@@ -116,14 +118,14 @@ export function readSecondFactorPage(container: HTMLElement): ServerSecondFactor
     kinds,
     asksForPassword: container.querySelector('#confirm-password') !== null,
     asksForCode: container.querySelector('#confirm-code') !== null,
-    returnUrl: hiddenValueOf(container, 'ReturnUrl'),
+    returnUrl: hiddenValueOf(container, RETURN_URL_FIELD),
     isDelivered: container.querySelector('#resend') !== null,
     otherKindsHref: container.querySelector('#other-kinds')?.getAttribute('href') ?? null,
     setup:
       setupUri && factorName
         ? {
-            kind: hiddenValueOf(container, 'kind'),
-            flow: hiddenValueOf(container, 'flow'),
+            kind: hiddenValueOf(container, KIND_FIELD),
+            flow: hiddenValueOf(container, FLOW_FIELD),
             kindName: textOf(container, 'h1'),
             setupKey: textOf(container, '#setup-key'),
             // An element's textContent is never null.

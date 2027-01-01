@@ -9,7 +9,15 @@ import { QRCodeSVG } from 'qrcode.react';
 import { HostFields } from './HostFields.js';
 import { PageCard } from './PageCard.js';
 import { useLocale } from './i18n/LocaleContext.js';
-import { FLOW_FIELD, SECURITY_ENROLL_PATH, SECURITY_PATH, resolveSurfacePath } from './params.js';
+import {
+  CODE_FIELD,
+  FACTOR_NAME_FIELD,
+  FLOW_FIELD,
+  KIND_FIELD,
+  SECURITY_ENROLL_PATH,
+  SECURITY_PATH,
+  resolveSurfacePath,
+} from './params.js';
 import type { ServerSecondFactorSetup } from './secondFactorPage.js';
 
 export type SecurityEnrollPageProps = {
@@ -74,11 +82,11 @@ export function SecurityEnrollPage({
         action={resolveSurfacePath(SECURITY_ENROLL_PATH)}
       >
         <HostFields antiforgeryToken={antiforgeryToken} />
-        <input type="hidden" name="kind" value={setup.kind} />
+        <input type="hidden" name={KIND_FIELD} value={setup.kind} />
         <input type="hidden" name={FLOW_FIELD} value={setup.flow} />
         <TextField
           id="code"
-          name="code"
+          name={CODE_FIELD}
           label={messages.signInCode.code}
           autoComplete="one-time-code"
           autoFocus
@@ -88,7 +96,7 @@ export function SecurityEnrollPage({
         />
         <TextField
           id="factor-name"
-          name="name"
+          name={FACTOR_NAME_FIELD}
           label={text.name}
           defaultValue={setup.kindName}
           autoComplete="off"

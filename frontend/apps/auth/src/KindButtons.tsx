@@ -1,4 +1,5 @@
 import Button from '@mui/material/Button';
+import { KIND_FIELD } from './params.js';
 import type { ServerSecondFactorKind } from './secondFactorPage.js';
 
 export type KindButtonsProps = {
@@ -11,7 +12,14 @@ export function KindButtons({ kinds }: KindButtonsProps) {
   return (
     <>
       {kinds.map(({ kind, displayName }) => (
-        <Button key={kind} name="kind" value={kind} type="submit" variant="outlined" fullWidth>
+        <Button
+          key={kind}
+          name={KIND_FIELD}
+          value={kind}
+          type="submit"
+          variant="outlined"
+          fullWidth
+        >
           {displayName}
         </Button>
       ))}

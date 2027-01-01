@@ -80,7 +80,7 @@ export function ConnectionCredentialsPanel({
   const [exportError, setExportError] = useState<string | undefined>(undefined);
 
   const expiresWhen = toInstant(expires);
-  const now = Date.now();
+  const [now] = useState(() => Date.now());
 
   const handleStore = () => {
     if (expiresWhen === undefined || secretValue === '') {

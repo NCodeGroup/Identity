@@ -45,12 +45,12 @@ holds the script and the AppHost to the same file names, encoding and variable n
 ## Prerequisites
 
 1. **Docker** (Compose v2) running; the **.NET SDK** pinned in [`global.json`](../../global.json).
-2. A real **Python 3** on PATH. The Windows Microsoft Store `python` alias is on PATH but fails when run, so it does not
-   count.
-3. **[NVS](https://github.com/jasongin/nvs)** for the pre-flight;
-   [`build/frontend-install.ps1`](../frontend-install.ps1) puts the Node major pinned in
-   [`.node-version`](../../.node-version) on PATH, adding it through NVS when it is missing, and installs the pinned
-   pnpm.
+2. A real **Python 3** on PATH, as `python` or `python3`. The Windows Microsoft Store `python` alias is on PATH but
+   fails when run, so it does not count.
+3. For the pre-flight, the Node.js release [`.node-version`](../../.node-version) pins and the pnpm
+   `frontend/package.json` pins. [`build/frontend-install.ps1`](../frontend-install.ps1) uses them when they are on
+   PATH, as on a CI runner, and otherwise adds the Node.js release through [NVS](https://github.com/jasongin/nvs) and
+   installs the pnpm.
 4. Hosts-file entries so both origins resolve to loopback from the host:
     ```
     127.0.0.1  localhost.emobix.co.uk
@@ -58,9 +58,10 @@ holds the script and the AppHost to the same file names, encoding and variable n
     ```
     `localhost.emobix.co.uk` is the suite's external base URL; `host.docker.internal` is the OP issuer, which the
     harness's readiness probe and the pre-flight reach from the host. Docker Desktop usually writes
-    `host.docker.internal` itself, but a fresh install may not. Containers resolve it through Docker's internal
-    DNS either way, so the loopback entry only affects host-side callers. The script fails fast if either name
-    does not resolve.
+    `host.docker.internal` itself, but a fresh install may not. The suite's containers resolve it through Docker
+    Desktop's DNS or, on a Linux Docker Engine, through the harness's host-gateway mapping, so the loopback entry
+    only affects host-side callers. The script fails fast if either name does not resolve, and names the command
+    that adds it.
 5. On Windows, MongoDB bind-mounts are unreliable; use the suite's named-volume compose snippet if needed (see
    [`docs/conformance-testing.md`](../../docs/conformance-testing.md) Appendix H).
 
@@ -85,6 +86,28 @@ $missing = 'localhost.emobix.co.uk', 'host.docker.internal' | Where-Object {
     -not (Select-String -Path $hostsFile -Pattern "^\s*127\.0\.0\.1\s+$([regex]::Escape($_))\b" -Quiet) }
 if ($missing) { Add-Content -Path $hostsFile -Value (@('') + ($missing | ForEach-Object { "127.0.0.1  $_" })) }
 ```
+
+### One-time Linux machine setup
+
+On a Linux host with Docker Engine (Compose v2), the harness applies
+[`docker-compose.host-gateway.yml`](docker-compose.host-gateway.yml) after the suite's own compose file, so the suite's
+containers resolve `host.docker.internal` to the Docker host, as Docker Desktop does by itself. The OP's `Conformance`
+launch profile listens on every interface, so the containers reach it there. The pre-flight needs no NVS where the
+pinned Node.js and pnpm are already on PATH.
+
+```bash
+# Python 3 with venv; Debian and Ubuntu name it python3.
+sudo apt-get install -y python3 python3-venv
+# Hosts entries; appends each one that is missing.
+for name in localhost.emobix.co.uk host.docker.internal; do
+  grep -Eq "^127\.0\.0\.1[[:space:]]+$name([[:space:]]|$)" /etc/hosts || echo "127.0.0.1  $name" | sudo tee -a /etc/hosts
+done
+```
+
+On Linux and macOS the host restricts TLS to the AEAD cipher suites
+[ADR-1499](../../docs/decisions/1499-the-host-accepts-only-tls-1-2-and-1-3-with-aead-cipher-suites.md) lists, so the
+FAPI plan's `DisallowInsecureCipher` check finds its insecure suites refused; on Windows, SChannel's system
+configuration chooses them.
 
 To have NVS switch to the pinned Node automatically on `cd` (optional; the harness does not need it), see the
 shell-profile snippets in [`frontend/README.md`](../../frontend/README.md).

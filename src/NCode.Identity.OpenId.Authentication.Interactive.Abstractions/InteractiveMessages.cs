@@ -41,6 +41,11 @@ public sealed record InteractiveMessages
     public required string SignInButton { get; init; }
 
     /// <summary>
+    /// Gets the text of the login page's cancel button, which declines the authorization request the sign-in serves.
+    /// </summary>
+    public required string CancelSignInButton { get; init; }
+
+    /// <summary>
     /// Gets the heading and the document title of the consent page.
     /// </summary>
     public required string AuthorizeAccessTitle { get; init; }

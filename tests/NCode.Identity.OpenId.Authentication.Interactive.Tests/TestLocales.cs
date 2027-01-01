@@ -20,6 +20,7 @@ internal static class TestLocales
                 ConnectionLabel = "Xx connection",
                 PasswordLabel = "Xx password",
                 SignInButton = "Xx sign-in button",
+                CancelSignInButton = "Xx cancel sign-in button",
                 AuthorizeAccessTitle = "Xx authorize title",
                 ConsentPromptFormat = "{0} xx consent prompt:",
                 DenyButton = "Xx deny",

@@ -45,6 +45,18 @@ describe('LoginForm', () => {
     expect(form.getAttribute('method')).toBe('post');
   });
 
+  it('offers a cancel control that posts the cancel action without validating the credentials', () => {
+    const { container } = renderForm({ returnUrl: '/continue?x=1', antiforgeryToken: 'the-token' });
+
+    const cancel = container.querySelector('#login-cancel');
+    expect(cancel).toBe(screen.getByRole('button', { name: 'Cancel' }));
+    expect(cancel).toHaveAttribute('name', 'action');
+    expect(cancel).toHaveAttribute('value', 'cancel');
+    expect(cancel).toHaveAttribute('type', 'submit');
+    expect(cancel).toHaveAttribute('formnovalidate');
+    expect(cancel?.closest('form')).toBe(loginForm());
+  });
+
   it("draws the sign-in card between the tenant's braces", () => {
     const { container } = renderForm({ returnUrl: '/', antiforgeryToken: 'the-token' });
 

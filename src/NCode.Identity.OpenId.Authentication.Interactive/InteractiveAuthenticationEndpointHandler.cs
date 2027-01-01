@@ -901,7 +901,9 @@ internal sealed class InteractiveAuthenticationEndpointHandler(
     /// when the account has been sent the most codes the tenant allows, it redirects back to the login page with
     /// <c>?error=too_many_codes</c>, and an account that cannot receive a code is refused as one whose standing is
     /// refused. A post that names no connection redirects back with <c>?error=connection_required</c>, and one whose
-    /// connection is not available with <c>?error=connection_unavailable</c>.
+    /// connection is not available with <c>?error=connection_unavailable</c>. A post of the cancel control answers the
+    /// parked authorization request the return URL names with <c>access_denied</c> before any credential is read, or
+    /// returns to the home page when the return URL names none.
     /// </summary>
     public async ValueTask<IResult> PostLoginAsync(
         HttpContext httpContext,
@@ -910,11 +912,36 @@ internal sealed class InteractiveAuthenticationEndpointHandler(
         [FromForm(Name = ConnectionName)] string? connection,
         [FromForm(Name = ReturnUrlName)] string? returnUrl,
         [FromForm(Name = InteractiveAuthenticationPageRenderer.UiLocalesFieldName)]
-            string? uiLocales
+            string? uiLocales,
+        [FromForm(Name = InteractiveAuthenticationPageRenderer.ActionFieldName)]
+            string? action = null
     )
     {
         var safeReturnUrl = ResolveSafeReturnUrl(httpContext, returnUrl);
         var languageTag = LocaleSelector.GetCarriedLanguageTag(uiLocales);
+
+        // A cancelled sign-in declines the parked authorization request with `access_denied` (OpenID Connect Core 1.0
+        // §3.1.2.6), as a consent denial does, before any credential is read.
+        // See ADR-1062.
+        if (
+            string.Equals(
+                action,
+                InteractiveAuthenticationPageRenderer.CancelActionValue,
+                StringComparison.Ordinal
+            )
+        )
+        {
+            var cancelContext = httpContext.GetOpenIdContext();
+            var cancelled = cancelContext.ErrorFactory.AccessDenied(
+                "The end user cancelled the sign-in."
+            );
+            return await RefuseOrRedirectHomeAsync(
+                cancelContext,
+                safeReturnUrl,
+                cancelled,
+                httpContext.RequestAborted
+            );
+        }
 
         if (string.IsNullOrEmpty(username) || string.IsNullOrEmpty(password))
         {
@@ -1131,6 +1158,31 @@ internal sealed class InteractiveAuthenticationEndpointHandler(
         return TypedResults.Redirect(loginRedirect);
     }
 
+    /// <summary>
+    /// Answers the authorization request parked at the return URL with an error at the client's redirect URI, or
+    /// redirects to the home page when the return URL names no parked request.
+    /// </summary>
+    /// <param name="openIdContext">The <see cref="OpenIdContext"/> associated with the current request.</param>
+    /// <param name="safeReturnUrl">The return URL, which is local to the server.</param>
+    /// <param name="error">The error the parked authorization request is answered with.</param>
+    /// <param name="cancellationToken">The token to monitor for cancellation requests.</param>
+    /// <returns>The response that delivers the error to the client, or the redirect to the home page.</returns>
+    private async ValueTask<IResult> RefuseOrRedirectHomeAsync(
+        OpenIdContext openIdContext,
+        string safeReturnUrl,
+        IOpenIdError error,
+        CancellationToken cancellationToken
+    )
+    {
+        var refusal = await ContinueRefusalService.RefuseAsync(
+            openIdContext,
+            safeReturnUrl,
+            error,
+            cancellationToken
+        );
+        return refusal.HasHttpResult ? refusal.HttpResult : TypedResults.Redirect("/");
+    }
+
     private async ValueTask EstablishSessionAsync(
         OpenIdContext openIdContext,
         ClaimsPrincipal principal,
@@ -1321,13 +1373,12 @@ internal sealed class InteractiveAuthenticationEndpointHandler(
             var accessDenied = openIdContext.ErrorFactory.AccessDenied(
                 "The end user denied the authorization request."
             );
-            var refusal = await ContinueRefusalService.RefuseAsync(
+            return await RefuseOrRedirectHomeAsync(
                 openIdContext,
                 safeReturnUrl,
                 accessDenied,
                 httpContext.RequestAborted
             );
-            return refusal.HasHttpResult ? refusal.HttpResult : TypedResults.Redirect("/");
         }
 
         var authenticateResult = await AuthenticateSessionAsync(

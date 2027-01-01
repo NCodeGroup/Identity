@@ -188,6 +188,39 @@ public sealed class AuthorizationRequestObjectTests : IDisposable
         );
     }
 
+    // An unsigned request object (RFC 7519 §6): a JOSE header whose alg is 'none', the claims and an empty signature.
+    private static string CreateUnsignedRequestObject(string clientId, string issuer)
+    {
+        var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+        var header = JsonSerializer.Serialize(
+            new Dictionary<string, object> { ["alg"] = "none", ["typ"] = "JWT" }
+        );
+        var payload = JsonSerializer.Serialize(
+            new Dictionary<string, object>
+            {
+                ["iss"] = clientId,
+                ["aud"] = issuer,
+                ["client_id"] = clientId,
+                ["response_type"] = "code",
+                ["scope"] = "openid",
+                ["redirect_uri"] = RedirectUri,
+                ["state"] = State,
+                ["code_challenge"] = TestPkce.CodeChallenge,
+                ["code_challenge_method"] = "S256",
+                ["iat"] = now,
+                ["nbf"] = now,
+                ["exp"] = now + 300,
+            }
+        );
+        return Encode(header) + "." + Encode(payload) + ".";
+
+        static string Encode(string json) =>
+            BinaryTextEncoding.EncodeToString(
+                SecureEncoding.UTF8.GetBytes(json),
+                BinaryTextFormat.Base64UrlStrict
+            );
+    }
+
     private static async ValueTask<HttpResponseMessage> AuthorizeAsync(
         HttpClient client,
         string? sessionCookie,
@@ -782,7 +815,7 @@ public sealed class AuthorizationRequestObjectTests : IDisposable
     }
 
     [Fact]
-    public async Task PushedAuthorization_WhenRequestObjectRedirectUriIsNotRegistered_ReturnsUnauthorizedClient()
+    public async Task PushedAuthorization_WhenRequestObjectRedirectUriIsNotRegistered_ReturnsInvalidRequest()
     {
         await using var factory = new AnonymousRegistrationApplicationFactory();
         var client = CreateClient(factory);
@@ -812,8 +845,64 @@ public sealed class AuthorizationRequestObjectTests : IDisposable
         var parBody = await parResponse.Content.ReadAsStringAsync();
         Assert.Equal(HttpStatusCode.BadRequest, parResponse.StatusCode);
         Assert.Equal(
-            OpenIdProtocol.ErrorCodes.UnauthorizedClient,
+            OpenIdProtocol.ErrorCodes.InvalidRequest,
             JsonElement.Parse(parBody).GetProperty("error").GetString()
+        );
+    }
+
+    [Fact]
+    public async Task PushedAuthorization_WhenRequestObjectIsUnsigned_ReturnsInvalidRequestObject()
+    {
+        // RFC 9101 §6.2: a request object that is not signed is invalid, so it is refused as one (ADR-1202).
+        await using var factory = new AnonymousRegistrationApplicationFactory();
+        var client = CreateClient(factory);
+        var (clientId, clientSecret) = await RegisterClientWithSecretAsync(
+            client,
+            CancellationToken.None
+        );
+        var issuer = await GetIssuerAsync(client, CancellationToken.None);
+
+        using var parResponse = await PushRequestObjectAsync(
+            client,
+            clientId,
+            clientSecret,
+            CreateUnsignedRequestObject(clientId, issuer),
+            outerParameters: [],
+            CancellationToken.None
+        );
+
+        var parBody = await parResponse.Content.ReadAsStringAsync();
+        Assert.Equal(HttpStatusCode.BadRequest, parResponse.StatusCode);
+        Assert.Equal(
+            OpenIdProtocol.ErrorCodes.InvalidRequestJwt,
+            JsonElement.Parse(parBody).GetProperty("error").GetString()
+        );
+    }
+
+    [Fact]
+    public async Task Authorize_WhenRequestObjectIsUnsigned_ReturnsInvalidRequestObject()
+    {
+        await using var factory = new AnonymousRegistrationApplicationFactory();
+        var client = CreateClient(factory);
+        var clientId = await RegisterClientAsync(client, CancellationToken.None);
+        var issuer = await GetIssuerAsync(client, CancellationToken.None);
+
+        using var response = await AuthorizeAsync(
+            client,
+            sessionCookie: null,
+            clientId,
+            CreateUnsignedRequestObject(clientId, issuer),
+            outerParameters: "",
+            CancellationToken.None
+        );
+
+        var (code, error) = await ReadResultAsync(response, CancellationToken.None);
+        Assert.True(string.IsNullOrEmpty(code));
+        Assert.NotNull(error);
+        Assert.Contains(
+            OpenIdProtocol.ErrorCodes.InvalidRequestJwt,
+            error,
+            StringComparison.Ordinal
         );
     }
 

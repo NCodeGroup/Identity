@@ -3,6 +3,7 @@
 
 using System.Net;
 using System.Text.Json;
+using System.Web;
 using Microsoft.AspNetCore.Mvc.Testing;
 using NCode.Identity.OpenId.Integration.Tests.Infrastructure;
 using NCode.Identity.OpenId.Settings;
@@ -298,29 +299,108 @@ public class PushedAuthorizationEndpointTests(HostApplicationFactory factory)
         Assert.Equal(HttpStatusCode.Redirect, authorizeResponse.StatusCode);
     }
 
-    [Fact]
-    public async Task Authorize_WithRequestUriConsumedTwice_SecondUseFails()
+    private static async ValueTask<string> PushAsync(
+        HttpClient client,
+        string clientId,
+        CancellationToken cancellationToken
+    )
     {
-        await Factory.SeedPublicClientAsync(ClientId, [RedirectUri], CancellationToken.None);
-
-        var client = Factory.CreateClient(
-            new WebApplicationFactoryClientOptions { AllowAutoRedirect = false }
-        );
-
-        using var parResponse = await client.PostAsync("/oauth2/par", BuildAuthorizationForm([]));
-        var parBody = await parResponse.Content.ReadAsStringAsync();
-        var parDocument = JsonElement.Parse(parBody);
-        var requestUri = parDocument.GetProperty("request_uri").GetString();
+        using var form = BuildAuthorizationForm(clientId, []);
+        using var parResponse = await client.PostAsync("/oauth2/par", form, cancellationToken);
+        Assert.Equal(HttpStatusCode.Created, parResponse.StatusCode);
+        var parBody = await parResponse.Content.ReadAsStringAsync(cancellationToken);
+        var requestUri = JsonElement.Parse(parBody).GetProperty("request_uri").GetString();
         Assert.NotNull(requestUri);
+        return requestUri;
+    }
 
-        var query = $"?client_id={ClientId}&request_uri={Uri.EscapeDataString(requestUri)}";
+    private static async ValueTask<HttpResponseMessage> AuthorizeWithSessionAsync(
+        HttpClient client,
+        string query,
+        string sessionCookie,
+        CancellationToken cancellationToken
+    )
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, "/oauth2/authorize" + query);
+        request.Headers.Add("Cookie", $"{InteractiveLogin.SessionCookieName}={sessionCookie}");
+        return await client.SendAsync(request, cancellationToken);
+    }
+
+    [Fact]
+    public async Task Authorize_WhenRequestUriIsReusedBeforeTheUserSignsIn_ChallengesAgain()
+    {
+        const string clientId = "it-par-reuse-before-sign-in";
+        await Factory.SeedPublicClientAsync(clientId, [RedirectUri], CancellationToken.None);
+        var client = Factory.CreateClient(
+            new WebApplicationFactoryClientOptions
+            {
+                AllowAutoRedirect = false,
+                HandleCookies = false,
+            }
+        );
+        var requestUri = await PushAsync(client, clientId, CancellationToken.None);
+        var query = $"?client_id={clientId}&request_uri={Uri.EscapeDataString(requestUri)}";
 
         using var firstResponse = await client.GetAsync("/oauth2/authorize" + query);
         Assert.Equal(HttpStatusCode.Redirect, firstResponse.StatusCode);
 
-        // A pushed request_uri is single-use (RFC 9126 §4); the second use is rejected.
+        // RFC 9126 §4 and FAPI 2.0 §5.3.2.2 note 3: a request_uri is used once, at the point of authorization, so the
+        // user agent may load it again, such as on a reload, before the end user signs in. See ADR-1089.
         using var secondResponse = await client.GetAsync("/oauth2/authorize" + query);
+        Assert.Equal(HttpStatusCode.Redirect, secondResponse.StatusCode);
+    }
+
+    [Fact]
+    public async Task Authorize_WhenRequestUriIsReusedAfterTheCodeIsIssued_ReturnsInvalidRequestUri()
+    {
+        const string clientId = "it-par-reuse-after-code";
+        const string userName = "it-par-reuse-user";
+        const string password = "it-par-reuse-password";
+        await Factory.SeedPublicClientAsync(clientId, [RedirectUri], CancellationToken.None);
+        await Factory.SeedLocalAccountAsync(userName, password, CancellationToken.None);
+        var client = Factory.CreateClient(
+            new WebApplicationFactoryClientOptions
+            {
+                AllowAutoRedirect = false,
+                HandleCookies = false,
+            }
+        );
+        var sessionCookie = await InteractiveLogin.SignInAsync(
+            client,
+            userName,
+            password,
+            CancellationToken.None
+        );
+        var requestUri = await PushAsync(client, clientId, CancellationToken.None);
+        var query = $"?client_id={clientId}&request_uri={Uri.EscapeDataString(requestUri)}";
+
+        using var firstResponse = await AuthorizeWithSessionAsync(
+            client,
+            query,
+            sessionCookie,
+            CancellationToken.None
+        );
+        Assert.Equal(HttpStatusCode.SeeOther, firstResponse.StatusCode);
+        var location = firstResponse.Headers.Location;
+        Assert.NotNull(location);
+        Assert.False(
+            string.IsNullOrEmpty(HttpUtility.ParseQueryString(location.Query)["code"]),
+            location.OriginalString
+        );
+
+        // The authorization was issued, so the pushed request is used up (RFC 9126 §4).
+        using var secondResponse = await AuthorizeWithSessionAsync(
+            client,
+            query,
+            sessionCookie,
+            CancellationToken.None
+        );
         Assert.Equal(HttpStatusCode.BadRequest, secondResponse.StatusCode);
+        var body = await secondResponse.Content.ReadAsStringAsync();
+        Assert.Equal(
+            OpenIdProtocol.ErrorCodes.InvalidRequestUri,
+            JsonElement.Parse(body).GetProperty("error").GetString()
+        );
     }
 
     [Fact]

@@ -17,6 +17,8 @@ export type Messages = {
     readonly password: string;
     readonly connection: string;
     readonly submit: string;
+    /** The login page's cancel button, which declines the authorization request the sign-in serves. */
+    readonly cancel: string;
     readonly forgotPassword: string;
     readonly passwordReset: string;
   };

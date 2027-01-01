@@ -396,7 +396,8 @@ public static partial class OpenIdConstants
         /// <summary>
         /// Identifies a persisted grant for a <c>pushed authorization request</c> (RFC 9126), keyed by the opaque
         /// reference embedded in the issued <c>request_uri</c>, whose payload carries the authorization request
-        /// parameters the client pushed. The authorization endpoint consumes it once to replay the request.
+        /// parameters the client pushed. The authorization endpoint reads it to replay the request until an
+        /// authorization is issued from it, which uses it up.
         /// </summary>
         public const string PushedAuthorizationRequest = "pushed_authorization_request";
     }

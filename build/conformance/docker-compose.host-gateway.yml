@@ -1,0 +1,7 @@
+# Applied by run-conformance.ps1 after the suite's docker-compose-prebuilt.yml. The suite's server container, which
+# runs the scripted browser, reaches the OP at host.docker.internal: Docker Desktop resolves that name itself, and a
+# Linux Docker Engine resolves it only through this mapping to the Docker host.
+services:
+  server:
+    extra_hosts:
+      - "host.docker.internal:host-gateway"

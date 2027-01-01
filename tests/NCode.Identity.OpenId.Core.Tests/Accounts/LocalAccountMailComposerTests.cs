@@ -27,6 +27,7 @@ public class LocalAccountMailComposerTests
                 UsernameLabel = "UsernameLabel",
                 PasswordLabel = "PasswordLabel",
                 SignInButton = "SignInButton",
+                CancelSignInButton = "CancelSignInButton",
                 AuthorizeAccessTitle = "AuthorizeAccessTitle",
                 ConsentPromptFormat = "ConsentPromptFormat",
                 DenyButton = "DenyButton",

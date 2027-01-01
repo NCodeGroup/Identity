@@ -9,6 +9,7 @@ export const fr: Messages = {
     password: 'Mot de passe',
     connection: 'Se connecter avec',
     submit: 'Se connecter',
+    cancel: 'Annuler',
     forgotPassword: 'Mot de passe oublié ?',
     passwordReset:
       'Votre mot de passe a été réinitialisé. Connectez-vous avec votre nouveau mot de passe.',

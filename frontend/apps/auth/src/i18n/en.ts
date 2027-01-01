@@ -9,6 +9,7 @@ export const en: Messages = {
     password: 'Password',
     connection: 'Sign in with',
     submit: 'Sign in',
+    cancel: 'Cancel',
     forgotPassword: 'Forgot your password?',
     passwordReset: 'Your password has been reset. Sign in with your new password.',
   },

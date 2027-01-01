@@ -132,7 +132,13 @@ internal static class EventIds
     public const int CibaPushApprovalRestoreFailed = Base + 86;
 
     /// <summary>
+    /// Identifies the warning that a client presented a pushed authorization request that an authorization was already
+    /// issued from, which is refused.
+    /// </summary>
+    public const int PushedAuthorizationRequestReused = Base + 87;
+
+    /// <summary>
     /// Identifies the error that a claim shaper threw or ran past its bound, so the token or response is not issued.
     /// </summary>
-    public const int ClaimShaperFailed = Base + 87;
+    public const int ClaimShaperFailed = Base + 88;
 }

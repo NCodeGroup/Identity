@@ -37,6 +37,12 @@ capability.
   `Cache-Control: no-store`, before its form is read.
 - `NCode.Identity.OpenId.Authentication.Interactive.Abstractions` holds contracts only and registers nothing.
 
+The surface also signs users in through a tenant's redirect connections. The login page offers a client's allowed
+connections as redirect buttons, a button posts to `/account/connections/{name}/start`, and the provider returns the
+browser to `/account/connections/{name}/callback`. The `InteractiveAuthentication:RedirectSignInLifetime` option sets
+the lifetime of the sign-in's transaction and of the cookie that binds it to the browser, between 1 and 30 minutes and
+15 by default.
+
 ## Read more
 
 - [Sign users in and ask their consent](/guides/sign-in-users/)

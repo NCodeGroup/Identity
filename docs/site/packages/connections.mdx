@@ -20,3 +20,34 @@ code flow and PKCE, and judges the tokens that provider issued.
 
 A host that connects its tenants to upstream OpenID providers references
 `NCode.Identity.OpenId.Connections.OpenIdConnect`.
+
+`AddOpenIdConnectConnections()` extends the `IServiceBuilder<OpenIdClientLibrary>` that `AddOpenIdClientLibrary()`
+returns and returns `IServiceBuilder<OpenIdConnectConnectionLibrary>`. A host calls it once, where it composes the
+client library, and the `oidc` strategy is then available to every tenant. The call registers the `oidc` connection
+strategy and connects the `upstream` transport of the protocol client.
+
+## The options of an `oidc` connection
+
+The options of a connection are a closed object, and a member the strategy does not know is refused.
+
+- `issuer` is required: the absolute `https` URL of the upstream provider, without a query or a fragment.
+- `client_id` is required: the identifier of the client the tenant holds at the provider.
+- `client_authentication_method` is required: `client_secret_basic`, `client_secret_post` or `private_key_jwt`. The
+  credentials are secrets of the connection, never a member of the options.
+- `scopes` lists the scopes the connection sends. `openid` is sent first and once, and the default is `openid`,
+  `profile` and `email`.
+- `claim_mapping` maps the provider's claims to the claims of the tenant's users.
+- `presented_tokens` holds the options for tokens the provider issued that a client presents to this server.
+
+## The `upstream` transport
+
+A connection reaches its provider through the `upstream` transport of the protocol client, so that a tenant's
+configuration cannot aim the server at its own network. The transport calls `https` addresses alone, connects through
+the outbound forgery guard, which refuses loopback and private addresses, and follows no redirect. The `Upstream` member
+of `OpenIdClientOptions` bounds its calls: how long a cached provider document is served and remembered, the time one
+attempt and a whole call may take, and the largest response body, 512 KiB by default.
+
+## Read more
+
+- [Connections](/concepts/connections/): what a connection trusts and how the redirect sign-in works.
+- [Federate with OpenID providers](/guides/federate-with-openid-providers/): create a connection step by step.

@@ -1635,7 +1635,7 @@ public sealed class InteractiveAuthenticationEndpointHandlerTests : IDisposable
     }
 
     [Fact]
-    public async Task PostLoginAsync_NothingRequiredAndNoAuthenticator_DoesNotReadTheMailedFactor()
+    public async Task PostLoginAsync_NothingRequiredAndNoAuthenticator_DoesNotReadTheMailedFactorsState()
     {
         var authenticator = CreateFactor(
             SecondFactorKinds.Totp,
@@ -2216,6 +2216,52 @@ public sealed class InteractiveAuthenticationEndpointHandlerTests : IDisposable
     }
 
     [Fact]
+    public async Task PostSecondFactorChooserAsync_FactorAccepted_RedirectsToTheCodePageWithTheFlow()
+    {
+        var connection = CreateConnection();
+        var accepted = InteractiveSecondFactorBeginResult.Accepted("flow-x", isDelivered: true);
+        var factor = CreateFactor(
+            SecondFactorKinds.Totp,
+            isStandalone: true,
+            raises: true,
+            beginResult: accepted
+        );
+        var mockAuthentication = SetupPendingAuthentication(
+            factor.Object.Kind,
+            delivered: false,
+            signsOut: false
+        );
+        mockAuthentication
+            .Setup(x =>
+                x.SignInAsync(
+                    It.IsAny<HttpContext>(),
+                    InteractiveAuthenticationDefaults.PendingSignInSchemeName,
+                    It.IsAny<ClaimsPrincipal>(),
+                    It.Is<AuthenticationProperties?>(properties =>
+                        properties != null
+                        && properties.Items["second_factor_kind"] == SecondFactorKinds.Totp
+                        && properties.Items["second_factor_flow"] == "flow-x"
+                        && properties.Items["second_factor_delivered"] == "true"
+                    )
+                )
+            )
+            .Returns(Task.CompletedTask)
+            .Verifiable();
+
+        var result = await PostSecondFactorChooserAsync(
+            connection,
+            factor,
+            mockAuthentication,
+            refuses: false,
+            cancellationToken: CancellationToken.None
+        );
+
+        var redirect = Assert.IsType<RedirectHttpResult>(result);
+        Assert.Contains("/account/login/code", redirect.Url, StringComparison.Ordinal);
+        Assert.Contains("status=sent", redirect.Url, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task PostSecondFactorChooserAsync_TooManyCodes_EndsThePendingSignIn()
     {
         var connection = CreateConnection();
@@ -2581,7 +2627,11 @@ public sealed class InteractiveAuthenticationEndpointHandlerTests : IDisposable
             secondFactorCatalog: mockSecondFactors.Object
         );
 
-        var httpContext = new DefaultHttpContext { RequestServices = serviceProvider };
+        var httpContext = new DefaultHttpContext
+        {
+            RequestServices = serviceProvider,
+            RequestAborted = cancellationToken,
+        };
         httpContext.Features.Set(mockFeature.Object);
         httpContext.Request.RouteValues["tenantId"] = "acme";
 

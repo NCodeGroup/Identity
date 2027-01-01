@@ -130,6 +130,23 @@ internal sealed class InteractiveAuthenticationEndpointHandler(
     /// </summary>
     private const string SecondFactorKindsItem = "second_factor_kinds";
 
+    /// <summary>
+    /// The value of the delivered item when the second factor delivered a code.
+    /// </summary>
+    private const string DeliveredValue = "true";
+
+    /// <summary>
+    /// The value of the delivered item when the second factor delivered no code.
+    /// </summary>
+    private const string NotDeliveredValue = "false";
+
+    /// <summary>
+    /// The description of the error that refuses a sign-in whose connection requires a second factor the account
+    /// cannot complete.
+    /// </summary>
+    private const string SecondFactorUnavailableDescription =
+        "The connection requires a second factor this account cannot complete.";
+
     private const string ReturnUrlItem = "return_url";
     private const string UiLocalesItem = InteractiveAuthenticationPageRenderer.UiLocalesFieldName;
 
@@ -257,7 +274,9 @@ internal sealed class InteractiveAuthenticationEndpointHandler(
             properties.Items[SecondFactorFlowItem] = flowId;
         }
 
-        properties.Items[SecondFactorDeliveredItem] = isDelivered ? "true" : "false";
+        properties.Items[SecondFactorDeliveredItem] = isDelivered
+            ? DeliveredValue
+            : NotDeliveredValue;
         properties.Items[SecondFactorKindsItem] = string.Join(' ', offeredKinds);
         properties.Items[ReturnUrlItem] = returnUrl;
         if (!string.IsNullOrEmpty(languageTag))
@@ -1038,7 +1057,7 @@ internal sealed class InteractiveAuthenticationEndpointHandler(
         if (offeredFactors is null)
         {
             var accessDenied = openIdContext.ErrorFactory.AccessDenied(
-                "The connection requires a second factor this account cannot complete."
+                SecondFactorUnavailableDescription
             );
             return await RefuseSignInAsync(
                 httpContext,
@@ -2418,7 +2437,7 @@ internal sealed class InteractiveAuthenticationEndpointHandler(
         }
 
         var deliveredItem = ReadPendingItem(pendingProperties, SecondFactorDeliveredItem);
-        var isDelivered = string.Equals(deliveredItem, "true", StringComparison.Ordinal);
+        var isDelivered = string.Equals(deliveredItem, DeliveredValue, StringComparison.Ordinal);
         var offeredKinds = ReadOfferedKinds(pendingProperties);
         var hasOtherKinds = offeredKinds.Count > 1;
 
@@ -2665,7 +2684,7 @@ internal sealed class InteractiveAuthenticationEndpointHandler(
     /// <param name="cancellationToken">The token to monitor for cancellation requests.</param>
     /// <returns>
     /// The factors the end user chooses from, which are empty when the password completes the sign-in, or
-    /// <see langword="null"/> when the connection requires a second factor this account cannot complete.
+    /// <see langword="null"/> when the connection requires a second factor that the account cannot complete.
     /// </returns>
     // See ADR-1566.
     private async ValueTask<IReadOnlyList<IInteractiveSecondFactor>?> SelectSecondFactorsAsync(
@@ -2677,6 +2696,8 @@ internal sealed class InteractiveAuthenticationEndpointHandler(
     {
         var states = new Dictionary<IInteractiveSecondFactor, InteractiveSecondFactorState>();
 
+        // An account that holds an authenticator is always asked for a factor, whatever the connection requires, so
+        // the standalone kinds' states are read before the settings. See ADR-1566.
         var holdsStandalone = false;
         foreach (var factor in SecondFactorCatalog.Factors)
         {
@@ -2874,7 +2895,7 @@ internal sealed class InteractiveAuthenticationEndpointHandler(
             );
         }
 
-        var isDelivered = string.Equals(deliveredItem, "true", StringComparison.Ordinal);
+        var isDelivered = string.Equals(deliveredItem, DeliveredValue, StringComparison.Ordinal);
         var isResend = string.Equals(action, ResendAction, StringComparison.Ordinal);
         if (isResend && isDelivered)
         {
@@ -3128,7 +3149,7 @@ internal sealed class InteractiveAuthenticationEndpointHandler(
             }
 
             var accessDenied = openIdContext.ErrorFactory.AccessDenied(
-                "The connection requires a second factor this account cannot complete."
+                SecondFactorUnavailableDescription
             );
             return await RefuseSignInAsync(
                 httpContext,

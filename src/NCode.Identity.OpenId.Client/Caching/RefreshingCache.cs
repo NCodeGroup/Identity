@@ -90,7 +90,7 @@ internal sealed class RefreshingCache<TValue>(TimeProvider timeProvider)
                 && entry.Failure is { } remembered
                 && TimeProvider.GetUtcNow() - entry.FailedAt < policy.FailureLifetime
             )
-                throw remembered;
+                throw new OpenIdProviderException(remembered.Message, remembered);
 
             entry.LastAttemptAt = TimeProvider.GetUtcNow();
             try

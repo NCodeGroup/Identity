@@ -293,5 +293,44 @@ public class OpenIdClientOptionsValidatorTests : BaseTests
         Assert.Contains("Upstream:FailureLifetime", result.FailureMessage);
     }
 
+    [Theory]
+    [InlineData("AttemptTimeout", 1)]
+    [InlineData("AttemptTimeout", 600_000)]
+    [InlineData("TotalTimeout", 600_000)]
+    public void Validate_WhenAnUpstreamTimeoutIsOutsideTheTimerRange_Fails(
+        string member,
+        int milliseconds
+    )
+    {
+        var value = TimeSpan.FromMilliseconds(milliseconds);
+        var upstream =
+            member == "AttemptTimeout"
+                ? new OpenIdClientTransportOptions { AttemptTimeout = value }
+                : new OpenIdClientTransportOptions { TotalTimeout = value };
+
+        var result = Validator.Validate(null, new OpenIdClientOptions { Upstream = upstream });
+
+        Assert.True(result.Failed);
+        Assert.Contains($"Upstream:{member} must be between", result.FailureMessage);
+    }
+
+    [Fact]
+    public void Validate_WhenTheUpstreamMaxResponseSizeIsBelowTheFloor_Fails()
+    {
+        var result = Validator.Validate(
+            null,
+            new OpenIdClientOptions
+            {
+                Upstream = new OpenIdClientTransportOptions { MaxResponseSizeBytes = 1023 },
+            }
+        );
+
+        Assert.True(result.Failed);
+        Assert.Contains(
+            "Upstream:MaxResponseSizeBytes must be at least 1024; it is 1023.",
+            result.FailureMessage
+        );
+    }
+
     #endregion
 }

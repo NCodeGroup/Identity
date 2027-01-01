@@ -65,10 +65,14 @@ public sealed class ClientRegistration(
 
     /// <summary>
     /// Gets the keys that the registration presents for one call, used in place of <see cref="KeyRing"/> when set. The
-    /// caller owns the keys and disposes them.
+    /// registration keeps its own copy of the list; the keys stay the caller's to dispose.
     /// </summary>
     // See ADR-1563.
-    public IReadOnlyList<SecretKey>? Credentials { get; init; }
+    public IReadOnlyList<SecretKey>? Credentials
+    {
+        get;
+        init => field = value is null ? null : [.. value];
+    }
 
     /// <summary>
     /// Gets the JOSE <c>alg</c> names that ID tokens of this client may be signed with, which is the

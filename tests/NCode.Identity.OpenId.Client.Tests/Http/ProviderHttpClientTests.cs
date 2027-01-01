@@ -184,6 +184,25 @@ public class ProviderHttpClientTests : BaseTests
     }
 
     [Fact]
+    public async Task SendAsync_WithHttpRequestExceptionAndAQueryString_ThrowsWithoutTheQuery()
+    {
+        var inner = new HttpRequestException("boom");
+        var handler = new StubHttpMessageHandler((_, _) => throw inner);
+        var client = CreateClient(handler);
+        using var request = new HttpRequestMessage(
+            HttpMethod.Get,
+            "https://idp.example/token?secret=1"
+        );
+
+        var exception = await Assert.ThrowsAsync<OpenIdProviderException>(() =>
+            client.SendAsync(request, CancellationToken.None).AsTask()
+        );
+
+        Assert.Contains("https://idp.example/token", exception.Message);
+        Assert.DoesNotContain("secret", exception.Message);
+    }
+
+    [Fact]
     public async Task SendAsync_WhenTheBodyBreaksOff_ThrowsWithInnerException()
     {
         var inner = new IOException("The response ended prematurely.");

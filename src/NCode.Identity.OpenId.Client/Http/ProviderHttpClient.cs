@@ -44,13 +44,14 @@ internal class ProviderHttpClient(
             StringComparison.Ordinal
         );
         var totalTimeout = isUpstream ? Options.Upstream.TotalTimeout : Options.TotalTimeout;
+        var address = Describe(request.RequestUri);
         var maxResponseSizeBytes = isUpstream
             ? Options.Upstream.MaxResponseSizeBytes
             : Options.MaxResponseSizeBytes;
 
         if (isUpstream && request.RequestUri?.Scheme != Uri.UriSchemeHttps)
             throw new OpenIdProviderException(
-                $"The upstream request to '{request.RequestUri}' is not an https URL."
+                $"The upstream request to '{address}' is not an https URL."
             );
 
         using var timeoutSource = CancellationTokenSource.CreateLinkedTokenSource(
@@ -78,7 +79,7 @@ internal class ProviderHttpClient(
             );
             if (!withinLimit)
                 throw new OpenIdProviderException(
-                    $"The response from '{request.RequestUri}' is larger than {maxResponseSizeBytes} bytes."
+                    $"The response from '{address}' is larger than {maxResponseSizeBytes} bytes."
                 );
 
             var content = body.WrittenMemory;
@@ -150,15 +151,12 @@ internal class ProviderHttpClient(
         catch (OperationCanceledException exception)
             when (!cancellationToken.IsCancellationRequested)
         {
-            throw new OpenIdProviderException(
-                $"The request to '{request.RequestUri}' timed out.",
-                exception
-            );
+            throw new OpenIdProviderException($"The request to '{address}' timed out.", exception);
         }
         catch (HttpRequestException exception)
         {
             throw new OpenIdProviderException(
-                $"The OpenID provider at '{request.RequestUri}' could not be reached.",
+                $"The OpenID provider at '{address}' could not be reached.",
                 exception
             );
         }
@@ -167,24 +165,36 @@ internal class ProviderHttpClient(
         catch (IOException exception)
         {
             throw new OpenIdProviderException(
-                $"The response from '{request.RequestUri}' broke off before it was complete.",
+                $"The response from '{address}' broke off before it was complete.",
                 exception
             );
         }
         catch (JsonException exception)
         {
             throw new OpenIdProviderException(
-                $"The response from '{request.RequestUri}' is not valid JSON.",
+                $"The response from '{address}' is not valid JSON.",
                 exception
             );
         }
         catch (DecoderFallbackException exception)
         {
             throw new OpenIdProviderException(
-                $"The response from '{request.RequestUri}' is not valid UTF-8.",
+                $"The response from '{address}' is not valid UTF-8.",
                 exception
             );
         }
+    }
+
+    /// <summary>
+    /// Describes a request address for a message without its query string or fragment, which can carry secrets.
+    /// </summary>
+    /// <param name="uri">The address of the request.</param>
+    /// <returns>The scheme, authority and path of an absolute address; otherwise a generic description.</returns>
+    private static string Describe(Uri? uri)
+    {
+        return uri is { IsAbsoluteUri: true }
+            ? uri.GetLeftPart(UriPartial.Path)
+            : "a relative address";
     }
 
     /// <summary>

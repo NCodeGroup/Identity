@@ -125,17 +125,21 @@ internal sealed class OpenIdClientOptionsValidator : IValidateOptions<OpenIdClie
             nameof(upstream.FailureLifetime),
             upstream.FailureLifetime
         );
-        AddNonPositiveTimeFailure(
+        AddTimeoutRangeFailure(
             failures,
-            nameof(upstream.AttemptTimeout),
+            $"Upstream:{nameof(upstream.AttemptTimeout)}",
             upstream.AttemptTimeout
         );
-        AddNonPositiveTimeFailure(failures, nameof(upstream.TotalTimeout), upstream.TotalTimeout);
+        AddTimeoutRangeFailure(
+            failures,
+            $"Upstream:{nameof(upstream.TotalTimeout)}",
+            upstream.TotalTimeout
+        );
 
-        if (upstream.MaxResponseSizeBytes <= 0)
+        if (upstream.MaxResponseSizeBytes < MinMaxResponseSizeBytes)
         {
             failures.Add(
-                $"{nameof(OpenIdClientOptions)}.Upstream:{nameof(upstream.MaxResponseSizeBytes)} must be greater than zero; it is {upstream.MaxResponseSizeBytes}."
+                $"{nameof(OpenIdClientOptions)}.Upstream:{nameof(upstream.MaxResponseSizeBytes)} must be at least {MinMaxResponseSizeBytes}; it is {upstream.MaxResponseSizeBytes}."
             );
         }
 
@@ -154,6 +158,22 @@ internal sealed class OpenIdClientOptionsValidator : IValidateOptions<OpenIdClie
         }
     }
 
+    /// <summary>
+    /// Adds a failure when a value that feeds a timer is outside the range the timers accept.
+    /// </summary>
+    /// <param name="failures">The failures to add to.</param>
+    /// <param name="label">The option's name, as it appears after the options type in the message.</param>
+    /// <param name="value">The value to check.</param>
+    private static void AddTimeoutRangeFailure(List<string> failures, string label, TimeSpan value)
+    {
+        if (value >= MinTimeout && value <= MaxTimeout)
+            return;
+
+        failures.Add(
+            $"{nameof(OpenIdClientOptions)}.{label} must be between {MinTimeout} and {MaxTimeout}; it is {value}."
+        );
+    }
+
     private static void AddNonPositiveTimeFailure(
         List<string> failures,
         string member,
@@ -170,19 +190,16 @@ internal sealed class OpenIdClientOptionsValidator : IValidateOptions<OpenIdClie
 
     private static void AddHttpFailures(OpenIdClientOptions options, List<string> failures)
     {
-        if (options.AttemptTimeout < MinTimeout || options.AttemptTimeout > MaxTimeout)
-        {
-            failures.Add(
-                $"{nameof(OpenIdClientOptions)}.{nameof(OpenIdClientOptions.AttemptTimeout)} must be between {MinTimeout} and {MaxTimeout}; it is {options.AttemptTimeout}."
-            );
-        }
-
-        if (options.TotalTimeout < MinTimeout || options.TotalTimeout > MaxTimeout)
-        {
-            failures.Add(
-                $"{nameof(OpenIdClientOptions)}.{nameof(OpenIdClientOptions.TotalTimeout)} must be between {MinTimeout} and {MaxTimeout}; it is {options.TotalTimeout}."
-            );
-        }
+        AddTimeoutRangeFailure(
+            failures,
+            nameof(OpenIdClientOptions.AttemptTimeout),
+            options.AttemptTimeout
+        );
+        AddTimeoutRangeFailure(
+            failures,
+            nameof(OpenIdClientOptions.TotalTimeout),
+            options.TotalTimeout
+        );
 
         if (options.AttemptTimeout > options.TotalTimeout)
         {

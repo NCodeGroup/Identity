@@ -81,13 +81,24 @@ public static class DefaultRegistration
                     return new ProviderResilienceHandler(pipelines, OpenIdClientTransports.Host);
                 });
 
-            // The upstream client reaches a tenant's connections; its primary handler is configured by the package that
-            // guards its outbound connections.
+            // The upstream client reaches a tenant's connections; its primary handler refuses every connection until
+            // the package that guards outbound connections replaces it.
             serviceCollection
                 .AddHttpClient(OpenIdClientDefaults.UpstreamHttpClientName)
                 .ConfigureHttpClient(static client => client.Timeout = Timeout.InfiniteTimeSpan)
                 .ConfigurePrimaryHttpMessageHandler(static () =>
-                    new SocketsHttpHandler { AllowAutoRedirect = false, UseCookies = false }
+                    new SocketsHttpHandler
+                    {
+                        AllowAutoRedirect = false,
+                        UseCookies = false,
+                        ConnectCallback = static (_, _) =>
+                        {
+                            var exception = new InvalidOperationException(
+                                "The upstream transport has no outbound guard; register one, as AddOpenIdConnectConnections does."
+                            );
+                            return ValueTask.FromException<Stream>(exception);
+                        },
+                    }
                 )
                 .AddHttpMessageHandler(static serviceProvider =>
                 {

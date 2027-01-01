@@ -1,6 +1,7 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: Apache-2.0
 
+using System.Net;
 using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -62,7 +63,83 @@ public class DefaultRegistrationTests : BaseTests
     {
         var services = CreateServices(out var clientBuilder);
         clientBuilder.AddOpenIdConnectConnections();
+        AddRecordingGuard(services);
         await using var serviceProvider = services.BuildServiceProvider();
+
+        var metadata = await GetMetadataOfPrivateIssuerAsync(
+            serviceProvider,
+            CancellationToken.None
+        );
+
+        Assert.Null(metadata);
+        var guard = Assert.IsType<RecordingForgeryGuard>(
+            serviceProvider.GetRequiredService<IOutboundHttpForgeryGuard>()
+        );
+        Assert.IsType<OutboundAddressRefusedException>(guard.LastException);
+    }
+
+    [Fact]
+    public async Task AddOpenIdConnectConnections_WhenCalled_ConfiguresTheUpstreamHandlerWithTheGuard()
+    {
+        var services = CreateServices(out var clientBuilder);
+        clientBuilder.AddOpenIdConnectConnections();
+        AddRecordingGuard(services);
+        await using var serviceProvider = services.BuildServiceProvider();
+
+        var handler = serviceProvider
+            .GetRequiredService<IHttpMessageHandlerFactory>()
+            .CreateHandler(OpenIdClientDefaults.UpstreamHttpClientName);
+        while (handler is DelegatingHandler delegating)
+            handler = delegating.InnerHandler!;
+        var socketsHandler = Assert.IsType<SocketsHttpHandler>(handler);
+        Assert.NotNull(socketsHandler.ConnectCallback);
+
+        await GetMetadataOfPrivateIssuerAsync(serviceProvider, CancellationToken.None);
+
+        var guard = Assert.IsType<RecordingForgeryGuard>(
+            serviceProvider.GetRequiredService<IOutboundHttpForgeryGuard>()
+        );
+        Assert.NotNull(guard.LastException);
+    }
+
+    #endregion
+
+    private static void AddRecordingGuard(ServiceCollection services) =>
+        services.AddSingleton<IOutboundHttpForgeryGuard>(
+            serviceProvider => new RecordingForgeryGuard(
+                ActivatorUtilities.CreateInstance<DefaultOutboundHttpForgeryGuard>(serviceProvider)
+            )
+        );
+
+    private sealed class RecordingForgeryGuard(IOutboundHttpForgeryGuard inner)
+        : IOutboundHttpForgeryGuard
+    {
+        public Exception? LastException { get; private set; }
+
+        public async ValueTask<Stream> ConnectAsync(
+            SocketsHttpConnectionContext context,
+            CancellationToken cancellationToken
+        )
+        {
+            try
+            {
+                return await inner.ConnectAsync(context, cancellationToken);
+            }
+            catch (Exception exception)
+            {
+                LastException = exception;
+                throw;
+            }
+        }
+
+        public bool IsDisallowedAddress(IPAddress address) => inner.IsDisallowedAddress(address);
+    }
+
+    private async ValueTask<OpenIdProviderMetadata?> GetMetadataOfPrivateIssuerAsync(
+        ServiceProvider serviceProvider,
+        CancellationToken cancellationToken
+    )
+    {
         var provider = new OpenIdConnectProvider(
             serviceProvider.GetRequiredService<IProviderMetadataResolver>(),
             serviceProvider.GetRequiredService<IProviderKeySetResolver>(),
@@ -96,14 +173,6 @@ public class DefaultRegistrationTests : BaseTests
             Settings = CreateStrictMock<IReadOnlySettingCollection>().Object,
         };
 
-        var metadata = await provider.GetMetadataOrDefaultAsync(
-            connection,
-            options,
-            CancellationToken.None
-        );
-
-        Assert.Null(metadata);
+        return await provider.GetMetadataOrDefaultAsync(connection, options, cancellationToken);
     }
-
-    #endregion
 }

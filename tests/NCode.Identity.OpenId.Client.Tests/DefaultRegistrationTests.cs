@@ -200,6 +200,36 @@ public sealed class DefaultRegistrationTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task AddOpenIdClientLibrary_UpstreamClientRefusesToConnectUntilAGuardIsRegistered()
+    {
+        JwtBuilder.AddOpenIdClientLibrary();
+
+        var provider = BuildProvider();
+
+        var handler = provider
+            .GetRequiredService<IHttpMessageHandlerFactory>()
+            .CreateHandler(OpenIdClientDefaults.UpstreamHttpClientName);
+        while (handler is DelegatingHandler delegating)
+            handler = delegating.InnerHandler!;
+        var socketsHandler = Assert.IsType<SocketsHttpHandler>(handler);
+        Assert.NotNull(socketsHandler.ConnectCallback);
+
+        using var client = provider
+            .GetRequiredService<IHttpClientFactory>()
+            .CreateClient(OpenIdClientDefaults.UpstreamHttpClientName);
+        using var request = new HttpRequestMessage(
+            HttpMethod.Post,
+            new Uri("https://idp.example/token")
+        );
+
+        var exception = await Assert.ThrowsAsync<HttpRequestException>(() =>
+            client.SendAsync(request, CancellationToken.None)
+        );
+
+        Assert.IsType<InvalidOperationException>(exception.InnerException);
+    }
+
+    [Fact]
     public void AddOpenIdClientLibrary_DisablesTheHttpClientTimeout()
     {
         JwtBuilder.AddOpenIdClientLibrary();

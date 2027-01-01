@@ -36,6 +36,17 @@ public sealed class LocalAccountSecondFactorNotifierTests : BaseSignedInAccountT
         );
     }
 
+    // The notifier logs every exception of a notice, a strict mock's refusal included, so a log entry that no test read
+    // and cleared is a notice the test doesn't expect.
+    protected override void Dispose(bool disposing)
+    {
+        base.Dispose(disposing);
+        if (!disposing)
+            return;
+
+        Assert.Empty(Logger.Collector.GetSnapshot());
+    }
+
     private void SetupTransport(bool isConfigured) =>
         MockMailTransport.SetupGet(x => x.IsConfigured).Returns(isConfigured).Verifiable();
 
@@ -51,6 +62,14 @@ public sealed class LocalAccountSecondFactorNotifierTests : BaseSignedInAccountT
             )
             .Returns(ValueTask.CompletedTask)
             .Verifiable();
+
+    private void SetupNoSend() =>
+        MockMailSender
+            .Setup(x =>
+                x.SendAsync(It.IsAny<LocalAccountNoticeMail>(), It.IsAny<CancellationToken>())
+            )
+            .Returns(ValueTask.CompletedTask)
+            .Verifiable(Times.Never());
 
     #region NotifyAddedAsync Tests
 
@@ -71,6 +90,8 @@ public sealed class LocalAccountSecondFactorNotifierTests : BaseSignedInAccountT
     [InlineData("")]
     public async Task NotifyAddedAsync_AccountWithoutAnAddress_QueuesNothing(string? email)
     {
+        SetupNoSend();
+
         await Notifier.NotifyAddedAsync(
             MockContext.Object,
             CreateAccount(email: email),
@@ -83,6 +104,7 @@ public sealed class LocalAccountSecondFactorNotifierTests : BaseSignedInAccountT
     public async Task NotifyAddedAsync_NoMailTransport_QueuesNothing()
     {
         SetupTransport(isConfigured: false);
+        SetupNoSend();
 
         await Notifier.NotifyAddedAsync(MockContext.Object, CreateAccount(), Locale, KindName);
     }
@@ -108,6 +130,7 @@ public sealed class LocalAccountSecondFactorNotifierTests : BaseSignedInAccountT
         Assert.Equal(LogLevel.Error, record.Level);
         Assert.Same(exception, record.Exception);
         Assert.DoesNotContain(Email, record.Message, StringComparison.Ordinal);
+        Logger.Collector.Clear();
     }
 
     #endregion

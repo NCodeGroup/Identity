@@ -70,6 +70,9 @@ public sealed class InteractiveSecurityEndpointHandlerTests : IAsyncLifetime
     // The proof of the session, which the handler's calls read and change as the coordination record does.
     private InteractiveSessionProof? Proof { get; set; }
 
+    // Whether the session of the cookie is still active.
+    private bool IsSessionActive { get; set; } = true;
+
     public InteractiveSecurityEndpointHandlerTests()
     {
         Principal = new ClaimsPrincipal(
@@ -115,9 +118,12 @@ public sealed class InteractiveSecurityEndpointHandlerTests : IAsyncLifetime
 
     public Task InitializeAsync() => Task.CompletedTask;
 
+    // The proof recorder logs every exception of its writes, a strict mock's refusal included, so a log entry that no
+    // test read and cleared is a write the test doesn't expect.
     public async Task DisposeAsync()
     {
         MockRepository.Verify();
+        Assert.Empty(Logger.Collector.GetSnapshot());
         Bundle.Dispose();
         await ServiceProvider.DisposeAsync();
     }
@@ -332,6 +338,19 @@ public sealed class InteractiveSecurityEndpointHandlerTests : IAsyncLifetime
             .Returns(ValueTask.CompletedTask)
             .Verifiable();
 
+    private void SetupNoStartedProof() =>
+        MockProofs
+            .Setup(x =>
+                x.StartAsync(
+                    It.IsAny<OpenIdContext>(),
+                    It.IsAny<string>(),
+                    It.IsAny<bool>(),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .Returns(ValueTask.CompletedTask)
+            .Verifiable(Times.Never());
+
     private void SetupUpdateProof() =>
         MockProofs
             .Setup(x =>
@@ -399,7 +418,7 @@ public sealed class InteractiveSecurityEndpointHandlerTests : IAsyncLifetime
                         It.IsAny<CancellationToken>()
                     )
                 )
-                .ReturnsAsync(true)
+                .ReturnsAsync(IsSessionActive)
                 .Verifiable();
             mockFeature.SetupGet(x => x.OpenIdContext).Returns(MockContext.Object).Verifiable();
         }
@@ -480,6 +499,24 @@ public sealed class InteractiveSecurityEndpointHandlerTests : IAsyncLifetime
             cancellationToken
         );
 
+    private async ValueTask AssertRedirectsToTheLoginAsync(
+        Func<InteractiveSecurityEndpointHandler, HttpContext, ValueTask<IResult>> call,
+        CancellationToken cancellationToken
+    )
+    {
+        var result = await CallAsync(
+            call,
+            [CreateFactor("totp", readsState: false)],
+            query: "",
+            isSignedIn: false,
+            resolvesConnection: null,
+            buildsPaths: true,
+            cancellationToken
+        );
+
+        AssertRedirects("/acme/account/login?ReturnUrl=%2Facme%2Faccount%2Fsecurity", result);
+    }
+
     private static async ValueTask<string> ReadHtmlAsync(
         IResult result,
         CancellationToken cancellationToken
@@ -507,6 +544,7 @@ public sealed class InteractiveSecurityEndpointHandlerTests : IAsyncLifetime
         var record = Assert.Single(Logger.Collector.GetSnapshot());
         Assert.Equal(41001, record.Id.Id);
         Assert.Equal(LogLevel.Error, record.Level);
+        Logger.Collector.Clear();
     }
 
     private static Func<
@@ -534,12 +572,17 @@ public sealed class InteractiveSecurityEndpointHandlerTests : IAsyncLifetime
         InteractiveSecurityEndpointHandler,
         HttpContext,
         ValueTask<IResult>
-    > PostEnroll(string? kind = "totp", string? code = "123456", string? name = "Phone") =>
+    > PostEnroll(
+        string? kind = "totp",
+        string? flow = "flow-1",
+        string? code = "123456",
+        string? name = "Phone"
+    ) =>
         (handler, httpContext) =>
             handler.PostConfirmEnrollmentAsync(
                 httpContext,
                 kind,
-                "flow-1",
+                flow,
                 code,
                 name,
                 uiLocales: null
@@ -614,11 +657,32 @@ public sealed class InteractiveSecurityEndpointHandlerTests : IAsyncLifetime
     [Fact]
     public async Task GetSecurityPageAsync_WithoutASession_RedirectsToTheLogin()
     {
+        await AssertRedirectsToTheLoginAsync(
+            (handler, httpContext) => handler.GetSecurityPageAsync(httpContext),
+            CancellationToken.None
+        );
+    }
+
+    [Fact]
+    public async Task GetSecurityPageAsync_SessionThatEnded_ClearsTheCookieAndRedirectsToTheLogin()
+    {
+        IsSessionActive = false;
+        MockAuthentication
+            .Setup(x =>
+                x.SignOutAsync(
+                    It.IsAny<HttpContext>(),
+                    InteractiveAuthenticationDefaults.CookieSchemeName,
+                    It.IsAny<AuthenticationProperties?>()
+                )
+            )
+            .Returns(Task.CompletedTask)
+            .Verifiable();
+
         var result = await CallAsync(
             (handler, httpContext) => handler.GetSecurityPageAsync(httpContext),
             [CreateFactor("totp", readsState: false)],
             query: "",
-            isSignedIn: false,
+            isSignedIn: true,
             resolvesConnection: null,
             buildsPaths: true,
             CancellationToken.None
@@ -661,6 +725,57 @@ public sealed class InteractiveSecurityEndpointHandlerTests : IAsyncLifetime
         );
 
         Assert.IsType<NotFound>(result);
+    }
+
+    [Fact]
+    public async Task GetSecurityPageAsync_PrincipalWithoutAConnection_IsNotFound()
+    {
+        var identity = Assert.Single(Principal.Identities);
+        identity.RemoveClaim(identity.FindFirst(ConnectionClaimTypes.Connection));
+        MockContext.Setup(x => x.GetSubjectId(Principal)).Returns("subject-1").Verifiable();
+        SetupCredentials([]);
+
+        var result = await CallAsync(
+            (handler, httpContext) => handler.GetSecurityPageAsync(httpContext),
+            [CreateFactor("totp", readsState: false)],
+            query: "",
+            isSignedIn: true,
+            resolvesConnection: null,
+            buildsPaths: false,
+            CancellationToken.None
+        );
+
+        Assert.IsType<NotFound>(result);
+    }
+
+    [Theory]
+    [InlineData("removed", true)]
+    [InlineData("another", false)]
+    public async Task GetSecurityPageAsync_Status_ShowsTheMessageOfAKnownOne(
+        string status,
+        bool isShown
+    )
+    {
+        SetupPage();
+        SetupCredentials([]);
+        MockEnroller
+            .Setup(x =>
+                x.CanEnrollAsync(
+                    It.IsAny<InteractiveSecondFactorEnrollmentContext>(),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .ReturnsAsync(false)
+            .Verifiable();
+
+        var result = await CallAsync(
+            (handler, httpContext) => handler.GetSecurityPageAsync(httpContext),
+            query: "?status=" + status
+        );
+
+        var html = await ReadHtmlAsync(result, CancellationToken.None);
+        var message = TestLocales.Xx.Messages.SecurityRemovedStatus;
+        Assert.Equal(isShown, html.Contains(message, StringComparison.Ordinal));
     }
 
     [Theory]
@@ -722,6 +837,15 @@ public sealed class InteractiveSecurityEndpointHandlerTests : IAsyncLifetime
     #endregion
 
     #region GetConfirmPageAsync Tests
+
+    [Fact]
+    public async Task GetConfirmPageAsync_WithoutASession_RedirectsToTheLogin()
+    {
+        await AssertRedirectsToTheLoginAsync(
+            (handler, httpContext) => handler.GetConfirmPageAsync(httpContext),
+            CancellationToken.None
+        );
+    }
 
     [Fact]
     public async Task GetConfirmPageAsync_NoProof_AsksForThePassword()
@@ -820,6 +944,15 @@ public sealed class InteractiveSecurityEndpointHandlerTests : IAsyncLifetime
     #region PostConfirmAsync Tests
 
     [Fact]
+    public async Task PostConfirmAsync_WithoutASession_RedirectsToTheLogin()
+    {
+        await AssertRedirectsToTheLoginAsync(
+            PostConfirm(password: "password"),
+            CancellationToken.None
+        );
+    }
+
+    [Fact]
     public async Task PostConfirmAsync_RightPasswordWithoutAnAuthenticator_StartsAProof()
     {
         SetupStartProof();
@@ -888,18 +1021,19 @@ public sealed class InteractiveSecurityEndpointHandlerTests : IAsyncLifetime
     [Fact]
     public async Task PostConfirmAsync_WrongPassword_StartsNoProof()
     {
+        SetupNoStartedProof();
         SetupCredentials([]);
         SetupPassword(isConfirmed: false);
 
         var result = await CallAsync(PostConfirm(password: "password"));
 
         AssertRedirects(ConfirmForSecurity + "&error=invalid_password", result);
-        Assert.Null(Proof);
     }
 
     [Fact]
     public async Task PostConfirmAsync_NothingPosted_IsRefused()
     {
+        SetupNoStartedProof();
         SetupCredentials([]);
 
         var result = await CallAsync(PostConfirm());
@@ -1080,6 +1214,12 @@ public sealed class InteractiveSecurityEndpointHandlerTests : IAsyncLifetime
             .Verifiable();
 
     [Fact]
+    public async Task PostBeginEnrollmentAsync_WithoutASession_RedirectsToTheLogin()
+    {
+        await AssertRedirectsToTheLoginAsync(PostBegin("totp"), CancellationToken.None);
+    }
+
+    [Fact]
     public async Task PostBeginEnrollmentAsync_Proof_RedirectsToTheEnrollment()
     {
         SetupReadProof();
@@ -1157,6 +1297,12 @@ public sealed class InteractiveSecurityEndpointHandlerTests : IAsyncLifetime
             .Verifiable();
 
     [Fact]
+    public async Task GetEnrollPageAsync_WithoutASession_RedirectsToTheLogin()
+    {
+        await AssertRedirectsToTheLoginAsync(GetEnroll, CancellationToken.None);
+    }
+
+    [Fact]
     public async Task GetEnrollPageAsync_PendingEnrollment_ShowsItsSetup()
     {
         SetupPage();
@@ -1226,6 +1372,12 @@ public sealed class InteractiveSecurityEndpointHandlerTests : IAsyncLifetime
     #endregion
 
     #region PostConfirmEnrollmentAsync Tests
+
+    [Fact]
+    public async Task PostConfirmEnrollmentAsync_WithoutASession_RedirectsToTheLogin()
+    {
+        await AssertRedirectsToTheLoginAsync(PostEnroll(), CancellationToken.None);
+    }
 
     [Theory]
     [InlineData("Phone", "Phone")]
@@ -1329,12 +1481,18 @@ public sealed class InteractiveSecurityEndpointHandlerTests : IAsyncLifetime
         AssertRedirects(ConfirmForEnroll, result);
     }
 
-    [Fact]
-    public async Task PostConfirmEnrollmentAsync_UnknownKind_ReturnsWithAnError()
+    [Theory]
+    [InlineData("other", "flow-1")]
+    [InlineData(null, "flow-1")]
+    [InlineData("totp", null)]
+    public async Task PostConfirmEnrollmentAsync_UnknownKindOrNoFlow_ReturnsWithAnError(
+        string? kind,
+        string? flow
+    )
     {
         SetupCredentials([]);
 
-        var result = await CallAsync(PostEnroll(kind: "other"));
+        var result = await CallAsync(PostEnroll(kind, flow));
 
         AssertRedirects(SecurityPath + "?error=second_factor_unavailable", result);
     }
@@ -1342,6 +1500,12 @@ public sealed class InteractiveSecurityEndpointHandlerTests : IAsyncLifetime
     #endregion
 
     #region PostRemoveAsync Tests
+
+    [Fact]
+    public async Task PostRemoveAsync_WithoutASession_RedirectsToTheLogin()
+    {
+        await AssertRedirectsToTheLoginAsync(PostRemove("credential-1"), CancellationToken.None);
+    }
 
     [Fact]
     public async Task PostRemoveAsync_HeldFactor_EndsTheOtherSessions()

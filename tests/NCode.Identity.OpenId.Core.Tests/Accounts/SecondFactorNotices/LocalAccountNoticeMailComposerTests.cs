@@ -1,6 +1,7 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: Apache-2.0
 
+using System.Text;
 using NCode.Buffers;
 using NCode.Identity.OpenId.Accounts.Authentication.SecondFactorNotices;
 using Xunit;
@@ -34,6 +35,17 @@ public sealed class LocalAccountNoticeMailComposerTests
         var stream = await message.TextBody.ReadAsStreamAsync(CancellationToken.None);
         using var reader = new StreamReader(stream, SecureEncoding.UTF8, leaveOpen: true);
         Assert.Equal("Votre second facteur a été ajouté.", await reader.ReadToEndAsync());
+    }
+
+    [Fact]
+    public async Task ComposeAsync_BodyWithALoneSurrogate_Throws()
+    {
+        var composer = new LocalAccountNoticeMailComposer();
+        var model = new LocalAccountNoticeMail("user@example.com", null, "The subject", "\uD800");
+
+        await Assert.ThrowsAsync<EncoderFallbackException>(async () =>
+            await composer.ComposeAsync(model, CancellationToken.None)
+        );
     }
 
     #endregion

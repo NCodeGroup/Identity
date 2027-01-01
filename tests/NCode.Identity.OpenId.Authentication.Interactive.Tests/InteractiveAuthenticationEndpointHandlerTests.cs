@@ -45,7 +45,13 @@ public sealed class InteractiveAuthenticationEndpointHandlerTests : IDisposable
     private MockRepository MockRepository { get; } = new(MockBehavior.Strict);
     private FakeLogger<InteractiveSessionProofRecorder> Logger { get; } = new();
 
-    public void Dispose() => MockRepository.Verify();
+    // The proof recorder logs every exception of its writes, a strict mock's refusal included, so a log entry that no
+    // test read and cleared is a write the test doesn't expect.
+    public void Dispose()
+    {
+        MockRepository.Verify();
+        Assert.Empty(Logger.Collector.GetSnapshot());
+    }
 
     #region ResolveSafeReturnUrl Tests
 
@@ -1564,6 +1570,96 @@ public sealed class InteractiveAuthenticationEndpointHandlerTests : IDisposable
     }
 
     [Fact]
+    public async Task PostLoginAsync_AuthenticatorThatCannotComplete_RefusesAccessDenied()
+    {
+        var authenticator = CreateFactor(
+            SecondFactorKinds.Totp,
+            isStandalone: true,
+            raises: true,
+            state: InteractiveSecondFactorState.Create(holdsCredential: true, canComplete: false),
+            readsKind: false
+        );
+
+        var result = await PostLoginWithFactorsAsync(
+            CreateConnection(),
+            [authenticator.Object],
+            MockRepository.Create<IAuthenticationService>(),
+            selectsLocale: false,
+            redirects: true,
+            refuses: true,
+            CancellationToken.None
+        );
+
+        var redirect = Assert.IsType<RedirectHttpResult>(result);
+        Assert.Contains("error=access_denied", redirect.Url, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task PostLoginAsync_EmailMfaRequired_BeginsTheMailedCode()
+    {
+        var emailCode = CreateFactor(
+            SecondFactorKinds.EmailCode,
+            isStandalone: false,
+            raises: false,
+            state: InteractiveSecondFactorState.Create(holdsCredential: false, canComplete: true),
+            beginResult: InteractiveSecondFactorBeginResult.Accepted("flow-9", isDelivered: true)
+        );
+        var mockAuthentication = MockRepository.Create<IAuthenticationService>();
+        mockAuthentication
+            .Setup(x =>
+                x.SignInAsync(
+                    It.IsAny<HttpContext>(),
+                    InteractiveAuthenticationDefaults.PendingSignInSchemeName,
+                    It.IsAny<ClaimsPrincipal>(),
+                    It.Is<AuthenticationProperties?>(properties =>
+                        properties != null
+                        && properties.Items["second_factor_kind"] == SecondFactorKinds.EmailCode
+                    )
+                )
+            )
+            .Returns(Task.CompletedTask)
+            .Verifiable();
+
+        var result = await PostLoginWithFactorsAsync(
+            CreateConnection(mfaRequired: false, emailMfaRequired: true),
+            [emailCode.Object],
+            mockAuthentication,
+            selectsLocale: true,
+            redirects: true,
+            refuses: false,
+            CancellationToken.None
+        );
+
+        var redirect = Assert.IsType<RedirectHttpResult>(result);
+        Assert.Contains("/account/login/code", redirect.Url, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task PostLoginAsync_EmailMfaRequiredWithoutAnAddress_RefusesAccessDenied()
+    {
+        var emailCode = CreateFactor(
+            SecondFactorKinds.EmailCode,
+            isStandalone: false,
+            raises: false,
+            state: InteractiveSecondFactorState.Create(holdsCredential: false, canComplete: false),
+            readsKind: false
+        );
+
+        var result = await PostLoginWithFactorsAsync(
+            CreateConnection(mfaRequired: false, emailMfaRequired: true),
+            [emailCode.Object],
+            MockRepository.Create<IAuthenticationService>(),
+            selectsLocale: false,
+            redirects: true,
+            refuses: true,
+            CancellationToken.None
+        );
+
+        var redirect = Assert.IsType<RedirectHttpResult>(result);
+        Assert.Contains("error=access_denied", redirect.Url, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task PostLoginAsync_TwoKindsCanComplete_RedirectsToTheChooser()
     {
         var authenticator = CreateFactor(
@@ -2025,6 +2121,7 @@ public sealed class InteractiveAuthenticationEndpointHandlerTests : IDisposable
         var record = Assert.Single(Logger.Collector.GetSnapshot());
         Assert.Equal(41001, record.Id.Id);
         Assert.Equal(LogLevel.Error, record.Level);
+        Logger.Collector.Clear();
     }
 
     [Fact]
@@ -2917,23 +3014,19 @@ public sealed class InteractiveAuthenticationEndpointHandlerTests : IDisposable
     )
     {
         var mockProofs = MockRepository.Create<IInteractiveSessionProofs>();
-        if (starts)
-        {
-            mockProofs
-                .Setup(x =>
-                    x.StartAsync(
-                        openIdContext,
-                        "session-1",
-                        hasFactor,
-                        It.Is<CancellationToken>(token => token.CanBeCanceled)
-                    )
+        mockProofs
+            .Setup(x =>
+                x.StartAsync(
+                    openIdContext,
+                    "session-1",
+                    hasFactor,
+                    It.Is<CancellationToken>(token => token.CanBeCanceled)
                 )
-                .Returns(() =>
-                    failure is null ? ValueTask.CompletedTask : ValueTask.FromException(failure)
-                )
-                .Verifiable();
-        }
-
+            )
+            .Returns(() =>
+                failure is null ? ValueTask.CompletedTask : ValueTask.FromException(failure)
+            )
+            .Verifiable(starts ? Times.Once() : Times.Never());
         return mockProofs.Object;
     }
 

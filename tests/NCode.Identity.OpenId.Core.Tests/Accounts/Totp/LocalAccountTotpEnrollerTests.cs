@@ -35,6 +35,7 @@ public sealed class LocalAccountTotpEnrollerTests : BaseSignedInAccountTests
     private Mock<ICryptoService> MockCryptoService { get; }
     private Mock<IMailTransport> MockMailTransport { get; }
     private FakeLogger<LocalAccountTotpEnroller> Logger { get; } = new();
+    private FakeLogger<LocalAccountSecondFactorNotifier> NoticeLogger { get; } = new();
     private LocalAccountTotpEnroller Enroller { get; }
     private InteractiveSecondFactorEnrollmentContext Context { get; }
 
@@ -67,18 +68,31 @@ public sealed class LocalAccountTotpEnrollerTests : BaseSignedInAccountTests
                 CreateStrictMock<IMailSender>().Object,
                 MockMailTransport.Object,
                 new FakeTimeProvider(TotpTestData.Now),
-                CreateLooseMock<ILogger<LocalAccountSecondFactorNotifier>>().Object
+                NoticeLogger
             ),
             MockAuditEventRecorder.Object,
             new FakeTimeProvider(TotpTestData.Now),
             Logger
         );
 
+    // The limit check and the notifier log every exception, a strict mock's refusal included, so a log entry that no
+    // test read and cleared is a call the test doesn't expect.
+    protected override void Dispose(bool disposing)
+    {
+        base.Dispose(disposing);
+        if (!disposing)
+            return;
+
+        Assert.Empty(Logger.Collector.GetSnapshot());
+        Assert.Empty(NoticeLogger.Collector.GetSnapshot());
+    }
+
     private void AssertLogsTheFailedLimitCheck()
     {
         var record = Assert.Single(Logger.Collector.GetSnapshot());
         Assert.Equal(40002, record.Id.Id);
         Assert.Equal(LogLevel.Error, record.Level);
+        Logger.Collector.Clear();
     }
 
     private void SetupEnabled(bool isEnabled = true) =>
@@ -494,6 +508,19 @@ public sealed class LocalAccountTotpEnrollerTests : BaseSignedInAccountTests
     }
 
     [Fact]
+    public async Task ConfirmAsync_SecretThatCannotBeRead_IsRefused()
+    {
+        SetupEnabled();
+        SetupAccount(CreateAccount());
+        SetupCount(remaining: 4);
+        SetupReveal(isRevealed: false);
+
+        var result = await ConfirmAsync("123456", "Phone", CancellationToken.None);
+
+        Assert.Equal(InteractiveSecondFactorErrors.EnrollmentEnded, result.Error);
+    }
+
+    [Fact]
     public async Task ConfirmAsync_AnotherRequestConfirmedItFirst_IsRefused()
     {
         SetupHeld(0);
@@ -769,7 +796,6 @@ public sealed class LocalAccountTotpEnrollerTests : BaseSignedInAccountTests
         );
 
         Assert.Equal(CredentialId, result.CredentialId);
-        Assert.Empty(Logger.Collector.GetSnapshot());
     }
 
     [Fact]
@@ -854,6 +880,31 @@ public sealed class LocalAccountTotpEnrollerTests : BaseSignedInAccountTests
 
         Assert.True(result.IsAccepted);
         AssertLogsTheFailedLimitCheck();
+    }
+
+    [Fact]
+    public async Task ConfirmAsync_TheAccountIsGoneAfterTheSave_KeepsAndAuditsTheAuthenticator()
+    {
+        var isSaved = false;
+        MockStoreManager
+            .Setup(x => x.SaveChangesAsync(It.IsAny<CancellationToken>()))
+            .Callback(() =>
+            {
+                isSaved = true;
+                SetupAccount(account: null);
+            })
+            .Returns(ValueTask.CompletedTask)
+            .Verifiable(Times.Once());
+        SetupEnrolledRecorded();
+        MockMailTransport.SetupGet(x => x.IsConfigured).Returns(false).Verifiable();
+
+        var result = await ConfirmBesideAnotherAsync(
+            _ => throw new InvalidOperationException("The credentials of no account are read."),
+            CancellationToken.None
+        );
+
+        Assert.True(isSaved);
+        Assert.Equal(CredentialId, result.CredentialId);
     }
 
     [Fact]

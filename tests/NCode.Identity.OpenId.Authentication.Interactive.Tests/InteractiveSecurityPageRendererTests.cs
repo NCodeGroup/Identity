@@ -82,6 +82,24 @@ public sealed class InteractiveSecurityPageRendererTests
     }
 
     [Fact]
+    public void RenderSecurityPage_KindThatRequiresScript_HidesItsButton()
+    {
+        var option = new InteractiveSecondFactorOption
+        {
+            Kind = "passkey",
+            DisplayName = "Passkey",
+            RequiresScript = true,
+        };
+
+        var html = RenderSecurityPage(Form, [], [option]);
+
+        AssertContains(
+            "<p hidden><button name=\"kind\" type=\"submit\" value=\"passkey\">Passkey</button></p>",
+            html
+        );
+    }
+
+    [Fact]
     public void RenderSecurityPage_Factor_ListsItWithItsMomentsAndAFormThatRemovesIt()
     {
         var factor = CreateFactor(

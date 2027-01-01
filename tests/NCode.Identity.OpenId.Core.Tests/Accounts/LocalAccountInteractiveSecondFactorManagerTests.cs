@@ -1,7 +1,7 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: Apache-2.0
 
-using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Testing;
 using Microsoft.Extensions.Time.Testing;
 using Moq;
 using NCode.Identity.Mail;
@@ -22,6 +22,7 @@ public sealed class LocalAccountInteractiveSecondFactorManagerTests : BaseSigned
     private Mock<IMailSender> MockMailSender { get; }
     private Mock<IMailTransport> MockMailTransport { get; }
     private Mock<IInteractiveSecondFactorEnroller> MockEnroller { get; }
+    private FakeLogger<LocalAccountSecondFactorNotifier> NoticeLogger { get; } = new();
     private LocalAccountInteractiveSecondFactorManager Manager { get; }
 
     public LocalAccountInteractiveSecondFactorManagerTests()
@@ -30,6 +31,17 @@ public sealed class LocalAccountInteractiveSecondFactorManagerTests : BaseSigned
         MockMailTransport = CreateStrictMock<IMailTransport>();
         MockEnroller = CreateStrictMock<IInteractiveSecondFactorEnroller>();
         Manager = CreateManager(AccountFinder);
+    }
+
+    // The notifier logs every exception of a notice, a strict mock's refusal included, so a log entry that no test read
+    // and cleared is a notice the test doesn't expect.
+    protected override void Dispose(bool disposing)
+    {
+        base.Dispose(disposing);
+        if (!disposing)
+            return;
+
+        Assert.Empty(NoticeLogger.Collector.GetSnapshot());
     }
 
     private LocalAccountInteractiveSecondFactorManager CreateManager(
@@ -43,7 +55,7 @@ public sealed class LocalAccountInteractiveSecondFactorManagerTests : BaseSigned
                 MockMailSender.Object,
                 MockMailTransport.Object,
                 new FakeTimeProvider(TotpTestData.Now),
-                CreateLooseMock<ILogger<LocalAccountSecondFactorNotifier>>().Object
+                NoticeLogger
             ),
             MockAuditEventRecorder.Object
         );

@@ -1364,6 +1364,53 @@ public class DefaultTokenExchangeGrantHandlerTests : BaseTests
     }
 
     [Fact]
+    public async Task HandleAsync_WhenTheClockPassesTheSubjectsExpiryDuringTheRequest_StillIssuesWithCreatedWhenBeforeTheBound()
+    {
+        var (mockContext, _) = SetupContextWithErrorFactory();
+        SetupNoActingClient();
+        var expiresAt = UtcNowSeconds + 1;
+        SetupSubjectValidatorSuccess(
+            "subject.jwt",
+            $$"""
+            {"client_id":"{{RequesterClientId}}","sub":"subject-1","exp":{{expiresAt}},
+             "urn:ncode:identity:presented":true}
+            """,
+            new Claim(ConnectionClaimTypes.Connection, ConnectionId)
+        );
+        var mockStoreManager = CreateStrictMock<IStoreManager>();
+        mockStoreManager.Setup(x => x.DisposeAsync()).Returns(ValueTask.CompletedTask).Verifiable();
+        MockStoreManagerFactory
+            .Setup(x => x.CreateAsync(It.IsAny<CancellationToken>()))
+            .Returns(new ValueTask<IStoreManager>(mockStoreManager.Object))
+            .Verifiable();
+        MockPrincipalResolver
+            .Setup(x =>
+                x.ResolvePrincipalIdOrDefaultAsync(
+                    It.IsAny<OpenIdContext>(),
+                    It.IsAny<ClaimsPrincipal>(),
+                    It.IsAny<IStoreManager>(),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .Callback(() => TimeProvider.Advance(TimeSpan.FromSeconds(2)))
+            .Returns(new ValueTask<string?>("principal-1"))
+            .Verifiable();
+
+        var request = await GetIssuedRequestAsync(
+            mockContext,
+            SetupTokenRequest(),
+            OpenIdProtocol.TokenTypeIdentifiers.AccessToken,
+            presented: false,
+            readsClientId: true,
+            CancellationToken.None
+        );
+
+        Assert.Equal(DateTimeOffset.FromUnixTimeSeconds(expiresAt), request.ExpiresNoLaterThan);
+        Assert.Equal(UtcNow, request.CreatedWhen);
+        Assert.True(request.CreatedWhen < request.ExpiresNoLaterThan);
+    }
+
+    [Fact]
     public async Task HandleAsync_WhenTheTenantsTokenCarriesNoPresentedClaim_IssuesWithoutItOrABound()
     {
         var (mockContext, _) = SetupContextWithErrorFactory();

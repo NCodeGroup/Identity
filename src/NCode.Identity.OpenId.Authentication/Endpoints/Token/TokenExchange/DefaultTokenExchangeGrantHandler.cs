@@ -110,6 +110,10 @@ internal class DefaultTokenExchangeGrantHandler(
             return subjectResult.Error;
         }
 
+        // One read of the clock serves every check and the token's creation, so a clock that passes the subject's
+        // expiry mid-request cannot leave the created time after the expiry bound.
+        var createdWhen = TimeProvider.GetUtcNowWithPrecisionInSeconds();
+
         // A token of another issuer was judged through its connection, which is the entitlement: the validator checked
         // its audience, so the client need not be the one it was issued to. See ADR-1565.
         var presentedConnection = subjectResult.Connection;
@@ -179,8 +183,7 @@ internal class DefaultTokenExchangeGrantHandler(
                 JoseClaimNames.Payload.Exp,
                 out var subjectExpiresWhen
             );
-            var utcNow = TimeProvider.GetUtcNowWithPrecisionInSeconds();
-            if (!hasExp || subjectExpiresWhen <= utcNow)
+            if (!hasExp || subjectExpiresWhen <= createdWhen)
             {
                 return errorFactory
                     .InvalidRequest("The subject_token has no expiry later than the request.")
@@ -226,12 +229,11 @@ internal class DefaultTokenExchangeGrantHandler(
                     .WithStatusCode(StatusCodes.Status400BadRequest);
             }
 
-            var utcNowInSeconds = TimeProvider.GetUtcNowWithPrecisionInSeconds();
             if (
                 RefreshTokenExpiration.HasLineageExpired(
                     openIdClient.Settings,
                     authTime.Value,
-                    utcNowInSeconds
+                    createdWhen
                 )
             )
             {
@@ -297,7 +299,7 @@ internal class DefaultTokenExchangeGrantHandler(
                 subjectResult.Principal,
                 cancellationToken
             )
-            : CreatePresentedSubject(
+            : PresentedSubjects.CreateConnectedSubject(
                 openIdContext,
                 presentedConnection,
                 subjectResult.Principal,
@@ -310,7 +312,6 @@ internal class DefaultTokenExchangeGrantHandler(
                 .WithStatusCode(StatusCodes.Status400BadRequest);
         }
 
-        var createdWhen = TimeProvider.GetUtcNowWithPrecisionInSeconds();
         var authenticationProperties = new AuthenticationProperties
         {
             IssuedUtc = ReadSubjectAuthTime(subjectResult.Payload, isPresentedToken, createdWhen),
@@ -592,35 +593,16 @@ internal class DefaultTokenExchangeGrantHandler(
             return null;
         }
 
-        var identity = new ConnectionIdentity
-        {
-            Connection = connection,
-            Subject = subject,
-            Issuer = payload.GetStringOrNull(JoseClaimNames.Payload.Iss),
-            User = principal,
-        };
-        return await PrincipalResolver.ResolvePrincipalIdAsync(
+        var issuer = payload.GetStringOrNull(JoseClaimNames.Payload.Iss);
+        return await PresentedSubjects.ResolvePrincipalIdAsync(
+            PrincipalResolver,
             openIdContext,
-            identity,
+            connection,
+            principal,
+            subject,
+            issuer,
             cancellationToken
         );
-    }
-
-    private static ClaimsPrincipal CreatePresentedSubject(
-        OpenIdContext openIdContext,
-        ResolvedConnection connection,
-        ClaimsPrincipal principal,
-        string principalId
-    )
-    {
-        var connectedSubject = openIdContext.NormalizeSubjectId(principal, principalId);
-        var identity = openIdContext.Environment.GetSubjectIdentity(connectedSubject);
-        var connectionClaim = new Claim(
-            ConnectionClaimTypes.Connection,
-            connection.Connection.ConnectionId
-        );
-        identity.AddClaim(connectionClaim);
-        return connectedSubject;
     }
 
     private static bool IsPresentedTokenIssuedByTenant(JsonElement payload) =>

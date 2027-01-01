@@ -1,7 +1,6 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: Apache-2.0
 
-using System.Security.Claims;
 using System.Text.Json;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Http;
@@ -130,20 +129,17 @@ internal class DefaultJwtBearerGrantHandler(
             return Refuse(openIdContext, connectionName, "missing_subject");
         }
 
-        var identity = new ConnectionIdentity
-        {
-            Connection = connection,
-            Subject = subjectId,
-            Issuer = issuer,
-            User = principal,
-        };
-        var principalId = await PrincipalResolver.ResolvePrincipalIdAsync(
+        var principalId = await PresentedSubjects.ResolvePrincipalIdAsync(
+            PrincipalResolver,
             openIdContext,
-            identity,
+            connection,
+            principal,
+            subjectId,
+            issuer,
             cancellationToken
         );
 
-        var connectedSubject = CreateConnectedSubject(
+        var connectedSubject = PresentedSubjects.CreateConnectedSubject(
             openIdContext,
             connection,
             principal,
@@ -290,23 +286,6 @@ internal class DefaultJwtBearerGrantHandler(
         }
 
         return authTime is { } value && value < createdWhen ? value : createdWhen;
-    }
-
-    private static ClaimsPrincipal CreateConnectedSubject(
-        OpenIdContext openIdContext,
-        ResolvedConnection connection,
-        ClaimsPrincipal principal,
-        string principalId
-    )
-    {
-        var connectedSubject = openIdContext.NormalizeSubjectId(principal, principalId);
-        var identity = openIdContext.Environment.GetSubjectIdentity(connectedSubject);
-        var connectionClaim = new Claim(
-            ConnectionClaimTypes.Connection,
-            connection.Connection.ConnectionId
-        );
-        identity.AddClaim(connectionClaim);
-        return connectedSubject;
     }
 
     // The requested scopes the client is allowed, narrowed by the assertion's own when it names any. A request that

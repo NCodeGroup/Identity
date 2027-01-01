@@ -1124,6 +1124,13 @@ static NCode.Identity.OpenId.Connections.ConnectionAllowances.IsAllowed(NCode.Id
 NCode.Identity.OpenId.Connections.ConnectionStrategyNames
 const NCode.Identity.OpenId.Connections.ConnectionStrategyNames.Local = "local" -> string!
 static NCode.Identity.OpenId.Connections.ConnectionStrategyNames.IsLocal(string? strategy) -> bool
+NCode.Identity.OpenId.Connections.ConnectionCredentials
+NCode.Identity.OpenId.Connections.ConnectionCredentials.ConnectionCredentials(System.Collections.Generic.IEnumerable<NCode.Secrets.Keys.SecretKey!>! keys) -> void
+NCode.Identity.OpenId.Connections.ConnectionCredentials.Dispose() -> void
+NCode.Identity.OpenId.Connections.ConnectionCredentials.Keys.get -> System.Collections.Generic.IReadOnlyList<NCode.Secrets.Keys.SecretKey!>!
+NCode.Identity.OpenId.Connections.IConnectionCredentialProvider
+NCode.Identity.OpenId.Connections.IConnectionCredentialProvider.GetActiveAsync(NCode.Identity.OpenId.Connections.ResolvedConnection! connection, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<NCode.Identity.OpenId.Connections.ConnectionCredentials!>
+NCode.Identity.OpenId.Connections.IConnectionCredentialProvider.GetDecryptionKeysAsync(NCode.Identity.OpenId.Connections.ResolvedConnection! connection, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<NCode.Identity.OpenId.Connections.ConnectionCredentials!>
 NCode.Identity.OpenId.Connections.IConnectionStrategy
 NCode.Identity.OpenId.Connections.IConnectionStrategy.CredentialOptions.get -> System.Collections.Generic.IReadOnlyCollection<string!>!
 NCode.Identity.OpenId.Connections.IConnectionStrategy.IssuerOption.get -> string?

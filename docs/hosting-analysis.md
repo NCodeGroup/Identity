@@ -716,7 +716,7 @@ no problem the product has. Consul can't run it. A small deployment can drop Val
 | **etcd** | ✓, but `AddIdentityCoordination` has no setting for it; the host registers it | No, with three or more members | Not needed |
 | **Consul** | ✗ | No, with three or more servers | Refused at start |
 
-**What the product requires.** `IdentityCoordinationNeeds` lists 19 needs. None asks for more than
+**What the product requires.** `IdentityCoordinationNeeds` lists 24 needs. None asks for more than
 `linearizable-until-failover`, the level that Valkey and PostgreSQL both
 [declare](https://github.com/NCodeGroup/Coordination/blob/v0.36.0/docs/architecture/guarantees.md). etcd's stronger
 `linearizable-across-failover` would go unused.

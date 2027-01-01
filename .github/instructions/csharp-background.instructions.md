@@ -74,13 +74,14 @@ share.
 - 👁 **A count every replica must agree on increments an `ICounterService` counter, never a get-then-set.** A counter is
   incremented with the atomic `IncrementAsync`, which starts a counter for one fixed window, or, for the limits of a
   rate-limit stage, with `IncrementBatchAsync` in batches of at most `CoordinationLimits.MaxBatchIncrements`; a read
-  followed by a write loses concurrent requests. Read a counter this request does not add to (the previous window) with
-  `ReadAsync`. Count what is requested, not what later succeeds: counting only an outcome needs a read before the work
-  and an increment after it. A rate limit or quota is a `RateLimitDescriptor` registered through
-  `ICollectionDataSource<RateLimitDescriptor>` for the surfaces it counts and judged by
-  `IRequestRateLimiter.AcquireAsync` at its stage with the request's `RateLimitScope`, which counts the stage's limits
-  in batches; a limit a tenant sets is a `TenantRateLimit` beside its descriptor; never call the counter service for a
-  limit from an endpoint. See
+  followed by a write loses concurrent requests. A count that belongs to one `IRecordService` record and ends with it,
+  such as the guesses at a one-time code, is a member of that record instead, counted with `CompareAndSwapAsync` before
+  the guess is judged. Read a counter this request does not add to (the previous window) with `ReadAsync`. Count what is
+  requested, not what later succeeds: counting only an outcome needs a read before the work and an increment after it. A
+  rate limit or quota is a `RateLimitDescriptor` registered through `ICollectionDataSource<RateLimitDescriptor>` for the
+  surfaces it counts and judged by `IRequestRateLimiter.AcquireAsync` at its stage with the request's `RateLimitScope`,
+  which counts the stage's limits in batches; a limit a tenant sets is a `TenantRateLimit` beside its descriptor; never
+  call the counter service for a limit from an endpoint. See
   [ADR-1246](../../docs/decisions/1246-rate-limits-are-registered-descriptors-counted-in-shared-coordination-counters.md)
   and
   [ADR-1198](../../docs/decisions/1198-a-daily-quota-counts-a-utc-day-and-a-tier-may-admit-a-bounded-billed-overage.md).

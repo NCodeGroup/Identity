@@ -1,3 +1,9 @@
+import {
+  EMPTY_SECOND_FACTOR_PAGE,
+  readSecondFactorPage,
+  type ServerSecondFactorPage,
+} from './secondFactorPage.js';
+
 /** The non-redirectable authorization error the host rendered at the protocol endpoint. */
 export type ServerAuthorizationError = {
   /** The error code, from the element's `data-error-code` attribute or else its text. */
@@ -46,6 +52,8 @@ export type ServerPage = {
   readonly selectedConnection: string | null;
   /** The redirect connections the login page offers, each with the address its form posts to. */
   readonly redirectConnections: readonly ServerRedirectConnection[];
+  /** The state of a second-factor page, which is empty on every other page. */
+  readonly secondFactor: ServerSecondFactorPage;
 };
 
 /** The state of a page that has no input and reports no error. */
@@ -58,6 +66,7 @@ export const EMPTY_SERVER_PAGE: ServerPage = {
   connections: [],
   selectedConnection: null,
   redirectConnections: [],
+  secondFactor: EMPTY_SECOND_FACTOR_PAGE,
 };
 
 const CARRIED_INPUT_TYPES: ReadonlySet<string> = new Set(['text', 'email', 'password']);
@@ -143,6 +152,7 @@ export function readServerPage(container: HTMLElement, activeElement: Element | 
     connections,
     selectedConnection,
     redirectConnections,
+    secondFactor: readSecondFactorPage(container),
   };
 }
 

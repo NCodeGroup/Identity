@@ -42,10 +42,14 @@ problem document whose `retryAfterSeconds` member repeats `Retry-After`.
 - [ADR-1533](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1533-an-end-user-verifies-an-email-address-resets-a-password-and-signs-in-with-a-second-factor-through-one-time-email-codes.md):
   an end user verifies an email address, resets a password and signs in with a second factor through one-time email
   codes.
+- [ADR-1566](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1566-a-second-factor-is-a-registered-kind-that-a-sign-in-asks-for-through-one-seam.md):
+  a second factor is a registered kind that a sign-in asks for through one seam, and the security page enrolls, lists
+  and removes them.
 - [ADR-1402](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1402-the-interactive-surface-renders-in-the-locale-the-request-prefers-among-the-registered-ui-locales.md):
   the interactive surface renders in the locale the request prefers.
 - [ADR-1246](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1246-rate-limits-are-registered-descriptors-counted-in-shared-coordination-counters.md):
   rate limits are registered descriptors counted in shared coordination counters.
-- [Email codes](https://identity.ncode.io/concepts/email-codes/)
+- [Email codes](https://identity.ncode.io/concepts/email-codes/) and
+  [Second factors](https://identity.ncode.io/concepts/second-factors/)
 - NCode.Identity is pre-release: its API, settings and stored formats change without a deprecation cycle
   ([ADR-1025](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1025-the-family-is-greenfield-and-pre-release-tracks-its-public-api-and-models-auth0-parity-plus.md)).

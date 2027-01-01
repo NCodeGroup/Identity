@@ -166,6 +166,33 @@ public static class InteractiveAuthenticationDefaults
     public const string ConnectionCallbackPath = "/account/connections/{name}/callback";
 
     /// <summary>
+    /// The request path of the self-service security page, where the end user reviews, adds and removes their second
+    /// factors.
+    /// </summary>
+    public const string SecurityPath = "/account/security";
+
+    /// <summary>
+    /// The request path of the page where the signed-in end user confirms their identity before a change of their
+    /// second factors, which its forms post to.
+    /// </summary>
+    public const string SecurityConfirmPath = "/account/security/confirm";
+
+    /// <summary>
+    /// The request path of the page that sets a pending second factor up, which its form posts the confirming code to.
+    /// </summary>
+    public const string SecurityEnrollPath = "/account/security/enroll";
+
+    /// <summary>
+    /// The request path the security page posts to in order to begin the enrollment of a second factor.
+    /// </summary>
+    public const string SecurityEnrollBeginPath = "/account/security/enroll/begin";
+
+    /// <summary>
+    /// The request path the security page posts to in order to remove a second factor.
+    /// </summary>
+    public const string SecurityRemovePath = "/account/security/remove";
+
+    /// <summary>
     /// The name of the JavaScript-readable cookie the login/consent pages echo back as the antiforgery request token,
     /// so the single-page surface can submit an antiforgery-protected form without the server rendering the token.
     /// </summary>

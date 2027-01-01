@@ -2,18 +2,24 @@ import { describe, expect, it } from 'vitest';
 import { en } from './i18n/en.js';
 import {
   describeEmailCodeError,
+  describeEnrollError,
   describeLoginError,
   describePasswordError,
+  describeSecurityError,
   getQueryParam,
   isAccountPath,
   isApplicationsPath,
   isConsentPath,
   isEmailPath,
   isLoginCodePath,
+  isLoginSecondFactorPath,
   isLogoutConfirmPath,
   isPasswordForgotPath,
   isPasswordPath,
   isPasswordResetPath,
+  isSecurityConfirmPath,
+  isSecurityEnrollPath,
+  isSecurityPath,
   isSessionsPath,
   readCookie,
   resolveSurfacePath,
@@ -276,5 +282,44 @@ describe('describeEmailCodeError', () => {
 
   it('defaults an unknown code', () => {
     expect(describeEmailCodeError('boom', en)).toBe(en.emailCodeErrors.fallback);
+  });
+});
+
+describe('the second-factor paths', () => {
+  it.each([
+    ['login/second-factor', isLoginSecondFactorPath],
+    ['security', isSecurityPath],
+    ['security/confirm', isSecurityConfirmPath],
+    ['security/enroll', isSecurityEnrollPath],
+  ])('matches %s alone', (path, matches) => {
+    expect(matches(`/account/${path}`)).toBe(true);
+    expect(matches(`/acme/account/${path}`, TENANT_BASE)).toBe(true);
+    expect(matches(`/account/${path}/other`)).toBe(false);
+    expect(matches('/account')).toBe(false);
+  });
+});
+
+describe('describeSecurityError', () => {
+  it.each([
+    [null, null],
+    ['invalid_password', en.securityErrors.invalidPassword],
+    ['invalid_request', en.emailCodeErrors.missingFields],
+    ['invalid_code', en.emailCodeErrors.invalidCode],
+    ['enrollment_ended', en.securityErrors.enrollmentEnded],
+    ['too_many_credentials', en.securityErrors.tooManyFactors],
+    ['too_many_attempts', en.securityErrors.tooManyAttempts],
+    ['another', en.securityErrors.unavailable],
+  ])('maps %s', (error, message) => {
+    expect(describeSecurityError(error, en)).toBe(message);
+  });
+});
+
+describe('describeEnrollError', () => {
+  it.each([
+    [null, null],
+    ['invalid_name', en.securityErrors.invalidNameFor(40)],
+    ['enrollment_ended', en.securityErrors.enrollmentEnded],
+  ])('maps %s', (error, message) => {
+    expect(describeEnrollError(error, en, 40)).toBe(message);
   });
 });

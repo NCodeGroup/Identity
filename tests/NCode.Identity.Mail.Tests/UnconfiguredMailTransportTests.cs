@@ -7,6 +7,32 @@ namespace NCode.Identity.Mail.Tests;
 
 public class UnconfiguredMailTransportTests : BaseTests
 {
+    private sealed class HostMailTransport : IMailTransport
+    {
+        public ValueTask DeliverAsync(MailMessage message, CancellationToken cancellationToken) =>
+            ValueTask.CompletedTask;
+    }
+
+    #region IsConfigured Property Tests
+
+    [Fact]
+    public void IsConfigured_StandInTransport_IsFalse()
+    {
+        IMailTransport transport = new UnconfiguredMailTransport();
+
+        Assert.False(transport.IsConfigured);
+    }
+
+    [Fact]
+    public void IsConfigured_TransportOfAHost_IsTrue()
+    {
+        IMailTransport transport = new HostMailTransport();
+
+        Assert.True(transport.IsConfigured);
+    }
+
+    #endregion
+
     #region DeliverAsync Tests
 
     [Fact]

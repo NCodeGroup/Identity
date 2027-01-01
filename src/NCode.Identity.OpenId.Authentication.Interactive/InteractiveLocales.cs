@@ -18,8 +18,9 @@ namespace NCode.Identity.OpenId.Authentication.Interactive;
 /// in catalogs of its own, so the page the server renders and the page the bundle draws over it read the same.
 /// </remarks>
 // The bundle's catalogs are frontend/apps/auth/src/i18n/{en,de,es,fr}.ts. A change to a page's wording in one of these
-// locales is made in both: InteractiveLocalesTests reads the catalogs from the build output and fails when a message of
-// a shipped locale is missing from its catalog. See ADR-1402.
+// locales is made in both: InteractiveLocalesTests reads the catalogs from the build output and fails when a catalog
+// lacks a message both sides word. The names of the kinds of second factor are worded here alone: the page carries
+// them, and the bundle shows them as they are. See ADR-1402.
 [PublicAPI]
 public static class InteractiveLocales
 {
@@ -105,8 +106,47 @@ public static class InteractiveLocales
                 RecoveryCodeOption = "Use a recovery code",
                 PasskeyOption = "Use a passkey",
                 TooManyAttemptsError = "Too many attempts. Sign in again later.",
+                ConnectionContinueButton = "Continue",
+                ConnectionContinuePrompt = "Continue to sign in.",
+                SecurityTitle = "Sign-in security",
+                SecurityPrompt =
+                    "A second factor keeps your account safe when someone learns your password.",
+                SecurityFactorsTitle = "Your second factors",
+                SecurityNoFactors = "You have no second factor yet.",
+                SecurityAddTitle = "Add a second factor",
+                SecurityAddedLabel = "Added",
+                SecurityLastUsedLabel = "Last used",
+                SecurityNeverUsed = "Never",
+                SecuritySuspended =
+                    "Suspended after too many wrong codes. Remove it and add it again.",
+                SecurityRemoveButton = "Remove",
+                SecurityEnrolledStatus = "Your second factor was added.",
+                SecurityRemovedStatus =
+                    "The second factor was removed. Your other sessions were signed out.",
+                BackToAccountLink = "Back to your account",
+                SecurityConfirmPrompt = "Enter your password to change your second factors.",
+                SecurityConfirmCodePrompt = "Enter a code from your second factor.",
                 ContinueButton = "Continue",
-                ContinuePrompt = "Continue to sign in.",
+                SecurityEnrollPrompt =
+                    "Add this account to your authenticator app with the setup key. Then enter the code the app shows.",
+                SetupKeyLabel = "Setup key",
+                SetupUriLabel = "Setup address",
+                FactorNameLabel = "Name for this second factor",
+                SecurityEnrollButton = "Add",
+                AuthenticatorAppName = "Authenticator app",
+                InvalidPasswordError = "The password is incorrect.",
+                InvalidNameErrorFormat = "Enter a name of at most {0} characters.",
+                EnrollmentEndedError = "This setup has ended. Start again.",
+                TooManyFactorsError = "Remove a second factor before you add another.",
+                SecondFactorUnavailableError =
+                    "No second factor can confirm this change. Contact your administrator.",
+                ConfirmTooManyAttemptsError = "Too many attempts. Try again later.",
+                SecondFactorAddedMailSubject = "A second factor was added to your account",
+                SecondFactorAddedMailBodyFormat =
+                    "This second factor was added to your account: {0}.\n\nIf you did not add it, change your password and contact your administrator.",
+                SecondFactorRemovedMailSubject = "A second factor was removed from your account",
+                SecondFactorRemovedMailBodyFormat =
+                    "This second factor was removed from your account: {0}.\n\nIf you did not remove it, change your password and contact your administrator.",
             }
         );
 
@@ -199,8 +239,50 @@ public static class InteractiveLocales
                 RecoveryCodeOption = "Wiederherstellungscode verwenden",
                 PasskeyOption = "Passkey verwenden",
                 TooManyAttemptsError = "Zu viele Versuche. Melden Sie sich später erneut an.",
+                ConnectionContinueButton = "Weiter",
+                ConnectionContinuePrompt = "Weiter zur Anmeldung.",
+                SecurityTitle = "Anmeldesicherheit",
+                SecurityPrompt =
+                    "Ein zweiter Faktor schützt Ihr Konto, auch wenn jemand Ihr Passwort erfährt.",
+                SecurityFactorsTitle = "Ihre zweiten Faktoren",
+                SecurityNoFactors = "Sie haben noch keinen zweiten Faktor.",
+                SecurityAddTitle = "Zweiten Faktor hinzufügen",
+                SecurityAddedLabel = "Hinzugefügt",
+                SecurityLastUsedLabel = "Zuletzt verwendet",
+                SecurityNeverUsed = "Nie",
+                SecuritySuspended =
+                    "Nach zu vielen falschen Codes gesperrt. Entfernen Sie ihn und fügen Sie ihn erneut hinzu.",
+                SecurityRemoveButton = "Entfernen",
+                SecurityEnrolledStatus = "Ihr zweiter Faktor wurde hinzugefügt.",
+                SecurityRemovedStatus =
+                    "Der zweite Faktor wurde entfernt. Ihre anderen Sitzungen wurden abgemeldet.",
+                BackToAccountLink = "Zurück zu Ihrem Konto",
+                SecurityConfirmPrompt =
+                    "Geben Sie Ihr Passwort ein, um Ihre zweiten Faktoren zu ändern.",
+                SecurityConfirmCodePrompt = "Geben Sie einen Code Ihres zweiten Faktors ein.",
                 ContinueButton = "Weiter",
-                ContinuePrompt = "Weiter zur Anmeldung.",
+                SecurityEnrollPrompt =
+                    "Fügen Sie dieses Konto mit dem Einrichtungsschlüssel in Ihrer Authentifizierungs-App hinzu. Geben Sie dann den Code ein, den die App anzeigt.",
+                SetupKeyLabel = "Einrichtungsschlüssel",
+                SetupUriLabel = "Einrichtungsadresse",
+                FactorNameLabel = "Name für diesen zweiten Faktor",
+                SecurityEnrollButton = "Hinzufügen",
+                AuthenticatorAppName = "Authentifizierungs-App",
+                InvalidPasswordError = "Das Passwort ist falsch.",
+                InvalidNameErrorFormat = "Geben Sie einen Namen mit höchstens {0} Zeichen ein.",
+                EnrollmentEndedError = "Diese Einrichtung ist beendet. Beginnen Sie erneut.",
+                TooManyFactorsError =
+                    "Entfernen Sie einen zweiten Faktor, bevor Sie einen weiteren hinzufügen.",
+                SecondFactorUnavailableError =
+                    "Kein zweiter Faktor kann diese Änderung bestätigen. Wenden Sie sich an Ihren Administrator.",
+                ConfirmTooManyAttemptsError = "Zu viele Versuche. Versuchen Sie es später erneut.",
+                SecondFactorAddedMailSubject = "Ihrem Konto wurde ein zweiter Faktor hinzugefügt",
+                SecondFactorAddedMailBodyFormat =
+                    "Ihrem Konto wurde dieser zweite Faktor hinzugefügt: {0}.\n\nWenn Sie ihn nicht hinzugefügt haben, ändern Sie Ihr Passwort und wenden Sie sich an Ihren Administrator.",
+                SecondFactorRemovedMailSubject =
+                    "Ein zweiter Faktor wurde aus Ihrem Konto entfernt",
+                SecondFactorRemovedMailBodyFormat =
+                    "Dieser zweite Faktor wurde aus Ihrem Konto entfernt: {0}.\n\nWenn Sie ihn nicht entfernt haben, ändern Sie Ihr Passwort und wenden Sie sich an Ihren Administrator.",
             }
         );
 
@@ -286,8 +368,48 @@ public static class InteractiveLocales
                 RecoveryCodeOption = "Usar un código de recuperación",
                 PasskeyOption = "Usar una llave de acceso",
                 TooManyAttemptsError = "Demasiados intentos. Vuelva a iniciar sesión más tarde.",
+                ConnectionContinueButton = "Continuar",
+                ConnectionContinuePrompt = "Continúe para iniciar sesión.",
+                SecurityTitle = "Seguridad de inicio de sesión",
+                SecurityPrompt =
+                    "Un segundo factor protege su cuenta cuando alguien descubre su contraseña.",
+                SecurityFactorsTitle = "Sus segundos factores",
+                SecurityNoFactors = "Aún no tiene un segundo factor.",
+                SecurityAddTitle = "Añadir un segundo factor",
+                SecurityAddedLabel = "Añadido",
+                SecurityLastUsedLabel = "Último uso",
+                SecurityNeverUsed = "Nunca",
+                SecuritySuspended =
+                    "Suspendido tras demasiados códigos incorrectos. Quítelo y añádalo de nuevo.",
+                SecurityRemoveButton = "Quitar",
+                SecurityEnrolledStatus = "Se añadió su segundo factor.",
+                SecurityRemovedStatus =
+                    "Se quitó el segundo factor. Se cerraron sus otras sesiones.",
+                BackToAccountLink = "Volver a su cuenta",
+                SecurityConfirmPrompt =
+                    "Introduzca su contraseña para cambiar sus segundos factores.",
+                SecurityConfirmCodePrompt = "Introduzca un código de su segundo factor.",
                 ContinueButton = "Continuar",
-                ContinuePrompt = "Continúe para iniciar sesión.",
+                SecurityEnrollPrompt =
+                    "Añada esta cuenta a su aplicación de autenticación con la clave de configuración. Después introduzca el código que muestra la aplicación.",
+                SetupKeyLabel = "Clave de configuración",
+                SetupUriLabel = "Dirección de configuración",
+                FactorNameLabel = "Nombre para este segundo factor",
+                SecurityEnrollButton = "Añadir",
+                AuthenticatorAppName = "Aplicación de autenticación",
+                InvalidPasswordError = "La contraseña es incorrecta.",
+                InvalidNameErrorFormat = "Introduzca un nombre de {0} caracteres como máximo.",
+                EnrollmentEndedError = "Esta configuración ha terminado. Empiece de nuevo.",
+                TooManyFactorsError = "Quite un segundo factor antes de añadir otro.",
+                SecondFactorUnavailableError =
+                    "Ningún segundo factor puede confirmar este cambio. Póngase en contacto con su administrador.",
+                ConfirmTooManyAttemptsError = "Demasiados intentos. Inténtelo de nuevo más tarde.",
+                SecondFactorAddedMailSubject = "Se añadió un segundo factor a su cuenta",
+                SecondFactorAddedMailBodyFormat =
+                    "Se añadió este segundo factor a su cuenta: {0}.\n\nSi no lo añadió usted, cambie su contraseña y póngase en contacto con su administrador.",
+                SecondFactorRemovedMailSubject = "Se quitó un segundo factor de su cuenta",
+                SecondFactorRemovedMailBodyFormat =
+                    "Se quitó este segundo factor de su cuenta: {0}.\n\nSi no lo quitó usted, cambie su contraseña y póngase en contacto con su administrador.",
             }
         );
 
@@ -376,8 +498,48 @@ public static class InteractiveLocales
                 RecoveryCodeOption = "Utiliser un code de récupération",
                 PasskeyOption = "Utiliser une clé d’accès",
                 TooManyAttemptsError = "Trop de tentatives. Reconnectez-vous plus tard.",
+                ConnectionContinueButton = "Continuer",
+                ConnectionContinuePrompt = "Continuez pour vous connecter.",
+                SecurityTitle = "Sécurité de connexion",
+                SecurityPrompt =
+                    "Un second facteur protège votre compte lorsque quelqu’un découvre votre mot de passe.",
+                SecurityFactorsTitle = "Vos seconds facteurs",
+                SecurityNoFactors = "Vous n’avez pas encore de second facteur.",
+                SecurityAddTitle = "Ajouter un second facteur",
+                SecurityAddedLabel = "Ajouté",
+                SecurityLastUsedLabel = "Dernière utilisation",
+                SecurityNeverUsed = "Jamais",
+                SecuritySuspended =
+                    "Suspendu après trop de codes incorrects. Supprimez-le et ajoutez-le à nouveau.",
+                SecurityRemoveButton = "Supprimer",
+                SecurityEnrolledStatus = "Votre second facteur a été ajouté.",
+                SecurityRemovedStatus =
+                    "Le second facteur a été supprimé. Vos autres sessions ont été déconnectées.",
+                BackToAccountLink = "Retour à votre compte",
+                SecurityConfirmPrompt =
+                    "Saisissez votre mot de passe pour modifier vos seconds facteurs.",
+                SecurityConfirmCodePrompt = "Saisissez un code de votre second facteur.",
                 ContinueButton = "Continuer",
-                ContinuePrompt = "Continuez pour vous connecter.",
+                SecurityEnrollPrompt =
+                    "Ajoutez ce compte à votre application d’authentification avec la clé de configuration. Saisissez ensuite le code affiché par l’application.",
+                SetupKeyLabel = "Clé de configuration",
+                SetupUriLabel = "Adresse de configuration",
+                FactorNameLabel = "Nom de ce second facteur",
+                SecurityEnrollButton = "Ajouter",
+                AuthenticatorAppName = "Application d’authentification",
+                InvalidPasswordError = "Le mot de passe est incorrect.",
+                InvalidNameErrorFormat = "Saisissez un nom de {0} caractères au maximum.",
+                EnrollmentEndedError = "Cette configuration est terminée. Recommencez.",
+                TooManyFactorsError = "Supprimez un second facteur avant d’en ajouter un autre.",
+                SecondFactorUnavailableError =
+                    "Aucun second facteur ne peut confirmer cette modification. Contactez votre administrateur.",
+                ConfirmTooManyAttemptsError = "Trop de tentatives. Réessayez plus tard.",
+                SecondFactorAddedMailSubject = "Un second facteur a été ajouté à votre compte",
+                SecondFactorAddedMailBodyFormat =
+                    "Ce second facteur a été ajouté à votre compte : {0}.\n\nSi vous ne l’avez pas ajouté, changez votre mot de passe et contactez votre administrateur.",
+                SecondFactorRemovedMailSubject = "Un second facteur a été supprimé de votre compte",
+                SecondFactorRemovedMailBodyFormat =
+                    "Ce second facteur a été supprimé de votre compte : {0}.\n\nSi vous ne l’avez pas supprimé, changez votre mot de passe et contactez votre administrateur.",
             }
         );
 

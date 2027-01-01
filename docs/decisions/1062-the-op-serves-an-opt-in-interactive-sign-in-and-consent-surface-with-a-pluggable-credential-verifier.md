@@ -42,7 +42,8 @@ existing challenge and authenticate seam; it is never wired by default and it ad
 ### The surface
 
 - It covers login with its sign-in code page, consent, logout and its confirmation, and the account, sessions,
-  applications, email and password pages, with the forgot-password and reset-password pages.
+  applications, email and password pages, with the forgot-password and reset-password pages, and the security page with
+  its confirmation and enrollment pages.
 - The host renders no-JavaScript pages, and the `apps/auth` bundle (React and MUI on `@ncodegroup/identity-ui`, from the
   frontend platform of
   [ADR-1064](1064-one-frontend-platform-of-shared-packages-and-thin-app-shells-serves-every-web-surface.md)) mounts over
@@ -84,7 +85,8 @@ The surface is the leaf package pair `NCode.Identity.OpenId.Authentication.Inter
   `VerifyCredentialAsync(OpenIdContext, ResolvedConnection, string username, Secret<char> password, CancellationToken)`
   returns a `ClaimsPrincipal?`, and the seams of the pages that change a password or use a mailed code,
   `IInteractivePasswordChanger`, `IInteractivePasswordResetter`, `IInteractiveEmailVerifier` and
-  `IInteractiveSecondFactor`.
+  `IInteractiveSecondFactor`, and the seams of the security pages, `IInteractiveSecondFactorEnroller`,
+  `IInteractiveSecondFactorManager` and `IInteractivePasswordConfirmer`.
 - The implementation package holds the registration, the endpoint groups, the handler and the renderer. It references no
   account store and no persistence.
 - `NCode.Identity.Server` only composes the capability.

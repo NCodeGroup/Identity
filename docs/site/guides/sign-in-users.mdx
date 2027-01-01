@@ -50,6 +50,10 @@ Every route of the surface but the bundle's files is rate limited in the scope o
 `rate_limit_address_per_minute` and `rate_limit_tenant_per_minute` settings cap the surface's requests and the protocol
 endpoints' together. A refused request is answered `429 Too Many Requests` with `Retry-After`.
 
+An end user adds an authenticator app on the `/account/security` page, which needs no mail transport, and is asked for
+its code at each later sign-in: see [Second factors](/concepts/second-factors/)
+([ADR-1566](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1566-a-second-factor-is-a-registered-kind-that-a-sign-in-asks-for-through-one-seam.md)).
+
 Email codes verify an address, reset a password and complete a second-factor sign-in: see
 [Email codes](/concepts/email-codes/)
 ([ADR-1533](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1533-an-end-user-verifies-an-email-address-resets-a-password-and-signs-in-with-a-second-factor-through-one-time-email-codes.md)).

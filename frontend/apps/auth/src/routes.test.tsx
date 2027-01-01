@@ -2,8 +2,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import { AppThemeProvider } from '@ncodegroup/identity-ui';
 import { resolveRoute, type RouteContext } from './routes.js';
-import { EMPTY_SERVER_PAGE } from './serverPage.js';
+import { EMPTY_SERVER_PAGE, type ServerPage } from './serverPage.js';
 import { en } from './i18n/en.js';
+// The enrollment page is a lazily loaded chunk. Loading its module first lets the lazy component resolve from the
+// module cache, so the test waits for the page's render rather than a cold transform of its chunk.
+import './SecurityEnrollPage.js';
 
 const baseContext: RouteContext = {
   pathname: '/account/login',
@@ -11,6 +14,13 @@ const baseContext: RouteContext = {
   antiforgeryToken: 'tok',
   messages: en,
 };
+
+const totpKind = { kind: 'totp', displayName: 'Authenticator app' };
+
+/** The state of a second-factor page the host rendered, empty but for the given values. */
+function secondFactorPage(values: Partial<ServerPage['secondFactor']>): ServerPage {
+  return { ...EMPTY_SERVER_PAGE, secondFactor: { ...EMPTY_SERVER_PAGE.secondFactor, ...values } };
+}
 
 function renderRoute(context: RouteContext) {
   return render(<AppThemeProvider>{resolveRoute(context)}</AppThemeProvider>);
@@ -159,7 +169,7 @@ describe('resolveRoute', () => {
     const { container } = renderRoute({ ...baseContext, pathname: '/account/login/code' });
     expect(container.querySelector('form')?.getAttribute('action')).toBe('/account/login/code');
     expect(container.querySelector('#verify')).not.toBeNull();
-    expect(container.querySelector('#resend')).not.toBeNull();
+    expect(container.querySelector('#resend')).toBeNull();
     expect(container.querySelector('#login')).toBeNull();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     expect(fetchMock).not.toHaveBeenCalled();
@@ -182,6 +192,109 @@ describe('resolveRoute', () => {
       errorCode: 'too_many_codes',
     });
     expect(screen.getByRole('alert')).toHaveTextContent(en.emailCodeErrors.tooManyCodes);
+  });
+
+  it('offers another mailed code when the host delivers the code', () => {
+    const { container } = renderRoute({
+      ...baseContext,
+      pathname: '/account/login/code',
+      serverPage: secondFactorPage({ isDelivered: true }),
+    });
+    expect(container.querySelector('#resend')).not.toBeNull();
+  });
+
+  it('renders the chooser surface with the kinds the host offers', () => {
+    const context = { ...baseContext, pathname: '/account/login/second-factor' };
+    const { unmount } = renderRoute(context);
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+    unmount();
+
+    renderRoute({ ...context, serverPage: secondFactorPage({ kinds: [totpKind] }) });
+    expect(screen.getByRole('button', { name: totpKind.displayName })).toHaveValue('totp');
+  });
+
+  it('renders the security surface with what the host lists', () => {
+    const context = { ...baseContext, pathname: '/account/security' };
+    const { unmount } = renderRoute(context);
+    expect(screen.getByText(en.security.empty)).toBeInTheDocument();
+    unmount();
+
+    renderRoute({
+      ...context,
+      status: 'enrolled',
+      branding: { displayName: 'Acme' },
+      serverPage: secondFactorPage({
+        factors: [
+          {
+            credentialId: 'c1',
+            name: 'Phone',
+            kindName: totpKind.displayName,
+            addedWhen: null,
+            lastUsedWhen: null,
+            isSuspended: false,
+          },
+        ],
+      }),
+    });
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(
+      en.security.titleFor('Acme'),
+    );
+    expect(screen.getByText('Phone')).toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent(en.security.enrolled);
+  });
+
+  it('renders the confirmation surface for what the host asks for', () => {
+    const context = {
+      ...baseContext,
+      pathname: '/account/security/confirm',
+      errorCode: 'invalid_password',
+    };
+    const { container, unmount } = renderRoute(context);
+    expect(container.querySelector('form')).toBeNull();
+    unmount();
+
+    renderRoute({
+      ...context,
+      serverPage: secondFactorPage({ asksForPassword: true, returnUrl: '/account/security' }),
+    });
+    expect(document.querySelector('#confirm-password')).not.toBeNull();
+    expect(document.querySelector('input[name="ReturnUrl"]')).toHaveValue('/account/security');
+    expect(screen.getByRole('alert')).toHaveTextContent(en.securityErrors.invalidPassword);
+  });
+
+  it('renders the enrollment surface only with the setup the host wrote', async () => {
+    const context = {
+      ...baseContext,
+      pathname: '/account/security/enroll',
+      errorCode: 'invalid_code',
+    };
+    const { container, unmount } = renderRoute(context);
+    expect(container.querySelector('#login')).not.toBeNull();
+    unmount();
+
+    const serverPage = secondFactorPage({
+      setup: {
+        kind: 'totp',
+        flow: 'flow-1',
+        kindName: totpKind.displayName,
+        setupKey: 'ABCD EFGH',
+        setupUri: 'otpauth://totp/a:b',
+        maxNameLength: 40,
+      },
+    });
+    const wrongCode = renderRoute({ ...context, serverPage });
+    expect(await screen.findByText('ABCD EFGH')).toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent(en.emailCodeErrors.invalidCode);
+    wrongCode.unmount();
+
+    renderRoute({ ...context, errorCode: null, serverPage });
+    expect(await screen.findByText('ABCD EFGH')).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it.each(['security', 'security/confirm'])('shows no error on %s without a code', (path) => {
+    renderRoute({ ...baseContext, pathname: `/account/${path}` });
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
   it('renders the email surface for the email path', async () => {

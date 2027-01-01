@@ -13,3 +13,4 @@ export {
 } from './consoleGuard.js';
 export { cssRgb } from './cssColor.js';
 export { FAMILY_ICON_FILE_NAMES, FAMILY_ICON_LINKS, type IconLink } from './familyIcons.js';
+export { fieldsOf, type FieldRoot, type FormField } from './formFields.js';

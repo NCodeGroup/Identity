@@ -7,12 +7,12 @@ namespace NCode.Identity.OpenId.Connections.OpenIdConnect.Logging;
 /// Defines the reserved logging event IDs for the <c>NCode.Identity.OpenId.Connections.OpenIdConnect</c> package.
 /// </summary>
 /// <remarks>
-/// This package reserves the <c>41000</c>–<c>41999</c> band per the logging conventions. Values are append-only: never
+/// This package reserves the <c>42000</c>–<c>42999</c> band per the logging conventions. Values are append-only: never
 /// renumber or reuse a shipped identifier.
 /// </remarks>
 internal static class EventIds
 {
-    private const int Base = 41000;
+    private const int Base = 42000;
 
     /// <summary>
     /// Identifies the warning that a connection's provider could not be reached or answered a document it refuses.

@@ -107,8 +107,7 @@ internal class LocalAccountApiEndpointHandler(
             Name = credential.Name,
             CreatedAt = credential.CreatedWhen,
             LastUsedAt = credential.LastUsedWhen,
-            IsSuspended =
-                credential.FailureCount >= LocalAccountCredentialLimits.SuspendedFailureCount,
+            IsSuspended = LocalAccountCredentialLimits.IsSuspended(credential),
         };
 
     private static LocalAccountClaimsResource ToClaimsResource(

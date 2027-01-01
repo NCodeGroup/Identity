@@ -932,7 +932,7 @@ public class InteractiveAuthenticationPageRendererTests
                 + "<main class=\"auth-card\"><form id=\"redirect-sign-in-continue\" method=\"post\" "
                 + "action=\"/acme/account/connections/corp/callback\">"
                 + "<input type=\"hidden\" name=\"state\" value=\"s1\" />"
-                + "<noscript><p>Xx continue prompt</p><button type=\"submit\">Xx continue button</button></noscript>"
+                + "<noscript><p>Xx connection continue prompt</p><button type=\"submit\">Xx connection continue button</button></noscript>"
                 + "</form><script>document.forms[0].submit();</script></main></div></body></html>",
             writer.WrittenSpan.ToString()
         );
@@ -1010,7 +1010,7 @@ public class InteractiveAuthenticationPageRendererTests
                 + "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\" />"
                 + "<title>Xx sign-in title</title></head><body><div id=\"root\">"
                 + "<main class=\"auth-card\"><p><a id=\"redirect-sign-in-continue\" "
-                + "href=\"/acme/account/login/code?a=1&amp;b=2\">Xx continue prompt</a></p></main>"
+                + "href=\"/acme/account/login/code?a=1&amp;b=2\">Xx connection continue prompt</a></p></main>"
                 + "</div></body></html>",
             writer.WrittenSpan.ToString()
         );

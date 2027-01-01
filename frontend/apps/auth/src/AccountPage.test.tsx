@@ -140,6 +140,24 @@ describe('AccountPage', () => {
     expect(screen.queryByRole('link', { name: 'Verify your email address' })).toBeNull();
   });
 
+  it.each([
+    [true, 1],
+    [false, 0],
+    [undefined, 0],
+  ])('links to the security page only when second factors are %s', async (secondFactors, links) => {
+    const session = {
+      subject: 'user-123',
+      ...(secondFactors === undefined ? {} : { secondFactors }),
+    };
+    renderPage({ antiforgeryToken: 'the-token', loadSession: () => Promise.resolve(session) });
+
+    expect(await screen.findByTestId('account-session')).toBeInTheDocument();
+    const found = screen.queryAllByRole('link', { name: 'Sign-in security' });
+    expect(found.map((link) => link.getAttribute('href'))).toEqual(
+      Array.from({ length: links }, () => '/account/security'),
+    );
+  });
+
   it('offers no email verification until the session resolves', () => {
     renderPage({
       antiforgeryToken: 'the-token',

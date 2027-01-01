@@ -1,7 +1,6 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: Apache-2.0
 
-using System.Diagnostics.CodeAnalysis;
 using JetBrains.Annotations;
 
 namespace NCode.Identity.OpenId.Accounts.DataContracts;
@@ -11,7 +10,6 @@ namespace NCode.Identity.OpenId.Accounts.DataContracts;
 /// </summary>
 // See ADR-1567.
 [PublicAPI]
-[ExcludeFromCodeCoverage]
 public static class LocalAccountCredentialLimits
 {
     /// <summary>
@@ -19,4 +17,12 @@ public static class LocalAccountCredentialLimits
     /// it judges no response until it is removed or replaced.
     /// </summary>
     public const int SuspendedFailureCount = 100;
+
+    /// <summary>
+    /// Determines whether too many consecutive failures suspended a credential.
+    /// </summary>
+    /// <param name="credential">The credential.</param>
+    /// <returns><see langword="true"/> when the credential judges no response.</returns>
+    public static bool IsSuspended(PersistedLocalAccountCredential credential) =>
+        credential.FailureCount >= SuspendedFailureCount;
 }

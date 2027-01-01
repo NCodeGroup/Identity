@@ -1208,6 +1208,11 @@ public static class OpenIdSettingKeys
     public static SettingKey<bool> MfaRequired => new(OpenIdSettingNames.MfaRequired);
 
     /// <summary>
+    /// Gets the <see cref="SettingKey{TValue}"/> for the 'totp_enabled' setting.
+    /// </summary>
+    public static SettingKey<bool> TotpEnabled => new(OpenIdSettingNames.TotpEnabled);
+
+    /// <summary>
     /// Gets the <see cref="SettingKey{TValue}"/> for the 'email_verification_enabled' setting.
     /// </summary>
     public static SettingKey<bool> EmailVerificationEnabled =>

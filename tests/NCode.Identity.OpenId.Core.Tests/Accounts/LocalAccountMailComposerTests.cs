@@ -84,8 +84,40 @@ public class LocalAccountMailComposerTests
                 RecoveryCodeOption = "RecoveryCodeOption",
                 PasskeyOption = "PasskeyOption",
                 TooManyAttemptsError = "TooManyAttemptsError",
+                ConnectionContinueButton = "ConnectionContinueButton",
+                ConnectionContinuePrompt = "ConnectionContinuePrompt",
+                SecurityTitle = "SecurityTitle",
+                SecurityPrompt = "SecurityPrompt",
+                SecurityFactorsTitle = "SecurityFactorsTitle",
+                SecurityNoFactors = "SecurityNoFactors",
+                SecurityAddTitle = "SecurityAddTitle",
+                SecurityAddedLabel = "SecurityAddedLabel",
+                SecurityLastUsedLabel = "SecurityLastUsedLabel",
+                SecurityNeverUsed = "SecurityNeverUsed",
+                SecuritySuspended = "SecuritySuspended",
+                SecurityRemoveButton = "SecurityRemoveButton",
+                SecurityEnrolledStatus = "SecurityEnrolledStatus",
+                SecurityRemovedStatus = "SecurityRemovedStatus",
+                BackToAccountLink = "BackToAccountLink",
+                SecurityConfirmPrompt = "SecurityConfirmPrompt",
+                SecurityConfirmCodePrompt = "SecurityConfirmCodePrompt",
                 ContinueButton = "ContinueButton",
-                ContinuePrompt = "ContinuePrompt",
+                SecurityEnrollPrompt = "SecurityEnrollPrompt",
+                SetupKeyLabel = "SetupKeyLabel",
+                SetupUriLabel = "SetupUriLabel",
+                FactorNameLabel = "FactorNameLabel",
+                SecurityEnrollButton = "SecurityEnrollButton",
+                AuthenticatorAppName = "AuthenticatorAppName",
+                InvalidPasswordError = "InvalidPasswordError",
+                InvalidNameErrorFormat = "InvalidNameErrorFormat",
+                EnrollmentEndedError = "EnrollmentEndedError",
+                TooManyFactorsError = "TooManyFactorsError",
+                SecondFactorUnavailableError = "SecondFactorUnavailableError",
+                ConfirmTooManyAttemptsError = "ConfirmTooManyAttemptsError",
+                SecondFactorAddedMailSubject = "Added subject",
+                SecondFactorAddedMailBodyFormat = "Added {0}",
+                SecondFactorRemovedMailSubject = "Removed subject",
+                SecondFactorRemovedMailBodyFormat = "Removed {0}",
             }
         );
 
@@ -205,7 +237,7 @@ public class LocalAccountMailComposerTests
 
     #endregion
 
-    #region ModelName Tests
+    #region ModelName Property Tests
 
     [Fact]
     public void ModelName_IsTheStableNameOfTheCodeMail()

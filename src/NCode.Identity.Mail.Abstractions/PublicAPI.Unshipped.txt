@@ -16,6 +16,7 @@ NCode.Identity.Mail.IMailSender
 NCode.Identity.Mail.IMailSender.SendAsync<TModel>(TModel! model, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
 NCode.Identity.Mail.IMailTransport
 NCode.Identity.Mail.IMailTransport.DeliverAsync(NCode.Identity.Mail.MailMessage! message, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
+NCode.Identity.Mail.IMailTransport.IsConfigured.get -> bool
 NCode.Identity.Mail.MailAddress
 NCode.Identity.Mail.MailAddress.Address.get -> string!
 NCode.Identity.Mail.MailAddress.DisplayName.get -> string?

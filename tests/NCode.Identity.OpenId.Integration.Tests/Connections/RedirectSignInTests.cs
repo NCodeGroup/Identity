@@ -63,6 +63,8 @@ public class RedirectSignInTests
 
         public bool RaisesAuthenticationContext => false;
 
+        public bool IsEnabled(ResolvedConnection connection) => true;
+
         public string GetDisplayName(InteractiveLocale locale) => "Test challenge";
 
         public ValueTask<InteractiveSecondFactorState> GetStateAsync(

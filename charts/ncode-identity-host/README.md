@@ -1949,15 +1949,16 @@ worker setting while `worker.enabled` is false. `ci/worker-values.yaml` shows a 
 `mail.smtp.*` sets the host's `Mail:Smtp` section, the SMTP server that the host mails its email codes to, such as
 Amazon SES's SMTP endpoint in the cell's region
 ([ADR-1532](../../docs/decisions/1532-outbound-mail-is-a-port-that-composes-each-queued-message-at-delivery-for-a-replaceable-transport-with-smtp-and-amazon-ses-adapters.md)).
-The chart renders the section only while `mail.smtp.host` is set; unset, the host sends no mail. `mail.smtp.from` is
-required with the host and is the address every message is sent from, which the provider authorizes. `mail.smtp.port` is
-`587` by default and `mail.smtp.tls` is `StartTls` or `ImplicitTls`: the chart refuses `None`, which sends in clear.
-`mail.smtp.fromName` sets the sender's display name. `mail.smtp.existingSecret` names a Secret in the release namespace
-whose `username` and `password` keys hold the credentials the connection authenticates with; leave it empty for a server
-that needs none. The Secret is read when a pod starts. The settings reach only the host's Deployment, not the setup or
-secret protection Jobs, which send no mail, so those Jobs never hold the SMTP password. The chart refuses
-`mail.smtp.from`, `mail.smtp.fromName` or `mail.smtp.existingSecret` while `mail.smtp.host` is empty. A setting beyond
-these, such as `Mail__Smtp__Timeout`, goes through `extraEnv`.
+The host also mails a notice when a second factor is added to an account or the end user removes one. The chart renders
+the section only while `mail.smtp.host` is set; unset, the host sends no mail. `mail.smtp.from` is required with the
+host and is the address every message is sent from, which the provider authorizes. `mail.smtp.port` is `587` by default
+and `mail.smtp.tls` is `StartTls` or `ImplicitTls`: the chart refuses `None`, which sends in clear. `mail.smtp.fromName`
+sets the sender's display name. `mail.smtp.existingSecret` names a Secret in the release namespace whose `username` and
+`password` keys hold the credentials the connection authenticates with; leave it empty for a server that needs none. The
+Secret is read when a pod starts. The settings reach only the host's Deployment, not the setup or secret protection
+Jobs, which send no mail, so those Jobs never hold the SMTP password. The chart refuses `mail.smtp.from`,
+`mail.smtp.fromName` or `mail.smtp.existingSecret` while `mail.smtp.host` is empty. A setting beyond these, such as
+`Mail__Smtp__Timeout`, goes through `extraEnv`.
 
 `mail.amazonSes.*` sets the host's `Mail:AmazonSes` section, which sends the host's mail through the Amazon SES v2 API
 in `mail.amazonSes.region`, the cell's AWS region, as the pod's AWS role: no password exists. The host's Deployment, the

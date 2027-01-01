@@ -496,7 +496,7 @@ public interface IAuditEventRecorder
     );
 
     /// <summary>
-    /// Records that an end user completed a second factor at sign-in.
+    /// Records that an end user completed a second factor at sign-in or while confirming their identity.
     /// </summary>
     /// <param name="openIdContext">The <see cref="OpenIdContext"/> associated with the current request.</param>
     /// <param name="subjectId">The identifier of the subject who completed the second factor.</param>
@@ -524,7 +524,8 @@ public interface IAuditEventRecorder
     );
 
     /// <summary>
-    /// Records that an end user failed a second factor at sign-in, or that sending its code was refused.
+    /// Records that an end user failed a second factor at sign-in or while confirming their identity, or that sending
+    /// its code was refused.
     /// </summary>
     /// <param name="openIdContext">The <see cref="OpenIdContext"/> associated with the current request.</param>
     /// <param name="subjectId">The identifier of the subject who attempted the second factor.</param>
@@ -538,12 +539,126 @@ public interface IAuditEventRecorder
     /// <returns>
     /// A <see cref="ValueTask"/> that represents the asynchronous operation.
     /// </returns>
-    // See ADR-1533.
+    /// <remarks>
+    /// A refusal follows no committed change, so the record runs on the caller's token and a failure is thrown. A
+    /// caller that audits a refusal even when the client disconnects passes <see cref="CancellationToken.None"/>.
+    /// </remarks>
+    // See ADR-1351 and ADR-1533.
     ValueTask RecordSecondFactorFailedAsync(
         OpenIdContext openIdContext,
         string subjectId,
         string? localAccountId,
         string factor,
+        string errorCode,
+        CancellationToken cancellationToken
+    );
+
+    /// <summary>
+    /// Records that an end user enrolled a second-factor credential.
+    /// </summary>
+    /// <param name="openIdContext">The <see cref="OpenIdContext"/> associated with the current request.</param>
+    /// <param name="subjectId">The identifier of the subject the account belongs to.</param>
+    /// <param name="localAccountId">The identifier of the local account that holds the credential.</param>
+    /// <param name="kind">The kind of the second factor.</param>
+    /// <param name="credentialId">The identifier of the credential.</param>
+    /// <returns>
+    /// A <see cref="ValueTask"/> that represents the asynchronous operation.
+    /// </returns>
+    /// <remarks>
+    /// The change is committed when this is called, so the record runs on its own bounded token and a failure is
+    /// logged, never thrown.
+    /// </remarks>
+    // See ADR-1351 and ADR-1566.
+    [SuppressMessage(
+        "Design",
+        "NCID0003",
+        Justification = "The work follows a committed change and runs on its own bounded token, so no caller can pass a token that drops it (ADR-1351)."
+    )]
+    ValueTask RecordSecondFactorEnrolledAsync(
+        OpenIdContext openIdContext,
+        string subjectId,
+        string localAccountId,
+        string kind,
+        string credentialId
+    );
+
+    /// <summary>
+    /// Records that an end user removed one of their second-factor credentials, or that their confirmation of an
+    /// enrollment removed one past the limit.
+    /// </summary>
+    /// <param name="openIdContext">The <see cref="OpenIdContext"/> associated with the current request.</param>
+    /// <param name="subjectId">The identifier of the subject the account belongs to.</param>
+    /// <param name="localAccountId">The identifier of the local account that held the credential.</param>
+    /// <param name="kind">The kind of the second factor.</param>
+    /// <param name="credentialId">The identifier of the credential.</param>
+    /// <returns>
+    /// A <see cref="ValueTask"/> that represents the asynchronous operation.
+    /// </returns>
+    /// <remarks>
+    /// The change is committed when this is called, so the record runs on its own bounded token and a failure is
+    /// logged, never thrown.
+    /// </remarks>
+    // See ADR-1351 and ADR-1566.
+    [SuppressMessage(
+        "Design",
+        "NCID0003",
+        Justification = "The work follows a committed change and runs on its own bounded token, so no caller can pass a token that drops it (ADR-1351)."
+    )]
+    ValueTask RecordSecondFactorRemovedAsync(
+        OpenIdContext openIdContext,
+        string subjectId,
+        string localAccountId,
+        string kind,
+        string credentialId
+    );
+
+    /// <summary>
+    /// Records that a signed-in end user presented the right password again.
+    /// </summary>
+    /// <param name="openIdContext">The <see cref="OpenIdContext"/> associated with the current request.</param>
+    /// <param name="subjectId">The identifier of the signed-in subject.</param>
+    /// <param name="localAccountId">The identifier of the local account whose password was presented.</param>
+    /// <returns>
+    /// A <see cref="ValueTask"/> that represents the asynchronous operation.
+    /// </returns>
+    /// <remarks>
+    /// The password is verified and its rehash committed when this is called, so the record runs on its own bounded
+    /// token and a failure is logged, never thrown.
+    /// </remarks>
+    // See ADR-1351 and ADR-1566.
+    [SuppressMessage(
+        "Design",
+        "NCID0003",
+        Justification = "The work follows a committed change and runs on its own bounded token, so no caller can pass a token that drops it (ADR-1351)."
+    )]
+    ValueTask RecordReauthenticatedAsync(
+        OpenIdContext openIdContext,
+        string subjectId,
+        string localAccountId
+    );
+
+    /// <summary>
+    /// Records that the password a signed-in end user presented again was refused.
+    /// </summary>
+    /// <param name="openIdContext">The <see cref="OpenIdContext"/> associated with the current request.</param>
+    /// <param name="subjectId">The identifier of the signed-in subject.</param>
+    /// <param name="localAccountId">The identifier of the local account whose password was presented.</param>
+    /// <param name="errorCode">The machine-readable error code the password was refused with.</param>
+    /// <param name="cancellationToken">
+    /// The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.
+    /// </param>
+    /// <returns>
+    /// A <see cref="ValueTask"/> that represents the asynchronous operation.
+    /// </returns>
+    /// <remarks>
+    /// A refusal follows no committed change, so the record runs on the caller's token and a failure is thrown. A
+    /// caller that audits a refusal even when the client disconnects passes <see cref="CancellationToken.None"/>.
+    /// </remarks>
+    // See ADR-1351 and ADR-1566.
+    ValueTask RecordReauthenticationFailedAsync(
+        OpenIdContext openIdContext,
+        string subjectId,
+        string localAccountId,
         string errorCode,
         CancellationToken cancellationToken
     );

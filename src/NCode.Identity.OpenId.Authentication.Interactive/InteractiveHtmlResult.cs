@@ -38,6 +38,13 @@ internal sealed class InteractiveHtmlResult(Sequence<char> html, HtmlPageSecurit
         BufferFactory.CreatePooledBufferWriter<char>(isSensitive: false);
 
     /// <summary>
+    /// Creates a pooled buffer to render a page that holds a secret into, which is cleared when the result returns it.
+    /// </summary>
+    /// <returns>The buffer.</returns>
+    public static Sequence<char> CreateSensitiveBuffer() =>
+        BufferFactory.CreatePooledBufferWriter<char>(isSensitive: true);
+
+    /// <summary>
     /// Writes <paramref name="html"/> to <paramref name="httpResponse"/> as a UTF-8 <c>text/html</c> body under the
     /// security headers of <paramref name="policy"/>.
     /// </summary>

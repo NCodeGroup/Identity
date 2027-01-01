@@ -7,20 +7,34 @@ namespace NCode.Identity.OpenId.Authentication.Interactive.Logging;
 /// Defines the reserved logging event IDs for the <c>NCode.Identity.OpenId.Authentication.Interactive</c> package.
 /// </summary>
 /// <remarks>
-/// This package reserves the <c>40000</c>–<c>40999</c> band per the logging conventions. Values are append-only: never
-/// renumber or reuse a shipped identifier.
+/// This package reserves the <c>41000</c>–<c>41999</c> band per the logging conventions. Values are append-only: never
+/// renumber or reuse a shipped identifier. Each constant is named exactly as the <c>Log</c> method it identifies.
 /// </remarks>
 internal static class EventIds
 {
-    private const int Base = 40000;
+    /// <summary>
+    /// The first identifier of the package's band.
+    /// </summary>
+    private const int Base = 41000;
+
+    /// <summary>
+    /// Identifies the error that a sign-in, a confirmed password or a completed factor could not be recorded in a
+    /// session's proof.
+    /// </summary>
+    public const int SessionProofNotRecorded = Base + 1;
+
+    /// <summary>
+    /// Identifies the warning that the record of a session's proof could not be read.
+    /// </summary>
+    public const int SessionProofNotRead = Base + 2;
 
     /// <summary>
     /// Identifies the warning that a redirect sign-in through a connection was refused.
     /// </summary>
-    public const int RedirectSignInRefused = Base + 1;
+    public const int RedirectSignInRefused = Base + 3;
 
     /// <summary>
     /// Identifies the event that a connection's callback arrived with no transaction it could complete.
     /// </summary>
-    public const int RedirectSignInCallbackUnexplained = Base + 2;
+    public const int RedirectSignInCallbackUnexplained = Base + 4;
 }

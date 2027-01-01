@@ -52,8 +52,9 @@ Work that wholly follows a committed change runs on its own bounded token, never
    recording, takes a `CancellationToken`. A failure is logged as `AuditPublishFailed` and never thrown, so a caller
    that records several events records the rest. A custom recorder substitutes `DefaultManagementAuditRecorder` and owns
    its own bound. The protocol plane's records of a committed self-service change (the `password.change`,
-   `password.reset`, `email.verification` and `subject.second_factor` successes) are each one bounded step of
-   `IAuditEventRecorder`, which takes no token for them and logs a failure as `AuditRecordPublishFailed`.
+   `password.reset`, `email.verification`, `subject.second_factor`, `subject.reauthentication`,
+   `second_factor.enrollment` and `second_factor.removal` successes) are each one bounded step of `IAuditEventRecorder`,
+   which takes no token for them and logs a failure as `AuditRecordPublishFailed`.
 5. **Security effects.** Every security effect that follows a committed change to an end user runs through
    `IPostCommitSecurityEffects`, declared in `NCode.Identity.OpenId.Authentication.Abstractions`, with the singleton
    default `DefaultPostCommitSecurityEffects` in `NCode.Identity.OpenId.Authentication`:
@@ -67,7 +68,13 @@ Work that wholly follows a committed change runs on its own bounded token, never
 7. **Failures are logged, never thrown.** A failed termination is logged as `PostCommitSessionTerminationFailed` at
    `Error` (the sessions stay active); a failed counter reset is logged as `PostCommitPasswordAttemptResetFailed` at
    `Warning` (the limit fails closed). Entries carry the tenant id, and the subject id for terminations, and never the
-   account key or the reason. The change answers success.
+   account key or the reason. The change answers success. A confirmation that can't read its account's authenticators
+   after its save, or withdraw those past the limit, logs `AuthenticatorLimitCheckFailed` at `Error` with the tenant id
+   and the local account id, and the authenticator stands, audited and mailed. A sign-in, a confirmed password or a
+   completed factor that can't be recorded in the session's proof logs `SessionProofNotRecorded` at `Error` with the
+   tenant id and the subject id, and the next change of second factors asks for it again. A mail about a changed second
+   factor that can't be queued logs `SecondFactorNoticeFailed` at `Error` with the tenant id and the local account id,
+   never the address, and the change stands.
 8. **Order and call sites.** The order is commit, then security effects, then the audit record. The call sites are:
    - blocking a principal (`UserBlocked`);
    - disabling a local account (`AccountDisabled`);
@@ -76,12 +83,20 @@ Work that wholly follows a committed change runs on its own bounded token, never
    - an administrator's removal of an account's second factors (`SecondFactorRemoved`);
    - a self-service password reset (`PasswordReset`, plus clearing failed attempts);
    - a self-service password change (`PasswordChanged`, other sessions);
-   - a completed second factor of the interactive sign-in (clearing its failed attempts);
+   - an end user's removal of a second factor (`SecondFactorRemoved`, other sessions);
+   - a completed second factor of the interactive sign-in or of the confirmation page (clearing its failed attempts);
+   - the mail that notifies an end user of a second factor's enrollment or removal;
+   - the withdrawal of the authenticators past the limit, after a confirmation stores one;
+   - the start of a session's proof, after a sign-in creates the session or the confirmation page verifies the password;
+   - the record of a completed factor in a session's proof, after an enrollment or on the confirmation page;
    - the recovery of an administrator, `recover-admin` (`PasswordReset` for an account that exists, plus clearing failed
      attempts).
 9. **Pre-commit steps keep the request's token.** The termination before an account deletion, and the session and grant
    revoke routes, are not post-commit work and use the request's token. A failed termination is repeated by repeating
-   the idempotent request, which answers `204`.
+   the idempotent request, which answers `204`. The confirmation of an authenticator is the exception: it takes the
+   pending enrollment, which can be taken once, and stores the authenticator in one bounded step, because a client that
+   disconnects between the two would end the enrollment and hold no authenticator. A failure of that step fails the
+   request.
 10. **The bound is fixed.** It is a backstop behind the store's and the Valkey client's own timeouts, and it equals the
     guarded client's default `TotalTimeout`
     ([ADR-1315](1315-calls-to-caller-supplied-urls-share-one-guarded-bounded-client-and-one-single-flight-helper.md)).
@@ -120,6 +135,7 @@ Work that wholly follows a committed change runs on its own bounded token, never
 - A client that disconnects after a commit skips no eviction, announcement, security effect or audit record.
 - A host that stops after the directory change feed commits a team row skips neither the team's announcement nor its
   root-key mirror.
+- A client that disconnects while it confirms an authenticator loses neither the enrollment nor the authenticator.
 - A hung store or key service adds at most 30 seconds per step.
 - A failure after a commit is visible only in the log; the entries named above are the signal to alert on.
 - A new step that follows a commit goes through `PostCommitWork.RunAsync`, and a new recorder or effect method takes no

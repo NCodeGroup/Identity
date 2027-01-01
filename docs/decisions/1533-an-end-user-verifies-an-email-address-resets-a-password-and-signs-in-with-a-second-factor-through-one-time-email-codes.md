@@ -35,8 +35,10 @@ off until the tenant or the end user's connection turns it on.**
    `email_code_lifetime` (10 minutes by default, 1 minute to 1 hour, a narrower scope may only shorten it). Five guesses
    end the flow, each counted before it is judged, and a code is used once: a flow is spent by one atomic take after
    every check has passed and before its effect, so two requests that present the right code at once never both run the
-   effect. An account receives at most `email_code_sends_per_hour` codes for one purpose (5 by default, 1 to 20, a
-   narrower scope may only lower it), so an attacker gets at most 25 guesses an hour at a space of a million.
+   effect. A flow whose record can't be read refuses every code and is logged as `EmailCodeNotRead` at `Warning` with
+   the tenant's identifier alone. An account receives at most `email_code_sends_per_hour` codes for one purpose (5 by
+   default, 1 to 20, a narrower scope may only lower it), so an attacker gets at most 25 guesses an hour at a space of a
+   million.
 2. **A 256-bit flow handle names the flow.** The handle is random and rides on the page that started the flow, so the
    code alone opens nothing. A code is also bound to the address it was mailed to and authorizes nothing once the
    account's address differs, so an administrator who changes the address while a code is outstanding leaves the old
@@ -65,7 +67,7 @@ off until the tenant or the end user's connection turns it on.**
    check, however many codes are resent, in a data-protected pending cookie,
    `__Host-NCode.Identity.Interactive.PendingSignIn` (`SameSite=Strict`), and mails a code to the account's address,
    verified or not, because the code proves the mailbox, which a right code then marks verified. An account without an
-   address enrolls an authenticator instead, as that record decides. A right code adds `otp` and `mfa` to `amr`
+   address is refused with `access_denied`, as ADR-1566 decides. A right code adds `otp` and `mfa` to `amr`
    ([RFC 8176](https://www.rfc-editor.org/rfc/rfc8176)) and creates the session. The resource-owner password grant is
    refused for a connection that requires a second factor, because it cannot carry one.
 6. **Seams carry the three flows.** The surface's `IInteractivePasswordResetter` and `IInteractiveEmailVerifier` default

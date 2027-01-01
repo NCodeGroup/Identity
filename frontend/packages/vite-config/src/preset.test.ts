@@ -75,6 +75,7 @@ describe('VENDOR_CHUNKS', () => {
     ['/w/node_modules/.pnpm/@emotion+react@11/node_modules/@emotion/react/dist/x.js', 'mui'],
     ['/w/node_modules/.pnpm/react-redux@9/node_modules/react-redux/dist/x.js', 'redux'],
     ['/w/node_modules/.pnpm/@reduxjs+toolkit@2/node_modules/@reduxjs/toolkit/dist/x.js', 'redux'],
+    ['/w/node_modules/.pnpm/qrcode.react@4/node_modules/qrcode.react/lib/esm/index.js', 'qrcode'],
     ['/w/node_modules/.pnpm/clsx@2/node_modules/clsx/dist/clsx.mjs', 'vendor'],
     ['C:\\w\\node_modules\\react\\index.js', 'react'],
     ['/w/packages/brand/vendor/tokens/derive.mjs', 'brand'],

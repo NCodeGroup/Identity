@@ -8,7 +8,8 @@ requirements.
 The packages, hosts, analyzers and web apps are listed in the
 [package catalog](../.github/instructions/package-catalog.instructions.md), and [AGENTS.md](../AGENTS.md#layout) says
 which folder each kind lives in. [Capabilities](https://identity.ncode.io/concepts/capabilities/) describes each
-capability's architecture, with the decisions and code behind it.
+capability's architecture, with the decisions and code behind it. [platform-topology.md](platform-topology.md) shows in
+diagrams how platforms, cells, teams and tenants relate and who may manage each.
 
 ```mermaid
 flowchart LR

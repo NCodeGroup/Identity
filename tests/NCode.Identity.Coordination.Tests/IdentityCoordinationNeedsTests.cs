@@ -7,7 +7,7 @@ using Xunit;
 
 namespace NCode.Identity.Coordination.Tests;
 
-public class IdentityCoordinationNeedsTests
+public sealed class IdentityCoordinationNeedsTests
 {
     private static IEnumerable<FeatureRequirement> DeclaredNeeds() =>
         typeof(IdentityCoordinationNeeds)
@@ -34,6 +34,8 @@ public class IdentityCoordinationNeedsTests
         var features = IdentityCoordinationNeeds.All.Select(need => need.Feature).ToList();
 
         Assert.Equal(features.Count, features.Distinct(StringComparer.Ordinal).Count());
+        Assert.Contains("identity.second-factor-enrollment", features);
+        Assert.Contains("identity.session-proof", features);
     }
 
     #endregion
@@ -51,6 +53,26 @@ public class IdentityCoordinationNeedsTests
         Assert.Contains(Guarantees.LinearizableUntilFailover, need.Guarantees);
         Assert.Contains(Guarantees.ServerClock, need.Guarantees);
         Assert.Null(need.Keyspace);
+    }
+
+    #endregion
+
+    #region SecondFactorEnrollment Property Tests
+
+    [Fact]
+    public void SecondFactorEnrollment_Always_IsARecord()
+    {
+        Assert.Equal(Primitives.Record, IdentityCoordinationNeeds.SecondFactorEnrollment.Primitive);
+    }
+
+    #endregion
+
+    #region SessionProof Property Tests
+
+    [Fact]
+    public void SessionProof_Always_IsARecord()
+    {
+        Assert.Equal(Primitives.Record, IdentityCoordinationNeeds.SessionProof.Primitive);
     }
 
     #endregion

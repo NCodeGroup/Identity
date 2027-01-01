@@ -593,6 +593,7 @@ public class DefaultAuthenticatePasswordGrantHandlerTests : BaseTests
         mockFactor.Setup(x => x.IsStandalone).Returns(true).Verifiable();
         var handler = CreateHandler(mockFactor.Object);
         SetupConnection(isEmailMfaRequired: false);
+        mockFactor.Setup(x => x.IsEnabled(Connection)).Returns(true).Verifiable();
         SetupStoreManager();
         SetupLimit(isReached: false);
         LocalAccountStoreSetup.SetupVerification(
@@ -637,6 +638,102 @@ public class DefaultAuthenticatePasswordGrantHandlerTests : BaseTests
         var disposition = await handler.HandleAsync(command, CancellationToken.None);
 
         Assert.False(disposition.IsAuthenticated);
+    }
+
+    [Fact]
+    public async Task HandleAsync_WhenTheAccountHoldsAKindThatIsOff_Authenticates()
+    {
+        const string kind = "authenticator";
+        const string principalId = "principal-1";
+        var command = CreateCommand();
+        var mockFactor = CreateStrictMock<IInteractiveSecondFactor>();
+        mockFactor.Setup(x => x.Kind).Returns(kind).Verifiable();
+        mockFactor.Setup(x => x.IsStandalone).Returns(true).Verifiable();
+        var handler = CreateHandler(mockFactor.Object);
+        SetupConnection(isEmailMfaRequired: false);
+        mockFactor.Setup(x => x.IsEnabled(Connection)).Returns(false).Verifiable();
+        SetupStoreManager();
+        SetupLimit(isReached: false);
+        LocalAccountStoreSetup.SetupVerification(
+            MockLocalAccountStore,
+            LocalAccountStoreSetup.EmailOrUserName(UserName),
+            AccountKey,
+            Account(isEnabled: true)
+        );
+        SetupSaveChanges();
+        SetupTenant();
+        MockPasswordAttemptLimiter
+            .Setup(x =>
+                x.ResetAsync(
+                    TenantId,
+                    LocalAccountStoreSetup.ConnectionId,
+                    AccountKey,
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .Returns(ValueTask.CompletedTask)
+            .Verifiable();
+        var credential = new PersistedLocalAccountCredential
+        {
+            TenantId = TenantId,
+            LocalAccountId = LocalAccountId,
+            CredentialId = "credential-1",
+            Kind = kind,
+            Name = "Phone",
+            CreatedWhen = DateTimeOffset.UnixEpoch,
+            Data = JsonSerializer.SerializeToElement(new { }),
+            ConcurrencyToken = string.Empty,
+        };
+        MockCredentialStore
+            .Setup(x => x.GetByAccountAsync(LocalAccountId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync([credential])
+            .Verifiable();
+        var subject = new ClaimsPrincipal(new ClaimsIdentity("password"));
+        var mediator = CreateStrictMock<IMediator>();
+        MockContext.SetupGet(x => x.Mediator).Returns(mediator.Object).Verifiable();
+        mediator
+            .Setup(x =>
+                x.SendAsync<CreatePasswordGrantSubjectCommand, ClaimsPrincipal>(
+                    It.IsAny<CreatePasswordGrantSubjectCommand>(),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .ReturnsAsync(subject)
+            .Verifiable();
+        MockPrincipalResolver
+            .Setup(x =>
+                x.ResolvePrincipalIdAsync(
+                    MockContext.Object,
+                    It.Is<ConnectionIdentity>(identity =>
+                        identity.Connection == Connection
+                        && identity.Subject == LocalAccountId
+                        && identity.Issuer == null
+                        && identity.User == subject
+                    ),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .ReturnsAsync(principalId)
+            .Verifiable();
+        MockContext
+            .Setup(x => x.NormalizeSubjectId(subject, principalId))
+            .Returns(subject)
+            .Verifiable();
+        MockAuditEventRecorder
+            .Setup(x =>
+                x.RecordSubjectAuthenticatedAsync(
+                    MockContext.Object,
+                    principalId,
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .Returns(ValueTask.CompletedTask)
+            .Verifiable();
+
+        var disposition = await handler.HandleAsync(command, CancellationToken.None);
+
+        Assert.True(disposition.IsAuthenticated);
+        Assert.Equal(principalId, disposition.Ticket?.PrincipalId);
     }
 
     [Fact]

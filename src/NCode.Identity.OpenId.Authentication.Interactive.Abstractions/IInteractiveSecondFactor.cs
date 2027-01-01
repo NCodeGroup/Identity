@@ -43,6 +43,14 @@ public interface IInteractiveSecondFactor
     bool RaisesAuthenticationContext { get; }
 
     /// <summary>
+    /// Gets whether the connection's settings leave the kind on. The credentials of a kind that is off are kept and
+    /// count as not held.
+    /// </summary>
+    /// <param name="connection">The <see cref="ResolvedConnection"/> that signs the end user in.</param>
+    /// <returns><see langword="true"/> when the kind is on; otherwise, <see langword="false"/>.</returns>
+    bool IsEnabled(ResolvedConnection connection);
+
+    /// <summary>
     /// Gets the label of the kind on the chooser page, in the language of a locale.
     /// </summary>
     /// <param name="locale">The <see cref="InteractiveLocale"/> whose messages word the label.</param>

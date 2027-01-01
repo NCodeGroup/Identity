@@ -5,7 +5,7 @@
         <Nullable>enable</Nullable>
         <LangVersion>latest</LangVersion>
         <RootNamespace>NCode.Identity.Coordination</RootNamespace>
-        <Description>The coordination helpers NCode.Identity's packages share: the keys a feature records under, the digest of their identifying values, and the claim of a periodic pass's window.</Description>
+        <Description>The coordination helpers NCode.Identity's packages share: the keys a feature records under, the digest of their identifying values, the keyspace of a tenant, and the claim of a periodic pass's window.</Description>
     </PropertyGroup>
 
     <ItemGroup>

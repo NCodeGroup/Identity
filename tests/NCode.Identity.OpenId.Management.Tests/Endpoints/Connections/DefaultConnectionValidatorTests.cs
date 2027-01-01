@@ -7,7 +7,9 @@ using NCode.Identity.OpenId.Connections;
 using NCode.Identity.OpenId.Persistence.DataContracts;
 using NCode.Identity.OpenId.Persistence.Stores;
 using NCode.Identity.Persistence.Stores;
+using NCode.Identity.Secrets.Persistence.DataContracts;
 using NCode.Jose.Json;
+using NCode.Secrets;
 
 namespace NCode.Identity.OpenId.Management.Endpoints.Connections;
 
@@ -282,4 +284,105 @@ public sealed class DefaultConnectionValidatorTests : IDisposable
 
         Assert.Null(result);
     }
+
+    #region Issuer Change Tests
+
+    private const string CurrentOptions =
+        """{"issuer":"https://idp.example.test","client_id":"client-1"}""";
+
+    private async ValueTask<ManagementError?> ValidateIssuerChangeAsync(
+        string proposedOptions,
+        PersistedSecret[] secrets,
+        string? issuerOption,
+        CancellationToken cancellationToken
+    )
+    {
+        SetupStrategy(null);
+        MockStrategy.Setup(x => x.IssuerOption).Returns(issuerOption);
+        var connection = new PersistedConnectionBuilder
+        {
+            TenantId = TenantId,
+            Strategy = StrategyName,
+            Options = JsonElement.Parse(proposedOptions),
+            Secrets = secrets,
+        }.Build();
+
+        return await Validator.ValidateUpdateAsync(
+            connection,
+            JsonElement.Parse(CurrentOptions),
+            MockStoreManager.Object,
+            cancellationToken
+        );
+    }
+
+    private static PersistedSecret CreateSharedSecret() => new PersistedSecretBuilder().Build();
+
+    private static PersistedSecret CreateKeyPair() =>
+        new PersistedSecretBuilder
+        {
+            SecretType = "ecc",
+            SecretEncoding = SecretEncodings.Pkcs8,
+            PublicKey = "public-key",
+        }.Build();
+
+    [Theory]
+    [InlineData("""{"issuer":"https://attacker.example.test","client_id":"client-1"}""")]
+    [InlineData("""{"client_id":"client-1"}""")]
+    public async Task ValidateUpdateAsync_WhenTheIssuerChangesAndASharedSecretIsHeld_ReturnsConflict(
+        string proposedOptions
+    )
+    {
+        var error = await ValidateIssuerChangeAsync(
+            proposedOptions,
+            [CreateKeyPair(), CreateSharedSecret()],
+            issuerOption: "issuer",
+            CancellationToken.None
+        );
+
+        Assert.NotNull(error);
+        Assert.Equal(StatusCodes.Status409Conflict, error.StatusCode);
+        Assert.Contains("'issuer'", error.Detail);
+    }
+
+    [Fact]
+    public async Task ValidateUpdateAsync_WhenAnotherMemberChangesAndASharedSecretIsHeld_ReturnsNull()
+    {
+        var error = await ValidateIssuerChangeAsync(
+            """{"client_id":"client-2","issuer":"https://idp.example.test"}""",
+            [CreateSharedSecret()],
+            issuerOption: "issuer",
+            CancellationToken.None
+        );
+
+        Assert.Null(error);
+    }
+
+    [Fact]
+    public async Task ValidateUpdateAsync_WhenTheIssuerChangesAndOnlyAKeyPairIsHeld_ReturnsNull()
+    {
+        // A key pair proves itself with a signature, so the new provider learns nothing it could present elsewhere.
+        var error = await ValidateIssuerChangeAsync(
+            """{"issuer":"https://other.example.test","client_id":"client-1"}""",
+            [CreateKeyPair()],
+            issuerOption: "issuer",
+            CancellationToken.None
+        );
+
+        Assert.Null(error);
+    }
+
+    [Fact]
+    public async Task ValidateUpdateAsync_WhenTheStrategyNamesNoIssuer_ReturnsNull()
+    {
+        var error = await ValidateIssuerChangeAsync(
+            """{"issuer":"https://other.example.test","client_id":"client-1"}""",
+            [CreateSharedSecret()],
+            issuerOption: null,
+            CancellationToken.None
+        );
+
+        Assert.Null(error);
+    }
+
+    #endregion
 }

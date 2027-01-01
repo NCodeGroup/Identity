@@ -40,8 +40,8 @@ public sealed class LocalAccountSecondFactorResource
     public DateTimeOffset? LastUsedAt { get; init; }
 
     /// <summary>
-    /// Gets a value indicating whether the credential is suspended, which is <see langword="true"/> when its failure
-    /// count is 100 or more.
+    /// Gets a value indicating whether the credential is suspended: its count of consecutive failures reached the limit
+    /// that suspends a credential.
     /// </summary>
     public required bool IsSuspended { get; init; }
 }

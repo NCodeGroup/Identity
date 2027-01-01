@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.Extensions.Configuration;
 
 namespace NCode.Identity.OpenId.Integration.Tests.Infrastructure;
 
@@ -26,10 +27,15 @@ public sealed class ManagementConsoleSeedingHostApplicationFactory(
     {
         base.ConfigureWebHost(builder);
 
-        // The seed's options are bound while the host's services are composed, which is before the application
-        // configuration that ConfigureAppConfiguration contributes is complete.
-        builder.UseSetting("DeveloperInteractiveSeed:BffClients:0:Jwks", consoleClientJwks);
+        var settings = new Dictionary<string, string?>
+        {
+            ["DeveloperInteractiveSeed:BffClients:0:Jwks"] = consoleClientJwks,
+        };
         if (adminPassword is not null)
-            builder.UseSetting("DeveloperInteractiveSeed:AdminPassword", adminPassword);
+            settings["DeveloperInteractiveSeed:AdminPassword"] = adminPassword;
+
+        builder.ConfigureAppConfiguration(configurationBuilder =>
+            configurationBuilder.AddInMemoryCollection(settings)
+        );
     }
 }

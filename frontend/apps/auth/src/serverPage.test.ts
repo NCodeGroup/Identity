@@ -106,6 +106,25 @@ describe('readServerPage', () => {
     expect(readServerPage(container, null)).toEqual(EMPTY_SERVER_PAGE);
   });
 
+  it('reads the redirect connections, skipping a button outside a form or in a form without an action', () => {
+    const container = pageOf(
+      `<form method="post" action="/account/connections/corp/start">
+        <input type="hidden" name="ReturnUrl" value="/">
+        <button id="connection-corp" type="submit">Corp &amp; Co</button>
+      </form>
+      <form method="post" action="/account/connections/acme/start">
+        <button id="connection-acme" type="submit">Acme</button>
+      </form>
+      <form method="post"><button id="connection-noaction" type="submit">No action</button></form>
+      <button id="connection-loose" type="submit">Loose</button>`,
+    );
+
+    expect(readServerPage(container, null).redirectConnections).toEqual([
+      { name: 'corp', displayName: 'Corp & Co', action: '/account/connections/corp/start' },
+      { name: 'acme', displayName: 'Acme', action: '/account/connections/acme/start' },
+    ]);
+  });
+
   it('reads the address of the forgot-password link', () => {
     const container = pageOf(
       '<p><a id="forgot-password-link" href="password/forgot?ReturnUrl=%2F">Forgot your password?</a></p>',

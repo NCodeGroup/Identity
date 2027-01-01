@@ -215,6 +215,21 @@ describe('resolveRoute', () => {
     );
   });
 
+  it('renders a redirect button from a server page that offers one', () => {
+    renderRoute({
+      ...baseContext,
+      serverPage: {
+        ...EMPTY_SERVER_PAGE,
+        redirectConnections: [
+          { name: 'corp', displayName: 'Corp', action: '/account/connections/corp/start' },
+        ],
+      },
+    });
+    const button = screen.getByRole('button', { name: 'Corp' });
+    expect(button).toHaveAttribute('id', 'connection-corp');
+    expect(button.closest('form')).toHaveAttribute('action', '/account/connections/corp/start');
+  });
+
   it('offers no forgot-password link when the server page has none', () => {
     renderRoute(baseContext);
     expect(screen.queryByRole('link', { name: en.login.forgotPassword })).not.toBeInTheDocument();

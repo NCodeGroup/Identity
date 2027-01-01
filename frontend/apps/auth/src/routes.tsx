@@ -190,6 +190,7 @@ function renderLogin({
       focusedFieldId={serverPage.focusedFieldId}
       connections={serverPage.connections}
       selectedConnection={serverPage.selectedConnection}
+      redirectConnections={serverPage.redirectConnections}
     />
   );
 }

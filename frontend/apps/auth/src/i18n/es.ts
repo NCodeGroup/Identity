@@ -18,6 +18,8 @@ export const es: Messages = {
     invalidRequest: 'Introduzca un nombre de usuario y una contraseña.',
     connectionRequired: 'Elija una conexión.',
     connectionUnavailable: 'Esta conexión no está disponible. Elija otra.',
+    connectionFailed:
+      'El inicio de sesión con el proveedor seleccionado no se completó. Inténtelo de nuevo.',
     accessDenied: 'Esta cuenta no puede iniciar sesión. Póngase en contacto con su administrador.',
     fallback: 'No se pudo iniciar sesión. Inténtelo de nuevo.',
   },

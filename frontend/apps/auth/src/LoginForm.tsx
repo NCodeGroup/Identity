@@ -16,7 +16,11 @@ import {
   UI_LOCALES_FIELD,
   resolveSurfacePath,
 } from './params.js';
-import { writeCarriedValue, type ServerConnection } from './serverPage.js';
+import {
+  writeCarriedValue,
+  type ServerConnection,
+  type ServerRedirectConnection,
+} from './serverPage.js';
 
 export type LoginFormProps = {
   /** The validated local return URL the server redirects to after a successful sign-in. */
@@ -41,6 +45,8 @@ export type LoginFormProps = {
   readonly connections?: readonly ServerConnection[];
   /** The name of the connection the form preselects, or `null` for none. */
   readonly selectedConnection?: string | null;
+  /** The redirect connections the page offers, each a button that posts to the address its form names. */
+  readonly redirectConnections?: readonly ServerRedirectConnection[];
 };
 
 /**
@@ -99,6 +105,7 @@ export function LoginForm({
   focusedFieldId,
   connections = [],
   selectedConnection = null,
+  redirectConnections = [],
 }: LoginFormProps) {
   const { pageLanguage, messages } = useLocale();
   const carriedUsername = carriedValues?.['username'];
@@ -198,6 +205,30 @@ export function LoginForm({
               </Link>
             ) : null}
           </Stack>
+
+          {redirectConnections.map((connection) => (
+            <Box
+              key={connection.name}
+              component="form"
+              method="post"
+              action={connection.action}
+              sx={{ mt: 2 }}
+            >
+              <input type="hidden" name={RETURN_URL_FIELD} value={returnUrl} />
+              <input type="hidden" name={ANTIFORGERY_FIELD} value={antiforgeryToken} />
+              {pageLanguage ? (
+                <input type="hidden" name={UI_LOCALES_FIELD} value={pageLanguage} />
+              ) : null}
+              <Button
+                id={`connection-${connection.name}`}
+                type="submit"
+                variant="outlined"
+                fullWidth
+              >
+                {connection.displayName}
+              </Button>
+            </Box>
+          ))}
         </CardContent>
       </TenantCard>
     </Box>

@@ -4,6 +4,7 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
+using NCode.Buffers;
 using NCode.Identity.OpenId.Accounts.DataContracts;
 using NCode.Identity.OpenId.Accounts.Management.Contracts;
 using NCode.Identity.OpenId.Accounts.Stores;
@@ -457,14 +458,17 @@ internal class DefaultLocalAccountValidator(
         IStoreManager storeManager,
         PersistedConnection connection,
         PersistedLocalAccount account,
-        string password,
+        Secret<char> password,
         CancellationToken cancellationToken
-    ) =>
-        LocalAccountPasswords.ValidateAsync(
+    )
+    {
+        var passwordMemory = password.RevealMemory();
+        return LocalAccountPasswords.ValidateAsync(
             storeManager,
             connection,
             account,
-            password,
+            passwordMemory,
             cancellationToken
         );
+    }
 }

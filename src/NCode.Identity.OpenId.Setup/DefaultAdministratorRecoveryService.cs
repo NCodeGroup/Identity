@@ -302,11 +302,13 @@ internal sealed class DefaultAdministratorRecoveryService(
         }
 
         // The policy judges the password before the account is enabled or its password set. See ADR-1236.
+        var passwordChars = password.AsSpan();
+        using var passwordSecret = Secret.Create(passwordChars);
         var passwordError = await LocalAccountValidator.ValidatePasswordAsync(
             storeManager,
             connection,
             account,
-            password,
+            passwordSecret,
             cancellationToken
         );
         if (passwordError is not null)

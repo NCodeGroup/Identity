@@ -116,7 +116,7 @@ internal sealed class LocalAccountPasswords(
         IStoreManager storeManager,
         PersistedConnection connection,
         PersistedLocalAccount account,
-        string password,
+        ReadOnlyMemory<char> password,
         CancellationToken cancellationToken
     )
     {
@@ -130,18 +130,13 @@ internal sealed class LocalAccountPasswords(
             return error;
         }
 
-        var passwordMemory = password.AsMemory();
         var policyContext = new PasswordPolicyContext
         {
             Settings = settings,
             UserName = account.UserName ?? string.Empty,
             Email = account.Email,
         };
-        var result = await PasswordPolicy.ValidateAsync(
-            policyContext,
-            passwordMemory,
-            cancellationToken
-        );
+        var result = await PasswordPolicy.ValidateAsync(policyContext, password, cancellationToken);
         if (!result.IsRejected)
         {
             return null;

@@ -355,6 +355,9 @@ public sealed class DefaultAdministratorRecoveryServiceTests : IDisposable
             .Verifiable();
     }
 
+    private static bool Reveals(Secret<char> secret, string expected) =>
+        secret.FixedTimeEquals(expected);
+
     private void SetupSessionsEnd(PersistedLocalAccount account)
     {
         MockLocalAccountValidator
@@ -363,7 +366,7 @@ public sealed class DefaultAdministratorRecoveryServiceTests : IDisposable
                     MockStoreManager.Object,
                     It.IsAny<PersistedConnection>(),
                     account,
-                    Password,
+                    It.Is<Secret<char>>(x => Reveals(x, Password)),
                     It.IsAny<CancellationToken>()
                 )
             )
@@ -504,7 +507,7 @@ public sealed class DefaultAdministratorRecoveryServiceTests : IDisposable
                     MockStoreManager.Object,
                     It.IsAny<PersistedConnection>(),
                     account,
-                    Password,
+                    It.Is<Secret<char>>(x => Reveals(x, Password)),
                     It.IsAny<CancellationToken>()
                 )
             )

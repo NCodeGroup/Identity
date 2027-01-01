@@ -47,6 +47,7 @@ public static class DefaultRegistration
                 .ConfigurePrimaryHttpMessageHandler(serviceProvider => new SocketsHttpHandler
                 {
                     AllowAutoRedirect = false,
+                    UseCookies = false,
                     ConnectCallback = serviceProvider
                         .GetRequiredService<IOutboundHttpForgeryGuard>()
                         .ConnectAsync,

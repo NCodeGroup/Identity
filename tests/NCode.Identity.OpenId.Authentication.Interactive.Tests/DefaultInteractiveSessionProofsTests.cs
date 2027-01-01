@@ -1,6 +1,7 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: Apache-2.0
 
+using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Time.Testing;
@@ -202,6 +203,76 @@ public sealed class DefaultInteractiveSessionProofsTests : IAsyncLifetime
         Assert.Equal(
             new InteractiveSessionProof(Now.AddMinutes(5), HasFactor: true, "totp", "flow-1"),
             updated
+        );
+    }
+
+    [Fact]
+    public async Task UpdateAsync_LostSwap_ChangesTheProofThatTheOtherRequestWrote()
+    {
+        var first = JsonSerializer.SerializeToUtf8Bytes(
+            new InteractiveSessionProof(Now.AddMinutes(5), HasFactor: false),
+            InteractiveSessionProofJsonContext.Default.InteractiveSessionProof
+        );
+        var second = JsonSerializer.SerializeToUtf8Bytes(
+            new InteractiveSessionProof(Now.AddMinutes(5), HasFactor: false, "totp", "flow-1"),
+            InteractiveSessionProofJsonContext.Default.InteractiveSessionProof
+        );
+        var swaps = 0;
+        byte[]? written = null;
+        var mockRecordService = MockRepository.Create<IRecordService>();
+        mockRecordService
+            .Setup(x =>
+                x.ReadAsync(It.IsAny<CoordinationKey>(), null, It.IsAny<CancellationToken>())
+            )
+            .ReturnsAsync(
+                (CoordinationKey key, OperationOptions? _, CancellationToken _) =>
+                    new StoredRecord(key, swaps == 0 ? first : second, new Revision(swaps + 1))
+            )
+            .Verifiable(Times.Exactly(2));
+        mockRecordService
+            .Setup(x =>
+                x.CompareAndSwapAsync(
+                    It.IsAny<CoordinationKey>(),
+                    It.IsAny<Revision>(),
+                    It.IsAny<ReadOnlyMemory<byte>>(),
+                    It.IsAny<RecordLifetime>(),
+                    null,
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .ReturnsAsync(
+                (
+                    CoordinationKey _,
+                    Revision _,
+                    ReadOnlyMemory<byte> value,
+                    RecordLifetime _,
+                    OperationOptions? _,
+                    CancellationToken _
+                ) =>
+                {
+                    written = value.ToArray();
+                    return ++swaps == 1
+                        ? RecordWriteResult.Conflict
+                        : RecordWriteResult.Written(new Revision(3));
+                }
+            )
+            .Verifiable(Times.Exactly(2));
+        var proofs = CreateProofs(mockRecordService.Object);
+
+        await proofs.UpdateAsync(
+            CreateContext(),
+            SessionId,
+            proof => proof with { HasFactor = true },
+            CancellationToken.None
+        );
+
+        Assert.NotNull(written);
+        Assert.Equal(
+            new InteractiveSessionProof(Now.AddMinutes(5), HasFactor: true, "totp", "flow-1"),
+            JsonSerializer.Deserialize(
+                written,
+                InteractiveSessionProofJsonContext.Default.InteractiveSessionProof
+            )
         );
     }
 

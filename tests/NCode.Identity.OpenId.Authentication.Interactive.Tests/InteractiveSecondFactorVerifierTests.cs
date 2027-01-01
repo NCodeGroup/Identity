@@ -272,5 +272,43 @@ public sealed class InteractiveSecondFactorVerifierTests : IDisposable
         Assert.True(result.IsAccepted);
     }
 
+    [Fact]
+    public async Task CompleteAsync_RaisingKind_CountsTheAttemptBeforeJudging()
+    {
+        var order = new List<string>();
+        var factor = CreateJudgedFactor(raisesContext: true);
+        SetupLimit(isReached: false);
+        MockLimiter
+            .Setup(x =>
+                x.RecordFailureAsync(
+                    MockContext.Object,
+                    Connection,
+                    AttemptKey,
+                    CancellationToken.None
+                )
+            )
+            .Callback(() => order.Add("counted"))
+            .Returns(ValueTask.CompletedTask)
+            .Verifiable();
+        factor
+            .Setup(x =>
+                x.CompleteAsync(
+                    MockContext.Object,
+                    Connection,
+                    Principal,
+                    "flow-1",
+                    It.Is<Secret<char>>(secret => SecretArguments.Reveals(secret, "123456")),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .Callback(() => order.Add("judged"))
+            .ReturnsAsync(InteractiveSecondFactorCompleteResult.Refused("invalid_code"))
+            .Verifiable();
+
+        await CompleteAsync(factor, CancellationToken.None);
+
+        Assert.Equal(["counted", "judged"], order);
+    }
+
     #endregion
 }

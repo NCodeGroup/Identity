@@ -100,6 +100,36 @@ public class DefaultClaimShapingApiTests
         Assert.Equal(["a", "b", "c"], values);
     }
 
+    [Fact]
+    public void Add_TypeHeldOnlyBySubjectClaims_GathersItIntoThePayload()
+    {
+        var payload = new Dictionary<string, object>();
+        var subjectClaims = new List<Claim> { new("group", "b") };
+        var api = new DefaultClaimShapingApi(payload, subjectClaims);
+
+        api.Add("group", "c");
+
+        var stored = Assert.IsType<List<object>>(payload["group"]);
+        Assert.Equal(["b", "c"], stored);
+        Assert.DoesNotContain(subjectClaims, x => x.Type == "group");
+        Assert.True(api.TryGetValues("group", out var values));
+        Assert.Equal(["b", "c"], values);
+    }
+
+    [Fact]
+    public void Add_TypeHeldByBoth_KeepsEveryValueOnce()
+    {
+        var payload = new Dictionary<string, object> { ["group"] = "b" };
+        var subjectClaims = new List<Claim> { new("group", "a") };
+        var api = new DefaultClaimShapingApi(payload, subjectClaims);
+
+        api.Add("group", "c");
+
+        var stored = Assert.IsType<List<object>>(payload["group"]);
+        Assert.Equal(["a", "b", "c"], stored);
+        Assert.Empty(subjectClaims);
+    }
+
     #endregion
 
 

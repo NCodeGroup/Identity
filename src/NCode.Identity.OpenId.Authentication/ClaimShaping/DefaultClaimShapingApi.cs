@@ -123,7 +123,42 @@ internal sealed partial class DefaultClaimShapingApi : IClaimShapingApi
         ArgumentNullException.ThrowIfNull(value);
         ThrowIfReserved(claimType, nameof(claimType));
 
-        if (!PayloadClaims.TryGetValue(claimType, out var existing))
+        var hasExisting = PayloadClaims.TryGetValue(claimType, out var existing);
+
+        // The type is gathered into the payload so the token carries one claim of it.
+        if (SubjectClaims is not null)
+        {
+            var matches = new List<Claim>();
+            foreach (var claim in SubjectClaims)
+            {
+                if (string.Equals(claim.Type, claimType, StringComparison.Ordinal))
+                    matches.Add(claim);
+            }
+
+            if (matches.Count > 0)
+            {
+                var gathered = new List<object>();
+                foreach (var claim in matches)
+                {
+                    gathered.Add(claim.Value);
+                    SubjectClaims.Remove(claim);
+                }
+
+                if (hasExisting && existing is not null)
+                {
+                    if (existing is not string && existing is IEnumerable<object> existingValues)
+                        gathered.AddRange(existingValues);
+                    else
+                        gathered.Add(existing);
+                }
+
+                gathered.Add(value);
+                PayloadClaims[claimType] = gathered;
+                return;
+            }
+        }
+
+        if (!hasExisting || existing is null)
         {
             PayloadClaims[claimType] = value;
             return;

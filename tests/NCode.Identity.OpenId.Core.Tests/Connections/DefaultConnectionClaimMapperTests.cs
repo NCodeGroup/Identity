@@ -45,7 +45,7 @@ public class DefaultConnectionClaimMapperTests
     private static List<(string Type, string Value)> ToPairs(MappedUpstreamClaims mapped) =>
         mapped.Claims.Select(claim => (claim.Type, claim.Value)).ToList();
 
-    #region Claims Tests
+    #region Map Tests
 
     [Fact]
     public void Map_WhenTheMappingListsClaims_CopiesOnlyThose()
@@ -143,10 +143,6 @@ public class DefaultConnectionClaimMapperTests
         Assert.Equal(ClaimValueTypes.Integer64, claim.ValueType);
         Assert.Equal(ClaimsIdentity.DefaultIssuer, claim.Issuer);
     }
-
-    #endregion
-
-    #region IsEmailVerified Tests
 
     [Theory]
     [InlineData("true", ClaimValueTypes.Boolean)]

@@ -69,7 +69,7 @@ public class DefaultServerOwnedClaimTypeCatalogTests : BaseTests
 
     #endregion
 
-    #region ClaimTypes Tests
+    #region ClaimTypes Property Tests
 
     [Fact]
     public void ClaimTypes_WithTheBuiltInDataSource_AreTheClaimTypesTheServerStates()

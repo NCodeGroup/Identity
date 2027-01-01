@@ -9,7 +9,7 @@ namespace NCode.Identity.OpenId.Core.Tests.Connections;
 
 public class ConnectionClaimMappingTests
 {
-    #region Serialization Tests
+    #region Deserialize Tests
 
     [Fact]
     public void Deserialize_WhenTheDocumentIsEmpty_TrustsNothing()
@@ -22,6 +22,10 @@ public class ConnectionClaimMappingTests
         Assert.False(mapping.TrustUnmarkedEmail);
         Assert.False(mapping.TrustAuthenticationMethods);
     }
+
+    #endregion
+
+    #region Serialize Tests
 
     [Fact]
     public void Serialize_WhenTheDocumentIsRead_RoundTripsEveryMember()

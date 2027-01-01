@@ -115,10 +115,7 @@ public class DefaultConnectionClaimMappingValidatorTests : BaseTests
     [Theory]
     [InlineData("""{"claims":{"":["x"]}}""", "'', which is empty")]
     [InlineData("""{"claims":{"a b":["x"]}}""", "'a b', which is empty or contains white space")]
-    public void Validate_WhenATargetIsMalformedOrRepeated_NamesIt(
-        string mappingJson,
-        string expected
-    )
+    public void Validate_WhenATargetIsMalformed_NamesIt(string mappingJson, string expected)
     {
         var error = Validate(mappingJson);
 

@@ -150,11 +150,7 @@ public sealed class InteractiveSecondFactorVerifierTests : IDisposable
     )
     {
         using var response = Secret.Create("123456".AsSpan());
-        var verifier = new InteractiveSecondFactorVerifier(
-            MockRepository.Create<IInteractiveSecondFactorCatalog>().Object,
-            MockLimiter.Object,
-            MockEffects.Object
-        );
+        var verifier = CreateVerifier();
         return await verifier.CompleteAsync(
             MockContext.Object,
             Connection,

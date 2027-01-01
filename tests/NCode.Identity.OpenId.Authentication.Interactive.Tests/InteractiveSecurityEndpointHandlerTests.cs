@@ -580,7 +580,7 @@ public sealed class InteractiveSecurityEndpointHandlerTests : IAsyncLifetime
 
     #endregion
 
-    #region Access Tests
+    #region GetSecurityPageAsync Tests
 
     [Fact]
     public async Task GetSecurityPageAsync_WithoutASession_RedirectsToTheLogin()
@@ -633,10 +633,6 @@ public sealed class InteractiveSecurityEndpointHandlerTests : IAsyncLifetime
 
         Assert.IsType<NotFound>(result);
     }
-
-    #endregion
-
-    #region GetSecurityPageAsync Tests
 
     [Theory]
     [InlineData(true)]

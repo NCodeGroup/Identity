@@ -6,8 +6,9 @@
  * The pages the host renders before the bundle mounts carry the same wording for each shipped locale in
  * `InteractiveLocales` (`src/NCode.Identity.OpenId.Authentication.Interactive/InteractiveLocales.cs`), so the first
  * paint and the mounted page read the same. A change to a page's wording in a shipped locale is made in both: the
- * host's `InteractiveLocalesTests` reads these catalogs and fails when a message of a shipped locale is missing from
- * its catalog.
+ * host's `InteractiveLocalesTests` reads these catalogs and fails when a catalog lacks a message both sides word. The
+ * names of the kinds of second factor are in no catalog: the host writes them into the page, in the page's language,
+ * and the bundle shows them as they are, so a kind a host registers needs no message here.
  */
 export type Messages = {
   readonly login: {

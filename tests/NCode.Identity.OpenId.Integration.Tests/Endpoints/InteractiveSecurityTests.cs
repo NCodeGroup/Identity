@@ -627,21 +627,45 @@ public partial class InteractiveSecurityTests
     [InlineData(EnrollBeginPath)]
     [InlineData(EnrollPath)]
     [InlineData(RemovePath)]
-    public async Task Post_WithoutTheAntiforgeryToken_IsRefused(string path)
+    public async Task Post_WithoutTheAntiforgeryToken_IsRefusedAndChangesNothing(string path)
     {
         await using var factory = new StandingClockApplicationFactory();
-        await factory.SeedLocalAccountAsync(UserName, Password, CancellationToken.None);
+        var localAccountId = await factory.SeedLocalAccountAsync(
+            UserName,
+            Password,
+            CancellationToken.None
+        );
         var client = CreateClient(factory);
         var sessionCookie = await SignInAsync(client, CancellationToken.None);
+        await EnrollAsync(client, factory.Clock, sessionCookie, CancellationToken.None);
+        var held = await GetCredentialsAsync(factory, localAccountId, CancellationToken.None);
+        var credential = Assert.Single(held);
+        var (location, pendingKey) = await BeginEnrollmentAsync(
+            client,
+            sessionCookie,
+            CancellationToken.None
+        );
+        var flow = HttpUtility.ParseQueryString(location.Query)["flow"];
+        Assert.NotNull(flow);
 
+        // The session has its proof and every field is right, so the missing token alone refuses each post.
+        var fields = new Dictionary<string, string>
+        {
+            ["kind"] = "totp",
+            ["password"] = Password,
+            ["flow"] = flow,
+            ["code"] = ComputeCode(factory.Clock, pendingKey, stepOffset: 0),
+            ["name"] = "My other phone",
+            ["credential_id"] = credential.CredentialId,
+        };
         using var request = new HttpRequestMessage(HttpMethod.Post, path);
         request.Headers.Add("Cookie", $"{InteractiveLogin.SessionCookieName}={sessionCookie}");
-        request.Content = new FormUrlEncodedContent(
-            new Dictionary<string, string> { ["kind"] = "totp", ["password"] = Password }
-        );
+        request.Content = new FormUrlEncodedContent(fields);
         using var response = await client.SendAsync(request, CancellationToken.None);
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var kept = await GetCredentialsAsync(factory, localAccountId, CancellationToken.None);
+        Assert.Equal(credential.CredentialId, Assert.Single(kept).CredentialId);
     }
 
     #endregion

@@ -8,21 +8,33 @@ using Xunit;
 
 namespace NCode.Identity.OpenId.Authentication.Interactive.Tests;
 
-public sealed class DefaultInteractiveSecondFactorManagerTests
+public sealed class DefaultInteractiveSecondFactorManagerTests : IDisposable
 {
-    private static OpenIdContext Context { get; } =
-        new Mock<OpenIdContext>(MockBehavior.Strict).Object;
-
     private static ClaimsPrincipal Principal { get; } = new();
 
+    private MockRepository MockRepository { get; } = new(MockBehavior.Strict);
+    private Mock<OpenIdContext> MockContext { get; }
     private DefaultInteractiveSecondFactorManager Manager { get; } = new();
+
+    public DefaultInteractiveSecondFactorManagerTests()
+    {
+        MockContext = MockRepository.Create<OpenIdContext>();
+    }
+
+    public void Dispose() => MockRepository.Verify();
 
     #region ListOrDefaultAsync Tests
 
     [Fact]
     public async Task ListOrDefaultAsync_Always_ReportsThatNoneAreSupported()
     {
-        Assert.Null(await Manager.ListOrDefaultAsync(Context, Principal, CancellationToken.None));
+        var credentials = await Manager.ListOrDefaultAsync(
+            MockContext.Object,
+            Principal,
+            CancellationToken.None
+        );
+
+        Assert.Null(credentials);
     }
 
     #endregion
@@ -32,15 +44,15 @@ public sealed class DefaultInteractiveSecondFactorManagerTests
     [Fact]
     public async Task RemoveAsync_Always_RemovesNothing()
     {
-        Assert.False(
-            await Manager.RemoveAsync(
-                Context,
-                Principal,
-                "credential-1",
-                TestLocales.Xx,
-                CancellationToken.None
-            )
+        var isRemoved = await Manager.RemoveAsync(
+            MockContext.Object,
+            Principal,
+            "credential-1",
+            TestLocales.Xx,
+            CancellationToken.None
         );
+
+        Assert.False(isRemoved);
     }
 
     #endregion

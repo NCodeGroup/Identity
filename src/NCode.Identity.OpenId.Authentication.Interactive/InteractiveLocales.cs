@@ -18,8 +18,9 @@ namespace NCode.Identity.OpenId.Authentication.Interactive;
 /// in catalogs of its own, so the page the server renders and the page the bundle draws over it read the same.
 /// </remarks>
 // The bundle's catalogs are frontend/apps/auth/src/i18n/{en,de,es,fr}.ts. A change to a page's wording in one of these
-// locales is made in both: InteractiveLocalesTests reads the catalogs from the build output and fails when a message of
-// a shipped locale is missing from its catalog. See ADR-1402.
+// locales is made in both: InteractiveLocalesTests reads the catalogs from the build output and fails when a catalog
+// lacks a message both sides word. The names of the kinds of second factor are worded here alone: the page carries
+// them, and the bundle shows them as they are. See ADR-1402.
 [PublicAPI]
 public static class InteractiveLocales
 {

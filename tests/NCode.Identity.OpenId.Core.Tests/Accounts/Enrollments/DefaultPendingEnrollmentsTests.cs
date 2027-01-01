@@ -188,9 +188,16 @@ public sealed class DefaultPendingEnrollmentsTests : BaseSignedInAccountTests, I
         Assert.Null(secret);
     }
 
-    [Fact]
-    public async Task TryRevealAsync_MalformedRecord_ReturnsFalse()
+    // Each text but the first lacks one member. A record without its attempts would restart the limit on guesses if it
+    // were read as none.
+    [Theory]
+    [InlineData("{}")]
+    [InlineData("""{"attempts":1,"expires_when":"2027-01-01T12:01:00+00:00"}""")]
+    [InlineData("""{"protected_secret":"envelope","expires_when":"2027-01-01T12:01:00+00:00"}""")]
+    [InlineData("""{"protected_secret":"envelope","attempts":1}""")]
+    public async Task TryRevealAsync_RecordLacksAMember_ReturnsFalse(string text)
     {
+        var value = SecureEncoding.UTF8.GetBytes(text);
         var mockRecordService = CreateStrictMock<IRecordService>();
         mockRecordService
             .Setup(x =>
@@ -198,7 +205,7 @@ public sealed class DefaultPendingEnrollmentsTests : BaseSignedInAccountTests, I
             )
             .ReturnsAsync(
                 (CoordinationKey key, OperationOptions? _, CancellationToken _) =>
-                    new StoredRecord(key, "{}"u8.ToArray(), new Revision(1))
+                    new StoredRecord(key, value, new Revision(1))
             )
             .Verifiable();
         var enrollments = CreateEnrollments(mockRecordService.Object);

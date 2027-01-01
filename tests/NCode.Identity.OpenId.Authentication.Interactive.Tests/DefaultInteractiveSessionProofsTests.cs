@@ -174,6 +174,18 @@ public sealed class DefaultInteractiveSessionProofsTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task GetOrDefaultAsync_JustBeforeFiveMinutes_ReturnsTheProof()
+    {
+        var context = CreateContext();
+        await Proofs.StartAsync(context, SessionId, hasFactor: true, CancellationToken.None);
+        TimeProvider.Advance(TimeSpan.FromMinutes(5) - TimeSpan.FromTicks(1));
+
+        var proof = await Proofs.GetOrDefaultAsync(context, SessionId, CancellationToken.None);
+
+        Assert.Equal(new InteractiveSessionProof(Now.AddMinutes(5), HasFactor: true), proof);
+    }
+
+    [Fact]
     public async Task GetOrDefaultAsync_AfterFiveMinutes_ReturnsNull()
     {
         var context = CreateContext();

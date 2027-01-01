@@ -25,7 +25,6 @@ using NCode.Identity.OpenId.Persistence.Stores;
 using NCode.Identity.OpenId.Persistence.Tenants;
 using NCode.Identity.OpenId.Tenants;
 using NCode.Identity.Persistence.Stores;
-using NCode.Jose.Json;
 using NCode.Mediator;
 
 namespace NCode.Identity.OpenId.Setup;
@@ -134,25 +133,16 @@ public sealed class DefaultAdministratorRecoveryServiceTests : IDisposable
         };
 
     private static PersistedConnection CreateLocalConnection() =>
-        new()
+        new PersistedConnectionBuilder
         {
             TenantId = TenantId,
             ConnectionId = ConnectionId,
             Name = ConnectionDefaults.Name,
             Strategy = ConnectionStrategyNames.Local,
-            DisplayName = "Username and password",
-            IsSystem = false,
-            IsEnabled = true,
             Options = JsonSerializer.SerializeToElement(
                 new LocalConnectionOptions { Store = LocalAccountStoreNames.Default }
             ),
-            Settings = new PersistedConnectionSettings
-            {
-                TenantId = TenantId,
-                ConnectionId = ConnectionId,
-                Value = JsonElements.EmptyObject,
-            },
-        };
+        }.Build();
 
     private static PersistedLocalAccount CreateAccount(bool isEnabled) =>
         new()

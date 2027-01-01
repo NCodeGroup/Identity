@@ -99,23 +99,16 @@ public class DefaultConnectionResolverTests : BaseTests
         bool isEnabled = true,
         string strategy = "local"
     ) =>
-        new()
+        new PersistedConnectionBuilder
         {
             TenantId = TenantId,
             ConnectionId = $"id-{name}",
             Name = name,
             Strategy = strategy,
             DisplayName = name,
-            IsSystem = false,
             IsEnabled = isEnabled,
             Options = JsonElements.EmptyObject,
-            Settings = new PersistedConnectionSettings
-            {
-                TenantId = TenantId,
-                ConnectionId = $"id-{name}",
-                Value = JsonElements.EmptyObject,
-            },
-        };
+        }.Build();
 
     // A client whose allowed_connections is set to the names, or unset when null, and whose default is defaultName.
     private IReadOnlySettingCollection ClientSettings(

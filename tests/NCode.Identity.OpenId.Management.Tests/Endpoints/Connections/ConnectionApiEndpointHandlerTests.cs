@@ -227,7 +227,7 @@ public sealed class ConnectionApiEndpointHandlerTests : IDisposable
         bool isEnabled = true,
         string concurrencyToken = ConcurrencyToken
     ) =>
-        new()
+        new PersistedConnectionBuilder
         {
             TenantId = TenantId,
             ConnectionId = connectionId,
@@ -235,16 +235,8 @@ public sealed class ConnectionApiEndpointHandlerTests : IDisposable
             Name = "corp",
             Strategy = ConnectionStrategyNames.Local,
             DisplayName = displayName,
-            IsSystem = false,
             IsEnabled = isEnabled,
-            Options = JsonSerializer.SerializeToElement(new { store = "default" }),
-            Settings = new PersistedConnectionSettings
-            {
-                TenantId = TenantId,
-                ConnectionId = connectionId,
-                Value = JsonElements.EmptyObject,
-            },
-        };
+        }.Build();
 
     private static CreateConnectionRequest CreateRequest() =>
         new()
@@ -778,7 +770,7 @@ public sealed class ConnectionApiEndpointHandlerTests : IDisposable
         SetupAuthorization(AuthorizationResult.Success());
         SetupStore();
         var connection = CreateConnection();
-        var systemConnection = new PersistedConnection
+        var systemConnection = new PersistedConnectionBuilder
         {
             TenantId = connection.TenantId,
             ConnectionId = connection.ConnectionId,
@@ -789,8 +781,8 @@ public sealed class ConnectionApiEndpointHandlerTests : IDisposable
             IsSystem = true,
             IsEnabled = connection.IsEnabled,
             Options = connection.Options,
-            Settings = connection.Settings,
-        };
+            Settings = connection.Settings.Value,
+        }.Build();
         SetupGetConnection(systemConnection);
 
         var result = await Handler.DeleteAsync(

@@ -133,24 +133,14 @@ public sealed class CoreTenantTransferContributorTests : IDisposable
         }.Build();
 
     private static PersistedConnection CreateConnection() =>
-        new()
+        new PersistedConnectionBuilder
         {
             TenantId = TenantId,
             ConnectionId = "connection-1",
-            Name = "local",
-            Strategy = "local",
-            DisplayName = "Username and password",
-            IsSystem = false,
-            IsEnabled = true,
             ConcurrencyToken = "connection-concurrency-token",
             Options = Json("""{"store":"default"}"""),
-            Settings = new PersistedConnectionSettings
-            {
-                TenantId = TenantId,
-                ConnectionId = "connection-1",
-                Value = Json("""{"connection-setting":4}"""),
-            },
-        };
+            Settings = Json("""{"connection-setting":4}"""),
+        }.Build();
 
     private static PersistedResourceServer CreateResourceServer() =>
         new PersistedResourceServerBuilder

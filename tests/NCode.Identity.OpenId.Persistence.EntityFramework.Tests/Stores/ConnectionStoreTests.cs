@@ -68,23 +68,15 @@ public sealed class ConnectionStoreTests : IAsyncLifetime
         string strategy = "local",
         bool isEnabled = true
     ) =>
-        new()
+        new PersistedConnectionBuilder
         {
             TenantId = TenantId,
             ConnectionId = connectionId,
             Name = name,
             Strategy = strategy,
-            DisplayName = "Username and password",
             IsSystem = isSystem,
             IsEnabled = isEnabled,
-            Options = JsonSerializer.SerializeToElement(new { store = "default" }),
-            Settings = new PersistedConnectionSettings
-            {
-                TenantId = TenantId,
-                ConnectionId = connectionId,
-                Value = JsonSerializer.SerializeToElement(new Dictionary<string, object>()),
-            },
-        };
+        }.Build();
 
     private static PersistedRoleAssignment CreateAssignment(
         string assignmentId,

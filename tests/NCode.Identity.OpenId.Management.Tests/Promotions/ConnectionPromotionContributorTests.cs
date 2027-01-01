@@ -135,7 +135,7 @@ public sealed class ConnectionPromotionContributorTests : IDisposable
         string settingsJson = "{}",
         bool isSystem = false
     ) =>
-        new()
+        new PersistedConnectionBuilder
         {
             TenantId = TargetTenantId,
             ConnectionId = "connection-target",
@@ -146,13 +146,8 @@ public sealed class ConnectionPromotionContributorTests : IDisposable
             IsSystem = isSystem,
             IsEnabled = isEnabled,
             Options = JsonElement.Parse(optionsJson),
-            Settings = new PersistedConnectionSettings
-            {
-                TenantId = TargetTenantId,
-                ConnectionId = "connection-target",
-                Value = JsonElement.Parse(settingsJson),
-            },
-        };
+            Settings = JsonElement.Parse(settingsJson),
+        }.Build();
 
     private static PromotedSettings CreatePromotedSettings(
         string documentJson,

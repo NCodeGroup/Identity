@@ -66,7 +66,7 @@ public class LocalAccountSignedInAccountFinderTests : BaseTests
         var connection = enabled.Connection;
         return new ResolvedConnection
         {
-            Connection = new PersistedConnection
+            Connection = new PersistedConnectionBuilder
             {
                 TenantId = connection.TenantId,
                 ConnectionId = connection.ConnectionId,
@@ -76,8 +76,8 @@ public class LocalAccountSignedInAccountFinderTests : BaseTests
                 IsSystem = connection.IsSystem,
                 IsEnabled = false,
                 Options = connection.Options,
-                Settings = connection.Settings,
-            },
+                Settings = connection.Settings.Value,
+            }.Build(),
             Strategy = enabled.Strategy,
             Settings = enabled.Settings,
         };

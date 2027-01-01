@@ -1,7 +1,6 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: Apache-2.0
 
-using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using NCode.Identity.OpenId.Persistence.DataContracts;
@@ -89,23 +88,13 @@ public sealed class FederatedIdentityStoreTests : IAsyncLifetime
     )
     {
         await ConnectionStore.AddAsync(
-            new PersistedConnection
+            new PersistedConnectionBuilder
             {
                 TenantId = TenantId,
                 ConnectionId = connectionId,
                 Name = name,
-                Strategy = "local",
                 DisplayName = name,
-                IsSystem = false,
-                IsEnabled = true,
-                Options = JsonSerializer.SerializeToElement(new { store = "default" }),
-                Settings = new PersistedConnectionSettings
-                {
-                    TenantId = TenantId,
-                    ConnectionId = connectionId,
-                    Value = JsonSerializer.SerializeToElement(new Dictionary<string, object>()),
-                },
-            },
+            }.Build(),
             cancellationToken
         );
         await DbContext.SaveChangesAsync(cancellationToken);

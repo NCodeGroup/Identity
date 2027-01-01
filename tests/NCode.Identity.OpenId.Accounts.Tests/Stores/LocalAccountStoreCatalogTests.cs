@@ -135,23 +135,14 @@ public sealed class LocalAccountStoreCatalogTests
         };
 
     private static PersistedConnection CreateConnection(string strategy, string optionsJson) =>
-        new()
+        new PersistedConnectionBuilder
         {
             TenantId = "tenant",
             ConnectionId = "connection-id",
-            Name = "local",
             Strategy = strategy,
             DisplayName = "Local",
-            IsSystem = false,
-            IsEnabled = true,
             Options = JsonSerializer.Deserialize<JsonElement>(optionsJson),
-            Settings = new PersistedConnectionSettings
-            {
-                TenantId = "tenant",
-                ConnectionId = "connection-id",
-                Value = JsonSerializer.Deserialize<JsonElement>("{}"),
-            },
-        };
+        }.Build();
 
     private static LocalAccountStoreCatalog CreateCatalog() =>
         new([CreateRegistration("default", new FakeStore(), new FakeTransferStore())]);

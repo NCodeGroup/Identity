@@ -1,7 +1,6 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: Apache-2.0
 
-using System.Text.Json;
 using Moq;
 using NCode.Buffers;
 using NCode.Identity.OpenId.Connections;
@@ -30,23 +29,11 @@ public sealed class DefaultInteractivePasswordResetterTests : IDisposable
     private static ResolvedConnection CreateConnection(MockRepository mockRepository) =>
         new()
         {
-            Connection = new PersistedConnection
+            Connection = new PersistedConnectionBuilder
             {
                 TenantId = "acme",
                 ConnectionId = "connection-1",
-                Name = "local",
-                Strategy = "local",
-                DisplayName = "Username and password",
-                IsSystem = false,
-                IsEnabled = true,
-                Options = JsonSerializer.SerializeToElement(new { store = "default" }),
-                Settings = new PersistedConnectionSettings
-                {
-                    TenantId = "acme",
-                    ConnectionId = "connection-1",
-                    Value = JsonSerializer.SerializeToElement(new { }),
-                },
-            },
+            }.Build(),
             Strategy = mockRepository.Create<IConnectionStrategy>().Object,
             Settings = mockRepository.Create<IReadOnlySettingCollection>().Object,
         };

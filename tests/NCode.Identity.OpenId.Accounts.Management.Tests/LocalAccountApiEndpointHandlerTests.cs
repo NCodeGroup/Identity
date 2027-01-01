@@ -97,23 +97,13 @@ public sealed class LocalAccountApiEndpointHandlerTests : IDisposable
         string connectionId,
         string strategy = ConnectionStrategyNames.Local
     ) =>
-        new()
+        new PersistedConnectionBuilder
         {
             TenantId = TenantId,
             ConnectionId = connectionId,
             Name = connectionId,
             Strategy = strategy,
-            DisplayName = "Username and password",
-            IsSystem = false,
-            IsEnabled = true,
-            Options = JsonSerializer.SerializeToElement(new { store = "default" }),
-            Settings = new PersistedConnectionSettings
-            {
-                TenantId = TenantId,
-                ConnectionId = connectionId,
-                Value = JsonSerializer.SerializeToElement(new { }),
-            },
-        };
+        }.Build();
 
     private static JsonPatchDocument<UpdateLocalAccountRequest> CreatePatch()
     {

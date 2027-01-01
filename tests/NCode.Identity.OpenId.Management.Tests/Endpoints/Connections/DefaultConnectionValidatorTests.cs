@@ -47,23 +47,15 @@ public sealed class DefaultConnectionValidatorTests : IDisposable
         string displayName = "Corporate",
         JsonElement? options = null
     ) =>
-        new()
+        new PersistedConnectionBuilder
         {
             TenantId = TenantId,
             ConnectionId = "connection-1",
             Name = name,
             Strategy = strategy,
             DisplayName = displayName,
-            IsSystem = false,
-            IsEnabled = true,
             Options = options ?? JsonSerializer.SerializeToElement(new { store = "default" }),
-            Settings = new PersistedConnectionSettings
-            {
-                TenantId = TenantId,
-                ConnectionId = "connection-1",
-                Value = JsonElements.EmptyObject,
-            },
-        };
+        }.Build();
 
     private void SetupStore(PersistedConnection? existing)
     {

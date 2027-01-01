@@ -70,23 +70,14 @@ public class DefaultSignInConnectionServiceTests : BaseTests
     ) =>
         new()
         {
-            Connection = new PersistedConnection
+            Connection = new PersistedConnectionBuilder
             {
                 TenantId = TenantId,
                 ConnectionId = $"id-{name}",
                 Name = name,
-                Strategy = "local",
                 DisplayName = name,
-                IsSystem = false,
-                IsEnabled = true,
                 Options = JsonElements.EmptyObject,
-                Settings = new PersistedConnectionSettings
-                {
-                    TenantId = TenantId,
-                    ConnectionId = $"id-{name}",
-                    Value = JsonElements.EmptyObject,
-                },
-            },
+            }.Build(),
             Strategy = new TestStrategy("local", signInMethod),
             Settings = Mock.Of<IReadOnlySettingCollection>(),
         };

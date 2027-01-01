@@ -1198,6 +1198,9 @@ Design considerations for remote keys:
 
 ## 8. Dev/test and conformance on Azure (Visual Studio credit)
 
+How a run is created, reached and destroyed is decided in
+[ADR-1571](decisions/1571-a-ci-run-on-azure-lives-and-dies-in-a-resource-group-of-its-own.md).
+
 Decided in
 [ADR-1521](decisions/1521-the-hosted-platform-runs-production-on-akamai-lke-in-washington-dc-and-its-lab-on-oci-oke-basic-in-phoenix.md);
 building it is [#132](https://github.com/NCodeGroup/Identity/issues/132).
@@ -1223,7 +1226,7 @@ Prices — West Central US, Linux, pay-as-you-go, from the public Azure Retail P
 | VM B2ats v2 (2 vCPU, 1 GiB)                | $8.25             | ~$0.011   |
 | VM B2pls v2 (2 vCPU Arm, 4 GiB)            | $29.42            | ~$0.040   |
 | VM B2als v2 (2 vCPU, 4 GiB)                | $32.92            | ~$0.045   |
-| AKS control plane, Free tier               | $0 _(verify)_     | —         |
+| AKS control plane, Free tier               | $0                | —         |
 | Standard Load Balancer (first 5 rules)     | $18.25            | $0.025 + $0.005/GB processed |
 | Standard public IPv4                       | $3.65             | $0.005    |
 | PostgreSQL Flexible Server B1ms            | $14.89 + $0.14/GB-mo storage | ~$0.020 |
@@ -1236,8 +1239,8 @@ VM prices exclude the OS managed disk (a few dollars per month, _(verify)_).
 
 | Pattern                                                                                      | Cost                                    |
 | -------------------------------------------------------------------------------------------- | --------------------------------------- |
-| **Conformance run** — 1 × B2als v2 + public IP; Postgres + Valkey as containers; Traefik with a real ACME certificate | ~$0.05/h → a 2-hour nightly run ≈ **$3/mo** |
-| **Topology rehearsal** — 3 × B2als v2 (k3s, or AKS Free tier) + Standard LB + public IP       | ~$0.165/h → ~**300 h/mo** within the credit |
+| **Conformance run** — 1 × B2als v2 on AKS Free tier + public IP; PostgreSQL (CloudNativePG) and Valkey in the cluster; Traefik with a Let's Encrypt certificate | ~$0.05/h → a 2-hour nightly run ≈ **$3/mo** |
+| **Topology rehearsal** — 3 × B2als v2 on AKS Free tier + Standard LB + public IP       | ~$0.165/h → ~**300 h/mo** within the credit |
 | **Key Vault remote-key experiments** — Standard vault, EC P-256 software key                        | 100k test signatures ≈ **$1.50**        |
 | Always-on 3-node staging                                                                     | ~$120/mo + 120-hour rule → **doesn't fit** |
 
@@ -1260,10 +1263,13 @@ VM prices exclude the OS managed disk (a few dollars per month, _(verify)_).
 The plain nightly [#124](https://github.com/NCodeGroup/Identity/issues/124) run needs no Azure at all — it runs in
 Docker on a GitHub-hosted runner.
 
-**Automation:** a `workflow_dispatch` / scheduled GitHub Actions job authenticates with **GitHub OIDC federation** (no
-stored secret) → `tofu apply` (azurerm) → deploy → run the suite / load test → upload results → `tofu destroy` in an
-`if: always()` step. Add a subscription budget alert, tag every resource with an expiry, and run a scheduled janitor
-that destroys anything older than a few hours — that also keeps every VM well under the 120-hour limit.
+**Automation**, as [ADR-1571](decisions/1571-a-ci-run-on-azure-lives-and-dies-in-a-resource-group-of-its-own.md)
+decides: a `workflow_dispatch` or scheduled GitHub Actions job authenticates with **GitHub OIDC federation** (no stored
+secret), applies the run's OpenTofu root (azurerm) with its state under a key of its own in the S3 backend, into one
+resource group named for the run, installs the published chart through an API that admits only the runner's address,
+runs the suite or load test, uploads the results and destroys the group in an `if: always()` step. A subscription budget
+alerts at 50% and 80% of actual and 100% of forecast spend, and an hourly janitor deletes any run's resource group older
+than six hours, judged by its creation time rather than a tag, which also keeps every VM far under the 120-hour limit.
 
 ## 9. IaC and delivery
 

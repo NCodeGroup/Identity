@@ -25,6 +25,7 @@ public class SignInCriticalSettingsTests : BaseTests
         OpenIdSettingNames.PasswordFailedAttemptsLimit,
         OpenIdSettingNames.PasswordFailedAttemptsWindow,
         OpenIdSettingNames.EmailMfaRequired,
+        OpenIdSettingNames.MfaRequired,
         OpenIdSettingNames.RequireDPoPBoundAccessTokens,
         OpenIdSettingNames.AccessTokenSenderConstraintRequired,
     ];

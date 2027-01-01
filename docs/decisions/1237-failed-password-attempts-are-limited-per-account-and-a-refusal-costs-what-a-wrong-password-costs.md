@@ -97,11 +97,12 @@ verified, a refusal included, is counted under that key.**
    failure, and a refusal is counted and does not extend it. The limit is reached when the count is at least
    `password_failed_attempts_limit`, and the refusal lasts until the window ends.
 7. **A refusal answers like a wrong password.** The sign-in redirects to the login page with `invalid_credentials`, the
-   password grant answers its failed authentication, and the change reports `invalid_current_password`. The grant audits
-   the refusal as a failed subject authentication with the reason `attempt_limit_reached`, so an operator tells it from
-   a wrong password and the client cannot. `DefaultPasswordAttemptLimiter` logs `PasswordAttemptLimitReached` at
-   `Information` with the tenant's identifier and the limit each time it refuses a password, and never the account key,
-   which can hold a submitted user name or email address.
+   password grant answers its failed authentication, and the change reports `invalid_current_password`. The grant and
+   the sign-in page audit the refusal as a failed subject authentication with the reason `attempt_limit_reached`, and a
+   wrong password with `invalid_credentials`, each with the submitted identifier as `details.attempted_username`, so an
+   operator tells them apart and the client cannot. `DefaultPasswordAttemptLimiter` logs `PasswordAttemptLimitReached`
+   at `Information` with the tenant's identifier and the limit each time it refuses a password, and never the account
+   key, which can hold a submitted user name or email address.
 8. **Two settings set the limit.** Both apply to tenants and connections, a sign-in reads them from the settings of its
    connection, and neither is discoverable
    ([ADR-1140](1140-setting-values-are-validated-against-their-domain-not-only-their-type.md)).
@@ -119,7 +120,7 @@ verified, a refusal included, is counted under that key.**
    clear the count through `IPostCommitSecurityEffects.ResetPasswordAttemptsAsync` after the commit and, for a reset,
    the termination of the sessions, before the audit record, on its own bounded token
    ([ADR-1351](1351-work-that-follows-a-committed-change-runs-on-its-own-bounded-token.md)). The recovery of an
-   administrator, `recover-admin`, clears the count of the account it creates or restores through `ResetAsync` after its
+   administrator, `recover-admin`, clears the count of the account it creates or restores the same way, after its
    commit. A reset restores the access of the end user whose password was being guessed.
 10. **An identifier that no account matches is counted too.** The store returns the key of the identifier as submitted,
     so the count, the refusal and the answer of the limit are the same for an identifier that an account matches and for

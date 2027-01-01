@@ -1,6 +1,9 @@
 #nullable enable
 const NCode.Identity.OpenId.Accounts.AccountMaxLengths.ClaimType = 300 -> int
 const NCode.Identity.OpenId.Accounts.AccountMaxLengths.ClaimValue = 2000 -> int
+const NCode.Identity.OpenId.Accounts.AccountMaxLengths.CredentialExternalId = 256 -> int
+const NCode.Identity.OpenId.Accounts.AccountMaxLengths.CredentialKind = 32 -> int
+const NCode.Identity.OpenId.Accounts.AccountMaxLengths.CredentialName = 64 -> int
 const NCode.Identity.OpenId.Accounts.AccountMaxLengths.DisplayName = 300 -> int
 const NCode.Identity.OpenId.Accounts.AccountMaxLengths.Email = 300 -> int
 const NCode.Identity.OpenId.Accounts.AccountMaxLengths.NormalizedEmail = 665 -> int
@@ -57,11 +60,45 @@ NCode.Identity.OpenId.Accounts.DataContracts.PersistedLocalAccountClaim.Type.get
 NCode.Identity.OpenId.Accounts.DataContracts.PersistedLocalAccountClaim.Type.init -> void
 NCode.Identity.OpenId.Accounts.DataContracts.PersistedLocalAccountClaim.Value.get -> string!
 NCode.Identity.OpenId.Accounts.DataContracts.PersistedLocalAccountClaim.Value.init -> void
+NCode.Identity.OpenId.Accounts.DataContracts.PersistedLocalAccountCredential
+NCode.Identity.OpenId.Accounts.DataContracts.PersistedLocalAccountCredential.ConcurrencyToken.get -> string!
+NCode.Identity.OpenId.Accounts.DataContracts.PersistedLocalAccountCredential.ConcurrencyToken.set -> void
+NCode.Identity.OpenId.Accounts.DataContracts.PersistedLocalAccountCredential.CreatedWhen.get -> System.DateTimeOffset
+NCode.Identity.OpenId.Accounts.DataContracts.PersistedLocalAccountCredential.CreatedWhen.init -> void
+NCode.Identity.OpenId.Accounts.DataContracts.PersistedLocalAccountCredential.CredentialId.get -> string!
+NCode.Identity.OpenId.Accounts.DataContracts.PersistedLocalAccountCredential.CredentialId.init -> void
+NCode.Identity.OpenId.Accounts.DataContracts.PersistedLocalAccountCredential.Data.get -> System.Text.Json.JsonElement
+NCode.Identity.OpenId.Accounts.DataContracts.PersistedLocalAccountCredential.Data.set -> void
+NCode.Identity.OpenId.Accounts.DataContracts.PersistedLocalAccountCredential.ExternalId.get -> string?
+NCode.Identity.OpenId.Accounts.DataContracts.PersistedLocalAccountCredential.ExternalId.init -> void
+NCode.Identity.OpenId.Accounts.DataContracts.PersistedLocalAccountCredential.FailureCount.get -> int
+NCode.Identity.OpenId.Accounts.DataContracts.PersistedLocalAccountCredential.FailureCount.set -> void
+NCode.Identity.OpenId.Accounts.DataContracts.PersistedLocalAccountCredential.HasSecret.get -> bool
+NCode.Identity.OpenId.Accounts.DataContracts.PersistedLocalAccountCredential.HasSecret.init -> void
+NCode.Identity.OpenId.Accounts.DataContracts.PersistedLocalAccountCredential.Kind.get -> string!
+NCode.Identity.OpenId.Accounts.DataContracts.PersistedLocalAccountCredential.Kind.init -> void
+NCode.Identity.OpenId.Accounts.DataContracts.PersistedLocalAccountCredential.LastUsedWhen.get -> System.DateTimeOffset?
+NCode.Identity.OpenId.Accounts.DataContracts.PersistedLocalAccountCredential.LastUsedWhen.set -> void
+NCode.Identity.OpenId.Accounts.DataContracts.PersistedLocalAccountCredential.LocalAccountId.get -> string!
+NCode.Identity.OpenId.Accounts.DataContracts.PersistedLocalAccountCredential.LocalAccountId.init -> void
+NCode.Identity.OpenId.Accounts.DataContracts.PersistedLocalAccountCredential.Name.get -> string!
+NCode.Identity.OpenId.Accounts.DataContracts.PersistedLocalAccountCredential.Name.init -> void
+NCode.Identity.OpenId.Accounts.DataContracts.PersistedLocalAccountCredential.PersistedLocalAccountCredential() -> void
+NCode.Identity.OpenId.Accounts.DataContracts.PersistedLocalAccountCredential.TenantId.get -> string!
+NCode.Identity.OpenId.Accounts.DataContracts.PersistedLocalAccountCredential.TenantId.init -> void
 NCode.Identity.OpenId.Accounts.LocalAccountLibrary
 NCode.Identity.OpenId.Accounts.LocalAccountLibrary.LocalAccountLibrary() -> void
 NCode.Identity.OpenId.Accounts.Stores.DefaultRegistration
 NCode.Identity.OpenId.Accounts.Stores.DefaultRegistration.extension(NCode.Registration.IServiceBuilder<NCode.Identity.Persistence.StoreManagerLibrary>!)
 NCode.Identity.OpenId.Accounts.Stores.DefaultRegistration.extension(NCode.Registration.IServiceBuilder<NCode.Identity.Persistence.StoreManagerLibrary>!).AddLocalAccountStore(System.Func<System.IServiceProvider!, NCode.Identity.OpenId.Accounts.Stores.LocalAccountStoreRegistration!>! factory) -> NCode.Registration.IServiceBuilder<NCode.Identity.OpenId.Accounts.LocalAccountLibrary>!
+NCode.Identity.OpenId.Accounts.Stores.ILocalAccountCredentialStore
+NCode.Identity.OpenId.Accounts.Stores.ILocalAccountCredentialStore.AddAsync(NCode.Identity.OpenId.Accounts.DataContracts.PersistedLocalAccountCredential! credential, System.ReadOnlyMemory<byte> secret, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<bool>
+NCode.Identity.OpenId.Accounts.Stores.ILocalAccountCredentialStore.GetByAccountAsync(string! localAccountId, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<System.Collections.Generic.IReadOnlyList<NCode.Identity.OpenId.Accounts.DataContracts.PersistedLocalAccountCredential!>!>
+NCode.Identity.OpenId.Accounts.Stores.ILocalAccountCredentialStore.GetByExternalIdOrDefaultAsync(string! kind, string! externalId, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<NCode.Identity.OpenId.Accounts.DataContracts.PersistedLocalAccountCredential?>
+NCode.Identity.OpenId.Accounts.Stores.ILocalAccountCredentialStore.RemoveAllAsync(string! localAccountId, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<System.Collections.Generic.IReadOnlyList<NCode.Identity.OpenId.Accounts.DataContracts.PersistedLocalAccountCredential!>!>
+NCode.Identity.OpenId.Accounts.Stores.ILocalAccountCredentialStore.RemoveAsync(NCode.Identity.OpenId.Accounts.DataContracts.PersistedLocalAccountCredential! credential, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
+NCode.Identity.OpenId.Accounts.Stores.ILocalAccountCredentialStore.RevealSecretAsync(string! localAccountId, string! credentialId, System.Buffers.IBufferWriter<byte>! destination, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<bool>
+NCode.Identity.OpenId.Accounts.Stores.ILocalAccountCredentialStore.UpdateAsync(NCode.Identity.OpenId.Accounts.DataContracts.PersistedLocalAccountCredential! credential, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
 NCode.Identity.OpenId.Accounts.Stores.ILocalAccountStore
 NCode.Identity.OpenId.Accounts.Stores.ILocalAccountStore.AddAsync(NCode.Identity.OpenId.Accounts.DataContracts.PersistedLocalAccount! account, System.ReadOnlyMemory<byte>? password, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
 NCode.Identity.OpenId.Accounts.Stores.ILocalAccountStore.GetByEmailOrDefaultAsync(string! connectionId, string! email, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<NCode.Identity.OpenId.Accounts.DataContracts.PersistedLocalAccount?>
@@ -86,12 +123,41 @@ NCode.Identity.OpenId.Accounts.Stores.ITenantBoundUser.ConnectionId.get -> strin
 NCode.Identity.OpenId.Accounts.Stores.ITenantBoundUser.ConnectionId.set -> void
 NCode.Identity.OpenId.Accounts.Stores.ITenantBoundUser.TenantId.get -> string!
 NCode.Identity.OpenId.Accounts.Stores.ITenantBoundUser.TenantId.set -> void
+NCode.Identity.OpenId.Accounts.Stores.LocalAccountCredentialTransferRecord
+NCode.Identity.OpenId.Accounts.Stores.LocalAccountCredentialTransferRecord.ConcurrencyToken.get -> string!
+NCode.Identity.OpenId.Accounts.Stores.LocalAccountCredentialTransferRecord.ConcurrencyToken.init -> void
+NCode.Identity.OpenId.Accounts.Stores.LocalAccountCredentialTransferRecord.CreatedWhen.get -> System.DateTimeOffset
+NCode.Identity.OpenId.Accounts.Stores.LocalAccountCredentialTransferRecord.CreatedWhen.init -> void
+NCode.Identity.OpenId.Accounts.Stores.LocalAccountCredentialTransferRecord.CredentialId.get -> string!
+NCode.Identity.OpenId.Accounts.Stores.LocalAccountCredentialTransferRecord.CredentialId.init -> void
+NCode.Identity.OpenId.Accounts.Stores.LocalAccountCredentialTransferRecord.Data.get -> System.Text.Json.JsonElement
+NCode.Identity.OpenId.Accounts.Stores.LocalAccountCredentialTransferRecord.Data.init -> void
+NCode.Identity.OpenId.Accounts.Stores.LocalAccountCredentialTransferRecord.ExternalId.get -> string?
+NCode.Identity.OpenId.Accounts.Stores.LocalAccountCredentialTransferRecord.ExternalId.init -> void
+NCode.Identity.OpenId.Accounts.Stores.LocalAccountCredentialTransferRecord.FailureCount.get -> int
+NCode.Identity.OpenId.Accounts.Stores.LocalAccountCredentialTransferRecord.FailureCount.init -> void
+NCode.Identity.OpenId.Accounts.Stores.LocalAccountCredentialTransferRecord.Kind.get -> string!
+NCode.Identity.OpenId.Accounts.Stores.LocalAccountCredentialTransferRecord.Kind.init -> void
+NCode.Identity.OpenId.Accounts.Stores.LocalAccountCredentialTransferRecord.LastUsedWhen.get -> System.DateTimeOffset?
+NCode.Identity.OpenId.Accounts.Stores.LocalAccountCredentialTransferRecord.LastUsedWhen.init -> void
+NCode.Identity.OpenId.Accounts.Stores.LocalAccountCredentialTransferRecord.LocalAccountCredentialTransferRecord() -> void
+NCode.Identity.OpenId.Accounts.Stores.LocalAccountCredentialTransferRecord.LocalAccountId.get -> string!
+NCode.Identity.OpenId.Accounts.Stores.LocalAccountCredentialTransferRecord.LocalAccountId.init -> void
+NCode.Identity.OpenId.Accounts.Stores.LocalAccountCredentialTransferRecord.Name.get -> string!
+NCode.Identity.OpenId.Accounts.Stores.LocalAccountCredentialTransferRecord.Name.init -> void
+NCode.Identity.OpenId.Accounts.Stores.LocalAccountCredentialTransferRecord.ProtectedSecret.get -> string?
+NCode.Identity.OpenId.Accounts.Stores.LocalAccountCredentialTransferRecord.ProtectedSecret.init -> void
 NCode.Identity.OpenId.Accounts.Stores.LocalAccountSignInIdentifier
 NCode.Identity.OpenId.Accounts.Stores.LocalAccountSignInIdentifier.ConnectionId.get -> string!
 NCode.Identity.OpenId.Accounts.Stores.LocalAccountSignInIdentifier.ConnectionId.init -> void
 NCode.Identity.OpenId.Accounts.Stores.LocalAccountSignInIdentifier.Email.get -> string?
 NCode.Identity.OpenId.Accounts.Stores.LocalAccountSignInIdentifier.Email.init -> void
 NCode.Identity.OpenId.Accounts.Stores.LocalAccountSignInIdentifier.LocalAccountSignInIdentifier() -> void
+NCode.Identity.OpenId.Accounts.Stores.LocalAccountStoreCatalog.GetCredentialStoreOrDefault(NCode.Identity.Persistence.Stores.IStoreManager! storeManager, NCode.Identity.OpenId.Persistence.DataContracts.PersistedConnection! connection) -> NCode.Identity.OpenId.Accounts.Stores.ILocalAccountCredentialStore?
+NCode.Identity.OpenId.Accounts.Stores.LocalAccountStoreRegistration.CreateCredentialStore.get -> System.Func<NCode.Identity.Persistence.Stores.IStoreManager!, NCode.Identity.OpenId.Accounts.Stores.ILocalAccountCredentialStore!>?
+NCode.Identity.OpenId.Accounts.Stores.LocalAccountStoreRegistration.CreateCredentialStore.init -> void
+NCode.Identity.OpenId.Accounts.Stores.LocalAccountTransferRecord.Credentials.get -> System.Collections.Generic.IReadOnlyList<NCode.Identity.OpenId.Accounts.Stores.LocalAccountCredentialTransferRecord!>!
+NCode.Identity.OpenId.Accounts.Stores.LocalAccountTransferRecord.Credentials.init -> void
 static NCode.Identity.OpenId.Accounts.Stores.LocalAccountSignInIdentifier.ForSubmitted(string! connectionId, string! mode, string! submitted) -> NCode.Identity.OpenId.Accounts.Stores.LocalAccountSignInIdentifier!
 NCode.Identity.OpenId.Accounts.Stores.LocalAccountSignInIdentifier.UserName.get -> string?
 NCode.Identity.OpenId.Accounts.Stores.LocalAccountSignInIdentifier.UserName.init -> void
@@ -165,6 +231,8 @@ NCode.Identity.OpenId.Accounts.Stores.LocalAccountStoreRegistration.CreateTransf
 NCode.Identity.OpenId.Accounts.Stores.LocalAccountStoreRegistration.LocalAccountStoreRegistration() -> void
 NCode.Identity.OpenId.Accounts.Stores.LocalAccountStoreRegistration.Name.get -> string!
 NCode.Identity.OpenId.Accounts.Stores.LocalAccountStoreRegistration.Name.init -> void
+NCode.Identity.OpenId.Accounts.DataContracts.LocalAccountCredentialLimits
+const NCode.Identity.OpenId.Accounts.DataContracts.LocalAccountCredentialLimits.SuspendedFailureCount = 100 -> int
 NCode.Identity.OpenId.Accounts.Stores.LocalAccountAttemptKeys
 static NCode.Identity.OpenId.Accounts.Stores.LocalAccountAttemptKeys.ForAccount(string! localAccountId) -> string!
 static NCode.Identity.OpenId.Accounts.Stores.LocalAccountAttemptKeys.ForIdentifier(string! submitted) -> string!

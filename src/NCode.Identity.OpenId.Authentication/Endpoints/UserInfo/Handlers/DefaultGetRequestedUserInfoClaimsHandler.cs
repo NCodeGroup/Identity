@@ -32,7 +32,7 @@ internal class DefaultGetRequestedUserInfoClaimsHandler(
         CancellationToken cancellationToken
     )
     {
-        var (openIdContext, subjectAuthentication, claims) = command;
+        var (openIdContext, _, subjectAuthentication, claims) = command;
 
         var subject = subjectAuthentication.Subject;
         var jti = subject.FindFirstValue(JoseClaimNames.Payload.Jti);

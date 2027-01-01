@@ -316,10 +316,10 @@ public static class DefaultRegistration
                 DefaultInteractiveEmailVerifier
             >();
 
-            // A credential backend that holds email addresses replaces this default, which supports nothing.
+            // Each second-factor kind registers its own IInteractiveSecondFactor; the catalog orders them.
             serviceCollection.TryAddSingleton<
-                IInteractiveSignInCodeChallenge,
-                DefaultInteractiveSignInCodeChallenge
+                IInteractiveSecondFactorCatalog,
+                DefaultInteractiveSecondFactorCatalog
             >();
 
             // The branding settings join the descriptor catalog only where the surface that shows them is registered.

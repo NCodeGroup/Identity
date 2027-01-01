@@ -1,6 +1,7 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: Apache-2.0
 
+using System.Security.Claims;
 using JetBrains.Annotations;
 using NCode.Identity.OpenId.Authentication.Clients;
 using NCode.Identity.OpenId.Authentication.Tokens.Models;
@@ -16,11 +17,14 @@ namespace NCode.Identity.OpenId.Authentication.Tokens.Commands;
 /// <param name="OpenIdContext">The <see cref="OpenIdContext"/> associated with the current request.</param>
 /// <param name="OpenIdClient">The <see cref="OpenIdClient"/> the ID token is issued to.</param>
 /// <param name="TokenContext">The <see cref="SecurityTokenContext"/> describing the ID token being generated.</param>
+/// <param name="SubjectClaims">The subject claims the stage's subject commands collected, so a handler that runs after
+/// them, such as the claim-shaping driver, reads every claim of the token.</param>
 /// <param name="PayloadClaims">The mutable claim set each handler contributes payload claims to.</param>
 [PublicAPI]
 public readonly record struct GetIdTokenPayloadClaimsCommand(
     OpenIdContext OpenIdContext,
     OpenIdClient OpenIdClient,
     SecurityTokenContext TokenContext,
+    ICollection<Claim> SubjectClaims,
     IDictionary<string, object> PayloadClaims
 ) : ICommand;

@@ -36,6 +36,7 @@ public sealed class LocalAccountModelContributorTests : IAsyncLifetime
     [Theory]
     [InlineData(typeof(LocalAccountEntity))]
     [InlineData(typeof(LocalAccountClaimEntity))]
+    [InlineData(typeof(LocalAccountCredentialEntity))]
     public void Model_LocalAccount_HasRestrictForeignKeyToTenant(Type entityClrType)
     {
         var entityType = DbContext.Model.FindEntityType(entityClrType);
@@ -48,6 +49,23 @@ public sealed class LocalAccountModelContributorTests : IAsyncLifetime
 
         Assert.Equal(DeleteBehavior.Restrict, foreignKey.DeleteBehavior);
         Assert.True(foreignKey.IsRequired);
+    }
+
+    [Fact]
+    public void Model_LocalAccountCredential_HasOneRestrictForeignKeyToItsAccount()
+    {
+        var entityType = DbContext.Model.FindEntityType(typeof(LocalAccountCredentialEntity));
+        Assert.NotNull(entityType);
+
+        var foreignKey = Assert.Single(
+            entityType.GetForeignKeys(),
+            candidate => candidate.PrincipalEntityType.ClrType == typeof(LocalAccountEntity)
+        );
+
+        Assert.Equal(DeleteBehavior.Restrict, foreignKey.DeleteBehavior);
+        Assert.True(foreignKey.IsRequired);
+        var property = Assert.Single(foreignKey.Properties);
+        Assert.Equal(nameof(LocalAccountCredentialEntity.LocalAccountId), property.Name);
     }
 
     #endregion

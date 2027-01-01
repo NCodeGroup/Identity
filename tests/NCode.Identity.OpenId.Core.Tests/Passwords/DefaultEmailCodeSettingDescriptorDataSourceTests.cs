@@ -24,19 +24,20 @@ public sealed class DefaultEmailCodeSettingDescriptorDataSourceTests : BaseTests
     #region Collection Property Tests
 
     [Fact]
-    public void Collection_Always_DescribesTheFiveEmailCodeSettings()
+    public void Collection_Always_DescribesTheSixEmailCodeSettings()
     {
         var dataSource = CreateDataSource();
 
         var descriptors = dataSource.Collection.ToList();
 
-        Assert.Equal(5, descriptors.Count);
+        Assert.Equal(6, descriptors.Count);
         Assert.Equal(
             [
                 OpenIdSettingNames.EmailCodeLifetime,
                 OpenIdSettingNames.EmailCodeSendsPerHour,
                 OpenIdSettingNames.EmailMfaRequired,
                 OpenIdSettingNames.EmailVerificationEnabled,
+                OpenIdSettingNames.MfaRequired,
                 OpenIdSettingNames.PasswordResetEnabled,
             ],
             descriptors.Select(descriptor => descriptor.Name).Order(StringComparer.Ordinal)

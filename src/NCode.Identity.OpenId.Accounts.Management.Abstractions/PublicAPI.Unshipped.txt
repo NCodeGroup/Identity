@@ -9,6 +9,7 @@ NCode.Identity.OpenId.Accounts.Management.ILocalAccountValidator.AuthorizeUpdate
 NCode.Identity.OpenId.Accounts.Management.ILocalAccountValidator.AuthorizeDeleteAsync(System.Security.Claims.ClaimsPrincipal! user, string! tenantId, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<NCode.Identity.OpenId.Management.ManagementError?>
 NCode.Identity.OpenId.Accounts.Management.ILocalAccountValidator.ValidateCreateAsync(NCode.Identity.OpenId.Persistence.DataContracts.PersistedConnection! connection, NCode.Identity.OpenId.Accounts.DataContracts.PersistedLocalAccount! account, NCode.Identity.Persistence.Stores.IStoreManager! storeManager, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<NCode.Identity.OpenId.Management.ManagementError?>
 NCode.Identity.OpenId.Accounts.Management.ILocalAccountValidator.ValidateDeleteAsync(NCode.Identity.OpenId.Accounts.DataContracts.PersistedLocalAccount! account, NCode.Identity.Persistence.Stores.IStoreManager! storeManager, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<NCode.Identity.OpenId.Management.ManagementError?>
+NCode.Identity.OpenId.Accounts.Management.ILocalAccountValidator.ValidatePasswordAsync(NCode.Identity.Persistence.Stores.IStoreManager! storeManager, NCode.Identity.OpenId.Persistence.DataContracts.PersistedConnection! connection, NCode.Identity.OpenId.Accounts.DataContracts.PersistedLocalAccount! account, NCode.Buffers.Secret<char>! password, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<NCode.Identity.OpenId.Management.ManagementError?>
 NCode.Identity.OpenId.Accounts.Management.ILocalAccountValidator.ValidateUpdateAsync(NCode.Identity.OpenId.Persistence.DataContracts.PersistedConnection! connection, NCode.Identity.OpenId.Accounts.DataContracts.PersistedLocalAccount! account, NCode.Identity.OpenId.Accounts.Management.Contracts.UpdateLocalAccountRequest! model, string? ifMatch, NCode.Identity.Persistence.Stores.IStoreManager! storeManager, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<NCode.Identity.OpenId.Management.ManagementError?>
 NCode.Identity.OpenId.Accounts.Management.LocalAccountCreation
 NCode.Identity.OpenId.Accounts.Management.LocalAccountCreation.Account.get -> NCode.Identity.OpenId.Accounts.DataContracts.PersistedLocalAccount?
@@ -93,6 +94,20 @@ NCode.Identity.OpenId.Accounts.Management.Contracts.ResetLocalAccountPasswordReq
 NCode.Identity.OpenId.Accounts.Management.Contracts.ResetLocalAccountPasswordRequest.Password.get -> string!
 NCode.Identity.OpenId.Accounts.Management.Contracts.ResetLocalAccountPasswordRequest.Password.init -> void
 NCode.Identity.OpenId.Accounts.Management.Contracts.ResetLocalAccountPasswordRequest.ResetLocalAccountPasswordRequest() -> void
+NCode.Identity.OpenId.Accounts.Management.Contracts.LocalAccountSecondFactorResource
+NCode.Identity.OpenId.Accounts.Management.Contracts.LocalAccountSecondFactorResource.CreatedAt.get -> System.DateTimeOffset
+NCode.Identity.OpenId.Accounts.Management.Contracts.LocalAccountSecondFactorResource.CreatedAt.init -> void
+NCode.Identity.OpenId.Accounts.Management.Contracts.LocalAccountSecondFactorResource.CredentialId.get -> string!
+NCode.Identity.OpenId.Accounts.Management.Contracts.LocalAccountSecondFactorResource.CredentialId.init -> void
+NCode.Identity.OpenId.Accounts.Management.Contracts.LocalAccountSecondFactorResource.IsSuspended.get -> bool
+NCode.Identity.OpenId.Accounts.Management.Contracts.LocalAccountSecondFactorResource.IsSuspended.init -> void
+NCode.Identity.OpenId.Accounts.Management.Contracts.LocalAccountSecondFactorResource.Kind.get -> string!
+NCode.Identity.OpenId.Accounts.Management.Contracts.LocalAccountSecondFactorResource.Kind.init -> void
+NCode.Identity.OpenId.Accounts.Management.Contracts.LocalAccountSecondFactorResource.LastUsedAt.get -> System.DateTimeOffset?
+NCode.Identity.OpenId.Accounts.Management.Contracts.LocalAccountSecondFactorResource.LastUsedAt.init -> void
+NCode.Identity.OpenId.Accounts.Management.Contracts.LocalAccountSecondFactorResource.LocalAccountSecondFactorResource() -> void
+NCode.Identity.OpenId.Accounts.Management.Contracts.LocalAccountSecondFactorResource.Name.get -> string!
+NCode.Identity.OpenId.Accounts.Management.Contracts.LocalAccountSecondFactorResource.Name.init -> void
 NCode.Identity.OpenId.Accounts.Management.Contracts.SetLocalAccountClaimsRequest
 NCode.Identity.OpenId.Accounts.Management.Contracts.SetLocalAccountClaimsRequest.Claims.get -> System.Collections.Generic.IReadOnlyList<NCode.Identity.OpenId.Accounts.Management.Contracts.LocalAccountClaim!>!
 NCode.Identity.OpenId.Accounts.Management.Contracts.SetLocalAccountClaimsRequest.Claims.init -> void

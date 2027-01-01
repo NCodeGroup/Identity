@@ -22,7 +22,8 @@ packages hold the stored models and their Entity Framework Core stores.
   session and check session, device and backchannel authorization, and dynamic client registration.
 - [`NCode.Identity.OpenId.Authentication.Abstractions`](https://www.nuget.org/packages/NCode.Identity.OpenId.Authentication.Abstractions):
   the contracts of the protocol endpoints. They cover client definitions and authentication, request admission, the
-  audit events of authorization, token issuance and sessions, and the commands and handlers each endpoint runs.
+  audit events of authorization, token issuance and sessions, and the commands and handlers each endpoint runs. They
+  also hold `IClaimShaper`, `ClaimShapingContext` and `AddClaimShaper`.
 - [`NCode.Identity.OpenId.Core`](https://www.nuget.org/packages/NCode.Identity.OpenId.Core): the core of the provider.
   It covers tenant and team resolution under the platform, the settings of every scope, messages and their
   serialization, principal resolution, the protection of stored secrets under each owner's master keys, tenant key

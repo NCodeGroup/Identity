@@ -5,6 +5,7 @@ using JetBrains.Annotations;
 using Microsoft.Extensions.DependencyInjection;
 using NCode.Identity.OpenId.Authentication.Admission;
 using NCode.Identity.OpenId.Authentication.Auditing;
+using NCode.Identity.OpenId.Authentication.ClaimShaping;
 using NCode.Identity.OpenId.Authentication.ClientCertificates;
 using NCode.Identity.OpenId.Authentication.Clients;
 using NCode.Identity.OpenId.Authentication.Connections;
@@ -70,6 +71,7 @@ public static class DefaultRegistration
             newBuilder
                 .AddAdmissionServices()
                 .AddAuditingServices()
+                .AddClaimShapingServices()
                 .AddClientCertificateServices()
                 .AddClientServices()
                 .AddClientSettingServices()

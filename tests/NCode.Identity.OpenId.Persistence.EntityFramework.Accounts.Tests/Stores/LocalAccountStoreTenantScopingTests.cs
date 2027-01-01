@@ -7,6 +7,7 @@ using NCode.Identity.OpenId.Accounts.Credentials;
 using NCode.Identity.OpenId.Accounts.DataContracts;
 using NCode.Identity.Persistence;
 using NCode.Identity.Persistence.Stores;
+using NCode.Identity.Secrets.Persistence.Protection;
 
 namespace NCode.Identity.OpenId.Persistence.EntityFramework.Accounts.Stores;
 
@@ -44,6 +45,7 @@ public sealed class LocalAccountStoreTenantScopingTests : IAsyncLifetime
             keyGenerator,
             TestPageCursorProtector.Instance,
             Mock.Of<IPasswordHasher>(),
+            new Mock<ISecretProtectorProvider>(MockBehavior.Strict).Object,
             DbContext
         );
     }

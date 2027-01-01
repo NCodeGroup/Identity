@@ -42,6 +42,10 @@ internal static class DefaultRegistration
                 ICommandHandler<DiscoverManagementCapabilitiesCommand>,
                 CellCapabilitiesProvider
             >();
+            builder.ServiceCollection.TryAddEnumerableSingleton<
+                ICommandHandler<DiscoverManagementCapabilitiesCommand>,
+                ClaimShaperCapabilitiesProvider
+            >();
         }
     }
 }

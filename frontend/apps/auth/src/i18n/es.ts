@@ -123,6 +123,16 @@ export const es: Messages = {
     resend: 'Enviar un código nuevo',
     sent: 'Hemos enviado un código nuevo.',
   },
+  secondFactor: {
+    title: 'Confirme su identidad',
+    codePrompt: 'Introduzca el código de su autenticador para terminar de iniciar sesión.',
+    chooserPrompt: 'Elija cómo confirmar su identidad.',
+    emailCode: 'Enviarme un código por correo',
+    authenticatorApp: 'Usar mi aplicación de autenticación',
+    recoveryCode: 'Usar un código de recuperación',
+    passkey: 'Usar una llave de acceso',
+    tooManyAttempts: 'Demasiados intentos. Vuelva a iniciar sesión más tarde.',
+  },
   emailCodeErrors: {
     invalidCode: 'El código es incorrecto o ha caducado.',
     tooManyCodes: 'Se han solicitado demasiados códigos. Inténtelo de nuevo más tarde.',

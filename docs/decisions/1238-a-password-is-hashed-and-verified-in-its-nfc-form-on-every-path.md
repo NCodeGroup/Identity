@@ -96,7 +96,7 @@ and is replaced.**
     verify the NFC form too, and their rehash rotates the security stamp, as ASP.NET Core Identity does for every
     rehash.
 11. **The runtime must normalize.** .NET does not normalize in globalization-invariant mode, where a password is hashed
-    as submitted. The reference images (`noble-chiseled-extra`) carry ICU.
+    as submitted. The reference images (`resolute-chiseled-extra`) carry ICU.
 
 ## Options considered
 

@@ -92,6 +92,7 @@ public class DefaultGetAccessTokenPayloadClaimsHandlerTests : BaseTests
             mockContext.Object,
             mockClient.Object,
             tokenContext,
+            new List<Claim>(),
             payloadClaims
         );
 

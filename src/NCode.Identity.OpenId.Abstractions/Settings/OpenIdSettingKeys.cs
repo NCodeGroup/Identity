@@ -1197,6 +1197,11 @@ public static class OpenIdSettingKeys
     public static SettingKey<bool> EmailMfaRequired => new(OpenIdSettingNames.EmailMfaRequired);
 
     /// <summary>
+    /// Gets the <see cref="SettingKey{TValue}"/> for the 'mfa_required' setting.
+    /// </summary>
+    public static SettingKey<bool> MfaRequired => new(OpenIdSettingNames.MfaRequired);
+
+    /// <summary>
     /// Gets the <see cref="SettingKey{TValue}"/> for the 'email_verification_enabled' setting.
     /// </summary>
     public static SettingKey<bool> EmailVerificationEnabled =>
@@ -1225,4 +1230,11 @@ public static class OpenIdSettingKeys
     /// </summary>
     public static SettingKey<bool> AuditUserInfoAccess =>
         new(OpenIdSettingNames.AuditUserInfoAccess);
+
+    /// <summary>
+    /// Gets the <see cref="SettingKey{TValue}"/> for the 'claim_shapers' setting, the names of the registered claim
+    /// shapers that apply, every registered one when unset.
+    /// </summary>
+    public static SettingKey<IReadOnlyCollection<string>> ClaimShapers =>
+        new(OpenIdSettingNames.ClaimShapers);
 }

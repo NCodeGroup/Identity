@@ -287,6 +287,108 @@ describe('LocalAccountDetailPage', () => {
     expect(await screen.findByText('Failed to load metadata.')).toBeInTheDocument();
   });
 
+  describe('second factors', () => {
+    const factorsUrl = '/api/tenants/acme/connections/conn-1/local-accounts/u1/second-factors';
+    const factorsResource = {
+      items: [
+        {
+          credentialId: 'c1',
+          kind: 'email-code',
+          name: 'Mailed code',
+          createdAt: '2026-01-02T03:04:05Z',
+          lastUsedAt: null,
+          isSuspended: false,
+        },
+      ],
+    };
+
+    function factorsHandler(url: string, method: string) {
+      if (url.endsWith(`${factorsUrl}/c1`) && method === 'DELETE') {
+        return new Response(null, { status: 204 });
+      }
+      if (url.endsWith(factorsUrl) && method === 'DELETE') {
+        return new Response(null, { status: 204 });
+      }
+      if (url.endsWith(factorsUrl)) {
+        return jsonResponse(factorsResource);
+      }
+      if (url.endsWith(claimsUrl)) {
+        return jsonResponse(claimsResource);
+      }
+      throw new Error(`Unexpected ${method} ${url}`);
+    }
+
+    it('lists the second factors on its tab', async () => {
+      installFetch(factorsHandler);
+
+      renderPage();
+      fireEvent.click(await screen.findByTestId('local-account-tab-second-factors'));
+
+      expect(await screen.findByTestId('second-factor-row-c1')).toHaveTextContent('Mailed code');
+    });
+
+    it('removes one second factor after confirmation', async () => {
+      const calls = installFetch(factorsHandler);
+
+      renderPage();
+      fireEvent.click(await screen.findByTestId('local-account-tab-second-factors'));
+      fireEvent.click(await screen.findByTestId('second-factor-remove-c1'));
+      fireEvent.click(screen.getByTestId('confirm-accept'));
+
+      await waitFor(() =>
+        expect(calls.some((c) => c.method === 'DELETE' && c.url.endsWith(`${factorsUrl}/c1`))).toBe(
+          true,
+        ),
+      );
+    });
+
+    it('resets all second factors after confirmation', async () => {
+      const calls = installFetch(factorsHandler);
+
+      renderPage();
+      fireEvent.click(await screen.findByTestId('local-account-tab-second-factors'));
+      fireEvent.click(await screen.findByTestId('second-factor-remove-all'));
+      fireEvent.click(screen.getByTestId('confirm-accept'));
+
+      await waitFor(() =>
+        expect(calls.some((c) => c.method === 'DELETE' && c.url.endsWith(factorsUrl))).toBe(true),
+      );
+    });
+
+    it('shows the problem and no reset button when the listing is forbidden', async () => {
+      installFetch((url, method) => {
+        if (url.endsWith(factorsUrl)) {
+          return jsonResponse({ detail: 'Not allowed to list second factors.' }, 403);
+        }
+        return factorsHandler(url, method);
+      });
+
+      renderPage();
+      fireEvent.click(await screen.findByTestId('local-account-tab-second-factors'));
+
+      expect(await screen.findByText('Not allowed to list second factors.')).toBeInTheDocument();
+      expect(screen.queryByTestId('second-factor-remove-all')).not.toBeInTheDocument();
+    });
+
+    it('shows the problem when a removal fails', async () => {
+      installFetch((url, method) => {
+        if (url.endsWith(`${factorsUrl}/c1`) && method === 'DELETE') {
+          return jsonResponse({ detail: 'The factor could not be removed.' }, 409);
+        }
+        return factorsHandler(url, method);
+      });
+
+      renderPage();
+      fireEvent.click(await screen.findByTestId('local-account-tab-second-factors'));
+      fireEvent.click(await screen.findByTestId('second-factor-remove-c1'));
+      fireEvent.click(screen.getByTestId('confirm-accept'));
+
+      expect(await screen.findByTestId('second-factors-error')).toHaveTextContent(
+        'The factor could not be removed.',
+      );
+    });
+  });
+
   it('seeds both metadata editors with an empty object when the bags are null', async () => {
     installFetch((url) => {
       if (url.endsWith(metadataUrl)) {

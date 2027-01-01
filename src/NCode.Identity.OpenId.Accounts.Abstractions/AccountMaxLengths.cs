@@ -74,4 +74,19 @@ public static class AccountMaxLengths
     /// Specifies the maximum length of a profile claim's <c>Value</c>.
     /// </summary>
     public const int ClaimValue = 2000;
+
+    /// <summary>
+    /// Specifies the maximum length of a credential's <c>Kind</c>.
+    /// </summary>
+    public const int CredentialKind = 32;
+
+    /// <summary>
+    /// Specifies the maximum length of a credential's <c>Name</c>.
+    /// </summary>
+    public const int CredentialName = 64;
+
+    /// <summary>
+    /// Specifies the maximum length of a credential's <c>ExternalId</c>.
+    /// </summary>
+    public const int CredentialExternalId = 256;
 }

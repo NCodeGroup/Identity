@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 using System.Diagnostics.CodeAnalysis;
+using System.Text.Json;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -9,12 +10,15 @@ using Microsoft.Extensions.Options;
 using NCode.Buffers;
 using NCode.Identity.Cryptography;
 using NCode.Identity.Events.Audit;
+using NCode.Identity.OpenId.Accounts.DataContracts;
 using NCode.Identity.OpenId.Accounts.Management;
 using NCode.Identity.OpenId.Accounts.Management.Auditing;
 using NCode.Identity.OpenId.Accounts.Management.Contracts;
 using NCode.Identity.OpenId.Accounts.Stores;
-using NCode.Identity.OpenId.Authentication.Passwords;
+using NCode.Identity.OpenId.Authentication.Sessions;
+using NCode.Identity.OpenId.Authentication.Subject;
 using NCode.Identity.OpenId.Connections;
+using NCode.Identity.OpenId.Contexts;
 using NCode.Identity.OpenId.GlobalDirectory;
 using NCode.Identity.OpenId.Management;
 using NCode.Identity.OpenId.Management.Auditing;
@@ -35,8 +39,12 @@ namespace NCode.Identity.OpenId.Setup;
 /// <see cref="BuiltInRoles.GlobalAdmin"/> at the platform node; in a workload cell with a management tenant it holds
 /// <see cref="BuiltInRoles.CellAdmin"/> at the cell's node, and any other cell refuses recovery. An existing account is
 /// enabled and gets the new password, a missing one is created as setup creates the root administrator, and the role
-/// assignment is added when the principal lacks it. The changes are staged on one store manager and saved once, then
-/// the account's failed password attempts are cleared and each change is audited.
+/// assignment is added when the principal lacks it. The password of an existing account is judged against the
+/// connection's password policy before anything is staged. The changes are staged on one store manager and saved once,
+/// then the sessions of an existing account end and its failed password attempts are cleared through
+/// <see cref="IPostCommitSecurityEffects"/>, and each change is audited. An existing account also loses every
+/// second-factor credential it holds, so the restored administrator signs in with the new password alone, and the audit
+/// names the kind and identifier of each removed credential, never a name or a secret.
 /// </summary>
 // See ADR-1536.
 internal sealed class DefaultAdministratorRecoveryService(
@@ -45,8 +53,10 @@ internal sealed class DefaultAdministratorRecoveryService(
     IServiceScopeFactory serviceScopeFactory,
     IAmbientTenantAccessor ambientTenantAccessor,
     ILocalAccountCreator localAccountCreator,
+    ILocalAccountValidator localAccountValidator,
+    IOpenIdContextFactory openIdContextFactory,
     LocalAccountStoreCatalog localAccountStoreCatalog,
-    IPasswordAttemptLimiter passwordAttemptLimiter,
+    IPostCommitSecurityEffects postCommitSecurityEffects,
     IManagementAuditRecorder managementAuditRecorder,
     ICryptoService cryptoService,
     IPlatformTopology platformTopology,
@@ -64,9 +74,14 @@ internal sealed class DefaultAdministratorRecoveryService(
 
     private ILocalAccountCreator LocalAccountCreator { get; } = localAccountCreator;
 
+    private ILocalAccountValidator LocalAccountValidator { get; } = localAccountValidator;
+
+    private IOpenIdContextFactory OpenIdContextFactory { get; } = openIdContextFactory;
+
     private LocalAccountStoreCatalog LocalAccountStoreCatalog { get; } = localAccountStoreCatalog;
 
-    private IPasswordAttemptLimiter PasswordAttemptLimiter { get; } = passwordAttemptLimiter;
+    private IPostCommitSecurityEffects PostCommitSecurityEffects { get; } =
+        postCommitSecurityEffects;
 
     private IManagementAuditRecorder ManagementAuditRecorder { get; } = managementAuditRecorder;
 
@@ -136,6 +151,8 @@ internal sealed class DefaultAdministratorRecoveryService(
 
         await using var storeManager = await StoreManagerFactory.CreateAsync(cancellationToken);
 
+        var mediator = scope.ServiceProvider.GetRequiredService<IMediator>();
+
         RecoveredAdministrator recovered;
         using (AmbientTenantAccessor.BeginScope(tenantId))
         {
@@ -171,18 +188,41 @@ internal sealed class DefaultAdministratorRecoveryService(
             );
             recovered = recovered with { AssignmentId = assignmentId };
 
+            // The tenant's context is created before the block is written: a tenant that is not served refuses here,
+            // before anything is committed or audited. A created account has no session to end.
+            await using var tenantContext = recovered.Created
+                ? null
+                : await OpenIdContextFactory.CreateForTenantAsync(
+                    httpContext,
+                    tenantId,
+                    mediator,
+                    cancellationToken
+                );
+
             await storeManager.SaveChangesAsync(cancellationToken);
 
+            // The change is committed, so the termination runs on its own bounded token and a failure is logged. See
+            // ADR-1351.
+            if (tenantContext is not null)
+            {
+                await PostCommitSecurityEffects.TerminateSessionsAsync(
+                    tenantContext,
+                    recovered.PrincipalId,
+                    SessionTerminationReasons.PasswordReset
+                );
+            }
+
             var attemptKey = LocalAccountAttemptKeys.ForAccount(recovered.LocalAccountId);
-            await PasswordAttemptLimiter.ResetAsync(
+
+            // The change is committed, so clearing runs on its own bounded token and a failure is logged. See ADR-1237
+            // and ADR-1351.
+            await PostCommitSecurityEffects.ResetPasswordAttemptsAsync(
                 tenantId,
                 connection.ConnectionId,
-                attemptKey,
-                cancellationToken
+                attemptKey
             );
         }
 
-        var mediator = scope.ServiceProvider.GetRequiredService<IMediator>();
         var tenantCommand = new TenantChangedCommand(tenantId, SettingsChanged: false);
         await mediator.SendAsync(tenantCommand, cancellationToken);
 
@@ -261,6 +301,19 @@ internal sealed class DefaultAdministratorRecoveryService(
             };
         }
 
+        // The policy judges the password before the account is enabled or its password set. See ADR-1236.
+        var passwordChars = password.AsSpan();
+        using var passwordSecret = Secret.Create(passwordChars);
+        var passwordError = await LocalAccountValidator.ValidatePasswordAsync(
+            storeManager,
+            connection,
+            account,
+            passwordSecret,
+            cancellationToken
+        );
+        if (passwordError is not null)
+            return new RecoveredAdministrator { Error = passwordError };
+
         if (!account.IsEnabled)
         {
             account.IsEnabled = true;
@@ -275,11 +328,30 @@ internal sealed class DefaultAdministratorRecoveryService(
         );
         await store.SetPasswordAsync(account.LocalAccountId, passwordBytes, cancellationToken);
 
+        // A store that supports no credential holds no second factor, so there is nothing to remove.
+        IReadOnlyList<PersistedLocalAccountCredential> removed = [];
+        var credentialStore = LocalAccountStoreCatalog.GetCredentialStoreOrDefault(
+            storeManager,
+            connection
+        );
+        if (credentialStore is not null)
+        {
+            removed = await credentialStore.RemoveAllAsync(
+                account.LocalAccountId,
+                cancellationToken
+            );
+        }
+
+        var removedSecondFactors = removed
+            .Select(credential => new RemovedSecondFactor(credential.Kind, credential.CredentialId))
+            .ToList();
+
         return new RecoveredAdministrator
         {
             PrincipalId = identity.PrincipalId,
             LocalAccountId = account.LocalAccountId,
             Created = false,
+            RemovedSecondFactors = removedSecondFactors,
         };
     }
 
@@ -340,6 +412,16 @@ internal sealed class DefaultAdministratorRecoveryService(
         var changeType = recovered.Created
             ? ResourceChangeTypes.Created
             : ResourceChangeTypes.Updated;
+        JsonElement? resourceValues = null;
+        if (recovered.RemovedSecondFactors.Count != 0)
+        {
+            var auditValues = new { removedSecondFactors = recovered.RemovedSecondFactors };
+            resourceValues = JsonSerializer.SerializeToElement(
+                auditValues,
+                JsonSerializerOptions.Web
+            );
+        }
+
         var accountEvent = new LocalAccountChangedAuditEvent
         {
             EventSource = AuditEventSources.Management,
@@ -347,7 +429,7 @@ internal sealed class DefaultAdministratorRecoveryService(
             SubjectId = recovered.PrincipalId,
             ResourceId = recovered.LocalAccountId,
             ChangeType = changeType,
-            ResourceValues = null,
+            ResourceValues = resourceValues,
             Outcome = AuditOutcome.Success,
         };
         await ManagementAuditRecorder.RecordResourceChangeAsync(httpContext, accountEvent);
@@ -369,18 +451,5 @@ internal sealed class DefaultAdministratorRecoveryService(
             Outcome = AuditOutcome.Success,
         };
         await ManagementAuditRecorder.RecordResourceChangeAsync(httpContext, assignmentEvent);
-    }
-
-    private sealed record RecoveredAdministrator
-    {
-        public string PrincipalId { get; init; } = string.Empty;
-
-        public string LocalAccountId { get; init; } = string.Empty;
-
-        public bool Created { get; init; }
-
-        public string? AssignmentId { get; init; }
-
-        public ManagementError? Error { get; init; }
     }
 }

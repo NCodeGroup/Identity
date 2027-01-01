@@ -27,7 +27,7 @@ internal sealed class LocalAccountInteractivePasswordChanger(
     LocalAccountSignedInAccountFinder signedInAccountFinder,
     LocalAccountStoreCatalog localAccountStoreCatalog,
     IPasswordPolicy passwordPolicy,
-    IPasswordAttemptLimiter passwordAttemptLimiter,
+    LocalAccountCurrentPasswordVerifier currentPasswordVerifier,
     IAuditEventRecorder auditEventRecorder
 ) : IInteractivePasswordChanger
 {
@@ -36,7 +36,8 @@ internal sealed class LocalAccountInteractivePasswordChanger(
         signedInAccountFinder;
     private LocalAccountStoreCatalog LocalAccountStoreCatalog { get; } = localAccountStoreCatalog;
     private IPasswordPolicy PasswordPolicy { get; } = passwordPolicy;
-    private IPasswordAttemptLimiter PasswordAttemptLimiter { get; } = passwordAttemptLimiter;
+    private LocalAccountCurrentPasswordVerifier CurrentPasswordVerifier { get; } =
+        currentPasswordVerifier;
     private IAuditEventRecorder AuditEventRecorder { get; } = auditEventRecorder;
 
     /// <inheritdoc />
@@ -92,50 +93,16 @@ internal sealed class LocalAccountInteractivePasswordChanger(
             return InteractivePasswordChangeResult.Refused(policyResult.Error);
         }
 
-        // Encode each password into its own pinned, zeroed-on-return buffer so the credentials never linger on the GC
-        // heap.
-        var currentPasswordChars = currentPassword.Reveal();
-        using var currentOwner = SecureEncoding.UTF8.RentBytes(
-            currentPasswordChars,
-            isSensitive: true,
-            out Memory<byte> currentBuffer
-        );
-
-        // The store asks the gate once, with the account key it holds, between its lookup and its verification, and a
-        // password refused at the limit is verified against its dummy hash and counts as a failure, as a wrong one
-        // does. The gate refuses a result that a store verified after a refusal and fails a store that never asked, so
-        // no store lifts the limit. See ADR-1237.
-        var accountStore = LocalAccountStoreCatalog.GetStore(storeManager, connection.Connection);
-        var identifier = new LocalAccountSignInIdentifier
-        {
-            ConnectionId = connection.ConnectionId,
-            UserName = account.UserName,
-            Email = account.UserName is null ? account.Email : null,
-        };
-        var gate = new PasswordAttemptGate(PasswordAttemptLimiter, openIdContext, connection);
-        var storedResult = await accountStore.VerifyCredentialAsync(
-            identifier,
-            currentBuffer,
-            gate.IsRefusedAsync,
+        var isCurrent = await CurrentPasswordVerifier.VerifyAsync(
+            storeManager,
+            openIdContext,
+            connection,
+            account,
+            currentPassword,
             cancellationToken
         );
-        var result = gate.Enforce(storedResult);
-        if (
-            !result.IsVerified
-            || !string.Equals(
-                result.Account.LocalAccountId,
-                account.LocalAccountId,
-                StringComparison.Ordinal
-            )
-        )
+        if (!isCurrent)
         {
-            // A failure is recorded even when the client disconnects.
-            await PasswordAttemptLimiter.RecordFailureAsync(
-                openIdContext,
-                connection,
-                result.AccountKey,
-                CancellationToken.None
-            );
             await AuditEventRecorder.RecordPasswordChangeFailedAsync(
                 openIdContext,
                 principalId,
@@ -146,13 +113,8 @@ internal sealed class LocalAccountInteractivePasswordChanger(
             return InteractivePasswordChangeResult.CurrentPasswordInvalid;
         }
 
-        await PasswordAttemptLimiter.ResetAsync(
-            openIdContext.Tenant.TenantId,
-            connection.ConnectionId,
-            result.AccountKey,
-            cancellationToken
-        );
-
+        // Encode the new password into a pinned, zeroed-on-return buffer so the credential never lingers on the GC
+        // heap.
         var newPasswordChars = newPassword.Reveal();
         using var newOwner = SecureEncoding.UTF8.RentBytes(
             newPasswordChars,
@@ -161,6 +123,7 @@ internal sealed class LocalAccountInteractivePasswordChanger(
         );
 
         // The verification's transparent rehash, when one occurred, commits with the new password.
+        var accountStore = LocalAccountStoreCatalog.GetStore(storeManager, connection.Connection);
         await accountStore.SetPasswordAsync(account.LocalAccountId, newBuffer, cancellationToken);
         await storeManager.SaveChangesAsync(cancellationToken);
 

@@ -159,6 +159,14 @@ public static class DefaultRegistration
             >();
             serviceCollection.Replace(emailVerifierDescriptor);
 
+            // The same holds for the seam that confirms the password before a change of second factors. See ADR-1566.
+            serviceCollection.TryAddSingleton<LocalAccountCurrentPasswordVerifier>();
+            var passwordConfirmerDescriptor = ServiceDescriptor.Singleton<
+                IInteractivePasswordConfirmer,
+                LocalAccountInteractivePasswordConfirmer
+            >();
+            serviceCollection.Replace(passwordConfirmerDescriptor);
+
             serviceCollection.TryAddEnumerableSingleton<
                 IInteractiveSecondFactor,
                 LocalAccountEmailCodeSecondFactor

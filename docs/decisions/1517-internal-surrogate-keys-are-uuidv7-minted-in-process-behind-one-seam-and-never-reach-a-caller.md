@@ -72,11 +72,11 @@ identifiers only.**
    a cursor position and live beside the contract, in `PageCursorProtectorExtensions`. The default,
    `DefaultPageCursorProtector`, uses ASP.NET Core Data Protection with the purpose
    `NCode.Identity.Persistence.PageCursor` and the collection name, base64url-encodes the protected bytes and keeps one
-   protector per collection. A store's collection name is its entity type's name, or the store's own where it has no
-   entity type of the family; `AuditRecordStore` carries a 24-byte position, the 8-byte big-endian UTC ticks and then
-   the 16-byte big-endian key. The framework registers the protector with `TryAddSingleton` and never calls
-   `AddDataProtection()`: the key ring is the host's, shared by every replica and encrypted at rest under the platform
-   master key
+   protector per collection. A store's collection name is its entity type's name, except that `DispatchJobStore` binds
+   its payload pages to `DispatchJobPayload` and the local account store over ASP.NET Core Identity binds its pages to
+   its own name; `AuditRecordStore` carries a 24-byte position, the 8-byte big-endian UTC ticks and then the 16-byte
+   big-endian key. The framework registers the protector with `TryAddSingleton` and never calls `AddDataProtection()`:
+   the key ring is the host's, shared by every replica and encrypted at rest under the platform master key
    ([ADR-1247](1247-the-platform-master-key-protects-the-data-protection-ring-and-an-unreadable-key-stops-the-host.md)),
    and a ring the framework created would differ per process. Data Protection is built for short-lived opaque payloads
    and rotates; the secret protector is asynchronous and owner-scoped for stored secrets. A cursor that is malformed,

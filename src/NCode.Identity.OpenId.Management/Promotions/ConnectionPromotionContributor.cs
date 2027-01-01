@@ -69,7 +69,7 @@ internal class ConnectionPromotionContributor(
     /// <param name="target">The target tenant's connection to update.</param>
     /// <param name="cancellationToken">The token to monitor for cancellation requests.</param>
     /// <returns>A task that completes when the connection is updated.</returns>
-    private static async ValueTask UpdateAsync(
+    private async ValueTask UpdateAsync(
         TenantPromotionContext context,
         ConnectionPromotion promotion,
         PersistedConnection target,
@@ -93,7 +93,12 @@ internal class ConnectionPromotionContributor(
             await store.UpdateSettingsAsync(target.Settings, cancellationToken);
         }
 
-        AddAuditEvent(context, target, ResourceChangeTypes.Updated);
+        var hasDependents = await HasDependentsAsync(
+            context.StoreManager,
+            target,
+            cancellationToken
+        );
+        AddAuditEvent(context, target, hasDependents, ResourceChangeTypes.Updated);
     }
 
     /// <summary>
@@ -163,14 +168,16 @@ internal class ConnectionPromotionContributor(
     /// </summary>
     /// <param name="context">The promotion context that collects audit events.</param>
     /// <param name="connection">The connection that changed.</param>
+    /// <param name="hasDependents">Whether the connection holds federated identities or local accounts.</param>
     /// <param name="changeType">The kind of change, a <see cref="ResourceChangeTypes"/> value.</param>
     private static void AddAuditEvent(
         TenantPromotionContext context,
         PersistedConnection connection,
+        bool hasDependents,
         string changeType
     )
     {
-        var resource = ToResource(connection);
+        var resource = ToResource(connection, hasDependents);
         var resourceValues = JsonSerializer.SerializeToElement(resource, JsonSerializerOptions.Web);
         var auditEvent = new ConnectionChangedAuditEvent
         {
@@ -188,8 +195,12 @@ internal class ConnectionPromotionContributor(
     /// Maps a persisted connection to its management resource.
     /// </summary>
     /// <param name="connection">The connection to map.</param>
+    /// <param name="hasDependents">Whether the connection holds federated identities or local accounts.</param>
     /// <returns>The resource that the audit event records.</returns>
-    private static ConnectionResource ToResource(PersistedConnection connection) =>
+    private static ConnectionResource ToResource(
+        PersistedConnection connection,
+        bool hasDependents
+    ) =>
         new()
         {
             TenantId = connection.TenantId,
@@ -201,6 +212,7 @@ internal class ConnectionPromotionContributor(
             IsSystem = connection.IsSystem,
             IsEnabled = connection.IsEnabled,
             Options = connection.Options,
+            HasDependents = hasDependents,
         };
 
     /// <summary>
@@ -400,7 +412,7 @@ internal class ConnectionPromotionContributor(
 
         await store.AddAsync(connection, cancellationToken);
 
-        AddAuditEvent(context, connection, ResourceChangeTypes.Created);
+        AddAuditEvent(context, connection, false, ResourceChangeTypes.Created);
     }
 
     /// <summary>

@@ -816,6 +816,9 @@ public sealed class ConnectionPromotionContributorTests : IDisposable
         );
         Assert.Equal("connection-target", auditEvent.ResourceId);
         Assert.Equal(ResourceChangeTypes.Updated, auditEvent.ChangeType);
+        var resourceValues = Assert.NotNull(auditEvent.ResourceValues);
+        var hasDependents = resourceValues.GetProperty("hasDependents");
+        Assert.Equal(JsonValueKind.False, hasDependents.ValueKind);
     }
 
     [Fact]

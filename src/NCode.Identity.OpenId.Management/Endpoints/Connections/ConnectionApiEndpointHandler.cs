@@ -171,9 +171,17 @@ internal class ConnectionApiEndpointHandler(
     /// Maps a <see cref="PersistedConnection"/> to its <see cref="ConnectionResource"/> representation.
     /// </summary>
     /// <param name="connection">The <see cref="PersistedConnection"/> to map.</param>
+    /// <param name="storeManager">The <see cref="IStoreManager"/> that reads the connection's dependents.</param>
+    /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
     /// <returns>The mapped <see cref="ConnectionResource"/>.</returns>
-    internal virtual ConnectionResource ToConnectionResource(PersistedConnection connection) =>
-        new()
+    internal virtual async ValueTask<ConnectionResource> ToConnectionResourceAsync(
+        PersistedConnection connection,
+        IStoreManager storeManager,
+        CancellationToken cancellationToken
+    )
+    {
+        var hasDependents = await HasDependentsAsync(storeManager, connection, cancellationToken);
+        return new ConnectionResource
         {
             TenantId = connection.TenantId,
             ConnectionId = connection.ConnectionId,
@@ -184,28 +192,63 @@ internal class ConnectionApiEndpointHandler(
             IsSystem = connection.IsSystem,
             IsEnabled = connection.IsEnabled,
             Options = connection.Options,
+            HasDependents = hasDependents,
         };
+    }
 
     /// <summary>
-    /// Maps a <see cref="ConnectionSummaryProjection"/> to its <see cref="ConnectionResource"/> representation.
+    /// Maps a <see cref="ConnectionSummaryProjection"/> and whether its connection holds dependents to its
+    /// <see cref="ConnectionResource"/> representation.
     /// </summary>
-    /// <param name="projection">The <see cref="ConnectionSummaryProjection"/> to map.</param>
+    /// <param name="item">The <see cref="ConnectionSummaryProjection"/> to map, with whether its connection holds
+    /// federated identities or local accounts.</param>
     /// <returns>The mapped <see cref="ConnectionResource"/>.</returns>
     internal virtual ConnectionResource ToConnectionResource(
-        ConnectionSummaryProjection projection
+        (ConnectionSummaryProjection Projection, bool HasDependents) item
     ) =>
         new()
         {
-            TenantId = projection.TenantId,
-            ConnectionId = projection.ConnectionId,
-            ConcurrencyToken = projection.ConcurrencyToken,
-            Name = projection.Name,
-            DisplayName = projection.DisplayName,
-            Strategy = projection.Strategy,
-            IsSystem = projection.IsSystem,
-            IsEnabled = projection.IsEnabled,
-            Options = projection.Options,
+            TenantId = item.Projection.TenantId,
+            ConnectionId = item.Projection.ConnectionId,
+            ConcurrencyToken = item.Projection.ConcurrencyToken,
+            Name = item.Projection.Name,
+            DisplayName = item.Projection.DisplayName,
+            Strategy = item.Projection.Strategy,
+            IsSystem = item.Projection.IsSystem,
+            IsEnabled = item.Projection.IsEnabled,
+            Options = item.Projection.Options,
+            HasDependents = item.HasDependents,
         };
+
+    /// <summary>
+    /// Determines whether a connection holds federated identities or local accounts, as the registered dependent
+    /// sources report.
+    /// </summary>
+    /// <param name="storeManager">The <see cref="IStoreManager"/> that reads the dependents.</param>
+    /// <param name="connection">The <see cref="PersistedConnection"/> to inspect.</param>
+    /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
+    /// <returns><c>true</c> when any dependent source reports dependents; otherwise, <c>false</c>.</returns>
+    private async ValueTask<bool> HasDependentsAsync(
+        IStoreManager storeManager,
+        PersistedConnection connection,
+        CancellationToken cancellationToken
+    )
+    {
+        foreach (var source in DependentSources)
+        {
+            var hasDependents = await source.HasDependentsAsync(
+                storeManager,
+                connection,
+                cancellationToken
+            );
+            if (hasDependents)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
 
     /// <summary>
     /// Lists the connections of a tenant.
@@ -239,7 +282,31 @@ internal class ConnectionApiEndpointHandler(
                 );
                 var store = storeManager.GetStore<IConnectionStore>();
                 var pageRequest = new PageRequest { Cursor = cursor, Limit = effectiveLimit };
-                return await store.GetSummaryProjectionPageAsync(pageRequest, cancellationToken);
+                var page = await store.GetSummaryProjectionPageAsync(
+                    pageRequest,
+                    cancellationToken
+                );
+
+                var items = new List<(ConnectionSummaryProjection Projection, bool HasDependents)>(
+                    page.Items.Count
+                );
+                foreach (var projection in page.Items)
+                {
+                    var connection = await store.GetOrDefaultAsync(
+                        projection.ConnectionId,
+                        cancellationToken
+                    );
+                    var hasDependents =
+                        connection is not null
+                        && await HasDependentsAsync(storeManager, connection, cancellationToken);
+                    items.Add((projection, hasDependents));
+                }
+
+                return new PagedResult<(ConnectionSummaryProjection Projection, bool HasDependents)>
+                {
+                    Items = items,
+                    NextCursor = page.NextCursor,
+                };
             },
             ToConnectionResource,
             cancellationToken
@@ -350,7 +417,11 @@ internal class ConnectionApiEndpointHandler(
         await store.AddAsync(connection, cancellationToken);
         await storeManager.SaveChangesAsync(cancellationToken);
 
-        var connectionResource = ToConnectionResource(connection);
+        var connectionResource = await ToConnectionResourceAsync(
+            connection,
+            storeManager,
+            cancellationToken
+        );
         var connectionValues = ToResourceValues(connectionResource);
         await ManagementAuditRecorder.RecordConnectionChangedAsync(
             httpContext,
@@ -395,13 +466,14 @@ internal class ConnectionApiEndpointHandler(
                 var store = storeManager.GetStore<IConnectionStore>();
                 return await store.GetOrDefaultAsync(connectionId, token);
             },
-            connection =>
+            async (connection, token) =>
             {
                 // The stored connection carries its concurrency token without the interface that emits the entity tag.
                 httpContext.Response.Headers.ETag = ManagementEntityTags.Format(
                     connection.ConcurrencyToken
                 );
-                return ToConnectionResource(connection);
+                await using var storeManager = await StoreManagerFactory.CreateAsync(token);
+                return await ToConnectionResourceAsync(connection, storeManager, token);
             },
             cancellationToken
         );
@@ -512,7 +584,11 @@ internal class ConnectionApiEndpointHandler(
             return ManagementProblems.ResourceNotFound();
         }
 
-        var updatedResource = ToConnectionResource(updated);
+        var updatedResource = await ToConnectionResourceAsync(
+            updated,
+            storeManager,
+            cancellationToken
+        );
         var updatedValues = ToResourceValues(updatedResource);
         await ManagementAuditRecorder.RecordConnectionChangedAsync(
             httpContext,
@@ -574,23 +650,20 @@ internal class ConnectionApiEndpointHandler(
             );
         }
 
-        foreach (var source in DependentSources)
+        var holdsDependents = await HasDependentsAsync(storeManager, connection, cancellationToken);
+        if (holdsDependents)
         {
-            var hasDependents = await source.HasDependentsAsync(
-                storeManager,
-                connection,
-                cancellationToken
+            return TypedResults.Problem(
+                detail: "The connection still holds identities or local accounts.",
+                statusCode: StatusCodes.Status409Conflict
             );
-            if (hasDependents)
-            {
-                return TypedResults.Problem(
-                    detail: "The connection still holds identities or local accounts.",
-                    statusCode: StatusCodes.Status409Conflict
-                );
-            }
         }
 
-        var connectionResource = ToConnectionResource(connection);
+        var connectionResource = await ToConnectionResourceAsync(
+            connection,
+            storeManager,
+            cancellationToken
+        );
         var connectionValues = ToResourceValues(connectionResource);
 
         await store.RemoveAsync(connectionId, cancellationToken);

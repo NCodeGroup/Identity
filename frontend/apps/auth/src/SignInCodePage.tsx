@@ -16,16 +16,26 @@ export type SignInCodePageProps = {
   readonly errorMessage?: string | null;
   /** Whether the host just mailed a new code, which the page confirms above the form. */
   readonly sent?: boolean;
+  /** Whether the host mails the code, so the page can ask for another. */
+  readonly isDelivered: boolean;
+  /** The address of the page with the account's other second factors, or `null` when it has none. */
+  readonly otherKindsHref: string | null;
 };
 
 /**
- * The sign-in code page, where an end-user whose password is verified presents the code mailed to the account's
- * address. It submits as a native HTML form POST to the same path carrying the antiforgery token; the `verify` action
- * checks the code and completes the sign-in, and the `resend` action, which skips the form's validation, mails a new
- * code. The stable element ids (`code`, `verify`, `resend`) are the automation contract, the same ids the host's page
- * writes.
+ * The sign-in code page, where an end-user whose password is verified presents the code mailed to the account's address
+ * or the code of a second factor they hold, such as an authenticator app. It submits as a native HTML form POST to the
+ * same path carrying the antiforgery token; the `verify` action checks the code and completes the sign-in, and the
+ * `resend` action, which skips the form's validation, mails a new code. The stable element ids (`code`, `verify`,
+ * `resend`) are the automation contract, the same ids the host's page writes.
  */
-export function SignInCodePage({ antiforgeryToken, errorMessage, sent }: SignInCodePageProps) {
+export function SignInCodePage({
+  antiforgeryToken,
+  errorMessage,
+  sent,
+  isDelivered,
+  otherKindsHref,
+}: SignInCodePageProps) {
   const { messages } = useLocale();
   const text = messages.signInCode;
   return (
@@ -47,7 +57,7 @@ export function SignInCodePage({ antiforgeryToken, errorMessage, sent }: SignInC
             action={resolveSurfacePath(LOGIN_CODE_PATH)}
           >
             <Typography variant="h5" component="h1">
-              {text.title}
+              {isDelivered ? text.title : messages.secondFactor.title}
             </Typography>
 
             {sent ? <Alert severity="success">{text.sent}</Alert> : null}
@@ -56,7 +66,9 @@ export function SignInCodePage({ antiforgeryToken, errorMessage, sent }: SignInC
 
             <input type="hidden" name={ANTIFORGERY_FIELD} value={antiforgeryToken} />
 
-            <Typography variant="body2">{text.prompt}</Typography>
+            <Typography variant="body2">
+              {isDelivered ? text.prompt : messages.secondFactor.codePrompt}
+            </Typography>
 
             <TextField
               id="code"
@@ -79,17 +91,24 @@ export function SignInCodePage({ antiforgeryToken, errorMessage, sent }: SignInC
             >
               {text.verify}
             </Button>
-            <Button
-              id="resend"
-              name="action"
-              value="resend"
-              type="submit"
-              variant="text"
-              formNoValidate
-              fullWidth
-            >
-              {text.resend}
-            </Button>
+            {isDelivered ? (
+              <Button
+                id="resend"
+                name="action"
+                value="resend"
+                type="submit"
+                variant="text"
+                formNoValidate
+                fullWidth
+              >
+                {text.resend}
+              </Button>
+            ) : null}
+            {otherKindsHref ? (
+              <Button id="other-kinds" href={otherKindsHref} variant="text">
+                {messages.secondFactor.chooserPrompt}
+              </Button>
+            ) : null}
           </Stack>
         </CardContent>
       </TenantCard>

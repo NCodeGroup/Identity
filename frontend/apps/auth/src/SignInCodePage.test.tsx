@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { AppThemeProvider } from '@ncodegroup/identity-ui';
-import { SignInCodePage } from './SignInCodePage.js';
+import { SignInCodePage, type SignInCodePageProps } from './SignInCodePage.js';
 import { en } from './i18n/en.js';
 
-function renderPage(props: Parameters<typeof SignInCodePage>[0]) {
+function renderPage(props: Partial<SignInCodePageProps>) {
   return render(
     <AppThemeProvider>
-      <SignInCodePage {...props} />
+      <SignInCodePage antiforgeryToken="tok" isDelivered otherKindsHref={null} {...props} />
     </AppThemeProvider>,
   );
 }
@@ -84,5 +84,27 @@ describe('SignInCodePage', () => {
     renderPage({ antiforgeryToken: 'tok', ...extra });
 
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('asks for the code of a second factor the host sends no code for, without a resend button', () => {
+    const { container } = renderPage({ isDelivered: false });
+
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(en.secondFactor.title);
+    expect(screen.getByText(en.secondFactor.codePrompt)).toBeInTheDocument();
+    expect(container.querySelector('#verify')).not.toBeNull();
+    expect(container.querySelector('#resend')).toBeNull();
+    expect(screen.queryByText(en.signInCode.prompt)).not.toBeInTheDocument();
+  });
+
+  it('links to the other kinds only when the account has some', () => {
+    const { container, unmount } = renderPage({ otherKindsHref: 'login/second-factor' });
+    expect(screen.getByRole('link', { name: en.secondFactor.chooserPrompt })).toHaveAttribute(
+      'href',
+      'login/second-factor',
+    );
+    unmount();
+
+    renderPage({ otherKindsHref: null });
+    expect(container.querySelector('#other-kinds')).toBeNull();
   });
 });

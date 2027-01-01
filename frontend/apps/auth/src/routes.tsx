@@ -10,20 +10,29 @@ import { EmailPage } from './EmailPage.js';
 import { ForgotPasswordPage } from './ForgotPasswordPage.js';
 import { PasswordPage } from './PasswordPage.js';
 import { ResetPasswordPage } from './ResetPasswordPage.js';
+import { SecondFactorChooserPage } from './SecondFactorChooserPage.js';
+import { SecurityConfirmPage } from './SecurityConfirmPage.js';
+import { SecurityEnrollPage } from './SecurityEnrollPage.js';
+import { SecurityPage } from './SecurityPage.js';
 import { SessionsPage } from './SessionsPage.js';
 import { SignInCodePage } from './SignInCodePage.js';
 import {
   describeEmailCodeError,
   describePasswordError,
+  describeSecurityError,
   isAccountPath,
   isApplicationsPath,
   isConsentPath,
   isEmailPath,
   isLoginCodePath,
+  isLoginSecondFactorPath,
   isLogoutConfirmPath,
   isPasswordForgotPath,
   isPasswordPath,
   isPasswordResetPath,
+  isSecurityConfirmPath,
+  isSecurityEnrollPath,
+  isSecurityPath,
   isSessionsPath,
 } from './params.js';
 import { EMPTY_SERVER_PAGE, type ServerPage } from './serverPage.js';
@@ -108,11 +117,73 @@ const ROUTES: readonly Route[] = [
   },
   {
     match: isLoginCodePath,
-    render: ({ antiforgeryToken, errorCode, status, messages }) => (
+    render: ({ antiforgeryToken, errorCode, status, messages, serverPage = EMPTY_SERVER_PAGE }) => (
       <SignInCodePage
         antiforgeryToken={antiforgeryToken}
         errorMessage={describeEmailCodeError(errorCode ?? null, messages)}
         sent={status === 'sent'}
+        isDelivered={serverPage.secondFactor.isDelivered}
+        otherKindsHref={serverPage.secondFactor.otherKindsHref}
+      />
+    ),
+  },
+  {
+    match: isLoginSecondFactorPath,
+    render: ({ antiforgeryToken, serverPage = EMPTY_SERVER_PAGE }) => (
+      <SecondFactorChooserPage
+        antiforgeryToken={antiforgeryToken}
+        kinds={serverPage.secondFactor.kinds}
+      />
+    ),
+  },
+  {
+    match: isSecurityConfirmPath,
+    render: ({ antiforgeryToken, errorCode, messages, serverPage = EMPTY_SERVER_PAGE }) => (
+      <SecurityConfirmPage
+        returnUrl={serverPage.secondFactor.returnUrl}
+        antiforgeryToken={antiforgeryToken}
+        asksForPassword={serverPage.secondFactor.asksForPassword}
+        asksForCode={serverPage.secondFactor.asksForCode}
+        kinds={serverPage.secondFactor.kinds}
+        errorMessage={describeSecurityError(errorCode ?? null, messages)}
+        carriedPassword={serverPage.fieldValues.password}
+      />
+    ),
+  },
+  {
+    match: isSecurityEnrollPath,
+    render: (context) => {
+      const { antiforgeryToken, errorCode, messages, serverPage = EMPTY_SERVER_PAGE } = context;
+      const { setup } = serverPage.secondFactor;
+      // The host writes the setup into every page it serves here, so a page without one is no enrollment.
+      return setup ? (
+        <SecurityEnrollPage
+          antiforgeryToken={antiforgeryToken}
+          setup={setup}
+          errorMessage={describeSecurityError(errorCode ?? null, messages)}
+        />
+      ) : (
+        renderLogin(context)
+      );
+    },
+  },
+  {
+    match: isSecurityPath,
+    render: ({
+      antiforgeryToken,
+      branding,
+      errorCode,
+      status,
+      messages,
+      serverPage = EMPTY_SERVER_PAGE,
+    }) => (
+      <SecurityPage
+        antiforgeryToken={antiforgeryToken}
+        factors={serverPage.secondFactor.factors}
+        kinds={serverPage.secondFactor.kinds}
+        status={status ?? null}
+        errorMessage={describeSecurityError(errorCode ?? null, messages)}
+        {...productNameOf(branding)}
       />
     ),
   },

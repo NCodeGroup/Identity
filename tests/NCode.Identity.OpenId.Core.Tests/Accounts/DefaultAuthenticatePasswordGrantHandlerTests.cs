@@ -242,6 +242,43 @@ public class DefaultAuthenticatePasswordGrantHandlerTests : BaseTests
 
     #endregion
 
+    #region Constructor Tests
+
+    [Fact]
+    public void Constructor_DuplicateKind_Throws()
+    {
+        _ = MockClient.Object.Settings; // satisfies the fixture's verifiable setup
+        var first = CreateStrictMock<IInteractiveSecondFactor>();
+        first.Setup(x => x.Kind).Returns("authenticator");
+        var second = CreateStrictMock<IInteractiveSecondFactor>();
+        second.Setup(x => x.Kind).Returns("authenticator");
+
+        var exception = Assert.Throws<InvalidOperationException>(() =>
+            CreateHandler(first.Object, second.Object)
+        );
+
+        Assert.Equal(
+            "The second-factor kind 'authenticator' is registered twice.",
+            exception.Message
+        );
+    }
+
+    [Fact]
+    public void Constructor_KindWithoutAName_Throws()
+    {
+        _ = MockClient.Object.Settings; // satisfies the fixture's verifiable setup
+        var factor = CreateStrictMock<IInteractiveSecondFactor>();
+        factor.Setup(x => x.Kind).Returns(" ");
+
+        var exception = Assert.Throws<InvalidOperationException>(() =>
+            CreateHandler(factor.Object)
+        );
+
+        Assert.Contains("has no name.", exception.Message);
+    }
+
+    #endregion
+
     #region HandleAsync Tests
 
     [Fact]

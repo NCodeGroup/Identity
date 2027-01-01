@@ -70,11 +70,17 @@ internal class DefaultAuthenticatePasswordGrantHandler(
     private IPasswordAttemptLimiter PasswordAttemptLimiter { get; } = passwordAttemptLimiter;
 
     /// <summary>
-    /// Gets the registered second factors by their kind, the first registration of a kind winning.
+    /// Gets the registered second factors by their kind.
     /// </summary>
     private IReadOnlyDictionary<string, IInteractiveSecondFactor> SecondFactorsByKind { get; } =
         IndexByKind(secondFactors);
 
+    /// <summary>
+    /// Indexes the registered second factors by their kind.
+    /// </summary>
+    /// <param name="secondFactors">The registered second factors.</param>
+    /// <returns>The second factors by their kind.</returns>
+    /// <exception cref="InvalidOperationException">A kind is blank or registered twice.</exception>
     private static Dictionary<string, IInteractiveSecondFactor> IndexByKind(
         IEnumerable<IInteractiveSecondFactor> secondFactors
     )
@@ -82,7 +88,20 @@ internal class DefaultAuthenticatePasswordGrantHandler(
         var index = new Dictionary<string, IInteractiveSecondFactor>(StringComparer.Ordinal);
         foreach (var factor in secondFactors)
         {
-            index.TryAdd(factor.Kind, factor);
+            if (string.IsNullOrWhiteSpace(factor.Kind))
+            {
+                var typeName = factor.GetType().FullName;
+                throw new InvalidOperationException(
+                    $"A second-factor kind of type '{typeName}' has no name."
+                );
+            }
+
+            if (!index.TryAdd(factor.Kind, factor))
+            {
+                throw new InvalidOperationException(
+                    $"The second-factor kind '{factor.Kind}' is registered twice."
+                );
+            }
         }
 
         return index;

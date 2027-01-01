@@ -1,7 +1,6 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: Apache-2.0
 
-using NCode.Buffers;
 using NCode.Identity.OpenId.Accounts.Authentication.Totp;
 using Xunit;
 
@@ -9,22 +8,15 @@ namespace NCode.Identity.OpenId.Core.Tests.Accounts.Totp;
 
 public sealed class TotpCodesTests
 {
-    private const string Sha1Secret = "12345678901234567890";
-    private const string Sha256Secret = "12345678901234567890123456789012";
-    private const string Sha512Secret =
-        "1234567890123456789012345678901234567890123456789012345678901234";
-
     private static DateTimeOffset Now { get; } = DateTimeOffset.FromUnixTimeSeconds(1111111109);
 
     private static byte[] GetSecret(string algorithm) =>
-        SecureEncoding.ASCII.GetBytes(
-            algorithm switch
-            {
-                TotpAlgorithms.Sha1 => Sha1Secret,
-                TotpAlgorithms.Sha256 => Sha256Secret,
-                _ => Sha512Secret,
-            }
-        );
+        algorithm switch
+        {
+            TotpAlgorithms.Sha1 => "12345678901234567890"u8.ToArray(),
+            TotpAlgorithms.Sha256 => "12345678901234567890123456789012"u8.ToArray(),
+            _ => "1234567890123456789012345678901234567890123456789012345678901234"u8.ToArray(),
+        };
 
     private static TotpCredentialData CreateData(long lastAcceptedStep = 0) =>
         TotpCredentialData.CreateEnrolled(lastAcceptedStep);

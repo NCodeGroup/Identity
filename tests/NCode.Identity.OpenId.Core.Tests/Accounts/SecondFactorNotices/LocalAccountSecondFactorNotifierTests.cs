@@ -3,11 +3,12 @@
 
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Testing;
+using Microsoft.Extensions.Time.Testing;
 using Moq;
 using NCode.Identity.Mail;
 using NCode.Identity.OpenId.Accounts.Authentication.SecondFactorNotices;
 using NCode.Identity.OpenId.Authentication.Interactive;
-using NCode.Identity.Settings;
+using NCode.Identity.OpenId.Core.Tests.Accounts.Totp;
 using Xunit;
 
 namespace NCode.Identity.OpenId.Core.Tests.Accounts.SecondFactorNotices;
@@ -30,25 +31,13 @@ public sealed class LocalAccountSecondFactorNotifierTests : BaseSignedInAccountT
         Notifier = new LocalAccountSecondFactorNotifier(
             MockMailSender.Object,
             MockMailTransport.Object,
-            TimeProvider.System,
+            new FakeTimeProvider(TotpTestData.Now),
             Logger
         );
     }
 
     private void SetupTransport(bool isConfigured) =>
         MockMailTransport.SetupGet(x => x.IsConfigured).Returns(isConfigured).Verifiable();
-
-    private void SetupBranding(string displayName)
-    {
-        var mockProvider = CreateStrictMock<IReadOnlySettingCollectionProvider>();
-        mockProvider.SetupGet(x => x.Collection).Returns(MockSettings.Object).Verifiable();
-        MockTenant.SetupGet(x => x.SettingsProvider).Returns(mockProvider.Object).Verifiable();
-        MockContext.SetupGet(x => x.Tenant).Returns(MockTenant.Object).Verifiable();
-        MockSettings
-            .Setup(x => x.GetValue(InteractiveSettingKeys.BrandingDisplayName))
-            .Returns(displayName)
-            .Verifiable();
-    }
 
     private void SetupSend(LocalAccountNoticeMail expected) =>
         MockMailSender
@@ -125,7 +114,7 @@ public sealed class LocalAccountSecondFactorNotifierTests : BaseSignedInAccountT
     #region NotifyRemovedAsync Tests
 
     [Fact]
-    public async Task NotifyRemovedAsync_BrandWithoutAName_QueuesTheNoticeWithTheTransportsSender()
+    public async Task NotifyRemovedAsync_BrandWithoutAName_QueuesTheNoticeWithoutAFromName()
     {
         SetupTransport(isConfigured: true);
         SetupBranding(string.Empty);

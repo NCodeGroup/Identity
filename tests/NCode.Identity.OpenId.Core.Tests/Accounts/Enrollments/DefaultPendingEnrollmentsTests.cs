@@ -30,16 +30,15 @@ public sealed class DefaultPendingEnrollmentsTests : BaseSignedInAccountTests, I
     private FakeSecretProtector Protector { get; } = new(SecretOwner.ForTenant(TenantId));
     private ServiceProvider CoordinationServices { get; }
     private Mock<ISecretProtectorProvider> MockProtectorProvider { get; }
+    private Mock<ICryptoService> MockCryptoService { get; }
     private DefaultPendingEnrollments Enrollments { get; }
 
     public DefaultPendingEnrollmentsTests()
     {
         CoordinationServices = SingleNodeCoordination.CreateServiceProvider(TimeProvider);
         MockProtectorProvider = CreateStrictMock<ISecretProtectorProvider>();
-        Enrollments = CreateEnrollments(
-            CoordinationServices.GetRequiredService<IRecordService>(),
-            EnrollmentId
-        );
+        MockCryptoService = CreateStrictMock<ICryptoService>();
+        Enrollments = CreateEnrollments(CoordinationServices.GetRequiredService<IRecordService>());
         SetupTenantId();
     }
 
@@ -47,26 +46,21 @@ public sealed class DefaultPendingEnrollmentsTests : BaseSignedInAccountTests, I
 
     public async Task DisposeAsync() => await CoordinationServices.DisposeAsync();
 
-    private DefaultPendingEnrollments CreateEnrollments(
-        IRecordService recordService,
-        string enrollmentId
-    )
-    {
-        var mockCryptoService = CreateLooseMock<ICryptoService>();
-        mockCryptoService
-            .Setup(x => x.GenerateKey(32, BinaryTextFormat.Base64UrlStrict))
-            .Returns(enrollmentId);
-        return new DefaultPendingEnrollments(
+    private DefaultPendingEnrollments CreateEnrollments(IRecordService recordService) =>
+        new(
             recordService,
             SingleNodeCoordination.CreateHostOptions(),
             MockProtectorProvider.Object,
-            mockCryptoService.Object,
+            MockCryptoService.Object,
             TimeProvider
         );
-    }
 
     private async ValueTask CreateEnrollmentAsync(CancellationToken cancellationToken)
     {
+        MockCryptoService
+            .Setup(x => x.GenerateKey(32, BinaryTextFormat.Base64UrlStrict))
+            .Returns(EnrollmentId)
+            .Verifiable();
         MockProtectorProvider
             .Setup(x =>
                 x.GetProtectorAsync(
@@ -118,7 +112,6 @@ public sealed class DefaultPendingEnrollmentsTests : BaseSignedInAccountTests, I
             SecretProtectionContext.ForAccountCredential(LocalAccountId, "totp", EnrollmentId),
             Assert.Single(Protector.Contexts).Value
         );
-        Assert.Equal(Secret, await RevealAsync(Owner, CancellationToken.None));
     }
 
     [Fact]
@@ -134,6 +127,17 @@ public sealed class DefaultPendingEnrollmentsTests : BaseSignedInAccountTests, I
     #endregion
 
     #region TryRevealAsync Tests
+
+    [Fact]
+    public async Task TryRevealAsync_ItsOwnerJustBeforeTenMinutes_WritesTheSecret()
+    {
+        await CreateEnrollmentAsync(CancellationToken.None);
+        TimeProvider.Advance(TimeSpan.FromMinutes(10) - TimeSpan.FromTicks(1));
+
+        var secret = await RevealAsync(Owner, CancellationToken.None);
+
+        Assert.Equal(Secret, secret);
+    }
 
     [Theory]
     [InlineData("passkey", LocalAccountId, "session-1")]
@@ -154,7 +158,7 @@ public sealed class DefaultPendingEnrollmentsTests : BaseSignedInAccountTests, I
     }
 
     [Fact]
-    public async Task TryRevealAsync_AfterTenMinutes_ReturnsFalse()
+    public async Task TryRevealAsync_AtTenMinutes_ReturnsFalse()
     {
         await CreateEnrollmentAsync(CancellationToken.None);
         TimeProvider.Advance(TimeSpan.FromMinutes(10));
@@ -197,7 +201,7 @@ public sealed class DefaultPendingEnrollmentsTests : BaseSignedInAccountTests, I
                     new StoredRecord(key, "{}"u8.ToArray(), new Revision(1))
             )
             .Verifiable();
-        var enrollments = CreateEnrollments(mockRecordService.Object, EnrollmentId);
+        var enrollments = CreateEnrollments(mockRecordService.Object);
 
         var isRevealed = await enrollments.TryRevealAsync(
             MockContext.Object,
@@ -281,7 +285,7 @@ public sealed class DefaultPendingEnrollmentsTests : BaseSignedInAccountTests, I
                     : RecordWriteResult.Written(new Revision(2))
             )
             .Verifiable(Times.Exactly(2));
-        var enrollments = CreateEnrollments(mockRecordService.Object, EnrollmentId);
+        var enrollments = CreateEnrollments(mockRecordService.Object);
 
         var remaining = await enrollments.CountAttemptAsync(
             MockContext.Object,
@@ -324,7 +328,7 @@ public sealed class DefaultPendingEnrollmentsTests : BaseSignedInAccountTests, I
             )
             .ReturnsAsync(RecordWriteResult.Conflict)
             .Verifiable(Times.Exactly(5));
-        var enrollments = CreateEnrollments(mockRecordService.Object, EnrollmentId);
+        var enrollments = CreateEnrollments(mockRecordService.Object);
 
         var remaining = await enrollments.CountAttemptAsync(
             MockContext.Object,

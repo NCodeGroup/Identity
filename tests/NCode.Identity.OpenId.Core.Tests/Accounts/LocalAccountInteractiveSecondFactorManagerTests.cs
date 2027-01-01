@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Time.Testing;
 using Moq;
 using NCode.Identity.Mail;
 using NCode.Identity.OpenId.Accounts.Authentication;
@@ -10,7 +11,6 @@ using NCode.Identity.OpenId.Accounts.DataContracts;
 using NCode.Identity.OpenId.Authentication.Interactive;
 using NCode.Identity.OpenId.Core.Tests.Accounts.Totp;
 using NCode.Identity.Persistence.Stores;
-using NCode.Identity.Settings;
 using Xunit;
 
 namespace NCode.Identity.OpenId.Core.Tests.Accounts;
@@ -42,7 +42,7 @@ public sealed class LocalAccountInteractiveSecondFactorManagerTests : BaseSigned
             new LocalAccountSecondFactorNotifier(
                 MockMailSender.Object,
                 MockMailTransport.Object,
-                TimeProvider.System,
+                new FakeTimeProvider(TotpTestData.Now),
                 CreateLooseMock<ILogger<LocalAccountSecondFactorNotifier>>().Object
             ),
             MockAuditEventRecorder.Object
@@ -74,14 +74,7 @@ public sealed class LocalAccountInteractiveSecondFactorManagerTests : BaseSigned
     private void SetupNotice(string expectedBody)
     {
         MockMailTransport.SetupGet(x => x.IsConfigured).Returns(true).Verifiable();
-        var mockProvider = CreateStrictMock<IReadOnlySettingCollectionProvider>();
-        mockProvider.SetupGet(x => x.Collection).Returns(MockSettings.Object).Verifiable();
-        MockTenant.SetupGet(x => x.SettingsProvider).Returns(mockProvider.Object).Verifiable();
-        MockContext.SetupGet(x => x.Tenant).Returns(MockTenant.Object).Verifiable();
-        MockSettings
-            .Setup(x => x.GetValue(InteractiveSettingKeys.BrandingDisplayName))
-            .Returns(string.Empty)
-            .Verifiable();
+        SetupBranding(string.Empty);
         var expected = new LocalAccountNoticeMail(Email, null, "Removed subject", expectedBody);
         MockMailSender
             .Setup(x => x.SendAsync(expected, It.IsAny<CancellationToken>()))

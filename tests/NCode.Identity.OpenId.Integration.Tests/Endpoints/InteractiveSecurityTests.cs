@@ -231,6 +231,18 @@ public partial class InteractiveSecurityTests
         CancellationToken cancellationToken
     ) => InteractiveLogin.SignInAsync(client, UserName, Password, cancellationToken);
 
+    // Seeds the account, enrolls an authenticator app in a session of its own and returns the app's key.
+    private static async ValueTask<string> SeedEnrolledAccountAsync(
+        StandingClockApplicationFactory factory,
+        HttpClient client,
+        CancellationToken cancellationToken
+    )
+    {
+        await factory.SeedLocalAccountAsync(UserName, Password, cancellationToken);
+        var sessionCookie = await SignInAsync(client, cancellationToken);
+        return await EnrollAsync(client, factory.Clock, sessionCookie, cancellationToken);
+    }
+
     // Posts the password form of an account that holds an authenticator, and returns the pending sign-in cookie.
     private static async ValueTask<string> SubmitPasswordAsync(
         HttpClient client,
@@ -269,6 +281,73 @@ public partial class InteractiveSecurityTests
         );
         return (ReadLocation(response), ReadCookie(response, InteractiveLogin.SessionCookieName));
     }
+
+    // Signs in to an account that holds an authenticator, and returns the session cookie.
+    private static async ValueTask<string> SignInWithCodeAsync(
+        HttpClient client,
+        string code,
+        CancellationToken cancellationToken
+    )
+    {
+        var pendingCookie = await SubmitPasswordAsync(client, cancellationToken);
+        var (location, sessionCookie) = await PostSignInCodeAsync(
+            client,
+            pendingCookie,
+            code,
+            cancellationToken
+        );
+        Assert.Equal(ReturnUrl, location.AbsolutePath);
+        Assert.NotNull(sessionCookie);
+        return sessionCookie;
+    }
+
+    // Confirms the end user of a session with the password, which asks for the one authenticator, and then with its
+    // code.
+    private static async ValueTask ConfirmAsync(
+        HttpClient client,
+        string sessionCookie,
+        string code,
+        CancellationToken cancellationToken
+    )
+    {
+        var confirmPage = ConfirmPath + "?ReturnUrl=%2Faccount%2Fsecurity";
+        var asked = await PostAsync(
+            client,
+            ConfirmPath,
+            sessionCookie,
+            new Dictionary<string, string>
+            {
+                ["password"] = Password,
+                ["ReturnUrl"] = SecurityPath,
+            },
+            cancellationToken
+        );
+        Assert.Equal(confirmPage, asked.PathAndQuery);
+        var codePage = await GetPageAsync(client, confirmPage, sessionCookie, cancellationToken);
+        Assert.Contains("id=\"confirm-code\"", codePage, StringComparison.Ordinal);
+        var confirmed = await PostAsync(
+            client,
+            ConfirmPath,
+            sessionCookie,
+            new Dictionary<string, string> { ["code"] = code, ["ReturnUrl"] = SecurityPath },
+            cancellationToken
+        );
+        Assert.Equal(confirmPage, confirmed.PathAndQuery);
+    }
+
+    private static ValueTask<Uri> RemoveAsync(
+        HttpClient client,
+        string sessionCookie,
+        string credentialId,
+        CancellationToken cancellationToken
+    ) =>
+        PostAsync(
+            client,
+            RemovePath,
+            sessionCookie,
+            new Dictionary<string, string> { ["credential_id"] = credentialId },
+            cancellationToken
+        );
 
     private static async ValueTask<
         IReadOnlyList<PersistedLocalAccountCredential>
@@ -430,17 +509,13 @@ public partial class InteractiveSecurityTests
     }
 
     [Fact]
-    public async Task Enrollment_WrongCodes_StoreNothingAndEndTheEnrollment()
+    public async Task Enrollment_WrongCodes_EndTheEnrollmentAtTheFifth()
     {
         await using var factory = new StandingClockApplicationFactory();
-        var localAccountId = await factory.SeedLocalAccountAsync(
-            UserName,
-            Password,
-            CancellationToken.None
-        );
+        await factory.SeedLocalAccountAsync(UserName, Password, CancellationToken.None);
         var client = CreateClient(factory);
         var sessionCookie = await SignInAsync(client, CancellationToken.None);
-        var (location, setupKey) = await BeginEnrollmentAsync(
+        var (location, _) = await BeginEnrollmentAsync(
             client,
             sessionCookie,
             CancellationToken.None
@@ -460,6 +535,34 @@ public partial class InteractiveSecurityTests
             Assert.Equal(attempt < 5 ? "invalid_code" : "enrollment_ended", error);
             Assert.Equal(attempt < 5 ? EnrollPath : SecurityPath, refused.AbsolutePath);
         }
+    }
+
+    [Fact]
+    public async Task Enrollment_RightCodeAfterFiveWrongOnes_StoresNothing()
+    {
+        await using var factory = new StandingClockApplicationFactory();
+        var localAccountId = await factory.SeedLocalAccountAsync(
+            UserName,
+            Password,
+            CancellationToken.None
+        );
+        var client = CreateClient(factory);
+        var sessionCookie = await SignInAsync(client, CancellationToken.None);
+        var (location, setupKey) = await BeginEnrollmentAsync(
+            client,
+            sessionCookie,
+            CancellationToken.None
+        );
+        for (var attempt = 1; attempt <= 5; attempt++)
+        {
+            await ConfirmEnrollmentAsync(
+                client,
+                location,
+                sessionCookie,
+                "not a code",
+                CancellationToken.None
+            );
+        }
 
         var late = await ConfirmEnrollmentAsync(
             client,
@@ -468,11 +571,9 @@ public partial class InteractiveSecurityTests
             ComputeCode(factory.Clock, setupKey, stepOffset: 0),
             CancellationToken.None
         );
+
         Assert.Equal(SecurityPath + "?error=enrollment_ended", late.PathAndQuery);
         Assert.Empty(await GetCredentialsAsync(factory, localAccountId, CancellationToken.None));
-
-        // An account without an active authenticator signs in with its password alone.
-        await SignInAsync(client, CancellationToken.None);
     }
 
     [Fact]
@@ -548,7 +649,78 @@ public partial class InteractiveSecurityTests
     #region Removal Tests
 
     [Fact]
+    public async Task Removal_SessionProvenByThePasswordAlone_AsksForTheCodeAndRemovesNothing()
+    {
+        await using var factory = new StandingClockApplicationFactory();
+        var localAccountId = await factory.SeedLocalAccountAsync(
+            UserName,
+            Password,
+            CancellationToken.None
+        );
+        var client = CreateClient(factory);
+        var otherCookie = await SignInAsync(client, CancellationToken.None);
+        var sessionCookie = await SignInAsync(client, CancellationToken.None);
+        await EnrollAsync(client, factory.Clock, sessionCookie, CancellationToken.None);
+        var credential = Assert.Single(
+            await GetCredentialsAsync(factory, localAccountId, CancellationToken.None)
+        );
+
+        var unproven = await RemoveAsync(
+            client,
+            otherCookie,
+            credential.CredentialId,
+            CancellationToken.None
+        );
+
+        Assert.Equal(ConfirmPath, unproven.AbsolutePath);
+        Assert.Single(await GetCredentialsAsync(factory, localAccountId, CancellationToken.None));
+    }
+
+    [Fact]
     public async Task Removal_ConfirmedSession_DeletesTheAuthenticatorAndEndsTheOtherSessions()
+    {
+        await using var factory = new StandingClockApplicationFactory();
+        var localAccountId = await factory.SeedLocalAccountAsync(
+            UserName,
+            Password,
+            CancellationToken.None
+        );
+        var client = CreateClient(factory);
+        var otherCookie = await SignInAsync(client, CancellationToken.None);
+        var sessionCookie = await SignInAsync(client, CancellationToken.None);
+        var setupKey = await EnrollAsync(
+            client,
+            factory.Clock,
+            sessionCookie,
+            CancellationToken.None
+        );
+        var credential = Assert.Single(
+            await GetCredentialsAsync(factory, localAccountId, CancellationToken.None)
+        );
+        var code = ComputeCode(factory.Clock, setupKey, stepOffset: 0);
+        await ConfirmAsync(client, otherCookie, code, CancellationToken.None);
+
+        var removed = await RemoveAsync(
+            client,
+            otherCookie,
+            credential.CredentialId,
+            CancellationToken.None
+        );
+
+        Assert.Equal(SecurityPath + "?status=removed", removed.PathAndQuery);
+        Assert.Empty(await GetCredentialsAsync(factory, localAccountId, CancellationToken.None));
+        Assert.Equal(
+            HttpStatusCode.OK,
+            await GetMeStatusAsync(client, otherCookie, CancellationToken.None)
+        );
+        Assert.Equal(
+            HttpStatusCode.Unauthorized,
+            await GetMeStatusAsync(client, sessionCookie, CancellationToken.None)
+        );
+    }
+
+    [Fact]
+    public async Task Removal_ConfirmedSession_AuditsTheConfirmationAndTheRemoval()
     {
         var recorder = new RecordingAuditEventHandler();
         var transport = new CapturingMailTransport();
@@ -571,78 +743,48 @@ public partial class InteractiveSecurityTests
         var credential = Assert.Single(
             await GetCredentialsAsync(factory, localAccountId, CancellationToken.None)
         );
-        var removal = new Dictionary<string, string>
-        {
-            ["credential_id"] = credential.CredentialId,
-        };
+        var code = ComputeCode(factory.Clock, setupKey, stepOffset: 0);
+        await ConfirmAsync(client, otherCookie, code, CancellationToken.None);
 
-        // The other session proved the password alone, which an account that holds an authenticator needs more than.
-        var unproven = await PostAsync(
-            client,
-            RemovePath,
-            otherCookie,
-            removal,
-            CancellationToken.None
-        );
-        Assert.Equal(ConfirmPath, unproven.AbsolutePath);
-        Assert.Single(await GetCredentialsAsync(factory, localAccountId, CancellationToken.None));
+        await RemoveAsync(client, otherCookie, credential.CredentialId, CancellationToken.None);
 
-        // It confirms the end user with the password, which asks for the one authenticator, and then with its code.
-        var confirmPage = ConfirmPath + "?ReturnUrl=%2Faccount%2Fsecurity";
-        var asked = await PostAsync(
-            client,
-            ConfirmPath,
-            otherCookie,
-            new Dictionary<string, string>
-            {
-                ["password"] = Password,
-                ["ReturnUrl"] = SecurityPath,
-            },
-            CancellationToken.None
-        );
-        Assert.Equal(confirmPage, asked.PathAndQuery);
-        var codePage = await GetPageAsync(client, confirmPage, otherCookie, CancellationToken.None);
-        Assert.Contains("id=\"confirm-code\"", codePage, StringComparison.Ordinal);
-        var confirmed = await PostAsync(
-            client,
-            ConfirmPath,
-            otherCookie,
-            new Dictionary<string, string>
-            {
-                ["code"] = ComputeCode(factory.Clock, setupKey, stepOffset: 0),
-                ["ReturnUrl"] = SecurityPath,
-            },
-            CancellationToken.None
-        );
-        Assert.Equal(confirmPage, confirmed.PathAndQuery);
-
-        var removed = await PostAsync(
-            client,
-            RemovePath,
-            otherCookie,
-            removal,
-            CancellationToken.None
-        );
-
-        Assert.Equal(SecurityPath + "?status=removed", removed.PathAndQuery);
-        Assert.Empty(await GetCredentialsAsync(factory, localAccountId, CancellationToken.None));
-        Assert.Equal(
-            HttpStatusCode.OK,
-            await GetMeStatusAsync(client, otherCookie, CancellationToken.None)
-        );
-        Assert.Equal(
-            HttpStatusCode.Unauthorized,
-            await GetMeStatusAsync(client, sessionCookie, CancellationToken.None)
-        );
-        Assert.Single(recorder.Events, candidate => candidate.EventName == "second_factor.removal");
         Assert.Single(
             recorder.Events,
             candidate => candidate.EventName == "subject.reauthentication"
         );
         Assert.Single(recorder.Events, candidate => candidate.EventName == "subject.second_factor");
+        Assert.Single(recorder.Events, candidate => candidate.EventName == "second_factor.removal");
+    }
 
-        // Without an authenticator, the password alone signs the account in again.
-        await SignInAsync(client, CancellationToken.None);
+    [Fact]
+    public async Task Removal_OfTheLastAuthenticator_LetsThePasswordAloneSignIn()
+    {
+        await using var factory = new StandingClockApplicationFactory();
+        var localAccountId = await factory.SeedLocalAccountAsync(
+            UserName,
+            Password,
+            CancellationToken.None
+        );
+        var client = CreateClient(factory);
+        var sessionCookie = await SignInAsync(client, CancellationToken.None);
+        await EnrollAsync(client, factory.Clock, sessionCookie, CancellationToken.None);
+        var credential = Assert.Single(
+            await GetCredentialsAsync(factory, localAccountId, CancellationToken.None)
+        );
+        var removed = await RemoveAsync(
+            client,
+            sessionCookie,
+            credential.CredentialId,
+            CancellationToken.None
+        );
+        Assert.Equal(SecurityPath + "?status=removed", removed.PathAndQuery);
+
+        var newCookie = await SignInAsync(client, CancellationToken.None);
+
+        Assert.Equal(
+            HttpStatusCode.OK,
+            await GetMeStatusAsync(client, newCookie, CancellationToken.None)
+        );
     }
 
     #endregion
@@ -650,53 +792,87 @@ public partial class InteractiveSecurityTests
     #region Sign-in Tests
 
     [Fact]
-    public async Task SignIn_EnrolledAccount_NeedsACodeThatIsAcceptedOnce()
+    public async Task SignIn_PendingEnrollment_NeedsNoCode()
     {
-        var recorder = new RecordingAuditEventHandler();
-        var transport = new CapturingMailTransport();
         await using var factory = new StandingClockApplicationFactory();
         await factory.SeedLocalAccountAsync(UserName, Password, CancellationToken.None);
-        await factory.SeedPublicClientAsync(ClientId, [RedirectUri], CancellationToken.None);
-        await using var host = factory.WithWebHostBuilder(UseServices(recorder, transport));
-        var client = CreateClient(host);
+        var client = CreateClient(factory);
         var firstCookie = await SignInAsync(client, CancellationToken.None);
-        var setupKey = await EnrollAsync(
-            client,
-            factory.Clock,
-            firstCookie,
-            CancellationToken.None
-        );
+        await BeginEnrollmentAsync(client, firstCookie, CancellationToken.None);
 
+        var sessionCookie = await SignInAsync(client, CancellationToken.None);
+
+        Assert.Equal(
+            HttpStatusCode.OK,
+            await GetMeStatusAsync(client, sessionCookie, CancellationToken.None)
+        );
+    }
+
+    [Fact]
+    public async Task SignIn_CodeOutsideTheWindow_IsRefused()
+    {
+        await using var factory = new StandingClockApplicationFactory();
+        var client = CreateClient(factory);
+        var setupKey = await SeedEnrolledAccountAsync(factory, client, CancellationToken.None);
         var pendingCookie = await SubmitPasswordAsync(client, CancellationToken.None);
-        var (staleLocation, staleCookie) = await PostSignInCodeAsync(
+
+        var (location, sessionCookie) = await PostSignInCodeAsync(
             client,
             pendingCookie,
             ComputeCode(factory.Clock, setupKey, stepOffset: -3),
             CancellationToken.None
         );
+
+        Assert.Equal(LoginCodePath + "?error=invalid_code", location.PathAndQuery);
+        Assert.Null(sessionCookie);
+    }
+
+    [Fact]
+    public async Task SignIn_CodeThatSignedInBefore_IsRefused()
+    {
+        await using var factory = new StandingClockApplicationFactory();
+        var client = CreateClient(factory);
+        var setupKey = await SeedEnrolledAccountAsync(factory, client, CancellationToken.None);
         var code = ComputeCode(factory.Clock, setupKey, stepOffset: 0);
+        await SignInWithCodeAsync(client, code, CancellationToken.None);
+        var pendingCookie = await SubmitPasswordAsync(client, CancellationToken.None);
+
         var (location, sessionCookie) = await PostSignInCodeAsync(
             client,
             pendingCookie,
             code,
             CancellationToken.None
         );
-        var replayPendingCookie = await SubmitPasswordAsync(client, CancellationToken.None);
-        var (replayLocation, replayCookie) = await PostSignInCodeAsync(
-            client,
-            replayPendingCookie,
-            code,
-            CancellationToken.None
-        );
 
-        Assert.Equal(LoginCodePath + "?error=invalid_code", staleLocation.PathAndQuery);
-        Assert.Null(staleCookie);
-        Assert.Equal(ReturnUrl, location.AbsolutePath);
-        Assert.NotNull(sessionCookie);
-        Assert.Equal(LoginCodePath + "?error=invalid_code", replayLocation.PathAndQuery);
-        Assert.Null(replayCookie);
+        Assert.Equal(LoginCodePath + "?error=invalid_code", location.PathAndQuery);
+        Assert.Null(sessionCookie);
+    }
+
+    [Fact]
+    public async Task SignIn_CurrentCode_TellsTheAccountPageOfSecondFactors()
+    {
+        await using var factory = new StandingClockApplicationFactory();
+        var client = CreateClient(factory);
+        var setupKey = await SeedEnrolledAccountAsync(factory, client, CancellationToken.None);
+        var code = ComputeCode(factory.Clock, setupKey, stepOffset: 0);
+
+        var sessionCookie = await SignInWithCodeAsync(client, code, CancellationToken.None);
+
         var me = await GetMeAsync(client, sessionCookie, CancellationToken.None);
         Assert.True(me.GetProperty("secondFactors").GetBoolean());
+    }
+
+    [Fact]
+    public async Task SignIn_CurrentCode_IssuesTheMultiFactorAmrAndAcr()
+    {
+        await using var factory = new StandingClockApplicationFactory();
+        await factory.SeedPublicClientAsync(ClientId, [RedirectUri], CancellationToken.None);
+        var client = CreateClient(factory);
+        var setupKey = await SeedEnrolledAccountAsync(factory, client, CancellationToken.None);
+        var code = ComputeCode(factory.Clock, setupKey, stepOffset: 0);
+
+        var sessionCookie = await SignInWithCodeAsync(client, code, CancellationToken.None);
+
         var payload = await ReadIdTokenPayloadAsync(client, sessionCookie, CancellationToken.None);
         var amr = payload
             .GetProperty("amr")
@@ -710,6 +886,22 @@ public partial class InteractiveSecurityTests
             "http://schemas.openid.net/pape/policies/2007/06/multi-factor",
             payload.GetProperty("acr").GetString()
         );
+    }
+
+    [Fact]
+    public async Task SignIn_CurrentCode_AuditsTheFactorWithoutTheCode()
+    {
+        var recorder = new RecordingAuditEventHandler();
+        var transport = new CapturingMailTransport();
+        await using var factory = new StandingClockApplicationFactory();
+        await using var host = factory.WithWebHostBuilder(UseServices(recorder, transport));
+        var client = CreateClient(host);
+        var setupKey = await SeedEnrolledAccountAsync(factory, client, CancellationToken.None);
+        var code = ComputeCode(factory.Clock, setupKey, stepOffset: 0);
+
+        await SignInWithCodeAsync(client, code, CancellationToken.None);
+
+        Assert.Single(recorder.Events, candidate => candidate.EventName == "subject.second_factor");
         foreach (var audited in recorder.Events)
         {
             var auditedText = JsonSerializer.Serialize<object>(audited);

@@ -17,7 +17,6 @@ using NCode.Identity.OpenId.Accounts.DataContracts;
 using NCode.Identity.OpenId.Authentication.Interactive;
 using NCode.Identity.OpenId.Contexts;
 using NCode.Identity.OpenId.Settings;
-using NCode.Identity.Settings;
 using Xunit;
 
 namespace NCode.Identity.OpenId.Core.Tests.Accounts.Totp;
@@ -65,7 +64,7 @@ public sealed class LocalAccountTotpEnrollerTests : BaseSignedInAccountTests
             new LocalAccountSecondFactorNotifier(
                 CreateStrictMock<IMailSender>().Object,
                 MockMailTransport.Object,
-                TimeProvider.System,
+                new FakeTimeProvider(TotpTestData.Now),
                 CreateLooseMock<ILogger<LocalAccountSecondFactorNotifier>>().Object
             ),
             MockAuditEventRecorder.Object,
@@ -283,18 +282,6 @@ public sealed class LocalAccountTotpEnrollerTests : BaseSignedInAccountTests
 
     #region GetSetupOrDefaultAsync Tests
 
-    private void SetupTenantNames(string displayName)
-    {
-        var mockProvider = CreateStrictMock<IReadOnlySettingCollectionProvider>();
-        mockProvider.SetupGet(x => x.Collection).Returns(MockSettings.Object).Verifiable();
-        MockTenant.SetupGet(x => x.SettingsProvider).Returns(mockProvider.Object).Verifiable();
-        MockContext.SetupGet(x => x.Tenant).Returns(MockTenant.Object).Verifiable();
-        MockSettings
-            .Setup(x => x.GetValue(InteractiveSettingKeys.BrandingDisplayName))
-            .Returns(displayName)
-            .Verifiable();
-    }
-
     [Theory]
     [InlineData("Acme", UserName, Email, "otpauth://totp/Acme:user?")]
     [InlineData("", null, Email, "otpauth://totp/op.example:user%40example.com?")]
@@ -309,7 +296,7 @@ public sealed class LocalAccountTotpEnrollerTests : BaseSignedInAccountTests
         SetupEnabled();
         SetupAccount(CreateAccount(email: email, userName: userName));
         SetupReveal();
-        SetupTenantNames(displayName);
+        SetupBranding(displayName);
         if (displayName.Length == 0)
             MockTenant.SetupGet(x => x.Issuer).Returns("https://op.example/acme").Verifiable();
 
@@ -640,12 +627,35 @@ public sealed class LocalAccountTotpEnrollerTests : BaseSignedInAccountTests
     [Theory]
     [InlineData("  ")]
     [InlineData("line\nbreak")]
-    [InlineData("a name of more than sixty-four characters is refused before its code")]
     public async Task ConfirmAsync_InvalidName_CostsNoAttempt(string name)
     {
         var result = await ConfirmAsync("123456", name, CancellationToken.None);
 
         Assert.Equal(InteractiveSecondFactorErrors.InvalidName, result.Error);
+    }
+
+    [Fact]
+    public async Task ConfirmAsync_NameOfSixtyFiveCharacters_CostsNoAttempt()
+    {
+        var name = new string('n', 65);
+
+        var result = await ConfirmAsync("123456", name, CancellationToken.None);
+
+        Assert.Equal(InteractiveSecondFactorErrors.InvalidName, result.Error);
+    }
+
+    [Fact]
+    public async Task ConfirmAsync_NameOfSixtyFourCharacters_JudgesTheCode()
+    {
+        SetupEnabled();
+        SetupAccount(CreateAccount());
+        SetupCount(remaining: 4);
+        SetupReveal();
+        var name = new string('n', 64);
+
+        var result = await ConfirmAsync("not a code", name, CancellationToken.None);
+
+        Assert.Equal(InteractiveSecondFactorErrors.InvalidCode, result.Error);
     }
 
     #endregion

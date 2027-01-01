@@ -1,7 +1,6 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: Apache-2.0
 
-using NCode.Buffers;
 using NCode.Identity.OpenId.Accounts.Authentication.Totp;
 using Xunit;
 
@@ -11,7 +10,7 @@ public sealed class TotpSetupsTests
 {
     private const string Base32 = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ";
 
-    private static byte[] Secret { get; } = SecureEncoding.ASCII.GetBytes("12345678901234567890");
+    private static byte[] Secret { get; } = "12345678901234567890"u8.ToArray();
 
     #region Create Tests
 

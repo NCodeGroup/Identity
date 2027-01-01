@@ -7,6 +7,7 @@ using NCode.Identity.OpenId.Accounts.Authentication;
 using NCode.Identity.OpenId.Accounts.DataContracts;
 using NCode.Identity.OpenId.Accounts.Stores;
 using NCode.Identity.OpenId.Authentication.Auditing;
+using NCode.Identity.OpenId.Authentication.Interactive;
 using NCode.Identity.OpenId.Connections;
 using NCode.Identity.OpenId.Contexts;
 using NCode.Identity.OpenId.Persistence.DataContracts;
@@ -136,6 +137,19 @@ public abstract class BaseSignedInAccountTests : BaseTests
     {
         MockTenant.SetupGet(x => x.TenantId).Returns(TenantId).Verifiable();
         MockContext.SetupGet(x => x.Tenant).Returns(MockTenant.Object).Verifiable();
+    }
+
+    // The tenant's branding names it, or leaves its name empty.
+    protected void SetupBranding(string displayName)
+    {
+        var mockProvider = CreateStrictMock<IReadOnlySettingCollectionProvider>();
+        mockProvider.SetupGet(x => x.Collection).Returns(MockSettings.Object).Verifiable();
+        MockTenant.SetupGet(x => x.SettingsProvider).Returns(mockProvider.Object).Verifiable();
+        MockContext.SetupGet(x => x.Tenant).Returns(MockTenant.Object).Verifiable();
+        MockSettings
+            .Setup(x => x.GetValue(InteractiveSettingKeys.BrandingDisplayName))
+            .Returns(displayName)
+            .Verifiable();
     }
 
     protected void SetupSaveChanges() =>

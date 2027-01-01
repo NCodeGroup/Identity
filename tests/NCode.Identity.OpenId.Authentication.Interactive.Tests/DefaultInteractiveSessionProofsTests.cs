@@ -6,6 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Time.Testing;
 using Moq;
+using NCode.Buffers;
 using NCode.Coordination;
 using NCode.Identity.OpenId.Contexts;
 using NCode.Identity.OpenId.Tenants;
@@ -65,12 +66,29 @@ public sealed class DefaultInteractiveSessionProofsTests : IAsyncLifetime
         return mockContext.Object;
     }
 
+    // Proofs over a store whose record holds this text. The strict mock refuses every write of it.
+    private DefaultInteractiveSessionProofs CreateProofsOverRecord(string text)
+    {
+        var value = SecureEncoding.UTF8.GetBytes(text);
+        var mockRecordService = MockRepository.Create<IRecordService>();
+        mockRecordService
+            .Setup(x =>
+                x.ReadAsync(It.IsAny<CoordinationKey>(), null, It.IsAny<CancellationToken>())
+            )
+            .ReturnsAsync(
+                (CoordinationKey key, OperationOptions? _, CancellationToken _) =>
+                    new StoredRecord(key, value, new Revision(1))
+            )
+            .Verifiable();
+        return CreateProofs(mockRecordService.Object);
+    }
+
     #region StartAsync Tests
 
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task StartAsync_Always_KeepsAProofOfFiveMinutesForTheSession(bool hasFactor)
+    public async Task StartAsync_Always_KeepsAProofOfFiveMinutes(bool hasFactor)
     {
         var context = CreateContext();
 
@@ -78,14 +96,6 @@ public sealed class DefaultInteractiveSessionProofsTests : IAsyncLifetime
 
         var proof = await Proofs.GetOrDefaultAsync(context, SessionId, CancellationToken.None);
         Assert.Equal(new InteractiveSessionProof(Now.AddMinutes(5), hasFactor), proof);
-        Assert.Null(await Proofs.GetOrDefaultAsync(context, "session-2", CancellationToken.None));
-        Assert.Null(
-            await Proofs.GetOrDefaultAsync(
-                CreateContext("tenant-2"),
-                SessionId,
-                CancellationToken.None
-            )
-        );
     }
 
     [Fact]
@@ -139,6 +149,30 @@ public sealed class DefaultInteractiveSessionProofsTests : IAsyncLifetime
 
     #region GetOrDefaultAsync Tests
 
+    [Theory]
+    [InlineData("tenant-1", "session-2")]
+    [InlineData("tenant-2", SessionId)]
+    public async Task GetOrDefaultAsync_AnotherSessionOrTenant_ReturnsNull(
+        string tenantId,
+        string sessionId
+    )
+    {
+        await Proofs.StartAsync(
+            CreateContext(),
+            SessionId,
+            hasFactor: true,
+            CancellationToken.None
+        );
+
+        Assert.Null(
+            await Proofs.GetOrDefaultAsync(
+                CreateContext(tenantId),
+                sessionId,
+                CancellationToken.None
+            )
+        );
+    }
+
     [Fact]
     public async Task GetOrDefaultAsync_AfterFiveMinutes_ReturnsNull()
     {
@@ -149,20 +183,12 @@ public sealed class DefaultInteractiveSessionProofsTests : IAsyncLifetime
         Assert.Null(await Proofs.GetOrDefaultAsync(context, SessionId, CancellationToken.None));
     }
 
-    [Fact]
-    public async Task GetOrDefaultAsync_MalformedRecord_ReturnsNull()
+    [Theory]
+    [InlineData("{}")]
+    [InlineData("not JSON")]
+    public async Task GetOrDefaultAsync_MalformedRecord_ReturnsNull(string text)
     {
-        var mockRecordService = MockRepository.Create<IRecordService>();
-        mockRecordService
-            .Setup(x =>
-                x.ReadAsync(It.IsAny<CoordinationKey>(), null, It.IsAny<CancellationToken>())
-            )
-            .ReturnsAsync(
-                (CoordinationKey key, OperationOptions? _, CancellationToken _) =>
-                    new StoredRecord(key, "{}"u8.ToArray(), new Revision(1))
-            )
-            .Verifiable();
-        var proofs = CreateProofs(mockRecordService.Object);
+        var proofs = CreateProofsOverRecord(text);
 
         Assert.Null(
             await proofs.GetOrDefaultAsync(CreateContext(), SessionId, CancellationToken.None)
@@ -174,7 +200,24 @@ public sealed class DefaultInteractiveSessionProofsTests : IAsyncLifetime
     #region UpdateAsync Tests
 
     [Fact]
-    public async Task UpdateAsync_SessionWithAProof_ChangesItAndNeverExtendsIt()
+    public async Task UpdateAsync_SessionWithAProof_ChangesIt()
+    {
+        var context = CreateContext();
+        await Proofs.StartAsync(context, SessionId, hasFactor: false, CancellationToken.None);
+
+        await Proofs.UpdateAsync(
+            context,
+            SessionId,
+            proof => proof with { HasFactor = true },
+            CancellationToken.None
+        );
+
+        var updated = await Proofs.GetOrDefaultAsync(context, SessionId, CancellationToken.None);
+        Assert.Equal(new InteractiveSessionProof(Now.AddMinutes(5), HasFactor: true), updated);
+    }
+
+    [Fact]
+    public async Task UpdateAsync_ChangeThatNamesALaterEnd_NeverExtendsTheProof()
     {
         var context = CreateContext();
         await Proofs.StartAsync(context, SessionId, hasFactor: false, CancellationToken.None);
@@ -183,14 +226,34 @@ public sealed class DefaultInteractiveSessionProofsTests : IAsyncLifetime
         await Proofs.UpdateAsync(
             context,
             SessionId,
-            proof => proof with { HasFactor = true, ExpiresWhen = Now.AddHours(1) },
+            proof => proof with { ExpiresWhen = Now.AddHours(1) },
             CancellationToken.None
         );
 
-        var updated = await Proofs.GetOrDefaultAsync(context, SessionId, CancellationToken.None);
-        Assert.Equal(new InteractiveSessionProof(Now.AddMinutes(5), HasFactor: true), updated);
         TimeProvider.Advance(TimeSpan.FromMinutes(3));
         Assert.Null(await Proofs.GetOrDefaultAsync(context, SessionId, CancellationToken.None));
+    }
+
+    [Theory]
+    [InlineData("{}")]
+    [InlineData("not JSON")]
+    public async Task UpdateAsync_MalformedRecord_LeavesItAlone(string text)
+    {
+        var proofs = CreateProofsOverRecord(text);
+        var isUpdated = false;
+
+        await proofs.UpdateAsync(
+            CreateContext(),
+            SessionId,
+            proof =>
+            {
+                isUpdated = true;
+                return proof;
+            },
+            CancellationToken.None
+        );
+
+        Assert.False(isUpdated);
     }
 
     [Fact]

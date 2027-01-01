@@ -119,10 +119,10 @@ looked up, keeps its raw subject as its reference when that names no principal, 
 
 Subject validation resolves the subject's connection from that claim and refuses with `access_denied` an unknown or
 disabled connection, a connection the client's `allowed_connections` does not list, and a connection that differs from
-the connection the request names. A token the tenant issued carries `idp` and not that claim, so token exchange finds
-the connection by its name and adds the claim before it validates the subject
-([ADR-1225](1225-every-grant-that-issues-tokens-for-a-subject-validates-it.md)). It answers such a refusal with
-`invalid_request`
+the connection the request names. A token the tenant issued carries `idp`, and that claim only when its request asked
+for it, so token exchange finds the connection of a subject without it by name and adds the claim before it validates
+the subject ([ADR-1225](1225-every-grant-that-issues-tokens-for-a-subject-validates-it.md)). It answers such a refusal
+with `invalid_request`
 ([ADR-1101](1101-token-exchange-issues-delegation-and-impersonation-tokens-from-tokens-the-tenant-issued.md)).
 
 ### 3. A local account belongs to one local connection

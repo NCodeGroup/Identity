@@ -496,8 +496,9 @@ internal class DefaultTokenExchangeGrantHandler(
 
     /// <summary>
     /// Gets the subject of the exchange with the identifier of the connection it signed in through, which the subject
-    /// validation and every later refresh judge it by. An issued token names the connection as <c>idp</c> alone, so the
-    /// identifier is read from the tenant's connection of that name.
+    /// validation and every later refresh judge it by. An issued token names the connection as <c>idp</c>, and carries
+    /// the identifier only when its request asked for that claim, so otherwise the identifier is read from the tenant's
+    /// connection of that name.
     /// </summary>
     /// <param name="openIdContext">The <see cref="OpenIdContext"/> whose tenant owns the connection.</param>
     /// <param name="subject">The subject of the validated subject token.</param>
@@ -529,7 +530,9 @@ internal class DefaultTokenExchangeGrantHandler(
             return null;
         }
 
-        var connectedSubject = subject.Clone();
+        // ClaimsPrincipal.Clone shares its identities, so each one is copied and the validated subject stays as it is.
+        var identities = subject.Identities.Select(source => source.Clone());
+        var connectedSubject = new ClaimsPrincipal(identities);
         var identity = openIdContext.Environment.GetSubjectIdentity(connectedSubject);
         var connectionClaim = new Claim(
             ConnectionClaimTypes.Connection,

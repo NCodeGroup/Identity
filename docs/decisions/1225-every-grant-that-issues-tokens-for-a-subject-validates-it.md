@@ -65,11 +65,11 @@ that client.**
    tenant in the `AuthenticationProperties` of the subject (`OpenIdConstants.AuthenticationPropertyItems.TenantId`),
    because the subject token was validated as a token of this tenant and an ID token carries no `tid`. The actor is not
    validated as a subject: it is named in `act` and is not the subject the tokens are issued for, and
-   `IIssuedTokenValidator` validated its token. An issued token names the subject's connection by its name alone, as
-   `idp`, so the handler finds the tenant's connection of that name with `IConnectionResolver` and adds its identifier
-   to the subject's claims as `urn:ncode:identity:connection`. The subject is then refused, as in every other grant,
-   when its connection is disabled, when the exchanging client's `allowed_connections` does not list it and when the
-   request names another
+   `IIssuedTokenValidator` validated its token. An issued token names the subject's connection as `idp`, its name, and
+   carries `urn:ncode:identity:connection` only when its request asked for that claim, so for a subject without it the
+   handler finds the tenant's connection of that name with `IConnectionResolver` and adds its identifier to the
+   subject's claims. The subject is then refused, as in every other grant, when its connection is disabled, when the
+   exchanging client's `allowed_connections` does not list it and when the request names another
    ([ADR-1535](1535-a-tenant-signs-users-in-through-named-connections-and-a-local-account-belongs-to-one.md)), and a
    refresh token that the exchange issues carries the connection, so each refresh checks it again. An `idp` that names
    no connection refuses the exchange with `invalid_request`. A subject that carries the identifier already keeps it,

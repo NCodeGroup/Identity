@@ -156,12 +156,13 @@ public class DefaultTokenExchangeGrantHandlerTests : BaseTests
         return mock;
     }
 
-    private void SetupSubjectValidatorSuccess(
+    private ClaimsPrincipal SetupSubjectValidatorSuccess(
         string token,
         string payloadJson,
         params Claim[] claims
     )
     {
+        var principal = new ClaimsPrincipal(new ClaimsIdentity(claims));
         MockSubjectTokenValidator
             .Setup(x =>
                 x.ValidateAsync(
@@ -175,13 +176,14 @@ public class DefaultTokenExchangeGrantHandlerTests : BaseTests
             .Returns(
                 new ValueTask<SubjectTokenValidationResult>(
                     SubjectTokenValidationResult.Success(
-                        new ClaimsPrincipal(new ClaimsIdentity(claims)),
+                        principal,
                         Payload(payloadJson),
                         OpenIdProtocol.TokenTypeIdentifiers.AccessToken
                     )
                 )
             )
             .Verifiable();
+        return principal;
     }
 
     // A subject token that names no client acting for itself, read once the requester is entitled to the token.
@@ -841,7 +843,7 @@ public class DefaultTokenExchangeGrantHandlerTests : BaseTests
     {
         var (mockContext, _) = SetupContextWithErrorFactory();
         SetupNoActingClient();
-        SetupSubjectValidatorSuccess(
+        var validated = SetupSubjectValidatorSuccess(
             "subject.jwt",
             $$"""{"client_id":"{{RequesterClientId}}","sub":"subject-1"}""",
             new Claim(JoseClaimNames.Payload.Idp, ConnectionName)
@@ -861,6 +863,7 @@ public class DefaultTokenExchangeGrantHandlerTests : BaseTests
             subject.Subject.FindAll(ConnectionClaimTypes.Connection)
         );
         Assert.Equal(ConnectionId, connectionClaim.Value);
+        Assert.Null(validated.FindFirst(ConnectionClaimTypes.Connection));
     }
 
     [Fact]

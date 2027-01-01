@@ -356,8 +356,36 @@ internal class ResourceServerApiEndpointHandler(
             IsSystem = scope.IsSystem,
         };
 
+    /// <summary>
+    /// Maps a <see cref="PersistedResourceServer"/> to its <see cref="ResourceServerResource"/> representation.
+    /// </summary>
+    /// <param name="resourceServer">The <see cref="PersistedResourceServer"/> to map.</param>
+    /// <returns>The mapped <see cref="ResourceServerResource"/>.</returns>
     internal virtual ResourceServerResource ToResourceServerResource(
         PersistedResourceServer resourceServer
+    )
+    {
+        var projection = new ResourceServerSummaryProjection
+        {
+            TenantId = resourceServer.TenantId,
+            ResourceServerId = resourceServer.ResourceServerId,
+            ConcurrencyToken = resourceServer.ConcurrencyToken,
+            Identifier = resourceServer.Identifier,
+            Name = resourceServer.Name,
+            IsSystem = resourceServer.IsSystem,
+            IsDisabled = resourceServer.IsDisabled,
+            Scopes = resourceServer.Scopes,
+        };
+        return ToResourceServerResource(projection);
+    }
+
+    /// <summary>
+    /// Maps a <see cref="ResourceServerSummaryProjection"/> to its <see cref="ResourceServerResource"/> representation.
+    /// </summary>
+    /// <param name="resourceServer">The <see cref="ResourceServerSummaryProjection"/> to map.</param>
+    /// <returns>The mapped <see cref="ResourceServerResource"/>.</returns>
+    internal virtual ResourceServerResource ToResourceServerResource(
+        ResourceServerSummaryProjection resourceServer
     ) =>
         new()
         {
@@ -397,7 +425,7 @@ internal class ResourceServerApiEndpointHandler(
                 );
                 var store = storeManager.GetStore<IResourceServerStore>();
                 var pageRequest = new PageRequest { Cursor = cursor, Limit = effectiveLimit };
-                return await store.GetPageAsync(pageRequest, cancellationToken);
+                return await store.GetSummaryProjectionPageAsync(pageRequest, cancellationToken);
             },
             ToResourceServerResource,
             cancellationToken

@@ -144,6 +144,12 @@ public static class IdentityCoordinationNeeds
         Linearizable("identity.logout-token-replay", Primitives.Record);
 
     /// <summary>
+    /// Gets the need that a redirect sign-in's transaction is created only while absent and taken exactly once.
+    /// </summary>
+    public static FeatureRequirement RedirectSignIn { get; } =
+        Linearizable("identity.redirect-sign-in", Primitives.Record);
+
+    /// <summary>
     /// Gets the need that tenant, team, platform-settings and master-key changes reach every node, and that a node that
     /// may have missed one knows so and revalidates.
     /// </summary>
@@ -196,6 +202,7 @@ public static class IdentityCoordinationNeeds
         DirectoryAssertionReplay,
         ManagementProofReplay,
         LogoutTokenReplay,
+        RedirectSignIn,
         ChangeNotification,
         DispatchWake,
         DispatchMembership,

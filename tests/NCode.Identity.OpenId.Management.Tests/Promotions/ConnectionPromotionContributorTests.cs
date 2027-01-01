@@ -456,6 +456,11 @@ public sealed class ConnectionPromotionContributorTests : IDisposable
         var error = Assert.Single(context.Errors);
         Assert.Equal("Corp", error.ResourceId);
         Assert.Contains("The document is unreadable.", error.Detail);
+        // The plan lists the connection it would create, and the error keeps the promoter from applying the plan.
+        var change = Assert.Single(context.Changes);
+        Assert.Equal("Corp", change.ResourceId);
+        Assert.Equal(TenantPromotionActions.Created, change.Action);
+        Assert.Empty(context.AuditEvents);
     }
 
     // The management route group's filter answers the exception with 409, so the contributor lets it through.

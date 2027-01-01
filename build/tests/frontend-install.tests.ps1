@@ -3,8 +3,8 @@
 
 <#
 .SYNOPSIS
-    Checks the pnpm that build/frontend-install.ps1 selects, against a fixture repository and stub pnpm, npm and dotnet
-    commands, with no network access.
+    Checks the pnpm that build/frontend-install.ps1 selects and that the script leaves its caller's location as it was,
+    against a fixture repository and stub pnpm, npm and dotnet commands, with no network access.
 #>
 [CmdletBinding()]
 param()
@@ -32,8 +32,9 @@ function New-StubCommand([string]$Folder, [string]$Name, [string[]]$Lines) {
 
 # Builds a repository whose build folder holds a copy of the script and a stub Use-PinnedNode.ps1 and whose frontend
 # folder pins pnpm, and a folder of stub pnpm, npm and dotnet commands, each of which writes its call to a log. The pnpm
-# on PATH reports the given version, and npm reports a global root that holds no pnpm. Returns the paths.
-function New-Fixture([string]$Name, [string]$PnpmOnPathVersion) {
+# on PATH reports the given version and exits an install with the given code, and npm reports a global root that holds no
+# pnpm. Returns the paths.
+function New-Fixture([string]$Name, [string]$PnpmOnPathVersion, [int]$InstallExitCode = 0) {
     $root = Join-Path $fixtureRoot $Name
     $build = Join-Path $root 'repo' 'build'
     $frontend = Join-Path $root 'repo' 'frontend'
@@ -53,8 +54,9 @@ function New-Fixture([string]$Name, [string]$PnpmOnPathVersion) {
     Set-Content -LiteralPath (Join-Path $frontend 'package.json') -Value "{ ""packageManager"": ""pnpm@$pinnedPnpm"" }"
     New-StubCommand $stubs 'pnpm' @(
         "Add-Content -LiteralPath '$log' -Value ('pnpm ' + (`$args -join ' '))"
-        "if (`$args -contains '--version') { '$PnpmOnPathVersion' }"
-        'exit 0'
+        "Add-Content -LiteralPath '$log' -Value ('location ' + (Get-Location).ProviderPath)"
+        "if (`$args -contains '--version') { '$PnpmOnPathVersion'; exit 0 }"
+        "exit $InstallExitCode"
     )
     New-StubCommand $stubs 'npm' @(
         "Add-Content -LiteralPath '$log' -Value ('npm ' + (`$args -join ' '))"
@@ -68,6 +70,7 @@ function New-Fixture([string]$Name, [string]$PnpmOnPathVersion) {
     )
     return @{
         Script = $installScript
+        Frontend = $frontend
         Stubs = $stubs
         CertDirectory = Join-Path $root 'dev-cert'
         Log = $log
@@ -88,8 +91,9 @@ function Set-EnvironmentValue([string]$Name, [AllowNull()][object]$Value) {
 
 # Runs the fixture's copy of the script in a child pwsh whose PATH holds only the stubs and its own pwsh's folder, so no
 # pnpm, npm or dotnet of this machine is found, and returns the exit code, the output with each whitespace run collapsed
-# to one space, and the logged calls. The child inherits PATH and NCODE_DEV_CERT_DIR from this process, which restores
-# them afterwards.
+# to one space, and the logged calls. The child calls the script from the fixture's root, as a developer's shell does,
+# and prints the error it throws and then the location it leaves. The child inherits PATH and NCODE_DEV_CERT_DIR from
+# this process, which restores them afterwards.
 function Invoke-FrontendInstall([hashtable]$Fixture) {
     $childEnvironment = @{
         PATH = $Fixture.Stubs + [System.IO.Path]::PathSeparator + (Split-Path -Parent $pwshPath)
@@ -103,7 +107,11 @@ function Invoke-FrontendInstall([hashtable]$Fixture) {
         foreach ($name in $childEnvironment.Keys) {
             Set-EnvironmentValue $name $childEnvironment[$name]
         }
-        $output = (& $pwshPath -NoProfile -File $Fixture.Script 2>&1 | Out-String)
+        $callerLocation = Split-Path -Parent $Fixture.Log
+        $command = "Set-Location -LiteralPath '$callerLocation'; `$code = 0; " +
+            "try { & '$($Fixture.Script)' } catch { Write-Host `$_.Exception.Message; `$code = 1 }; " +
+            'Write-Host "left at <$((Get-Location).ProviderPath)>"; exit $code'
+        $output = (& $pwshPath -NoProfile -Command $command 2>&1 | Out-String)
         $exitCode = $LASTEXITCODE
     }
     finally {
@@ -116,9 +124,9 @@ function Invoke-FrontendInstall([hashtable]$Fixture) {
 }
 
 function Assert-Run([string]$Name, [hashtable]$Run, [string]$ExpectedText, [string[]]$ExpectedCalls,
-    [string[]]$UnexpectedPrefixes) {
-    if ($Run.ExitCode -ne 0) {
-        throw "Test '$Name' expected exit code 0, got $($Run.ExitCode): $($Run.Output)"
+    [string[]]$UnexpectedPrefixes, [int]$ExpectedExitCode = 0) {
+    if ($Run.ExitCode -ne $ExpectedExitCode) {
+        throw "Test '$Name' expected exit code $ExpectedExitCode, got $($Run.ExitCode): $($Run.Output)"
     }
     if (-not $Run.Output.Contains($ExpectedText, [StringComparison]::Ordinal)) {
         throw "Test '$Name' expected the output to hold '$ExpectedText', got: $($Run.Output)"
@@ -148,6 +156,17 @@ try {
     $run = Invoke-FrontendInstall $fixture
     Assert-Run 'a pnpm on PATH at another version takes the fallback that installs the pinned one' $run `
         "Installing pnpm $pinnedPnpm for Node v22.0.0..." @("npm install --global pnpm@$pinnedPnpm", $frozenInstall) @()
+
+    $fixture = New-Fixture 'location' $pinnedPnpm
+    $run = Invoke-FrontendInstall $fixture
+    Assert-Run 'an install runs in the frontend folder and leaves the caller where it was' $run `
+        "left at <$(Split-Path -Parent $fixture.Log)>" @($frozenInstall, "location $($fixture.Frontend)") @()
+
+    $fixture = New-Fixture 'location-failed' $pinnedPnpm -InstallExitCode 7
+    $run = Invoke-FrontendInstall $fixture
+    Assert-Run 'a failed install leaves the caller where it was' $run `
+        "pnpm install failed with exit code 7. left at <$(Split-Path -Parent $fixture.Log)>" @($frozenInstall) @() `
+        -ExpectedExitCode 1
 
     Write-Host "$testCount frontend-install checks passed."
 }

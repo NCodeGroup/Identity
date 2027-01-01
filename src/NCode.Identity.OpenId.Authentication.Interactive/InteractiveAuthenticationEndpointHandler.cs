@@ -6,7 +6,6 @@ using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Routing;
 using NCode.Buffers;
@@ -17,7 +16,6 @@ using NCode.Identity.OpenId.Authentication.Endpoints.Continue;
 using NCode.Identity.OpenId.Authentication.Endpoints.EndSession.Commands;
 using NCode.Identity.OpenId.Authentication.Endpoints.EndSession.Messages;
 using NCode.Identity.OpenId.Authentication.Endpoints.EndSession.Models;
-using NCode.Identity.OpenId.Authentication.Passwords;
 using NCode.Identity.OpenId.Authentication.Sessions;
 using NCode.Identity.OpenId.Authentication.Subject;
 using NCode.Identity.OpenId.Connections;
@@ -52,7 +50,9 @@ internal sealed class InteractiveAuthenticationEndpointHandler(
     IInteractivePasswordResetter passwordResetter,
     IInteractiveEmailVerifier emailVerifier,
     IInteractiveSecondFactorCatalog secondFactorCatalog,
-    IPasswordAttemptLimiter passwordAttemptLimiter,
+    InteractiveSecondFactorVerifier secondFactorVerifier,
+    IInteractiveSecondFactorManager secondFactorManager,
+    IInteractiveSessionProofs sessionProofs,
     IAuthenticationContextReferenceResolver authenticationContextReferenceResolver,
     ISessionService sessionService,
     IPostCommitSecurityEffects postCommitSecurityEffects,
@@ -62,7 +62,17 @@ internal sealed class InteractiveAuthenticationEndpointHandler(
     InteractiveSurfacePaths surfacePaths,
     ITenantEnvironmentCatalog tenantEnvironmentCatalog,
     InteractiveLocaleSelector localeSelector
-) : IEndpointProvider
+)
+    : BaseInteractiveEndpointHandler(
+        connectionResolver,
+        sessionService,
+        antiforgery,
+        bundle,
+        surfacePaths,
+        tenantEnvironmentCatalog,
+        localeSelector
+    ),
+        IEndpointProvider
 {
     // The `scope` form value that selects "sign out everywhere else" (retain the current session); any other value is a
     // full "sign out everywhere".
@@ -81,16 +91,12 @@ internal sealed class InteractiveAuthenticationEndpointHandler(
     // available.
     internal const string ConnectionUnavailableCode = "connection_unavailable";
 
-    // The `error` and `status` query values the change-password page reads back to show its message.
-    private const string ErrorQueryName = "error";
-    private const string StatusQueryName = "status";
+    // The `status` query value the change-password page reads back to show its message.
     private const string PasswordChangedStatus = "changed";
 
     // The `status` query value the login page reads back to tell the end user that the password is reset, and the query
-    // names the forgot-password and reset-password pages carry.
+    // name that carries the connection of the forgot-password page.
     private const string PasswordResetStatus = "password_reset";
-    private const string FlowQueryName = InteractiveAuthenticationPageRenderer.FlowFieldName;
-    private const string ReturnUrlName = InteractiveAuthenticationPageRenderer.ReturnUrlFieldName;
     private const string ConnectionName = InteractiveAuthenticationPageRenderer.ConnectionFieldName;
 
     // The `status` query value the sign-in code page reads back to tell the end user that a new code is sent, and the
@@ -100,11 +106,6 @@ internal sealed class InteractiveAuthenticationEndpointHandler(
 
     // The `status` query value the email page reads back to tell the end user that the address is verified.
     private const string EmailVerifiedStatus = "verified";
-
-    /// <summary>
-    /// The prefix of the account key under which the attempts of the kinds that raise the authentication context count.
-    /// </summary>
-    private const string SecondFactorAttemptKeyPrefix = "second-factor:";
 
     // The items the pending sign-in cookie carries beside the principal: the kind of the second factor, the handle of
     // its flow, whether it delivered a code, the kinds offered to the end user, the local URL the sign-in returns to
@@ -157,11 +158,13 @@ internal sealed class InteractiveAuthenticationEndpointHandler(
     /// <param name="subjectId">The subject identifier of the principal, which names the account when it carries no
     /// name.</param>
     /// <param name="emailVerification">Whether the connection lets its end users verify their email address.</param>
+    /// <param name="secondFactors">Whether the end user's account can hold second factors.</param>
     /// <returns>The view model of the account page.</returns>
     internal static AccountMeResponse BuildMeResponse(
         ClaimsPrincipal principal,
         string subjectId,
-        bool emailVerification
+        bool emailVerification,
+        bool secondFactors
     )
     {
         var name =
@@ -181,7 +184,16 @@ internal sealed class InteractiveAuthenticationEndpointHandler(
 
         var idp = principal.FindFirst(JoseClaimNames.Payload.Idp)?.Value;
         var sid = principal.FindFirst(JoseClaimNames.Payload.Sid)?.Value;
-        return new AccountMeResponse(subjectId, name, authTime, amr, idp, sid, emailVerification);
+        return new AccountMeResponse(
+            subjectId,
+            name,
+            authTime,
+            amr,
+            idp,
+            sid,
+            emailVerification,
+            secondFactors
+        );
     }
 
     private static async ValueTask<OperationDisposition<IOpenIdError>> ValidateStandingAsync(
@@ -600,15 +612,6 @@ internal sealed class InteractiveAuthenticationEndpointHandler(
             _ => messages.SignInFailedError,
         };
 
-    private static ContentHttpResult BundleMissingResult() =>
-        TypedResults.Content(
-            "The interactive login bundle is not available. Build the 'apps/auth' surface and configure "
-                + "'InteractiveAuthentication:BundleRootPath' to its 'dist' directory.",
-            "text/plain",
-            contentEncoding: SecureEncoding.UTF8,
-            statusCode: StatusCodes.Status503ServiceUnavailable
-        );
-
     // Guards against an open redirect: a local URL as LocalUrl defines it, or an absolute URL that targets this same
     // origin (the OP's own continue endpoint), is honored; anything else falls back to the application root.
     internal static string ResolveSafeReturnUrl(HttpContext httpContext, string? returnUrl)
@@ -647,24 +650,19 @@ internal sealed class InteractiveAuthenticationEndpointHandler(
     private IPrincipalResolver PrincipalResolver { get; } = principalResolver;
     private IConsentService ConsentService { get; } = consentService;
     private ISignInConnectionService SignInConnectionService { get; } = signInConnectionService;
-    private IConnectionResolver ConnectionResolver { get; } = connectionResolver;
     private IContinueRefusalService ContinueRefusalService { get; } = continueRefusalService;
     private IInteractivePasswordChanger PasswordChanger { get; } = passwordChanger;
     private IInteractivePasswordResetter PasswordResetter { get; } = passwordResetter;
     private IInteractiveEmailVerifier EmailVerifier { get; } = emailVerifier;
     private IInteractiveSecondFactorCatalog SecondFactorCatalog { get; } = secondFactorCatalog;
-    private IPasswordAttemptLimiter PasswordAttemptLimiter { get; } = passwordAttemptLimiter;
+    private InteractiveSecondFactorVerifier SecondFactorVerifier { get; } = secondFactorVerifier;
+    private IInteractiveSecondFactorManager SecondFactorManager { get; } = secondFactorManager;
+    private IInteractiveSessionProofs SessionProofs { get; } = sessionProofs;
     private IAuthenticationContextReferenceResolver AuthenticationContextReferenceResolver { get; } =
         authenticationContextReferenceResolver;
-    private ISessionService SessionService { get; } = sessionService;
     private IPostCommitSecurityEffects PostCommitSecurityEffects { get; } =
         postCommitSecurityEffects;
     private TimeProvider TimeProvider { get; } = timeProvider;
-    private IAntiforgery Antiforgery { get; } = antiforgery;
-    private SinglePageBundle<InteractiveBundleShell> Bundle { get; } = bundle;
-    private InteractiveSurfacePaths SurfacePaths { get; } = surfacePaths;
-    private ITenantEnvironmentCatalog TenantEnvironmentCatalog { get; } = tenantEnvironmentCatalog;
-    private InteractiveLocaleSelector LocaleSelector { get; } = localeSelector;
 
     /// <inheritdoc />
     public void Map(IEndpointRouteBuilder endpoints)
@@ -906,7 +904,17 @@ internal sealed class InteractiveAuthenticationEndpointHandler(
             principal,
             httpContext.RequestAborted
         );
-        var meResponse = BuildMeResponse(principal, subjectId, emailVerification);
+        var secondFactors = await SecondFactorManager.ListOrDefaultAsync(
+            openIdContext,
+            principal,
+            httpContext.RequestAborted
+        );
+        var meResponse = BuildMeResponse(
+            principal,
+            subjectId,
+            emailVerification,
+            secondFactors is not null
+        );
         return TypedResults.Json(meResponse);
     }
 
@@ -1118,6 +1126,7 @@ internal sealed class InteractiveAuthenticationEndpointHandler(
             httpContext,
             principal,
             safeReturnUrl,
+            hasFactor: false,
             httpContext.RequestAborted
         );
     }
@@ -1128,17 +1137,27 @@ internal sealed class InteractiveAuthenticationEndpointHandler(
     /// <param name="httpContext">The current request.</param>
     /// <param name="principal">The principal whose sign-in is complete.</param>
     /// <param name="safeReturnUrl">The return URL, which is local to the server.</param>
+    /// <param name="hasFactor">Whether a second factor that raises the authentication context completed the
+    /// sign-in.</param>
     /// <param name="cancellationToken">The token to monitor for cancellation requests.</param>
     /// <returns>The redirect to the return URL.</returns>
     private async ValueTask<IResult> CompleteSignInAsync(
         HttpContext httpContext,
         ClaimsPrincipal principal,
         string safeReturnUrl,
+        bool hasFactor,
         CancellationToken cancellationToken
     )
     {
         var openIdContext = httpContext.GetOpenIdContext();
         await EstablishSessionAsync(openIdContext, principal, cancellationToken);
+
+        // The sign-in is a recent proof of the end user, which a change of their second factors needs. See ADR-1566.
+        var sessionId = principal.FindFirst(JoseClaimNames.Payload.Sid)?.Value;
+        if (!string.IsNullOrEmpty(sessionId))
+        {
+            await SessionProofs.StartAsync(openIdContext, sessionId, hasFactor, cancellationToken);
+        }
 
         await httpContext.SignInAsync(
             InteractiveAuthenticationDefaults.CookieSchemeName,
@@ -2590,7 +2609,7 @@ internal sealed class InteractiveAuthenticationEndpointHandler(
         }
 
         var openIdContext = httpContext.GetOpenIdContext();
-        var connection = await ResolvePendingConnectionAsync(
+        var connection = await ResolveConnectionAsync(
             openIdContext,
             principal,
             httpContext.RequestAborted
@@ -2650,32 +2669,6 @@ internal sealed class InteractiveAuthenticationEndpointHandler(
         );
 
     /// <summary>
-    /// Resolves the connection the pending sign-in's principal signed in through.
-    /// </summary>
-    /// <param name="openIdContext">The context of the tenant and environment the request is for.</param>
-    /// <param name="principal">The principal whose password is verified.</param>
-    /// <param name="cancellationToken">The token to monitor for cancellation requests.</param>
-    /// <returns>The connection, or <see langword="null"/> when the principal names none that resolves.</returns>
-    private async ValueTask<ResolvedConnection?> ResolvePendingConnectionAsync(
-        OpenIdContext openIdContext,
-        ClaimsPrincipal principal,
-        CancellationToken cancellationToken
-    )
-    {
-        var connectionId = principal.FindFirst(ConnectionClaimTypes.Connection)?.Value;
-        if (string.IsNullOrEmpty(connectionId))
-        {
-            return null;
-        }
-
-        return await ConnectionResolver.GetByIdOrDefaultAsync(
-            openIdContext,
-            connectionId,
-            cancellationToken
-        );
-    }
-
-    /// <summary>
     /// Selects the second factors an account is offered after its password is verified.
     /// </summary>
     /// <param name="openIdContext">The context of the tenant and environment the request is for.</param>
@@ -2694,57 +2687,17 @@ internal sealed class InteractiveAuthenticationEndpointHandler(
         CancellationToken cancellationToken
     )
     {
-        var states = new Dictionary<IInteractiveSecondFactor, InteractiveSecondFactorState>();
-
-        // An account that holds an authenticator is always asked for a factor, whatever the connection requires, so the
-        // standalone kinds' states are read before the settings. See ADR-1566.
-        var holdsStandalone = false;
-        foreach (var factor in SecondFactorCatalog.Factors)
+        // An account that holds an authenticator is always asked for a factor, whatever the connection requires, so
+        // what it holds is read before the settings. See ADR-1566.
+        var held = await SecondFactorVerifier.GetHeldAsync(
+            openIdContext,
+            connection,
+            principal,
+            cancellationToken
+        );
+        if (held.HoldsAuthenticator)
         {
-            if (!factor.IsStandalone)
-            {
-                continue;
-            }
-
-            var state = await ReadSecondFactorStateAsync(
-                states,
-                factor,
-                openIdContext,
-                connection,
-                principal,
-                cancellationToken
-            );
-            if (state.HoldsCredential)
-            {
-                holdsStandalone = true;
-            }
-        }
-
-        if (holdsStandalone)
-        {
-            var standalone = new List<IInteractiveSecondFactor>();
-            foreach (var factor in SecondFactorCatalog.Factors)
-            {
-                if (!factor.RaisesAuthenticationContext)
-                {
-                    continue;
-                }
-
-                var state = await ReadSecondFactorStateAsync(
-                    states,
-                    factor,
-                    openIdContext,
-                    connection,
-                    principal,
-                    cancellationToken
-                );
-                if (state.CanComplete)
-                {
-                    standalone.Add(factor);
-                }
-            }
-
-            return standalone.Count == 0 ? null : standalone;
+            return held.Completable.Count == 0 ? null : held.Completable;
         }
 
         var settings = connection.Settings;
@@ -2764,9 +2717,7 @@ internal sealed class InteractiveAuthenticationEndpointHandler(
                     continue;
                 }
 
-                var state = await ReadSecondFactorStateAsync(
-                    states,
-                    factor,
+                var state = await factor.GetStateAsync(
                     openIdContext,
                     connection,
                     principal,
@@ -2782,41 +2733,6 @@ internal sealed class InteractiveAuthenticationEndpointHandler(
         }
 
         return [];
-    }
-
-    /// <summary>
-    /// Reads the state of a second factor once and caches it in the dictionary it takes, so a request that asks again
-    /// doesn't read the factor's credentials again.
-    /// </summary>
-    /// <param name="states">The states read so far, by factor, which receives the state this call reads.</param>
-    /// <param name="factor">The second factor whose state is read.</param>
-    /// <param name="openIdContext">The context of the request.</param>
-    /// <param name="connection">The connection that the sign-in uses.</param>
-    /// <param name="principal">The principal that signed in.</param>
-    /// <param name="cancellationToken">The token to monitor for cancellation requests.</param>
-    /// <returns>The state of the second factor for the principal.</returns>
-    private static async ValueTask<InteractiveSecondFactorState> ReadSecondFactorStateAsync(
-        Dictionary<IInteractiveSecondFactor, InteractiveSecondFactorState> states,
-        IInteractiveSecondFactor factor,
-        OpenIdContext openIdContext,
-        ResolvedConnection connection,
-        ClaimsPrincipal principal,
-        CancellationToken cancellationToken
-    )
-    {
-        if (states.TryGetValue(factor, out var cached))
-        {
-            return cached;
-        }
-
-        var state = await factor.GetStateAsync(
-            openIdContext,
-            connection,
-            principal,
-            cancellationToken
-        );
-        states[factor] = state;
-        return state;
     }
 
     /// <summary>
@@ -2880,7 +2796,7 @@ internal sealed class InteractiveAuthenticationEndpointHandler(
             );
         }
 
-        var connection = await ResolvePendingConnectionAsync(
+        var connection = await ResolveConnectionAsync(
             openIdContext,
             principal,
             httpContext.RequestAborted
@@ -2951,58 +2867,46 @@ internal sealed class InteractiveAuthenticationEndpointHandler(
             );
         }
 
-        // A kind that raises the authentication context counts each attempt before it is judged, in a counter per
-        // account, so concurrent guesses can't outrun the limit and a guessed response is limited as a guessed password
-        // is; a completed factor clears the count. See ADR-1566 decision 9.
-        var attemptKey = SecondFactorAttemptKeyPrefix + subjectId;
-        if (factor.RaisesAuthenticationContext)
-        {
-            var isLimitReached = await PasswordAttemptLimiter.IsLimitReachedAsync(
-                openIdContext,
-                connection,
-                attemptKey,
-                httpContext.RequestAborted
-            );
-            if (isLimitReached)
-            {
-                await httpContext.SignOutAsync(
-                    InteractiveAuthenticationDefaults.PendingSignInSchemeName
-                );
-                var tooManyRedirect = BuildLoginRedirect(
-                    httpContext,
-                    returnUrl,
-                    InteractiveSecondFactorErrors.TooManyAttempts,
-                    languageTag
-                );
-                return TypedResults.Redirect(tooManyRedirect);
-            }
-
-            await PasswordAttemptLimiter.RecordFailureAsync(
-                openIdContext,
-                connection,
-                attemptKey,
-                CancellationToken.None
-            );
-        }
-
         var signInCodeChars = code.AsSpan();
         using var codeSecret = Secret.Create(signInCodeChars);
-        var verified = await factor.CompleteAsync(
+        var verified = await SecondFactorVerifier.CompleteAsync(
             openIdContext,
             connection,
             principal,
+            subjectId,
+            factor,
             flowId,
             codeSecret,
             httpContext.RequestAborted
         );
         if (!verified.IsAccepted)
         {
-            return RedirectToSurfacePage(
-                httpContext,
-                InteractiveAuthenticationDefaults.LoginCodePath,
-                languageTag,
-                (ErrorQueryName, verified.Error)
+            var isLimitReached = string.Equals(
+                verified.Error,
+                InteractiveSecondFactorErrors.TooManyAttempts,
+                StringComparison.Ordinal
             );
+            if (!isLimitReached)
+            {
+                return RedirectToSurfacePage(
+                    httpContext,
+                    InteractiveAuthenticationDefaults.LoginCodePath,
+                    languageTag,
+                    (ErrorQueryName, verified.Error)
+                );
+            }
+
+            // An account at its limit of attempts ends the pending sign-in. See ADR-1566 decision 9.
+            await httpContext.SignOutAsync(
+                InteractiveAuthenticationDefaults.PendingSignInSchemeName
+            );
+            var tooManyRedirect = BuildLoginRedirect(
+                httpContext,
+                returnUrl,
+                InteractiveSecondFactorErrors.TooManyAttempts,
+                languageTag
+            );
+            return TypedResults.Redirect(tooManyRedirect);
         }
 
         foreach (var method in verified.AuthenticationMethods)
@@ -3012,14 +2916,6 @@ internal sealed class InteractiveAuthenticationEndpointHandler(
 
         if (factor.RaisesAuthenticationContext)
         {
-            // The factor is spent, so clearing its count follows a committed change: it runs on its own bounded token
-            // and a failure is logged. See ADR-1351.
-            await PostCommitSecurityEffects.ResetPasswordAttemptsAsync(
-                openIdContext.Tenant.TenantId,
-                connection.ConnectionId,
-                attemptKey
-            );
-
             var authenticationMethods = new List<string>();
             foreach (var amrClaim in identity.FindAll(JoseClaimNames.Payload.Amr))
                 authenticationMethods.Add(amrClaim.Value);
@@ -3075,6 +2971,7 @@ internal sealed class InteractiveAuthenticationEndpointHandler(
             httpContext,
             principal,
             returnUrl,
+            hasFactor: factor.RaisesAuthenticationContext,
             httpContext.RequestAborted
         );
         await httpContext.SignOutAsync(InteractiveAuthenticationDefaults.PendingSignInSchemeName);
@@ -3238,196 +3135,6 @@ internal sealed class InteractiveAuthenticationEndpointHandler(
             carriedReturnUrl,
             cancellationToken
         );
-    }
-
-    /// <summary>
-    /// Redirects to a page of the surface with the query values that are set, in a page that renders in the locale the
-    /// form carried.
-    /// </summary>
-    /// <param name="httpContext">The current request.</param>
-    /// <param name="surfacePath">The path of the page, relative to the surface.</param>
-    /// <param name="languageTag">The language tag the form carried, or <see langword="null"/>.</param>
-    /// <param name="query">The query values to carry, of which those without a value are left out.</param>
-    /// <returns>The redirect to the page.</returns>
-    private RedirectHttpResult RedirectToSurfacePage(
-        HttpContext httpContext,
-        string surfacePath,
-        string? languageTag,
-        params (string Name, string? Value)[] query
-    )
-    {
-        var url = SurfacePaths.GetSurfacePath(httpContext, surfacePath);
-        var separator = '?';
-        foreach (var (name, value) in query)
-        {
-            if (string.IsNullOrEmpty(value))
-            {
-                continue;
-            }
-
-            url += $"{separator}{name}={Uri.EscapeDataString(value)}";
-            separator = '&';
-        }
-
-        var location = InteractiveLocaleSelector.AppendUiLocalesQuery(url, languageTag);
-        return TypedResults.Redirect(location);
-    }
-
-    /// <summary>
-    /// Authenticates the login cookie and requires the session it names to be active, so a cookie whose session has
-    /// ended or been revoked serves nothing. A cookie without an active session is cleared and reported as no result.
-    /// </summary>
-    // See ADR-1229.
-    private async ValueTask<AuthenticateResult> AuthenticateSessionAsync(
-        HttpContext httpContext,
-        CancellationToken cancellationToken
-    )
-    {
-        var authenticateResult = await httpContext.AuthenticateAsync(
-            InteractiveAuthenticationDefaults.CookieSchemeName
-        );
-        if (!authenticateResult.Succeeded)
-        {
-            return authenticateResult;
-        }
-
-        // The cookie serves the surface only while the session it names is active, so the cookie of an ended, revoked,
-        // or blocked end user's session serves nothing.
-        var sessionId = authenticateResult.Principal.FindFirst(JoseClaimNames.Payload.Sid)?.Value;
-        var isSessionActive = false;
-        if (!string.IsNullOrEmpty(sessionId))
-        {
-            var sessionOpenIdContext = httpContext.GetOpenIdContext();
-            isSessionActive = await SessionService.ValidateAndTouchAsync(
-                sessionOpenIdContext,
-                sessionId,
-                cancellationToken
-            );
-        }
-
-        if (!isSessionActive)
-        {
-            await httpContext.SignOutAsync(InteractiveAuthenticationDefaults.CookieSchemeName);
-            return AuthenticateResult.NoResult();
-        }
-
-        return authenticateResult;
-    }
-
-    private async ValueTask<IResult> ServeBundleAsync(
-        HttpContext httpContext,
-        CancellationToken cancellationToken
-    )
-    {
-        IssueAntiforgeryTokens(httpContext);
-
-        var shell = await Bundle.TryReadIndexAsync(cancellationToken);
-        if (shell is null)
-        {
-            return BundleMissingResult();
-        }
-
-        var branding = ReadBranding(httpContext);
-        var security = InteractivePageSecurity.Create(branding);
-        var html = InteractiveHtmlResult.CreateBuffer();
-        var frame = CreatePageFrame(httpContext, shell, branding, security);
-        InteractiveAuthenticationPageRenderer.RenderBundlePage(html, frame);
-        return new InteractiveHtmlResult(html, security.Policy);
-    }
-
-    // The document a page of the request's tenant is written into: the bundle when the host has one, the surface
-    // beneath the tenant as its base, the tenant's branding, the response's nonce and the locale the request selects.
-    private async ValueTask<InteractivePageFrame> CreatePageFrameAsync(
-        HttpContext httpContext,
-        InteractiveBranding branding,
-        InteractivePageSecurity security,
-        CancellationToken cancellationToken
-    )
-    {
-        var shell = await Bundle.TryReadIndexAsync(cancellationToken);
-        return CreatePageFrame(httpContext, shell, branding, security);
-    }
-
-    private InteractivePageFrame CreatePageFrame(
-        HttpContext httpContext,
-        InteractiveBundleShell? shell,
-        InteractiveBranding branding,
-        InteractivePageSecurity security
-    )
-    {
-        var surfaceBase = SurfacePaths.GetSurfaceBase(httpContext);
-        var locale = SelectLocale(httpContext);
-        return new InteractivePageFrame(shell, surfaceBase, branding, security.Nonce, locale);
-    }
-
-    // The tenant the request resolved is the one whose page the bundle themes itself for (ADR-1253).
-    private InteractiveBranding ReadBranding(HttpContext httpContext)
-    {
-        var settings = httpContext.GetOpenIdContext().Tenant.SettingsProvider.Collection;
-        return InteractiveBranding.FromSettings(settings, TenantEnvironmentCatalog);
-    }
-
-    /// <summary>
-    /// Selects the locale the page renders in, which is the locale the request prefers among those the tenant supports.
-    /// </summary>
-    /// <param name="httpContext">The current request.</param>
-    /// <returns>The locale the page renders in.</returns>
-    // See ADR-1402.
-    private InteractiveLocale SelectLocale(HttpContext httpContext) =>
-        SelectLocale(httpContext, languageTag: null);
-
-    /// <summary>
-    /// Selects the locale a mail is worded in, which is the locale of the page the end user saw rendered, as the form
-    /// carried it in its language tag.
-    /// </summary>
-    /// <param name="httpContext">The current request.</param>
-    /// <param name="languageTag">The language tag the form carried, or <see langword="null"/>.</param>
-    /// <returns>The locale the mail is worded in.</returns>
-    private InteractiveLocale SelectLocale(HttpContext httpContext, string? languageTag)
-    {
-        var settings = httpContext.GetOpenIdContext().Tenant.SettingsProvider.Collection;
-        return LocaleSelector.Select(httpContext, settings, languageTag);
-    }
-
-    private AntiforgeryTokenSet IssueAntiforgeryTokens(HttpContext httpContext)
-    {
-        var tokens = Antiforgery.GetAndStoreTokens(httpContext);
-        if (tokens.RequestToken is { Length: > 0 } requestToken)
-        {
-            // A JavaScript-readable cookie (not the HttpOnly antiforgery cookie) so the single-page form can echo the
-            // request token back as a hidden field, which the antiforgery middleware then validates on POST.
-            var cookieOptions = new CookieOptions
-            {
-                HttpOnly = false,
-                Path = "/",
-                SameSite = SameSiteMode.Strict,
-                Secure = true,
-            };
-            httpContext.Response.Cookies.Append(
-                InteractiveAuthenticationDefaults.AntiforgeryTokenCookieName,
-                requestToken,
-                cookieOptions
-            );
-        }
-
-        return tokens;
-    }
-
-    private string BuildLoginUrl(HttpContext httpContext, string returnUrl) =>
-        $"{SurfacePaths.GetSurfacePath(httpContext, InteractiveAuthenticationDefaults.LoginPath)}?{ReturnUrlName}={Uri.EscapeDataString(returnUrl)}";
-
-    // An anonymous request for an account page is sent to the login page, which returns to the page it asked for; both
-    // carry the request's ui_locales, so the login page and the page after it render in the same locale.
-    private RedirectHttpResult RedirectToLogin(HttpContext httpContext, string returnSurfacePath)
-    {
-        var languageTag = LocaleSelector.GetCarriedLanguageTag(
-            httpContext.Request.Query[InteractiveAuthenticationPageRenderer.UiLocalesFieldName]
-        );
-        var returnPath = SurfacePaths.GetSurfacePath(httpContext, returnSurfacePath);
-        var returnUrl = InteractiveLocaleSelector.AppendUiLocalesQuery(returnPath, languageTag);
-        var loginUrl = BuildLoginUrl(httpContext, returnUrl);
-        var location = InteractiveLocaleSelector.AppendUiLocalesQuery(loginUrl, languageTag);
-        return TypedResults.Redirect(location);
     }
 
     /// <summary>

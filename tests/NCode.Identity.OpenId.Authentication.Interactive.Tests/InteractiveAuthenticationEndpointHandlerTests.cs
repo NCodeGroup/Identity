@@ -117,7 +117,8 @@ public sealed class InteractiveAuthenticationEndpointHandlerTests : IDisposable
         var result = InteractiveAuthenticationEndpointHandler.BuildMeResponse(
             principal,
             "subject-1",
-            emailVerification: true
+            emailVerification: true,
+            secondFactors: true
         );
 
         Assert.Equal("subject-1", result.Subject);
@@ -127,6 +128,7 @@ public sealed class InteractiveAuthenticationEndpointHandlerTests : IDisposable
         Assert.Equal("local", result.Idp);
         Assert.Equal("session-123", result.SessionId);
         Assert.True(result.EmailVerification);
+        Assert.True(result.SecondFactors);
     }
 
     [Fact]
@@ -142,7 +144,8 @@ public sealed class InteractiveAuthenticationEndpointHandlerTests : IDisposable
         var result = InteractiveAuthenticationEndpointHandler.BuildMeResponse(
             principal,
             "subject-1",
-            emailVerification: false
+            emailVerification: false,
+            secondFactors: false
         );
 
         Assert.Equal("ada", result.Name);
@@ -156,7 +159,8 @@ public sealed class InteractiveAuthenticationEndpointHandlerTests : IDisposable
         var result = InteractiveAuthenticationEndpointHandler.BuildMeResponse(
             principal,
             "subject-1",
-            emailVerification: false
+            emailVerification: false,
+            secondFactors: false
         );
 
         Assert.Equal("subject-1", result.Name);
@@ -165,6 +169,7 @@ public sealed class InteractiveAuthenticationEndpointHandlerTests : IDisposable
         Assert.Null(result.Idp);
         Assert.Null(result.SessionId);
         Assert.False(result.EmailVerification);
+        Assert.False(result.SecondFactors);
     }
 
     [Fact]
@@ -180,7 +185,8 @@ public sealed class InteractiveAuthenticationEndpointHandlerTests : IDisposable
         var result = InteractiveAuthenticationEndpointHandler.BuildMeResponse(
             principal,
             "subject-1",
-            emailVerification: false
+            emailVerification: false,
+            secondFactors: false
         );
 
         Assert.Null(result.AuthTime);
@@ -199,7 +205,8 @@ public sealed class InteractiveAuthenticationEndpointHandlerTests : IDisposable
         var result = InteractiveAuthenticationEndpointHandler.BuildMeResponse(
             principal,
             "subject-1",
-            emailVerification: false
+            emailVerification: false,
+            secondFactors: false
         );
 
         Assert.Null(result.AuthTime);
@@ -218,7 +225,8 @@ public sealed class InteractiveAuthenticationEndpointHandlerTests : IDisposable
         var result = InteractiveAuthenticationEndpointHandler.BuildMeResponse(
             principal,
             "subject-1",
-            emailVerification: false
+            emailVerification: false,
+            secondFactors: false
         );
 
         Assert.Equal(1700000000L, result.AuthTime);
@@ -2648,7 +2656,12 @@ public sealed class InteractiveAuthenticationEndpointHandlerTests : IDisposable
             credentialVerifier: mockVerifier.Object,
             principalResolver: mockPrincipalResolver.Object,
             continueRefusalService: mockRefusal.Object,
-            secondFactorCatalog: mockSecondFactors.Object
+            secondFactorCatalog: mockSecondFactors.Object,
+            sessionProofs: CreateSessionProofs(
+                mockContext.Object,
+                starts: !redirects && !refuses,
+                hasFactor: false
+            )
         );
 
         var httpContext = new DefaultHttpContext
@@ -2837,7 +2850,12 @@ public sealed class InteractiveAuthenticationEndpointHandlerTests : IDisposable
             secondFactorCatalog: catalog,
             passwordAttemptLimiter: limiter,
             authenticationContextReferenceResolver: acrResolver,
-            postCommitSecurityEffects: postCommitSecurityEffects
+            postCommitSecurityEffects: postCommitSecurityEffects,
+            sessionProofs: CreateSessionProofs(
+                mockContext.Object,
+                starts: completes,
+                hasFactor: postCommitSecurityEffects is not null
+            )
         );
 
         var httpContext = new DefaultHttpContext
@@ -2849,6 +2867,33 @@ public sealed class InteractiveAuthenticationEndpointHandlerTests : IDisposable
         httpContext.Request.RouteValues["tenantId"] = "acme";
 
         return await handler.PostSignInCodeAsync(httpContext, code, action: null);
+    }
+
+    // The proofs a completed sign-in starts for its session, with whether a second factor that raises the
+    // authentication context completed it; a sign-in that doesn't complete starts none.
+    private IInteractiveSessionProofs CreateSessionProofs(
+        OpenIdContext openIdContext,
+        bool starts,
+        bool hasFactor
+    )
+    {
+        var mockProofs = MockRepository.Create<IInteractiveSessionProofs>();
+        if (starts)
+        {
+            mockProofs
+                .Setup(x =>
+                    x.StartAsync(
+                        openIdContext,
+                        "session-1",
+                        hasFactor,
+                        It.IsAny<CancellationToken>()
+                    )
+                )
+                .Returns(ValueTask.CompletedTask)
+                .Verifiable();
+        }
+
+        return mockProofs.Object;
     }
 
     private sealed record FakeEnvironmentType(string TypeName, bool IsProduction)
@@ -3096,9 +3141,15 @@ public sealed class InteractiveAuthenticationEndpointHandlerTests : IDisposable
         IAuthenticationContextReferenceResolver? authenticationContextReferenceResolver = null,
         IPostCommitSecurityEffects? postCommitSecurityEffects = null,
         IAntiforgery? antiforgery = null,
-        ITenantEnvironmentCatalog? tenantEnvironmentCatalog = null
-    ) =>
-        new(
+        ITenantEnvironmentCatalog? tenantEnvironmentCatalog = null,
+        IInteractiveSessionProofs? sessionProofs = null
+    )
+    {
+        var factorCatalog =
+            secondFactorCatalog ?? MockRepository.Create<IInteractiveSecondFactorCatalog>().Object;
+        var securityEffects =
+            postCommitSecurityEffects ?? MockRepository.Create<IPostCommitSecurityEffects>().Object;
+        return new InteractiveAuthenticationEndpointHandler(
             credentialVerifier ?? MockRepository.Create<IInteractiveCredentialVerifier>().Object,
             principalResolver ?? MockRepository.Create<IPrincipalResolver>().Object,
             MockRepository.Create<IConsentService>().Object,
@@ -3108,12 +3159,18 @@ public sealed class InteractiveAuthenticationEndpointHandlerTests : IDisposable
             MockRepository.Create<IInteractivePasswordChanger>().Object,
             passwordResetter ?? MockRepository.Create<IInteractivePasswordResetter>().Object,
             emailVerifier ?? MockRepository.Create<IInteractiveEmailVerifier>().Object,
-            secondFactorCatalog ?? MockRepository.Create<IInteractiveSecondFactorCatalog>().Object,
-            passwordAttemptLimiter ?? MockRepository.Create<IPasswordAttemptLimiter>().Object,
+            factorCatalog,
+            new InteractiveSecondFactorVerifier(
+                factorCatalog,
+                passwordAttemptLimiter ?? MockRepository.Create<IPasswordAttemptLimiter>().Object,
+                securityEffects
+            ),
+            MockRepository.Create<IInteractiveSecondFactorManager>().Object,
+            sessionProofs ?? MockRepository.Create<IInteractiveSessionProofs>().Object,
             authenticationContextReferenceResolver
                 ?? MockRepository.Create<IAuthenticationContextReferenceResolver>().Object,
             sessionService ?? MockRepository.Create<ISessionService>().Object,
-            postCommitSecurityEffects ?? MockRepository.Create<IPostCommitSecurityEffects>().Object,
+            securityEffects,
             TimeProvider.System,
             antiforgery ?? MockRepository.Create<IAntiforgery>().Object,
             bundle,
@@ -3124,6 +3181,7 @@ public sealed class InteractiveAuthenticationEndpointHandlerTests : IDisposable
             tenantEnvironmentCatalog ?? MockRepository.Create<ITenantEnvironmentCatalog>().Object,
             new InteractiveLocaleSelector(localeCatalog)
         );
+    }
 
     #endregion
 }

@@ -199,6 +199,12 @@ public static class OpenIdSettingNames
     public const string ClientAssertionMaxLifetime = "client_assertion_max_lifetime";
 
     /// <summary>
+    /// Contains the name of <c>jwt_bearer_assertion_max_lifetime</c> setting (the longest lifetime accepted for an
+    /// assertion of the JWT bearer grant, RFC 7523 §2.1).
+    /// </summary>
+    public const string JwtBearerAssertionMaxLifetime = "jwt_bearer_assertion_max_lifetime";
+
+    /// <summary>
     /// Contains the name of <c>clock_skew</c> setting.
     /// </summary>
     public const string ClockSkew = "clock_skew";

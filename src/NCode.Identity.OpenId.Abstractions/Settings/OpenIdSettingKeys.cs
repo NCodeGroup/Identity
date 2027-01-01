@@ -200,6 +200,12 @@ public static class OpenIdSettingKeys
         new(OpenIdSettingNames.ClientAssertionMaxLifetime);
 
     /// <summary>
+    /// Gets the <see cref="SettingKey{TValue}"/> for the 'jwt_bearer_assertion_max_lifetime' setting.
+    /// </summary>
+    public static SettingKey<TimeSpan> JwtBearerAssertionMaxLifetime =>
+        new(OpenIdSettingNames.JwtBearerAssertionMaxLifetime);
+
+    /// <summary>
     /// Gets the <see cref="SettingKey{TValue}"/> for the 'clock_skew' setting.
     /// </summary>
     public static SettingKey<TimeSpan> ClockSkew => new(OpenIdSettingNames.ClockSkew);

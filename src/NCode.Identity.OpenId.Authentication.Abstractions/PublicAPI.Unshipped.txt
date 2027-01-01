@@ -1183,6 +1183,8 @@ NCode.Identity.OpenId.Authentication.Endpoints.Token.Messages.ITokenRequest.User
 NCode.Identity.OpenId.Authentication.Endpoints.Token.Messages.ITokenRequest.Username.set -> void
 NCode.Identity.OpenId.Authentication.Endpoints.Token.Messages.ITokenRequest.Connection.get -> string?
 NCode.Identity.OpenId.Authentication.Endpoints.Token.Messages.ITokenRequest.Connection.set -> void
+NCode.Identity.OpenId.Authentication.Endpoints.Token.Messages.ITokenRequest.Assertion.get -> string?
+NCode.Identity.OpenId.Authentication.Endpoints.Token.Messages.ITokenRequest.Assertion.set -> void
 NCode.Identity.OpenId.Authentication.Endpoints.Token.Messages.ITokenResponse
 NCode.Identity.OpenId.Authentication.Endpoints.Token.Messages.ITokenResponse.AccessToken.get -> string?
 NCode.Identity.OpenId.Authentication.Endpoints.Token.Messages.ITokenResponse.AccessToken.set -> void

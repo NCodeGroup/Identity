@@ -498,6 +498,20 @@ internal class DefaultSettingDescriptorDataSource(
                 OnMerge = Min,
             };
 
+            // jwt_bearer_assertion_max_lifetime: longest lifetime accepted for an assertion of the JWT bearer grant,
+            // from its earliest 'iat'/'nbf' to its 'exp' (RFC 7523 §2.1; default 5 minutes, ADR-1565). Ceiling (Min):
+            // a child may only shorten it; raise the platform value to allow longer.
+            yield return new SettingDescriptor<TimeSpan>
+            {
+                Name = OpenIdSettingNames.JwtBearerAssertionMaxLifetime,
+                AppliesTo = Clients,
+                Rule = OpenIdSettingRules.Lifetime(),
+                Default = TimeSpan.FromMinutes(5),
+
+                IsDiscoverable = IsNonStdDiscoverable,
+                OnMerge = Min,
+            };
+
             // clock_skew: allowed leeway when validating token time claims (default 5 minutes). Ceiling (Min): a child
             // may only reduce the tolerance; raise the platform value to allow more.
             yield return new SettingDescriptor<TimeSpan>

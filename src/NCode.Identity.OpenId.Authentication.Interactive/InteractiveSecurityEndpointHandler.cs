@@ -74,17 +74,55 @@ internal sealed class InteractiveSecurityEndpointHandler(
     /// </summary>
     internal const string RemovedStatus = "removed";
 
+    /// <summary>
+    /// The name of the query value and the form field that carry the kind of a second factor.
+    /// </summary>
     private const string KindQueryName = InteractiveAuthenticationPageRenderer.KindFieldName;
 
+    /// <summary>
+    /// Gets the catalog of the registered kinds of second factor.
+    /// </summary>
     private IInteractiveSecondFactorCatalog SecondFactorCatalog { get; } = secondFactorCatalog;
+
+    /// <summary>
+    /// Gets the registered enrollers by the kind each one enrolls.
+    /// </summary>
     private InteractiveSecondFactorEnrollers SecondFactorEnrollers { get; } = secondFactorEnrollers;
+
+    /// <summary>
+    /// Gets the manager that lists and removes the second factors of an account.
+    /// </summary>
     private IInteractiveSecondFactorManager SecondFactorManager { get; } = secondFactorManager;
+
+    /// <summary>
+    /// Gets the verifier that reads an account's second factors and judges a response to one.
+    /// </summary>
     private InteractiveSecondFactorVerifier SecondFactorVerifier { get; } = secondFactorVerifier;
+
+    /// <summary>
+    /// Gets the confirmer of the signed-in end user's password.
+    /// </summary>
     private IInteractivePasswordConfirmer PasswordConfirmer { get; } = passwordConfirmer;
+
+    /// <summary>
+    /// Gets the recent proofs of the sessions' end users.
+    /// </summary>
     private IInteractiveSessionProofs SessionProofs { get; } = sessionProofs;
+
+    /// <summary>
+    /// Gets the security effects that follow a committed change.
+    /// </summary>
     private IPostCommitSecurityEffects PostCommitSecurityEffects { get; } =
         postCommitSecurityEffects;
+
+    /// <summary>
+    /// Gets the clock that bounds the work that follows a committed change.
+    /// </summary>
     private TimeProvider TimeProvider { get; } = timeProvider;
+
+    /// <summary>
+    /// Gets the logger of the failures that follow a completed factor.
+    /// </summary>
     private ILogger<InteractiveSecurityEndpointHandler> Logger { get; } = logger;
 
     /// <inheritdoc />
@@ -876,6 +914,12 @@ internal sealed class InteractiveSecurityEndpointHandler(
         return !held.HoldsAuthenticator;
     }
 
+    /// <summary>
+    /// Reads which second factors the end user of a session holds and can complete.
+    /// </summary>
+    /// <param name="session">The session of the end user.</param>
+    /// <param name="cancellationToken">The token to monitor for cancellation requests.</param>
+    /// <returns>The second factors.</returns>
     private ValueTask<InteractiveHeldFactors> GetHeldAsync(
         InteractiveSecuritySession session,
         CancellationToken cancellationToken
@@ -887,6 +931,12 @@ internal sealed class InteractiveSecurityEndpointHandler(
             cancellationToken
         );
 
+    /// <summary>
+    /// Creates the context an enroller is called with, which binds the enrollment to the end user's session.
+    /// </summary>
+    /// <param name="session">The session of the end user.</param>
+    /// <param name="locale">The locale of the page.</param>
+    /// <returns>The context.</returns>
     private static InteractiveSecondFactorEnrollmentContext CreateEnrollmentContext(
         InteractiveSecuritySession session,
         InteractiveLocale locale
@@ -932,6 +982,13 @@ internal sealed class InteractiveSecurityEndpointHandler(
                 InteractiveAuthenticationDefaults.SecurityPath
             );
 
+    /// <summary>
+    /// Builds the address of the page that shows and confirms a pending enrollment.
+    /// </summary>
+    /// <param name="httpContext">The current request.</param>
+    /// <param name="kind">The kind of the second factor.</param>
+    /// <param name="flowId">The handle of the enrollment.</param>
+    /// <returns>The address of the page.</returns>
     private string BuildEnrollUrl(HttpContext httpContext, string kind, string flowId)
     {
         var path = SurfacePaths.GetSurfacePath(
@@ -943,6 +1000,14 @@ internal sealed class InteractiveSecurityEndpointHandler(
         return $"{path}?{KindQueryName}={escapedKind}&{FlowQueryName}={escapedFlowId}";
     }
 
+    /// <summary>
+    /// Redirects to the page that asks the end user to confirm themselves.
+    /// </summary>
+    /// <param name="httpContext">The current request.</param>
+    /// <param name="returnUrl">The address the page returns to once the end user is confirmed.</param>
+    /// <param name="languageTag">The language tag the form carried, or <see langword="null"/>.</param>
+    /// <param name="error">The error code the page shows, or <see langword="null"/>.</param>
+    /// <returns>The redirect to the confirmation page.</returns>
     private RedirectHttpResult RedirectToConfirm(
         HttpContext httpContext,
         string returnUrl,
@@ -957,6 +1022,12 @@ internal sealed class InteractiveSecurityEndpointHandler(
             (ErrorQueryName, error)
         );
 
+    /// <summary>
+    /// Redirects to the security page, which says that the second factor is not available.
+    /// </summary>
+    /// <param name="httpContext">The current request.</param>
+    /// <param name="languageTag">The language tag the form carried, or <see langword="null"/>.</param>
+    /// <returns>The redirect to the security page.</returns>
     private RedirectHttpResult RedirectToUnavailable(
         HttpContext httpContext,
         string? languageTag
@@ -968,6 +1039,12 @@ internal sealed class InteractiveSecurityEndpointHandler(
             (ErrorQueryName, InteractiveSecondFactorErrors.Unavailable)
         );
 
+    /// <summary>
+    /// Redirects to an address local to the server, in a page that renders in the locale the form carried.
+    /// </summary>
+    /// <param name="returnUrl">The address, which is local to the server.</param>
+    /// <param name="languageTag">The language tag the form carried, or <see langword="null"/>.</param>
+    /// <returns>The redirect to the address.</returns>
     private static RedirectHttpResult RedirectToReturnUrl(string returnUrl, string? languageTag)
     {
         var location = InteractiveLocaleSelector.AppendUiLocalesQuery(returnUrl, languageTag);

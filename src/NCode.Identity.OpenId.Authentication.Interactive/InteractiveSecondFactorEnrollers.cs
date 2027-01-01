@@ -12,6 +12,9 @@ namespace NCode.Identity.OpenId.Authentication.Interactive;
 // See ADR-1566.
 internal sealed class InteractiveSecondFactorEnrollers
 {
+    /// <summary>
+    /// Gets the enrollers by the kind each one enrolls.
+    /// </summary>
     private Dictionary<string, IInteractiveSecondFactorEnroller> Lookup { get; }
 
     /// <summary>

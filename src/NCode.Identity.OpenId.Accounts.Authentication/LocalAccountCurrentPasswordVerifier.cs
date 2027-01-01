@@ -21,7 +21,14 @@ internal sealed class LocalAccountCurrentPasswordVerifier(
     IPasswordAttemptLimiter passwordAttemptLimiter
 )
 {
+    /// <summary>
+    /// Gets the catalog that gives the store of each local connection.
+    /// </summary>
     private LocalAccountStoreCatalog LocalAccountStoreCatalog { get; } = localAccountStoreCatalog;
+
+    /// <summary>
+    /// Gets the limiter that counts the failed attempts of an account.
+    /// </summary>
     private IPasswordAttemptLimiter PasswordAttemptLimiter { get; } = passwordAttemptLimiter;
 
     /// <summary>

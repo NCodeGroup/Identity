@@ -31,9 +31,24 @@ internal sealed class LocalAccountSecondFactorNotifier(
     ILogger<LocalAccountSecondFactorNotifier> logger
 )
 {
+    /// <summary>
+    /// Gets the sender that queues a mail.
+    /// </summary>
     private IMailSender MailSender { get; } = mailSender;
+
+    /// <summary>
+    /// Gets the transport that tells whether the host sends mail.
+    /// </summary>
     private IMailTransport MailTransport { get; } = mailTransport;
+
+    /// <summary>
+    /// Gets the clock that bounds the time a notice takes to queue.
+    /// </summary>
     private TimeProvider TimeProvider { get; } = timeProvider;
+
+    /// <summary>
+    /// Gets the logger of the notices that could not be queued.
+    /// </summary>
     private ILogger<LocalAccountSecondFactorNotifier> Logger { get; } = logger;
 
     /// <summary>

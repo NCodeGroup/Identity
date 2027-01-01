@@ -36,8 +36,13 @@ internal sealed class LocalAccountInteractivePasswordChanger(
         signedInAccountFinder;
     private LocalAccountStoreCatalog LocalAccountStoreCatalog { get; } = localAccountStoreCatalog;
     private IPasswordPolicy PasswordPolicy { get; } = passwordPolicy;
+
+    /// <summary>
+    /// Gets the verifier of the password the end user presents.
+    /// </summary>
     private LocalAccountCurrentPasswordVerifier CurrentPasswordVerifier { get; } =
         currentPasswordVerifier;
+
     private IAuditEventRecorder AuditEventRecorder { get; } = auditEventRecorder;
 
     /// <inheritdoc />

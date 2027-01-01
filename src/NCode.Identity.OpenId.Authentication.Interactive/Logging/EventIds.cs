@@ -12,6 +12,9 @@ namespace NCode.Identity.OpenId.Authentication.Interactive.Logging;
 /// </remarks>
 internal static class EventIds
 {
+    /// <summary>
+    /// The first identifier of the package's band.
+    /// </summary>
     private const int Base = 41000;
 
     /// <summary>

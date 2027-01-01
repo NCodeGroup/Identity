@@ -14,6 +14,9 @@ namespace NCode.Identity.OpenId.Accounts.Authentication.SecondFactorNotices;
 // See ADR-1532 and ADR-1566.
 internal sealed class LocalAccountNoticeMailComposer : MailComposer<LocalAccountNoticeMail>
 {
+    /// <summary>
+    /// The character set of the body of a mail.
+    /// </summary>
     private const string BodyCharset = "utf-8";
 
     /// <inheritdoc />

@@ -51,6 +51,10 @@ internal abstract class BaseInteractiveEndpointHandler(
     /// </summary>
     protected const string ReturnUrlName = InteractiveAuthenticationPageRenderer.ReturnUrlFieldName;
 
+    /// <summary>
+    /// Creates the response of a page of a host that has no built bundle.
+    /// </summary>
+    /// <returns>The <c>503</c> response.</returns>
     private static ContentHttpResult BundleMissingResult() =>
         TypedResults.Content(
             "The interactive login bundle is not available. Build the 'apps/auth' surface and configure "
@@ -60,12 +64,39 @@ internal abstract class BaseInteractiveEndpointHandler(
             statusCode: StatusCodes.Status503ServiceUnavailable
         );
 
+    /// <summary>
+    /// Gets the resolver of the connection an end user signed in through.
+    /// </summary>
     protected IConnectionResolver ConnectionResolver { get; } = connectionResolver;
+
+    /// <summary>
+    /// Gets the service that validates the session a cookie names.
+    /// </summary>
     protected ISessionService SessionService { get; } = sessionService;
+
+    /// <summary>
+    /// Gets the builder of the addresses of the surface's pages.
+    /// </summary>
     protected InteractiveSurfacePaths SurfacePaths { get; } = surfacePaths;
+
+    /// <summary>
+    /// Gets the selector of the locale a page renders in.
+    /// </summary>
     protected InteractiveLocaleSelector LocaleSelector { get; } = localeSelector;
+
+    /// <summary>
+    /// Gets the service that issues the antiforgery tokens of the surface's forms.
+    /// </summary>
     private IAntiforgery Antiforgery { get; } = antiforgery;
+
+    /// <summary>
+    /// Gets the single-page bundle that draws the pages.
+    /// </summary>
     private SinglePageBundle<InteractiveBundleShell> Bundle { get; } = bundle;
+
+    /// <summary>
+    /// Gets the catalog of the environment types, which the pages' branding names.
+    /// </summary>
     private ITenantEnvironmentCatalog TenantEnvironmentCatalog { get; } = tenantEnvironmentCatalog;
 
     /// <summary>
@@ -216,6 +247,14 @@ internal abstract class BaseInteractiveEndpointHandler(
         return CreatePageFrame(httpContext, shell, branding, security);
     }
 
+    /// <summary>
+    /// Creates the document a page is written into from the bundle's shell.
+    /// </summary>
+    /// <param name="httpContext">The current request.</param>
+    /// <param name="shell">The shell of the bundle, or <see langword="null"/> when the host has none.</param>
+    /// <param name="branding">The branding of the tenant.</param>
+    /// <param name="security">The security policy of the page.</param>
+    /// <returns>The document.</returns>
     private InteractivePageFrame CreatePageFrame(
         HttpContext httpContext,
         InteractiveBundleShell? shell,

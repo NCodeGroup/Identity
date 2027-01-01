@@ -37,11 +37,30 @@ internal sealed class LocalAccountTotpSecondFactor(
     /// </summary>
     private const int MaxRounds = 5;
 
+    /// <summary>
+    /// Gets the factory of the units of work that read and change the accounts.
+    /// </summary>
     private IStoreManagerFactory StoreManagerFactory { get; } = storeManagerFactory;
+
+    /// <summary>
+    /// Gets the finder of the local account behind the signed-in end user.
+    /// </summary>
     private LocalAccountSignedInAccountFinder SignedInAccountFinder { get; } =
         signedInAccountFinder;
+
+    /// <summary>
+    /// Gets the serializer of the data of a credential.
+    /// </summary>
     private IPersistedPayloadSerializer PayloadSerializer { get; } = payloadSerializer;
+
+    /// <summary>
+    /// Gets the recorder of the audit events.
+    /// </summary>
     private IAuditEventRecorder AuditEventRecorder { get; } = auditEventRecorder;
+
+    /// <summary>
+    /// Gets the clock that judges a code and dates its use.
+    /// </summary>
     private TimeProvider TimeProvider { get; } = timeProvider;
 
     /// <inheritdoc />

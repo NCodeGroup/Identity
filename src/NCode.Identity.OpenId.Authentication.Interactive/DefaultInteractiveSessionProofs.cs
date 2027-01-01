@@ -40,8 +40,19 @@ internal sealed class DefaultInteractiveSessionProofs(
     /// </summary>
     internal static TimeSpan Lifetime { get; } = TimeSpan.FromMinutes(5);
 
+    /// <summary>
+    /// Gets the service that stores the proofs.
+    /// </summary>
     private IRecordService RecordService { get; } = recordService;
+
+    /// <summary>
+    /// Gets the options that name the cluster in every coordination key.
+    /// </summary>
     private IOptions<CoordinationHostOptions> HostOptions { get; } = hostOptions;
+
+    /// <summary>
+    /// Gets the clock that dates a proof and its end.
+    /// </summary>
     private TimeProvider TimeProvider { get; } = timeProvider;
 
     /// <summary>

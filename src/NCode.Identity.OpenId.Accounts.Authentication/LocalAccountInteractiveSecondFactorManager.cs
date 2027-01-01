@@ -31,11 +31,30 @@ internal sealed class LocalAccountInteractiveSecondFactorManager(
     /// </summary>
     private const int MaxRounds = 5;
 
+    /// <summary>
+    /// Gets the factory of the units of work that read and change the accounts.
+    /// </summary>
     private IStoreManagerFactory StoreManagerFactory { get; } = storeManagerFactory;
+
+    /// <summary>
+    /// Gets the finder of the local account behind the signed-in end user.
+    /// </summary>
     private LocalAccountSignedInAccountFinder SignedInAccountFinder { get; } =
         signedInAccountFinder;
+
+    /// <summary>
+    /// Gets the registered enrollers, which name the kinds of the credentials.
+    /// </summary>
     private IReadOnlyList<IInteractiveSecondFactorEnroller> Enrollers { get; } = [.. enrollers];
+
+    /// <summary>
+    /// Gets the notifier that mails the account about a changed second factor.
+    /// </summary>
     private LocalAccountSecondFactorNotifier Notifier { get; } = notifier;
+
+    /// <summary>
+    /// Gets the recorder of the audit events.
+    /// </summary>
     private IAuditEventRecorder AuditEventRecorder { get; } = auditEventRecorder;
 
     /// <summary>

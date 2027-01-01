@@ -13,6 +13,13 @@ namespace NCode.Identity.OpenId.Accounts.Authentication.Logging;
 [ExcludeFromCodeCoverage]
 internal static partial class Log
 {
+    /// <summary>
+    /// Logs that the mail about a changed second factor could not be queued.
+    /// </summary>
+    /// <param name="logger">The logger.</param>
+    /// <param name="exception">The failure.</param>
+    /// <param name="tenantId">The identifier of the tenant.</param>
+    /// <param name="localAccountId">The identifier of the local account.</param>
     [LoggerMessage(
         EventId = EventIds.SecondFactorNoticeFailed,
         Level = LogLevel.Error,
@@ -25,6 +32,13 @@ internal static partial class Log
         string localAccountId
     );
 
+    /// <summary>
+    /// Logs that the limit on authenticators could not be enforced after a confirmation.
+    /// </summary>
+    /// <param name="logger">The logger.</param>
+    /// <param name="exception">The failure.</param>
+    /// <param name="tenantId">The identifier of the tenant.</param>
+    /// <param name="localAccountId">The identifier of the local account.</param>
     [LoggerMessage(
         EventId = EventIds.AuthenticatorLimitCheckFailed,
         Level = LogLevel.Error,

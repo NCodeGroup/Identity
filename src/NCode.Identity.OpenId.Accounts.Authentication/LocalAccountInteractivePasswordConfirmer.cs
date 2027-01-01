@@ -26,11 +26,26 @@ internal sealed class LocalAccountInteractivePasswordConfirmer(
     IAuditEventRecorder auditEventRecorder
 ) : IInteractivePasswordConfirmer
 {
+    /// <summary>
+    /// Gets the factory of the units of work that read and change the accounts.
+    /// </summary>
     private IStoreManagerFactory StoreManagerFactory { get; } = storeManagerFactory;
+
+    /// <summary>
+    /// Gets the finder of the local account behind the signed-in end user.
+    /// </summary>
     private LocalAccountSignedInAccountFinder SignedInAccountFinder { get; } =
         signedInAccountFinder;
+
+    /// <summary>
+    /// Gets the verifier of the password the end user presents.
+    /// </summary>
     private LocalAccountCurrentPasswordVerifier CurrentPasswordVerifier { get; } =
         currentPasswordVerifier;
+
+    /// <summary>
+    /// Gets the recorder of the audit events.
+    /// </summary>
     private IAuditEventRecorder AuditEventRecorder { get; } = auditEventRecorder;
 
     /// <inheritdoc />

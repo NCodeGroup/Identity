@@ -660,14 +660,31 @@ internal sealed class InteractiveAuthenticationEndpointHandler(
     private IInteractivePasswordResetter PasswordResetter { get; } = passwordResetter;
     private IInteractiveEmailVerifier EmailVerifier { get; } = emailVerifier;
     private IInteractiveSecondFactorCatalog SecondFactorCatalog { get; } = secondFactorCatalog;
+
+    /// <summary>
+    /// Gets the verifier that reads an account's second factors and judges a response to one.
+    /// </summary>
     private InteractiveSecondFactorVerifier SecondFactorVerifier { get; } = secondFactorVerifier;
+
+    /// <summary>
+    /// Gets the manager that lists and removes the second factors of an account.
+    /// </summary>
     private IInteractiveSecondFactorManager SecondFactorManager { get; } = secondFactorManager;
+
+    /// <summary>
+    /// Gets the recent proofs of the sessions' end users.
+    /// </summary>
     private IInteractiveSessionProofs SessionProofs { get; } = sessionProofs;
+
     private IAuthenticationContextReferenceResolver AuthenticationContextReferenceResolver { get; } =
         authenticationContextReferenceResolver;
     private IPostCommitSecurityEffects PostCommitSecurityEffects { get; } =
         postCommitSecurityEffects;
     private TimeProvider TimeProvider { get; } = timeProvider;
+
+    /// <summary>
+    /// Gets the logger of the failures that follow a completed sign-in.
+    /// </summary>
     private ILogger<InteractiveAuthenticationEndpointHandler> Logger { get; } = logger;
 
     /// <inheritdoc />

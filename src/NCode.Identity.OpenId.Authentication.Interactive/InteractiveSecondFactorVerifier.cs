@@ -26,8 +26,19 @@ internal sealed class InteractiveSecondFactorVerifier(
     /// </summary>
     private const string AttemptKeyPrefix = "second-factor:";
 
+    /// <summary>
+    /// Gets the catalog of the registered kinds of second factor.
+    /// </summary>
     private IInteractiveSecondFactorCatalog Catalog { get; } = catalog;
+
+    /// <summary>
+    /// Gets the limiter that counts the failed attempts of an account.
+    /// </summary>
     private IPasswordAttemptLimiter PasswordAttemptLimiter { get; } = passwordAttemptLimiter;
+
+    /// <summary>
+    /// Gets the security effects that follow a committed change.
+    /// </summary>
     private IPostCommitSecurityEffects PostCommitSecurityEffects { get; } =
         postCommitSecurityEffects;
 

@@ -13,6 +13,13 @@ namespace NCode.Identity.OpenId.Authentication.Interactive.Logging;
 [ExcludeFromCodeCoverage]
 internal static partial class Log
 {
+    /// <summary>
+    /// Logs that a sign-in or a completed factor could not be recorded in a session's proof.
+    /// </summary>
+    /// <param name="logger">The logger.</param>
+    /// <param name="exception">The failure.</param>
+    /// <param name="tenantId">The identifier of the tenant.</param>
+    /// <param name="subjectId">The identifier of the subject.</param>
     [LoggerMessage(
         EventId = EventIds.SessionProofNotRecorded,
         Level = LogLevel.Error,

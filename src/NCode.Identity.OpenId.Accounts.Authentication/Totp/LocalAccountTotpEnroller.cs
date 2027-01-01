@@ -50,15 +50,50 @@ internal sealed class LocalAccountTotpEnroller(
     /// </summary>
     internal const int SecretLength = 20;
 
+    /// <summary>
+    /// Gets the factory of the units of work that read and change the accounts.
+    /// </summary>
     private IStoreManagerFactory StoreManagerFactory { get; } = storeManagerFactory;
+
+    /// <summary>
+    /// Gets the finder of the local account behind the signed-in end user.
+    /// </summary>
     private LocalAccountSignedInAccountFinder SignedInAccountFinder { get; } =
         signedInAccountFinder;
+
+    /// <summary>
+    /// Gets the enrollments that wait for their confirmation.
+    /// </summary>
     private IPendingEnrollments PendingEnrollments { get; } = pendingEnrollments;
+
+    /// <summary>
+    /// Gets the service that generates the identifier of a stored authenticator.
+    /// </summary>
     private ICryptoService CryptoService { get; } = cryptoService;
+
+    /// <summary>
+    /// Gets the serializer of the data of a credential.
+    /// </summary>
     private IPersistedPayloadSerializer PayloadSerializer { get; } = payloadSerializer;
+
+    /// <summary>
+    /// Gets the notifier that mails the account about a changed second factor.
+    /// </summary>
     private LocalAccountSecondFactorNotifier Notifier { get; } = notifier;
+
+    /// <summary>
+    /// Gets the recorder of the audit events.
+    /// </summary>
     private IAuditEventRecorder AuditEventRecorder { get; } = auditEventRecorder;
+
+    /// <summary>
+    /// Gets the clock that dates a stored authenticator and judges its code.
+    /// </summary>
     private TimeProvider TimeProvider { get; } = timeProvider;
+
+    /// <summary>
+    /// Gets the logger of the failures that follow a stored authenticator.
+    /// </summary>
     private ILogger<LocalAccountTotpEnroller> Logger { get; } = logger;
 
     /// <inheritdoc />

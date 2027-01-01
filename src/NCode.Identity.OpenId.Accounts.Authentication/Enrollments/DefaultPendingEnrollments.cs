@@ -44,10 +44,29 @@ internal sealed class DefaultPendingEnrollments(
     /// </summary>
     internal static TimeSpan Lifetime { get; } = TimeSpan.FromMinutes(10);
 
+    /// <summary>
+    /// Gets the service that stores the enrollments.
+    /// </summary>
     private IRecordService RecordService { get; } = recordService;
+
+    /// <summary>
+    /// Gets the options that name the cluster in every coordination key.
+    /// </summary>
     private IOptions<CoordinationHostOptions> HostOptions { get; } = hostOptions;
+
+    /// <summary>
+    /// Gets the provider of the protector that seals an enrollment's secret under the tenant's master key.
+    /// </summary>
     private ISecretProtectorProvider SecretProtectorProvider { get; } = secretProtectorProvider;
+
+    /// <summary>
+    /// Gets the service that generates the handle of an enrollment.
+    /// </summary>
     private ICryptoService CryptoService { get; } = cryptoService;
+
+    /// <summary>
+    /// Gets the clock that dates an enrollment and its end.
+    /// </summary>
     private TimeProvider TimeProvider { get; } = timeProvider;
 
     /// <summary>

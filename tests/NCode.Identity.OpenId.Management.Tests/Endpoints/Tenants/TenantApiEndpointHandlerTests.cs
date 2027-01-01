@@ -752,6 +752,14 @@ public sealed class TenantApiEndpointHandlerTests : IDisposable
             SecretsConcurrencyToken = "secrets-ct",
         }.Build();
 
+    private static TenantSummaryProjection CreateTenantProjection() =>
+        new PersistedTenantBuilder
+        {
+            TenantId = TenantId,
+            ConcurrencyToken = "tenant-ct",
+            DisplayName = "Tenant One",
+        }.BuildSummaryProjection();
+
     private static PersistedTenantSettings CreateSettings(string concurrencyToken) =>
         new PersistedTenantBuilder
         {
@@ -930,11 +938,16 @@ public sealed class TenantApiEndpointHandlerTests : IDisposable
         SetupAuthorization(AuthorizationResult.Success());
         SetupStore();
         MockTenantStore
-            .Setup(x => x.GetPageAsync(It.IsAny<PageRequest>(), It.IsAny<CancellationToken>()))
+            .Setup(x =>
+                x.GetSummaryProjectionPageAsync(
+                    It.IsAny<PageRequest>(),
+                    It.IsAny<CancellationToken>()
+                )
+            )
             .ReturnsAsync(
-                new PagedResult<PersistedTenant>
+                new PagedResult<TenantSummaryProjection>
                 {
-                    Items = [CreateTenant("tenant-ct")],
+                    Items = [CreateTenantProjection()],
                     NextCursor = "next",
                 }
             )
@@ -962,8 +975,15 @@ public sealed class TenantApiEndpointHandlerTests : IDisposable
     {
         SetupStore();
         MockTenantStore
-            .Setup(x => x.GetPageAsync(It.IsAny<PageRequest>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new PagedResult<PersistedTenant> { Items = [], NextCursor = null })
+            .Setup(x =>
+                x.GetSummaryProjectionPageAsync(
+                    It.IsAny<PageRequest>(),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .ReturnsAsync(
+                new PagedResult<TenantSummaryProjection> { Items = [], NextCursor = null }
+            )
             .Verifiable();
         object? authorizedResource = null;
         IEnumerable<IAuthorizationRequirement>? requirements = null;
@@ -1028,11 +1048,16 @@ public sealed class TenantApiEndpointHandlerTests : IDisposable
         SetupAuthorization(AuthorizationResult.Success());
         SetupStore();
         MockTenantStore
-            .Setup(x => x.GetPageAsync(It.IsAny<PageRequest>(), It.IsAny<CancellationToken>()))
+            .Setup(x =>
+                x.GetSummaryProjectionPageAsync(
+                    It.IsAny<PageRequest>(),
+                    It.IsAny<CancellationToken>()
+                )
+            )
             .ReturnsAsync(
-                new PagedResult<PersistedTenant>
+                new PagedResult<TenantSummaryProjection>
                 {
-                    Items = [CreateTenant("tenant-ct")],
+                    Items = [CreateTenantProjection()],
                     NextCursor = null,
                 }
             )
@@ -1135,12 +1160,16 @@ public sealed class TenantApiEndpointHandlerTests : IDisposable
         SetupStore();
         MockTenantStore
             .Setup(x =>
-                x.GetPageAsync(TeamId, It.IsAny<PageRequest>(), It.IsAny<CancellationToken>())
+                x.GetSummaryProjectionPageAsync(
+                    TeamId,
+                    It.IsAny<PageRequest>(),
+                    It.IsAny<CancellationToken>()
+                )
             )
             .ReturnsAsync(
-                new PagedResult<PersistedTenant>
+                new PagedResult<TenantSummaryProjection>
                 {
-                    Items = [CreateTenant("tenant-ct")],
+                    Items = [CreateTenantProjection()],
                     NextCursor = null,
                 }
             )

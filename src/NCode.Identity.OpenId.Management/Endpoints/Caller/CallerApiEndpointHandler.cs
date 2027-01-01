@@ -209,7 +209,7 @@ internal class CallerApiEndpointHandler(
             {
                 var tenants = await storeManager
                     .GetStore<ITenantStore>()
-                    .GetManyAsync(tenantIds, ct);
+                    .GetSummaryProjectionsAsync(tenantIds, ct);
                 return tenants
                     .Select(tenant => TenantApiEndpointHandler.ToTenantResource(tenant))
                     .ToList();

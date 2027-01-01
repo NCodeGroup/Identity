@@ -198,15 +198,14 @@ public sealed class CallerApiEndpointHandlerTests : IDisposable
             Settings = default,
         }.Build();
 
-    private static PersistedTenant CreateTenant(string tenantId, string teamId) =>
+    private static TenantSummaryProjection CreateTenant(string tenantId, string teamId) =>
         new PersistedTenantBuilder
         {
             TenantId = tenantId,
             TeamId = teamId,
             DisplayName = $"Tenant {tenantId}",
-            SettingsConcurrencyToken = "settings-ct",
             Settings = default,
-        }.Build();
+        }.BuildSummaryProjection();
 
     #endregion
 
@@ -566,7 +565,7 @@ public sealed class CallerApiEndpointHandlerTests : IDisposable
             .Verifiable();
         tenantStore
             .Setup(x =>
-                x.GetManyAsync(
+                x.GetSummaryProjectionsAsync(
                     It.Is<IReadOnlyCollection<string>>(ids =>
                         ids.SequenceEqual(new[] { "tenant-a", "tenant-b" })
                     ),

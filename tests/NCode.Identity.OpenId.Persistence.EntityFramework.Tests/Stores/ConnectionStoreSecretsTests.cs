@@ -357,6 +357,45 @@ public sealed class ConnectionStoreSecretsTests : IAsyncLifetime
 
     #endregion
 
+    #region GetConfigurationProjectionsAsync Tests
+
+    [Fact]
+    public async Task GetConfigurationProjectionsAsync_WhenTheConnectionsHoldSecrets_QueriesNone()
+    {
+        await SeedAsync(CancellationToken.None);
+        await Store.AddAsync(
+            new PersistedConnectionBuilder
+            {
+                TenantId = TenantId,
+                ConnectionId = "conn-3",
+                Name = "disabled",
+                DisplayName = "Display of disabled",
+                IsEnabled = false,
+                Options = JsonElement.Parse("""{"option":1}"""),
+                Settings = JsonElement.Parse("""{"setting":2}"""),
+            }.Build(),
+            CancellationToken.None
+        );
+        await SaveAsync(CancellationToken.None);
+        ExecutedCommands.Clear();
+
+        var projections = await Store.GetConfigurationProjectionsAsync(CancellationToken.None);
+
+        Assert.DoesNotContain("Secrets\"", Assert.Single(ExecutedCommands));
+        Assert.Equal(
+            ["corp", "disabled", "other"],
+            projections.Select(projection => projection.Name)
+        );
+        var disabled = projections[1];
+        Assert.Equal("local", disabled.Strategy);
+        Assert.Equal("Display of disabled", disabled.DisplayName);
+        Assert.False(disabled.IsEnabled);
+        Assert.Equal("""{"option":1}""", disabled.Options.GetRawText());
+        Assert.Equal("""{"setting":2}""", disabled.Settings.GetRawText());
+    }
+
+    #endregion
+
     #region GetSummaryProjectionPageAsync Tests
 
     [Fact]

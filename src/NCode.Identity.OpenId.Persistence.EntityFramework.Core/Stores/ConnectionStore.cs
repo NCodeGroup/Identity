@@ -221,6 +221,27 @@ internal sealed class ConnectionStore(
 
     /// <inheritdoc />
     public async ValueTask<
+        IReadOnlyList<ConnectionConfigurationProjection>
+    > GetConfigurationProjectionsAsync(CancellationToken cancellationToken)
+    {
+        var projections = await DbContext
+            .Connections.Select(entity => new ConnectionConfigurationProjection
+            {
+                Name = entity.Name,
+                Strategy = entity.Strategy,
+                DisplayName = entity.DisplayName,
+                IsEnabled = entity.IsEnabled,
+                Options = entity.OptionsJson,
+                Settings = entity.SettingsJson,
+            })
+            .ToListAsync(cancellationToken);
+
+        // The database collation decides the order of names, so the ordinal order is fixed in memory.
+        return projections.OrderBy(projection => projection.Name, StringComparer.Ordinal).ToList();
+    }
+
+    /// <inheritdoc />
+    public async ValueTask<
         IReadOnlyList<ConnectionSignInProjection>
     > GetEnabledSignInProjectionsAsync(
         IReadOnlyCollection<string>? names,

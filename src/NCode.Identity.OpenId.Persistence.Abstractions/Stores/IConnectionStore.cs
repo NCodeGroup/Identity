@@ -31,12 +31,25 @@ public interface IConnectionStore : IStore<PersistedConnection>
 
     /// <summary>
     /// Gets every connection of the tenant, enabled or not, ordered by <see cref="PersistedConnection.Name"/>
-    /// ordinally. The result includes a connection added earlier in the same unit of work.
+    /// ordinally. The result includes a connection added earlier in the same unit of work. Each connection carries its
+    /// secrets, so a reader that uses none reads projections instead.
     /// </summary>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
     /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing the
     /// connections.</returns>
     ValueTask<IReadOnlyList<PersistedConnection>> GetAllAsync(CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Gets the configuration projections of every connection of the tenant, enabled or not, ordered by
+    /// <see cref="ConnectionConfigurationProjection.Name"/> ordinally. The result reads no secret, and it reads the
+    /// database, so it omits a connection added earlier in the same unit of work.
+    /// </summary>
+    /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
+    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing the
+    /// projections.</returns>
+    ValueTask<IReadOnlyList<ConnectionConfigurationProjection>> GetConfigurationProjectionsAsync(
+        CancellationToken cancellationToken
+    );
 
     /// <summary>
     /// Gets the sign-in projections of the tenant's enabled connections, optionally limited to a set of names, ordered

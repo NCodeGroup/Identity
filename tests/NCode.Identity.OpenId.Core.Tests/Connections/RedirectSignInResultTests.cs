@@ -19,7 +19,8 @@ public class RedirectSignInResultTests
             Issuer = null,
             Claims = [],
             ClaimMapping = new ConnectionClaimMapping(),
-            DefaultClaims = new Dictionary<string, System.Collections.Immutable.ImmutableArray<string>>(),
+            DefaultClaims =
+                new Dictionary<string, System.Collections.Immutable.ImmutableArray<string>>(),
         };
 
         var result = RedirectSignInResult.Success(identity);

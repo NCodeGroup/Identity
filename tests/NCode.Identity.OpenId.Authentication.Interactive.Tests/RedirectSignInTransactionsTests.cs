@@ -15,7 +15,8 @@ public class RedirectSignInTransactionsTests : IAsyncDisposable
 {
     private const string TenantId = "tenant-a";
 
-    private FakeTimeProvider Time { get; } = new(new DateTimeOffset(2030, 1, 1, 0, 0, 0, TimeSpan.Zero));
+    private FakeTimeProvider Time { get; } =
+        new(new DateTimeOffset(2030, 1, 1, 0, 0, 0, TimeSpan.Zero));
     private ServiceProvider Services { get; }
     private RedirectSignInTransactions Transactions { get; }
 

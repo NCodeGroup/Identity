@@ -402,13 +402,7 @@ internal sealed partial class InteractiveAuthenticationEndpointHandler
         security = InteractivePageSecurity.Create(branding);
         var surfaceBase = SurfacePaths.GetSurfaceBase(httpContext);
         var locale = SelectLocale(httpContext);
-        return new InteractivePageFrame(
-            Shell: null,
-            surfaceBase,
-            branding,
-            security.Nonce,
-            locale
-        );
+        return new InteractivePageFrame(Shell: null, surfaceBase, branding, security.Nonce, locale);
     }
 
     private IResult CreateSignInExpiredPage(HttpContext httpContext, string connectionName)
@@ -450,10 +444,7 @@ internal sealed partial class InteractiveAuthenticationEndpointHandler
             }
         }
 
-        var replayField = KeyValuePair.Create(
-            RedirectSignInReplayField,
-            RedirectSignInReplayValue
-        );
+        var replayField = KeyValuePair.Create(RedirectSignInReplayField, RedirectSignInReplayValue);
         fields.Add(replayField);
 
         var request = httpContext.Request;

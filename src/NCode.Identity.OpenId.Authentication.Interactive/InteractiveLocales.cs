@@ -328,7 +328,8 @@ public static class InteractiveLocales
                 SignInFailedError = "La connexion a échoué. Veuillez réessayer.",
                 ConnectionFailedError =
                     "La connexion avec le fournisseur choisi n’a pas abouti. Réessayez.",
-                SignInExpiredError = "Cette connexion a expiré ou a déjà été utilisée. Recommencez.",
+                SignInExpiredError =
+                    "Cette connexion a expiré ou a déjà été utilisée. Recommencez.",
                 ForgotPasswordLink = "Mot de passe oublié ?",
                 PasswordResetStatus =
                     "Votre mot de passe a été réinitialisé. Connectez-vous avec votre nouveau mot de passe.",

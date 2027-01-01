@@ -44,9 +44,11 @@ internal class RedirectSignInTransactions(
     private const int NonceSize = 12;
     private const int TagSize = 16;
 
-    private static ReadOnlySpan<byte> RecordKeyInfo => "NCode.Identity.Interactive.RedirectSignIn.Key"u8;
+    private static ReadOnlySpan<byte> RecordKeyInfo =>
+        "NCode.Identity.Interactive.RedirectSignIn.Key"u8;
 
-    private static ReadOnlySpan<byte> ContentKeyInfo => "NCode.Identity.Interactive.RedirectSignIn.Content"u8;
+    private static ReadOnlySpan<byte> ContentKeyInfo =>
+        "NCode.Identity.Interactive.RedirectSignIn.Content"u8;
 
     private IRecordService RecordService { get; } = recordService;
     private IOptions<CoordinationHostOptions> HostOptions { get; } = hostOptions;
@@ -267,7 +269,13 @@ internal class RedirectSignInTransactions(
         var recordKey = DeriveRecordKey(state);
         var key = ForTenant(tenantId).CreateKey(KeyPurpose, recordKey);
 
-        using var lease = Protect(recordKey, state, browserSecret, transaction, out var protectedTransaction);
+        using var lease = Protect(
+            recordKey,
+            state,
+            browserSecret,
+            transaction,
+            out var protectedTransaction
+        );
 
         var now = TimeProvider.GetUtcNow();
         var timeToLive = new TimeToLive(expiresWhen - now);
@@ -281,7 +289,9 @@ internal class RedirectSignInTransactions(
         );
         if (!created.IsWritten)
         {
-            throw new InvalidOperationException("A redirect sign-in transaction already exists for the state.");
+            throw new InvalidOperationException(
+                "A redirect sign-in transaction already exists for the state."
+            );
         }
     }
 

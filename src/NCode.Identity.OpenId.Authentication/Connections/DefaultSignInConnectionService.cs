@@ -134,7 +134,8 @@ internal class DefaultSignInConnectionService(
         }
 
         redirect.Sort(
-            (left, right) => string.Compare(left.Name, right.Name, StringComparison.OrdinalIgnoreCase)
+            (left, right) =>
+                string.Compare(left.Name, right.Name, StringComparison.OrdinalIgnoreCase)
         );
 
         var defaultName = clientSettings.GetValue(OpenIdSettingKeys.DefaultConnection);

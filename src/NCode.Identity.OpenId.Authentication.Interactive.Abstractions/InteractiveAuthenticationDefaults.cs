@@ -194,7 +194,8 @@ public static class InteractiveAuthenticationDefaults
     /// prefix, <c>Path=/</c>, no <c>Domain</c>), so a tenant that is served under a path gets a name qualified by that
     /// path.
     /// </summary>
-    public const string RedirectSignInCookieName = "__Host-NCode.Identity.Interactive.RedirectSignIn";
+    public const string RedirectSignInCookieName =
+        "__Host-NCode.Identity.Interactive.RedirectSignIn";
 
     /// <summary>
     /// The name of the antiforgery cookie of the interactive surface. It is host-only (<c>__Host-</c> prefix,

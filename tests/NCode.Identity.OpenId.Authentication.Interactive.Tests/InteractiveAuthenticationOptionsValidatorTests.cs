@@ -64,7 +64,10 @@ public sealed class InteractiveAuthenticationOptionsValidatorTests : IDisposable
     public void Validate_WhenTheRedirectSignInLifetimeIsWithinBounds_Succeeds(int seconds)
     {
         var validator = CreateValidator(TestLocales.Xx);
-        var options = new InteractiveAuthenticationOptions { RedirectSignInLifetime = TimeSpan.FromSeconds(seconds) };
+        var options = new InteractiveAuthenticationOptions
+        {
+            RedirectSignInLifetime = TimeSpan.FromSeconds(seconds),
+        };
 
         var result = validator.Validate(null, options);
 
@@ -78,14 +81,20 @@ public sealed class InteractiveAuthenticationOptionsValidatorTests : IDisposable
     public void Validate_WhenTheRedirectSignInLifetimeIsOutOfBounds_Fails(int seconds)
     {
         var validator = CreateValidator(TestLocales.Xx);
-        var options = new InteractiveAuthenticationOptions { RedirectSignInLifetime = TimeSpan.FromSeconds(seconds) };
+        var options = new InteractiveAuthenticationOptions
+        {
+            RedirectSignInLifetime = TimeSpan.FromSeconds(seconds),
+        };
 
         var result = validator.Validate(null, options);
 
         Assert.True(result.Failed);
         Assert.NotNull(result.Failures);
         var failure = Assert.Single(result.Failures);
-        Assert.Equal("InteractiveAuthentication:RedirectSignInLifetime must be between 1 and 30 minutes.", failure);
+        Assert.Equal(
+            "InteractiveAuthentication:RedirectSignInLifetime must be between 1 and 30 minutes.",
+            failure
+        );
     }
 
     #endregion

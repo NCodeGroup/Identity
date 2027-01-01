@@ -30,7 +30,9 @@ internal sealed class InteractiveAuthenticationOptionsValidator(IUiLocaleCatalog
         var lifetime = options.RedirectSignInLifetime;
         if (lifetime < MinRedirectSignInLifetime || lifetime > MaxRedirectSignInLifetime)
         {
-            failures.Add("InteractiveAuthentication:RedirectSignInLifetime must be between 1 and 30 minutes.");
+            failures.Add(
+                "InteractiveAuthentication:RedirectSignInLifetime must be between 1 and 30 minutes."
+            );
         }
 
         return failures.Count == 0

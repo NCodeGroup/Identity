@@ -2,8 +2,9 @@
 
 The contracts of NCode.Identity's interactive sign-in surface: the seams a host or a capability fills
 (`IInteractiveCredentialVerifier`, `IInteractivePasswordChanger`, `IInteractivePasswordResetter`,
-`IInteractiveEmailVerifier`, `IInteractiveSecondFactor`) with their results and errors, the surface's options, defaults
-and settings, and its locales (`InteractiveLocale`, `InteractiveMessages`).
+`IInteractivePasswordConfirmer`, `IInteractiveEmailVerifier`, `IInteractiveSecondFactor`,
+`IInteractiveSecondFactorEnroller`, `IInteractiveSecondFactorManager`) with their results and errors, the surface's
+options, defaults and settings, and its locales (`InteractiveLocale`, `InteractiveMessages`).
 
 ## Registration
 

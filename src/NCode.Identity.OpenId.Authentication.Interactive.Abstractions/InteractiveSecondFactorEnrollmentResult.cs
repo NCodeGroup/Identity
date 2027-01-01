@@ -1,0 +1,90 @@
+// Copyright © NCode Group
+// SPDX-License-Identifier: Apache-2.0
+
+using System.Diagnostics.CodeAnalysis;
+using JetBrains.Annotations;
+
+namespace NCode.Identity.OpenId.Authentication.Interactive;
+
+/// <summary>
+/// Describes the outcome of a step of an enrollment: the enrollment is pending, its credential is stored, or the step
+/// is refused with the error code the page shows.
+/// </summary>
+// See ADR-1566.
+[PublicAPI]
+public sealed class InteractiveSecondFactorEnrollmentResult
+{
+    /// <summary>
+    /// Creates the result for an enrollment that waits for its confirmation.
+    /// </summary>
+    /// <param name="enrollmentId">The handle of the pending enrollment.</param>
+    /// <returns>The <see cref="InteractiveSecondFactorEnrollmentResult"/> that carries the handle.</returns>
+    public static InteractiveSecondFactorEnrollmentResult Pending(string enrollmentId)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(enrollmentId);
+        return new InteractiveSecondFactorEnrollmentResult(enrollmentId, null, null);
+    }
+
+    /// <summary>
+    /// Creates the result for an enrollment whose credential is stored.
+    /// </summary>
+    /// <param name="credentialId">The identifier of the stored credential.</param>
+    /// <returns>The <see cref="InteractiveSecondFactorEnrollmentResult"/> that carries the identifier.</returns>
+    public static InteractiveSecondFactorEnrollmentResult Enrolled(string credentialId)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(credentialId);
+        return new InteractiveSecondFactorEnrollmentResult(null, credentialId, null);
+    }
+
+    /// <summary>
+    /// Creates the result for a step that the kind refuses.
+    /// </summary>
+    /// <param name="error">
+    /// The code that names the reason, one of the <see cref="InteractiveSecondFactorErrors"/> or a code of the kind.
+    /// </param>
+    /// <returns>The <see cref="InteractiveSecondFactorEnrollmentResult"/> that carries the error code.</returns>
+    public static InteractiveSecondFactorEnrollmentResult Refused(string error)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(error);
+        return new InteractiveSecondFactorEnrollmentResult(null, null, error);
+    }
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="InteractiveSecondFactorEnrollmentResult"/> class, of whose three
+    /// values the factory that calls it passes one.
+    /// </summary>
+    /// <param name="enrollmentId">The handle of the pending enrollment, or <see langword="null"/>.</param>
+    /// <param name="credentialId">The identifier of the stored credential, or <see langword="null"/>.</param>
+    /// <param name="error">The code that names the reason, or <see langword="null"/> when it is accepted.</param>
+    private InteractiveSecondFactorEnrollmentResult(
+        string? enrollmentId,
+        string? credentialId,
+        string? error
+    )
+    {
+        EnrollmentId = enrollmentId;
+        CredentialId = credentialId;
+        Error = error;
+    }
+
+    /// <summary>
+    /// Gets the handle of the pending enrollment, or <see langword="null"/> when none is pending.
+    /// </summary>
+    public string? EnrollmentId { get; }
+
+    /// <summary>
+    /// Gets the identifier of the stored credential, or <see langword="null"/> when none is stored.
+    /// </summary>
+    public string? CredentialId { get; }
+
+    /// <summary>
+    /// Gets the code that names the reason the step is refused, or <see langword="null"/> when it is accepted.
+    /// </summary>
+    public string? Error { get; }
+
+    /// <summary>
+    /// Gets a value indicating whether the step is accepted.
+    /// </summary>
+    [MemberNotNullWhen(false, nameof(Error))]
+    public bool IsAccepted => Error is null;
+}

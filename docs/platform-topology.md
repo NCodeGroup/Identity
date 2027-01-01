@@ -123,7 +123,7 @@ A tenant therefore has two lines of administrators above it: those of its teams,
 | --- | --- | --- | --- |
 | `GlobalAdmin` | The platform | Everything | Anything |
 | `TeamAdmin` | A team | The team, its child teams and their tenants | Child teams, tenants and what they hold |
-| `CellAdmin` | A cell | Every tenant the cell holds | Tenants in its cell, only of a team whose `tenant_creation_cells` setting names the cell |
+| `CellAdmin` | A cell | Every tenant the cell holds | Tenants in its cell, only of a team whose `tenant_creation_cells` setting names the cell. Nothing inside a tenant ([#1512](https://github.com/NCodeGroup/Identity/issues/1512)) |
 | `TenantAdmin` | A tenant | The tenant and everything in it | Clients, resource servers and other resources of the tenant |
 | `Owner` | One resource | That resource and everything beneath it | Nothing |
 
@@ -176,7 +176,7 @@ finish.
 | --- | --- |
 | Between tenants in one cell | Every query is limited to one tenant unless the code states why it reads across them, and PostgreSQL row-level security enforces the same rule. Each tenant has its own keys. |
 | Between cells | Each cell has its own database, Valkey and KMS keys, and no cell calls another. |
-| Between a cell and the directory | The cell proves its identity with its own private key and receives a five-minute token that only the directory accepts. A workload cell writes only its own record and the records of the tenants it holds. |
+| Between a cell and the directory | The cell proves its identity with its own private key and receives a short-lived token that only the directory accepts. A workload cell writes only its own record and the records of the tenants it holds. |
 | Between customers and the platform | The control-plane tenant signs in the platform's administrators. No customer's tenant can issue a token for the management API. |
 
 An end user's access to an application is a separate matter: the tenant signs the user in and issues the token, and the

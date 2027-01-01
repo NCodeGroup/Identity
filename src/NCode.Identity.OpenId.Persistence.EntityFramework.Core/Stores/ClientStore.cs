@@ -43,6 +43,51 @@ internal class ClientStore(
             },
         };
 
+    /// <summary>
+    /// Gets the columns that a list of clients reads, with the surrogate key that a page continues from. The query
+    /// neither joins nor tracks the secrets.
+    /// </summary>
+    private static Expression<
+        Func<ClientEntity, ProjectionRow<ClientSummaryProjection>>
+    > SummaryRow { get; } =
+        client => new ProjectionRow<ClientSummaryProjection>
+        {
+            Id = client.Id,
+            Projection = new ClientSummaryProjection
+            {
+                TenantId = client.Tenant.TenantId,
+                ClientId = client.ClientId,
+                ConcurrencyToken = client.ConcurrencyToken,
+                IsDisabled = client.IsDisabled,
+                PrincipalId = client.PrincipalId,
+                OwningNodeType = client.OwningNodeType,
+                OwningNodeId = client.OwningNodeId,
+                ResourceServerId =
+                    client.ResourceServer == null ? null : client.ResourceServer.ResourceServerId,
+            },
+        };
+
+    /// <summary>
+    /// Gets the columns that a copy of a client's configuration reads, with the surrogate key that a page continues
+    /// from. The query neither joins nor tracks the secrets.
+    /// </summary>
+    private static Expression<
+        Func<ClientEntity, ProjectionRow<ClientConfigurationProjection>>
+    > ConfigurationRow { get; } =
+        client => new ProjectionRow<ClientConfigurationProjection>
+        {
+            Id = client.Id,
+            Projection = new ClientConfigurationProjection
+            {
+                ClientId = client.ClientId,
+                IsDisabled = client.IsDisabled,
+                OwningNodeType = client.OwningNodeType,
+                ResourceServerId =
+                    client.ResourceServer == null ? null : client.ResourceServer.ResourceServerId,
+                Settings = client.SettingsJson,
+            },
+        };
+
     /// <inheritdoc />
     protected override IStoreProvider StoreProvider { get; } = storeProvider;
 
@@ -195,6 +240,64 @@ internal class ClientStore(
     )
     {
         var rows = DbContext.Clients.Select(SettingsRow);
+        return await GetProjectionPageAsync(rows, page, cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public async ValueTask<PagedResult<ClientSummaryProjection>> GetSummaryProjectionPageAsync(
+        PageRequest page,
+        CancellationToken cancellationToken
+    )
+    {
+        var rows = DbContext.Clients.Select(SummaryRow);
+        return await GetProjectionPageAsync(rows, page, cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public async ValueTask<
+        PagedResult<ClientSummaryProjection>
+    > GetSummaryProjectionPageByResourceServerAsync(
+        string resourceServerId,
+        PageRequest page,
+        CancellationToken cancellationToken
+    )
+    {
+        var normalizedResourceServerId = Normalize(resourceServerId);
+        var rows = DbContext
+            .Clients.Where(client =>
+                client.ResourceServer != null
+                && client.ResourceServer.NormalizedResourceServerId == normalizedResourceServerId
+            )
+            .Select(SummaryRow);
+        return await GetProjectionPageAsync(rows, page, cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public async ValueTask<
+        PagedResult<ClientSummaryProjection>
+    > GetSummaryProjectionPageByOwningNodeAsync(
+        string owningNodeType,
+        string owningNodeId,
+        PageRequest page,
+        CancellationToken cancellationToken
+    )
+    {
+        var normalizedOwningNodeId = Normalize(owningNodeId);
+        var rows = DbContext
+            .Clients.Where(client =>
+                client.OwningNodeType == owningNodeType
+                && client.NormalizedOwningNodeId == normalizedOwningNodeId
+            )
+            .Select(SummaryRow);
+        return await GetProjectionPageAsync(rows, page, cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public async ValueTask<
+        PagedResult<ClientConfigurationProjection>
+    > GetConfigurationProjectionPageAsync(PageRequest page, CancellationToken cancellationToken)
+    {
+        var rows = DbContext.Clients.Select(ConfigurationRow);
         return await GetProjectionPageAsync(rows, page, cancellationToken);
     }
 

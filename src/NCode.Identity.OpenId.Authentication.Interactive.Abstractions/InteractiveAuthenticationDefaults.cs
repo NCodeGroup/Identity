@@ -154,6 +154,18 @@ public static class InteractiveAuthenticationDefaults
     public const string EmailVerifyPath = "/account/email/verify";
 
     /// <summary>
+    /// The path, relative to the tenant's base, that begins a sign-in through a redirect connection. Its
+    /// <c>{name}</c> segment is the connection's name.
+    /// </summary>
+    public const string ConnectionStartPath = "/account/connections/{name}/start";
+
+    /// <summary>
+    /// The path, relative to the tenant's base, that completes a sign-in through a redirect connection. Its
+    /// <c>{name}</c> segment is the connection's name.
+    /// </summary>
+    public const string ConnectionCallbackPath = "/account/connections/{name}/callback";
+
+    /// <summary>
     /// The name of the JavaScript-readable cookie the login/consent pages echo back as the antiforgery request token,
     /// so the single-page surface can submit an antiforgery-protected form without the server rendering the token.
     /// </summary>
@@ -176,6 +188,13 @@ public static class InteractiveAuthenticationDefaults
     /// <c>Domain</c>).
     /// </summary>
     public const string PendingSignInCookieName = "__Host-NCode.Identity.Interactive.PendingSignIn";
+
+    /// <summary>
+    /// The name of the cookie that carries the browser's secret of a redirect sign-in. It is host-only (<c>__Host-</c>
+    /// prefix, <c>Path=/</c>, no <c>Domain</c>), so a tenant that is served under a path gets a name qualified by that
+    /// path.
+    /// </summary>
+    public const string RedirectSignInCookieName = "__Host-NCode.Identity.Interactive.RedirectSignIn";
 
     /// <summary>
     /// The name of the antiforgery cookie of the interactive surface. It is host-only (<c>__Host-</c> prefix,

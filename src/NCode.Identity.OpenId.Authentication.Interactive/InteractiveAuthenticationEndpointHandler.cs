@@ -9,6 +9,8 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 using NCode.Buffers;
 using NCode.Identity.AspNetCore;
 using NCode.Identity.OpenId.Authentication.Connections;
@@ -17,6 +19,7 @@ using NCode.Identity.OpenId.Authentication.Endpoints.Continue;
 using NCode.Identity.OpenId.Authentication.Endpoints.EndSession.Commands;
 using NCode.Identity.OpenId.Authentication.Endpoints.EndSession.Messages;
 using NCode.Identity.OpenId.Authentication.Endpoints.EndSession.Models;
+using NCode.Identity.OpenId.Authentication.Interactive.RedirectSignIn;
 using NCode.Identity.OpenId.Authentication.Passwords;
 using NCode.Identity.OpenId.Authentication.Sessions;
 using NCode.Identity.OpenId.Authentication.Subject;
@@ -61,7 +64,11 @@ internal sealed partial class InteractiveAuthenticationEndpointHandler(
     SinglePageBundle<InteractiveBundleShell> bundle,
     InteractiveSurfacePaths surfacePaths,
     ITenantEnvironmentCatalog tenantEnvironmentCatalog,
-    InteractiveLocaleSelector localeSelector
+    InteractiveLocaleSelector localeSelector,
+    IUpstreamPrincipalFactory upstreamPrincipalFactory,
+    RedirectSignInTransactions redirectSignInTransactions,
+    IOptions<InteractiveAuthenticationOptions> options,
+    ILogger<InteractiveAuthenticationEndpointHandler> logger
 ) : IEndpointProvider
 {
     // The `scope` form value that selects "sign out everywhere else" (retain the current session); any other value is a
@@ -80,6 +87,13 @@ internal sealed partial class InteractiveAuthenticationEndpointHandler(
     // The `error` query value the login and forgot-password pages read back when the posted connection is not
     // available.
     internal const string ConnectionUnavailableCode = "connection_unavailable";
+
+    // The `error` query value the login page reads back when a sign-in through a redirect connection does not
+    // complete.
+    internal const string ConnectionFailedCode = "connection_failed";
+
+    // The error code of the page a callback that no transaction explains gets.
+    internal const string SignInExpiredCode = "sign_in_expired";
 
     // The `error` and `status` query values the change-password page reads back to show its message.
     private const string ErrorQueryName = "error";
@@ -593,6 +607,7 @@ internal sealed partial class InteractiveAuthenticationEndpointHandler(
             InvalidCredentialsCode => messages.InvalidCredentialsError,
             ConnectionRequiredCode => messages.ConnectionRequiredError,
             ConnectionUnavailableCode => messages.ConnectionUnavailableError,
+            ConnectionFailedCode => messages.ConnectionFailedError,
             OpenIdProtocol.ErrorCodes.InvalidRequest => messages.MissingCredentialsError,
             OpenIdProtocol.ErrorCodes.AccessDenied => messages.AccessDeniedError,
             InteractiveEmailCodeErrors.TooManyCodes => messages.TooManyCodesError,
@@ -665,6 +680,11 @@ internal sealed partial class InteractiveAuthenticationEndpointHandler(
     private InteractiveSurfacePaths SurfacePaths { get; } = surfacePaths;
     private ITenantEnvironmentCatalog TenantEnvironmentCatalog { get; } = tenantEnvironmentCatalog;
     private InteractiveLocaleSelector LocaleSelector { get; } = localeSelector;
+    private IUpstreamPrincipalFactory UpstreamPrincipalFactory { get; } = upstreamPrincipalFactory;
+    private RedirectSignInTransactions RedirectSignInTransactions { get; } =
+        redirectSignInTransactions;
+    private IOptions<InteractiveAuthenticationOptions> Options { get; } = options;
+    private ILogger<InteractiveAuthenticationEndpointHandler> Logger { get; } = logger;
 
     /// <inheritdoc />
     public void Map(IEndpointRouteBuilder endpoints)
@@ -742,6 +762,23 @@ internal sealed partial class InteractiveAuthenticationEndpointHandler(
             InteractiveAuthenticationDefaults.LoginSecondFactorPath,
             PostSecondFactorChooserAsync
         );
+
+        // The callback's protection is the transaction bound to the browser, not antiforgery.
+        // See ADR-1562.
+        surface.MapPost(
+            InteractiveAuthenticationDefaults.ConnectionStartPath,
+            PostConnectionStartAsync
+        );
+        surface.MapGet(
+            InteractiveAuthenticationDefaults.ConnectionCallbackPath,
+            GetConnectionCallbackAsync
+        );
+        surface
+            .MapPost(
+                InteractiveAuthenticationDefaults.ConnectionCallbackPath,
+                PostConnectionCallbackAsync
+            )
+            .DisableAntiforgery();
 
         surface.MapGet(InteractiveAuthenticationDefaults.EmailPath, GetEmailPageAsync);
         surface.MapGet(InteractiveAuthenticationDefaults.EmailStatusPath, GetEmailStatusAsync);

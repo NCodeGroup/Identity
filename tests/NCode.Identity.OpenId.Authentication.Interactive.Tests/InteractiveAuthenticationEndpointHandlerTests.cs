@@ -9,12 +9,15 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Routing.Patterns;
 using Microsoft.AspNetCore.Routing.Template;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
 using Moq;
 using NCode.Buffers;
 using NCode.Identity.AspNetCore;
 using NCode.Identity.OpenId.Authentication.Connections;
 using NCode.Identity.OpenId.Authentication.Consent;
 using NCode.Identity.OpenId.Authentication.Endpoints.Continue;
+using NCode.Identity.OpenId.Authentication.Interactive.RedirectSignIn;
 using NCode.Identity.OpenId.Authentication.Passwords;
 using NCode.Identity.OpenId.Authentication.Sessions;
 using NCode.Identity.OpenId.Authentication.Subject;
@@ -3084,7 +3087,9 @@ public sealed class InteractiveAuthenticationEndpointHandlerTests : IDisposable
         IAuthenticationContextReferenceResolver? authenticationContextReferenceResolver = null,
         IPostCommitSecurityEffects? postCommitSecurityEffects = null,
         IAntiforgery? antiforgery = null,
-        ITenantEnvironmentCatalog? tenantEnvironmentCatalog = null
+        ITenantEnvironmentCatalog? tenantEnvironmentCatalog = null,
+        IUpstreamPrincipalFactory? upstreamPrincipalFactory = null,
+        RedirectSignInTransactions? redirectSignInTransactions = null
     ) =>
         new(
             credentialVerifier ?? MockRepository.Create<IInteractiveCredentialVerifier>().Object,
@@ -3110,7 +3115,18 @@ public sealed class InteractiveAuthenticationEndpointHandlerTests : IDisposable
                 serviceProvider.GetRequiredService<TemplateBinderFactory>()
             ),
             tenantEnvironmentCatalog ?? MockRepository.Create<ITenantEnvironmentCatalog>().Object,
-            new InteractiveLocaleSelector(localeCatalog)
+            new InteractiveLocaleSelector(localeCatalog),
+            upstreamPrincipalFactory ?? MockRepository.Create<IUpstreamPrincipalFactory>().Object,
+            redirectSignInTransactions
+                ?? new RedirectSignInTransactions(
+                    MockRepository.Create<NCode.Coordination.IRecordService>().Object,
+                    Options.Create(
+                        new NCode.Coordination.CoordinationHostOptions { Cluster = "test" }
+                    ),
+                    TimeProvider.System
+                ),
+            Options.Create(new InteractiveAuthenticationOptions()),
+            NullLogger<InteractiveAuthenticationEndpointHandler>.Instance
         );
 
     #endregion

@@ -34,6 +34,8 @@ export type ServerSecondFactorSetup = {
   readonly setupKey: string;
   /** The `otpauth:` address an authenticator app reads from a QR code. */
   readonly setupUri: string;
+  /** The number of characters the name the end-user gives it has at most. */
+  readonly maxNameLength: number;
 };
 
 /**
@@ -107,6 +109,7 @@ export function readSecondFactorPage(container: HTMLElement): ServerSecondFactor
     displayName: button.textContent!,
   }));
   const setupUri = container.querySelector('#setup-uri');
+  const factorName = container.querySelector<HTMLInputElement>('#factor-name');
 
   return {
     factors,
@@ -116,15 +119,17 @@ export function readSecondFactorPage(container: HTMLElement): ServerSecondFactor
     returnUrl: hiddenValueOf(container, 'ReturnUrl'),
     isDelivered: container.querySelector('#resend') !== null,
     otherKindsHref: container.querySelector('#other-kinds')?.getAttribute('href') ?? null,
-    setup: setupUri
-      ? {
-          kind: hiddenValueOf(container, 'kind'),
-          flow: hiddenValueOf(container, 'flow'),
-          kindName: textOf(container, 'h1'),
-          setupKey: textOf(container, '#setup-key'),
-          // An element's textContent is never null.
-          setupUri: setupUri.textContent!,
-        }
-      : null,
+    setup:
+      setupUri && factorName
+        ? {
+            kind: hiddenValueOf(container, 'kind'),
+            flow: hiddenValueOf(container, 'flow'),
+            kindName: textOf(container, 'h1'),
+            setupKey: textOf(container, '#setup-key'),
+            // An element's textContent is never null.
+            setupUri: setupUri.textContent!,
+            maxNameLength: factorName.maxLength,
+          }
+        : null,
   };
 }

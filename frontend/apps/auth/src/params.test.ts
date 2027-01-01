@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { en } from './i18n/en.js';
 import {
   describeEmailCodeError,
+  describeEnrollError,
   describeLoginError,
   describePasswordError,
   describeSecurityError,
@@ -303,12 +304,21 @@ describe('describeSecurityError', () => {
     ['invalid_password', en.securityErrors.invalidPassword],
     ['invalid_request', en.emailCodeErrors.missingFields],
     ['invalid_code', en.emailCodeErrors.invalidCode],
-    ['invalid_name', en.securityErrors.invalidName],
     ['enrollment_ended', en.securityErrors.enrollmentEnded],
     ['too_many_credentials', en.securityErrors.tooManyFactors],
     ['too_many_attempts', en.securityErrors.tooManyAttempts],
     ['another', en.securityErrors.unavailable],
   ])('maps %s', (error, message) => {
     expect(describeSecurityError(error, en)).toBe(message);
+  });
+});
+
+describe('describeEnrollError', () => {
+  it.each([
+    [null, null],
+    ['invalid_name', 'Enter a name of at most 40 characters.'],
+    ['enrollment_ended', en.securityErrors.enrollmentEnded],
+  ])('maps %s', (error, message) => {
+    expect(describeEnrollError(error, en, 40)).toBe(message);
   });
 });

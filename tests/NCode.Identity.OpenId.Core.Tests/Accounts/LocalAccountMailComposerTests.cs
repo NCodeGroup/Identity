@@ -105,7 +105,7 @@ public class LocalAccountMailComposerTests
                 SecurityEnrollButton = "SecurityEnrollButton",
                 AuthenticatorAppName = "AuthenticatorAppName",
                 InvalidPasswordError = "InvalidPasswordError",
-                InvalidNameError = "InvalidNameError",
+                InvalidNameErrorFormat = "InvalidNameErrorFormat",
                 EnrollmentEndedError = "EnrollmentEndedError",
                 TooManyFactorsError = "TooManyFactorsError",
                 SecondFactorUnavailableError = "SecondFactorUnavailableError",

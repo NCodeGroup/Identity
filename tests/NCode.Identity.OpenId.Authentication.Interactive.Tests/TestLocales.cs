@@ -98,7 +98,7 @@ internal static class TestLocales
                 SecurityEnrollButton = "Xx security enroll button",
                 AuthenticatorAppName = "Xx authenticator app name",
                 InvalidPasswordError = "Xx invalid password error",
-                InvalidNameError = "Xx invalid name error",
+                InvalidNameErrorFormat = "Xx invalid name error {0}",
                 EnrollmentEndedError = "Xx enrollment ended error",
                 TooManyFactorsError = "Xx too many factors error",
                 SecondFactorUnavailableError = "Xx second factor unavailable error",

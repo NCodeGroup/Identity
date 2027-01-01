@@ -49,6 +49,7 @@ NCode.Identity.OpenId.Authentication.Interactive.IInteractiveSecondFactorEnrolle
 NCode.Identity.OpenId.Authentication.Interactive.IInteractiveSecondFactorEnroller.GetDisplayName(NCode.Identity.OpenId.Authentication.Interactive.InteractiveLocale! locale) -> string!
 NCode.Identity.OpenId.Authentication.Interactive.IInteractiveSecondFactorEnroller.GetSetupOrDefaultAsync(NCode.Identity.OpenId.Authentication.Interactive.InteractiveSecondFactorEnrollmentContext! context, string! enrollmentId, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<NCode.Identity.OpenId.Authentication.Interactive.InteractiveSecondFactorSetup?>
 NCode.Identity.OpenId.Authentication.Interactive.IInteractiveSecondFactorEnroller.Kind.get -> string!
+NCode.Identity.OpenId.Authentication.Interactive.IInteractiveSecondFactorEnroller.MaxNameLength.get -> int
 NCode.Identity.OpenId.Authentication.Interactive.IInteractiveSecondFactorEnroller.RequiresScript.get -> bool
 NCode.Identity.OpenId.Authentication.Interactive.IInteractiveSecondFactorManager
 NCode.Identity.OpenId.Authentication.Interactive.IInteractiveSecondFactorManager.ListOrDefaultAsync(NCode.Identity.OpenId.Contexts.OpenIdContext! openIdContext, System.Security.Claims.ClaimsPrincipal! principal, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<System.Collections.Generic.IReadOnlyList<NCode.Identity.OpenId.Authentication.Interactive.InteractiveSecondFactorCredential!>?>
@@ -74,8 +75,8 @@ NCode.Identity.OpenId.Authentication.Interactive.InteractiveMessages.EnrollmentE
 NCode.Identity.OpenId.Authentication.Interactive.InteractiveMessages.EnrollmentEndedError.init -> void
 NCode.Identity.OpenId.Authentication.Interactive.InteractiveMessages.FactorNameLabel.get -> string!
 NCode.Identity.OpenId.Authentication.Interactive.InteractiveMessages.FactorNameLabel.init -> void
-NCode.Identity.OpenId.Authentication.Interactive.InteractiveMessages.InvalidNameError.get -> string!
-NCode.Identity.OpenId.Authentication.Interactive.InteractiveMessages.InvalidNameError.init -> void
+NCode.Identity.OpenId.Authentication.Interactive.InteractiveMessages.InvalidNameErrorFormat.get -> string!
+NCode.Identity.OpenId.Authentication.Interactive.InteractiveMessages.InvalidNameErrorFormat.init -> void
 NCode.Identity.OpenId.Authentication.Interactive.InteractiveMessages.InvalidPasswordError.get -> string!
 NCode.Identity.OpenId.Authentication.Interactive.InteractiveMessages.InvalidPasswordError.init -> void
 NCode.Identity.OpenId.Authentication.Interactive.InteractiveMessages.SecondFactorAddedMailBodyFormat.get -> string!

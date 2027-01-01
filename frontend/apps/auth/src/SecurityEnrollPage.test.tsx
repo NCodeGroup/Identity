@@ -11,6 +11,7 @@ const setup = {
   kindName: 'Authenticator app',
   setupKey: 'ABCD EFGH',
   setupUri: 'otpauth://totp/Acme:alice?secret=ABCDEFGH&issuer=Acme',
+  maxNameLength: 40,
 };
 
 function renderPage(props: Partial<SecurityEnrollPageProps>) {
@@ -69,6 +70,6 @@ describe('SecurityEnrollPage', () => {
     const code = screen.getByLabelText(new RegExp(`^${en.signInCode.code}`));
     expect(code).toHaveAttribute('inputmode', 'numeric');
     expect(code).toHaveFocus();
-    expect(screen.getByLabelText(en.security.name)).toHaveAttribute('maxlength', '64');
+    expect(screen.getByLabelText(en.security.name)).toHaveAttribute('maxlength', '40');
   });
 });

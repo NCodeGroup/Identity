@@ -156,7 +156,7 @@ public class InteractiveLocalesTests
             messages.SecurityEnrollButton,
             messages.AuthenticatorAppName,
             messages.InvalidPasswordError,
-            messages.InvalidNameError,
+            messages.InvalidNameErrorFormat,
             messages.EnrollmentEndedError,
             messages.TooManyFactorsError,
             messages.SecondFactorUnavailableError,
@@ -168,6 +168,7 @@ public class InteractiveLocalesTests
         ];
         Assert.All(values, value => Assert.False(string.IsNullOrWhiteSpace(value)));
         Assert.Contains("{0}", messages.ConsentPromptFormat, StringComparison.Ordinal);
+        Assert.Contains("{0}", messages.InvalidNameErrorFormat, StringComparison.Ordinal);
         string[] mailBodyFormats =
         [
             messages.VerificationMailBodyFormat,
@@ -222,9 +223,9 @@ public class InteractiveLocalesTests
     {
         // The bundle draws the same page over the one the server rendered, so a change to a page's wording in a shipped
         // locale is made on both sides; the bundle's catalog source is read from the build output, where the project
-        // links it. A sentence that places the application's name is a template literal in the catalog. The names of
-        // the kinds of second factor are left out: the bundle shows the ones the page carries, so its catalogs hold
-        // none.
+        // links it. A sentence that places a value, such as the application's name, is a template literal in the
+        // catalog. The names of the kinds of second factor are left out: the bundle shows the ones the page carries, so
+        // its catalogs hold none.
         var locale = Assert.Single(
             InteractiveLocales.All,
             candidate => candidate.LanguageTag == languageTag
@@ -305,7 +306,11 @@ public class InteractiveLocalesTests
             messages.FactorNameLabel,
             messages.SecurityEnrollButton,
             messages.InvalidPasswordError,
-            messages.InvalidNameError,
+            string.Format(
+                CultureInfo.InvariantCulture,
+                messages.InvalidNameErrorFormat,
+                "${maxLength}"
+            ),
             messages.EnrollmentEndedError,
             messages.TooManyFactorsError,
             messages.SecondFactorUnavailableError,

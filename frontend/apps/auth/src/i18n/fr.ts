@@ -185,7 +185,7 @@ export const fr: Messages = {
   },
   securityErrors: {
     invalidPassword: 'Le mot de passe est incorrect.',
-    invalidName: 'Saisissez un nom de 64 caractères au maximum.',
+    invalidNameFor: (maxLength) => `Saisissez un nom de ${maxLength} caractères au maximum.`,
     enrollmentEnded: 'Cette configuration est terminée. Recommencez.',
     tooManyFactors: 'Supprimez un second facteur avant d’en ajouter un autre.',
     unavailable:

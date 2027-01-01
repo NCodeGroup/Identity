@@ -76,12 +76,14 @@ authentication context, the audit trail and the end of sessions follow what the 
    session. A surface whose backend registers no kind asks for none, and refuses a sign-in that requires one with
    `access_denied`.
 3. **Enrollment is a second seam.** `IInteractiveSecondFactorEnroller` has one implementation per kind that an end user
-   enrolls, with `Kind`, `RequiresScript`, `GetDisplayName`, `CanEnrollAsync`, `BeginAsync`, `GetSetupOrDefaultAsync`
-   and `ConfirmAsync`. Each method takes one context object, with the end user, the connection, the page's locale and
-   the identifier of the session or the pending sign-in that the enrollment is bound to. `BeginAsync` returns the
-   enrollment's handle, and the page it redirects to reads what to set up with `GetSetupOrDefaultAsync`, so a page that
-   follows a wrong code shows it again. A mailed code has none, because there is nothing to enroll. A pending enrollment
-   is a coordination record in the tenant's keyspace
+   enrolls, with `Kind`, `RequiresScript`, `MaxNameLength`, `GetDisplayName`, `CanEnrollAsync`, `BeginAsync`,
+   `GetSetupOrDefaultAsync` and `ConfirmAsync`. Each method but `GetDisplayName` takes one context object, with the end
+   user, the connection, the page's locale and the identifier of the session or the pending sign-in that the enrollment
+   is bound to. `BeginAsync` returns the enrollment's handle, and the page it redirects to reads what to set up with
+   `GetSetupOrDefaultAsync`, so a page that follows a wrong code shows it again. `MaxNameLength` is the one source of
+   the length of a name: the host writes it into the name's field, and the message of a refused name and the bundle take
+   it from there. A mailed code has none, because there is nothing to enroll. A pending enrollment is a coordination
+   record in the tenant's keyspace
    ([ADR-1554](1554-the-hosts-compose-ncode-coordination-through-one-package-that-binds-the-configured-provider-and-requires-each-needs-guarantees.md)):
    a 256-bit handle names it, its key names the kind, the account and the session or the pending sign-in that began it
    too, its secret is an envelope under the tenant's master key with the purpose of item 5, bound to the account, the

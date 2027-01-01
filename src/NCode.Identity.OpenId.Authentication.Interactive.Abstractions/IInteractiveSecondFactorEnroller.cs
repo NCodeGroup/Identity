@@ -26,6 +26,13 @@ public interface IInteractiveSecondFactorEnroller
     bool RequiresScript { get; }
 
     /// <summary>
+    /// Gets the number of characters the name of a credential has at most. The enrollment page limits its field to it,
+    /// and <see cref="ConfirmAsync"/> refuses a longer name with
+    /// <see cref="InteractiveSecondFactorErrors.InvalidName"/>.
+    /// </summary>
+    int MaxNameLength { get; }
+
+    /// <summary>
     /// Gets the name of the kind in the language of a locale, such as "Authenticator app": the security page offers and
     /// lists the kind by it, and it names a credential whose end user gives it no name.
     /// </summary>

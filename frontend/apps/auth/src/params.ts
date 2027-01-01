@@ -317,7 +317,7 @@ export function describeEmailCodeError(error: string | null, messages: Messages)
   }
 }
 
-/** Maps an error code of the security pages to the page's message for it. */
+/** Maps an error code of the security page or the confirmation page to the page's message for it. */
 export function describeSecurityError(error: string | null, messages: Messages): string | null {
   switch (error) {
     case null:
@@ -328,8 +328,6 @@ export function describeSecurityError(error: string | null, messages: Messages):
       return messages.emailCodeErrors.missingFields;
     case 'invalid_code':
       return messages.emailCodeErrors.invalidCode;
-    case 'invalid_name':
-      return messages.securityErrors.invalidName;
     case 'enrollment_ended':
       return messages.securityErrors.enrollmentEnded;
     case 'too_many_credentials':
@@ -339,4 +337,15 @@ export function describeSecurityError(error: string | null, messages: Messages):
     default:
       return messages.securityErrors.unavailable;
   }
+}
+
+/** Maps an error code of the enrollment page to its message, which names the limit when the name is refused. */
+export function describeEnrollError(
+  error: string | null,
+  messages: Messages,
+  maxNameLength: number,
+): string | null {
+  return error === 'invalid_name'
+    ? messages.securityErrors.invalidNameFor(maxNameLength)
+    : describeSecurityError(error, messages);
 }

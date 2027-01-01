@@ -186,7 +186,7 @@ export const de: Messages = {
   },
   securityErrors: {
     invalidPassword: 'Das Passwort ist falsch.',
-    invalidName: 'Geben Sie einen Namen mit höchstens 64 Zeichen ein.',
+    invalidNameFor: (maxLength) => `Geben Sie einen Namen mit höchstens ${maxLength} Zeichen ein.`,
     enrollmentEnded: 'Diese Einrichtung ist beendet. Beginnen Sie erneut.',
     tooManyFactors: 'Entfernen Sie einen zweiten Faktor, bevor Sie einen weiteren hinzufügen.',
     unavailable:

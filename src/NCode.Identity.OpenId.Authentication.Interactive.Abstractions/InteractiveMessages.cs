@@ -435,9 +435,10 @@ public sealed record InteractiveMessages
     public required string InvalidPasswordError { get; init; }
 
     /// <summary>
-    /// Gets the message shown when the name of a second factor is too long.
+    /// Gets the message shown when the name of a second factor is refused, in which the <c>{0}</c> placeholder stands
+    /// for the number of characters a name has at most.
     /// </summary>
-    public required string InvalidNameError { get; init; }
+    public required string InvalidNameErrorFormat { get; init; }
 
     /// <summary>
     /// Gets the message shown when a pending second factor expired or took too many wrong codes.

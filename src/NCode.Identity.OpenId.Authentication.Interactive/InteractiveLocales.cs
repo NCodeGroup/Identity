@@ -130,7 +130,7 @@ public static class InteractiveLocales
                 SecurityEnrollButton = "Add",
                 AuthenticatorAppName = "Authenticator app",
                 InvalidPasswordError = "The password is incorrect.",
-                InvalidNameError = "Enter a name of at most 64 characters.",
+                InvalidNameErrorFormat = "Enter a name of at most {0} characters.",
                 EnrollmentEndedError = "This setup has ended. Start again.",
                 TooManyFactorsError = "Remove a second factor before you add another.",
                 SecondFactorUnavailableError =
@@ -258,7 +258,7 @@ public static class InteractiveLocales
                 SecurityEnrollButton = "Hinzufügen",
                 AuthenticatorAppName = "Authentifizierungs-App",
                 InvalidPasswordError = "Das Passwort ist falsch.",
-                InvalidNameError = "Geben Sie einen Namen mit höchstens 64 Zeichen ein.",
+                InvalidNameErrorFormat = "Geben Sie einen Namen mit höchstens {0} Zeichen ein.",
                 EnrollmentEndedError = "Diese Einrichtung ist beendet. Beginnen Sie erneut.",
                 TooManyFactorsError =
                     "Entfernen Sie einen zweiten Faktor, bevor Sie einen weiteren hinzufügen.",
@@ -382,7 +382,7 @@ public static class InteractiveLocales
                 SecurityEnrollButton = "Añadir",
                 AuthenticatorAppName = "Aplicación de autenticación",
                 InvalidPasswordError = "La contraseña es incorrecta.",
-                InvalidNameError = "Introduzca un nombre de 64 caracteres como máximo.",
+                InvalidNameErrorFormat = "Introduzca un nombre de {0} caracteres como máximo.",
                 EnrollmentEndedError = "Esta configuración ha terminado. Empiece de nuevo.",
                 TooManyFactorsError = "Quite un segundo factor antes de añadir otro.",
                 SecondFactorUnavailableError =
@@ -506,7 +506,7 @@ public static class InteractiveLocales
                 SecurityEnrollButton = "Ajouter",
                 AuthenticatorAppName = "Application d’authentification",
                 InvalidPasswordError = "Le mot de passe est incorrect.",
-                InvalidNameError = "Saisissez un nom de 64 caractères au maximum.",
+                InvalidNameErrorFormat = "Saisissez un nom de {0} caractères au maximum.",
                 EnrollmentEndedError = "Cette configuration est terminée. Recommencez.",
                 TooManyFactorsError = "Supprimez un second facteur avant d’en ajouter un autre.",
                 SecondFactorUnavailableError =

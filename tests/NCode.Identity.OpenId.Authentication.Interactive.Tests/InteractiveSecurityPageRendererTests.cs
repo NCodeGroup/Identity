@@ -208,7 +208,7 @@ public sealed class InteractiveSecurityPageRendererTests
             {
                 ErrorMessage = "An error",
             },
-            new InteractiveSecurityEnrollView("totp", "Authenticator app", "flow-1", setup)
+            new InteractiveSecurityEnrollView("totp", "Authenticator app", "flow-1", 40, setup)
         );
         var html = writer.WrittenSpan.ToString();
 
@@ -222,7 +222,7 @@ public sealed class InteractiveSecurityPageRendererTests
         AssertContains("name=\"flow\" value=\"flow-1\"", html);
         AssertContains("id=\"code\" name=\"code\" type=\"text\"", html);
         AssertContains("id=\"factor-name\" name=\"name\"", html);
-        AssertContains("maxlength=\"64\" value=\"Authenticator app\"", html);
+        AssertContains("maxlength=\"40\" value=\"Authenticator app\"", html);
         AssertContains(TokenField, html);
         AssertContains(LocaleField, html);
         AssertContains("An error", html);

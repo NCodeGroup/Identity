@@ -194,7 +194,8 @@ export type Messages = {
   /** The messages the security pages show for the `error` codes the host redirects back with. */
   readonly securityErrors: {
     readonly invalidPassword: string;
-    readonly invalidName: string;
+    /** The message of a refused name, given the number of characters a name has at most. */
+    readonly invalidNameFor: (maxLength: number) => string;
     readonly enrollmentEnded: string;
     readonly tooManyFactors: string;
     readonly unavailable: string;

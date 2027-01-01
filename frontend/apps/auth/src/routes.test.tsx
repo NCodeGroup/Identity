@@ -279,6 +279,7 @@ describe('resolveRoute', () => {
         kindName: totpKind.displayName,
         setupKey: 'ABCD EFGH',
         setupUri: 'otpauth://totp/a:b',
+        maxNameLength: 40,
       },
     });
     const wrongCode = renderRoute({ ...context, serverPage });

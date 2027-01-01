@@ -81,7 +81,8 @@ describe('readSecondFactorPage', () => {
       pageOf(`<h1>Authenticator app</h1><code id="setup-key">ABCD EFGH</code>
         <code id="setup-uri">otpauth://totp/a:b?secret=ABCDEFGH&amp;issuer=a</code>
         <form><input type="hidden" name="kind" value="totp">
-        <input type="hidden" name="flow" value="flow-1"></form>`),
+        <input type="hidden" name="flow" value="flow-1">
+        <input id="factor-name" name="name" maxlength="40" value="Authenticator app"></form>`),
     );
 
     expect(page.setup).toEqual({
@@ -90,6 +91,7 @@ describe('readSecondFactorPage', () => {
       kindName: 'Authenticator app',
       setupKey: 'ABCD EFGH',
       setupUri: 'otpauth://totp/a:b?secret=ABCDEFGH&issuer=a',
+      maxNameLength: 40,
     });
   });
 });

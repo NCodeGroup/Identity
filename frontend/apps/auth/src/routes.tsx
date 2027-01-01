@@ -18,6 +18,7 @@ import { SessionsPage } from './SessionsPage.js';
 import { SignInCodePage } from './SignInCodePage.js';
 import {
   describeEmailCodeError,
+  describeEnrollError,
   describePasswordError,
   describeSecurityError,
   isAccountPath,
@@ -168,7 +169,7 @@ const ROUTES: readonly Route[] = [
           <SecurityEnrollPage
             antiforgeryToken={antiforgeryToken}
             setup={setup}
-            errorMessage={describeSecurityError(errorCode ?? null, messages)}
+            errorMessage={describeEnrollError(errorCode ?? null, messages, setup.maxNameLength)}
           />
         </Suspense>
       ) : (

@@ -183,7 +183,7 @@ export const en: Messages = {
   },
   securityErrors: {
     invalidPassword: 'The password is incorrect.',
-    invalidName: 'Enter a name of at most 64 characters.',
+    invalidNameFor: (maxLength) => `Enter a name of at most ${maxLength} characters.`,
     enrollmentEnded: 'This setup has ended. Start again.',
     tooManyFactors: 'Remove a second factor before you add another.',
     unavailable: 'No second factor can confirm this change. Contact your administrator.',

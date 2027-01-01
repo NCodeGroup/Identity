@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 using System.Diagnostics.CodeAnalysis;
+using System.Globalization;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -148,7 +149,7 @@ internal sealed class InteractiveSecurityEndpointHandler(
     }
 
     /// <summary>
-    /// Maps the error code a security page receives to the page's message for it.
+    /// Maps the error code the security page or the confirmation page receives to the page's message for it.
     /// </summary>
     /// <param name="error">The error code, or <see langword="null"/>.</param>
     /// <param name="messages">The messages in the language of the page.</param>
@@ -160,12 +161,32 @@ internal sealed class InteractiveSecurityEndpointHandler(
             InvalidPasswordCode => messages.InvalidPasswordError,
             InteractivePasswordChangeErrors.InvalidRequest => messages.MissingFieldsError,
             InteractiveSecondFactorErrors.InvalidCode => messages.InvalidCodeError,
-            InteractiveSecondFactorErrors.InvalidName => messages.InvalidNameError,
             InteractiveSecondFactorErrors.EnrollmentEnded => messages.EnrollmentEndedError,
             InteractiveSecondFactorErrors.TooManyCredentials => messages.TooManyFactorsError,
             InteractiveSecondFactorErrors.TooManyAttempts => messages.ConfirmTooManyAttemptsError,
             _ => messages.SecondFactorUnavailableError,
         };
+
+    /// <summary>
+    /// Maps the error code the enrollment page receives to the page's message for it, which names the limit of the
+    /// field when the name is refused.
+    /// </summary>
+    /// <param name="error">The error code, or <see langword="null"/>.</param>
+    /// <param name="messages">The messages in the language of the page.</param>
+    /// <param name="maxNameLength">The number of characters the name of the second factor has at most.</param>
+    /// <returns>The message, or <see langword="null"/> when there is no error.</returns>
+    internal static string? DescribeEnrollError(
+        string? error,
+        InteractiveMessages messages,
+        int maxNameLength
+    ) =>
+        error == InteractiveSecondFactorErrors.InvalidName
+            ? string.Format(
+                CultureInfo.InvariantCulture,
+                messages.InvalidNameErrorFormat,
+                maxNameLength
+            )
+            : DescribeError(error, messages);
 
     /// <summary>
     /// Serves the security page with the end user's second factors and the kinds they can add. A request without an
@@ -477,12 +498,17 @@ internal sealed class InteractiveSecurityEndpointHandler(
             security,
             httpContext.RequestAborted
         );
+        var maxNameLength = enroller.MaxNameLength;
         var form = new InteractivePageForm(tokens)
         {
-            ErrorMessage = DescribeError(errorQueryValue, frame.Locale.Messages),
+            ErrorMessage = DescribeEnrollError(
+                errorQueryValue,
+                frame.Locale.Messages,
+                maxNameLength
+            ),
         };
         var kindName = enroller.GetDisplayName(frame.Locale);
-        var view = new InteractiveSecurityEnrollView(kind, kindName, flowId, setup);
+        var view = new InteractiveSecurityEnrollView(kind, kindName, flowId, maxNameLength, setup);
         var html = InteractiveHtmlResult.CreateSensitiveBuffer();
         InteractiveAuthenticationPageRenderer.RenderSecurityEnrollPage(html, frame, form, view);
         return new InteractiveHtmlResult(html, security.Policy);

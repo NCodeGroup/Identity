@@ -93,7 +93,7 @@ export function SecurityEnrollPage({
           defaultValue={setup.kindName}
           autoComplete="off"
           fullWidth
-          slotProps={{ htmlInput: { maxLength: 64 } }}
+          slotProps={{ htmlInput: { maxLength: setup.maxNameLength } }}
         />
         <Button id="enroll" type="submit" variant="contained" fullWidth>
           {text.enroll}

@@ -104,6 +104,9 @@ internal sealed class LocalAccountTotpEnroller(
     public bool RequiresScript => false;
 
     /// <inheritdoc />
+    public int MaxNameLength => AccountMaxLengths.CredentialName;
+
+    /// <inheritdoc />
     public string GetDisplayName(InteractiveLocale locale) => locale.Messages.AuthenticatorAppName;
 
     /// <summary>
@@ -112,10 +115,10 @@ internal sealed class LocalAccountTotpEnroller(
     /// <param name="name">The name as the end user typed it.</param>
     /// <returns>The name without the white space around it, or <see langword="null"/> when it is empty, too long or
     /// holds a control character.</returns>
-    private static string? NormalizeNameOrDefault(string name)
+    private string? NormalizeNameOrDefault(string name)
     {
         var trimmed = name.Trim();
-        if (trimmed.Length is 0 or > AccountMaxLengths.CredentialName)
+        if (trimmed.Length is 0 || trimmed.Length > MaxNameLength)
             return null;
 
         foreach (var character in trimmed)

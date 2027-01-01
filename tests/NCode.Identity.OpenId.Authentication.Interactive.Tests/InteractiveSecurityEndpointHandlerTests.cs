@@ -564,7 +564,6 @@ public sealed class InteractiveSecurityEndpointHandlerTests : IAsyncLifetime
             ["invalid_password"] = messages.InvalidPasswordError,
             ["invalid_request"] = messages.MissingFieldsError,
             ["invalid_code"] = messages.InvalidCodeError,
-            ["invalid_name"] = messages.InvalidNameError,
             ["enrollment_ended"] = messages.EnrollmentEndedError,
             ["too_many_credentials"] = messages.TooManyFactorsError,
             ["too_many_attempts"] = messages.ConfirmTooManyAttemptsError,
@@ -576,6 +575,27 @@ public sealed class InteractiveSecurityEndpointHandlerTests : IAsyncLifetime
                 message,
                 InteractiveSecurityEndpointHandler.DescribeError(error, messages)
             );
+    }
+
+    #endregion
+
+    #region DescribeEnrollError Tests
+
+    [Theory]
+    [InlineData(null, null)]
+    [InlineData("invalid_name", "Xx invalid name error 40")]
+    [InlineData("enrollment_ended", "Xx enrollment ended error")]
+    public void DescribeEnrollError_Code_HasItsMessage(string? error, string? expected)
+    {
+        var messages = TestLocales.Xx.Messages;
+
+        var message = InteractiveSecurityEndpointHandler.DescribeEnrollError(
+            error,
+            messages,
+            maxNameLength: 40
+        );
+
+        Assert.Equal(expected, message);
     }
 
     #endregion
@@ -1090,6 +1110,7 @@ public sealed class InteractiveSecurityEndpointHandlerTests : IAsyncLifetime
     {
         SetupPage();
         SetupEnrollerName();
+        MockEnroller.SetupGet(x => x.MaxNameLength).Returns(40).Verifiable();
         SetupReadProof();
         SetupCredentials([]);
         Proof = CreateProof();
@@ -1109,7 +1130,8 @@ public sealed class InteractiveSecurityEndpointHandlerTests : IAsyncLifetime
         var html = await ReadHtmlAsync(result, CancellationToken.None);
         Assert.Contains("ABCD EFGH", html, StringComparison.Ordinal);
         Assert.Contains("value=\"flow-1\"", html, StringComparison.Ordinal);
-        Assert.Contains(TestLocales.Xx.Messages.InvalidNameError, html, StringComparison.Ordinal);
+        Assert.Contains("maxlength=\"40\"", html, StringComparison.Ordinal);
+        Assert.Contains("Xx invalid name error 40", html, StringComparison.Ordinal);
     }
 
     [Fact]

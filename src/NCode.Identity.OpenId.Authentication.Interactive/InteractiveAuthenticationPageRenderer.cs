@@ -759,8 +759,11 @@ internal static class InteractiveAuthenticationPageRenderer
             writer,
             "</label><br /><input id=\"factor-name\" name=\""
                 + FactorNameFieldName
-                + "\" type=\"text\" autocomplete=\"off\" maxlength=\"64\" value=\""
+                + "\" type=\"text\" autocomplete=\"off\" maxlength=\""
         );
+        var maxNameLength = view.MaxNameLength.ToString(CultureInfo.InvariantCulture);
+        Write(writer, maxNameLength);
+        Write(writer, "\" value=\"");
         WriteEncoded(writer, view.KindName);
         Write(writer, "\" /></p><button id=\"enroll\" type=\"submit\">");
         WriteEncoded(writer, messages.SecurityEnrollButton);

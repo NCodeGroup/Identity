@@ -13,6 +13,7 @@ const NCode.Identity.OpenId.Management.Auditing.ManagementResourceTypes.Principa
 const NCode.Identity.OpenId.Management.Auditing.ManagementResourceTypes.ResourceServer = "resource_server" -> string!
 const NCode.Identity.OpenId.Management.Auditing.ManagementResourceTypes.ResourceServerScope = "resource_server.scope" -> string!
 const NCode.Identity.OpenId.Management.Auditing.ManagementResourceTypes.ResourceServerSecret = "resource_server.secret" -> string!
+const NCode.Identity.OpenId.Management.Auditing.ManagementResourceTypes.ConnectionSecret = "connection.secret" -> string!
 const NCode.Identity.OpenId.Management.Auditing.ManagementResourceTypes.Platform = "platform" -> string!
 const NCode.Identity.OpenId.Management.Auditing.ManagementResourceTypes.Tenant = "tenant" -> string!
 const NCode.Identity.OpenId.Management.Auditing.ManagementResourceTypes.TenantSecret = "tenant.secret" -> string!
@@ -448,6 +449,7 @@ NCode.Identity.OpenId.Management.Auditing.IManagementAuditRecorder.RecordResourc
 NCode.Identity.OpenId.Management.Auditing.IManagementAuditRecorder.RecordResourceServerChangedAsync(Microsoft.AspNetCore.Http.HttpContext! httpContext, string! tenantId, string! resourceServerId, string! changeType, System.Text.Json.JsonElement? resourceValues) -> System.Threading.Tasks.ValueTask
 NCode.Identity.OpenId.Management.Auditing.IManagementAuditRecorder.RecordResourceServerScopeChangedAsync(Microsoft.AspNetCore.Http.HttpContext! httpContext, string! tenantId, string! resourceServerId, string! scopeValue, string! changeType, System.Text.Json.JsonElement? resourceValues) -> System.Threading.Tasks.ValueTask
 NCode.Identity.OpenId.Management.Auditing.IManagementAuditRecorder.RecordResourceServerSecretChangedAsync(Microsoft.AspNetCore.Http.HttpContext! httpContext, string! tenantId, string! resourceServerId, string! secretId, string! changeType, System.Text.Json.JsonElement? resourceValues) -> System.Threading.Tasks.ValueTask
+NCode.Identity.OpenId.Management.Auditing.IManagementAuditRecorder.RecordConnectionSecretChangedAsync(Microsoft.AspNetCore.Http.HttpContext! httpContext, string! tenantId, string! connectionId, string! secretId, string! changeType, System.Text.Json.JsonElement? resourceValues) -> System.Threading.Tasks.ValueTask
 NCode.Identity.OpenId.Management.Auditing.IManagementAuditRecorder.RecordTenantChangedAsync(Microsoft.AspNetCore.Http.HttpContext! httpContext, string! teamId, string! tenantId, string! changeType, System.Text.Json.JsonElement? resourceValues) -> System.Threading.Tasks.ValueTask
 NCode.Identity.OpenId.Management.Auditing.IManagementAuditRecorder.RecordTenantSecretChangedAsync(Microsoft.AspNetCore.Http.HttpContext! httpContext, string! tenantId, string! secretId, string! changeType, System.Text.Json.JsonElement? resourceValues) -> System.Threading.Tasks.ValueTask
 NCode.Identity.OpenId.Management.Auditing.ManagementAuditEventNames
@@ -458,8 +460,11 @@ NCode.Identity.OpenId.Management.Auditing.ResourceServerScopeChangedAuditEvent
 NCode.Identity.OpenId.Management.Auditing.ResourceServerScopeChangedAuditEvent.ResourceServerId.get -> string!
 NCode.Identity.OpenId.Management.Auditing.ResourceServerScopeChangedAuditEvent.ResourceServerId.init -> void
 NCode.Identity.OpenId.Management.Auditing.ResourceServerSecretChangedAuditEvent
+NCode.Identity.OpenId.Management.Auditing.ConnectionSecretChangedAuditEvent
 NCode.Identity.OpenId.Management.Auditing.ResourceServerSecretChangedAuditEvent.ResourceServerId.get -> string!
+NCode.Identity.OpenId.Management.Auditing.ConnectionSecretChangedAuditEvent.ConnectionId.get -> string!
 NCode.Identity.OpenId.Management.Auditing.ResourceServerSecretChangedAuditEvent.ResourceServerId.init -> void
+NCode.Identity.OpenId.Management.Auditing.ConnectionSecretChangedAuditEvent.ConnectionId.init -> void
 NCode.Identity.OpenId.Management.Auditing.PlatformChangedAuditEvent
 NCode.Identity.OpenId.Management.Auditing.TenantChangedAuditEvent
 NCode.Identity.OpenId.Management.Auditing.TenantSecretChangedAuditEvent
@@ -1130,6 +1135,7 @@ override NCode.Identity.OpenId.Management.Auditing.SessionsRevokedAuditEvent.Res
 override NCode.Identity.OpenId.Management.Auditing.ResourceServerChangedAuditEvent.ResourceType.get -> string!
 override NCode.Identity.OpenId.Management.Auditing.ResourceServerScopeChangedAuditEvent.ResourceType.get -> string!
 override NCode.Identity.OpenId.Management.Auditing.ResourceServerSecretChangedAuditEvent.ResourceType.get -> string!
+override NCode.Identity.OpenId.Management.Auditing.ConnectionSecretChangedAuditEvent.ResourceType.get -> string!
 override NCode.Identity.OpenId.Management.Auditing.PlatformChangedAuditEvent.ResourceType.get -> string!
 override NCode.Identity.OpenId.Management.Auditing.TenantChangedAuditEvent.ResourceType.get -> string!
 override NCode.Identity.OpenId.Management.Auditing.TenantSecretChangedAuditEvent.ResourceType.get -> string!

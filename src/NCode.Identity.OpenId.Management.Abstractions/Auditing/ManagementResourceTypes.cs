@@ -59,6 +59,11 @@ public static class ManagementResourceTypes
     public const string Connection = "connection";
 
     /// <summary>
+    /// A secret belonging to a tenant's connection.
+    /// </summary>
+    public const string ConnectionSecret = "connection.secret";
+
+    /// <summary>
     /// A scope belonging to a resource server.
     /// </summary>
     public const string ResourceServerScope = "resource_server.scope";

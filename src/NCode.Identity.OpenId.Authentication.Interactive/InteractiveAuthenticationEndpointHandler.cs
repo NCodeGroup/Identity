@@ -141,8 +141,8 @@ internal sealed class InteractiveAuthenticationEndpointHandler(
     private const string NotDeliveredValue = "false";
 
     /// <summary>
-    /// The description of the error that refuses a sign-in whose connection requires a second factor the account
-    /// cannot complete.
+    /// The description of the error that refuses a sign-in whose connection requires a second factor the account cannot
+    /// complete.
     /// </summary>
     private const string SecondFactorUnavailableDescription =
         "The connection requires a second factor this account cannot complete.";
@@ -2696,8 +2696,8 @@ internal sealed class InteractiveAuthenticationEndpointHandler(
     {
         var states = new Dictionary<IInteractiveSecondFactor, InteractiveSecondFactorState>();
 
-        // An account that holds an authenticator is always asked for a factor, whatever the connection requires, so
-        // the standalone kinds' states are read before the settings. See ADR-1566.
+        // An account that holds an authenticator is always asked for a factor, whatever the connection requires, so the
+        // standalone kinds' states are read before the settings. See ADR-1566.
         var holdsStandalone = false;
         foreach (var factor in SecondFactorCatalog.Factors)
         {

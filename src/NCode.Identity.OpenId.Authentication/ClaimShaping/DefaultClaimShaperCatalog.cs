@@ -105,6 +105,12 @@ internal sealed class DefaultClaimShaperCatalog : IClaimShaperCatalog
         return applying.Count == order.Count ? order : applying;
     }
 
+    /// <summary>
+    /// Determines whether a selection holds a shaper's name.
+    /// </summary>
+    /// <param name="selection">The shaper names a client selects.</param>
+    /// <param name="name">The name of the registered shaper.</param>
+    /// <returns><see langword="true"/> when the selection holds the name, compared ordinally.</returns>
     private static bool Contains(IReadOnlyCollection<string> selection, string name)
     {
         foreach (var selected in selection)

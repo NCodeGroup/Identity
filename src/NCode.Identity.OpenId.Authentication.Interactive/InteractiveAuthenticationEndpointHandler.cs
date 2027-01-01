@@ -101,16 +101,35 @@ internal sealed class InteractiveAuthenticationEndpointHandler(
     // The `status` query value the email page reads back to tell the end user that the address is verified.
     private const string EmailVerifiedStatus = "verified";
 
-    // The prefix of the account key under which the attempts of the kinds that raise the authentication context count.
+    /// <summary>
+    /// The prefix of the account key under which the attempts of the kinds that raise the authentication context count.
+    /// </summary>
     private const string SecondFactorAttemptKeyPrefix = "second-factor:";
 
     // The items the pending sign-in cookie carries beside the principal: the kind of the second factor, the handle of
     // its flow, whether it delivered a code, the kinds offered to the end user, the local URL the sign-in returns to
     // and the language tag of the page the end user signed in on.
+
+    /// <summary>
+    /// The pending sign-in item that holds the kind of the second factor.
+    /// </summary>
     private const string SecondFactorKindItem = "second_factor_kind";
+
+    /// <summary>
+    /// The pending sign-in item that holds the handle of the second factor's flow.
+    /// </summary>
     private const string SecondFactorFlowItem = "second_factor_flow";
+
+    /// <summary>
+    /// The pending sign-in item that holds whether the second factor delivered a code.
+    /// </summary>
     private const string SecondFactorDeliveredItem = "second_factor_delivered";
+
+    /// <summary>
+    /// The pending sign-in item that holds the kinds of second factor offered to the end user.
+    /// </summary>
     private const string SecondFactorKindsItem = "second_factor_kinds";
+
     private const string ReturnUrlItem = "return_url";
     private const string UiLocalesItem = InteractiveAuthenticationPageRenderer.UiLocalesFieldName;
 

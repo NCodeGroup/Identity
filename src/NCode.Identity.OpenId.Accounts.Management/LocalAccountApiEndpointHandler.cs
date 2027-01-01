@@ -1536,6 +1536,15 @@ internal class LocalAccountApiEndpointHandler(
     /// Removes one second factor of a local account, or every one when no credential is named, then ends the sessions
     /// of the account's principal and audits the removal without any name, secret or data.
     /// </summary>
+    /// <param name="httpContext">The context of the current request.</param>
+    /// <param name="tenantId">The identifier of the tenant.</param>
+    /// <param name="connectionId">The identifier of the connection.</param>
+    /// <param name="localAccountId">The identifier of the local account.</param>
+    /// <param name="credentialId">
+    /// The identifier of the second factor to remove, or <see langword="null"/> to remove every second factor.
+    /// </param>
+    /// <param name="cancellationToken">The token to monitor for cancellation requests.</param>
+    /// <returns>The result of the request, which is an error when the caller or the target is refused.</returns>
     private async ValueTask<IResult> RemoveSecondFactorsCoreAsync(
         HttpContext httpContext,
         string tenantId,

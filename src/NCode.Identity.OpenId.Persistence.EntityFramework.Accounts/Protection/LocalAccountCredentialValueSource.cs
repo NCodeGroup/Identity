@@ -23,14 +23,29 @@ internal sealed class LocalAccountCredentialValueSource(
     ISecretProtectorProvider protectorProvider
 ) : IProtectedValueSource
 {
+    /// <summary>
+    /// The number of credentials that a page reads and rewraps at once.
+    /// </summary>
     private const int PageSize = 100;
 
+    /// <summary>
+    /// The number of times a page is read and rewrapped again after another writer changed one of its rows.
+    /// </summary>
     private const int MaxAttempts = 3;
 
+    /// <summary>
+    /// Gets the factory that creates the unit of work of each page.
+    /// </summary>
     private IStoreManagerFactory StoreManagerFactory { get; } = storeManagerFactory;
 
+    /// <summary>
+    /// Gets the accessor that scopes each page to its tenant.
+    /// </summary>
     private IAmbientTenantAccessor AmbientTenantAccessor { get; } = ambientTenantAccessor;
 
+    /// <summary>
+    /// Gets the provider of the protectors that rewrap a secret and read the master key its envelope names.
+    /// </summary>
     private ISecretProtectorProvider ProtectorProvider { get; } = protectorProvider;
 
     /// <inheritdoc />
@@ -114,13 +129,25 @@ internal sealed class LocalAccountCredentialValueSource(
         return found;
     }
 
+    /// <summary>
+    /// Gets the database context of the store manager's unit of work.
+    /// </summary>
+    /// <param name="storeManager">The store manager of the unit of work.</param>
+    /// <returns>The database context that holds the credentials.</returns>
     private static OpenIdDbContext GetDbContext(IStoreManager storeManager) =>
         storeManager.GetService(typeof(OpenIdDbContext)) as OpenIdDbContext
         ?? throw new InvalidOperationException(
             "The store manager does not provide an OpenIdDbContext, which the credential value source requires."
         );
 
-    // A row that still holds the prefix names the key until it is rewrapped, so the page follows the surrogate key.
+    /// <summary>
+    /// Gets the query for one page of the credentials whose protected secret still holds a master key's prefix. A row
+    /// that still holds the prefix names the key until it is rewrapped, so the page follows the surrogate key.
+    /// </summary>
+    /// <param name="dbContext">The database context that holds the credentials.</param>
+    /// <param name="prefix">The prefix that the master key's envelopes start with.</param>
+    /// <param name="cursor">The key that the previous page ended at, or <see langword="null"/> for the first.</param>
+    /// <returns>The query for one page of credentials, ordered by key, with their accounts.</returns>
     private static IQueryable<LocalAccountCredentialEntity> GetPageQuery(
         OpenIdDbContext dbContext,
         string prefix,
@@ -140,12 +167,34 @@ internal sealed class LocalAccountCredentialValueSource(
         return query.OrderBy(entity => entity.Id).Take(PageSize);
     }
 
-    // The prefix only narrows the rows, so the key is confirmed from the envelope itself.
+    /// <summary>
+    /// Determines whether a protected secret's envelope names a master key. The prefix only narrows the rows, so the
+    /// key is confirmed from the envelope itself.
+    /// </summary>
+    /// <param name="protectedSecret">The protected secret, or <see langword="null"/> when there is none.</param>
+    /// <param name="masterKeyId">The identifier of the master key.</param>
+    /// <returns><see langword="true"/> when the envelope names the key; otherwise, <see langword="false"/>.</returns>
     private bool NamesKey(string? protectedSecret, Guid masterKeyId) =>
         protectedSecret is not null
         && ProtectorProvider.TryReadMasterKeyId(protectedSecret, out var keyId)
         && keyId == masterKeyId;
 
+    /// <summary>
+    /// Reads one page of credentials that name a master key, rewraps their secrets and saves the page, reading it
+    /// again when another writer changed a row of it.
+    /// </summary>
+    /// <param name="owner">The owner of the secrets.</param>
+    /// <param name="tenantId">The identifier of the tenant whose credentials are rewrapped.</param>
+    /// <param name="masterKeyId">The identifier of the master key the secrets name.</param>
+    /// <param name="prefix">The prefix that the master key's envelopes start with.</param>
+    /// <param name="cursor">
+    /// The key of the last credential of the previous page, or <see langword="null"/> for the first page.
+    /// </param>
+    /// <param name="cancellationToken">The token to monitor for cancellation requests.</param>
+    /// <returns>
+    /// The number of secrets rewrapped, the number that failed and the cursor of the next page, which is
+    /// <see langword="null"/> when the page was the last.
+    /// </returns>
     private async ValueTask<(int Rewrapped, int Failed, Guid? NextCursor)> RewrapPageAsync(
         SecretOwner owner,
         string tenantId,

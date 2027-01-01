@@ -281,6 +281,13 @@ internal class DefaultAuthenticatePasswordGrantHandler(
     /// A credential whose kind no registered factor names counts as held, so a host that registers no kind fails
     /// closed.
     /// </summary>
+    /// <param name="storeManager">The store manager of the unit of work that verified the password.</param>
+    /// <param name="connection">The connection that holds the account.</param>
+    /// <param name="localAccountId">The identifier of the account.</param>
+    /// <param name="cancellationToken">The token to monitor for cancellation requests.</param>
+    /// <returns>
+    /// <see langword="true"/> when the account holds such a credential; otherwise, <see langword="false"/>.
+    /// </returns>
     private async ValueTask<bool> HoldsStandaloneSecondFactorAsync(
         IStoreManager storeManager,
         ResolvedConnection connection,
@@ -317,6 +324,20 @@ internal class DefaultAuthenticatePasswordGrantHandler(
         return false;
     }
 
+    /// <summary>
+    /// Verifies a password against the account's stored credential in one unit of work, and reads whether a verified,
+    /// enabled account holds a standalone second factor.
+    /// </summary>
+    /// <param name="openIdContext">The context of the current request.</param>
+    /// <param name="connection">The connection that holds the account.</param>
+    /// <param name="userName">The user name the client supplied.</param>
+    /// <param name="password">The password the client supplied.</param>
+    /// <param name="cancellationToken">The token to monitor for cancellation requests.</param>
+    /// <returns>
+    /// A tuple whose <c>Result</c> is the outcome of the verification and whose <c>HoldsStandaloneSecondFactor</c> is
+    /// <see langword="true"/> when the password is verified, the account is enabled and it holds a credential that is a
+    /// second factor of its own.
+    /// </returns>
     private async ValueTask<(
         LocalAccountVerificationResult Result,
         bool HoldsStandaloneSecondFactor

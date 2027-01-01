@@ -27,9 +27,24 @@ internal sealed class ClaimShapingRunner(
     /// </summary>
     internal static TimeSpan ShaperTimeout { get; } = TimeSpan.FromSeconds(5);
 
+    /// <summary>
+    /// Gets the catalog that orders the registered shapers and selects those that apply.
+    /// </summary>
     private IClaimShaperCatalog Catalog { get; } = catalog;
+
+    /// <summary>
+    /// Gets the clock that times each shaper and bounds its run.
+    /// </summary>
     private TimeProvider TimeProvider { get; } = timeProvider;
+
+    /// <summary>
+    /// Gets the metrics that record each shaper's run.
+    /// </summary>
     private AuthenticationMetrics Metrics { get; } = metrics;
+
+    /// <summary>
+    /// Gets the logger that records a failed shaper.
+    /// </summary>
     private ILogger<ClaimShapingRunner> Logger { get; } = logger;
 
     /// <summary>

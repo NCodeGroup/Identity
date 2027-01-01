@@ -1,0 +1,815 @@
+// Copyright © NCode Group
+// SPDX-License-Identifier: Apache-2.0
+
+using System.Net;
+using System.Security.Claims;
+using System.Text.Json;
+using System.Web;
+using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
+using NCode.Buffers;
+using NCode.Identity.OpenId.Authentication.Interactive;
+using NCode.Identity.OpenId.Connections;
+using NCode.Identity.OpenId.Contexts;
+using NCode.Identity.OpenId.Host;
+using NCode.Identity.OpenId.Integration.Tests.Infrastructure;
+using NCode.Identity.OpenId.Persistence.DataContracts;
+using NCode.Identity.OpenId.Persistence.Stores;
+using NCode.Identity.OpenId.Settings;
+using NCode.Identity.Persistence.Stores;
+using Xunit;
+
+namespace NCode.Identity.OpenId.Integration.Tests.Connections;
+
+// A redirect connection signs a user in through a single-use transaction bound to the browser, and its callback runs
+// the finalization every sign-in runs (ADR-1562).
+public class RedirectSignInTests
+{
+    private const string ConnectionName = "corp";
+    private const string ClientId = "it-redirect-client";
+    private const string RedirectUri = "https://client.example/callback";
+    private const string ReturnUrl = "/foo";
+    private const string Subject = "upstream-subject-1";
+    private const string LoginPath = "/account/login";
+    private const string LoginCodePath = "/account/login/code";
+    private const string StartPath = "/account/connections/corp/start";
+    private const string CallbackPath = "/account/connections/corp/callback";
+    private const string RedirectSignInCookieName =
+        "__Host-NCode.Identity.Interactive.RedirectSignIn";
+    private const string PendingCookieName = "__Host-NCode.Identity.Interactive.PendingSignIn";
+    private const string AntiforgeryRequestCookieName = "__Host-XSRF-TOKEN";
+    private const string AntiforgeryFieldName = "__RequestVerificationToken";
+    private const string AntiforgeryCookiePrefix = "__Host-NCode.Identity.Antiforgery";
+    private const string ReplayFieldName = "redirect_sign_in_replay";
+    private const string TestKind = "test-challenge";
+    private const string TestResponse = "424242";
+
+    #region Scaffolding
+
+    // A registered challenge that reaches every identity: a kind that is neither standalone nor raises the
+    // authentication context, which is what email_mfa_required asks for (ADR-1566).
+    private sealed class ReachingSecondFactor : IInteractiveSecondFactor
+    {
+        public string Kind => TestKind;
+
+        public int Order => 1;
+
+        public bool RequiresScript => false;
+
+        public bool IsStandalone => false;
+
+        public bool RaisesAuthenticationContext => false;
+
+        public string GetDisplayName(InteractiveLocale locale) => "Test challenge";
+
+        public ValueTask<InteractiveSecondFactorState> GetStateAsync(
+            OpenIdContext openIdContext,
+            ResolvedConnection connection,
+            ClaimsPrincipal principal,
+            CancellationToken cancellationToken
+        ) =>
+            ValueTask.FromResult(
+                InteractiveSecondFactorState.Create(holdsCredential: false, canComplete: true)
+            );
+
+        public ValueTask<InteractiveSecondFactorBeginResult> BeginAsync(
+            OpenIdContext openIdContext,
+            ResolvedConnection connection,
+            ClaimsPrincipal principal,
+            InteractiveLocale locale,
+            CancellationToken cancellationToken
+        ) =>
+            ValueTask.FromResult(
+                InteractiveSecondFactorBeginResult.Accepted("test-flow", isDelivered: false)
+            );
+
+        public ValueTask<InteractiveSecondFactorCompleteResult> CompleteAsync(
+            OpenIdContext openIdContext,
+            ResolvedConnection connection,
+            ClaimsPrincipal principal,
+            string flowId,
+            Secret<char> response,
+            CancellationToken cancellationToken
+        )
+        {
+            var isRight = response.FixedTimeEquals(TestResponse);
+            return ValueTask.FromResult(
+                isRight
+                    ? InteractiveSecondFactorCompleteResult.Accepted(["otp"])
+                    : InteractiveSecondFactorCompleteResult.Refused("invalid_code")
+            );
+        }
+    }
+
+    // Seeds the tenant settings first, because the tenant reads them when it is first served, then the client the
+    // tests park authorization requests for and the redirect connection, whose identifier it returns.
+    private static async ValueTask<string> SeedAsync(
+        RedirectConnectionApplicationFactory factory,
+        IReadOnlyDictionary<string, object>? tenantSettings,
+        string[] allowedConnections,
+        bool isEnabled,
+        CancellationToken cancellationToken
+    )
+    {
+        if (tenantSettings is not null)
+            await factory.SeedTenantSettingsAsync(tenantSettings, cancellationToken);
+
+        await factory.SeedPublicClientWithSettingsAsync(
+            ClientId,
+            new Dictionary<string, object> { ["allowed_connections"] = allowedConnections },
+            [RedirectUri],
+            cancellationToken
+        );
+
+        var connectionId = $"cid-{Guid.NewGuid():N}";
+        using var scope = factory.CreateTenantScope();
+        var storeManagerFactory = scope.ServiceProvider.GetRequiredService<IStoreManagerFactory>();
+        await using var storeManager = await storeManagerFactory.CreateAsync(cancellationToken);
+        await storeManager
+            .GetStore<IConnectionStore>()
+            .AddAsync(
+                new PersistedConnectionBuilder
+                {
+                    TenantId = HostApplicationFactory.TenantId,
+                    ConnectionId = connectionId,
+                    Name = ConnectionName,
+                    Strategy = TestRedirectConnectionStrategy.StrategyName,
+                    DisplayName = "Corp",
+                    IsEnabled = isEnabled,
+                    Options = JsonElement.Parse("{}"),
+                }.Build(),
+                cancellationToken
+            );
+        await storeManager.SaveChangesAsync(cancellationToken);
+        return connectionId;
+    }
+
+    private static ValueTask<string> SeedAsync(
+        RedirectConnectionApplicationFactory factory,
+        CancellationToken cancellationToken
+    ) =>
+        SeedAsync(
+            factory,
+            tenantSettings: null,
+            ["local", ConnectionName],
+            isEnabled: true,
+            cancellationToken
+        );
+
+    private static async ValueTask DisableConnectionAsync(
+        HostApplicationFactory factory,
+        string connectionId,
+        CancellationToken cancellationToken
+    )
+    {
+        using var scope = factory.CreateTenantScope();
+        var storeManagerFactory = scope.ServiceProvider.GetRequiredService<IStoreManagerFactory>();
+        await using var storeManager = await storeManagerFactory.CreateAsync(cancellationToken);
+        var store = storeManager.GetStore<IConnectionStore>();
+        var connection = await store.GetOrDefaultAsync(connectionId, cancellationToken);
+        Assert.NotNull(connection);
+        connection.IsEnabled = false;
+        await store.UpdateAsync(connection, cancellationToken);
+        await storeManager.SaveChangesAsync(cancellationToken);
+    }
+
+    private static async ValueTask AllowConnectionsAsync(
+        HostApplicationFactory factory,
+        string[] allowedConnections,
+        CancellationToken cancellationToken
+    )
+    {
+        using var scope = factory.CreateTenantScope();
+        var storeManagerFactory = scope.ServiceProvider.GetRequiredService<IStoreManagerFactory>();
+        await using var storeManager = await storeManagerFactory.CreateAsync(cancellationToken);
+        var store = storeManager.GetStore<IClientStore>();
+        var client = await store.GetOrDefaultAsync(ClientId, cancellationToken);
+        Assert.NotNull(client);
+        client.Settings.Value = JsonSerializer.SerializeToElement(
+            new Dictionary<string, object>
+            {
+                ["redirect_uris"] = new[] { RedirectUri },
+                ["token_endpoint_auth_method"] = OpenIdProtocol.ClientAuthenticationMethods.None,
+                ["allowed_connections"] = allowedConnections,
+            }
+        );
+        await store.UpdateSettingsAsync(client.Settings, cancellationToken);
+        await storeManager.SaveChangesAsync(cancellationToken);
+    }
+
+    private static HttpClient CreateClient(WebApplicationFactory<HostApiMarker> factory) =>
+        factory.CreateClient(
+            new WebApplicationFactoryClientOptions
+            {
+                AllowAutoRedirect = false,
+                HandleCookies = false,
+            }
+        );
+
+    private static Uri ReadLocation(HttpResponseMessage response)
+    {
+        Assert.Equal(HttpStatusCode.Found, response.StatusCode);
+        Assert.NotNull(response.Headers.Location);
+        return new Uri(new Uri("http://localhost"), response.Headers.Location.OriginalString);
+    }
+
+    private static List<(string Name, string Value)> ReadCookies(HttpResponseMessage response)
+    {
+        List<(string Name, string Value)> cookies = [];
+        if (!response.Headers.TryGetValues("Set-Cookie", out var setCookies))
+            return cookies;
+
+        foreach (var setCookie in setCookies)
+        {
+            var pair = setCookie.Split(';')[0];
+            var separator = pair.IndexOf('=');
+            if (separator > 0)
+                cookies.Add((pair[..separator], pair[(separator + 1)..]));
+        }
+
+        return cookies;
+    }
+
+    private static string? ReadCookie(HttpResponseMessage response, string name) =>
+        ReadCookies(response)
+            .Where(cookie => string.Equals(cookie.Name, name, StringComparison.Ordinal))
+            .Select(cookie => cookie.Value)
+            .FirstOrDefault(value => value.Length > 0);
+
+    // Parks an authorization request of the client and returns the continue URL the login page is asked to return
+    // to.
+    private static async ValueTask<string> ParkAuthorizationRequestAsync(
+        HttpClient client,
+        CancellationToken cancellationToken
+    )
+    {
+        var query =
+            $"?client_id={Uri.EscapeDataString(ClientId)}"
+            + $"&redirect_uri={Uri.EscapeDataString(RedirectUri)}"
+            + "&response_type=code&scope=openid&state=abc123"
+            + TestPkce.QueryParameters;
+        using var response = await client.GetAsync("/oauth2/authorize" + query, cancellationToken);
+        var location = ReadLocation(response);
+        Assert.Equal(LoginPath, location.AbsolutePath);
+        var returnUrl = HttpUtility.ParseQueryString(location.Query)["ReturnUrl"];
+        Assert.NotNull(returnUrl);
+        Assert.NotEmpty(returnUrl);
+        return returnUrl;
+    }
+
+    private static ValueTask<HttpResponseMessage> PostStartAsync(
+        HttpClient client,
+        string returnUrl,
+        CancellationToken cancellationToken
+    ) =>
+        InteractiveLogin.PostFormAsync(
+            client,
+            $"{LoginPath}?ReturnUrl={Uri.EscapeDataString(returnUrl)}",
+            StartPath,
+            sessionCookie: null,
+            new Dictionary<string, string> { ["ReturnUrl"] = returnUrl },
+            cancellationToken
+        );
+
+    // Begins a sign-in through the connection in a browser that holds no cookie, and returns the state the provider
+    // is sent and the secret the browser's cookie holds.
+    private static async ValueTask<(string State, string BrowserSecret)> StartAsync(
+        HttpClient client,
+        string returnUrl,
+        CancellationToken cancellationToken
+    )
+    {
+        using var response = await PostStartAsync(client, returnUrl, cancellationToken);
+        var location = ReadLocation(response);
+        Assert.Equal(
+            TestRedirectConnectionStrategy.AuthorizeEndpoint,
+            location.GetLeftPart(UriPartial.Path)
+        );
+        var state = HttpUtility.ParseQueryString(location.Query)["state"];
+        Assert.NotNull(state);
+        var browserSecret = ReadCookie(response, RedirectSignInCookieName);
+        Assert.NotNull(browserSecret);
+        return (state, browserSecret);
+    }
+
+    private static string CreateCallbackQuery(string state) =>
+        $"?state={Uri.EscapeDataString(state)}&sub={Uri.EscapeDataString(Subject)}";
+
+    private static async ValueTask<HttpResponseMessage> GetCallbackAsync(
+        HttpClient client,
+        string query,
+        string? browserSecret,
+        CancellationToken cancellationToken
+    )
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, CallbackPath + query);
+        if (browserSecret is not null)
+            request.Headers.Add("Cookie", $"{RedirectSignInCookieName}={browserSecret}");
+
+        return await client.SendAsync(request, cancellationToken);
+    }
+
+    private static async ValueTask<HttpResponseMessage> PostCallbackAsync(
+        HttpClient client,
+        IReadOnlyDictionary<string, string> fields,
+        string? browserSecret,
+        CancellationToken cancellationToken
+    )
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, CallbackPath);
+        if (browserSecret is not null)
+            request.Headers.Add("Cookie", $"{RedirectSignInCookieName}={browserSecret}");
+
+        request.Content = new FormUrlEncodedContent(fields);
+        return await client.SendAsync(request, cancellationToken);
+    }
+
+    private static async ValueTask<HttpResponseMessage> PostCodeAsync(
+        HttpClient client,
+        string pendingCookie,
+        string code,
+        CancellationToken cancellationToken
+    )
+    {
+        using var page = await client.GetAsync(LoginPath, cancellationToken);
+        var pageCookies = ReadCookies(page);
+        var requestToken = pageCookies.Single(cookie =>
+            cookie.Name == AntiforgeryRequestCookieName
+        );
+        var cookieToken = pageCookies.Single(cookie =>
+            cookie.Name.StartsWith(AntiforgeryCookiePrefix, StringComparison.Ordinal)
+        );
+
+        using var request = new HttpRequestMessage(HttpMethod.Post, LoginCodePath);
+        List<string> cookies =
+        [
+            $"{cookieToken.Name}={cookieToken.Value}",
+            $"{requestToken.Name}={requestToken.Value}",
+            $"{PendingCookieName}={pendingCookie}",
+        ];
+        request.Headers.Add("Cookie", string.Join("; ", cookies));
+
+        var requestTokenValue = Uri.UnescapeDataString(requestToken.Value);
+        request.Content = new FormUrlEncodedContent(
+            new Dictionary<string, string>
+            {
+                ["code"] = code,
+                ["action"] = "verify",
+                [AntiforgeryFieldName] = requestTokenValue,
+            }
+        );
+        return await client.SendAsync(request, cancellationToken);
+    }
+
+    // Reads the principal the session cookie carries, as the host's cookie scheme reads it.
+    private static ClaimsPrincipal ReadSessionPrincipal(
+        WebApplicationFactory<HostApiMarker> factory,
+        string sessionCookie
+    )
+    {
+        var options = factory
+            .Services.GetRequiredService<IOptionsMonitor<CookieAuthenticationOptions>>()
+            .Get(InteractiveAuthenticationDefaults.CookieSchemeName);
+        var ticket = options.TicketDataFormat.Unprotect(sessionCookie);
+        Assert.NotNull(ticket);
+        return ticket.Principal;
+    }
+
+    private static void AssertSignedIn(HttpResponseMessage response)
+    {
+        var location = ReadLocation(response);
+        Assert.Equal(ReturnUrl, location.PathAndQuery);
+        Assert.NotNull(ReadCookie(response, InteractiveLogin.SessionCookieName));
+    }
+
+    private static void AssertReturnedToLogin(HttpResponseMessage response, string error)
+    {
+        var location = ReadLocation(response);
+        Assert.Equal(LoginPath, location.AbsolutePath);
+        Assert.Equal(error, HttpUtility.ParseQueryString(location.Query)["error"]);
+        Assert.Null(ReadCookie(response, InteractiveLogin.SessionCookieName));
+    }
+
+    private static async ValueTask AssertSignInExpiredAsync(
+        HttpResponseMessage response,
+        CancellationToken cancellationToken
+    )
+    {
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var body = await response.Content.ReadAsStringAsync(cancellationToken);
+        Assert.Contains("data-error-code=\"sign_in_expired\"", body);
+        Assert.Null(ReadCookie(response, InteractiveLogin.SessionCookieName));
+    }
+
+    #endregion
+
+    #region Start Tests
+
+    [Fact]
+    public async Task Start_WhenTheConnectionIsAllowed_RedirectsToTheProviderAndBindsTheBrowser()
+    {
+        await using var factory = new RedirectConnectionApplicationFactory();
+        await SeedAsync(factory, CancellationToken.None);
+        var client = CreateClient(factory);
+
+        var (state, browserSecret) = await StartAsync(client, ReturnUrl, CancellationToken.None);
+
+        Assert.Equal(43, state.Length);
+        Assert.Equal(43, browserSecret.Length);
+    }
+
+    [Fact]
+    public async Task Start_WhenTheConnectionIsDisabled_ReturnsToTheLoginPageWithConnectionUnavailable()
+    {
+        await using var factory = new RedirectConnectionApplicationFactory();
+        await SeedAsync(
+            factory,
+            tenantSettings: null,
+            ["local", ConnectionName],
+            isEnabled: false,
+            CancellationToken.None
+        );
+        var client = CreateClient(factory);
+
+        using var response = await PostStartAsync(client, ReturnUrl, CancellationToken.None);
+
+        AssertReturnedToLogin(response, "connection_unavailable");
+        Assert.Null(ReadCookie(response, RedirectSignInCookieName));
+    }
+
+    [Fact]
+    public async Task Start_WhenTheClientDoesNotListTheConnection_ReturnsToTheLoginPageWithConnectionUnavailable()
+    {
+        await using var factory = new RedirectConnectionApplicationFactory();
+        await SeedAsync(
+            factory,
+            tenantSettings: null,
+            ["local"],
+            isEnabled: true,
+            CancellationToken.None
+        );
+        var client = CreateClient(factory);
+        var returnUrl = await ParkAuthorizationRequestAsync(client, CancellationToken.None);
+
+        using var response = await PostStartAsync(client, returnUrl, CancellationToken.None);
+
+        AssertReturnedToLogin(response, "connection_unavailable");
+        Assert.Null(ReadCookie(response, RedirectSignInCookieName));
+    }
+
+    #endregion
+
+    #region Callback Tests
+
+    [Fact]
+    public async Task Callback_WhenTheTransactionMatches_SignsTheUserInAndReturns()
+    {
+        await using var factory = new RedirectConnectionApplicationFactory();
+        await SeedAsync(factory, CancellationToken.None);
+        var client = CreateClient(factory);
+        var (state, browserSecret) = await StartAsync(client, ReturnUrl, CancellationToken.None);
+
+        using var response = await GetCallbackAsync(
+            client,
+            CreateCallbackQuery(state),
+            browserSecret,
+            CancellationToken.None
+        );
+
+        AssertSignedIn(response);
+    }
+
+    [Fact]
+    public async Task Callback_WhenSignedIn_KeepsOnlyTheServersConnectionClaim()
+    {
+        await using var factory = new RedirectConnectionApplicationFactory();
+        var connectionId = await SeedAsync(factory, CancellationToken.None);
+        var client = CreateClient(factory);
+        var (state, browserSecret) = await StartAsync(client, ReturnUrl, CancellationToken.None);
+
+        using var response = await GetCallbackAsync(
+            client,
+            CreateCallbackQuery(state),
+            browserSecret,
+            CancellationToken.None
+        );
+
+        AssertSignedIn(response);
+        var sessionCookie = ReadCookie(response, InteractiveLogin.SessionCookieName);
+        Assert.NotNull(sessionCookie);
+        var principal = ReadSessionPrincipal(factory, sessionCookie);
+        var connectionClaim = Assert.Single(principal.FindAll(ConnectionClaimTypes.Connection));
+        Assert.Equal(connectionId, connectionClaim.Value);
+        Assert.Equal(
+            TestRedirectConnectionStrategy.UpstreamName,
+            principal.FindFirst("name")?.Value
+        );
+    }
+
+    [Fact]
+    public async Task Callback_WhenReplayed_IsRefusedWithSignInExpired()
+    {
+        await using var factory = new RedirectConnectionApplicationFactory();
+        await SeedAsync(factory, CancellationToken.None);
+        var client = CreateClient(factory);
+        var (state, browserSecret) = await StartAsync(client, ReturnUrl, CancellationToken.None);
+        using var first = await GetCallbackAsync(
+            client,
+            CreateCallbackQuery(state),
+            browserSecret,
+            CancellationToken.None
+        );
+        AssertSignedIn(first);
+
+        using var replayed = await GetCallbackAsync(
+            client,
+            CreateCallbackQuery(state),
+            browserSecret,
+            CancellationToken.None
+        );
+
+        await AssertSignInExpiredAsync(replayed, CancellationToken.None);
+    }
+
+    [Fact]
+    public async Task Callback_WhenTheTransactionHasExpired_IsRefusedWithSignInExpired()
+    {
+        await using var factory = new RedirectConnectionApplicationFactory();
+        await SeedAsync(factory, CancellationToken.None);
+        var client = CreateClient(factory);
+        var (state, browserSecret) = await StartAsync(client, ReturnUrl, CancellationToken.None);
+
+        factory.Clock.Advance(TimeSpan.FromMinutes(16));
+        using var response = await GetCallbackAsync(
+            client,
+            CreateCallbackQuery(state),
+            browserSecret,
+            CancellationToken.None
+        );
+
+        await AssertSignInExpiredAsync(response, CancellationToken.None);
+    }
+
+    [Fact]
+    public async Task Callback_WhenAnotherBrowserBringsIt_IsRefusedAndSpendsTheTransaction()
+    {
+        await using var factory = new RedirectConnectionApplicationFactory();
+        await SeedAsync(factory, CancellationToken.None);
+        var client = CreateClient(factory);
+        var (state, browserSecret) = await StartAsync(client, ReturnUrl, CancellationToken.None);
+        var (_, otherSecret) = await StartAsync(client, ReturnUrl, CancellationToken.None);
+        Assert.NotEqual(browserSecret, otherSecret);
+
+        using var foreign = await GetCallbackAsync(
+            client,
+            CreateCallbackQuery(state),
+            otherSecret,
+            CancellationToken.None
+        );
+        using var own = await GetCallbackAsync(
+            client,
+            CreateCallbackQuery(state),
+            browserSecret,
+            CancellationToken.None
+        );
+
+        await AssertSignInExpiredAsync(foreign, CancellationToken.None);
+        await AssertSignInExpiredAsync(own, CancellationToken.None);
+    }
+
+    [Fact]
+    public async Task Callback_WhenNoTransactionExplainsIt_IsRefusedWithSignInExpired()
+    {
+        await using var factory = new RedirectConnectionApplicationFactory();
+        await SeedAsync(factory, CancellationToken.None);
+        var client = CreateClient(factory);
+        var (_, browserSecret) = await StartAsync(client, ReturnUrl, CancellationToken.None);
+
+        using var response = await GetCallbackAsync(
+            client,
+            CreateCallbackQuery("a-state-no-start-minted"),
+            browserSecret,
+            CancellationToken.None
+        );
+
+        await AssertSignInExpiredAsync(response, CancellationToken.None);
+    }
+
+    [Fact]
+    public async Task Callback_WhenTheBrowserBringsNoCookie_IsRefusedWithSignInExpired()
+    {
+        await using var factory = new RedirectConnectionApplicationFactory();
+        await SeedAsync(factory, CancellationToken.None);
+        var client = CreateClient(factory);
+        var (state, _) = await StartAsync(client, ReturnUrl, CancellationToken.None);
+
+        using var response = await GetCallbackAsync(
+            client,
+            CreateCallbackQuery(state),
+            browserSecret: null,
+            CancellationToken.None
+        );
+
+        await AssertSignInExpiredAsync(response, CancellationToken.None);
+    }
+
+    [Fact]
+    public async Task Callback_WhenTheProviderAnswersAnError_ReturnsToTheLoginPageWithConnectionFailed()
+    {
+        await using var factory = new RedirectConnectionApplicationFactory();
+        await SeedAsync(factory, CancellationToken.None);
+        var client = CreateClient(factory);
+        var (state, browserSecret) = await StartAsync(client, ReturnUrl, CancellationToken.None);
+
+        using var response = await GetCallbackAsync(
+            client,
+            $"?state={Uri.EscapeDataString(state)}&error=access_denied",
+            browserSecret,
+            CancellationToken.None
+        );
+
+        AssertReturnedToLogin(response, "connection_failed");
+    }
+
+    [Fact]
+    public async Task Callback_WhenTheConnectionIsDisabled_ReturnsToTheLoginPageWithConnectionUnavailable()
+    {
+        await using var factory = new RedirectConnectionApplicationFactory();
+        var connectionId = await SeedAsync(factory, CancellationToken.None);
+        var client = CreateClient(factory);
+        var (state, browserSecret) = await StartAsync(client, ReturnUrl, CancellationToken.None);
+        await DisableConnectionAsync(factory, connectionId, CancellationToken.None);
+
+        using var response = await GetCallbackAsync(
+            client,
+            CreateCallbackQuery(state),
+            browserSecret,
+            CancellationToken.None
+        );
+
+        AssertReturnedToLogin(response, "connection_unavailable");
+    }
+
+    [Fact]
+    public async Task Callback_WhenTheClientDoesNotListTheConnection_ReturnsToTheLoginPageWithConnectionUnavailable()
+    {
+        await using var factory = new RedirectConnectionApplicationFactory();
+        await SeedAsync(factory, CancellationToken.None);
+        var client = CreateClient(factory);
+        var returnUrl = await ParkAuthorizationRequestAsync(client, CancellationToken.None);
+        var (state, browserSecret) = await StartAsync(client, returnUrl, CancellationToken.None);
+        // The client's list changes between the start and the callback.
+        await AllowConnectionsAsync(factory, ["local"], CancellationToken.None);
+
+        using var response = await GetCallbackAsync(
+            client,
+            CreateCallbackQuery(state),
+            browserSecret,
+            CancellationToken.None
+        );
+
+        AssertReturnedToLogin(response, "connection_unavailable");
+    }
+
+    [Fact]
+    public async Task Callback_WhenEmailMfaIsRequiredAndAChallengeReachesTheIdentity_HoldsTheSignInBehindARefreshingPage()
+    {
+        await using var factory = new RedirectConnectionApplicationFactory();
+        await SeedAsync(
+            factory,
+            new Dictionary<string, object> { [OpenIdSettingNames.EmailMfaRequired] = true },
+            ["local", ConnectionName],
+            isEnabled: true,
+            CancellationToken.None
+        );
+        await using var host = factory.WithWebHostBuilder(builder =>
+            builder.ConfigureTestServices(serviceCollection =>
+                serviceCollection.AddSingleton<IInteractiveSecondFactor>(new ReachingSecondFactor())
+            )
+        );
+        var client = CreateClient(host);
+        var (state, browserSecret) = await StartAsync(client, ReturnUrl, CancellationToken.None);
+
+        using var response = await GetCallbackAsync(
+            client,
+            CreateCallbackQuery(state),
+            browserSecret,
+            CancellationToken.None
+        );
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var body = await response.Content.ReadAsStringAsync(CancellationToken.None);
+        Assert.Contains($"<meta http-equiv=\"refresh\" content=\"0;url={LoginCodePath}", body);
+        Assert.Contains($"<a id=\"redirect-sign-in-continue\" href=\"{LoginCodePath}", body);
+        Assert.Null(ReadCookie(response, InteractiveLogin.SessionCookieName));
+        var pendingCookie = ReadCookie(response, PendingCookieName);
+        Assert.NotNull(pendingCookie);
+
+        using var codeResponse = await PostCodeAsync(
+            client,
+            pendingCookie,
+            TestResponse,
+            CancellationToken.None
+        );
+
+        AssertSignedIn(codeResponse);
+    }
+
+    [Theory]
+    [InlineData(OpenIdSettingNames.MfaRequired)]
+    [InlineData(OpenIdSettingNames.EmailMfaRequired)]
+    public async Task Callback_WhenASecondFactorIsRequiredThatNoChallengeReaches_IsRefusedWithAccessDenied(
+        string settingName
+    )
+    {
+        await using var factory = new RedirectConnectionApplicationFactory();
+        await SeedAsync(
+            factory,
+            new Dictionary<string, object> { [settingName] = true },
+            ["local", ConnectionName],
+            isEnabled: true,
+            CancellationToken.None
+        );
+        var client = CreateClient(factory);
+        var (state, browserSecret) = await StartAsync(client, ReturnUrl, CancellationToken.None);
+
+        using var response = await GetCallbackAsync(
+            client,
+            CreateCallbackQuery(state),
+            browserSecret,
+            CancellationToken.None
+        );
+
+        AssertReturnedToLogin(response, "access_denied");
+        Assert.Null(ReadCookie(response, PendingCookieName));
+    }
+
+    #endregion
+
+    #region PostCallback Tests
+
+    [Fact]
+    public async Task PostCallback_WhenTheBrowserSendsNoCookie_PostsItselfOnceAndSignsIn()
+    {
+        await using var factory = new RedirectConnectionApplicationFactory();
+        await SeedAsync(factory, CancellationToken.None);
+        var client = CreateClient(factory);
+        var (state, browserSecret) = await StartAsync(client, ReturnUrl, CancellationToken.None);
+        var fields = new Dictionary<string, string> { ["state"] = state, ["sub"] = Subject };
+
+        using var page = await PostCallbackAsync(
+            client,
+            fields,
+            browserSecret: null,
+            CancellationToken.None
+        );
+
+        Assert.Equal(HttpStatusCode.OK, page.StatusCode);
+        var body = await page.Content.ReadAsStringAsync(CancellationToken.None);
+        Assert.Contains(
+            $"<form id=\"redirect-sign-in-continue\" method=\"post\" action=\"{CallbackPath}\">",
+            body
+        );
+        Assert.Contains($"<input type=\"hidden\" name=\"state\" value=\"{state}\" />", body);
+        Assert.Contains($"<input type=\"hidden\" name=\"{ReplayFieldName}\" value=\"1\" />", body);
+
+        var reposted = new Dictionary<string, string>(fields) { [ReplayFieldName] = "1" };
+        using var response = await PostCallbackAsync(
+            client,
+            reposted,
+            browserSecret,
+            CancellationToken.None
+        );
+
+        AssertSignedIn(response);
+    }
+
+    [Fact]
+    public async Task PostCallback_WhenTheSelfPostStillCarriesNoCookie_IsRefusedWithSignInExpired()
+    {
+        await using var factory = new RedirectConnectionApplicationFactory();
+        await SeedAsync(factory, CancellationToken.None);
+        var client = CreateClient(factory);
+        var (state, _) = await StartAsync(client, ReturnUrl, CancellationToken.None);
+        var reposted = new Dictionary<string, string>
+        {
+            ["state"] = state,
+            ["sub"] = Subject,
+            [ReplayFieldName] = "1",
+        };
+
+        using var response = await PostCallbackAsync(
+            client,
+            reposted,
+            browserSecret: null,
+            CancellationToken.None
+        );
+
+        await AssertSignInExpiredAsync(response, CancellationToken.None);
+    }
+
+    #endregion
+}

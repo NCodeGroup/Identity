@@ -1138,6 +1138,34 @@ const NCode.Identity.OpenId.Connections.ConnectionClaimMappingMembers.TrustUnmar
 const NCode.Identity.OpenId.Connections.ConnectionClaimMappingMembers.TrustedEmailDomains = "trusted_email_domains" -> string!
 NCode.Identity.OpenId.Connections.IConnectionClaimMappingValidator
 NCode.Identity.OpenId.Connections.IConnectionClaimMappingValidator.Validate(System.Text.Json.JsonElement claimMapping, NCode.Identity.Settings.IReadOnlySettingCollection! tenantSettings) -> string?
+NCode.Identity.OpenId.Connections.IConnectionClaimMapper
+NCode.Identity.OpenId.Connections.IConnectionClaimMapper.Map(NCode.Identity.OpenId.Connections.UpstreamIdentity! upstreamIdentity) -> NCode.Identity.OpenId.Connections.MappedUpstreamClaims!
+NCode.Identity.OpenId.Connections.MappedUpstreamClaims
+NCode.Identity.OpenId.Connections.MappedUpstreamClaims.Claims.get -> System.Collections.Generic.IReadOnlyList<System.Security.Claims.Claim!>!
+NCode.Identity.OpenId.Connections.MappedUpstreamClaims.Claims.init -> void
+NCode.Identity.OpenId.Connections.MappedUpstreamClaims.IsEmailVerified.get -> bool
+NCode.Identity.OpenId.Connections.MappedUpstreamClaims.IsEmailVerified.init -> void
+NCode.Identity.OpenId.Connections.MappedUpstreamClaims.MappedUpstreamClaims() -> void
+NCode.Identity.OpenId.Connections.UpstreamIdentity
+NCode.Identity.OpenId.Connections.UpstreamIdentity.AuthenticationMethods.get -> System.Collections.Generic.IReadOnlyList<string!>!
+NCode.Identity.OpenId.Connections.UpstreamIdentity.AuthenticationMethods.init -> void
+NCode.Identity.OpenId.Connections.UpstreamIdentity.AuthenticationTime.get -> System.DateTimeOffset?
+NCode.Identity.OpenId.Connections.UpstreamIdentity.AuthenticationTime.init -> void
+NCode.Identity.OpenId.Connections.UpstreamIdentity.ClaimMapping.get -> NCode.Identity.OpenId.Connections.ConnectionClaimMapping!
+NCode.Identity.OpenId.Connections.UpstreamIdentity.ClaimMapping.init -> void
+NCode.Identity.OpenId.Connections.UpstreamIdentity.Claims.get -> System.Collections.Generic.IReadOnlyList<System.Security.Claims.Claim!>!
+NCode.Identity.OpenId.Connections.UpstreamIdentity.Claims.init -> void
+NCode.Identity.OpenId.Connections.UpstreamIdentity.DefaultClaims.get -> System.Collections.Generic.IReadOnlyDictionary<string!, System.Collections.Generic.IReadOnlyList<string!>!>!
+NCode.Identity.OpenId.Connections.UpstreamIdentity.DefaultClaims.init -> void
+NCode.Identity.OpenId.Connections.UpstreamIdentity.Issuer.get -> string?
+NCode.Identity.OpenId.Connections.UpstreamIdentity.Issuer.init -> void
+NCode.Identity.OpenId.Connections.UpstreamIdentity.SessionEndTime.get -> System.DateTimeOffset?
+NCode.Identity.OpenId.Connections.UpstreamIdentity.SessionEndTime.init -> void
+NCode.Identity.OpenId.Connections.UpstreamIdentity.Subject.get -> string!
+NCode.Identity.OpenId.Connections.UpstreamIdentity.Subject.init -> void
+NCode.Identity.OpenId.Connections.UpstreamIdentity.UpstreamIdentity() -> void
+NCode.Identity.OpenId.Connections.IUpstreamPrincipalFactory
+NCode.Identity.OpenId.Connections.IUpstreamPrincipalFactory.CreateAsync(NCode.Identity.OpenId.Contexts.OpenIdContext! openIdContext, NCode.Identity.OpenId.Connections.ResolvedConnection! connection, NCode.Identity.OpenId.Connections.UpstreamIdentity! upstreamIdentity, string! authenticationType, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<System.Security.Claims.ClaimsPrincipal!>
 NCode.Identity.OpenId.Connections.ConnectionDefaults
 const NCode.Identity.OpenId.Connections.ConnectionDefaults.Name = "local" -> string!
 NCode.Identity.OpenId.Connections.ConnectionNameRules

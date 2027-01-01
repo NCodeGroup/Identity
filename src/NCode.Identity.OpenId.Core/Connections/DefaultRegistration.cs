@@ -60,6 +60,10 @@ internal static class DefaultRegistration
                 IConnectionClaimMappingValidator,
                 DefaultConnectionClaimMappingValidator
             >();
+            serviceCollection.TryAddSingleton<
+                IConnectionClaimMapper,
+                DefaultConnectionClaimMapper
+            >();
 
             return builder;
         }

@@ -638,7 +638,7 @@ public sealed class ConnectionPromotionContributorTests : IDisposable
     }
 
     [Fact]
-    public async Task ApplyAsync_WhenTheEnabledTargetHoldsNoCredential_LeavesItEnabledAndNotesIt()
+    public async Task ApplyAsync_WhenTheEnabledTargetHoldsNoCredential_LeavesItEnabled()
     {
         var target = CreateTarget(isEnabled: true, optionsJson: TargetOptions);
         var context = SetupCredentialPromotion(CreateSource(optionsJson: SourceOptions), target);

@@ -145,8 +145,8 @@ internal class DefaultUpstreamPrincipalFactory(
         var hasEmail = false;
         foreach (var claim in mapped.Claims)
         {
-            // A stored mapping or a strategy's default can name a claim type that a package or the tenant's subject
-            // claim types gave to the server since.
+            // A stored mapping is judged only when it is written, and a strategy's default never is, so either can name
+            // a claim type the server owns, such as one a package registers or one of the tenant's subject claim types.
             if (ServerOwnedClaimTypeCatalog.IsServerOwned(claim.Type, connection.Settings))
             {
                 continue;

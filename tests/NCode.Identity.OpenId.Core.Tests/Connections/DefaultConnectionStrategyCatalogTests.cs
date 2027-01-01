@@ -16,7 +16,7 @@ public class DefaultConnectionStrategyCatalogTests
     {
         public string Name { get; } = name;
 
-        public string SignInMethod => ConnectionSignInMethods.Password;
+        public string SignInMethod { get; init; } = ConnectionSignInMethods.Password;
 
         public IReadOnlyCollection<string> CredentialOptions { get; init; } = [];
 
@@ -28,6 +28,38 @@ public class DefaultConnectionStrategyCatalogTests
         ) => null;
 
         public string? ValidateOptionsChange(JsonElement current, JsonElement proposed) => null;
+    }
+
+    private sealed class TestRedirectStrategy(string name) : IRedirectConnectionStrategy
+    {
+        public string Name { get; } = name;
+
+        public string SignInMethod => ConnectionSignInMethods.Redirect;
+
+        public IReadOnlyCollection<string> CredentialOptions => [];
+
+        public string? IssuerOption => null;
+
+        public string StateParameterName => "state";
+
+        public bool AcceptsFormPost => false;
+
+        public string? ValidateOptions(
+            JsonElement options,
+            IReadOnlySettingCollection tenantSettings
+        ) => null;
+
+        public string? ValidateOptionsChange(JsonElement current, JsonElement proposed) => null;
+
+        public ValueTask<RedirectSignInStart> BeginAsync(
+            RedirectSignInBeginContext context,
+            CancellationToken cancellationToken
+        ) => throw new NotSupportedException();
+
+        public ValueTask<RedirectSignInResult> CompleteAsync(
+            RedirectSignInCompleteContext context,
+            CancellationToken cancellationToken
+        ) => throw new NotSupportedException();
     }
 
     [Fact]
@@ -146,6 +178,34 @@ public class DefaultConnectionStrategyCatalogTests
             $"The credential options of the connection strategy 'corp' {reason}",
             exception.Message
         );
+    }
+
+    [Fact]
+    public void Strategies_WhenARedirectStrategyLacksTheSeam_Throws()
+    {
+        var strategy = new TestStrategy("upstream")
+        {
+            SignInMethod = ConnectionSignInMethods.Redirect,
+        };
+
+        var exception = Assert.Throws<InvalidOperationException>(() =>
+            new DefaultConnectionStrategyCatalog([strategy])
+        );
+
+        Assert.Equal(
+            "The connection strategy 'upstream' declares the sign-in method 'redirect' without implementing IRedirectConnectionStrategy.",
+            exception.Message
+        );
+    }
+
+    [Fact]
+    public void Strategies_WhenARedirectStrategyImplementsTheSeam_IndexesIt()
+    {
+        var strategy = new TestRedirectStrategy("upstream");
+
+        var catalog = new DefaultConnectionStrategyCatalog([strategy]);
+
+        Assert.Same(strategy, Assert.Single(catalog.Strategies));
     }
 
     [Fact]

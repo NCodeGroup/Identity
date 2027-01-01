@@ -6668,7 +6668,7 @@
       "signatures": [
         "public static class ClaimShapingReservedClaimTypes"
       ],
-      "summary": "Provides the claim types that bind a token to its issuer, subject, audience, client, session and authentication, and that no claim shaper can change.",
+      "summary": "Provides the claim types that bind a token to its issuer, subject, audience, client, session, authentication, connection and actor, and that no claim shaper can change.",
       "page": "/packages/openid/",
       "package": "NCode.Identity.OpenId.Authentication.Abstractions"
     },

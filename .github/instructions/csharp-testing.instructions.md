@@ -31,7 +31,10 @@ change that a line below describes, read that file, whichever file the change is
 
 Put a new rule in the topic file whose code it governs, and here only when it governs every test file. Give a topic that
 fits none of them a file of its own, with a `.claude/rules/` file of the same name and paths and a line above, which
-`./build/instruction-topics.ps1` checks.
+`./build/instruction-topics.ps1` checks. A topic file's `applyTo` names every test project that holds a test its rules
+govern, whichever capability the project tests: when a change gives a project its first such test, the same change adds
+the project to the `applyTo` and to the `.claude/rules/` file's paths. The script fails when a topic file names a test
+type, such as a helper or an example test, that its `applyTo` doesn't cover.
 
 ## Nested calls
 

@@ -136,6 +136,9 @@ shell-profile snippets in [`frontend/README.md`](../../frontend/README.md).
 
 # The FAPI 1.0 Advanced Final plans instead of the default ones:
 ./build/conformance/run-conformance.ps1 -Fapi1Advanced
+
+# The FAPI 2.0 Security Profile and Message Signing Final plans instead of the default ones:
+./build/conformance/run-conformance.ps1 -Fapi2
 ```
 
 **Default profile scope.** The default run gates on the **Config OP** profile only. The browser-driven **Basic OP**
@@ -160,6 +163,19 @@ the switch needs a fresh OP (not `-UseRunningOp`). The pre-flight still runs fir
 certificate binding requires a certificate only from a client whose security profile requires binding (issue
 [#233](https://github.com/NCodeGroup/Identity/issues/233)), and the pre-flight's `client` selects none.
 `-Fapi1Advanced -PreflightOnly` runs only that pre-flight against the FAPI-configured OP, without Docker or Python.
+
+**FAPI 2.0.** `-Fapi2` runs `fapi2-security-profile-final-test-plan` and `fapi2-message-signing-final-test-plan`, each
+four times, for the four combinations of `private_key_jwt` or `mtls` client authentication and `dpop` or `mtls` sender
+constraining. The `mtls` client authentication uses `self_signed_tls_client_auth`. The `fapi2-*` clients in
+`appsettings.Conformance.json` get a P-256 key and a self-signed certificate for it, generated on first use into
+`./.fapi2-keys/` (gitignored, never committed) and reused; the script writes each client's public key set to
+`ConformanceSeed__Clients__<client_id>__Jwks`, as for FAPI 1.0. It renders the suite configuration for each plan and
+configuration, with the private keys and certificates, from `fapi2-security-profile.template.json` and
+`fapi2-message-signing.template.json`, and writes `fapi2-security-profile-<configuration>.json` and
+`fapi2-message-signing-<configuration>.json` beside them (gitignored, deleted when the run ends). The OP is launched
+requesting client certificates and advertising certificate-bound access tokens, so the switch needs a fresh OP (not
+`-UseRunningOp`) and is refused with `-Fapi1Advanced` and `-IncludeBrowserPlans`. `-Fapi2 -PreflightOnly` runs only the
+pre-flight against the FAPI-configured OP, without Docker or Python.
 
 The pre-flight step bootstraps the frontend pnpm workspace via [`build/frontend-install.ps1`](../frontend-install.ps1)
 (idempotent; also self-heals a partially-installed `node_modules`). Pass `-SkipFrontendInstall` to skip it when the

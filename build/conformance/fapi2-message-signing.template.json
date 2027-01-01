@@ -1,0 +1,74 @@
+{
+  "comment:template": "Template for run-conformance.ps1 -Fapi2, rendered once per client-authentication and sender-constraint configuration for the FAPI 2.0 Message Signing plan. The script replaces each double-braced token (issuer, alias, client_id, client2_id, test_user_name, test_user_password), adds each client's private 'jwks' and its 'mtls' certificate and key, generated at run time and never committed, and writes the result beside this file as fapi2-message-signing-<configuration>.json (gitignored).",
+  "description": "NCode.Identity OP — FAPI 2.0 Message Signing Final (pushed authorization requests with signed request objects, sender-constrained access tokens).",
+  "alias": "{{alias}}",
+  "server": {
+    "discoveryUrl": "{{issuer}}/.well-known/openid-configuration"
+  },
+  "client": {
+    "client_id": "{{client_id}}",
+    "scope": "openid profile"
+  },
+  "client2": {
+    "client_id": "{{client2_id}}",
+    "scope": "openid profile"
+  },
+  "resource": {
+    "resourceUrl": "{{issuer}}/oauth2/userinfo"
+  },
+  "browser": [
+    {
+      "match": "{{issuer}}/oauth2/authorize*",
+      "tasks": [
+        {
+          "task": "Login",
+          "match": "{{issuer}}/account/login*",
+          "optional": true,
+          "commands": [
+            [
+              "text",
+              "id",
+              "username",
+              "{{test_user_name}}"
+            ],
+            [
+              "text",
+              "id",
+              "password",
+              "{{test_user_password}}"
+            ],
+            [
+              "click",
+              "id",
+              "login"
+            ]
+          ]
+        },
+        {
+          "task": "Consent",
+          "match": "{{issuer}}/account/consent*",
+          "optional": true,
+          "commands": [
+            [
+              "click",
+              "id",
+              "consent-allow"
+            ]
+          ]
+        },
+        {
+          "task": "Verify Complete",
+          "match": "https://*/test/*/callback*",
+          "commands": [
+            [
+              "wait",
+              "id",
+              "submission_complete",
+              10
+            ]
+          ]
+        }
+      ]
+    }
+  ]
+}

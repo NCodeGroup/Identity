@@ -1144,6 +1144,91 @@ public sealed class DefaultAuditEventRecorderTests : IDisposable
     }
 
     [Fact]
+    public async Task RecordSecondFactorEnrolledAsync_Always_PublishesSuccessAuditEventWithTheCredential()
+    {
+        var captured = await RecordAsync<SecondFactorEnrollmentAuditEvent>(
+            (recorder, openIdContext) =>
+                recorder.RecordSecondFactorEnrolledAsync(
+                    openIdContext,
+                    "subject-1",
+                    "account-1",
+                    AuditCredentialFactors.Totp,
+                    "credential-1"
+                )
+        );
+
+        Assert.Equal("second_factor.enrollment", captured.EventName);
+        Assert.Equal(AuditOutcome.Success, captured.Outcome);
+        Assert.Equal("subject-1", captured.SubjectId);
+        Assert.Equal("account-1", captured.LocalAccountId);
+        Assert.Equal("totp", captured.Kind);
+        Assert.Equal("credential-1", captured.CredentialId);
+        Assert.Equal(AuditActor.EndUser("subject-1"), captured.Actor);
+        Assert.Null(captured.Error);
+    }
+
+    [Fact]
+    public async Task RecordSecondFactorRemovedAsync_Always_PublishesSuccessAuditEventWithTheCredential()
+    {
+        var captured = await RecordAsync<SecondFactorRemovalAuditEvent>(
+            (recorder, openIdContext) =>
+                recorder.RecordSecondFactorRemovedAsync(
+                    openIdContext,
+                    "subject-1",
+                    "account-1",
+                    AuditCredentialFactors.Totp,
+                    "credential-1"
+                )
+        );
+
+        Assert.Equal("second_factor.removal", captured.EventName);
+        Assert.Equal(AuditOutcome.Success, captured.Outcome);
+        Assert.Equal("subject-1", captured.SubjectId);
+        Assert.Equal("account-1", captured.LocalAccountId);
+        Assert.Equal("totp", captured.Kind);
+        Assert.Equal("credential-1", captured.CredentialId);
+        Assert.Equal(AuditActor.EndUser("subject-1"), captured.Actor);
+        Assert.Null(captured.Error);
+    }
+
+    [Fact]
+    public async Task RecordReauthenticatedAsync_Always_PublishesSuccessAuditEvent()
+    {
+        var captured = await RecordAsync<ReauthenticationAuditEvent>(
+            (recorder, openIdContext) =>
+                recorder.RecordReauthenticatedAsync(openIdContext, "subject-1", "account-1")
+        );
+
+        Assert.Equal("subject.reauthentication", captured.EventName);
+        Assert.Equal(AuditOutcome.Success, captured.Outcome);
+        Assert.Equal("subject-1", captured.SubjectId);
+        Assert.Equal("account-1", captured.LocalAccountId);
+        Assert.Equal(AuditActor.EndUser("subject-1"), captured.Actor);
+        Assert.Null(captured.Error);
+    }
+
+    [Fact]
+    public async Task RecordReauthenticationFailedAsync_Always_PublishesFailureAuditEvent()
+    {
+        var captured = await RecordAsync<ReauthenticationAuditEvent>(
+            (recorder, openIdContext) =>
+                recorder.RecordReauthenticationFailedAsync(
+                    openIdContext,
+                    "subject-1",
+                    "account-1",
+                    "invalid_credentials",
+                    CancellationToken.None
+                )
+        );
+
+        Assert.Equal("subject.reauthentication", captured.EventName);
+        Assert.Equal(AuditOutcome.Failure, captured.Outcome);
+        Assert.Equal("subject-1", captured.SubjectId);
+        Assert.Equal("account-1", captured.LocalAccountId);
+        Assert.Equal("invalid_credentials", captured.Error?.Code);
+    }
+
+    [Fact]
     public async Task RecordPasswordChangedAsync_Always_PublishesOnATokenOfItsOwn()
     {
         var openIdContext = CreateAuthorizeContext();
@@ -1162,6 +1247,27 @@ public sealed class DefaultAuditEventRecorderTests : IDisposable
         var recorder = CreateRecorder(mockPublisher.Object);
 
         await recorder.RecordPasswordChangedAsync(openIdContext, "subject-1", "account-1");
+    }
+
+    [Fact]
+    public async Task RecordReauthenticatedAsync_Always_PublishesOnATokenOfItsOwn()
+    {
+        var openIdContext = CreateAuthorizeContext();
+        var mockPublisher = MockRepository.Create<IEventPublisher>();
+        mockPublisher
+            .Setup(x =>
+                x.PublishAsync(
+                    It.IsAny<ReauthenticationAuditEvent>(),
+                    It.Is<CancellationToken>(token =>
+                        token.CanBeCanceled && !token.IsCancellationRequested
+                    )
+                )
+            )
+            .Returns(ValueTask.CompletedTask)
+            .Verifiable();
+        var recorder = CreateRecorder(mockPublisher.Object);
+
+        await recorder.RecordReauthenticatedAsync(openIdContext, "subject-1", "account-1");
     }
 
     [Fact]

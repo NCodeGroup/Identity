@@ -478,18 +478,20 @@ Until the first stable release, the [Unreleased] section describes the product a
 - **Development seeding signs in end to end (`AddDeveloperInteractiveSeed`).** A development-only, idempotent seeder
   provisions public (PKCE-only) single-page-application clients, confidential BFF clients and a deterministic
   administrator user into the tenant `DeveloperInteractiveSeed:TenantId` names, so the authorization-code + PKCE flow
-  and the management console sign in end to end. `DeveloperInteractiveSeedOptions.SpaClients` is empty by default and
-  the seeder registers exactly the clients configured under `DeveloperInteractiveSeed:SpaClients`
-  (`DeveloperSpaClientSeed`: `ClientId`, `RedirectUris`, `RequireConsent`) and exactly the BFF clients under
-  `DeveloperInteractiveSeed:BffClients` (`DeveloperBffClientSeed`: `ClientId`, `Jwks` registered by value,
-  `RedirectUris`, `PostLogoutRedirectUris`, `BackchannelLogoutUri`; private_key_jwt, PAR and DPoP-bound tokens), or
-  none. An existing BFF client is reconciled with its configuration: a client whose settings and keys differ is
-  replaced, and an entry that sets `ClientId` without `Jwks` or `RedirectUris` is skipped with a warning. The
-  administrator password has no default. The reference host declares `playground-spa` (which requires consent) and the
-  management console's BFF client `mgmt-console`, whose key set the AppHost supplies, in `appsettings.Development.json`,
-  beside the `Frontend` section that publishes `playground-spa`, and an integration test fails if the bootstrap document
-  publishes a client id the seed does not register (issues [#139](https://github.com/NCodeGroup/Identity/issues/139),
-  [#133](https://github.com/NCodeGroup/Identity/issues/133),
+  and the management console sign in end to end. The administrator holds a persisted `GlobalAdmin` role assignment at
+  the platform node, which the seeder adds to an existing administrator that lacks it, so it manages the whole platform
+  in the console. `DeveloperInteractiveSeedOptions.SpaClients` is empty by default and the seeder registers exactly the
+  clients configured under `DeveloperInteractiveSeed:SpaClients` (`DeveloperSpaClientSeed`: `ClientId`, `RedirectUris`,
+  `RequireConsent`) and exactly the BFF clients under `DeveloperInteractiveSeed:BffClients` (`DeveloperBffClientSeed`:
+  `ClientId`, `Jwks` registered by value, `RedirectUris`, `PostLogoutRedirectUris`, `BackchannelLogoutUri`;
+  private_key_jwt, PAR and DPoP-bound tokens), or none. An existing BFF client is reconciled with its configuration: a
+  client whose settings and keys differ is replaced, and an entry that sets `ClientId` without `Jwks` or `RedirectUris`
+  is skipped with a warning. The administrator password has no default. The reference host declares `playground-spa`
+  (which requires consent) and the management console's BFF client `mgmt-console`, whose key set the AppHost supplies,
+  in `appsettings.Development.json`, beside the `Frontend` section that publishes `playground-spa`, and an integration
+  test fails if the bootstrap document publishes a client id the seed does not register (issues
+  [#139](https://github.com/NCodeGroup/Identity/issues/139), [#133](https://github.com/NCodeGroup/Identity/issues/133),
+  [#1509](https://github.com/NCodeGroup/Identity/issues/1509),
   [ADR-1370](docs/decisions/1370-a-host-runs-the-deployment-posture-unless-configured-for-local-development-and-always-names-its-root-key-provider.md)).
 
 - **`IIdentityServerBuilder.AddFrontendBootstrap(configuration)` publishes a surface-aware runtime frontend bootstrap
@@ -4798,14 +4800,15 @@ Until the first stable release, the [Unreleased] section describes the product a
   [ADR-1437](docs/decisions/1437-the-management-console-is-a-confidential-client-whose-own-bff-host-serves-only-the-console.md),
   [ADR-1438](docs/decisions/1438-the-management-console-holds-no-token-and-reads-its-session-from-its-bff.md)).
 
-- **Management authority comes from role assignments.** No role claim but the development bootstrap client's
-  `GlobalAdmin` stamp confers authority, and the root administrator that setup creates holds a `GlobalAdmin` assignment
-  at the platform node like every other administrator; a tenant administrator reaches nothing above its tenant, so the
-  control-plane tenant's administrators never reach the platform or a team. The host-managed bootstrap client is changed
-  by no management caller, so authority over the root tenant's clients never yields a `GlobalAdmin` token
+- **Management authority comes from role assignments.** No role claim confers authority: the root administrator that
+  setup creates, the development bootstrap client and the developer seed's administrator each hold a `GlobalAdmin`
+  assignment at the platform node; a tenant administrator reaches nothing above its tenant, so the control-plane
+  tenant's administrators never reach the platform or a team. The host-managed bootstrap client is changed by no
+  management caller, so authority over the root tenant's clients never yields a `GlobalAdmin` token
   ([ADR-1417](docs/decisions/1417-management-authority-is-a-role-assignment-at-a-node-of-the-platform-team-and-tenant-hierarchy.md),
   [ADR-1044](docs/decisions/1044-the-management-api-authenticates-its-own-access-tokens-and-a-configured-client-bootstraps-the-first-globaladmin.md),
   [#556](https://github.com/NCodeGroup/Identity/issues/556), [#777](https://github.com/NCodeGroup/Identity/issues/777),
+  [#1509](https://github.com/NCodeGroup/Identity/issues/1509),
   [ADR-1512](docs/decisions/1512-an-instance-is-set-up-once-through-a-one-time-setup-token-that-creates-a-root-global-administrator.md)).
 
 - **A management route's caller is only the principal its management access token authenticates.** On every management
@@ -4964,12 +4967,14 @@ Until the first stable release, the [Unreleased] section describes the product a
 - **The development bootstrap client, the development administrator, and the conformance clients are seeded into one
   named tenant only.** `BootstrapAdmin:TenantId`, `DeveloperInteractiveSeed:TenantId`, and `ConformanceSeed:TenantId`
   are required whenever their seeder has something to seed, and the host does not start without them; the named tenant
-  may be the root tenant. Tenants created at runtime are seeded through the same pipeline, so none of them receives a
-  client whose tokens carry `GlobalAdmin` or accounts with well-known passwords. The `GlobalAdmin` stamp is carried only
-  by the bootstrap client in its tenant, not by a client that shares its identifier elsewhere; a deployed instance's
-  root administrator holds a role assignment instead
+  may be the root tenant, and it must be the control-plane tenant for the bootstrap client and the development
+  administrator, whose platform role is read there. Tenants created at runtime are seeded through the same pipeline, so
+  none of them receives a client or an account that holds `GlobalAdmin`, or accounts with well-known passwords. The
+  `GlobalAdmin` assignment names the principal the seed owns, so a client or an account that shares its name in another
+  tenant holds nothing
   ([ADR-1166](docs/decisions/1166-a-tenant-is-created-and-seeded-through-one-provisioning-pipeline-under-every-strategy.md),
   [#777](https://github.com/NCodeGroup/Identity/issues/777),
+  [#1509](https://github.com/NCodeGroup/Identity/issues/1509),
   [ADR-1512](docs/decisions/1512-an-instance-is-set-up-once-through-a-one-time-setup-token-that-creates-a-root-global-administrator.md)).
 
 - **No development or conformance credential is committed.** The development bootstrap client's secret
@@ -6671,8 +6676,9 @@ Until the first stable release, the [Unreleased] section describes the product a
   answers the same and does the same remote work whether or not an account exists; a failed SMTP delivery reports the
   server's numeric status, never its reply text or the recipient; Amazon SES reports only its error code and status; a
   decoy request's entries expire within a minute; the queued mail's model prints neither its code nor its address; a
-  stored flow that lacks a member refuses every code; passwords and codes cross the interactive surface's interfaces as
-  `Secret<char>`; `Mail:Smtp:Tls=None` is refused outside local development
+  stored flow that can't be read, such as one that lacks a member, refuses every code and is logged without the code
+  (event 40005); passwords and codes cross the interactive surface's interfaces as `Secret<char>`; `Mail:Smtp:Tls=None`
+  is refused outside local development
   ([ADR-1533](docs/decisions/1533-an-end-user-verifies-an-email-address-resets-a-password-and-signs-in-with-a-second-factor-through-one-time-email-codes.md),
   [ADR-1532](docs/decisions/1532-outbound-mail-is-a-port-that-composes-each-queued-message-at-delivery-for-a-replaceable-transport-with-smtp-and-amazon-ses-adapters.md),
   [#911](https://github.com/NCodeGroup/Identity/issues/911),

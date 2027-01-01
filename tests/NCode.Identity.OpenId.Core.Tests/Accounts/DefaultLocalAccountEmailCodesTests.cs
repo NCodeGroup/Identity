@@ -6,6 +6,8 @@ using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Testing;
 using Microsoft.Extensions.Time.Testing;
 using Moq;
 using NCode.Buffers;
@@ -46,6 +48,7 @@ public class DefaultLocalAccountEmailCodesTests : BaseTests, IAsyncLifetime
     private Mock<IMailSender> MockMailSender { get; }
     private Mock<ICryptoService> MockCryptoService { get; }
     private FakeTimeProvider TimeProvider { get; } = new(Now);
+    private FakeLogger<DefaultLocalAccountEmailCodes> Logger { get; } = new();
     private ServiceProvider CoordinationServices { get; }
     private DefaultLocalAccountEmailCodes EmailCodes { get; }
 
@@ -63,7 +66,8 @@ public class DefaultLocalAccountEmailCodesTests : BaseTests, IAsyncLifetime
             hostOptions,
             MockMailSender.Object,
             MockCryptoService.Object,
-            TimeProvider
+            TimeProvider,
+            Logger
         );
     }
 
@@ -86,6 +90,13 @@ public class DefaultLocalAccountEmailCodesTests : BaseTests, IAsyncLifetime
             Purpose,
             LocalAccountId
         );
+
+    private void AssertLogsTheUnreadRecord()
+    {
+        var record = Assert.Single(Logger.Collector.GetSnapshot());
+        Assert.Equal(40005, record.Id.Id);
+        Assert.Equal(LogLevel.Warning, record.Level);
+    }
 
     private Mock<OpenIdContext> CreateContext(Mock<IReadOnlySettingCollection>? mockSettings)
     {
@@ -824,7 +835,7 @@ public class DefaultLocalAccountEmailCodesTests : BaseTests, IAsyncLifetime
     }
 
     [Fact]
-    public async Task VerifyAsync_WhenTheStoredFlowLacksAMember_ReturnsNull()
+    public async Task VerifyAsync_WhenTheStoredFlowLacksAMember_LogsItAndReturnsNull()
     {
         var mockContext = CreateContext(mockSettings: null);
         var node = Assert.IsType<JsonObject>(JsonNode.Parse(Serialize(attempts: 0)));
@@ -840,6 +851,25 @@ public class DefaultLocalAccountEmailCodesTests : BaseTests, IAsyncLifetime
         );
 
         Assert.Null(match);
+        AssertLogsTheUnreadRecord();
+    }
+
+    [Fact]
+    public async Task VerifyAsync_WhenTheStoredFlowIsNull_LogsItAndReturnsNull()
+    {
+        var mockContext = CreateContext(mockSettings: null);
+        SetupGet("null"u8.ToArray());
+
+        using var code = Secret.Create(Code.AsSpan());
+        var match = await EmailCodes.VerifyAsync(
+            mockContext.Object,
+            new EmailCodeFlow(Purpose, FlowId),
+            code,
+            CancellationToken.None
+        );
+
+        Assert.Null(match);
+        AssertLogsTheUnreadRecord();
     }
 
     [Fact]
@@ -921,7 +951,8 @@ public class DefaultLocalAccountEmailCodesTests : BaseTests, IAsyncLifetime
             hostOptions,
             MockMailSender.Object,
             MockCryptoService.Object,
-            TimeProvider
+            TimeProvider,
+            Logger
         );
     }
 

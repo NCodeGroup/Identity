@@ -3,8 +3,6 @@
 
 using JetBrains.Annotations;
 using Microsoft.Extensions.Configuration;
-using Microsoft.Extensions.DependencyInjection;
-using NCode.Identity.OpenId.Authentication.Tokens.Commands;
 using NCode.Identity.OpenId.Tenants;
 using NCode.Identity.Server.DevelopmentEnvironment;
 using NCode.Mediator;
@@ -26,51 +24,33 @@ public static class DeveloperInteractiveSeedRegistration
     {
         /// <summary>
         /// Registers the development-only seeder for public single-page-application clients, confidential BFF clients
-        /// and an administrator user. Its inputs are read from the <c>DeveloperInteractiveSeed</c> configuration
-        /// section, bound strictly; each part is inert unless its inputs are configured (there are no built-in clients,
-        /// and the administrator user requires an explicitly configured password), and the section must name the tenant
-        /// to seed whenever there is something to seed. Must not be used in production.
+        /// and an administrator user that holds the <c>GlobalAdmin</c> role at the platform. Its inputs are read from
+        /// the <c>DeveloperInteractiveSeed</c> configuration section, bound strictly; each part is inert unless its
+        /// inputs are configured (there are no built-in clients, and the administrator user requires an explicitly
+        /// configured password). The host stops as it starts when the section contains a key that maps to no option,
+        /// configures something to seed without naming the tenant, or configures the administrator for a tenant other
+        /// than the control-plane tenant. Must not be used in production.
         /// </summary>
         /// <param name="configuration">The <see cref="IConfiguration"/> read for the seeder's settings.</param>
         /// <returns>The <see cref="IServiceBuilder{T}"/> instance for method chaining.</returns>
-        /// <exception cref="InvalidOperationException">The <c>DeveloperInteractiveSeed</c> section contains a key that
-        /// maps to no option, or configures something to seed without naming the tenant.</exception>
         public IServiceBuilder<IdentityServer> AddDeveloperInteractiveSeed(
             IConfiguration configuration
         )
         {
             var serviceCollection = builder.ServiceCollection;
 
-            var options = new DeveloperInteractiveSeedOptions();
             var section = configuration.GetSection(
                 DeveloperInteractiveSeedOptions.DefaultSectionName
             );
-            section.BindStrictly(options);
+            serviceCollection.AddStrictOptions<DeveloperInteractiveSeedOptions>(section);
+            serviceCollection.AddOptionsValidator<
+                DeveloperInteractiveSeedOptions,
+                DeveloperInteractiveSeedOptionsValidator
+            >();
 
-            // A seeder that names no tenant would seed every tenant, including each one created at runtime (ADR-1166).
-            var hasSeedData =
-                options.SpaClients.Count > 0
-                || options.BffClients.Count > 0
-                || options.SeedAdminUser;
-            if (hasSeedData && string.IsNullOrEmpty(options.TenantId))
-            {
-                throw new InvalidOperationException(
-                    $"{DeveloperInteractiveSeedOptions.DefaultSectionName}:{nameof(options.TenantId)} is required "
-                        + "when the section configures clients or an administrator: name the one tenant to seed."
-                );
-            }
-
-            serviceCollection.AddSingleton(options);
             serviceCollection.TryAddEnumerableSingleton<
                 ICommandHandler<SeedTenantCommand>,
                 DeveloperInteractiveSeedHandler
-            >();
-
-            // Project the interactively-authenticated subject's role claim into the access token so the seeded
-            // administrator can exercise the role-gated management API during local development.
-            serviceCollection.TryAddEnumerableSingleton<
-                ICommandHandler<GetAccessTokenSubjectClaimsCommand>,
-                DeveloperInteractiveSubjectClaimsHandler
             >();
 
             return builder;

@@ -54,6 +54,9 @@ internal sealed class LocalAccountEmailCodeSecondFactor(
     public bool RaisesAuthenticationContext => false;
 
     /// <inheritdoc />
+    public bool IsEnabled(ResolvedConnection connection) => true;
+
+    /// <inheritdoc />
     public string GetDisplayName(InteractiveLocale locale) => locale.Messages.EmailCodeOption;
 
     /// <inheritdoc />

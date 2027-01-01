@@ -3,7 +3,10 @@
 
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 using Moq;
+using NCode.Buffers;
+using NCode.Identity.Cryptography;
 using NCode.Identity.OpenId;
 using NCode.Identity.OpenId.Accounts.DataContracts;
 using NCode.Identity.OpenId.Accounts.Stores;
@@ -11,6 +14,8 @@ using NCode.Identity.OpenId.Authentication.Clients;
 using NCode.Identity.OpenId.Authentication.Passwords;
 using NCode.Identity.OpenId.Connections;
 using NCode.Identity.OpenId.Environments;
+using NCode.Identity.OpenId.Management;
+using NCode.Identity.OpenId.Management.Authorization;
 using NCode.Identity.OpenId.Persistence.DataContracts;
 using NCode.Identity.OpenId.Persistence.Stores;
 using NCode.Identity.OpenId.Settings;
@@ -20,7 +25,6 @@ using NCode.Identity.Secrets.Persistence.DataContracts;
 using NCode.Identity.Server.DevelopmentEnvironment;
 using NCode.Identity.Server.Logging;
 using NCode.Identity.Settings;
-using NCode.Jose;
 using Xunit;
 
 namespace NCode.Identity.Server.Tests;
@@ -34,8 +38,9 @@ public class DeveloperInteractiveSeedHandlerTests : BaseTests
         ILogger<DeveloperInteractiveSeedHandler>? logger = null
     ) =>
         new(
-            options,
+            Options.Create(options),
             CreateStrictMock<IClientKeyImporter>().Object,
+            CreateStrictMock<ICryptoService>().Object,
             TimeProvider.System,
             CreateSeededClientValidator(),
             CreateSeededLocalAccountValidator(),
@@ -49,8 +54,9 @@ public class DeveloperInteractiveSeedHandlerTests : BaseTests
         ILogger<DeveloperInteractiveSeedHandler>? logger = null
     ) =>
         new(
-            options,
+            Options.Create(options),
             clientKeyImporter,
+            CreateStrictMock<ICryptoService>().Object,
             TimeProvider.System,
             CreateAcceptingSeededClientValidator(),
             CreateSeededLocalAccountValidator(),
@@ -270,23 +276,9 @@ public class DeveloperInteractiveSeedHandlerTests : BaseTests
         new(
             effectiveSettingsResolver ?? CreateStrictMock<IEffectiveSettingsResolver>().Object,
             passwordPolicy ?? CreateStrictMock<IPasswordPolicy>().Object,
-            CreateServerOwnedClaimTypeCatalog()
+            // The seeded administrator holds no claim, so the catalog is never asked.
+            CreateStrictMock<IServerOwnedClaimTypeCatalog>().Object
         );
-
-    // The seeded administrator's claims are all ones a local account may hold.
-    private IServerOwnedClaimTypeCatalog CreateServerOwnedClaimTypeCatalog()
-    {
-        var mockCatalog = CreateLooseMock<IServerOwnedClaimTypeCatalog>();
-        mockCatalog
-            .Setup(x =>
-                x.CanLocalAccountHold(
-                    JoseClaimNames.Payload.Role,
-                    It.IsAny<IReadOnlySettingCollection>()
-                )
-            )
-            .Returns(true);
-        return mockCatalog.Object;
-    }
 
     private SeedTenantCommand CreateCommand(string tenantId, TenantPlane plane) =>
         // Strict mock: the store manager is untouched on the guard paths under test.
@@ -312,6 +304,168 @@ public class DeveloperInteractiveSeedHandlerTests : BaseTests
 
     private static DeveloperSpaClientSeed CreateSpaClient() =>
         new() { ClientId = "spa", RedirectUris = ["https://spa.example/callback"] };
+
+    private sealed class SeededAdministrator
+    {
+        public PersistedFederatedPrincipal? Principal { get; set; }
+
+        public PersistedFederatedIdentity? Identity { get; set; }
+
+        public PersistedRoleAssignment? Assignment { get; set; }
+    }
+
+    private ICryptoService CreateCryptoService(params string[] resourceIds)
+    {
+        var mockCryptoService = CreateStrictMock<ICryptoService>();
+        if (resourceIds.Length > 0)
+        {
+            var remaining = new Queue<string>(resourceIds);
+            mockCryptoService
+                .Setup(x => x.GenerateKey(16, BinaryTextFormat.Base64UrlStrict))
+                .Returns(remaining.Dequeue)
+                .Verifiable();
+        }
+
+        return mockCryptoService.Object;
+    }
+
+    // A strict store without an AddAsync setup refuses a principal, an identity or an assignment the seed should not
+    // write.
+    private SeededAdministrator SetUpAdministratorStores(
+        Mock<IStoreManager> mockStoreManager,
+        string? storedPrincipalId,
+        IReadOnlyList<PersistedRoleAssignment> platformAssignments,
+        bool expectsPrincipal,
+        bool expectsAssignment
+    )
+    {
+        var seeded = new SeededAdministrator();
+        var storedIdentity = storedPrincipalId is null
+            ? null
+            : new PersistedFederatedIdentity
+            {
+                TenantId = WorkloadTenantId,
+                FederatedIdentityId = "stored-identity",
+                PrincipalId = storedPrincipalId,
+                ConnectionId = LocalConnectionTestData.ConnectionId,
+                Issuer = null,
+                Subject = "account-1",
+                JoinKey = null,
+                ConcurrencyToken = string.Empty,
+            };
+
+        var mockIdentityStore = CreateStrictMock<IFederatedIdentityStore>();
+        mockIdentityStore
+            .Setup(x =>
+                x.GetByConnectionSubjectAsync(
+                    LocalConnectionTestData.ConnectionId,
+                    It.IsAny<string>(),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .ReturnsAsync(storedIdentity)
+            .Verifiable();
+        mockStoreManager
+            .Setup(x => x.GetStore<IFederatedIdentityStore>())
+            .Returns(mockIdentityStore.Object)
+            .Verifiable();
+        if (expectsPrincipal)
+        {
+            mockIdentityStore
+                .Setup(x =>
+                    x.AddAsync(
+                        It.IsAny<PersistedFederatedIdentity>(),
+                        It.IsAny<CancellationToken>()
+                    )
+                )
+                .Callback(
+                    (PersistedFederatedIdentity identity, CancellationToken _) =>
+                        seeded.Identity = identity
+                )
+                .Returns(ValueTask.CompletedTask)
+                .Verifiable();
+
+            var mockPrincipalStore = CreateStrictMock<IFederatedPrincipalStore>();
+            mockPrincipalStore
+                .Setup(x =>
+                    x.AddAsync(
+                        It.IsAny<PersistedFederatedPrincipal>(),
+                        It.IsAny<CancellationToken>()
+                    )
+                )
+                .Callback(
+                    (PersistedFederatedPrincipal principal, CancellationToken _) =>
+                        seeded.Principal = principal
+                )
+                .Returns(ValueTask.CompletedTask)
+                .Verifiable();
+            mockStoreManager
+                .Setup(x => x.GetStore<IFederatedPrincipalStore>())
+                .Returns(mockPrincipalStore.Object)
+                .Verifiable();
+        }
+
+        var mockAssignmentStore = CreateStrictMock<IRoleAssignmentStore>();
+        mockAssignmentStore
+            .Setup(x =>
+                x.GetByResourceAsync(
+                    ResourceNodeTypes.Platform,
+                    OpenIdConstants.PlatformResourceId,
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .ReturnsAsync(platformAssignments)
+            .Verifiable();
+        if (expectsAssignment)
+        {
+            mockAssignmentStore
+                .Setup(x =>
+                    x.AddAsync(It.IsAny<PersistedRoleAssignment>(), It.IsAny<CancellationToken>())
+                )
+                .Callback(
+                    (PersistedRoleAssignment assignment, CancellationToken _) =>
+                        seeded.Assignment = assignment
+                )
+                .Returns(ValueTask.CompletedTask)
+                .Verifiable();
+        }
+
+        mockStoreManager
+            .Setup(x => x.GetStore<IRoleAssignmentStore>())
+            .Returns(mockAssignmentStore.Object)
+            .Verifiable();
+        return seeded;
+    }
+
+    private static PersistedRoleAssignment CreatePlatformAssignment(
+        string roleName,
+        string principalId
+    ) =>
+        new()
+        {
+            TenantId = WorkloadTenantId,
+            AssignmentId = "existing-assignment",
+            PrincipalId = principalId,
+            RoleName = roleName,
+            ResourceType = ResourceNodeTypes.Platform,
+            ResourceId = OpenIdConstants.PlatformResourceId,
+            ConcurrencyToken = string.Empty,
+        };
+
+    private static void AssertIsGlobalAdminAtThePlatform(
+        PersistedRoleAssignment? assignment,
+        string principalId,
+        string assignmentId
+    )
+    {
+        Assert.NotNull(assignment);
+        Assert.Equal(WorkloadTenantId, assignment.TenantId);
+        Assert.Equal(assignmentId, assignment.AssignmentId);
+        Assert.Equal(principalId, assignment.PrincipalId);
+        Assert.Equal(BuiltInRoles.GlobalAdmin, assignment.RoleName);
+        Assert.Equal(ResourceNodeTypes.Platform, assignment.ResourceType);
+        Assert.Equal(OpenIdConstants.PlatformResourceId, assignment.ResourceId);
+    }
 
     #region HandleAsync Tests
 
@@ -388,8 +542,9 @@ public class DeveloperInteractiveSeedHandlerTests : BaseTests
             AdminPassword = null,
         };
         var handler = new DeveloperInteractiveSeedHandler(
-            options,
+            Options.Create(options),
             CreateStrictMock<IClientKeyImporter>().Object,
+            CreateStrictMock<ICryptoService>().Object,
             TimeProvider.System,
             CreateSeededClientValidator(
                 mockSettingSerializer.Object,
@@ -477,8 +632,9 @@ public class DeveloperInteractiveSeedHandlerTests : BaseTests
             AdminPassword = null,
         };
         var handler = new DeveloperInteractiveSeedHandler(
-            options,
+            Options.Create(options),
             CreateStrictMock<IClientKeyImporter>().Object,
+            CreateStrictMock<ICryptoService>().Object,
             TimeProvider.System,
             CreateSeededClientValidator(
                 mockSettingSerializer.Object,
@@ -589,8 +745,9 @@ public class DeveloperInteractiveSeedHandlerTests : BaseTests
             )
             .ReturnsAsync((PersistedLocalAccount?)null);
         var handler = new DeveloperInteractiveSeedHandler(
-            options,
+            Options.Create(options),
             CreateStrictMock<IClientKeyImporter>().Object,
+            CreateStrictMock<ICryptoService>().Object,
             TimeProvider.System,
             CreateSeededClientValidator(),
             CreateSeededLocalAccountValidator(mockResolver.Object, mockPolicy.Object),
@@ -626,7 +783,7 @@ public class DeveloperInteractiveSeedHandlerTests : BaseTests
     }
 
     [Fact]
-    public async Task HandleAsync_WhenTheAdministratorIsSeeded_UsesTheUserNameAsTheDisplayName()
+    public async Task HandleAsync_WhenTheAdministratorIsNotStored_StoresItAsAGlobalAdmin()
     {
         var platform = CreateLooseMock<ISettingCollection>().Object;
         var tenantSettings = CreateLooseMock<ISettingCollection>().Object;
@@ -691,8 +848,9 @@ public class DeveloperInteractiveSeedHandlerTests : BaseTests
             )
             .ReturnsAsync((PersistedLocalAccount?)null);
         var handler = new DeveloperInteractiveSeedHandler(
-            options,
+            Options.Create(options),
             CreateStrictMock<IClientKeyImporter>().Object,
+            CreateCryptoService("principal-1", "identity-1", "assignment-1"),
             TimeProvider.System,
             CreateSeededClientValidator(),
             CreateSeededLocalAccountValidator(mockResolver.Object, mockPolicy.Object),
@@ -731,6 +889,14 @@ public class DeveloperInteractiveSeedHandlerTests : BaseTests
             .Returns(LocalConnectionTestData.CreateConnectionStore(connection))
             .Verifiable();
 
+        var seeded = SetUpAdministratorStores(
+            mockStoreManager,
+            storedPrincipalId: null,
+            platformAssignments: [],
+            expectsPrincipal: true,
+            expectsAssignment: true
+        );
+
         await handler.HandleAsync(
             CreateCommand(WorkloadTenantId, TenantPlane.Workload, mockStoreManager.Object),
             CancellationToken.None
@@ -740,6 +906,116 @@ public class DeveloperInteractiveSeedHandlerTests : BaseTests
         Assert.Equal(connection.ConnectionId, captured.ConnectionId);
         Assert.Equal("admin", captured.UserName);
         Assert.Equal(captured.UserName, captured.DisplayName);
+        // No role claim confers authority, so the account carries none (ADR-1417).
+        Assert.Empty(captured.Claims);
+
+        Assert.NotNull(seeded.Principal);
+        Assert.Equal(WorkloadTenantId, seeded.Principal.TenantId);
+        Assert.Equal("principal-1", seeded.Principal.PrincipalId);
+        Assert.NotNull(seeded.Identity);
+        Assert.Equal(WorkloadTenantId, seeded.Identity.TenantId);
+        Assert.Equal("identity-1", seeded.Identity.FederatedIdentityId);
+        Assert.Equal("principal-1", seeded.Identity.PrincipalId);
+        Assert.Equal(connection.ConnectionId, seeded.Identity.ConnectionId);
+        Assert.Equal(captured.LocalAccountId, seeded.Identity.Subject);
+        AssertIsGlobalAdminAtThePlatform(seeded.Assignment, "principal-1", "assignment-1");
+    }
+
+    [Theory]
+    [InlineData(null, null, null, true)]
+    [InlineData("principal-1", null, null, true)]
+    [InlineData("principal-1", BuiltInRoles.TeamAdmin, "principal-1", true)]
+    [InlineData("principal-1", BuiltInRoles.GlobalAdmin, "another-principal", true)]
+    [InlineData("principal-1", BuiltInRoles.GlobalAdmin, "principal-1", false)]
+    public async Task HandleAsync_WhenTheAdministratorIsStored_AssignsGlobalAdminOnlyWhenItIsNotAlreadyHeld(
+        string? storedPrincipalId,
+        string? heldRole,
+        string? holderId,
+        bool expectsAssignment
+    )
+    {
+        var connection = LocalConnectionTestData.CreateConnection(WorkloadTenantId);
+        var account = new PersistedLocalAccount
+        {
+            TenantId = WorkloadTenantId,
+            ConnectionId = connection.ConnectionId,
+            LocalAccountId = "account-1",
+            UserName = "admin",
+            DisplayName = "admin",
+            Email = "admin@localhost",
+            EmailVerified = true,
+            IsEnabled = true,
+            Claims = [],
+            ConcurrencyToken = string.Empty,
+        };
+        // No AddAsync setup: the strict store refuses to store the account again.
+        var mockAccountStore = CreateStrictMock<ILocalAccountStore>();
+        mockAccountStore
+            .Setup(x =>
+                x.GetByUserNameOrDefaultAsync(
+                    connection.ConnectionId,
+                    "admin",
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .ReturnsAsync(account)
+            .Verifiable();
+        var mockStoreManager = CreateStrictMock<IStoreManager>();
+        mockStoreManager
+            .Setup(x => x.GetStore<IConnectionStore>())
+            .Returns(LocalConnectionTestData.CreateConnectionStore(connection))
+            .Verifiable();
+        PersistedRoleAssignment[] platformAssignments =
+            heldRole is null || holderId is null
+                ? []
+                : [CreatePlatformAssignment(heldRole, holderId)];
+        var expectsPrincipal = storedPrincipalId is null;
+        var seeded = SetUpAdministratorStores(
+            mockStoreManager,
+            storedPrincipalId,
+            platformAssignments,
+            expectsPrincipal,
+            expectsAssignment
+        );
+
+        string[] principalIds = expectsPrincipal ? ["principal-1", "identity-1"] : [];
+        string[] assignmentIds = expectsAssignment ? ["assignment-1"] : [];
+        var options = new DeveloperInteractiveSeedOptions
+        {
+            TenantId = WorkloadTenantId,
+            AdminPassword = "a-sufficiently-long-password",
+        };
+        var handler = new DeveloperInteractiveSeedHandler(
+            Options.Create(options),
+            CreateStrictMock<IClientKeyImporter>().Object,
+            CreateCryptoService([.. principalIds, .. assignmentIds]),
+            TimeProvider.System,
+            CreateSeededClientValidator(),
+            CreateSeededLocalAccountValidator(),
+            LocalConnectionTestData.CreateCatalog(mockAccountStore.Object),
+            CreateStrictMock<ILogger<DeveloperInteractiveSeedHandler>>().Object
+        );
+
+        await handler.HandleAsync(
+            CreateCommand(WorkloadTenantId, TenantPlane.Workload, mockStoreManager.Object),
+            CancellationToken.None
+        );
+
+        if (expectsPrincipal)
+        {
+            Assert.NotNull(seeded.Identity);
+            Assert.Equal("account-1", seeded.Identity.Subject);
+            Assert.Equal(seeded.Principal?.PrincipalId, seeded.Identity.PrincipalId);
+        }
+
+        if (expectsAssignment)
+        {
+            AssertIsGlobalAdminAtThePlatform(seeded.Assignment, "principal-1", "assignment-1");
+        }
+        else
+        {
+            Assert.Null(seeded.Assignment);
+        }
     }
 
     [Fact]

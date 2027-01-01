@@ -74,7 +74,7 @@ public sealed class BootstrapAdminOptionsValidatorTests : IDisposable
 
         Assert.True(result.Failed);
         Assert.Contains(
-            "BootstrapAdmin:TenantId is required",
+            "BootstrapAdminOptions.TenantId ('BootstrapAdmin:TenantId') is required",
             result.FailureMessage,
             StringComparison.Ordinal
         );
@@ -98,10 +98,12 @@ public sealed class BootstrapAdminOptionsValidatorTests : IDisposable
 
         Assert.True(result.Failed);
         Assert.Contains(
-            $"must name the control-plane tenant '{ControlPlaneTenantId}'",
+            "BootstrapAdminOptions.TenantId ('BootstrapAdmin:TenantId') must name the control-plane tenant "
+                + $"'{ControlPlaneTenantId}'",
             result.FailureMessage,
             StringComparison.Ordinal
         );
+        Assert.EndsWith("; it is 'workload'.", result.FailureMessage, StringComparison.Ordinal);
     }
 
     #endregion

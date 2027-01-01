@@ -134,7 +134,10 @@ intercepts keys in memory, no root key provider is a default, and no development
 - `DeveloperSpaClientSeedingTests` proves that every client id the host publishes is seeded and that each seeded client
   resolves at the authorization endpoint with each of its redirect URIs, so the two halves cannot drift apart.
 - The seeder is idempotent. It never changes a stored SPA client, and it reconciles a stored BFF client with its
-  configuration, replacing one that differs together with its grants, codes and tokens.
+  configuration, replacing one that differs together with its grants, codes and tokens. It never changes the password of
+  a stored administrator, and it adds the administrator's `GlobalAdmin` role assignment at the platform node when it is
+  missing
+  ([ADR-1417](1417-management-authority-is-a-role-assignment-at-a-node-of-the-platform-team-and-tenant-hierarchy.md)).
 
 ### A root key provider is always named
 

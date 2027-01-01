@@ -16,6 +16,8 @@ namespace NCode.Identity.OpenId.Authentication.Interactive;
 /// <see langword="null"/>.</param>
 /// <param name="SessionId">The opaque server-side session identifier (<c>sid</c>), or <see langword="null"/>.</param>
 /// <param name="EmailVerification">Whether the tenant lets the end user verify the account's email address.</param>
+/// <param name="SecondFactors">Whether the end user's account can hold second factors, which the security page
+/// manages.</param>
 internal sealed record AccountMeResponse(
     string Subject,
     string? Name,
@@ -23,5 +25,6 @@ internal sealed record AccountMeResponse(
     IReadOnlyList<string> Amr,
     string? Idp,
     string? SessionId,
-    bool EmailVerification
+    bool EmailVerification,
+    bool SecondFactors
 );

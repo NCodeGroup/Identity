@@ -7,9 +7,9 @@ namespace NCode.Identity.OpenId.Authentication.Interactive;
 
 /// <summary>
 /// The text of the pages the interactive surface renders on the server, and of the mail it sends, in one locale: the
-/// no-JavaScript login, consent, logout confirmation, authorization error and too-many-requests pages, and the messages
-/// the login page shows for a sign-in that fails. Every page value is written HTML-encoded, so a message holds plain
-/// text; the mail subjects and body formats are plain text the mail carries as they are.
+/// no-JavaScript login, consent, logout confirmation, security, authorization error and too-many-requests pages, and
+/// the messages the login page shows for a sign-in that fails. Every page value is written HTML-encoded, so a message
+/// holds plain text; the mail subjects and body formats are plain text the mail carries as they are.
 /// </summary>
 // See ADR-1402.
 [PublicAPI]
@@ -318,4 +318,167 @@ public sealed record InteractiveMessages
     /// Gets the error the login page shows after a second factor was tried too many times.
     /// </summary>
     public required string TooManyAttemptsError { get; init; }
+
+    /// <summary>
+    /// Gets the heading and the document title of the security page.
+    /// </summary>
+    public required string SecurityTitle { get; init; }
+
+    /// <summary>
+    /// Gets the sentence that introduces the security page.
+    /// </summary>
+    public required string SecurityPrompt { get; init; }
+
+    /// <summary>
+    /// Gets the heading above the second factors the end user holds.
+    /// </summary>
+    public required string SecurityFactorsTitle { get; init; }
+
+    /// <summary>
+    /// Gets the sentence the security page shows to an end user who holds no second factor.
+    /// </summary>
+    public required string SecurityNoFactors { get; init; }
+
+    /// <summary>
+    /// Gets the heading above the kinds of second factor the end user can add.
+    /// </summary>
+    public required string SecurityAddTitle { get; init; }
+
+    /// <summary>
+    /// Gets the label of the date a second factor was added.
+    /// </summary>
+    public required string SecurityAddedLabel { get; init; }
+
+    /// <summary>
+    /// Gets the label of the date a second factor was last used.
+    /// </summary>
+    public required string SecurityLastUsedLabel { get; init; }
+
+    /// <summary>
+    /// Gets the text that stands for the date of a second factor that was never used.
+    /// </summary>
+    public required string SecurityNeverUsed { get; init; }
+
+    /// <summary>
+    /// Gets the note on a second factor that too many wrong codes suspended.
+    /// </summary>
+    public required string SecuritySuspended { get; init; }
+
+    /// <summary>
+    /// Gets the text of the button that removes a second factor.
+    /// </summary>
+    public required string SecurityRemoveButton { get; init; }
+
+    /// <summary>
+    /// Gets the message the security page shows after a second factor is added.
+    /// </summary>
+    public required string SecurityEnrolledStatus { get; init; }
+
+    /// <summary>
+    /// Gets the message the security page shows after a second factor is removed.
+    /// </summary>
+    public required string SecurityRemovedStatus { get; init; }
+
+    /// <summary>
+    /// Gets the text of the link to the account page.
+    /// </summary>
+    public required string BackToAccountLink { get; init; }
+
+    /// <summary>
+    /// Gets the sentence that asks for the password before a change of second factors.
+    /// </summary>
+    public required string SecurityConfirmPrompt { get; init; }
+
+    /// <summary>
+    /// Gets the sentence that asks for a code of a second factor before a change of second factors.
+    /// </summary>
+    public required string SecurityConfirmCodePrompt { get; init; }
+
+    /// <summary>
+    /// Gets the text of the button that submits the password before a change of second factors.
+    /// </summary>
+    public required string ContinueButton { get; init; }
+
+    /// <summary>
+    /// Gets the sentence that explains how to set an authenticator app up.
+    /// </summary>
+    public required string SecurityEnrollPrompt { get; init; }
+
+    /// <summary>
+    /// Gets the label of the key the end user types into an authenticator app.
+    /// </summary>
+    public required string SetupKeyLabel { get; init; }
+
+    /// <summary>
+    /// Gets the label of the URI an authenticator app opens.
+    /// </summary>
+    public required string SetupUriLabel { get; init; }
+
+    /// <summary>
+    /// Gets the label of the field that names a second factor.
+    /// </summary>
+    public required string FactorNameLabel { get; init; }
+
+    /// <summary>
+    /// Gets the text of the button that confirms a second factor.
+    /// </summary>
+    public required string SecurityEnrollButton { get; init; }
+
+    /// <summary>
+    /// Gets the name of the authenticator-app kind, which also names an authenticator whose end user gives it none.
+    /// </summary>
+    public required string AuthenticatorAppName { get; init; }
+
+    /// <summary>
+    /// Gets the message the confirmation page shows when the password is incorrect.
+    /// </summary>
+    public required string InvalidPasswordError { get; init; }
+
+    /// <summary>
+    /// Gets the message shown when the name of a second factor is refused, in which the <c>{0}</c> placeholder stands
+    /// for the number of characters a name has at most.
+    /// </summary>
+    public required string InvalidNameErrorFormat { get; init; }
+
+    /// <summary>
+    /// Gets the message shown when a pending second factor expired or took too many wrong codes.
+    /// </summary>
+    public required string EnrollmentEndedError { get; init; }
+
+    /// <summary>
+    /// Gets the message shown when the end user holds as many second factors of a kind as they can.
+    /// </summary>
+    public required string TooManyFactorsError { get; init; }
+
+    /// <summary>
+    /// Gets the message shown when no second factor of the end user can confirm a change.
+    /// </summary>
+    public required string SecondFactorUnavailableError { get; init; }
+
+    /// <summary>
+    /// Gets the message the confirmation page shows after too many wrong codes.
+    /// </summary>
+    public required string ConfirmTooManyAttemptsError { get; init; }
+
+    /// <summary>
+    /// Gets the subject of the mail that tells the end user a second factor was added.
+    /// </summary>
+    public required string SecondFactorAddedMailSubject { get; init; }
+
+    /// <summary>
+    /// Gets the body of the mail that tells the end user a second factor was added, in which the <c>{0}</c> placeholder
+    /// stands for the name of its kind.
+    /// </summary>
+    public required string SecondFactorAddedMailBodyFormat { get; init; }
+
+    /// <summary>
+    /// Gets the subject of the mail that tells the end user a second factor was removed.
+    /// </summary>
+    public required string SecondFactorRemovedMailSubject { get; init; }
+
+    /// <summary>
+    /// Gets the body of the mail that tells the end user a second factor was removed, in which the <c>{0}</c>
+    /// placeholder stands for the name of its kind.
+    /// </summary>
+    public required string SecondFactorRemovedMailBodyFormat { get; init; }
 }

@@ -20,6 +20,7 @@
     "@ncodegroup/identity-brand": "workspace:*",
     "@ncodegroup/identity-config": "workspace:*",
     "@ncodegroup/identity-ui": "workspace:*",
+    "qrcode.react": "^4.2.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },

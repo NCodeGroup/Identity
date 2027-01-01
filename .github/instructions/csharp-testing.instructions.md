@@ -20,8 +20,14 @@ change that a line below describes, read that file, whichever file the change is
 
 - [`csharp-testing-end-to-end.instructions.md`](csharp-testing-end-to-end.instructions.md), when the change adds or
   edits an end-to-end suite.
-- [`csharp-testing-host.instructions.md`](csharp-testing-host.instructions.md), when the change reads or writes through
-  a store, starts a host or drives a protocol flow.
+- [`csharp-testing-host.instructions.md`](csharp-testing-host.instructions.md), when the change composes or starts a
+  host, seeds a served tenant, checks a page's headers, changes configuration at runtime through the host's
+  `IConfigurationRoot`, or tests a contract with an artifact the .NET gate doesn't build, such as a frontend bundle.
+- [`csharp-testing-persistence.instructions.md`](csharp-testing-persistence.instructions.md), when the change reads or
+  writes a database or through a store, seeds a settings document, or sets or verifies a password.
+- [`csharp-testing-protocol.instructions.md`](csharp-testing-protocol.instructions.md), when the change drives a
+  protocol flow, posts an interactive form, calls the management API, seeds a client that authenticates or a redirect
+  URI, or serves revocation data.
 
 Put a new rule in the topic file whose code it governs, and here only when it governs every test file. Give a topic that
 fits none of them a file of its own, with a `.claude/rules/` file of the same name and paths and a line above, which
@@ -247,6 +253,9 @@ calls of any C# file, and a call it names in test code needs no fix.
   fixed-window tests failed the pre-push gate ([#1301](https://github.com/NCodeGroup/Identity/issues/1301),
   [#1308](https://github.com/NCodeGroup/Identity/issues/1308)). Start the clock inside a window, and move it across the
   window's edge only where the test means to.
+- 👁 **An integration test that stands the host's clock still uses the suite's `ShiftedTimeProvider`, not a
+  `FakeTimeProvider`,** and registers it in a `HostApplicationFactory` subclass, never only through
+  `WithWebHostBuilder(…)`, as [`csharp-testing-host.instructions.md`](csharp-testing-host.instructions.md) says.
 - 👁 **Capture an event handler a strict mock receives and invoke it directly** — template
   [Setup Techniques](csharp-tests.instructions.md#setup-techniques).
 - 👁 **A change-token producer in a test returns a fresh token after each change** — template

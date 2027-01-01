@@ -15,6 +15,7 @@ import {
   ME_ENDPOINT,
   PASSWORD_PATH,
   RETURN_URL_FIELD,
+  SECURITY_PATH,
   SESSIONS_PATH,
   resolveSurfacePath,
 } from './params.js';
@@ -31,6 +32,8 @@ export type AccountSession = {
   readonly sessionId?: string | null;
   /** Whether the tenant lets the end-user verify the account's email address. */
   readonly emailVerification?: boolean;
+  /** Whether the end-user's account can hold second factors, which the security page manages. */
+  readonly secondFactors?: boolean;
 };
 
 export type AccountPageProps = {
@@ -167,6 +170,12 @@ export function AccountPage({
             <Button href={resolveSurfacePath(PASSWORD_PATH)} variant="text">
               {text.changePassword}
             </Button>
+
+            {session?.secondFactors ? (
+              <Button href={resolveSurfacePath(SECURITY_PATH)} variant="text">
+                {messages.security.title}
+              </Button>
+            ) : null}
 
             {session?.emailVerification ? (
               <Button href={resolveSurfacePath(EMAIL_PATH)} variant="text">

@@ -50,6 +50,9 @@ internal sealed class InteractiveAuthenticationEndpointGroup : IEndpointGroup
             .WithConfidentialBodies();
 
     /// <inheritdoc />
-    public void ConfigureServices(IEndpointGroupBuilder builder) =>
+    public void ConfigureServices(IEndpointGroupBuilder builder)
+    {
         builder.AddEndpoint<InteractiveAuthenticationEndpointHandler>();
+        builder.AddEndpoint<InteractiveSecurityEndpointHandler>();
+    }
 }

@@ -65,7 +65,9 @@ warning, and the build fails on any oversized chunk.**
    and the preset needs the console guard for its own tests. Every workspace keeps its own `vitest.setup.ts`, so the
    console guard registers its hooks on the Vitest copy that runs the suite. The setup passes Vitest's `beforeEach` and
    `afterEach` to `failOnConsole`, so `@ncodegroup/identity-test-support` has no runtime dependency on `vitest`, and its
-   message formatter has no dependency, so a browser-typed workspace without Node's `util` type-checks the setup.
+   message formatter has no dependency, so a browser-typed workspace without Node's `util` type-checks the setup. It
+   type-checks with no DOM library, as the workspaces that run on Node and compile its source do, so a helper that reads
+   the DOM declares the slice it reads as a type of its own.
 
 ### Test and lint gates
 
@@ -101,16 +103,19 @@ warning, and the build fails on any oversized chunk.**
 10. **Vendor code splits into fixed chunks.** `VENDOR_CHUNKS` lists the groups, highest priority first: `react`
     (`react`, `react-dom`, `scheduler`), `mui` (`@mui/*`, `@emotion/*`), `redux` (`@reduxjs/toolkit`, `redux`,
     `react-redux` and their helpers), `brand` (the vendored NCode Brand files under `packages/brand/vendor/`,
-    [ADR-1516](1516-the-frontends-are-themed-with-ncode-brands-instrument-design-system-taken-from-a-vendored-release.md))
-    and `vendor` (every other package). The `brand` chunk also holds the typefaces' `@font-face` stylesheet,
+    [ADR-1516](1516-the-frontends-are-themed-with-ncode-brands-instrument-design-system-taken-from-a-vendored-release.md)),
+    `qrcode` (`qrcode.react`, which one lazily loaded page imports and every page would load as part of `vendor`) and
+    `vendor` (every other package). The `brand` chunk also holds the typefaces' `@font-face` stylesheet,
     `assets/brand-<hash>.css`. The preset passes them to Rolldown's `output.codeSplitting.groups`. A vendor chunk
     changes only when its packages are upgraded or another brand release is taken, so it stays cached across application
     releases.
 11. **Surface containers load lazily.** `apps/mgmt`, `apps/playground` and `apps/conformance` import their route-level
     containers through `React.lazy` inside a `Suspense` boundary: one chunk per surface in the management console, and
-    the single container as its own chunk in the playground and the conformance dashboard. The shell paints before a
-    surface loads, and a surface never visited is never downloaded. A test that asserts on a lazily loaded container
-    waits for it with `findBy...`.
+    the single container as its own chunk in the playground and the conformance dashboard. `apps/auth` keeps its small
+    pages in the entry chunk, so a page paints with its first script, and loads only the page that enrolls an
+    authenticator app lazily, because that page alone draws a QR code. The shell paints before a surface loads, and a
+    surface never visited is never downloaded. A test that asserts on a lazily loaded container waits for it with
+    `findBy...`.
 12. **An oversized chunk fails the build.** The `failOnOversizedChunks` plugin checks every emitted code chunk in
     `generateBundle` against the build's `chunkSizeWarningLimit`, set to `CHUNK_SIZE_LIMIT_KB` (500). It fails the build
     and names each offending chunk. The plugin reads the same limit Vite warns at, so there is one threshold. The fix is

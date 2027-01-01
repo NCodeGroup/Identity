@@ -35,8 +35,7 @@ scopes on a resource server it can seed into every tenant.
 ## Decision
 
 **Authority is a persisted role assignment `(principal, role, node)`, inherited down the authority chain, and no role
-claim confers management authority except the development bootstrap client's `GlobalAdmin` stamp.** Roles and ownership
-are one mechanism.
+claim confers management authority.** Roles and ownership are one mechanism.
 
 1. **The hierarchy and the roles.** An assignment at a node holds at the node and at everything beneath it: the chain
    runs from the platform node through every team above a tenant to the tenant, and on to a client, resource server or
@@ -80,12 +79,13 @@ are one mechanism.
    tenant by identifier
    ([ADR-1465](1465-role-lists-share-one-audited-grant-and-revoke-flow-and-a-caller-discovers-its-own-assignments.md),
    [ADR-1536](1536-a-platforms-global-plane-is-a-standalone-directory-and-a-dedicated-control-plane-cell-and-every-other-cell-runs-and-is-managed-on-its-own.md)).
-6. **No claim authority.** The one role claim that confers management authority is the development bootstrap client's
-   `GlobalAdmin` stamp
-   ([ADR-1044](1044-the-management-api-authenticates-its-own-access-tokens-and-a-configured-client-bootstraps-the-first-globaladmin.md)).
-   Every other authority is an assignment that the `owners` and `admins` lists show, grant and revoke, and the root
-   administrator that setup creates holds an assignment like every other administrator
-   ([ADR-1512](1512-an-instance-is-set-up-once-through-a-one-time-setup-token-that-creates-a-root-global-administrator.md)).
+6. **No claim authority.** No role claim confers management authority, in development either. Every authority is an
+   assignment, which the `owners` and `admins` lists show, grant and revoke at a team, a tenant and a resource. The root
+   administrator that setup creates
+   ([ADR-1512](1512-an-instance-is-set-up-once-through-a-one-time-setup-token-that-creates-a-root-global-administrator.md)),
+   the development bootstrap client
+   ([ADR-1044](1044-the-management-api-authenticates-its-own-access-tokens-and-a-configured-client-bootstraps-the-first-globaladmin.md))
+   and the administrator of the developer seed each hold a persisted `GlobalAdmin` assignment at the platform node.
 7. **Creators and owners.** A resource's creator is assigned `Owner` in the same unit of work as the insert, unless it
    cannot hold it
    ([ADR-1466](1466-a-client-is-its-own-principal-and-a-machine-client-acts-only-within-its-owning-node.md)). A resource
@@ -128,8 +128,8 @@ are one mechanism.
 
 ## Consequences
 
-- Every management authority except the development bootstrap client's stamp is an assignment that the `admins` and
-  `owners` endpoints list, grant and revoke.
+- Every management authority is a persisted assignment, and the `admins` and `owners` endpoints list, grant and revoke
+  those at a team, a tenant and a resource.
 - Platform and team authority is revoked once, in the control-plane cell, and every cell sees the revocation within the
   publish latency plus one feed poll. Replicated authority is statically stable: a cell that cannot reach the directory
   or the control-plane cell keeps authorizing from what it last applied, and the emergency revocation of an

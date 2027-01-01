@@ -35,8 +35,8 @@ public class ManagementConsoleDevelopmentOverlayTests(
     private DeveloperBffClientSeed GetSeededConsoleClient() =>
         Assert.Single(
             ProviderFactory
-                .Services.GetRequiredService<DeveloperInteractiveSeedOptions>()
-                .BffClients
+                .Services.GetRequiredService<IOptions<DeveloperInteractiveSeedOptions>>()
+                .Value.BffClients
         );
 
     #region BffClients Tests

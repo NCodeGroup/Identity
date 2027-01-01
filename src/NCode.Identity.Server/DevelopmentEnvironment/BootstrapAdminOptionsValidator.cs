@@ -27,8 +27,7 @@ internal sealed class BootstrapAdminOptionsValidator(ITenantResolver tenantResol
         if (string.IsNullOrEmpty(options.TenantId))
         {
             return ValidateOptionsResult.Fail(
-                $"{BootstrapAdminOptions.DefaultSectionName}:{nameof(options.TenantId)} is required when the bootstrap "
-                    + "administrator is configured: name the one tenant its client is seeded into."
+                $"{nameof(BootstrapAdminOptions)}.{nameof(BootstrapAdminOptions.TenantId)} ('{BootstrapAdminOptions.DefaultSectionName}:{nameof(BootstrapAdminOptions.TenantId)}') is required when the bootstrap administrator is configured: name the one tenant its client is seeded into."
             );
         }
 
@@ -36,8 +35,7 @@ internal sealed class BootstrapAdminOptionsValidator(ITenantResolver tenantResol
         if (!string.Equals(options.TenantId, controlPlaneTenantId, StringComparison.Ordinal))
         {
             return ValidateOptionsResult.Fail(
-                $"{BootstrapAdminOptions.DefaultSectionName}:{nameof(options.TenantId)} must name the control-plane "
-                    + $"tenant '{controlPlaneTenantId}', where the bootstrap administrator's platform role is read."
+                $"{nameof(BootstrapAdminOptions)}.{nameof(BootstrapAdminOptions.TenantId)} ('{BootstrapAdminOptions.DefaultSectionName}:{nameof(BootstrapAdminOptions.TenantId)}') must name the control-plane tenant '{controlPlaneTenantId}', where the bootstrap administrator's platform role is read; it is '{options.TenantId}'."
             );
         }
 

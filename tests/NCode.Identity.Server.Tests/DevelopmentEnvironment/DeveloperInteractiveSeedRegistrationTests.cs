@@ -3,6 +3,9 @@
 
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Options;
+using NCode.Identity.OpenId.Tenants;
 using NCode.Registration;
 using Xunit;
 
@@ -10,65 +13,105 @@ namespace NCode.Identity.Server.Tests;
 
 public sealed class DeveloperInteractiveSeedRegistrationTests : BaseTests
 {
-    private IServiceBuilder<IdentityServer> CreateBuilder()
-    {
-        var builder = CreateStrictMock<IServiceBuilder<IdentityServer>>();
-        builder.Setup(x => x.ServiceCollection).Returns(new ServiceCollection()).Verifiable();
-        return builder.Object;
-    }
+    private const string ControlPlaneTenantId = "default";
 
-    private static IConfiguration CreateConfiguration(Dictionary<string, string?> values) =>
-        new ConfigurationBuilder().AddInMemoryCollection(values).Build();
+    // The seed's options are bound and validated as the host starts, and the validator reads the control-plane tenant
+    // only when an administrator is seeded into a named tenant.
+    private IHost BuildHost(
+        Dictionary<string, string?> configurationData,
+        bool readsControlPlaneTenant
+    )
+    {
+        var hostBuilder = Host.CreateEmptyApplicationBuilder(new HostApplicationBuilderSettings());
+        hostBuilder.Configuration.AddInMemoryCollection(configurationData);
+
+        var mockTenantResolver = CreateStrictMock<ITenantResolver>();
+        if (readsControlPlaneTenant)
+        {
+            mockTenantResolver
+                .Setup(x => x.GetControlPlaneTenantId())
+                .Returns(ControlPlaneTenantId)
+                .Verifiable();
+        }
+
+        hostBuilder.Services.AddSingleton(mockTenantResolver.Object);
+
+        var mockBuilder = CreateStrictMock<IServiceBuilder<IdentityServer>>();
+        mockBuilder.Setup(x => x.ServiceCollection).Returns(hostBuilder.Services).Verifiable();
+        mockBuilder.Object.AddDeveloperInteractiveSeed(hostBuilder.Configuration);
+
+        return hostBuilder.Build();
+    }
 
     #region AddDeveloperInteractiveSeed Tests
 
     [Fact]
-    public void AddDeveloperInteractiveSeed_WhenNothingToSeed_NeedsNoTenant()
+    public async Task AddDeveloperInteractiveSeed_WhenNothingToSeed_StartsWithoutATenant()
     {
-        var builder = CreateBuilder();
+        using var host = BuildHost([], readsControlPlaneTenant: false);
 
-        var result = builder.AddDeveloperInteractiveSeed(CreateConfiguration([]));
-
-        Assert.Same(builder, result);
+        await host.StartAsync();
+        await host.StopAsync();
     }
 
     [Fact]
-    public void AddDeveloperInteractiveSeed_WhenSomethingToSeedAndATenantIsNamed_Registers()
+    public async Task AddDeveloperInteractiveSeed_WhenTheAdministratorIsSeededIntoTheControlPlaneTenant_Starts()
     {
-        var builder = CreateBuilder();
-
-        var result = builder.AddDeveloperInteractiveSeed(
-            CreateConfiguration(
-                new Dictionary<string, string?>
-                {
-                    ["DeveloperInteractiveSeed:TenantId"] = "default",
-                    ["DeveloperInteractiveSeed:AdminPassword"] = "dev-password",
-                }
-            )
+        using var host = BuildHost(
+            new Dictionary<string, string?>
+            {
+                ["DeveloperInteractiveSeed:TenantId"] = ControlPlaneTenantId,
+                ["DeveloperInteractiveSeed:AdminPassword"] = "dev-password",
+            },
+            readsControlPlaneTenant: true
         );
 
-        Assert.Same(builder, result);
+        await host.StartAsync();
+        await host.StopAsync();
     }
 
     [Fact]
-    public void AddDeveloperInteractiveSeed_WhenSomethingToSeedAndNoTenantIsNamed_Throws()
+    public async Task AddDeveloperInteractiveSeed_WhenSomethingToSeedAndNoTenantIsNamed_FailsToStart()
     {
-        var builder = CreateBuilder();
-
         // Seeding every tenant would hand each tenant created at runtime a well-known administrator.
-        var exception = Assert.Throws<InvalidOperationException>(() =>
-            builder.AddDeveloperInteractiveSeed(
-                CreateConfiguration(
-                    new Dictionary<string, string?>
-                    {
-                        ["DeveloperInteractiveSeed:AdminPassword"] = "dev-password",
-                    }
-                )
-            )
+        using var host = BuildHost(
+            new Dictionary<string, string?>
+            {
+                ["DeveloperInteractiveSeed:AdminPassword"] = "dev-password",
+            },
+            readsControlPlaneTenant: false
+        );
+
+        var exception = await Assert.ThrowsAsync<OptionsValidationException>(() =>
+            host.StartAsync()
         );
 
         Assert.Contains(
-            "DeveloperInteractiveSeed:TenantId is required",
+            "('DeveloperInteractiveSeed:TenantId') is required",
+            exception.Message,
+            StringComparison.Ordinal
+        );
+    }
+
+    [Fact]
+    public async Task AddDeveloperInteractiveSeed_WhenTheAdministratorIsSeededIntoAnotherTenant_FailsToStart()
+    {
+        // The platform role is read in the control-plane tenant, so an administrator seeded elsewhere would hold none.
+        using var host = BuildHost(
+            new Dictionary<string, string?>
+            {
+                ["DeveloperInteractiveSeed:TenantId"] = "workload",
+                ["DeveloperInteractiveSeed:AdminPassword"] = "dev-password",
+            },
+            readsControlPlaneTenant: true
+        );
+
+        var exception = await Assert.ThrowsAsync<OptionsValidationException>(() =>
+            host.StartAsync()
+        );
+
+        Assert.Contains(
+            $"must name the control-plane tenant '{ControlPlaneTenantId}'",
             exception.Message,
             StringComparison.Ordinal
         );

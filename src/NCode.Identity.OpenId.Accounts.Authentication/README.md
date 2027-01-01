@@ -2,7 +2,8 @@
 
 Sign-in against NCode.Identity's local accounts: the resource-owner password grant, the account-sourced UserInfo claims,
 the refusal of a subject whose account is disabled or gone, and the interactive surface's credential verification,
-password change and reset, email verification and email sign-in codes, with failed attempts limited per account.
+password change and reset, email verification, email sign-in codes and authenticator apps, with failed attempts limited
+per account.
 
 ## Registration
 
@@ -30,6 +31,11 @@ and take the `IServiceBuilder<LocalAccountLibrary>` a store returns, so neither 
   one-time email codes verify an address, reset a password and complete a sign-in.
 - [ADR-1237](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1237-failed-password-attempts-are-limited-per-account-and-a-refusal-costs-what-a-wrong-password-costs.md):
   failed password attempts are limited per account.
-- [Email codes](https://identity.ncode.io/concepts/email-codes/)
+- [ADR-1566](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1566-a-second-factor-is-a-registered-kind-that-a-sign-in-asks-for-through-one-seam.md):
+  a second factor is a registered kind that a sign-in asks for through one seam.
+- [ADR-1567](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1567-a-totp-code-and-a-recovery-code-are-each-accepted-once-and-limited-per-account.md):
+  a TOTP code is accepted once and limited per account.
+- [Email codes](https://identity.ncode.io/concepts/email-codes/) and
+  [Second factors](https://identity.ncode.io/concepts/second-factors/)
 - NCode.Identity is pre-release: its API, settings and stored formats change without a deprecation cycle
   ([ADR-1025](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1025-the-family-is-greenfield-and-pre-release-tracks-its-public-api-and-models-auth0-parity-plus.md)).

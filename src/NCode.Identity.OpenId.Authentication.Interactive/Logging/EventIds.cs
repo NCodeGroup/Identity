@@ -1,0 +1,30 @@
+// Copyright © NCode Group
+// SPDX-License-Identifier: Apache-2.0
+
+namespace NCode.Identity.OpenId.Authentication.Interactive.Logging;
+
+/// <summary>
+/// Defines the reserved logging event IDs for the <c>NCode.Identity.OpenId.Authentication.Interactive</c> package.
+/// </summary>
+/// <remarks>
+/// This package reserves the <c>41000</c>–<c>41999</c> band per the logging conventions. Values are append-only: never
+/// renumber or reuse a shipped identifier. Each constant is named exactly as the <c>Log</c> method it identifies.
+/// </remarks>
+internal static class EventIds
+{
+    /// <summary>
+    /// The first identifier of the package's band.
+    /// </summary>
+    private const int Base = 41000;
+
+    /// <summary>
+    /// Identifies the error that a sign-in, a confirmed password or a completed factor could not be recorded in a
+    /// session's proof.
+    /// </summary>
+    public const int SessionProofNotRecorded = Base + 1;
+
+    /// <summary>
+    /// Identifies the warning that the record of a session's proof could not be read.
+    /// </summary>
+    public const int SessionProofNotRead = Base + 2;
+}

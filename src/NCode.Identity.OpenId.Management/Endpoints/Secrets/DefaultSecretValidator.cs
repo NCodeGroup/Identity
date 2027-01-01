@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 using Microsoft.AspNetCore.Http;
+using NCode.Buffers;
 using NCode.Identity.OpenId.Management.Contracts.Secrets;
 using NCode.Identity.Secrets.Persistence;
 using NCode.Identity.Secrets.Persistence.DataContracts;
@@ -340,6 +341,33 @@ internal sealed class DefaultSecretValidator(
         return generationError is null
             ? SecretCreateValidation.Valid(parameters)
             : Invalid(generationError);
+    }
+
+    /// <inheritdoc />
+    // See ADR-1563.
+    public ManagementError? ValidateSharedSecret(
+        Secret<char> value,
+        DateTimeOffset createdWhen,
+        DateTimeOffset expiresWhen
+    )
+    {
+        ArgumentNullException.ThrowIfNull(value);
+
+        // The details never quote the value, which must reach no response (ADR-1563).
+        if (value.Length is 0 or > SharedSecretPolicy.MaximumSuppliedLength)
+        {
+            return Error(
+                $"The shared secret must have 1 to {SharedSecretPolicy.MaximumSuppliedLength} characters."
+            );
+        }
+
+        var characters = value.Reveal();
+        if (characters.ContainsAnyExceptInRange(' ', '~'))
+        {
+            return Error("The shared secret must hold only printable ASCII characters and spaces.");
+        }
+
+        return ValidateLifecycle(createdWhen, activatesWhen: null, retiresWhen: null, expiresWhen);
     }
 
     /// <inheritdoc />

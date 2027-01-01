@@ -426,6 +426,7 @@ NCode.Identity.OpenId.Management.ControlPlane.ManagementTokenValidation.IsAuthen
 NCode.Identity.OpenId.Management.ControlPlane.ManagementTokenValidation.IsUnavailable.get -> bool
 NCode.Identity.OpenId.Management.ControlPlane.ManagementTokenValidation.Principal.get -> System.Security.Claims.ClaimsPrincipal?
 NCode.Identity.OpenId.Management.ControlPlane.ManagementTokenValidation.RetryAfter.get -> System.TimeSpan
+NCode.Identity.OpenId.Management.Endpoints.Secrets.ISecretValidator.ValidateSharedSecret(NCode.Buffers.Secret<char>! value, System.DateTimeOffset createdWhen, System.DateTimeOffset expiresWhen) -> NCode.Identity.OpenId.Management.ManagementError?
 NCode.Identity.OpenId.Management.Endpoints.Secrets.ISecretValidator.ValidateUpdate(NCode.Identity.Secrets.Persistence.DataContracts.PersistedSecret! secret, NCode.Identity.OpenId.Management.Contracts.Secrets.UpdateSecretRequest! request) -> NCode.Identity.OpenId.Management.ManagementError?
 NCode.Identity.OpenId.Management.Promotions.TenantPromotionContext.AddChange(NCode.Identity.OpenId.Management.Contracts.Tenants.TenantPromotionChangeResource! change) -> void
 NCode.Identity.OpenId.Management.Promotions.TenantPromotionContext.AddError(NCode.Identity.OpenId.Management.Contracts.Tenants.TenantPromotionErrorResource! error) -> void

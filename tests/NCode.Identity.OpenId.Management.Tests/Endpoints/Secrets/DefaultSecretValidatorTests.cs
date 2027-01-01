@@ -1036,6 +1036,64 @@ public sealed class DefaultSecretValidatorTests : IAsyncLifetime
 
     #endregion
 
+    #region ValidateSharedSecret Tests
+
+    private ManagementError? ValidateSharedSecret(string text, DateTimeOffset expiresWhen)
+    {
+        using var value = Secret.Create<char>(text);
+        return Validator.ValidateSharedSecret(value, CreatedWhen, expiresWhen);
+    }
+
+    [Theory]
+    [InlineData("s")]
+    [InlineData(" !printable ~")]
+    [InlineData("eyJhbGciOiJFUzI1NiJ9.eyJpc3MiOiJ0ZWFtIn0.c2lnbmF0dXJl")]
+    public void ValidateSharedSecret_WhenEachCharacterIsPrintable_ReturnsNull(string text)
+    {
+        Assert.Null(ValidateSharedSecret(text, CreatedWhen.AddYears(1)));
+    }
+
+    [Theory]
+    [InlineData("trailing-line-break\n")]
+    [InlineData("tab\tinside")]
+    [InlineData("accent-\u00e9")]
+    public void ValidateSharedSecret_WhenACharacterIsNotPrintable_RefusesItWithoutQuotingIt(
+        string text
+    )
+    {
+        var error = ValidateSharedSecret(text, CreatedWhen.AddYears(1));
+
+        Assert.NotNull(error);
+        Assert.Equal(StatusCodes.Status400BadRequest, error.StatusCode);
+        Assert.Equal(
+            "The shared secret must hold only printable ASCII characters and spaces.",
+            error.Detail
+        );
+    }
+
+    [Theory]
+    [InlineData(0, false)]
+    [InlineData(1, true)]
+    [InlineData(SharedSecretPolicy.MaximumSuppliedLength, true)]
+    [InlineData(SharedSecretPolicy.MaximumSuppliedLength + 1, false)]
+    public void ValidateSharedSecret_BoundsTheLength(int length, bool isValid)
+    {
+        var error = ValidateSharedSecret(new string('a', length), CreatedWhen.AddYears(1));
+
+        Assert.Equal(isValid, error is null);
+    }
+
+    [Fact]
+    public void ValidateSharedSecret_WhenItExpiresBeforeItIsCreated_ReturnsBadRequest()
+    {
+        var error = ValidateSharedSecret("secret", CreatedWhen.AddSeconds(-1));
+
+        Assert.NotNull(error);
+        Assert.Equal(StatusCodes.Status400BadRequest, error.StatusCode);
+    }
+
+    #endregion
+
     #region ValidateImport Tests
 
     private static ImportSecretRequest CreateImportRequest(string secretType, string format) =>

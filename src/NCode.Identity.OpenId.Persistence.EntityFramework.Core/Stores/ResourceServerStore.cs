@@ -93,19 +93,32 @@ internal class ResourceServerStore(
         return ValueTask.FromResult(persistedResourceServer);
     }
 
+    // Every read of a whole resource server loads what MapFromEntityAsync maps.
+    private IQueryable<ResourceServerEntity> QueryResourceServers() =>
+        DbContext
+            .ResourceServers.Include(entity => entity.Tenant)
+            .Include(entity => entity.Scopes)
+            .Include(entity => entity.Secrets)
+                .ThenInclude(resourceServerSecret => resourceServerSecret.Secret);
+
     /// <inheritdoc />
     protected override async ValueTask<ResourceServerEntity?> GetEntityOrDefaultAsync(
         Expression<Func<ResourceServerEntity, bool>> predicate,
         CancellationToken cancellationToken
     )
     {
-        return GetLocalOrDefault(predicate)
-            ?? await DbContext
-                .ResourceServers.Include(entity => entity.Tenant)
-                .Include(entity => entity.Scopes)
-                .Include(entity => entity.Secrets)
-                    .ThenInclude(resourceServerSecret => resourceServerSecret.Secret)
-                .FirstOrDefaultAsync(predicate, cancellationToken);
+        var tracked = GetLocalOrDefault(predicate);
+        if (tracked is null)
+        {
+            return await QueryResourceServers().FirstOrDefaultAsync(predicate, cancellationToken);
+        }
+
+        // A resource server that another store tracked, such as the one a client acts for, lacks what
+        // QueryResourceServers includes.
+        await LoadReferenceAsync(tracked, entity => entity.Tenant, cancellationToken);
+        await LoadCollectionAsync(tracked, entity => entity.Scopes, cancellationToken);
+        await LoadSecretsAsync(tracked, entity => entity.Secrets, cancellationToken);
+        return tracked;
     }
 
     /// <inheritdoc />
@@ -143,12 +156,7 @@ internal class ResourceServerStore(
         CancellationToken cancellationToken
     )
     {
-        var query = DbContext
-            .ResourceServers.Include(entity => entity.Tenant)
-            .Include(entity => entity.Scopes)
-            .Include(entity => entity.Secrets)
-                .ThenInclude(resourceServerSecret => resourceServerSecret.Secret)
-            .AsQueryable();
+        var query = QueryResourceServers();
 
         if (afterId is { } id)
         {
@@ -271,11 +279,7 @@ internal class ResourceServerStore(
     {
         var normalizedValues = scopeValues.Select(Normalize).ToList();
 
-        var query = DbContext
-            .ResourceServers.Include(entity => entity.Tenant)
-            .Include(entity => entity.Scopes)
-            .Include(entity => entity.Secrets)
-                .ThenInclude(resourceServerSecret => resourceServerSecret.Secret)
+        var query = QueryResourceServers()
             .Where(resourceServer =>
                 !resourceServer.IsDisabled
                 && resourceServer.Scopes.Any(scope =>

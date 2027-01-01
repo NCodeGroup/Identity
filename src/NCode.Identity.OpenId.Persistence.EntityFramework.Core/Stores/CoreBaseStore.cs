@@ -1,6 +1,7 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: Apache-2.0
 
+using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
 using NCode.Identity.OpenId.Persistence.EntityFramework.Core.Entities;
 using NCode.Identity.OpenId.Persistence.EntityFramework.Stores;
@@ -10,8 +11,9 @@ namespace NCode.Identity.OpenId.Persistence.EntityFramework.Core.Stores;
 
 /// <summary>
 /// Extends the reusable framework <see cref="BaseStore{TItem,TEntity}"/> with the core OpenID schema helpers that
-/// depend on concrete core entities: resolving the owning <see cref="TenantEntity"/> and mapping secrets. These live in
-/// the core slice (not the framework) so the framework stays free of any domain entity.
+/// depend on concrete core entities: resolving the owning <see cref="TenantEntity"/>, mapping secrets and loading what a
+/// tracked entity lacks. These live in the core slice (not the framework) so the framework stays free of any domain
+/// entity.
 /// </summary>
 /// <typeparam name="TItem">The type of the persisted item, also known as a <c>Data Transfer Object</c> (DTO), which
 /// represents the data contract used outside the persistence layer.</typeparam>
@@ -172,6 +174,97 @@ internal abstract class CoreBaseStore<TItem, TEntity> : BaseStore<TItem, TEntity
     protected static IReadOnlyCollection<PersistedSecret> MapToPersistedSecrets(
         IEnumerable<ISupportSecretEntity> collection
     ) => collection.Select(MapToPersistedSecret).ToList();
+
+    #endregion
+
+    #region Tracked Entity
+
+    /// <summary>
+    /// Loads a reference that a tracked entity lacks. The stores of one unit of work share its change tracker, so an
+    /// entity that another store tracked for a row of its own lacks the navigations that store did not read. An entity
+    /// added in the unit of work has only what it holds, so nothing is loaded for it.
+    /// </summary>
+    /// <typeparam name="TReference">The type of the referenced entity.</typeparam>
+    /// <param name="entity">The tracked entity.</param>
+    /// <param name="navigation">The navigation property of the reference.</param>
+    /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
+    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation.</returns>
+    protected async ValueTask LoadReferenceAsync<TReference>(
+        TEntity entity,
+        Expression<Func<TEntity, TReference?>> navigation,
+        CancellationToken cancellationToken
+    )
+        where TReference : class
+    {
+        var entry = DbContext.Entry(entity);
+        var reference = entry.Reference(navigation);
+        if (
+            entry.State is EntityState.Added
+            || reference.IsLoaded
+            || reference.CurrentValue is not null
+        )
+        {
+            return;
+        }
+
+        await reference.LoadAsync(cancellationToken);
+    }
+
+    /// <summary>
+    /// Loads a collection that a tracked entity lacks. An entity added in the unit of work has only what it holds, so
+    /// nothing is loaded for it.
+    /// </summary>
+    /// <typeparam name="TElement">The type of the collection's entities.</typeparam>
+    /// <param name="entity">The tracked entity.</param>
+    /// <param name="navigation">The navigation property of the collection.</param>
+    /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
+    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation.</returns>
+    protected async ValueTask LoadCollectionAsync<TElement>(
+        TEntity entity,
+        Expression<Func<TEntity, IEnumerable<TElement>>> navigation,
+        CancellationToken cancellationToken
+    )
+        where TElement : class
+    {
+        var entry = DbContext.Entry(entity);
+        var collection = entry.Collection(navigation);
+        if (entry.State is EntityState.Added || collection.IsLoaded)
+        {
+            return;
+        }
+
+        await collection.LoadAsync(cancellationToken);
+    }
+
+    /// <summary>
+    /// Loads the secrets that a tracked entity lacks, each with its <see cref="SecretEntity"/>. An entity added in the
+    /// unit of work has only the secrets it holds, so nothing is loaded for it.
+    /// </summary>
+    /// <typeparam name="TOwnedSecret">The type of the entities that join the entity to its secrets.</typeparam>
+    /// <param name="entity">The tracked entity.</param>
+    /// <param name="navigation">The navigation property of the secrets.</param>
+    /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
+    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation.</returns>
+    protected async ValueTask LoadSecretsAsync<TOwnedSecret>(
+        TEntity entity,
+        Expression<Func<TEntity, IEnumerable<TOwnedSecret>>> navigation,
+        CancellationToken cancellationToken
+    )
+        where TOwnedSecret : class, ISupportSecretEntity
+    {
+        var entry = DbContext.Entry(entity);
+        var collection = entry.Collection(navigation);
+        if (entry.State is EntityState.Added || collection.IsLoaded)
+        {
+            return;
+        }
+
+        await collection
+            .Query()
+            .Include(ownedSecret => ownedSecret.Secret)
+            .LoadAsync(cancellationToken);
+        collection.IsLoaded = true;
+    }
 
     #endregion
 }

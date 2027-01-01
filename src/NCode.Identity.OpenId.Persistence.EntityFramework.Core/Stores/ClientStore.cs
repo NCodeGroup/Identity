@@ -117,8 +117,17 @@ internal class ClientStore(
         CancellationToken cancellationToken
     )
     {
-        return GetLocalOrDefault(predicate)
-            ?? await QueryClients().FirstOrDefaultAsync(predicate, cancellationToken);
+        var tracked = GetLocalOrDefault(predicate);
+        if (tracked is null)
+        {
+            return await QueryClients().FirstOrDefaultAsync(predicate, cancellationToken);
+        }
+
+        // A client that another store tracked, such as the client of a grant, lacks what QueryClients includes.
+        await LoadReferenceAsync(tracked, client => client.Tenant, cancellationToken);
+        await LoadReferenceAsync(tracked, client => client.ResourceServer, cancellationToken);
+        await LoadSecretsAsync(tracked, client => client.Secrets, cancellationToken);
+        return tracked;
     }
 
     /// <inheritdoc />

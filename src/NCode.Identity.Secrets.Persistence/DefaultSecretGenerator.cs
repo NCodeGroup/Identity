@@ -456,6 +456,20 @@ internal class DefaultSecretGenerator(
     }
 
     /// <inheritdoc />
+    public PersistedSecret ImportReversibleSharedSecret(
+        ISecretProtector protector,
+        SharedSecretRequest request,
+        Secret<char> secretValue
+    )
+    {
+        ArgumentNullException.ThrowIfNull(secretValue);
+
+        var revealed = secretValue.Reveal();
+        using var utf8Lease = RentUtf8(revealed, out var utf8);
+        return ImportReversibleSharedSecret(protector, request, utf8);
+    }
+
+    /// <inheritdoc />
     public PersistedSecret ConvertToSharedSecretVerifier(
         ISecretProtector protector,
         PersistedSecret secret,

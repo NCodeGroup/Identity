@@ -1008,6 +1008,46 @@ public class DefaultSecretGeneratorTests : BaseTests, IAsyncLifetime
     }
 
     [Fact]
+    public void ImportReversibleSharedSecret_WhenGivenText_StoresItsUtf8OctetsAndKeepsTheText()
+    {
+        const string text = "issued-by-the-provider-\u00e9";
+        var protector = CreateProtector();
+        using var secretValue = Secret.Create<char>(text);
+
+        var persisted = Generator.ImportReversibleSharedSecret(
+            protector,
+            CreateImportRequest("import-text"),
+            secretValue
+        );
+
+        Assert.Equal(SecretOrigins.Supplied, persisted.Origin);
+        Assert.Equal(SecretEncodings.SymmetricRaw, persisted.SecretEncoding);
+        var secretKey = Assert.IsAssignableFrom<SymmetricSecretKey>(
+            Serializer.DeserializeSecret(protector, persisted)
+        );
+        var writer = new ArrayBufferWriter<byte>();
+        secretKey.ExportPrivateKey(ref writer);
+        Assert.Equal(SecureEncoding.UTF8.GetBytes(text), writer.WrittenSpan.ToArray());
+        // The caller owns the text, so the import leaves it readable.
+        Assert.Equal(text, new string(secretValue.Reveal()));
+    }
+
+    [Fact]
+    public void ImportReversibleSharedSecret_WhenGivenEmptyText_Throws()
+    {
+        var protector = CreateProtector();
+        using var secretValue = Secret.Create<char>([]);
+
+        Assert.Throws<ArgumentException>(() =>
+            Generator.ImportReversibleSharedSecret(
+                protector,
+                CreateImportRequest("import-empty"),
+                secretValue
+            )
+        );
+    }
+
+    [Fact]
     public void ImportReversibleSharedSecret_StoresTheGivenUtf8BytesVerbatim()
     {
         var protector = CreateProtector();

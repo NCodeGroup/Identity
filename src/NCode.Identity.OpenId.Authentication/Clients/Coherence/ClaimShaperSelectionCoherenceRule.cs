@@ -14,6 +14,9 @@ namespace NCode.Identity.OpenId.Authentication.Clients.Coherence;
 internal sealed class ClaimShaperSelectionCoherenceRule(IClaimShaperCatalog catalog)
     : IClientCoherenceRule
 {
+    /// <summary>
+    /// Gets the names of the settings the rule reads, which is the claim-shaper selection alone.
+    /// </summary>
     private static string[] SelectionSettingNames { get; } = [OpenIdSettingNames.ClaimShapers];
 
     /// <summary>

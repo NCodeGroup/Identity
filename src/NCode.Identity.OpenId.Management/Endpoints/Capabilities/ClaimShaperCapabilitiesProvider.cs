@@ -19,6 +19,9 @@ internal sealed class ClaimShaperCapabilitiesProvider(IClaimShaperCatalog claimS
     /// </summary>
     public const string SectionName = "claimShapers";
 
+    /// <summary>
+    /// Gets the catalog that holds the registered claim shapers and their order at each stage.
+    /// </summary>
     private IClaimShaperCatalog ClaimShaperCatalog { get; } = claimShaperCatalog;
 
     /// <inheritdoc />

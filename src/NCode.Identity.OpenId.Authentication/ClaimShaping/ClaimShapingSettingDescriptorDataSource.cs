@@ -23,6 +23,9 @@ internal class ClaimShapingSettingDescriptorDataSource(IClaimShaperCatalog claim
     /// </summary>
     private IClaimShaperCatalog ClaimShaperCatalog { get; } = claimShaperCatalog;
 
+    /// <summary>
+    /// Gets the setting scopes the claim-shaping setting applies to, the tenant and the client.
+    /// </summary>
     private static ImmutableArray<string> TenantsAndClients { get; } =
     [OpenIdSettingScopes.Tenant, OpenIdSettingScopes.Client];
 

@@ -26,6 +26,12 @@ public sealed class InteractiveSecondFactorState
     public static InteractiveSecondFactorState Create(bool holdsCredential, bool canComplete) =>
         new(holdsCredential, canComplete);
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="InteractiveSecondFactorState"/> class. <see cref="None"/> passes
+    /// neither fact, and <see cref="Create"/> passes the facts its caller gives.
+    /// </summary>
+    /// <param name="holdsCredential">Whether the kind holds a credential for the account.</param>
+    /// <param name="canComplete">Whether the end user can complete the kind now.</param>
     private InteractiveSecondFactorState(bool holdsCredential, bool canComplete)
     {
         HoldsCredential = holdsCredential;

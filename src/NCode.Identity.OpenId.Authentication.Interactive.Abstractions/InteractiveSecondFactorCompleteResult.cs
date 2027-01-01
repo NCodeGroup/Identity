@@ -40,6 +40,13 @@ public sealed class InteractiveSecondFactorCompleteResult
         return new InteractiveSecondFactorCompleteResult([], error);
     }
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="InteractiveSecondFactorCompleteResult"/> class.
+    /// <see cref="Accepted"/> passes the proven methods and no error, and <see cref="Refused"/> passes no methods and
+    /// the error.
+    /// </summary>
+    /// <param name="authenticationMethods">The authentication methods the response proves.</param>
+    /// <param name="error">The code that names the reason, or <see langword="null"/> when it is accepted.</param>
     private InteractiveSecondFactorCompleteResult(
         IReadOnlyList<string> authenticationMethods,
         string? error

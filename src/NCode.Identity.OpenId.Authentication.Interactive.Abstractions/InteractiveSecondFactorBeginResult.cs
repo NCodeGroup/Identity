@@ -39,6 +39,13 @@ public sealed class InteractiveSecondFactorBeginResult
         return new InteractiveSecondFactorBeginResult(null, false, error);
     }
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="InteractiveSecondFactorBeginResult"/> class. <see cref="Accepted"/>
+    /// passes the flow handle and no error, and <see cref="Refused"/> passes no handle, no delivery and the error.
+    /// </summary>
+    /// <param name="flowId">The handle of the flow, or <see langword="null"/> when the challenge is refused.</param>
+    /// <param name="isDelivered">Whether the kind sent something to the end user.</param>
+    /// <param name="error">The code that names the reason, or <see langword="null"/> when it is accepted.</param>
     private InteractiveSecondFactorBeginResult(string? flowId, bool isDelivered, string? error)
     {
         FlowId = flowId;

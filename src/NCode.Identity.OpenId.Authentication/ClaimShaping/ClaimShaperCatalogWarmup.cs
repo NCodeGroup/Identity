@@ -14,6 +14,9 @@ namespace NCode.Identity.OpenId.Authentication.ClaimShaping;
 // See ADR-1570.
 internal sealed class ClaimShaperCatalogWarmup(IServiceProvider serviceProvider) : IHostedService
 {
+    /// <summary>
+    /// Gets the service provider that resolves the claim shaper catalog at startup.
+    /// </summary>
     private IServiceProvider ServiceProvider { get; } = serviceProvider;
 
     /// <inheritdoc />

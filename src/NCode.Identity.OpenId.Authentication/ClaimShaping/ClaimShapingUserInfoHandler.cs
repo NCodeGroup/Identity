@@ -19,7 +19,14 @@ internal sealed class ClaimShapingUserInfoHandler(
     IPrincipalMetadataProvider metadataProvider
 ) : ICommandHandler<GetUserInfoClaimsCommand>, ISupportMediatorPriority
 {
+    /// <summary>
+    /// Gets the runner that applies the shapers of the user info stage.
+    /// </summary>
     private ClaimShapingRunner Runner { get; } = runner;
+
+    /// <summary>
+    /// Gets the provider that reads the stored metadata of the subject on demand.
+    /// </summary>
     private IPrincipalMetadataProvider MetadataProvider { get; } = metadataProvider;
 
     /// <inheritdoc />

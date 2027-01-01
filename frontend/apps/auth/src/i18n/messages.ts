@@ -165,6 +165,44 @@ export type Messages = {
     readonly loading: string;
     readonly back: string;
   };
+  readonly security: {
+    readonly title: string;
+    readonly titleFor: (productName: string) => string;
+    readonly prompt: string;
+    readonly factors: string;
+    readonly empty: string;
+    readonly add: string;
+    readonly added: string;
+    readonly lastUsed: string;
+    readonly neverUsed: string;
+    readonly suspended: string;
+    readonly remove: string;
+    readonly enrolled: string;
+    readonly removed: string;
+    readonly back: string;
+    readonly confirmPrompt: string;
+    readonly confirmCodePrompt: string;
+    readonly continue: string;
+    readonly enrollPrompt: string;
+    readonly setupKey: string;
+    readonly setupUri: string;
+    readonly name: string;
+    readonly enroll: string;
+    readonly authenticatorApp: string;
+    /** The sentence above the QR code, which only the bundle draws. */
+    readonly scan: string;
+    /** The text that stands for the QR code for an end-user who can't see it. */
+    readonly qrCode: string;
+  };
+  /** The messages the security pages show for the `error` codes the host redirects back with. */
+  readonly securityErrors: {
+    readonly invalidPassword: string;
+    readonly invalidName: string;
+    readonly enrollmentEnded: string;
+    readonly tooManyFactors: string;
+    readonly unavailable: string;
+    readonly tooManyAttempts: string;
+  };
   /** The banner of a tenant that is not a production one, given the environment's label. */
   readonly environmentBanner: (label: string) => string;
 };

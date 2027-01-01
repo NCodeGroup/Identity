@@ -133,6 +133,38 @@ public class InteractiveLocalesTests
             messages.RecoveryCodeOption,
             messages.PasskeyOption,
             messages.TooManyAttemptsError,
+            messages.SecurityTitle,
+            messages.SecurityPrompt,
+            messages.SecurityFactorsTitle,
+            messages.SecurityNoFactors,
+            messages.SecurityAddTitle,
+            messages.SecurityAddedLabel,
+            messages.SecurityLastUsedLabel,
+            messages.SecurityNeverUsed,
+            messages.SecuritySuspended,
+            messages.SecurityRemoveButton,
+            messages.SecurityEnrolledStatus,
+            messages.SecurityRemovedStatus,
+            messages.BackToAccountLink,
+            messages.SecurityConfirmPrompt,
+            messages.SecurityConfirmCodePrompt,
+            messages.ContinueButton,
+            messages.SecurityEnrollPrompt,
+            messages.SetupKeyLabel,
+            messages.SetupUriLabel,
+            messages.FactorNameLabel,
+            messages.SecurityEnrollButton,
+            messages.AuthenticatorAppName,
+            messages.InvalidPasswordError,
+            messages.InvalidNameError,
+            messages.EnrollmentEndedError,
+            messages.TooManyFactorsError,
+            messages.SecondFactorUnavailableError,
+            messages.ConfirmTooManyAttemptsError,
+            messages.SecondFactorAddedMailSubject,
+            messages.SecondFactorAddedMailBodyFormat,
+            messages.SecondFactorRemovedMailSubject,
+            messages.SecondFactorRemovedMailBodyFormat,
         ];
         Assert.All(values, value => Assert.False(string.IsNullOrWhiteSpace(value)));
         Assert.Contains("{0}", messages.ConsentPromptFormat, StringComparison.Ordinal);
@@ -149,6 +181,12 @@ public class InteractiveLocalesTests
                 Assert.Contains("{0}", format, StringComparison.Ordinal);
                 Assert.Contains("{1}", format, StringComparison.Ordinal);
             }
+        );
+        Assert.Contains("{0}", messages.SecondFactorAddedMailBodyFormat, StringComparison.Ordinal);
+        Assert.Contains(
+            "{0}",
+            messages.SecondFactorRemovedMailBodyFormat,
+            StringComparison.Ordinal
         );
     }
 
@@ -247,6 +285,34 @@ public class InteractiveLocalesTests
             messages.RecoveryCodeOption,
             messages.PasskeyOption,
             messages.TooManyAttemptsError,
+            messages.SecurityTitle,
+            messages.SecurityPrompt,
+            messages.SecurityFactorsTitle,
+            messages.SecurityNoFactors,
+            messages.SecurityAddTitle,
+            messages.SecurityAddedLabel,
+            messages.SecurityLastUsedLabel,
+            messages.SecurityNeverUsed,
+            messages.SecuritySuspended,
+            messages.SecurityRemoveButton,
+            messages.SecurityEnrolledStatus,
+            messages.SecurityRemovedStatus,
+            messages.BackToAccountLink,
+            messages.SecurityConfirmPrompt,
+            messages.SecurityConfirmCodePrompt,
+            messages.ContinueButton,
+            messages.SecurityEnrollPrompt,
+            messages.SetupKeyLabel,
+            messages.SetupUriLabel,
+            messages.FactorNameLabel,
+            messages.SecurityEnrollButton,
+            messages.AuthenticatorAppName,
+            messages.InvalidPasswordError,
+            messages.InvalidNameError,
+            messages.EnrollmentEndedError,
+            messages.TooManyFactorsError,
+            messages.SecondFactorUnavailableError,
+            messages.ConfirmTooManyAttemptsError,
         ];
         Assert.All(expected, text => Assert.Contains(text, catalog, StringComparison.Ordinal));
     }

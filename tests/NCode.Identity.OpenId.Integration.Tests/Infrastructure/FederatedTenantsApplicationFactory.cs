@@ -24,19 +24,38 @@ public sealed class FederatedTenantsApplicationFactory()
             ["OpenId:TenantResolution:Root:Issuer"] = "http://localhost",
             ["OpenId:TenantResolution:DynamicByHost:IssuerTemplate"] =
                 CellApplicationFactory.IssuerTemplate,
+            ["OpenId:Platform:Settings:grant_types_supported:0"] = OpenIdProtocol
+                .GrantTypes
+                .AuthorizationCode,
+            ["OpenId:Platform:Settings:grant_types_supported:1"] = OpenIdProtocol
+                .GrantTypes
+                .ClientCredentials,
+            ["OpenId:Platform:Settings:grant_types_supported:2"] = OpenIdProtocol
+                .GrantTypes
+                .RefreshToken,
+            ["OpenId:Platform:Settings:grant_types_supported:3"] = OpenIdProtocol
+                .GrantTypes
+                .TokenExchange,
         },
         CellApplicationFactory.RootTenantId
     )
 {
+    /// <summary>
+    /// Gets the clock of the host, which every tenant of the host shares.
+    /// </summary>
+    public OffsetTimeProvider Clock { get; } = new();
+
     /// <inheritdoc />
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         base.ConfigureWebHost(builder);
 
         builder.ConfigureTestServices(serviceCollection =>
+        {
             serviceCollection
                 .AddHttpClient(OpenIdClientDefaults.UpstreamHttpClientName)
-                .ConfigurePrimaryHttpMessageHandler(() => Server.CreateHandler())
-        );
+                .ConfigurePrimaryHttpMessageHandler(() => Server.CreateHandler());
+            serviceCollection.AddSingleton<TimeProvider>(Clock);
+        });
     }
 }

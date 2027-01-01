@@ -17,6 +17,10 @@
     AGENTS.md. A topic file whose name starts with csharp-testing- belongs to csharp-testing, and every other one to
     csharp-production.
 
+    The applyTo of a testing topic covers each test type the topic names, such as a test helper or an example test: a
+    type whose file, named for it, is under tests/, where an attribute's file can end in Attribute. A project that holds
+    such a type holds tests the topic's rules govern.
+
     The files .template/template-owned.txt lists are the project template's, whose own tests check them, so the check
     skips them.
 
@@ -25,6 +29,7 @@
     - an instruction file with no applyTo;
     - an instruction file that AGENTS.md doesn't link, or, for a topic file, that its core file's Topic files list
       doesn't name;
+    - a test type that a testing topic names and its applyTo doesn't cover;
     - an instruction file with no .claude/rules/ file of its name, or one whose paths are other globs or that doesn't
       name the instruction file;
     - a .claude/rules/csharp-*.md file with no instruction file of its name;
@@ -71,6 +76,25 @@ $trackedFiles = @(git -C $Root ls-files --cached --others --exclude-standard)
 if ($LASTEXITCODE -ne 0) { throw "git ls-files failed in $Root with exit code $LASTEXITCODE." }
 $fileList = $trackedFiles -join "`n"
 
+# The C# files under tests/, by their names without the extension, which are the names of the types they hold.
+$testFiles = [System.Collections.Hashtable]::new([StringComparer]::Ordinal)
+foreach ($path in $trackedFiles) {
+    if ($path -cnotmatch '^tests/(?:.*/)?(?<type>[^/]+)\.cs\z') { continue }
+    $type = $Matches['type']
+    $testFiles[$type] = @($testFiles[$type] | Where-Object { $_ }) + $path
+}
+
+# The files under tests/ that hold a type a text names in a code span, such as `Name` or `[Name]`, where no file of
+# that type matches a pattern.
+function Get-UncoveredTestFile([string]$Text, [string[]]$Patterns) {
+    $spans = [regex]::Matches($Text, '`\[?(?<name>[A-Za-z_][A-Za-z0-9_]*)[^`\n]*`')
+    foreach ($name in $spans | ForEach-Object { $_.Groups['name'].Value } | Sort-Object -Unique -CaseSensitive) {
+        $files = @(foreach ($type in $name, "${name}Attribute") { $testFiles[$type] | Where-Object { $_ } })
+        $covered = @(foreach ($pattern in $Patterns) { $files -cmatch $pattern })
+        if ($covered.Count -eq 0) { $files }
+    }
+}
+
 # The names each core file's Topic files list links, by core file.
 $indexed = @{}
 foreach ($core in $coreNames) {
@@ -112,6 +136,12 @@ foreach ($name in $names) {
     else {
         $core = if ($name.StartsWith('csharp-testing-', [StringComparison]::Ordinal)) { 'csharp-testing' } else { 'csharp-production' }
         if ($name -cnotin $indexed[$core]) { "${file}: the Topic files list of $core.instructions.md doesn't name it" }
+        if ($core -ceq 'csharp-testing') {
+            $patterns = @($globs | ForEach-Object { Get-GlobPattern $_ })
+            foreach ($path in Get-UncoveredTestFile $text $patterns) {
+                "${file}: it names the type in $path, which its applyTo doesn't cover"
+            }
+        }
     }
 
     if ($globs.Count -eq 1 -and $globs[0] -ceq $file) { continue }

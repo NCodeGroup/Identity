@@ -60,6 +60,8 @@ function Get-GoodFile {
         'src/UserStore.cs'                                         = ''
         'src/Data1/Row.cs'                                         = ''
         'tests/My.Host.Tests/A/HostTests.cs'                       = ''
+        'tests/My.Pages.Tests/BundleFactAttribute.cs'              = ''
+        'tests/My.Pages.Tests/PageTests.cs'                        = ''
     }
 }
 
@@ -89,6 +91,7 @@ $charts = '.github/instructions/charts.instructions.md'
 $chartsRule = '.claude/rules/charts.md'
 $store = '.github/instructions/csharp-store.instructions.md'
 $storeRule = '.claude/rules/csharp-store.md'
+$hostTopic = '.github/instructions/csharp-testing-host.instructions.md'
 
 try {
     Assert-Problems 'files that agree have no problem' @{} @()
@@ -146,6 +149,22 @@ try {
         "${store}: its glob src/*Row.cs matches no file"
         "${store}: its glob src?Data1/*.cs matches no file"
     )
+
+    Assert-Problems 'each test type a testing topic names outside its applyTo is reported' @{
+        $hostTopic = Get-Instruction 'tests/*Host*/**/*.cs' 'Read `[BundleFact]` and `PageTests.Get_Always_Works`.'
+    } @(
+        "${hostTopic}: it names the type in tests/My.Pages.Tests/BundleFactAttribute.cs, which its applyTo doesn't cover"
+        "${hostTopic}: it names the type in tests/My.Pages.Tests/PageTests.cs, which its applyTo doesn't cover"
+    )
+
+    Assert-Problems 'a test type a topic names is covered by one file of its name, and a name outside tests/ is skipped' @{
+        $hostTopic                          = Get-Instruction 'tests/*Host*/**/*.cs' 'Read `HostTests` and `UserStore`.'
+        'tests/My.Pages.Tests/HostTests.cs' = ''
+    } @()
+
+    Assert-Problems 'a production topic may name a type outside its applyTo' @{
+        $store = Get-Instruction 'src/**/*Store.cs,src/Data?/*.cs' 'Read `PageTests` and `HostTests`.'
+    } @()
 
     Assert-Problems 'an instruction file without an applyTo is reported' @{ $store = '# No scope' } @(
         "${store}: it has no applyTo, so it loads in every session"

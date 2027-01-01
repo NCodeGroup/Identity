@@ -472,41 +472,18 @@ internal sealed class AuditStreamStore(
                 && prefixes.Contains(entity.ProtectedValue.Substring(0, length))
             );
 
-        var afterId = DecodeCursor(page.Cursor);
-        if (afterId is { } id)
-            query = query.Where(entity => entity.Id > id);
-
-        // Fetch one extra row so a full page signals that another page exists.
-        var entities = await query
-            .OrderBy(entity => entity.Id)
-            .Take(page.Limit + 1)
-            .Select(entity => new
-            {
-                entity.Id,
-                entity.AuditStream.StreamId,
-                entity.SecretId,
-                entity.ProtectedValue,
-                entity.AuditStream.ConcurrencyToken,
-            })
-            .ToListAsync(cancellationToken);
-
-        var hasMore = entities.Count > page.Limit;
-        var count = hasMore ? page.Limit : entities.Count;
-
-        return new PagedResult<PersistedProtectedValue>
+        var rows = query.Select(entity => new ProjectionRow<PersistedProtectedValue>
         {
-            Items = entities
-                .Take(count)
-                .Select(entity => new PersistedProtectedValue
-                {
-                    RecordId = entity.StreamId,
-                    ItemId = entity.SecretId,
-                    ProtectedValue = entity.ProtectedValue,
-                    ConcurrencyToken = entity.ConcurrencyToken,
-                })
-                .ToList(),
-            NextCursor = hasMore ? EncodeCursor(entities[count - 1].Id) : null,
-        };
+            Id = entity.Id,
+            Projection = new PersistedProtectedValue
+            {
+                RecordId = entity.AuditStream.StreamId,
+                ItemId = entity.SecretId,
+                ProtectedValue = entity.ProtectedValue,
+                ConcurrencyToken = entity.AuditStream.ConcurrencyToken,
+            },
+        });
+        return await GetProjectionPageAsync(rows, page, cancellationToken);
     }
 
     /// <inheritdoc />

@@ -914,26 +914,11 @@ internal class ResourceServerStore(
                 )
             );
 
-        var afterId = CursorProtector.UnprotectKey(nameof(ResourceServerEntity), page.Cursor);
-        if (afterId is { } id)
-            query = query.Where(resourceServer => resourceServer.Id > id);
-
-        // Fetch one extra row so a full page signals that another page exists.
-        var entities = await query
-            .OrderBy(resourceServer => resourceServer.Id)
-            .Take(page.Limit + 1)
-            .Select(resourceServer => new { resourceServer.Id, resourceServer.ResourceServerId })
-            .ToListAsync(cancellationToken);
-
-        var hasMore = entities.Count > page.Limit;
-        var count = hasMore ? page.Limit : entities.Count;
-
-        return new PagedResult<string>
+        var rows = query.Select(resourceServer => new ProjectionRow<string>
         {
-            Items = entities.Take(count).Select(entity => entity.ResourceServerId).ToList(),
-            NextCursor = hasMore
-                ? CursorProtector.ProtectKey(nameof(ResourceServerEntity), entities[count - 1].Id)
-                : null,
-        };
+            Id = resourceServer.Id,
+            Projection = resourceServer.ResourceServerId,
+        });
+        return await GetProjectionPageAsync(rows, page, cancellationToken);
     }
 }

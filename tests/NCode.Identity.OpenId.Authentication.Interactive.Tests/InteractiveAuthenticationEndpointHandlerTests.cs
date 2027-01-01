@@ -9,6 +9,7 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Routing.Patterns;
 using Microsoft.AspNetCore.Routing.Template;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Testing;
 using Moq;
 using NCode.Buffers;
@@ -2021,7 +2022,9 @@ public sealed class InteractiveAuthenticationEndpointHandlerTests : IDisposable
         );
 
         Assert.IsType<RedirectHttpResult>(result);
-        Assert.Equal(41001, Logger.LatestRecord.Id.Id);
+        var record = Assert.Single(Logger.Collector.GetSnapshot());
+        Assert.Equal(41001, record.Id.Id);
+        Assert.Equal(LogLevel.Error, record.Level);
     }
 
     [Fact]

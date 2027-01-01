@@ -88,6 +88,16 @@ public sealed class DefaultInteractiveSessionProofsTests : IAsyncLifetime
         return CreateProofs(mockRecordService.Object);
     }
 
+    // Proofs over a store that still holds the record of a proof this node's clock has ended.
+    private DefaultInteractiveSessionProofs CreateProofsOverEndedProof()
+    {
+        var text = JsonSerializer.Serialize(
+            new InteractiveSessionProof(Now, HasFactor: true),
+            InteractiveSessionProofJsonContext.Default.InteractiveSessionProof
+        );
+        return CreateProofsOverRecord(text);
+    }
+
     // The records of the provider behind a gate: the first reads, one of each racing call, are held until each of them
     // has its record, so every racing call swaps the same revision and all but one lose.
     private IRecordService CreateRacingRecords(int racers, Times reads)
@@ -261,6 +271,21 @@ public sealed class DefaultInteractiveSessionProofsTests : IAsyncLifetime
         Assert.Null(await Proofs.GetOrDefaultAsync(context, SessionId, CancellationToken.None));
     }
 
+    [Fact]
+    public async Task GetOrDefaultAsync_EndedProofTheStoreStillHolds_ReturnsNull()
+    {
+        var proofs = CreateProofsOverEndedProof();
+
+        var proof = await proofs.GetOrDefaultAsync(
+            CreateContext(),
+            SessionId,
+            CancellationToken.None
+        );
+
+        Assert.Null(proof);
+        Assert.Empty(Logger.Collector.GetSnapshot());
+    }
+
     [Theory]
     [InlineData("null")]
     [InlineData("{}")]
@@ -314,6 +339,26 @@ public sealed class DefaultInteractiveSessionProofsTests : IAsyncLifetime
 
         TimeProvider.Advance(TimeSpan.FromMinutes(3));
         Assert.Null(await Proofs.GetOrDefaultAsync(context, SessionId, CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task UpdateAsync_EndedProofTheStoreStillHolds_LeavesItAlone()
+    {
+        var proofs = CreateProofsOverEndedProof();
+        var isUpdated = false;
+
+        await proofs.UpdateAsync(
+            CreateContext(),
+            SessionId,
+            proof =>
+            {
+                isUpdated = true;
+                return proof;
+            },
+            CancellationToken.None
+        );
+
+        Assert.False(isUpdated);
     }
 
     [Theory]

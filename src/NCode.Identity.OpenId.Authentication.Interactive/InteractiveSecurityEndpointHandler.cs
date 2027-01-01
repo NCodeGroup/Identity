@@ -267,30 +267,22 @@ internal sealed class InteractiveSecurityEndpointHandler(
         );
         var requestedReturnUrl = query[ReturnUrlName].ToString();
         var returnUrl = ResolveReturnUrl(httpContext, requestedReturnUrl);
-        var proof = await SessionProofs.GetOrDefaultAsync(
-            session.OpenIdContext,
-            session.SessionId,
-            httpContext.RequestAborted
-        );
+        var status = await ReadProofStatusAsync(session, httpContext.RequestAborted);
+        if (status.IsComplete)
+            return RedirectToReturnUrl(returnUrl, languageTag);
+
+        var proof = status.Proof;
+        if (proof is not null && status.Completable.Count == 0)
+            return RedirectToUnavailable(httpContext, languageTag);
 
         IInteractiveSecondFactor? pendingFactor = null;
         var otherFactors = new List<IInteractiveSecondFactor>();
-        if (proof is not null)
+        foreach (var factor in status.Completable)
         {
-            var held = await GetHeldAsync(session, httpContext.RequestAborted);
-            if (proof.HasFactor || !held.HoldsAuthenticator)
-                return RedirectToReturnUrl(returnUrl, languageTag);
-
-            if (held.Completable.Count == 0)
-                return RedirectToUnavailable(httpContext, languageTag);
-
-            foreach (var factor in held.Completable)
-            {
-                if (string.Equals(factor.Kind, proof.PendingKind, StringComparison.Ordinal))
-                    pendingFactor = factor;
-                else
-                    otherFactors.Add(factor);
-            }
+            if (string.Equals(factor.Kind, proof?.PendingKind, StringComparison.Ordinal))
+                pendingFactor = factor;
+            else
+                otherFactors.Add(factor);
         }
 
         var errorQueryValue = query[ErrorQueryName].ToString();
@@ -335,8 +327,9 @@ internal sealed class InteractiveSecurityEndpointHandler(
     /// <summary>
     /// Confirms the end user from what the confirmation page posts: the password, which starts a proof; the kind of a
     /// second factor, which asks for it; or the code of the second factor the end user was asked for, which completes
-    /// the proof. It always redirects to the confirmation page, with <c>?error=</c> when what was posted is refused,
-    /// and that page redirects on to the return URL once the proof is complete.
+    /// the proof. Then it redirects to the confirmation page, with <c>?error=</c> when what was posted is refused, and
+    /// that page redirects on to the return URL once the proof is complete. A request without an active session is
+    /// redirected to the login page.
     /// </summary>
     public async ValueTask<IResult> PostConfirmAsync(
         HttpContext httpContext,
@@ -373,7 +366,7 @@ internal sealed class InteractiveSecurityEndpointHandler(
         }
         else if (!string.IsNullOrEmpty(kind))
         {
-            error = await BeginFactorAsync(
+            error = await ChooseFactorAsync(
                 httpContext,
                 session,
                 kind,
@@ -386,7 +379,7 @@ internal sealed class InteractiveSecurityEndpointHandler(
             error = InteractivePasswordChangeErrors.InvalidRequest;
         }
 
-        // The page itself redirects to the return URL once the proof is complete, so one place decides that it is.
+        // The page itself redirects to the return URL once the proof is complete.
         return RedirectToConfirm(httpContext, returnUrl, languageTag, error);
     }
 
@@ -722,12 +715,15 @@ internal sealed class InteractiveSecurityEndpointHandler(
             session.SessionId,
             hasFactor: false
         );
-        var held = await GetHeldAsync(session, cancellationToken);
-        return held.Completable.Count == 1
+
+        // A proof that couldn't be recorded reads as none, so no second factor is asked for and the page asks for the
+        // password again.
+        var status = await ReadProofStatusAsync(session, cancellationToken);
+        return status.Completable.Count == 1
             ? await BeginFactorAsync(
                 httpContext,
                 session,
-                held.Completable[0].Kind,
+                status.Completable[0],
                 languageTag,
                 cancellationToken
             )
@@ -735,8 +731,8 @@ internal sealed class InteractiveSecurityEndpointHandler(
     }
 
     /// <summary>
-    /// Asks for a second factor and notes its challenge in the end user's recent proof. Without a proof it does
-    /// nothing, and the page asks for the password.
+    /// Asks for the second factor of the kind the end user chose. Without a proof, or with a complete one, it does
+    /// nothing: the page asks for the password or redirects on.
     /// </summary>
     /// <param name="httpContext">The current request.</param>
     /// <param name="session">The session of the end user.</param>
@@ -744,7 +740,7 @@ internal sealed class InteractiveSecurityEndpointHandler(
     /// <param name="languageTag">The language tag the form carried, or <see langword="null"/>.</param>
     /// <param name="cancellationToken">The token to monitor for cancellation requests.</param>
     /// <returns>The error code of a second factor the end user can't be asked for, or <see langword="null"/>.</returns>
-    private async ValueTask<string?> BeginFactorAsync(
+    private async ValueTask<string?> ChooseFactorAsync(
         HttpContext httpContext,
         InteractiveSecuritySession session,
         string kind,
@@ -752,21 +748,35 @@ internal sealed class InteractiveSecurityEndpointHandler(
         CancellationToken cancellationToken
     )
     {
-        var proof = await SessionProofs.GetOrDefaultAsync(
-            session.OpenIdContext,
-            session.SessionId,
-            cancellationToken
-        );
-        if (proof is null)
+        var status = await ReadProofStatusAsync(session, cancellationToken);
+        if (status.Proof is null || status.IsComplete)
             return null;
 
-        var held = await GetHeldAsync(session, cancellationToken);
-        var factor = held.Completable.FirstOrDefault(candidate =>
+        var factor = status.Completable.FirstOrDefault(candidate =>
             string.Equals(candidate.Kind, kind, StringComparison.Ordinal)
         );
-        if (factor is null)
-            return InteractiveSecondFactorErrors.Unavailable;
+        return factor is null
+            ? InteractiveSecondFactorErrors.Unavailable
+            : await BeginFactorAsync(httpContext, session, factor, languageTag, cancellationToken);
+    }
 
+    /// <summary>
+    /// Asks for a second factor and notes its challenge in the end user's recent proof.
+    /// </summary>
+    /// <param name="httpContext">The current request.</param>
+    /// <param name="session">The session of the end user.</param>
+    /// <param name="factor">The second factor, which the end user can complete.</param>
+    /// <param name="languageTag">The language tag the form carried, or <see langword="null"/>.</param>
+    /// <param name="cancellationToken">The token to monitor for cancellation requests.</param>
+    /// <returns>The error code of a second factor that refuses to begin, or <see langword="null"/>.</returns>
+    private async ValueTask<string?> BeginFactorAsync(
+        HttpContext httpContext,
+        InteractiveSecuritySession session,
+        IInteractiveSecondFactor factor,
+        string? languageTag,
+        CancellationToken cancellationToken
+    )
+    {
         var locale = SelectLocale(httpContext, languageTag);
         var begun = await factor.BeginAsync(
             session.OpenIdContext,
@@ -901,13 +911,13 @@ internal sealed class InteractiveSecurityEndpointHandler(
     }
 
     /// <summary>
-    /// Determines whether the end user proved themselves recently enough to change their second factors: with the
-    /// password and, when the account holds an authenticator, a second factor.
+    /// Reads the end user's recent proof and decides whether it is complete: the password and, when the account holds
+    /// an authenticator, a second factor. The account's second factors are read only when the proof lacks one.
     /// </summary>
     /// <param name="session">The session of the end user.</param>
     /// <param name="cancellationToken">The token to monitor for cancellation requests.</param>
-    /// <returns><see langword="true"/> when the proof is complete.</returns>
-    private async ValueTask<bool> IsProvenAsync(
+    /// <returns>The proof, whether it is complete and the second factors that can complete it.</returns>
+    private async ValueTask<InteractiveProofStatus> ReadProofStatusAsync(
         InteractiveSecuritySession session,
         CancellationToken cancellationToken
     )
@@ -918,13 +928,18 @@ internal sealed class InteractiveSecurityEndpointHandler(
             cancellationToken
         );
         if (proof is null)
-            return false;
+            return new InteractiveProofStatus(Proof: null, IsComplete: false, []);
 
         if (proof.HasFactor)
-            return true;
+            return new InteractiveProofStatus(proof, IsComplete: true, []);
 
-        var held = await GetHeldAsync(session, cancellationToken);
-        return !held.HoldsAuthenticator;
+        var held = await SecondFactorVerifier.GetHeldAsync(
+            session.OpenIdContext,
+            session.Connection,
+            session.Principal,
+            cancellationToken
+        );
+        return new InteractiveProofStatus(proof, !held.HoldsAuthenticator, held.Completable);
     }
 
     /// <summary>
@@ -944,28 +959,11 @@ internal sealed class InteractiveSecurityEndpointHandler(
         CancellationToken cancellationToken
     )
     {
-        var isProven = await IsProvenAsync(session, cancellationToken);
-        return isProven
+        var status = await ReadProofStatusAsync(session, cancellationToken);
+        return status.IsComplete
             ? null
             : RedirectToConfirm(httpContext, returnUrl, languageTag, error: null);
     }
-
-    /// <summary>
-    /// Reads which second factors the end user of a session holds and can complete.
-    /// </summary>
-    /// <param name="session">The session of the end user.</param>
-    /// <param name="cancellationToken">The token to monitor for cancellation requests.</param>
-    /// <returns>The second factors.</returns>
-    private ValueTask<InteractiveHeldFactors> GetHeldAsync(
-        InteractiveSecuritySession session,
-        CancellationToken cancellationToken
-    ) =>
-        SecondFactorVerifier.GetHeldAsync(
-            session.OpenIdContext,
-            session.Connection,
-            session.Principal,
-            cancellationToken
-        );
 
     /// <summary>
     /// Creates the context an enroller is called with, which binds the enrollment to the end user's session.

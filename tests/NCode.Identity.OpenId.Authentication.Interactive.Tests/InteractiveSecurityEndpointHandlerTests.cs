@@ -9,6 +9,7 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Routing.Patterns;
 using Microsoft.AspNetCore.Routing.Template;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Testing;
 using Microsoft.Extensions.Time.Testing;
 using Moq;
@@ -501,6 +502,13 @@ public sealed class InteractiveSecurityEndpointHandlerTests : IAsyncLifetime
         Assert.Equal(expectedUrl, redirect.Url);
     }
 
+    private void AssertLogsTheUnrecordedProof()
+    {
+        var record = Assert.Single(Logger.Collector.GetSnapshot());
+        Assert.Equal(41001, record.Id.Id);
+        Assert.Equal(LogLevel.Error, record.Level);
+    }
+
     private static Func<
         InteractiveSecurityEndpointHandler,
         HttpContext,
@@ -739,12 +747,9 @@ public sealed class InteractiveSecurityEndpointHandlerTests : IAsyncLifetime
     }
 
     [Theory]
-    [InlineData(false, false)]
-    [InlineData(true, true)]
-    public async Task GetConfirmPageAsync_CompleteProof_RedirectsToTheReturnUrl(
-        bool holdsCredential,
-        bool hasFactor
-    )
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task GetConfirmPageAsync_CompleteProof_RedirectsToTheReturnUrl(bool hasFactor)
     {
         SetupReadProof();
         SetupCredentials([]);
@@ -752,7 +757,7 @@ public sealed class InteractiveSecurityEndpointHandlerTests : IAsyncLifetime
 
         var result = await CallAsync(
             (handler, httpContext) => handler.GetConfirmPageAsync(httpContext),
-            CreateFactor("totp", holdsCredential, canComplete: holdsCredential),
+            CreateFactor("totp", readsState: !hasFactor),
             query: "?ReturnUrl=%2Facme%2Faccount%2Fsecurity%2Fenroll%3Fkind%3Dtotp",
             buildsPaths: false
         );
@@ -818,6 +823,7 @@ public sealed class InteractiveSecurityEndpointHandlerTests : IAsyncLifetime
     public async Task PostConfirmAsync_RightPasswordWithoutAnAuthenticator_StartsAProof()
     {
         SetupStartProof();
+        SetupReadProof();
         SetupCredentials([]);
         SetupPassword(isConfirmed: true);
 
@@ -838,17 +844,18 @@ public sealed class InteractiveSecurityEndpointHandlerTests : IAsyncLifetime
             .Verifiable();
         MockContext.SetupGet(x => x.Tenant).Returns(MockTenant.Object).Verifiable();
         MockTenant.SetupGet(x => x.TenantId).Returns("tenant-1").Verifiable();
+        SetupReadProof();
         SetupCredentials([]);
         SetupPassword(isConfirmed: true);
 
-        var result = await CallAsync(PostConfirm(password: "password"), CreateFactor("totp"));
+        var result = await CallAsync(PostConfirm(password: "password"));
 
         AssertRedirects(ConfirmForSecurity, result);
-        Assert.Equal(41001, Logger.LatestRecord.Id.Id);
+        AssertLogsTheUnrecordedProof();
     }
 
     [Fact]
-    public async Task PostConfirmAsync_RightPasswordWithOneAuthenticator_AsksForIt()
+    public async Task PostConfirmAsync_RightPasswordWithOneAuthenticator_AsksForItAfterOneRead()
     {
         SetupStartProof();
         SetupReadProof();
@@ -866,6 +873,16 @@ public sealed class InteractiveSecurityEndpointHandlerTests : IAsyncLifetime
 
         AssertRedirects(ConfirmForSecurity, result);
         Assert.Equal(CreateProof(pendingKind: "totp"), Proof);
+        factor.Verify(
+            x =>
+                x.GetStateAsync(
+                    It.IsAny<OpenIdContext>(),
+                    It.IsAny<ResolvedConnection>(),
+                    It.IsAny<ClaimsPrincipal>(),
+                    It.IsAny<CancellationToken>()
+                ),
+            Times.Once
+        );
     }
 
     [Fact]
@@ -936,6 +953,25 @@ public sealed class InteractiveSecurityEndpointHandlerTests : IAsyncLifetime
         var result = await CallAsync(PostConfirm(kind: "totp"), factor);
 
         AssertRedirects(ConfirmForSecurity + "&error=some_error", result);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task PostConfirmAsync_KindWithACompleteProof_AsksForNothing(bool hasFactor)
+    {
+        SetupReadProof();
+        SetupCredentials([]);
+        Proof = CreateProof(hasFactor);
+
+        // The strict factor refuses to begin.
+        var result = await CallAsync(
+            PostConfirm(kind: "totp"),
+            CreateFactor("totp", readsState: !hasFactor)
+        );
+
+        AssertRedirects(ConfirmForSecurity, result);
+        Assert.Equal(CreateProof(hasFactor), Proof);
     }
 
     [Theory]
@@ -1246,7 +1282,7 @@ public sealed class InteractiveSecurityEndpointHandlerTests : IAsyncLifetime
         var result = await CallAsync(PostEnroll(), CreateFactor("totp"));
 
         AssertRedirects(SecurityPath + "?status=enrolled", result);
-        Assert.Equal(41001, Logger.LatestRecord.Id.Id);
+        AssertLogsTheUnrecordedProof();
     }
 
     [Theory]

@@ -28,6 +28,7 @@
     </ItemGroup>
 
     <ItemGroup>
+        <ProjectReference Include="..\..\src\NCode.Identity.OpenId.Authentication\NCode.Identity.OpenId.Authentication.csproj" />
         <ProjectReference Include="..\..\src\NCode.Identity.OpenId.Client\NCode.Identity.OpenId.Client.csproj" />
         <ProjectReference Include="..\..\src\NCode.Identity.OpenId.Connections.OpenIdConnect\NCode.Identity.OpenId.Connections.OpenIdConnect.csproj" />
     </ItemGroup>

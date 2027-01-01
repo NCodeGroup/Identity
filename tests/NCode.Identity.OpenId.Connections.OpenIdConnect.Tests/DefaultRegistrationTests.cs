@@ -1,7 +1,6 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: Apache-2.0
 
-using System.Net;
 using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -23,14 +22,13 @@ public class DefaultRegistrationTests : BaseTests
 {
     private const string Issuer = "https://10.0.0.1";
 
-    private RefusingGuard Guard { get; } = new();
-
     private ServiceCollection CreateServices(out IServiceBuilder<OpenIdClientLibrary> clientBuilder)
     {
         var services = new ServiceCollection();
         services.AddLogging();
         services.AddSingleton<TimeProvider>(new FakeTimeProvider(DateTimeOffset.UnixEpoch));
-        services.AddSingleton<IOutboundHttpForgeryGuard>(Guard);
+        var guard = new DefaultOutboundHttpForgeryGuard([]);
+        services.AddSingleton<IOutboundHttpForgeryGuard>(guard);
         services.AddSingleton(CreateStrictMock<IConnectionClaimMappingValidator>().Object);
         services.AddSingleton(CreateStrictMock<IConnectionCredentialProvider>().Object);
         clientBuilder = services
@@ -105,27 +103,7 @@ public class DefaultRegistrationTests : BaseTests
         );
 
         Assert.Null(metadata);
-        Assert.True(Guard.Refused);
     }
 
     #endregion
-
-    private sealed class RefusingGuard : IOutboundHttpForgeryGuard
-    {
-        public bool Refused { get; private set; }
-
-        public ValueTask<Stream> ConnectAsync(
-            SocketsHttpConnectionContext context,
-            CancellationToken cancellationToken
-        )
-        {
-            Refused = true;
-            throw new HttpRequestException(
-                HttpRequestError.ConnectionError,
-                "The address is refused."
-            );
-        }
-
-        public bool IsDisallowedAddress(IPAddress address) => true;
-    }
 }

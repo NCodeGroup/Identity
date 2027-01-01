@@ -1980,11 +1980,20 @@ override NCode.Identity.OpenId.Authentication.Auditing.SecondFactorAuditEvent.Re
 NCode.Identity.OpenId.Authentication.Connections.ISignInConnectionService
 NCode.Identity.OpenId.Authentication.Connections.ISignInConnectionService.GetOfferedAsync(NCode.Identity.OpenId.Contexts.OpenIdContext! openIdContext, string? returnUrl, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<NCode.Identity.OpenId.Authentication.Connections.SignInConnections!>
 NCode.Identity.OpenId.Authentication.Connections.ISignInConnectionService.SelectAsync(NCode.Identity.OpenId.Contexts.OpenIdContext! openIdContext, string? returnUrl, string? postedName, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<NCode.Identity.OpenId.Connections.ConnectionSelection!>
+NCode.Identity.OpenId.Authentication.Connections.ISignInConnectionService.SelectRedirectAsync(NCode.Identity.OpenId.Contexts.OpenIdContext! openIdContext, string? returnUrl, string! name, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<NCode.Identity.OpenId.Connections.ConnectionSelection!>
 NCode.Identity.OpenId.Authentication.Connections.SignInConnections
+NCode.Identity.OpenId.Authentication.Connections.SignInConnections.ForceAuthentication.get -> bool
+NCode.Identity.OpenId.Authentication.Connections.SignInConnections.ForceAuthentication.init -> void
+NCode.Identity.OpenId.Authentication.Connections.SignInConnections.MaxAge.get -> System.TimeSpan?
+NCode.Identity.OpenId.Authentication.Connections.SignInConnections.MaxAge.init -> void
 NCode.Identity.OpenId.Authentication.Connections.SignInConnections.Offered.get -> System.Collections.Generic.IReadOnlyList<NCode.Identity.OpenId.Connections.ResolvedConnection!>!
 NCode.Identity.OpenId.Authentication.Connections.SignInConnections.Offered.init -> void
 NCode.Identity.OpenId.Authentication.Connections.SignInConnections.Preselected.get -> NCode.Identity.OpenId.Connections.ResolvedConnection?
 NCode.Identity.OpenId.Authentication.Connections.SignInConnections.Preselected.init -> void
+NCode.Identity.OpenId.Authentication.Connections.SignInConnections.Redirect.get -> System.Collections.Generic.IReadOnlyList<NCode.Identity.OpenId.Connections.ResolvedConnection!>!
+NCode.Identity.OpenId.Authentication.Connections.SignInConnections.Redirect.init -> void
+NCode.Identity.OpenId.Authentication.Connections.SignInConnections.RequestedRedirect.get -> NCode.Identity.OpenId.Connections.ResolvedConnection?
+NCode.Identity.OpenId.Authentication.Connections.SignInConnections.RequestedRedirect.init -> void
 NCode.Identity.OpenId.Authentication.Connections.SignInConnections.SignInConnections() -> void
 NCode.Identity.OpenId.Authentication.Persistence.IPersistedGrantService.RevokeSessionOnceAsync<TPayload>(NCode.Identity.OpenId.Contexts.OpenIdContext! openIdContext, NCode.Identity.OpenId.Authentication.Persistence.PersistedGrantId grantId, System.DateTimeOffset revokedWhen, System.Func<NCode.Identity.OpenId.Authentication.Persistence.PersistedGrant<TPayload>, System.Threading.CancellationToken, System.Threading.Tasks.ValueTask<System.Collections.Generic.IReadOnlyList<NCode.Identity.Dispatch.IDispatchJob!>!>>! createJobsAsync, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<NCode.Identity.OpenId.Authentication.Persistence.PersistedGrant<TPayload>?>
 NCode.Identity.OpenId.Authentication.Persistence.IPersistedGrantService.RevokeWhereAsync(NCode.Identity.OpenId.Contexts.OpenIdContext! openIdContext, NCode.Identity.OpenId.Persistence.Stores.GrantFilter filter, System.DateTimeOffset revokedWhen, System.Collections.Generic.IReadOnlyList<NCode.Identity.Dispatch.IDispatchJob!>! jobs, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<long>

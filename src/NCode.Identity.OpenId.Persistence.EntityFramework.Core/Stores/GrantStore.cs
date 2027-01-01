@@ -65,11 +65,19 @@ internal class GrantStore(
         CancellationToken cancellationToken
     )
     {
-        return GetLocalOrDefault(predicate)
-            ?? await DbContext
+        var tracked = GetLocalOrDefault(predicate);
+        if (tracked is null)
+        {
+            return await DbContext
                 .Grants.Include(entity => entity.Tenant)
                 .Include(entity => entity.Client)
                 .SingleOrDefaultAsync(predicate, cancellationToken);
+        }
+
+        // A write that selects grants itself, such as a revocation, tracks them without their tenant and client.
+        await LoadReferenceAsync(tracked, entity => entity.Tenant, cancellationToken);
+        await LoadReferenceAsync(tracked, entity => entity.Client, cancellationToken);
+        return tracked;
     }
 
     /// <inheritdoc />

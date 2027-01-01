@@ -118,8 +118,17 @@ internal sealed class AuditStreamStore(
         CancellationToken cancellationToken
     )
     {
-        return GetLocalOrDefault(predicate)
-            ?? await StreamsWithChildren.FirstOrDefaultAsync(predicate, cancellationToken);
+        var tracked = GetLocalOrDefault(predicate);
+        if (tracked is null)
+        {
+            return await StreamsWithChildren.FirstOrDefaultAsync(predicate, cancellationToken);
+        }
+
+        // A rewrap of a signing secret tracks the stream without its tenant and delivery state.
+        await LoadReferenceAsync(tracked, entity => entity.Tenant, cancellationToken);
+        await LoadReferenceAsync(tracked, entity => entity.State, cancellationToken);
+        await LoadCollectionAsync(tracked, entity => entity.SigningSecrets, cancellationToken);
+        return tracked;
     }
 
     /// <inheritdoc />

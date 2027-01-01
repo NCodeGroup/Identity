@@ -25,8 +25,8 @@ NCode.Identity's rules for Entity Framework Core models, stores, migrations and 
   from it, a non-additive change bumps `[PersistedPayloadVersion(N)]` on the payload and ships one
   `FromVersion → FromVersion + 1` `IPersistedPayloadUpcaster`.
 - 👁 **An evolving set of optional selection criteria is a DTO, not positional parameters** — template
-  [Public API](csharp.instructions.md#public-api): `GrantFilter`, and the shared `PageRequest` that every store
-  `GetPageAsync` takes
+  [Public API](csharp.instructions.md#public-api): `GrantFilter`, and the shared `PageRequest` that every store's paged
+  read takes
   ([ADR-1080](../../docs/decisions/1080-filtered-reads-are-intent-named-store-methods-and-growing-criteria-are-init-only-dtos.md)).
 - 👁 **A store reports a lost optimistic-concurrency race as `StoreConcurrencyException`, never an Entity Framework
   type.** `IStoreManager.SaveChangesAsync` and a store's own concurrency-token check throw it, so no caller references

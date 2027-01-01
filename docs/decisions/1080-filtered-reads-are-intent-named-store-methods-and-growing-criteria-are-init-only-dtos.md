@@ -135,7 +135,8 @@ DTOs, because the tenant transfer exports the secrets they return. `ITenantStore
 ## Consequences
 
 - A new filtered read adds a discrete store method by default, and `GetPageAsync` stays for unfiltered pagination.
-- A list's cost doesn't grow with the secrets its items own, and key material is read only where it is used.
+- A list's cost doesn't grow with the secrets its items own, and a list of tenants, clients, resource servers or
+  connections reads their secrets only for a reader that uses them.
 - A resource-server runtime read transfers only the enabled servers and columns it needs, and discovery, the client
   scope service and the scope description service all ignore disabled resource servers.
 - A store interface gains a criterion without breaking implementers or callers once the family ships, because the

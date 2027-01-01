@@ -53,11 +53,12 @@ A collection `GET` answers `CollectionResource<TResource>`, `{ items, continuati
 `?limit=`. `ManagementApiEndpointHandler` clamps the limit: `DefaultPageSize` is 50 and `MaxPageSize` is 100.
 
 Stores page through a method that takes a `PageRequest { Cursor, Limit }` and returns `PagedResult<T>` (`Items`,
-`NextCursor`), such as `GetPageAsync` or `GetSummaryProjectionPageAsync`. `BaseStore` owns the keyset mechanics: it
-orders by the surrogate `Id`, fetches `limit + 1` rows, protects the last key into the cursor through
-`IPageCursorProtector`, which encrypts and authenticates it under the host's Data Protection key ring and binds it to
-the collection, and treats a cursor that is malformed, tampered with, from another collection or undecryptable as the
-start of the list. Each store supplies only its ordered query.
+`NextCursor`), such as `GetPageAsync` or `GetSummaryProjectionPageAsync`. A page is ordered by the surrogate `Id` and
+fetched with `limit + 1` rows, and `BaseStore` protects the last key into the cursor through `IPageCursorProtector`,
+which encrypts and authenticates it under the host's Data Protection key ring and binds it to the collection, and treats
+a cursor that is malformed, tampered with, from another collection or undecryptable as the start of the list. A store
+supplies only its query: `BaseStore.GetPageAsync` pages the entities it fetches, and
+`CoreBaseStore.GetProjectionPageAsync` the projections it selects.
 
 A list is authorized once per request, at its node or tenant scope, with `Operations.List`, never per item. Tenant-bound
 lists are confined by the persistence query filter under the route's tenant. The authority itself is the caller's role

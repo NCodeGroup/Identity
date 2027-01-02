@@ -892,7 +892,10 @@ public sealed class InteractiveSecurityEndpointHandlerTests : IAsyncLifetime
 
         var result = await CallAsync(
             (handler, httpContext) => handler.GetSecurityPageAsync(httpContext),
-            [CreateFactor("totp", readsState: false, isOrdered: true)],
+            [
+                CreateFactor("totp", readsState: false, isOrdered: true, isNamed: true),
+                CreateFactor("recovery_code", readsState: false, isOrdered: true),
+            ],
             query: "",
             isSignedIn: true,
             resolvesConnection: true,

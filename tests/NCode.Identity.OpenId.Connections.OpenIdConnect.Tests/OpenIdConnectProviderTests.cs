@@ -196,6 +196,67 @@ public sealed class OpenIdConnectProviderTests : BaseTests, IAsyncLifetime
     }
 
     [Fact]
+    public async Task GetMetadataOrDefaultAsync_WhenTheClientRefusesTheIssuer_ReturnsNullAndLogsInvalidMetadata()
+    {
+        ExpectUnreachable("invalid_metadata");
+        var mockResolver = CreateStrictMock<IProviderMetadataResolver>();
+        mockResolver
+            .Setup(x =>
+                x.GetMetadataAsync(
+                    Issuer,
+                    OpenIdClientTransports.Upstream,
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .ThrowsAsync(
+                new ArgumentException("The authority is not an absolute https URL.", "authority")
+            )
+            .Verifiable();
+        var provider = new OpenIdConnectProvider(
+            mockResolver.Object,
+            CreateStrictMock<IProviderKeySetResolver>().Object,
+            CreateStrictMock<IConnectionCredentialProvider>().Object,
+            MockLogger.Object
+        );
+
+        var metadata = await provider.GetMetadataOrDefaultAsync(
+            CreateConnection(),
+            CreateOptions(),
+            CancellationToken.None
+        );
+
+        Assert.Null(metadata);
+    }
+
+    [Fact]
+    public async Task GetMetadataOrDefaultAsync_WhenTheClientThrowsAnArgumentNullException_Rethrows()
+    {
+        var mockResolver = CreateStrictMock<IProviderMetadataResolver>();
+        mockResolver
+            .Setup(x =>
+                x.GetMetadataAsync(
+                    Issuer,
+                    OpenIdClientTransports.Upstream,
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .ThrowsAsync(new ArgumentNullException("authority"))
+            .Verifiable();
+        var provider = new OpenIdConnectProvider(
+            mockResolver.Object,
+            CreateStrictMock<IProviderKeySetResolver>().Object,
+            CreateStrictMock<IConnectionCredentialProvider>().Object,
+            MockLogger.Object
+        );
+        var connection = CreateConnection();
+        var options = CreateOptions();
+
+        await Assert.ThrowsAsync<ArgumentNullException>(async () =>
+            await provider.GetMetadataOrDefaultAsync(connection, options, CancellationToken.None)
+        );
+    }
+
+    [Fact]
     public async Task GetMetadataOrDefaultAsync_WhenTheProviderRedirects_ReturnsNull()
     {
         ExpectUnreachable("provider_unavailable");

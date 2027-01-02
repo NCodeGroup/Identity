@@ -165,7 +165,7 @@ internal class OpenIdConnectProvider(
 
     /// <summary>
     /// Runs a read of the provider and maps its failure to the reason it is logged with: a provider that cannot be
-    /// reached, or a document the client refuses.
+    /// reached, or a document or an issuer the client refuses.
     /// </summary>
     /// <param name="connection">The connection.</param>
     /// <param name="read">The read to run, which observes the token.</param>
@@ -188,13 +188,20 @@ internal class OpenIdConnectProvider(
             LogUnreachable(connection, RedirectSignInFailureReasons.ProviderUnavailable);
             return null;
         }
-        catch (ArgumentException)
+        catch (ArgumentException exception) when (exception is not ArgumentNullException)
         {
+            // The client refuses an issuer that is not an absolute https URL without a query with an ArgumentException;
+            // the connection's options hold the issuer, so the connection's metadata is what is invalid.
             LogUnreachable(connection, RedirectSignInFailureReasons.InvalidMetadata);
             return null;
         }
     }
 
+    /// <summary>
+    /// Logs that the connection's provider could not be used, with the reason.
+    /// </summary>
+    /// <param name="connection">The connection.</param>
+    /// <param name="reason">The reason, one of the <see cref="RedirectSignInFailureReasons"/>.</param>
     private void LogUnreachable(ResolvedConnection connection, string reason) =>
         Logger.ProviderUnreachable(connection.Connection.TenantId, connection.Name, reason);
 }

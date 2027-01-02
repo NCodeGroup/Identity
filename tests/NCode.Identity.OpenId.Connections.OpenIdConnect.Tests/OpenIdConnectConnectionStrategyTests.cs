@@ -110,8 +110,15 @@ public class OpenIdConnectConnectionStrategyTests : BaseTests, IAsyncLifetime
         };
 
     private static OpenIdProviderMetadata CreateMetadata(
-        string authorizationEndpoint = $"{Issuer}/authorize"
-    ) => new() { Issuer = Issuer, AuthorizationEndpoint = authorizationEndpoint };
+        string authorizationEndpoint = $"{Issuer}/authorize",
+        List<string>? codeChallengeMethods = null
+    ) =>
+        new()
+        {
+            Issuer = Issuer,
+            AuthorizationEndpoint = authorizationEndpoint,
+            CodeChallengeMethodsSupported = codeChallengeMethods,
+        };
 
     private async ValueTask<RedirectSignInStart> StartAsync(
         RedirectSignInBeginContext context,
@@ -372,6 +379,29 @@ public class OpenIdConnectConnectionStrategyTests : BaseTests, IAsyncLifetime
         await Assert.ThrowsAsync<InvalidOperationException>(async () =>
             await StartAsync(context, null, CancellationToken.None)
         );
+    }
+
+    [Fact]
+    public async Task BeginAsync_WhenTheProviderAdvertisesNoS256_Throws()
+    {
+        var context = CreateBeginContext();
+
+        var metadata = CreateMetadata(codeChallengeMethods: ["plain"]);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(async () =>
+            await StartAsync(context, metadata, CancellationToken.None)
+        );
+    }
+
+    [Fact]
+    public async Task BeginAsync_WhenTheProviderAdvertisesS256_RedirectsWithTheChallenge()
+    {
+        var context = CreateBeginContext();
+
+        var metadata = CreateMetadata(codeChallengeMethods: ["plain", "S256"]);
+        var start = await StartAsync(context, metadata, CancellationToken.None);
+
+        Assert.Equal("S256", ParseQuery(start.RedirectUri)["code_challenge_method"]);
     }
 
     #endregion

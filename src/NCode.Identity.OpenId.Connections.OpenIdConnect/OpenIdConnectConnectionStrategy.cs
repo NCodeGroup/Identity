@@ -166,6 +166,19 @@ internal sealed class OpenIdConnectConnectionStrategy(
             throw new InvalidOperationException("The provider has no authorization endpoint.");
         }
 
+        if (
+            metadata.CodeChallengeMethodsSupported is { } codeChallengeMethods
+            && !codeChallengeMethods.Contains(
+                OpenIdProtocol.CodeChallengeMethods.S256,
+                StringComparer.Ordinal
+            )
+        )
+        {
+            throw new InvalidOperationException(
+                "The provider does not support the S256 code challenge method."
+            );
+        }
+
         var nonce = CreateRandomValue();
         var codeVerifier = CreateRandomValue();
         var codeChallenge = CreateCodeChallenge(codeVerifier);

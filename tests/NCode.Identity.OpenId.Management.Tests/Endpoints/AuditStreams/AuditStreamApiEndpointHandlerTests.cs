@@ -380,6 +380,53 @@ public sealed class AuditStreamApiEndpointHandlerTests : IDisposable
             SigningSecrets = signingSecrets ?? [CreateSecret("secret-1")],
         };
 
+    private static AuditStreamSummaryProjection CreateProjection() =>
+        new()
+        {
+            TenantId = TenantId,
+            StreamId = StreamId,
+            ConcurrencyToken = StreamConcurrencyToken,
+            DisplayName = "Warehouse",
+            Endpoint = "https://example.com/audit",
+            IsEnabled = true,
+            CreatedTime = Start.AddDays(-1),
+            SigningSecrets =
+            [
+                new AuditStreamSigningSecretProjection
+                {
+                    SecretId = "secret-1",
+                    CreatedTime = Start.AddDays(-1),
+                    ExpiryTime = Start.AddHours(1),
+                },
+            ],
+            Delivery = new AuditStreamDeliveryProjection
+            {
+                NextAttemptTime = Start.AddMinutes(1),
+                ConsecutiveFailures = 2,
+                LastDeliveryTime = Start.AddMinutes(-3),
+                LastFailureTime = Start.AddMinutes(-2),
+                LastError = "http_500",
+            },
+        };
+
+    private static void AssertResource(AuditStreamResource resource)
+    {
+        Assert.Equal(StreamId, resource.StreamId);
+        Assert.Equal("Warehouse", resource.DisplayName);
+        Assert.Equal("https://example.com/audit", resource.Endpoint);
+        Assert.True(resource.IsEnabled);
+        Assert.Equal(Start.AddDays(-1), resource.CreatedTime);
+        var secret = Assert.Single(resource.SigningSecrets);
+        Assert.Equal("secret-1", secret.SecretId);
+        Assert.Equal(Start.AddDays(-1), secret.CreatedTime);
+        Assert.Equal(Start.AddHours(1), secret.ExpiryTime);
+        Assert.Equal(Start.AddMinutes(1), resource.Delivery.NextAttemptTime);
+        Assert.Equal(2, resource.Delivery.ConsecutiveFailures);
+        Assert.Equal(Start.AddMinutes(-3), resource.Delivery.LastDeliveryTime);
+        Assert.Equal(Start.AddMinutes(-2), resource.Delivery.LastFailureTime);
+        Assert.Equal("http_500", resource.Delivery.LastError);
+    }
+
     private async ValueTask<ValidationProblem> CreateWithRefusalAsync(
         string displayName,
         string endpoint,
@@ -433,11 +480,16 @@ public sealed class AuditStreamApiEndpointHandlerTests : IDisposable
         SetupAuthorization(AuthorizationResult.Success());
         SetupStore();
         MockAuditStreamStore
-            .Setup(x => x.GetPageAsync(It.IsAny<PageRequest>(), It.IsAny<CancellationToken>()))
+            .Setup(x =>
+                x.GetSummaryProjectionPageAsync(
+                    It.IsAny<PageRequest>(),
+                    It.IsAny<CancellationToken>()
+                )
+            )
             .ReturnsAsync(
-                new PagedResult<PersistedAuditStream>
+                new PagedResult<AuditStreamSummaryProjection>
                 {
-                    Items = [CreateStream()],
+                    Items = [CreateProjection()],
                     NextCursor = "next",
                 }
             )
@@ -454,7 +506,7 @@ public sealed class AuditStreamApiEndpointHandlerTests : IDisposable
         var json = Assert.IsType<JsonHttpResult<CollectionResource<AuditStreamResource>>>(result);
         Assert.NotNull(json.Value);
         var item = Assert.Single(json.Value.Items);
-        Assert.Equal(StreamId, item.StreamId);
+        AssertResource(item);
         Assert.Equal("next", json.Value.ContinuationToken);
     }
 
@@ -956,8 +1008,10 @@ public sealed class AuditStreamApiEndpointHandlerTests : IDisposable
         SetupAuthorization(AuthorizationResult.Success());
         SetupStore();
         MockAuditStreamStore
-            .Setup(x => x.GetOrDefaultAsync(StreamId, It.IsAny<CancellationToken>()))
-            .ReturnsAsync((PersistedAuditStream?)null)
+            .Setup(x =>
+                x.GetSummaryProjectionOrDefaultAsync(StreamId, It.IsAny<CancellationToken>())
+            )
+            .ReturnsAsync((AuditStreamSummaryProjection?)null)
             .Verifiable();
 
         var result = await Handler.GetAsync(
@@ -971,16 +1025,29 @@ public sealed class AuditStreamApiEndpointHandlerTests : IDisposable
         Assert.Equal(StatusCodes.Status404NotFound, problem.StatusCode);
     }
 
-    [Fact]
-    public async Task GetAsync_Always_ReturnsNoSecretValue()
+    // A delivery changes the resource but not the stream's concurrency token, so a caller whose entity tag still
+    // matches gets the stream with its latest delivery, never 304.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task GetAsync_WhetherOrNotTheEntityTagMatches_ReturnsTheStreamWithItsDelivery(
+        bool sendsEntityTag
+    )
     {
         SetupAuthorization(AuthorizationResult.Success());
         SetupStore();
         MockAuditStreamStore
-            .Setup(x => x.GetOrDefaultAsync(StreamId, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(CreateStream())
+            .Setup(x =>
+                x.GetSummaryProjectionOrDefaultAsync(StreamId, It.IsAny<CancellationToken>())
+            )
+            .ReturnsAsync(CreateProjection())
             .Verifiable();
         var httpContext = CreateHttpContext();
+        var entityTag = ManagementEntityTags.Format(StreamConcurrencyToken);
+        if (sendsEntityTag)
+        {
+            httpContext.Request.Headers.IfNoneMatch = entityTag;
+        }
 
         var result = await Handler.GetAsync(
             httpContext,
@@ -991,13 +1058,8 @@ public sealed class AuditStreamApiEndpointHandlerTests : IDisposable
 
         var json = Assert.IsType<JsonHttpResult<AuditStreamResource>>(result);
         Assert.NotNull(json.Value);
-        var text = JsonSerializer.Serialize(json.Value, JsonSerializerOptions.Web);
-        Assert.DoesNotContain(ProtectedSecretValue, text);
-        Assert.Equal("secret-1", Assert.Single(json.Value.SigningSecrets).SecretId);
-        Assert.Equal(
-            ManagementEntityTags.Format(StreamConcurrencyToken),
-            httpContext.Response.Headers.ETag.ToString()
-        );
+        AssertResource(json.Value);
+        Assert.Equal(entityTag, httpContext.Response.Headers.ETag.ToString());
     }
 
     #endregion

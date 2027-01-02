@@ -309,29 +309,56 @@ internal class AuditStreamApiEndpointHandler(
     }
 
     /// <summary>
-    /// Maps a <see cref="PersistedAuditStream"/> to its <see cref="AuditStreamResource"/> representation, which never
-    /// carries the value of a signing secret.
+    /// Maps a <see cref="PersistedAuditStream"/> to its <see cref="AuditStreamResource"/> representation.
     /// </summary>
     /// <param name="stream">The <see cref="PersistedAuditStream"/> to map.</param>
     /// <returns>The mapped <see cref="AuditStreamResource"/>.</returns>
     internal virtual AuditStreamResource ToAuditStreamResource(PersistedAuditStream stream)
     {
         var delivery = stream.State is { } state
-            ? new AuditStreamDeliveryResource
+            ? new AuditStreamDeliveryProjection
             {
+                NextAttemptTime = state.NextAttemptTime,
+                ConsecutiveFailures = state.ConsecutiveFailures,
                 LastDeliveryTime = state.LastDeliveryTime,
                 LastFailureTime = state.LastFailureTime,
                 LastError = state.LastError,
-                ConsecutiveFailures = state.ConsecutiveFailures,
-                NextAttemptTime = state.NextAttemptTime,
             }
-            : new AuditStreamDeliveryResource
-            {
-                ConsecutiveFailures = 0,
-                NextAttemptTime = stream.CreatedTime,
-            };
+            : null;
 
-        return new AuditStreamResource
+        var projection = new AuditStreamSummaryProjection
+        {
+            TenantId = stream.TenantId,
+            StreamId = stream.StreamId,
+            ConcurrencyToken = stream.ConcurrencyToken,
+            DisplayName = stream.DisplayName,
+            Endpoint = stream.Endpoint,
+            IsEnabled = stream.IsEnabled,
+            CreatedTime = stream.CreatedTime,
+            SigningSecrets =
+            [
+                .. stream.SigningSecrets.Select(secret => new AuditStreamSigningSecretProjection
+                {
+                    SecretId = secret.SecretId,
+                    CreatedTime = secret.CreatedTime,
+                    ExpiryTime = secret.ExpiryTime,
+                }),
+            ],
+            Delivery = delivery,
+        };
+        return ToAuditStreamResource(projection);
+    }
+
+    /// <summary>
+    /// Maps an <see cref="AuditStreamSummaryProjection"/> to its <see cref="AuditStreamResource"/> representation. A
+    /// stream that is not yet stored attempts its first delivery at its creation.
+    /// </summary>
+    /// <param name="stream">The <see cref="AuditStreamSummaryProjection"/> to map.</param>
+    /// <returns>The mapped <see cref="AuditStreamResource"/>.</returns>
+    internal virtual AuditStreamResource ToAuditStreamResource(
+        AuditStreamSummaryProjection stream
+    ) =>
+        new()
         {
             StreamId = stream.StreamId,
             DisplayName = stream.DisplayName,
@@ -347,9 +374,15 @@ internal class AuditStreamApiEndpointHandler(
                     ExpiryTime = secret.ExpiryTime,
                 }),
             ],
-            Delivery = delivery,
+            Delivery = new AuditStreamDeliveryResource
+            {
+                LastDeliveryTime = stream.Delivery?.LastDeliveryTime,
+                LastFailureTime = stream.Delivery?.LastFailureTime,
+                LastError = stream.Delivery?.LastError,
+                ConsecutiveFailures = stream.Delivery?.ConsecutiveFailures ?? 0,
+                NextAttemptTime = stream.Delivery?.NextAttemptTime ?? stream.CreatedTime,
+            },
         };
-    }
 
     /// <summary>
     /// Lists the audit streams of a tenant.
@@ -383,7 +416,7 @@ internal class AuditStreamApiEndpointHandler(
                 );
                 var store = storeManager.GetStore<IAuditStreamStore>();
                 var pageRequest = new PageRequest { Cursor = cursor, Limit = effectiveLimit };
-                return await store.GetPageAsync(pageRequest, cancellationToken);
+                return await store.GetSummaryProjectionPageAsync(pageRequest, cancellationToken);
             },
             ToAuditStreamResource,
             cancellationToken
@@ -628,11 +661,12 @@ internal class AuditStreamApiEndpointHandler(
             {
                 await using var storeManager = await StoreManagerFactory.CreateAsync(token);
                 var store = storeManager.GetStore<IAuditStreamStore>();
-                return await store.GetOrDefaultAsync(streamId, token);
+                return await store.GetSummaryProjectionOrDefaultAsync(streamId, token);
             },
             stream =>
             {
-                // The stored stream carries its concurrency token without the interface that emits the entity tag.
+                // A delivery changes the resource but not the stream's concurrency token, so a matching If-None-Match
+                // answers the stream, never 304: only the entity tag is written here.
                 httpContext.Response.Headers.ETag = ManagementEntityTags.Format(
                     stream.ConcurrencyToken
                 );

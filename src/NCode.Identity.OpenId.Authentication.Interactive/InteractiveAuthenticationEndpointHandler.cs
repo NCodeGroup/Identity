@@ -804,8 +804,10 @@ internal sealed partial class InteractiveAuthenticationEndpointHandler(
     /// <summary>
     /// Serves the login page. The server renders a working no-JavaScript login form (progressive-enhancement baseline)
     /// carrying the antiforgery token and the return URL; when the single-page bundle is present the form is injected
-    /// into its <c>#root</c> so the SPA replaces it on mount.
+    /// into its <c>#root</c> so the SPA replaces it on mount. When the parked request names a redirect connection that
+    /// the client allows, and the page is not shown for an error, it begins that connection's sign-in instead.
     /// </summary>
+    // See ADR-1562.
     public async ValueTask<IResult> GetLoginPageAsync(HttpContext httpContext)
     {
         var query = httpContext.Request.Query;

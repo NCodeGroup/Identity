@@ -627,8 +627,8 @@ internal class DefaultTokenExchangeGrantHandler(
         && presented.ValueKind == JsonValueKind.True;
 
     /// <summary>
-    /// Reads the authentication time of the subject token: a presented token's through
-    /// <c>PresentedSubjects.ReadAuthTime</c>, a tenant token's <c>auth_time</c> or else the request's time.
+    /// Reads the authentication time of the subject token: a presented token's <c>auth_time</c>, else its issued-at
+    /// time, never later than the request; a tenant token's <c>auth_time</c>, else the request's time.
     /// </summary>
     /// <param name="payload">The payload of the validated subject token.</param>
     /// <param name="isPresentedToken">Whether the subject token is a presented token.</param>

@@ -67,6 +67,7 @@ public sealed class DefaultInstanceSetupServiceTests : IDisposable
     private Mock<ITenantStore> MockTenantStore { get; }
     private Mock<IMediator> MockMediator { get; }
     private List<TenantChangedCommand> Announced { get; } = [];
+    private List<CancellationToken> AnnouncedTokens { get; } = [];
     private PersistedTenantSettings TenantSettings { get; set; } = CreateTenantSettings("{}");
 
     public DefaultInstanceSetupServiceTests()
@@ -332,7 +333,11 @@ public sealed class DefaultInstanceSetupServiceTests : IDisposable
                 x.SendAsync(It.IsAny<TenantChangedCommand>(), It.IsAny<CancellationToken>())
             )
             .Callback<TenantChangedCommand, CancellationToken>(
-                (command, _) => Announced.Add(command)
+                (command, token) =>
+                {
+                    Announced.Add(command);
+                    AnnouncedTokens.Add(token);
+                }
             )
             .Returns(ValueTask.CompletedTask);
 
@@ -801,6 +806,34 @@ public sealed class DefaultInstanceSetupServiceTests : IDisposable
         var announced = Assert.Single(Announced);
         Assert.Equal(TenantId, announced.TenantId);
         Assert.True(announced.SettingsChanged);
+    }
+
+    [Fact]
+    public async Task SetUpAsync_TenantChanged_IsAnnouncedOnATokenOfItsOwn()
+    {
+        var row = CreateRow();
+        TenantSettings = CreateTenantSettings("""{"other":"kept"}""");
+        using var requestSource = new CancellationTokenSource();
+
+        SetupTenantScope();
+        SetupStoreManagers(1);
+        SetupInstanceSetupStore(1);
+        SetupRead(row);
+        SetupCreator(CreateCreation());
+        SetupAssignment(_ => { });
+        SetupUpdate(row);
+        SetupSave();
+        SetupLogged(
+            LogLevel.Information,
+            EventIds.RootAdministratorCreated,
+            new Dictionary<string, object?>()
+        );
+
+        var result = await CreateService().SetUpAsync(CreateRequest(), requestSource.Token);
+
+        Assert.True(result.Succeeded);
+        var announcedWith = Assert.Single(AnnouncedTokens);
+        Assert.NotEqual(requestSource.Token, announcedWith);
     }
 
     [Fact]

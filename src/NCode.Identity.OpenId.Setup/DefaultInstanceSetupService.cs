@@ -21,6 +21,7 @@ using NCode.Identity.OpenId.Settings;
 using NCode.Identity.OpenId.Setup.Contracts;
 using NCode.Identity.OpenId.Setup.Logging;
 using NCode.Identity.OpenId.Tenants;
+using NCode.Identity.Persistence;
 using NCode.Identity.Persistence.Stores;
 using NCode.Mediator;
 
@@ -566,7 +567,13 @@ internal sealed class DefaultInstanceSetupService(
             return concurrent is { IsInitialized: true } ? CreateAlreadySetUpResult() : null;
         }
 
-        await AnnounceTenantChangedAsync(tenantId, cancellationToken);
+        // The change is committed, so the announcement runs on its own bounded token. See ADR-1351.
+        await PostCommitWork.RunAsync(
+            TimeProvider,
+            static (state, token) =>
+                state.Service.AnnounceTenantChangedAsync(state.TenantId, token),
+            (Service: this, TenantId: tenantId)
+        );
 
         Logger.RootAdministratorCreated(tenantId, principalId);
 

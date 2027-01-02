@@ -201,6 +201,10 @@ public static class DefaultRegistration
                 LocalAccountTotpSecondFactor
             >();
             serviceCollection.TryAddEnumerableSingleton<
+                IInteractiveSecondFactor,
+                LocalAccountPasskeySecondFactor
+            >();
+            serviceCollection.TryAddEnumerableSingleton<
                 IInteractiveSecondFactorEnroller,
                 LocalAccountTotpEnroller
             >();

@@ -602,7 +602,11 @@ public partial class InteractiveSecurityTests
     {
         await using var factory = new StandingClockApplicationFactory();
         await factory.SeedTenantSettingsAsync(
-            new Dictionary<string, object> { [OpenIdSettingNames.TotpEnabled] = false },
+            new Dictionary<string, object>
+            {
+                [OpenIdSettingNames.TotpEnabled] = false,
+                [OpenIdSettingNames.PasskeyEnabled] = false,
+            },
             CancellationToken.None
         );
         await factory.SeedLocalAccountAsync(UserName, Password, CancellationToken.None);

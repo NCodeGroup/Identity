@@ -38,12 +38,16 @@ public sealed class LocalAccountInteractiveRegistrationTests : BaseTests
     #region AddLocalAccountInteractiveAuthentication Tests
 
     [Fact]
-    public void AddLocalAccountInteractiveAuthentication_Always_RegistersTheAuthenticatorAppKind()
+    public void AddLocalAccountInteractiveAuthentication_Always_RegistersItsSecondFactorKinds()
     {
         var serviceCollection = AddLocalAccountInteractiveAuthentication();
 
         Assert.Equal(
-            [typeof(LocalAccountEmailCodeSecondFactor), typeof(LocalAccountTotpSecondFactor)],
+            [
+                typeof(LocalAccountEmailCodeSecondFactor),
+                typeof(LocalAccountTotpSecondFactor),
+                typeof(LocalAccountPasskeySecondFactor),
+            ],
             serviceCollection
                 .Where(descriptor => descriptor.ServiceType == typeof(IInteractiveSecondFactor))
                 .Select(descriptor => descriptor.ImplementationType)

@@ -44,5 +44,9 @@ public sealed class UpstreamConnectionStrategy : IConnectionStrategy
     }
 
     /// <inheritdoc />
-    public string? ValidateOptionsChange(JsonElement current, JsonElement proposed) => null;
+    public string? ValidateOptionsChange(
+        JsonElement current,
+        JsonElement proposed,
+        bool hasDependents
+    ) => null;
 }

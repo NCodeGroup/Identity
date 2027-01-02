@@ -1,0 +1,224 @@
+---
+title: Federate with OpenID providers
+description: Sign a tenant's users in through an upstream OpenID provider, and accept the tokens that provider issues.
+sidebar:
+  label: Upstream providers
+  order: 8
+---
+
+import { Pitfalls } from '@ncodegroup/docs/components';
+
+A tenant signs its users in at an upstream OpenID provider, such as Entra ID, Okta, Google, Ping or Auth0, through a
+connection of the `oidc` strategy. The provider authenticates the user, and the tenant's server finishes the sign-in on
+the connection's callback address. The same connection can also let a client present a token the provider issued, in
+token exchange or as the assertion of the JWT bearer grant. What a connection trusts is in
+[Connections](/concepts/connections/), and the design is in
+[ADR-1562](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1562-a-redirect-connection-signs-a-user-in-through-a-single-use-transaction-bound-to-the-browser.md)
+and
+[ADR-1563](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1563-a-connection-owns-its-upstream-credentials-as-secrets-and-fetches-provider-documents-on-use.md).
+
+## Register the strategy
+
+A host opts in to the strategy by calling `AddOpenIdConnectConnections()` on the client-library builder. The call also
+connects the `upstream` transport through the outbound forgery guard:
+
+```cs snippet=FederateWithOpenIdProvidersRegister
+```
+
+## Register the redirect address at the provider
+
+Every connection has its own callback address, built from the tenant's issuer and the connection's name:
+
+```text
+{issuer}/account/connections/{name}/callback
+```
+
+Register exactly that address as the redirect address of the application you create at the provider. For a tenant whose
+issuer is `https://acme.auth.example.com` and a connection named `okta`, it is
+`https://acme.auth.example.com/account/connections/okta/callback`. The server sends no other redirect address to the
+provider.
+
+## Create the connection
+
+A connection is a resource of the tenant. Its `options` name the provider's `issuer`, the `client_id` the tenant holds
+there, the `client_authentication_method`, the `scopes` and a `claim_mapping`. The options are a closed object, so a
+member the strategy doesn't know is refused, and a `client_secret` member is refused too:
+
+```cs snippet=FederateWithOpenIdProvidersCreate
+```
+
+Saving a connection calls nobody. The provider's metadata is fetched when a sign-in first needs it, and its `issuer`
+must equal the connection's.
+
+## Store its secret
+
+The secret the provider issued goes to the connection through the management API, in a request of its own. The server
+stores it encrypted, and no route returns it:
+
+```http
+POST /api/tenants/acme/connections/{connectionId}/secrets/shared
+Content-Type: application/json
+
+{ "value": "<the client secret>", "expiresWhen": "2027-12-31T00:00:00Z" }
+```
+
+A connection whose `client_authentication_method` is `private_key_jwt` needs no such secret: create a key pair on the
+connection with `POST /api/tenants/acme/connections/{connectionId}/secrets` and register the public key it returns at
+the provider with `GET …/secrets/{secretId}/public-key`.
+
+## Enable it for a client
+
+A client signs users in through the connections its `allowed_connections` setting lists. A client that lists none may
+use every connection of its tenant:
+
+```json
+{
+  "settings": {
+    "redirect_uris": ["https://app.acme.example/callback"],
+    "allowed_connections": ["local", "okta"]
+  }
+}
+```
+
+The sign-in page then offers an `okta` button beside the password form. A request that names the connection with the
+`connection` parameter goes straight to the provider.
+
+## Link accounts by verified email
+
+An upstream email links to an existing account only when the server marks it verified, which takes all three of these:
+the mapping produced the address, its domain is listed in `trusted_email_domains`, and the provider asserted
+`email_verified` as `true`. A provider that owns the domain and sends no `email_verified` claim can be trusted for it
+with `trust_unmarked_email`. `trusted_email_domains` is empty by default, so a connection links nobody until you name
+the domains its provider speaks for. Each provider below says how it reports a verified email.
+
+## Entra ID
+
+- **Issuer:** `https://login.microsoftonline.com/<tenant>/v2.0`, with the directory's tenant identifier. The issuer of a
+  multi-tenant endpoint such as `common` varies by tenant, so use the tenant-specific one.
+- **Redirect address:** add the callback address under the application's **Web** platform.
+- **Secret:** a client secret of the app registration, with `client_secret_post` or `client_secret_basic`.
+- **Claims:** the `email` claim is unverified unless the domain is the tenant's own, and Entra sends no
+  `email_verified`, so map `preferred_username`, the user's sign-in name, to `email`. List the tenant's own domains in
+  `trusted_email_domains` and set `trust_unmarked_email` to `true`, so the address counts only in those domains.
+
+```cs snippet=FederateWithOpenIdProvidersEntra
+```
+
+## Okta
+
+- **Issuer:** `https://<org>.okta.com/oauth2/default`, or the issuer of the custom authorization server the application
+  uses.
+- **Redirect address:** add the callback address to the application's **Sign-in redirect URIs**.
+- **Secret:** the application's client secret.
+- **Claims:** `email`, `email_verified`, `name` and `preferred_username`. Okta reports `email_verified` for the `email`
+  scope, so list the organization's domains in `trusted_email_domains` and leave `trust_unmarked_email` off.
+
+## Google
+
+- **Issuer:** `https://accounts.google.com`.
+- **Redirect address:** add the callback address to the OAuth client's **Authorized redirect URIs**.
+- **Secret:** the OAuth client's secret.
+- **Claims:** `email`, `email_verified`, `name` and `picture`. Google sets `email_verified` for the addresses it has
+  verified, and a personal account has a `gmail.com` address, so list only domains you expect, such as your Google
+  Workspace domain.
+
+## Ping
+
+- **Issuer:** `https://auth.pingone.<region>/<environment>/as`, with the top-level domain of the PingOne region and the
+  environment identifier.
+- **Redirect address:** add the callback address to the application's **Redirect URIs**.
+- **Secret:** the application's client secret, with the token endpoint authentication method that matches
+  `client_authentication_method`.
+- **Claims:** PingOne sends `email_verified` when the attribute is mapped to the application's `email` claim, so map it
+  there before you rely on it. List your domains in `trusted_email_domains`.
+
+## Auth0
+
+- **Issuer:** `https://<tenant>.auth0.com/`, or the issuer of your custom domain. The trailing slash is part of the
+  issuer, and the server compares it exactly.
+- **Redirect address:** add the callback address to the application's **Allowed Callback URLs**.
+- **Secret:** the application's client secret.
+- **Claims:** `email`, `email_verified`, `name` and `nickname`. Auth0 sets `email_verified` for a verified address, so
+  list your domains in `trusted_email_domains`.
+
+## Exchange an upstream token
+
+A token the provider issued can be the `subject_token` of a token exchange. The connection opts in with
+`presented_tokens`: `uses` lists what its tokens may be presented for, and `audiences` maps an audience the provider
+writes into its tokens to the client identifiers that may present a token carrying it. Both are empty by default:
+
+```cs snippet=FederateWithOpenIdProvidersPresented
+```
+
+The client lists the connection in `allowed_connections`, authenticates and holds the grant type in its
+`grant_types_supported`, which the default settings leave out. It then posts the provider's access token, with the
+`subject_token_type` that names the token's kind:
+
+```http
+POST /oauth2/token
+Content-Type: application/x-www-form-urlencoded
+
+grant_type=urn:ietf:params:oauth:grant-type:token-exchange
+&client_id=acme-exchange
+&client_secret=<the client secret>
+&subject_token=<the provider's access token>
+&subject_token_type=urn:ietf:params:oauth:token-type:access_token
+```
+
+The issued token carries `urn:ncode:identity:presented` as `true` and gets no refresh token. An exchange of that token
+issues one that expires no later than it. A token the server refuses, because its issuer is unknown, its connection is
+disabled, lacks the use or isn't listed for the client, or its audience, type, signature or lifetime is wrong, is
+answered `invalid_request` with one description that names no reason. A request for a refresh token is refused the same
+way.
+
+## Use an upstream token as an assertion
+
+The JWT bearer grant takes a token the provider signed as the `assertion`. The connection lists `assertion` in `uses`,
+and the client, which must be confidential, holds `urn:ietf:params:oauth:grant-type:jwt-bearer` in its
+`grant_types_supported`. The assertion's `aud` names this tenant, not the client, and it carries a `jti`, an `exp` and
+an `iat` with a lifetime within the client's `jwt_bearer_assertion_max_lifetime`, 5 minutes by default:
+
+```http
+POST /oauth2/token
+Content-Type: application/x-www-form-urlencoded
+
+grant_type=urn:ietf:params:oauth:grant-type:jwt-bearer
+&client_id=acme-exchange
+&client_secret=<the client secret>
+&assertion=<the provider's signed JWT>
+&connection=okta
+```
+
+The `connection` parameter names the connection when more than one accepts the assertion's issuer. Each refusal is
+answered `invalid_grant` with one description, and a client that doesn't hold the grant is answered
+`unauthorized_client`. The server accepts each assertion once, so a replayed one is refused.
+
+## Pitfalls
+
+<Pitfalls>
+
+- **An issuer that differs from the provider's.**
+  - *You write* `https://<tenant>.auth0.com` for a provider whose metadata says `https://<tenant>.auth0.com/`, or the
+    `common` endpoint of Entra ID.
+  - *What happens:* the provider's metadata names another `issuer`, so the sign-in is refused and the browser returns to
+    the login page with `connection_failed`.
+  - *Write instead:* the `issuer` exactly as the provider's discovery document writes it, tenant-specific for Entra ID.
+- **A redirect address the provider doesn't know.**
+  - *You write* a redirect address for the tenant's host rather than the connection's callback address.
+  - *What happens:* the provider refuses the authorization request and the user never returns.
+  - *Write instead:* `{issuer}/account/connections/{name}/callback`, registered exactly.
+- **An email that the provider doesn't vouch for.**
+  - *You write* `trusted_email_domains` with a domain and nothing about how the provider reports the email, for a
+    provider that sends no `email_verified`.
+  - *What happens:* the address is never verified, so the sign-in creates a new account instead of linking to the
+    existing one
+    ([ADR-1564](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1564-a-connection-maps-only-listed-claims-and-vouches-for-emails-only-in-its-trusted-domains.md)).
+  - *Write instead:* set `trust_unmarked_email` for a provider that owns the domain and sends no `email_verified`.
+- **A connection that lists no use.**
+  - *You write* a connection with no `presented_tokens`, and post the provider's token to token exchange.
+  - *What happens:* the server answers `invalid_request`, because a connection accepts a token only for a use it lists
+    ([ADR-1565](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1565-an-upstream-token-selects-its-connection-by-issuer-and-counts-only-for-opted-in-uses.md)).
+  - *Write instead:* list `subject_token` or `assertion` in `presented_tokens.uses`, and name the client in `audiences`
+    for a subject token.
+
+</Pitfalls>

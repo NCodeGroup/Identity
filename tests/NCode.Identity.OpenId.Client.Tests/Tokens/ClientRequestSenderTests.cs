@@ -518,6 +518,30 @@ public class ClientRequestSenderTests : BaseTests, IAsyncLifetime
         Assert.Equal(Endpoint.Url, request.RequestUri?.AbsoluteUri);
     }
 
+    [Fact]
+    public async Task PostFormAsync_WhenAnUpstreamRegistrationUsesMutualTls_Throws()
+    {
+        var mockAuthenticator = CreateAuthenticatorMock();
+        mockAuthenticator.Setup(x => x.UsesMutualTls).Returns(true).Verifiable();
+        var sender = CreateSender(mockAuthenticator.Object);
+        var registration = new ClientRegistration("https://op.example.test", "client-1", "test")
+        {
+            Transport = OpenIdClientTransports.Upstream,
+        };
+
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(async () =>
+            await sender.PostFormAsync(
+                registration,
+                new OpenIdProviderMetadata(),
+                Endpoint,
+                [],
+                CancellationToken.None
+            )
+        );
+
+        Assert.Contains("mutual TLS", exception.Message);
+    }
+
     #endregion
 
     #region Constructor Tests

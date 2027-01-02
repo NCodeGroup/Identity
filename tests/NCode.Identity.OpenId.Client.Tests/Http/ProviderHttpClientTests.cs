@@ -23,11 +23,12 @@ public class ProviderHttpClientTests : BaseTests
 
     private ProviderHttpClient CreateClient(
         HttpMessageHandler handler,
-        OpenIdClientOptions? options = null
+        OpenIdClientOptions? options = null,
+        string httpClientName = OpenIdClientDefaults.HttpClientName
     )
     {
         MockHttpClientFactory
-            .Setup(x => x.CreateClient(OpenIdClientDefaults.HttpClientName))
+            .Setup(x => x.CreateClient(httpClientName))
             .Returns(new HttpClient(handler, disposeHandler: false))
             .Verifiable();
 
@@ -184,6 +185,25 @@ public class ProviderHttpClientTests : BaseTests
     }
 
     [Fact]
+    public async Task SendAsync_WithHttpRequestExceptionAndAQueryString_ThrowsWithoutTheQuery()
+    {
+        var inner = new HttpRequestException("boom");
+        var handler = new StubHttpMessageHandler((_, _) => throw inner);
+        var client = CreateClient(handler);
+        using var request = new HttpRequestMessage(
+            HttpMethod.Get,
+            "https://idp.example/token?secret=1"
+        );
+
+        var exception = await Assert.ThrowsAsync<OpenIdProviderException>(() =>
+            client.SendAsync(request, CancellationToken.None).AsTask()
+        );
+
+        Assert.Contains("https://idp.example/token", exception.Message);
+        Assert.DoesNotContain("secret", exception.Message);
+    }
+
+    [Fact]
     public async Task SendAsync_WhenTheBodyBreaksOff_ThrowsWithInnerException()
     {
         var inner = new IOException("The response ended prematurely.");
@@ -206,6 +226,29 @@ public class ProviderHttpClientTests : BaseTests
     }
 
     [Fact]
+    public async Task SendAsync_WhenTheBodyCannotBeDecompressed_ThrowsWithInnerException()
+    {
+        var inner = new InvalidDataException("The compressed data is corrupt.");
+        var pipe = new Pipe();
+        await pipe.Writer.CompleteAsync(inner);
+        var stream = pipe.Reader.AsStream();
+        var content = new StreamContent(stream);
+        content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
+        var handler = new StubHttpMessageHandler(
+            (_, _) =>
+                Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = content })
+        );
+        var client = CreateClient(handler);
+
+        var exception = await Assert.ThrowsAsync<OpenIdProviderException>(() =>
+            client.SendAsync(CreateRequest(), CancellationToken.None).AsTask()
+        );
+
+        Assert.Contains("could not be decompressed", exception.Message);
+        Assert.Same(inner, exception.InnerException);
+    }
+
+    [Fact]
     public async Task SendAsync_WithTimeout_Throws()
     {
         var handler = new StubHttpMessageHandler(
@@ -223,6 +266,107 @@ public class ProviderHttpClientTests : BaseTests
         await Assert.ThrowsAsync<OpenIdProviderException>(() =>
             client.SendAsync(CreateRequest(), CancellationToken.None).AsTask()
         );
+    }
+
+    [Fact]
+    public async Task SendAsync_WhenUpstreamAndTheBodyIsOverTheUpstreamCap_ThrowsWithTheUpstreamLimit()
+    {
+        var handler = StubHttpMessageHandler.Respond(HttpStatusCode.OK, new string('a', 2048));
+        var options = new OpenIdClientOptions
+        {
+            MaxResponseSizeBytes = 1048576,
+            Upstream = new OpenIdClientTransportOptions { MaxResponseSizeBytes = 1024 },
+        };
+        var client = CreateClient(handler, options, OpenIdClientDefaults.UpstreamHttpClientName);
+
+        var exception = await Assert.ThrowsAsync<OpenIdProviderException>(() =>
+            client
+                .SendAsync(
+                    CreateRequest(),
+                    OpenIdClientDefaults.UpstreamHttpClientName,
+                    CancellationToken.None
+                )
+                .AsTask()
+        );
+
+        Assert.Contains("larger than 1024 bytes", exception.Message);
+    }
+
+    [Fact]
+    public async Task SendAsync_WhenUpstreamAndTheBodyIsOverOnlyTheHostCap_AcceptsTheBody()
+    {
+        var body = $$"""{"issuer":"{{new string('a', 2048)}}"}""";
+        var handler = StubHttpMessageHandler.Respond(HttpStatusCode.OK, body);
+        var options = new OpenIdClientOptions
+        {
+            MaxResponseSizeBytes = 1024,
+            Upstream = new OpenIdClientTransportOptions { MaxResponseSizeBytes = 1048576 },
+        };
+        var client = CreateClient(handler, options, OpenIdClientDefaults.UpstreamHttpClientName);
+
+        var response = await client.SendAsync(
+            CreateRequest(),
+            OpenIdClientDefaults.UpstreamHttpClientName,
+            CancellationToken.None
+        );
+
+        Assert.Equal(200, response.StatusCode);
+        Assert.NotNull(response.Json);
+    }
+
+    [Fact]
+    public async Task SendAsync_WhenUpstreamWithTimeout_Throws()
+    {
+        var handler = new StubHttpMessageHandler(
+            async (_, ct) =>
+            {
+                await Task.Delay(Timeout.InfiniteTimeSpan, ct);
+                return new HttpResponseMessage();
+            }
+        );
+        var options = new OpenIdClientOptions
+        {
+            Upstream = new OpenIdClientTransportOptions
+            {
+                TotalTimeout = TimeSpan.FromMilliseconds(100),
+            },
+        };
+        var client = CreateClient(handler, options, OpenIdClientDefaults.UpstreamHttpClientName);
+
+        await Assert.ThrowsAsync<OpenIdProviderException>(() =>
+            client
+                .SendAsync(
+                    CreateRequest(),
+                    OpenIdClientDefaults.UpstreamHttpClientName,
+                    CancellationToken.None
+                )
+                .AsTask()
+        );
+    }
+
+    [Fact]
+    public async Task SendAsync_WhenUpstreamAndTheRequestIsNotHttps_Throws()
+    {
+        var client = new ProviderHttpClient(
+            MockHttpClientFactory.Object,
+            Microsoft.Extensions.Options.Options.Create(new OpenIdClientOptions())
+        );
+        using var request = new HttpRequestMessage(
+            HttpMethod.Get,
+            "http://op.example.test/.well-known/openid-configuration"
+        );
+
+        var exception = await Assert.ThrowsAsync<OpenIdProviderException>(() =>
+            client
+                .SendAsync(
+                    request,
+                    OpenIdClientDefaults.UpstreamHttpClientName,
+                    CancellationToken.None
+                )
+                .AsTask()
+        );
+
+        Assert.Contains("not an https URL", exception.Message);
     }
 
     [Fact]

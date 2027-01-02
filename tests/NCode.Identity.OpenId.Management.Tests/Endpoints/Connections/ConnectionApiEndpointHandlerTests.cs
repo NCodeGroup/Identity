@@ -69,7 +69,7 @@ public sealed class ConnectionApiEndpointHandlerTests : IDisposable
             MockStoreManagerFactory.Object,
             MockAuthorizationService.Object,
             MockValidator.Object,
-            [MockDependentSource.Object],
+            new ConnectionDependentSources([MockDependentSource.Object]),
             MockSettingSerializer.Object,
             MockSettingScopeCollectionProvider.Object,
             MockEffectiveSettingsResolver.Object,
@@ -183,6 +183,20 @@ public sealed class ConnectionApiEndpointHandlerTests : IDisposable
         MockConnectionStore
             .Setup(x => x.GetOrDefaultAsync(ConnectionId, It.IsAny<CancellationToken>()))
             .ReturnsAsync(connection)
+            .Verifiable();
+    }
+
+    private void SetupDependents(bool hasDependents)
+    {
+        MockDependentSource
+            .Setup(x =>
+                x.HasDependentsAsync(
+                    MockStoreManager.Object,
+                    It.IsAny<PersistedConnection>(),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .ReturnsAsync(hasDependents)
             .Verifiable();
     }
 
@@ -301,6 +315,8 @@ public sealed class ConnectionApiEndpointHandlerTests : IDisposable
                 }
             )
             .Verifiable();
+        SetupGetConnection(CreateConnection());
+        SetupDependents(false);
 
         var result = await Handler.ListAsync(
             CreateHttpContext(),
@@ -322,7 +338,54 @@ public sealed class ConnectionApiEndpointHandlerTests : IDisposable
         Assert.Equal("Corporate", resource.DisplayName);
         Assert.True(resource.IsSystem);
         Assert.False(resource.IsEnabled);
+        Assert.False(resource.HasDependents);
         Assert.Equal("default", resource.Options.GetProperty("store").GetString());
+    }
+
+    [Fact]
+    public async Task ListAsync_WhenAConnectionHoldsIdentities_ReportsDependents()
+    {
+        var projection = new PersistedConnectionBuilder
+        {
+            TenantId = TenantId,
+            ConnectionId = ConnectionId,
+            ConcurrencyToken = ConcurrencyToken,
+            Name = "corp",
+            Strategy = "upstream",
+            DisplayName = "Corporate",
+        }.BuildSummaryProjection();
+        SetupAuthorization(AuthorizationResult.Success());
+        SetupStore();
+        MockConnectionStore
+            .Setup(x =>
+                x.GetSummaryProjectionPageAsync(
+                    It.IsAny<PageRequest>(),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .ReturnsAsync(
+                new PagedResult<ConnectionSummaryProjection>
+                {
+                    Items = [projection],
+                    NextCursor = null,
+                }
+            )
+            .Verifiable();
+        SetupGetConnection(CreateConnection());
+        SetupDependents(true);
+
+        var result = await Handler.ListAsync(
+            CreateHttpContext(),
+            TenantId,
+            cursor: null,
+            limit: null,
+            CancellationToken.None
+        );
+
+        var json = Assert.IsType<JsonHttpResult<CollectionResource<ConnectionResource>>>(result);
+        Assert.NotNull(json.Value);
+        var resource = Assert.Single(json.Value.Items);
+        Assert.True(resource.HasDependents);
     }
 
     #endregion
@@ -525,6 +588,7 @@ public sealed class ConnectionApiEndpointHandlerTests : IDisposable
             .Returns(ValueTask.CompletedTask)
             .Verifiable();
         SetupRecorder(NewConnectionId, ResourceChangeTypes.Created);
+        SetupDependents(false);
 
         var result = await Handler.CreateAsync(
             CreateHttpContext(),
@@ -567,6 +631,7 @@ public sealed class ConnectionApiEndpointHandlerTests : IDisposable
         SetupAuthorization(AuthorizationResult.Success());
         SetupStore();
         SetupGetConnection(CreateConnection());
+        SetupDependents(false);
         var httpContext = CreateHttpContext();
 
         var result = await Handler.GetAsync(
@@ -579,10 +644,31 @@ public sealed class ConnectionApiEndpointHandlerTests : IDisposable
         var json = Assert.IsType<JsonHttpResult<ConnectionResource>>(result);
         Assert.NotNull(json.Value);
         Assert.Equal("corp", json.Value.Name);
+        Assert.False(json.Value.HasDependents);
         Assert.Equal(
             ManagementEntityTags.Format(ConcurrencyToken),
             httpContext.Response.Headers.ETag.ToString()
         );
+    }
+
+    [Fact]
+    public async Task GetAsync_WhenTheConnectionHoldsIdentities_ReportsDependents()
+    {
+        SetupAuthorization(AuthorizationResult.Success());
+        SetupStore();
+        SetupGetConnection(CreateConnection());
+        SetupDependents(true);
+
+        var result = await Handler.GetAsync(
+            CreateHttpContext(),
+            TenantId,
+            ConnectionId,
+            CancellationToken.None
+        );
+
+        var json = Assert.IsType<JsonHttpResult<ConnectionResource>>(result);
+        Assert.NotNull(json.Value);
+        Assert.True(json.Value.HasDependents);
     }
 
     #endregion
@@ -745,6 +831,7 @@ public sealed class ConnectionApiEndpointHandlerTests : IDisposable
             .Returns(ValueTask.CompletedTask)
             .Verifiable();
         SetupRecorder(ConnectionId, ResourceChangeTypes.Updated);
+        SetupDependents(false);
         var httpContext = CreateHttpContext();
         var patch = new JsonPatchDocument<UpdateConnectionRequest>();
         patch.Replace(x => x.IsEnabled, false);

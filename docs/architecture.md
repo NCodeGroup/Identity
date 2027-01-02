@@ -8,8 +8,9 @@ requirements.
 The packages, hosts, analyzers and web apps are listed in the
 [package catalog](../.github/instructions/package-catalog.instructions.md), and [AGENTS.md](../AGENTS.md#layout) says
 which folder each kind lives in. [Capabilities](https://identity.ncode.io/concepts/capabilities/) describes each
-capability's architecture, with the decisions and code behind it. [platform-topology.md](platform-topology.md) shows in
-diagrams how platforms, cells, teams and tenants relate and who may manage each.
+capability's architecture, with the decisions and code behind it.
+[Platform topology and access](https://identity.ncode.io/concepts/platform-topology/) shows in diagrams how platforms,
+cells, teams and tenants relate and who may manage each.
 
 ```mermaid
 flowchart LR
@@ -40,6 +41,7 @@ flowchart LR
 | **Interactive login and consent** | The opt-in `NCode.Identity.OpenId.Authentication.Interactive(.Abstractions)` is the sign-in, consent and account surface that the OP serves from the `apps/auth` bundle, with a pluggable credential verifier. |
 | **Instance setup** | The one-time `/setup` wizard and `setup` command of `NCode.Identity.OpenId.Setup(.Abstractions)` create the root administrator. |
 | **OpenID protocol client** | The OAuth 2.0 and OIDC client for server-side callers is `NCode.Identity.OpenId.Client(.Abstractions)`, built on the family's JOSE stack. |
+| **Enterprise connections** | The opt-in `oidc` connection strategy, `NCode.Identity.OpenId.Connections.OpenIdConnect`, trusts one upstream OpenID provider per connection and calls it over the guarded `upstream` transport. |
 | **Backend for frontend** | `NCode.Identity.Bff(.Abstractions)` makes an ASP.NET Core app the confidential client of its browser frontend, `NCode.Identity.Bff.Server` is its turnkey composition root, `NCode.Identity.Bff.Blazor` and `NCode.Identity.Bff.Blazor.Client` are the opt-in Blazor packages, `NCode.Identity.Bff.Protocol.Abstractions` holds the names the server and the WebAssembly client share, and `NCode.Identity.ManagementConsole` composes the management console's BFF host. |
 | **Settings, claims and cryptography** | `NCode.Identity.Settings(.Abstractions)`, `NCode.Identity.Claims(.Abstractions)` and `NCode.Identity.Cryptography(.Abstractions)` are each registered by their own `Add…Library()` and composed under `AddOpenIdCoreLibrary`. |
 | **Persistence** | `NCode.Identity.Persistence.Abstractions` holds every persistence contract and the UUIDv7 default of the surrogate key generator. |

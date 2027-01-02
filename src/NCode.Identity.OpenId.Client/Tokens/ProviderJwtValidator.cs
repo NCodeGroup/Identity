@@ -97,6 +97,7 @@ internal class ProviderJwtValidator(
                 return ProviderSignaturePolicy.ResolveKeysAsync(
                     KeySetResolver,
                     registration.Authority,
+                    registration.Transport,
                     jose,
                     ct
                 );

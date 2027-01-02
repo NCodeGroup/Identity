@@ -11,11 +11,13 @@ NCode.Identity's rules for routes, request binding, management answers, rate lim
 ## Routes and requests
 
 - 👁 **A form body that cannot be read is the client's error.** `ReadFormAsync` throws `InvalidDataException` for a
-  malformed body or one over the form limits, which the OpenID exception handler answers with `500`. An OpenID endpoint
-  reads its form once, first — before client authentication — through `TryReadFormAsync` and answers
+  malformed body or one over the form limits, and `IOException` for a body that ends before its form does, such as a
+  multipart section whose closing boundary never comes; the OpenID exception handler answers each with `500`. An OpenID
+  endpoint reads its form once, first — before client authentication — through `TryReadFormAsync` and answers
   `UnreadableForm.CreateError` (`400 invalid_request`) when it returns `null`; a later reader gets the cached form.
   Every package reads a form through that one method, `NCode.Identity.AspNetCore.FormRequestExtensions.TryReadFormAsync`
-  (`null` for no form or an unreadable one) — the OpenID endpoints and the BFF alike — never through a copy of its own
+  (`null` for no form or an unreadable one, and the `IOException` of a request the client aborted stays) — the OpenID
+  endpoints and the BFF alike — never through a copy of its own
   ([ADR-1500](../../docs/decisions/1500-every-package-names-one-capability-under-the-ncode-identity-prefix-as-an-abstractions-and-implementation-pair.md)).
 - 👁 **Restrict a caller to some endpoints with opt-in endpoint metadata that fails closed** — template
   [Security Defaults](csharp.instructions.md#security-defaults): `AcceptResourceServerClients()` adds

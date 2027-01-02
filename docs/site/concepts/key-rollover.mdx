@@ -43,12 +43,16 @@ every time.
 ## How it works, in one picture
 
 ```mermaid
-timeline
-    title One provisioned key, from creation to removal
-    Created : Generated and published in the JWKS : Verifies and decrypts
-    Activates (+ delay) : Signs and encrypts : Its predecessor retires at this instant
-    Retires (+ lifetime) : Stops signing : Its successor, generated ahead, activates
-    Expires (+ grace) : Leaves the JWKS and the store : No token it protected is still valid
+flowchart LR
+    accTitle: One provisioned key from creation to removal
+    accDescr: A provisioned key is generated and published in the JWKS, where it verifies and decrypts. After the activation delay it signs and encrypts, and its predecessor retires. After its lifetime it retires and stops signing, and its successor, generated ahead, activates. After the grace it leaves the JWKS and the store, when no token it protected is still valid.
+    Created["<b>Created</b><br/>Generated and published in the JWKS.<br/>Verifies and decrypts."]
+    Activates["<b>Activates</b><br/>Signs and encrypts.<br/>Its predecessor retires at this instant."]
+    Retires["<b>Retires</b><br/>Stops signing.<br/>Its successor, generated ahead, activates."]
+    Expires["<b>Expires</b><br/>Leaves the JWKS and the store.<br/>No token it protected is still valid."]
+    Created -- "+ delay" --> Activates
+    Activates -- "+ lifetime" --> Retires
+    Retires -- "+ grace" --> Expires
 ```
 
 1. When a tenant is seeded it gets one key per algorithm it uses, active at once.

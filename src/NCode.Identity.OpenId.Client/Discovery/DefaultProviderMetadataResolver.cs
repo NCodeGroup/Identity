@@ -34,33 +34,39 @@ internal class DefaultProviderMetadataResolver(
     /// <inheritdoc />
     public async ValueTask<OpenIdProviderMetadata> GetMetadataAsync(
         string authority,
+        string transport,
         CancellationToken cancellationToken
     )
     {
         ArgumentNullException.ThrowIfNull(authority);
+        ArgumentNullException.ThrowIfNull(transport);
 
-        if (!ProviderUri.TryParseEndpoint(authority, out _) || authority.Contains('?'))
+        ProviderTransports.ThrowIfUnknown(transport, nameof(transport));
+
+        var isUpstream = ProviderTransports.IsUpstream(transport);
+        if (!ProviderUri.TryParseEndpoint(authority, isUpstream, out _) || authority.Contains('?'))
             throw new ArgumentException(
-                "The authority must be an absolute https URL (or http on a loopback host) without a query.",
+                isUpstream
+                    ? "The authority must be an absolute https URL without a query."
+                    : "The authority must be an absolute https URL (or http on a loopback host) without a query.",
                 nameof(authority)
             );
 
-        var policy = new RefreshingCachePolicy(
-            Options.MetadataRefreshInterval,
-            Options.MinimumRefreshInterval,
-            Options.StaleLifetime
-        );
+        var policy = RefreshingCachePolicy.Create(Options, transport);
+        var key = ProviderTransports.CreateCacheKey(transport, authority);
 
         return await Cache.GetAsync(
-            authority,
+            key,
             policy,
-            token => FetchAsync(authority, token),
+            token => FetchAsync(authority, transport, isUpstream, token),
             cancellationToken
         );
     }
 
     private async ValueTask<OpenIdProviderMetadata> FetchAsync(
         string authority,
+        string transport,
+        bool isUpstream,
         CancellationToken cancellationToken
     )
     {
@@ -69,10 +75,16 @@ internal class DefaultProviderMetadataResolver(
         var acceptHeader = new MediaTypeWithQualityHeaderValue(OpenIdProtocol.MediaTypes.Json);
         request.Headers.Accept.Add(acceptHeader);
 
+        var httpClientName = ProviderTransports.GetHttpClientName(transport);
+
         ProviderHttpResponse response;
         try
         {
-            response = await ProviderHttpClient.SendAsync(request, cancellationToken);
+            response = await ProviderHttpClient.SendAsync(
+                request,
+                httpClientName,
+                cancellationToken
+            );
         }
         catch (OpenIdProviderException exception)
         {
@@ -111,6 +123,7 @@ internal class DefaultProviderMetadataResolver(
                 "The discovery document lacks the token_endpoint or the jwks_uri."
             );
 
+        var requirement = isUpstream ? "an https URL" : "an https URL (or http on a loopback host)";
         foreach (
             var (name, value) in new (string, string?)[]
             {
@@ -130,10 +143,10 @@ internal class DefaultProviderMetadataResolver(
             }
         )
         {
-            if (value is not null && !ProviderUri.TryParseEndpoint(value, out _))
+            if (value is not null && !ProviderUri.TryParseEndpoint(value, isUpstream, out _))
                 throw Fail(
                     authority,
-                    $"The {name} of the discovery document is not an https URL (or http on a loopback host)."
+                    $"The {name} of the discovery document is not {requirement}."
                 );
         }
 
@@ -141,10 +154,10 @@ internal class DefaultProviderMetadataResolver(
         {
             foreach (var (name, value) in metadata.MtlsEndpointAliases)
             {
-                if (!ProviderUri.TryParseEndpoint(value, out _))
+                if (!ProviderUri.TryParseEndpoint(value, isUpstream, out _))
                     throw Fail(
                         authority,
-                        $"The {OpenIdProtocol.MetadataNames.MtlsEndpointAliases} entry '{name}' of the discovery document is not an https URL (or http on a loopback host)."
+                        $"The {OpenIdProtocol.MetadataNames.MtlsEndpointAliases} entry '{name}' of the discovery document is not {requirement}."
                     );
             }
         }

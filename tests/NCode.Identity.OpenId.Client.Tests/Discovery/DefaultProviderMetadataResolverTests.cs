@@ -26,10 +26,13 @@ public class DefaultProviderMetadataResolverTests : BaseTests
         MockHttpClientFactory = CreateStrictMock<IHttpClientFactory>();
     }
 
-    private DefaultProviderMetadataResolver CreateResolver(HttpMessageHandler handler)
+    private DefaultProviderMetadataResolver CreateResolver(
+        HttpMessageHandler handler,
+        string httpClientName = OpenIdClientDefaults.HttpClientName
+    )
     {
         MockHttpClientFactory
-            .Setup(x => x.CreateClient(OpenIdClientDefaults.HttpClientName))
+            .Setup(x => x.CreateClient(httpClientName))
             .Returns(new HttpClient(handler, disposeHandler: false))
             .Verifiable();
 
@@ -84,7 +87,11 @@ public class DefaultProviderMetadataResolverTests : BaseTests
         var handler = StubHttpMessageHandler.Respond(HttpStatusCode.OK, CreateDocument());
         var resolver = CreateResolver(handler);
 
-        var metadata = await resolver.GetMetadataAsync(Authority, CancellationToken.None);
+        var metadata = await resolver.GetMetadataAsync(
+            Authority,
+            OpenIdClientTransports.Host,
+            CancellationToken.None
+        );
 
         Assert.Equal(Authority, metadata.Issuer);
         Assert.Equal($"{Authority}/token", metadata.TokenEndpoint);
@@ -107,7 +114,11 @@ public class DefaultProviderMetadataResolverTests : BaseTests
         );
         var resolver = CreateResolver(handler);
 
-        var metadata = await resolver.GetMetadataAsync(pathAuthority, CancellationToken.None);
+        var metadata = await resolver.GetMetadataAsync(
+            pathAuthority,
+            OpenIdClientTransports.Host,
+            CancellationToken.None
+        );
 
         Assert.Equal(pathAuthority, metadata.Issuer);
         var request = Assert.Single(handler.Requests);
@@ -127,7 +138,11 @@ public class DefaultProviderMetadataResolverTests : BaseTests
         var resolver = CreateResolver(handler);
 
         await Assert.ThrowsAsync<OpenIdProviderException>(async () =>
-            await resolver.GetMetadataAsync(Authority, CancellationToken.None)
+            await resolver.GetMetadataAsync(
+                Authority,
+                OpenIdClientTransports.Host,
+                CancellationToken.None
+            )
         );
     }
 
@@ -141,7 +156,11 @@ public class DefaultProviderMetadataResolverTests : BaseTests
         var resolver = CreateResolver(handler);
 
         await Assert.ThrowsAsync<OpenIdProviderException>(async () =>
-            await resolver.GetMetadataAsync(Authority, CancellationToken.None)
+            await resolver.GetMetadataAsync(
+                Authority,
+                OpenIdClientTransports.Host,
+                CancellationToken.None
+            )
         );
     }
 
@@ -155,7 +174,11 @@ public class DefaultProviderMetadataResolverTests : BaseTests
         var resolver = CreateResolver(handler);
 
         await Assert.ThrowsAsync<OpenIdProviderException>(async () =>
-            await resolver.GetMetadataAsync(Authority, CancellationToken.None)
+            await resolver.GetMetadataAsync(
+                Authority,
+                OpenIdClientTransports.Host,
+                CancellationToken.None
+            )
         );
     }
 
@@ -168,7 +191,11 @@ public class DefaultProviderMetadataResolverTests : BaseTests
         );
         var resolver = CreateResolver(handler);
 
-        var metadata = await resolver.GetMetadataAsync(Authority, CancellationToken.None);
+        var metadata = await resolver.GetMetadataAsync(
+            Authority,
+            OpenIdClientTransports.Host,
+            CancellationToken.None
+        );
 
         Assert.NotNull(metadata.MtlsEndpointAliases);
         Assert.Equal(
@@ -187,7 +214,34 @@ public class DefaultProviderMetadataResolverTests : BaseTests
         var resolver = CreateResolver(handler);
 
         await Assert.ThrowsAsync<OpenIdProviderException>(async () =>
-            await resolver.GetMetadataAsync(Authority, CancellationToken.None)
+            await resolver.GetMetadataAsync(
+                Authority,
+                OpenIdClientTransports.Host,
+                CancellationToken.None
+            )
+        );
+    }
+
+    [Fact]
+    public async Task GetMetadataAsync_WhenAnEndpointIsHttpOffLoopback_ThrowsOfferingLoopback()
+    {
+        var handler = StubHttpMessageHandler.Respond(
+            HttpStatusCode.OK,
+            CreateDocument(revocationEndpoint: "http://evil.test/r")
+        );
+        var resolver = CreateResolver(handler);
+
+        var exception = await Assert.ThrowsAsync<OpenIdProviderException>(async () =>
+            await resolver.GetMetadataAsync(
+                Authority,
+                OpenIdClientTransports.Host,
+                CancellationToken.None
+            )
+        );
+
+        Assert.Equal(
+            "The revocation_endpoint of the discovery document is not an https URL (or http on a loopback host).",
+            exception.Message
         );
     }
 
@@ -201,7 +255,11 @@ public class DefaultProviderMetadataResolverTests : BaseTests
         var resolver = CreateResolver(handler);
 
         await Assert.ThrowsAsync<OpenIdProviderException>(async () =>
-            await resolver.GetMetadataAsync(Authority, CancellationToken.None)
+            await resolver.GetMetadataAsync(
+                Authority,
+                OpenIdClientTransports.Host,
+                CancellationToken.None
+            )
         );
     }
 
@@ -214,7 +272,11 @@ public class DefaultProviderMetadataResolverTests : BaseTests
         var resolver = CreateResolver(handler);
 
         var exception = await Assert.ThrowsAsync<OpenIdProviderException>(async () =>
-            await resolver.GetMetadataAsync(Authority, CancellationToken.None)
+            await resolver.GetMetadataAsync(
+                Authority,
+                OpenIdClientTransports.Host,
+                CancellationToken.None
+            )
         );
 
         Assert.IsType<HttpRequestException>(exception.InnerException);
@@ -230,7 +292,11 @@ public class DefaultProviderMetadataResolverTests : BaseTests
         var resolver = CreateResolver(handler);
 
         await Assert.ThrowsAsync<OpenIdProviderException>(async () =>
-            await resolver.GetMetadataAsync(Authority, CancellationToken.None)
+            await resolver.GetMetadataAsync(
+                Authority,
+                OpenIdClientTransports.Host,
+                CancellationToken.None
+            )
         );
     }
 
@@ -241,7 +307,11 @@ public class DefaultProviderMetadataResolverTests : BaseTests
         var resolver = CreateResolver(handler);
 
         var exception = await Assert.ThrowsAsync<OpenIdProviderException>(async () =>
-            await resolver.GetMetadataAsync(Authority, CancellationToken.None)
+            await resolver.GetMetadataAsync(
+                Authority,
+                OpenIdClientTransports.Host,
+                CancellationToken.None
+            )
         );
 
         Assert.IsAssignableFrom<JsonException>(exception.InnerException);
@@ -253,8 +323,16 @@ public class DefaultProviderMetadataResolverTests : BaseTests
         var handler = StubHttpMessageHandler.Respond(HttpStatusCode.OK, CreateDocument());
         var resolver = CreateResolver(handler);
 
-        var first = await resolver.GetMetadataAsync(Authority, CancellationToken.None);
-        var second = await resolver.GetMetadataAsync(Authority, CancellationToken.None);
+        var first = await resolver.GetMetadataAsync(
+            Authority,
+            OpenIdClientTransports.Host,
+            CancellationToken.None
+        );
+        var second = await resolver.GetMetadataAsync(
+            Authority,
+            OpenIdClientTransports.Host,
+            CancellationToken.None
+        );
 
         Assert.Same(first, second);
         Assert.Single(handler.Requests);
@@ -266,7 +344,173 @@ public class DefaultProviderMetadataResolverTests : BaseTests
         var resolver = CreateResolverCore();
 
         await Assert.ThrowsAsync<ArgumentException>(async () =>
-            await resolver.GetMetadataAsync("http://op.example.test", CancellationToken.None)
+            await resolver.GetMetadataAsync(
+                "http://op.example.test",
+                OpenIdClientTransports.Host,
+                CancellationToken.None
+            )
+        );
+    }
+
+    [Fact]
+    public async Task GetMetadataAsync_WhenTheTransportsDiffer_FetchesEachOnce()
+    {
+        var handler = StubHttpMessageHandler.Respond(HttpStatusCode.OK, CreateDocument());
+        var resolver = CreateResolver(handler);
+        MockHttpClientFactory
+            .Setup(x => x.CreateClient(OpenIdClientDefaults.UpstreamHttpClientName))
+            .Returns(new HttpClient(handler, disposeHandler: false))
+            .Verifiable();
+
+        await resolver.GetMetadataAsync(
+            Authority,
+            OpenIdClientTransports.Host,
+            CancellationToken.None
+        );
+        await resolver.GetMetadataAsync(
+            Authority,
+            OpenIdClientTransports.Upstream,
+            CancellationToken.None
+        );
+        await resolver.GetMetadataAsync(
+            Authority,
+            OpenIdClientTransports.Host,
+            CancellationToken.None
+        );
+        await resolver.GetMetadataAsync(
+            Authority,
+            OpenIdClientTransports.Upstream,
+            CancellationToken.None
+        );
+
+        Assert.Equal(2, handler.Requests.Count);
+    }
+
+    [Fact]
+    public async Task GetMetadataAsync_WhenUpstreamAndTheAuthorityIsHttp_Throws()
+    {
+        var resolver = CreateResolverCore();
+
+        await Assert.ThrowsAsync<ArgumentException>(async () =>
+            await resolver.GetMetadataAsync(
+                "http://localhost",
+                OpenIdClientTransports.Upstream,
+                CancellationToken.None
+            )
+        );
+    }
+
+    [Fact]
+    public async Task GetMetadataAsync_WhenUpstreamAndAnEndpointIsLoopbackHttp_ThrowsRequiringHttps()
+    {
+        var handler = StubHttpMessageHandler.Respond(
+            HttpStatusCode.OK,
+            CreateDocument(revocationEndpoint: "http://localhost/r")
+        );
+        var resolver = CreateResolver(handler, OpenIdClientDefaults.UpstreamHttpClientName);
+
+        var exception = await Assert.ThrowsAsync<OpenIdProviderException>(async () =>
+            await resolver.GetMetadataAsync(
+                Authority,
+                OpenIdClientTransports.Upstream,
+                CancellationToken.None
+            )
+        );
+
+        Assert.Equal(
+            "The revocation_endpoint of the discovery document is not an https URL.",
+            exception.Message
+        );
+    }
+
+    [Fact]
+    public async Task GetMetadataAsync_WhenUpstreamAndAnMtlsAliasIsLoopbackHttp_ThrowsRequiringHttps()
+    {
+        var handler = StubHttpMessageHandler.Respond(
+            HttpStatusCode.OK,
+            CreateDocumentWithMtlsAlias("http://localhost/token")
+        );
+        var resolver = CreateResolver(handler, OpenIdClientDefaults.UpstreamHttpClientName);
+
+        var exception = await Assert.ThrowsAsync<OpenIdProviderException>(async () =>
+            await resolver.GetMetadataAsync(
+                Authority,
+                OpenIdClientTransports.Upstream,
+                CancellationToken.None
+            )
+        );
+
+        Assert.Equal(
+            "The mtls_endpoint_aliases entry 'token_endpoint' of the discovery document is not an https URL.",
+            exception.Message
+        );
+    }
+
+    [Fact]
+    public async Task GetMetadataAsync_WhenUpstreamFetchFailed_RemembersTheFailureForAMinute()
+    {
+        var handler = StubHttpMessageHandler.Respond(HttpStatusCode.ServiceUnavailable, "{}");
+        var resolver = CreateResolver(handler, OpenIdClientDefaults.UpstreamHttpClientName);
+
+        await Assert.ThrowsAsync<OpenIdProviderException>(async () =>
+            await resolver.GetMetadataAsync(
+                Authority,
+                OpenIdClientTransports.Upstream,
+                CancellationToken.None
+            )
+        );
+        TimeProvider.Advance(TimeSpan.FromSeconds(30));
+        await Assert.ThrowsAsync<OpenIdProviderException>(async () =>
+            await resolver.GetMetadataAsync(
+                Authority,
+                OpenIdClientTransports.Upstream,
+                CancellationToken.None
+            )
+        );
+        Assert.Single(handler.Requests);
+
+        TimeProvider.Advance(TimeSpan.FromSeconds(31));
+        await Assert.ThrowsAsync<OpenIdProviderException>(async () =>
+            await resolver.GetMetadataAsync(
+                Authority,
+                OpenIdClientTransports.Upstream,
+                CancellationToken.None
+            )
+        );
+
+        Assert.Equal(2, handler.Requests.Count);
+    }
+
+    [Fact]
+    public async Task GetMetadataAsync_WhenUpstreamDocumentIsOlderThanAnHourAndRefreshFails_Throws()
+    {
+        var handler = StubHttpMessageHandler.Sequence(
+            StubHttpMessageHandler.CreateResponse(HttpStatusCode.OK, CreateDocument()),
+            StubHttpMessageHandler.CreateResponse(HttpStatusCode.ServiceUnavailable, "{}"),
+            StubHttpMessageHandler.CreateResponse(HttpStatusCode.ServiceUnavailable, "{}")
+        );
+        var resolver = CreateResolver(handler, OpenIdClientDefaults.UpstreamHttpClientName);
+        var first = await resolver.GetMetadataAsync(
+            Authority,
+            OpenIdClientTransports.Upstream,
+            CancellationToken.None
+        );
+
+        TimeProvider.Advance(TimeSpan.FromMinutes(16));
+        var stale = await resolver.GetMetadataAsync(
+            Authority,
+            OpenIdClientTransports.Upstream,
+            CancellationToken.None
+        );
+        TimeProvider.Advance(TimeSpan.FromMinutes(45));
+
+        Assert.Same(first, stale);
+        await Assert.ThrowsAsync<OpenIdProviderException>(async () =>
+            await resolver.GetMetadataAsync(
+                Authority,
+                OpenIdClientTransports.Upstream,
+                CancellationToken.None
+            )
         );
     }
 

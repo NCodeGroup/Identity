@@ -165,7 +165,8 @@ tenant is created there instead.**
 7. **The operator writes the DNS record and enables the tenant.** The tenant's issuer is unchanged, so its hostname
    resolves to the target cell through an explicit DNS record
    ([ADR-1495](1495-the-hosted-platform-runs-customer-environments-as-tenants-on-production-under-the-ncodeid-net-platform-domain.md)),
-   which `docs/tenant-move.md` describes. The operator then enables the tenant in the target cell.
+   which the [Move a tenant](https://identity.ncode.io/deploy/move-a-tenant/) page describes. The operator then enables
+   the tenant in the target cell.
 
 The management console runs the four calls in order (transfer key, export, import, release) for an operator who confirms
 a move, shows the stage that failed and what remains, keeps a failed move when its dialog closes, offers the release

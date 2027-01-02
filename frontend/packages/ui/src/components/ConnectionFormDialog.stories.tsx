@@ -28,11 +28,28 @@ export const Edit: Story = {
     submitLabel: 'Save',
     nameEditable: false,
     initialValues: {
+      ...emptyConnectionFormValues,
       name: 'staff',
       displayName: 'Staff',
-      strategy: 'local',
-      store: 'default',
-      isEnabled: true,
+    },
+  },
+};
+
+export const Oidc: Story = {
+  args: {
+    title: 'Edit connection',
+    submitLabel: 'Save',
+    nameEditable: false,
+    strategies: ['local', 'oidc'],
+    issuerLocked: true,
+    initialValues: {
+      ...emptyConnectionFormValues,
+      name: 'corp',
+      displayName: 'Corp',
+      strategy: 'oidc',
+      issuer: 'https://idp.example.com',
+      clientId: 'client-1',
+      claimMappings: [{ target: 'email', sources: 'email, mail' }],
     },
   },
 };

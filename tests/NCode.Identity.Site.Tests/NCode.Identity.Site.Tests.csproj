@@ -64,6 +64,7 @@
         <ProjectReference Include="..\..\src\NCode.Identity.OpenId.Authentication.Interactive.Abstractions\NCode.Identity.OpenId.Authentication.Interactive.Abstractions.csproj" />
         <ProjectReference Include="..\..\src\NCode.Identity.OpenId.Client\NCode.Identity.OpenId.Client.csproj" />
         <ProjectReference Include="..\..\src\NCode.Identity.OpenId.Client.Abstractions\NCode.Identity.OpenId.Client.Abstractions.csproj" />
+        <ProjectReference Include="..\..\src\NCode.Identity.OpenId.Connections.OpenIdConnect\NCode.Identity.OpenId.Connections.OpenIdConnect.csproj" />
         <ProjectReference Include="..\..\src\NCode.Identity.OpenId.Core\NCode.Identity.OpenId.Core.csproj" />
         <ProjectReference Include="..\..\src\NCode.Identity.OpenId.GlobalDirectory\NCode.Identity.OpenId.GlobalDirectory.csproj" />
         <ProjectReference Include="..\..\src\NCode.Identity.OpenId.GlobalDirectory.Abstractions\NCode.Identity.OpenId.GlobalDirectory.Abstractions.csproj" />

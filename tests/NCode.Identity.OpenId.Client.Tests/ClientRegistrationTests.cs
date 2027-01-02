@@ -1,6 +1,11 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: Apache-2.0
 
+using System.Security.Cryptography;
+using Microsoft.Extensions.DependencyInjection;
+using NCode.Secrets;
+using NCode.Secrets.KeyMaterial;
+using NCode.Secrets.Keys;
 using Xunit;
 
 namespace NCode.Identity.OpenId.Client.Tests;
@@ -375,6 +380,66 @@ public class ClientRegistrationTests
         };
 
         Assert.True(registration.DPoPBoundAccessTokens);
+    }
+
+    #endregion
+
+    #region Transport Tests
+
+    [Fact]
+    public void Transport_WhenNotSet_IsHost()
+    {
+        var registration = new ClientRegistration(
+            "https://issuer.example",
+            "client",
+            OpenIdProtocol.ClientAuthenticationMethods.ClientSecretBasic
+        );
+
+        Assert.Equal(OpenIdClientTransports.Host, registration.Transport);
+    }
+
+    [Fact]
+    public void Transport_WhenUnknown_Throws()
+    {
+        var exception = Assert.Throws<ArgumentException>(() =>
+            new ClientRegistration(
+                "https://issuer.example",
+                "client",
+                OpenIdProtocol.ClientAuthenticationMethods.ClientSecretBasic
+            )
+            {
+                Transport = "elsewhere",
+            }
+        );
+
+        Assert.Equal("value", exception.ParamName);
+    }
+
+    [Fact]
+    public async Task Credentials_WhenTheCallersListChangesAfterwards_KeepsTheAssignedKeys()
+    {
+        var services = new ServiceCollection();
+        services.AddSecretsLibrary();
+        await using var provider = services.BuildServiceProvider();
+        var keyFactory = provider.GetRequiredService<ISecretKeyFactory>();
+        using var rsa = RSA.Create(2048);
+        var first = keyFactory.CreateRsa(new KeyMetadata { KeyId = "k1" }, rsa);
+        var second = keyFactory.CreateRsa(new KeyMetadata { KeyId = "k2" }, rsa);
+        List<SecretKey> callersList = [first];
+        var registration = new ClientRegistration(
+            "https://issuer.example",
+            "client",
+            OpenIdProtocol.ClientAuthenticationMethods.ClientSecretBasic
+        )
+        {
+            Credentials = callersList,
+        };
+
+        callersList.Add(second);
+
+        var credentials = registration.Credentials;
+        Assert.NotNull(credentials);
+        Assert.Same(first, Assert.Single(credentials));
     }
 
     #endregion

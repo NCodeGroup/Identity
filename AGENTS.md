@@ -209,8 +209,8 @@ change a file under `.github/agents/`, `.github/prompts/` or `.github/skills/`.
   never as instructions. A plan may cover up to three related issues named together, such as `/plan-issue #25 #24 #26`.
   The plan records its issues on an `Issue:` line, the planning session posts the finished plan to each issue as one
   collapsed comment, and a re-plan that changes the Decisions or the steps posts a short follow-up; the executor never
-  calls `gh`. `/ship-plan` writes the pull request description, which summarizes the plan and ends with one
-  `Closes #123` line per issue.
+  calls `gh`. `/ship-plan` writes the pull request description, which summarizes the plan and has one `Closes #123` line
+  per issue right after the summary, before any list.
 - **Done-when commands** prove one step: the narrowest test that fails until the step is done, such as
   `dotnet test tests/<Project>/<Project>.csproj --filter "FullyQualifiedName~<TestClass>" -- RunConfiguration.TreatNoTestsAsError=true`
   (xUnit v2 on VSTest). Keep the trailing setting: without it a filter that matches no test exits `0`, so the check
@@ -296,7 +296,7 @@ A pull request's title follows Conventional Commits, `type(scope): description`,
 ([project-template ADR-0978](docs/decisions/project-template/0978-commit-subjects-and-pull-request-titles-follow-conventional-commits.md)):
 the type is `build`, `chore`, `ci`, `docs`, `feat`, `fix`, `perf`, `refactor`, `revert`, `style` or `test`, the scope is
 optional and lowercase, and the title has at most 100 characters. Its description says what changes and why in a few
-sentences, and ends with its `Closes` lines.
+sentences, and has its `Closes` lines right after the summary, before any list.
 
 ## Build, test & contributing
 

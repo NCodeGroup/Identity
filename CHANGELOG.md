@@ -4338,7 +4338,7 @@ Until the first stable release, the [Unreleased] section describes the product a
   of cells is loading or could not be loaded, and opens the tenant's surface in the cell it moved to once the move
   completes
   ([ADR-1514](docs/decisions/1514-a-tenant-moves-between-cells-of-one-region-through-an-encrypted-export-and-import.md),
-  [`docs/tenant-move.md`](docs/tenant-move.md)).
+  [tenant move runbook](https://identity.ncode.io/deploy/move-a-tenant/)).
 
 - **A k6 load test rates a cell's capacity.** `benchmarks/load/token-requests.js` drives a tenant's token endpoint at
   constant arrival rates with a generated client secret, `private_key_jwt` and a supplied client secret, and fails when

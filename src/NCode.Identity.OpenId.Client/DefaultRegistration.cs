@@ -68,14 +68,47 @@ public static class DefaultRegistration
             // Every HTTP call is bounded by the resilience pipeline, so the client's own timeout is switched off; the
             // default of 100 seconds would silently cut a longer TotalTimeout. See ADR-1336.
             serviceCollection.TryAddSingleton<ProviderResiliencePipelines>();
-            serviceCollection.TryAddTransient<ProviderResilienceHandler>();
             serviceCollection
                 .AddHttpClient(OpenIdClientDefaults.HttpClientName)
                 .ConfigureHttpClient(static client => client.Timeout = Timeout.InfiniteTimeSpan)
                 .ConfigurePrimaryHttpMessageHandler(static () =>
                     new SocketsHttpHandler { AllowAutoRedirect = false, UseCookies = false }
                 )
-                .AddHttpMessageHandler<ProviderResilienceHandler>();
+                .AddHttpMessageHandler(static serviceProvider =>
+                {
+                    var pipelines =
+                        serviceProvider.GetRequiredService<ProviderResiliencePipelines>();
+                    return new ProviderResilienceHandler(pipelines, OpenIdClientTransports.Host);
+                });
+
+            // The upstream client reaches a tenant's connections; its primary handler refuses every connection until
+            // the package that guards outbound connections replaces it.
+            serviceCollection
+                .AddHttpClient(OpenIdClientDefaults.UpstreamHttpClientName)
+                .ConfigureHttpClient(static client => client.Timeout = Timeout.InfiniteTimeSpan)
+                .ConfigurePrimaryHttpMessageHandler(static () =>
+                    new SocketsHttpHandler
+                    {
+                        AllowAutoRedirect = false,
+                        UseCookies = false,
+                        ConnectCallback = static (_, _) =>
+                        {
+                            var exception = new InvalidOperationException(
+                                "The upstream transport has no outbound guard; register one, as AddOpenIdConnectConnections does."
+                            );
+                            return ValueTask.FromException<Stream>(exception);
+                        },
+                    }
+                )
+                .AddHttpMessageHandler(static serviceProvider =>
+                {
+                    var pipelines =
+                        serviceProvider.GetRequiredService<ProviderResiliencePipelines>();
+                    return new ProviderResilienceHandler(
+                        pipelines,
+                        OpenIdClientTransports.Upstream
+                    );
+                });
 
             serviceCollection.TryAddSingleton<ClientCertificateProvider>();
             serviceCollection.TryAddEnumerableSingleton<

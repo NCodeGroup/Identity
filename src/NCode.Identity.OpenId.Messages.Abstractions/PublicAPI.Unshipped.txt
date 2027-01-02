@@ -204,6 +204,7 @@ virtual NCode.Identity.OpenId.Messages.Parsers.ParameterLoader.Create<T>(NCode.I
 virtual NCode.Identity.OpenId.Messages.Parsers.ParameterParser<T>.Clone(T? value) -> T?
 virtual NCode.Identity.OpenId.Messages.Parsers.ParameterParser<T>.Deserialize<T1>(ref System.Text.Json.Utf8JsonReader reader, System.Text.Json.JsonSerializerOptions! options) -> T1?
 static NCode.Identity.OpenId.Messages.Parameters.OpenIdCommonParameters.Audience.get -> NCode.Identity.OpenId.Messages.Parameters.KnownParameter<System.Collections.Generic.List<string!>!>!
+static NCode.Identity.OpenId.Messages.Parameters.OpenIdCommonParameters.Assertion.get -> NCode.Identity.OpenId.Messages.Parameters.KnownParameter<string!>!
 static NCode.Identity.OpenId.Messages.Parameters.OpenIdCommonParameters.SubjectToken.get -> NCode.Identity.OpenId.Messages.Parameters.KnownParameter<string!>!
 static NCode.Identity.OpenId.Messages.Parameters.OpenIdCommonParameters.SubjectTokenType.get -> NCode.Identity.OpenId.Messages.Parameters.KnownParameter<string!>!
 static NCode.Identity.OpenId.Messages.Parameters.OpenIdCommonParameters.ActorToken.get -> NCode.Identity.OpenId.Messages.Parameters.KnownParameter<string!>!

@@ -45,16 +45,18 @@ internal class DefaultProviderKeySetResolver(
     /// <inheritdoc />
     public async ValueTask<ISecretKeyCollection> GetSigningKeysAsync(
         string authority,
+        string transport,
         CancellationToken cancellationToken
     )
     {
-        var jwksUri = await GetJwksUriAsync(authority, cancellationToken);
+        var jwksUri = await GetJwksUriAsync(authority, transport, cancellationToken);
 
-        var policy = CreatePolicy();
+        var policy = RefreshingCachePolicy.Create(Options, transport);
+        var key = ProviderTransports.CreateCacheKey(transport, jwksUri);
         return await Cache.GetAsync(
-            jwksUri,
+            key,
             policy,
-            token => FetchAsync(jwksUri, token),
+            token => FetchAsync(jwksUri, transport, token),
             cancellationToken
         );
     }
@@ -62,29 +64,37 @@ internal class DefaultProviderKeySetResolver(
     /// <inheritdoc />
     public async ValueTask<ISecretKeyCollection> RefreshSigningKeysAsync(
         string authority,
+        string transport,
         CancellationToken cancellationToken
     )
     {
-        var jwksUri = await GetJwksUriAsync(authority, cancellationToken);
+        var jwksUri = await GetJwksUriAsync(authority, transport, cancellationToken);
 
-        var policy = CreatePolicy();
+        var policy = RefreshingCachePolicy.Create(Options, transport);
+        var key = ProviderTransports.CreateCacheKey(transport, jwksUri);
         return await Cache.RefreshAsync(
-            jwksUri,
+            key,
             policy,
-            token => FetchAsync(jwksUri, token),
+            token => FetchAsync(jwksUri, transport, token),
             cancellationToken
         );
     }
 
-    private RefreshingCachePolicy CreatePolicy() =>
-        new(Options.MetadataRefreshInterval, Options.MinimumRefreshInterval, Options.StaleLifetime);
-
     private async ValueTask<string> GetJwksUriAsync(
         string authority,
+        string transport,
         CancellationToken cancellationToken
     )
     {
-        var metadata = await MetadataResolver.GetMetadataAsync(authority, cancellationToken);
+        ArgumentNullException.ThrowIfNull(transport);
+
+        ProviderTransports.ThrowIfUnknown(transport, nameof(transport));
+
+        var metadata = await MetadataResolver.GetMetadataAsync(
+            authority,
+            transport,
+            cancellationToken
+        );
         return metadata.JwksUri
             ?? throw new OpenIdProviderException(
                 "The discovery document of the provider lacks the jwks_uri."
@@ -93,11 +103,19 @@ internal class DefaultProviderKeySetResolver(
 
     private async ValueTask<ISecretKeyCollection> FetchAsync(
         string jwksUri,
+        string transport,
         CancellationToken cancellationToken
     )
     {
-        if (!ProviderUri.TryParseEndpoint(jwksUri, out _))
-            throw Fail(jwksUri, "The jwks_uri is not an https URL (or http on a loopback host).");
+        var isUpstream = ProviderTransports.IsUpstream(transport);
+
+        if (!ProviderUri.TryParseEndpoint(jwksUri, isUpstream, out _))
+            throw Fail(
+                jwksUri,
+                isUpstream
+                    ? "The jwks_uri is not an https URL."
+                    : "The jwks_uri is not an https URL (or http on a loopback host)."
+            );
 
         using var request = new HttpRequestMessage(HttpMethod.Get, jwksUri);
         var jwkSetAccept = new MediaTypeWithQualityHeaderValue(OpenIdProtocol.MediaTypes.JwkSet);
@@ -105,10 +123,16 @@ internal class DefaultProviderKeySetResolver(
         var jsonAccept = new MediaTypeWithQualityHeaderValue(OpenIdProtocol.MediaTypes.Json);
         request.Headers.Accept.Add(jsonAccept);
 
+        var httpClientName = ProviderTransports.GetHttpClientName(transport);
+
         ProviderHttpResponse response;
         try
         {
-            response = await ProviderHttpClient.SendAsync(request, cancellationToken);
+            response = await ProviderHttpClient.SendAsync(
+                request,
+                httpClientName,
+                cancellationToken
+            );
         }
         catch (OpenIdProviderException exception)
         {

@@ -7,6 +7,7 @@ import TableHead from '@mui/material/TableHead';
 import TableRow from '@mui/material/TableRow';
 import Tooltip from '@mui/material/Tooltip';
 import BlockIcon from '@mui/icons-material/Block';
+import { formatInstant } from './formatInstant.js';
 import { Status, type StatusKind } from './Status.js';
 
 /** The minimal grant shape this presentational table needs (decoupled from the API contract). */
@@ -42,12 +43,6 @@ function grantStatus(grant: GrantRow, now: number): GrantStatus {
     return { label: 'Expired', kind: 'warning' };
   }
   return { label: 'Active', kind: 'success' };
-}
-
-/** Formats an ISO-8601 instant for display, falling back to the raw value if it is unparseable. */
-function formatInstant(value: string): string {
-  const parsed = Date.parse(value);
-  return Number.isNaN(parsed) ? value : new Date(parsed).toLocaleString();
 }
 
 /**

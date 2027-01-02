@@ -19,6 +19,7 @@ export const fr: Messages = {
     invalidRequest: 'Saisissez un nom d’utilisateur et un mot de passe.',
     connectionRequired: 'Choisissez une connexion.',
     connectionUnavailable: 'Cette connexion n’est pas disponible. Choisissez-en une autre.',
+    connectionFailed: 'La connexion avec le fournisseur choisi n’a pas abouti. Réessayez.',
     accessDenied: 'Ce compte ne peut pas se connecter. Contactez votre administrateur.',
     fallback: 'La connexion a échoué. Veuillez réessayer.',
   },

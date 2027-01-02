@@ -13,11 +13,16 @@ namespace NCode.Identity.OpenId.Client.Http;
 /// <see cref="OperationCanceledException"/> does not let a timeout escape.
 /// </summary>
 /// <param name="pipelines">The pipelines that bound the requests.</param>
+/// <param name="transport">The transport whose bounds apply, one of <see cref="OpenIdClientTransports"/>.</param>
 // See ADR-1336.
-internal sealed class ProviderResilienceHandler(ProviderResiliencePipelines pipelines)
-    : DelegatingHandler
+internal sealed class ProviderResilienceHandler(
+    ProviderResiliencePipelines pipelines,
+    string transport
+) : DelegatingHandler
 {
     private ProviderResiliencePipelines Pipelines { get; } = pipelines;
+
+    private string Transport { get; } = transport;
 
     /// <inheritdoc />
     protected override async Task<HttpResponseMessage> SendAsync(
@@ -25,7 +30,7 @@ internal sealed class ProviderResilienceHandler(ProviderResiliencePipelines pipe
         CancellationToken cancellationToken
     )
     {
-        var pipeline = Pipelines.Select(request);
+        var pipeline = Pipelines.Select(request, Transport);
 
         try
         {

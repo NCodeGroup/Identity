@@ -187,6 +187,8 @@ internal class DefaultTokenService(
         CancellationToken cancellationToken
     )
     {
+        ThrowIfExpiryBoundIsNotLaterThanCreation(tokenRequest);
+
         var mediator = openIdContext.Mediator;
         var openIdTenant = openIdContext.Tenant;
 
@@ -258,7 +260,7 @@ internal class DefaultTokenService(
 
         var lifetime = settings.GetValue(OpenIdSettingKeys.AccessTokenLifetime);
         var createdWhen = tokenRequest.CreatedWhen;
-        var expiresWhen = createdWhen + lifetime;
+        var expiresWhen = GetExpiresWhen(createdWhen, lifetime, tokenRequest);
         var tokenLifetime = new TimePeriod { StartTime = createdWhen, EndTime = expiresWhen };
 
         await PersistUserInfoClaimsGrantAsync(
@@ -267,7 +269,7 @@ internal class DefaultTokenService(
             tokenRequest,
             payloadClaims,
             createdWhen,
-            lifetime,
+            expiresWhen - createdWhen,
             cancellationToken
         );
 
@@ -420,6 +422,8 @@ internal class DefaultTokenService(
         CancellationToken cancellationToken
     )
     {
+        ThrowIfExpiryBoundIsNotLaterThanCreation(tokenRequest);
+
         var settings = openIdClient.Settings;
         var mediator = openIdContext.Mediator;
         var openIdTenant = openIdContext.Tenant;
@@ -471,7 +475,7 @@ internal class DefaultTokenService(
 
         var lifetime = settings.GetValue(OpenIdSettingKeys.IdTokenLifetime);
         var createdWhen = tokenRequest.CreatedWhen;
-        var expiresWhen = createdWhen + lifetime;
+        var expiresWhen = GetExpiresWhen(createdWhen, lifetime, tokenRequest);
         var tokenLifetime = new TimePeriod { StartTime = createdWhen, EndTime = expiresWhen };
 
         var filteredClaims = FilterClaims(settings, subjectClaims);
@@ -657,12 +661,57 @@ internal class DefaultTokenService(
         );
     }
 
+    /// <summary>
+    /// Throws when the request's expiry bound is not later than its creation time.
+    /// </summary>
+    /// <param name="tokenRequest">The <see cref="CreateSecurityTokenRequest"/> to check.</param>
+    /// <exception cref="ArgumentException">The expiry bound is not later than the creation time.</exception>
+    private static void ThrowIfExpiryBoundIsNotLaterThanCreation(
+        CreateSecurityTokenRequest tokenRequest
+    )
+    {
+        if (tokenRequest.ExpiresNoLaterThan <= tokenRequest.CreatedWhen)
+        {
+            throw new ArgumentException(
+                "The token's expiry bound is not later than its creation.",
+                nameof(tokenRequest)
+            );
+        }
+    }
+
+    /// <summary>
+    /// Gets the expiry of a token: the creation time plus the lifetime, never later than the request's
+    /// <see cref="CreateSecurityTokenRequest.ExpiresNoLaterThan"/>.
+    /// </summary>
+    /// <param name="createdWhen">The creation time of the token.</param>
+    /// <param name="lifetime">The lifetime that the settings give the token.</param>
+    /// <param name="tokenRequest">The <see cref="CreateSecurityTokenRequest"/> that may bound the expiry.</param>
+    /// <returns>The expiry of the token.</returns>
+    private static DateTimeOffset GetExpiresWhen(
+        DateTimeOffset createdWhen,
+        TimeSpan lifetime,
+        CreateSecurityTokenRequest tokenRequest
+    )
+    {
+        var expiresWhen = createdWhen + lifetime;
+        var bound = tokenRequest.ExpiresNoLaterThan;
+        return bound is { } value && value < expiresWhen ? value : expiresWhen;
+    }
+
     private PreparedRefreshToken PrepareRefreshToken(
         OpenIdContext openIdContext,
         OpenIdClient openIdClient,
         CreateSecurityTokenRequest tokenRequest
     )
     {
+        if (tokenRequest.ExpiresNoLaterThan is not null)
+        {
+            throw new ArgumentException(
+                "A refresh token cannot be bounded by an expiry, because its rotation family outlives it.",
+                nameof(tokenRequest)
+            );
+        }
+
         var settings = openIdClient.Settings;
 
         var subjectAuthentication = tokenRequest.SubjectAuthentication;

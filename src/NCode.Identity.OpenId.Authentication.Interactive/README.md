@@ -13,6 +13,12 @@ English first.
 and the surface's endpoint groups, which `MapEndpointGroups()` maps, and adds no middleware.
 `AddInteractiveLocale(locale)` adds or rewords a UI locale.
 
+The surface also signs users in through a tenant's redirect connections. The login page offers a client's allowed
+connections as redirect buttons, a button posts to `/account/connections/{name}/start`, and the provider returns the
+browser to `/account/connections/{name}/callback`. The `InteractiveAuthentication:RedirectSignInLifetime` option sets
+the lifetime of the sign-in's transaction and of the cookie that binds it to the browser, between 1 and 30 minutes and
+15 by default.
+
 The host supplies the `IInteractiveCredentialVerifier` that checks credentials, such as the local-account one
 `AddLocalAccountInteractiveAuthentication(…)` registers, and orders `UseAntiforgery()` after `UseAuthentication()` and
 `UseAuthorization()`.
@@ -32,6 +38,8 @@ problem document whose `retryAfterSeconds` member repeats `Retry-After`.
 - `NCode.Identity.OpenId.Authentication.Interactive.Abstractions` holds the contracts this package implements and the
   seams the host fills.
 - `NCode.Identity.OpenId.Accounts.Authentication` verifies credentials against local accounts.
+- `NCode.Identity.OpenId.Connections.OpenIdConnect` registers the `oidc` connection strategy, which signs users in
+  through an upstream OpenID provider.
 
 ## Documentation
 

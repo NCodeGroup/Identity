@@ -81,6 +81,7 @@ const NCode.Identity.OpenId.OpenIdProtocol.GrantTypes.Ciba = "urn:openid:params:
 const NCode.Identity.OpenId.OpenIdProtocol.GrantTypes.ClientCredentials = "client_credentials" -> string!
 const NCode.Identity.OpenId.OpenIdProtocol.GrantTypes.DeviceCode = "urn:ietf:params:oauth:grant-type:device_code" -> string!
 const NCode.Identity.OpenId.OpenIdProtocol.GrantTypes.Implicit = "implicit" -> string!
+const NCode.Identity.OpenId.OpenIdProtocol.GrantTypes.JwtBearer = "urn:ietf:params:oauth:grant-type:jwt-bearer" -> string!
 const NCode.Identity.OpenId.OpenIdProtocol.GrantTypes.Password = "password" -> string!
 const NCode.Identity.OpenId.OpenIdProtocol.GrantTypes.RefreshToken = "refresh_token" -> string!
 const NCode.Identity.OpenId.OpenIdProtocol.GrantTypes.TokenExchange = "urn:ietf:params:oauth:grant-type:token-exchange" -> string!

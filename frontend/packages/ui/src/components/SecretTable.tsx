@@ -10,6 +10,7 @@ import TableRow from '@mui/material/TableRow';
 import Tooltip from '@mui/material/Tooltip';
 import DeleteIcon from '@mui/icons-material/Delete';
 import VpnKeyIcon from '@mui/icons-material/VpnKey';
+import { formatInstant } from './formatInstant.js';
 import { Status } from './Status.js';
 
 /** The minimal secret shape this presentational table needs (decoupled from the API contract). */
@@ -84,12 +85,6 @@ export type SecretTableProps = {
    */
   readonly rotatableSecretTypes?: readonly string[];
 };
-
-/** Formats an ISO-8601 instant for display, falling back to the raw value if it is unparseable. */
-function formatInstant(value: string): string {
-  const parsed = Date.parse(value);
-  return Number.isNaN(parsed) ? value : new Date(parsed).toLocaleString();
-}
 
 const stateLabels: Record<Exclude<SecretLifecycleState, 'active'>, string> = {
   upcoming: 'Upcoming',

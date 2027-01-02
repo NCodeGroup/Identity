@@ -75,6 +75,12 @@ adds, renames or removes a package, a host, an analyzer or a web app keeps this 
 - **OpenID protocol client** — `NCode.Identity.OpenId.Client(.Abstractions)`: an OAuth 2.0 / OIDC client for server-side
   callers (discovery, JWKS, client authentication, token and revocation requests) built on the family's JOSE stack
   ([ADR-1285](../../docs/decisions/1285-the-protocol-client-is-a-framework-free-library-over-the-familys-jose-stack-and-named-key-rings.md))
+- **Enterprise connections** — `NCode.Identity.OpenId.Connections.OpenIdConnect`: the opt-in `oidc` connection strategy,
+  which references abstractions alone so a host without the interactive surface can still accept a provider's tokens
+  ([ADR-1562](../../docs/decisions/1562-a-redirect-connection-signs-a-user-in-through-a-single-use-transaction-bound-to-the-browser.md),
+  [ADR-1563](../../docs/decisions/1563-a-connection-owns-its-upstream-credentials-as-secrets-and-fetches-provider-documents-on-use.md),
+  [ADR-1564](../../docs/decisions/1564-a-connection-maps-only-listed-claims-and-vouches-for-emails-only-in-its-trusted-domains.md),
+  [ADR-1565](../../docs/decisions/1565-an-upstream-token-selects-its-connection-by-issuer-and-counts-only-for-opted-in-uses.md))
 - **Backend for frontend** — `NCode.Identity.Bff(.Abstractions)`: makes an ASP.NET Core app the confidential client of
   its browser frontend, or several, each a `Bff:Frontends:<name>` entry that a registered rule selects per request
   ([ADR-1442](../../docs/decisions/1442-a-bff-serves-the-frontends-its-configuration-lists-each-selected-per-request-by-an-open-rule.md)),

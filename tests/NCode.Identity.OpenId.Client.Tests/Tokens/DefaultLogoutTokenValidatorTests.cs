@@ -87,7 +87,13 @@ public class DefaultLogoutTokenValidatorTests : BaseTests, IAsyncLifetime
     private Mock<IProviderKeySetResolver> CreateKeySetMock()
     {
         var mock = CreateStrictMock<IProviderKeySetResolver>();
-        mock.Setup(x => x.GetSigningKeysAsync(Issuer, It.IsAny<CancellationToken>()))
+        mock.Setup(x =>
+                x.GetSigningKeysAsync(
+                    Issuer,
+                    OpenIdClientTransports.Host,
+                    It.IsAny<CancellationToken>()
+                )
+            )
             .ReturnsAsync(CreateKeys(RsaKey))
             .Verifiable();
         return mock;
@@ -146,7 +152,13 @@ public class DefaultLogoutTokenValidatorTests : BaseTests, IAsyncLifetime
     {
         var mockMetadata = CreateStrictMock<IProviderMetadataResolver>();
         mockMetadata
-            .Setup(x => x.GetMetadataAsync(Issuer, It.IsAny<CancellationToken>()))
+            .Setup(x =>
+                x.GetMetadataAsync(
+                    Issuer,
+                    OpenIdClientTransports.Host,
+                    It.IsAny<CancellationToken>()
+                )
+            )
             .ReturnsAsync(
                 new OpenIdProviderMetadata
                 {
@@ -1268,7 +1280,13 @@ public class DefaultLogoutTokenValidatorTests : BaseTests, IAsyncLifetime
     {
         var mockKeySet = CreateStrictMock<IProviderKeySetResolver>();
         mockKeySet
-            .Setup(x => x.GetSigningKeysAsync(Issuer, It.IsAny<CancellationToken>()))
+            .Setup(x =>
+                x.GetSigningKeysAsync(
+                    Issuer,
+                    OpenIdClientTransports.Host,
+                    It.IsAny<CancellationToken>()
+                )
+            )
             .ThrowsAsync(new OperationCanceledException())
             .Verifiable();
         var validator = CreateValidator(mockKeySet);
@@ -1292,7 +1310,13 @@ public class DefaultLogoutTokenValidatorTests : BaseTests, IAsyncLifetime
     {
         var mockKeySet = CreateStrictMock<IProviderKeySetResolver>();
         mockKeySet
-            .Setup(x => x.GetSigningKeysAsync(Issuer, It.IsAny<CancellationToken>()))
+            .Setup(x =>
+                x.GetSigningKeysAsync(
+                    Issuer,
+                    OpenIdClientTransports.Host,
+                    It.IsAny<CancellationToken>()
+                )
+            )
             .Throws(new OpenIdProviderException("jwks unavailable"))
             .Verifiable();
         var validator = CreateValidator(mockKeySet);
@@ -1622,7 +1646,13 @@ public class DefaultLogoutTokenValidatorTests : BaseTests, IAsyncLifetime
         var metadata = new OpenIdProviderMetadata { Issuer = Issuer };
         var mockMetadata = CreateStrictMock<IProviderMetadataResolver>();
         mockMetadata
-            .Setup(x => x.GetMetadataAsync(Issuer, It.IsAny<CancellationToken>()))
+            .Setup(x =>
+                x.GetMetadataAsync(
+                    Issuer,
+                    OpenIdClientTransports.Host,
+                    It.IsAny<CancellationToken>()
+                )
+            )
             .ReturnsAsync(metadata)
             .Verifiable();
         var mockKeySet = CreateKeySetMock();

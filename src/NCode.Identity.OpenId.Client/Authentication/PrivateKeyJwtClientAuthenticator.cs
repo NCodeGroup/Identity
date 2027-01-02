@@ -63,7 +63,8 @@ internal class PrivateKeyJwtClientAuthenticator(
         var registration = context.Registration;
         var clientId = registration.ClientId;
         var keyRingName = registration.KeyRing;
-        if (string.IsNullOrEmpty(keyRingName))
+        var presentedKeys = registration.Credentials;
+        if (presentedKeys is null && string.IsNullOrEmpty(keyRingName))
             throw new InvalidOperationException(
                 $"The client '{clientId}' has no key ring for the '{MethodName}' method."
             );
@@ -74,11 +75,10 @@ internal class PrivateKeyJwtClientAuthenticator(
                 $"The provider metadata has no issuer to use as the audience of the assertion of the client '{clientId}'."
             );
 
-        var candidateKeys = KeyRingProvider
-            .GetKeyRing(keyRingName)
-            .OfType<AsymmetricSecretKey>()
-            .Cast<SecretKey>()
-            .ToList();
+        IEnumerable<SecretKey> keySource =
+            presentedKeys
+            ?? (IEnumerable<SecretKey>)KeyRingProvider.GetKeyRing(keyRingName ?? string.Empty);
+        var candidateKeys = keySource.OfType<AsymmetricSecretKey>().Cast<SecretKey>().ToList();
 
         var preferredAlgorithms = BuildPreferredAlgorithms(
             context.Metadata.TokenEndpointAuthSigningAlgValuesSupported

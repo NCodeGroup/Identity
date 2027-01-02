@@ -99,26 +99,33 @@ public class PrivateKeyJwtClientAuthenticatorTests : BaseTests, IAsyncLifetime
     private static ClientAuthenticationContext CreateContext(
         string? keyRing,
         List<string>? algorithms,
-        List<KeyValuePair<string, string>> parameters
-    ) =>
-        new(
-            new ClientRegistration(
-                Issuer,
-                ClientId,
-                OpenIdProtocol.ClientAuthenticationMethods.PrivateKeyJwt
-            )
-            {
-                KeyRing = keyRing,
-            },
-            new OpenIdProviderMetadata
-            {
-                Issuer = Issuer,
-                TokenEndpointAuthSigningAlgValuesSupported = algorithms,
-            },
+        List<KeyValuePair<string, string>> parameters,
+        IReadOnlyList<SecretKey>? credentials = null
+    )
+    {
+        var registration = new ClientRegistration(
+            Issuer,
+            ClientId,
+            OpenIdProtocol.ClientAuthenticationMethods.PrivateKeyJwt
+        )
+        {
+            KeyRing = keyRing,
+            Credentials = credentials,
+        };
+        var metadata = new OpenIdProviderMetadata
+        {
+            Issuer = Issuer,
+            TokenEndpointAuthSigningAlgValuesSupported = algorithms,
+        };
+        var request = new HttpRequestMessage(HttpMethod.Post, Endpoint);
+        return new ClientAuthenticationContext(
+            registration,
+            metadata,
             Endpoint,
-            new HttpRequestMessage(HttpMethod.Post, Endpoint),
+            request,
             parameters
         );
+    }
 
     private async ValueTask AssertAssertionValidatesAsync(
         List<KeyValuePair<string, string>> parameters,
@@ -185,6 +192,35 @@ public class PrivateKeyJwtClientAuthenticatorTests : BaseTests, IAsyncLifetime
     #endregion
 
     #region AuthenticateAsync Tests
+
+    [Fact]
+    public async Task AuthenticateAsync_WithPresentedCredentialsAndNoKeyRing_SignsWithThePresentedKey()
+    {
+        var authenticator = CreateAuthenticator(keyRing: null);
+        var parameters = new List<KeyValuePair<string, string>>();
+        var context = CreateContext(
+            keyRing: null,
+            algorithms: null,
+            parameters,
+            credentials: [RsaKey]
+        );
+
+        await authenticator.AuthenticateAsync(context, CancellationToken.None);
+
+        await AssertAssertionValidatesAsync(parameters, CancellationToken.None);
+    }
+
+    [Fact]
+    public async Task AuthenticateAsync_WithPresentedCredentialsAndAKeyRing_SignsWithThePresentedKeyAndReadsNoKeyRing()
+    {
+        var authenticator = CreateAuthenticator(keyRing: null);
+        var parameters = new List<KeyValuePair<string, string>>();
+        var context = CreateContext("ring", algorithms: null, parameters, credentials: [RsaKey]);
+
+        await authenticator.AuthenticateAsync(context, CancellationToken.None);
+
+        await AssertAssertionValidatesAsync(parameters, CancellationToken.None);
+    }
 
     [Fact]
     public async Task AuthenticateAsync_WithProviderAlgorithms_SignsWithPreferredSupportedAlgorithm()

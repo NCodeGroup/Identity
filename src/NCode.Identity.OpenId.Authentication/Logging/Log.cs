@@ -836,4 +836,42 @@ internal static partial class Log
         string clientId,
         string tenantId
     );
+
+    /// <summary>
+    /// Logs that a presented token was refused.
+    /// </summary>
+    /// <param name="logger">The <see cref="ILogger"/> to write to.</param>
+    /// <param name="connectionName">The name of the selected connection, or <see langword="null"/> when none
+    /// was.</param>
+    /// <param name="reason">The reason the token was refused.</param>
+    // See ADR-1565.
+    [LoggerMessage(
+        EventId = EventIds.PresentedTokenRefused,
+        Level = LogLevel.Warning,
+        Message = "A presented token was refused (connection '{ConnectionName}'): {Reason}."
+    )]
+    internal static partial void PresentedTokenRefused(
+        this ILogger logger,
+        string? connectionName,
+        string reason
+    );
+
+    /// <summary>
+    /// Logs that an assertion of the JWT bearer grant was refused.
+    /// </summary>
+    /// <param name="logger">The <see cref="ILogger"/> to write to.</param>
+    /// <param name="connectionName">The name of the selected connection, or <see langword="null"/> when none
+    /// was.</param>
+    /// <param name="reason">The reason the assertion was refused.</param>
+    // See ADR-1565.
+    [LoggerMessage(
+        EventId = EventIds.JwtBearerAssertionRefused,
+        Level = LogLevel.Warning,
+        Message = "An assertion of the JWT bearer grant was refused (connection '{ConnectionName}'): {Reason}."
+    )]
+    internal static partial void JwtBearerAssertionRefused(
+        this ILogger logger,
+        string? connectionName,
+        string reason
+    );
 }

@@ -48,4 +48,22 @@ public interface ISignInConnectionService
         string? postedName,
         CancellationToken cancellationToken
     );
+
+    /// <summary>
+    /// Selects the redirect connection a sign-in begins through. The named connection must be one the client allows
+    /// with the sign-in method <see cref="ConnectionSignInMethods.Redirect"/>.
+    /// </summary>
+    /// <param name="openIdContext">The <see cref="OpenIdContext"/> instance associated with the current
+    /// request.</param>
+    /// <param name="returnUrl">The return URL that names the parked authorization request, if any.</param>
+    /// <param name="name">The name of the redirect connection.</param>
+    /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
+    /// <returns>The <see cref="ValueTask{TResult}"/> that represents the asynchronous operation, containing the
+    /// selection, which is refused when no allowed redirect connection has the name.</returns>
+    ValueTask<ConnectionSelection> SelectRedirectAsync(
+        OpenIdContext openIdContext,
+        string? returnUrl,
+        string name,
+        CancellationToken cancellationToken
+    );
 }

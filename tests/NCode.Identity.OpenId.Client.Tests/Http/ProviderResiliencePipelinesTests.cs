@@ -35,7 +35,7 @@ public class ProviderResiliencePipelinesTests : BaseTests, IAsyncLifetime
         using var response = new HttpResponseMessage(statusCode);
         var outcome = Outcome.FromResult(response);
 
-        var result = ProviderResiliencePipelines.IsTransient(outcome);
+        var result = ProviderResiliencePipelines.IsTransient(outcome, isUpstream: false);
 
         Assert.True(result);
     }
@@ -48,19 +48,55 @@ public class ProviderResiliencePipelinesTests : BaseTests, IAsyncLifetime
         using var response = new HttpResponseMessage(statusCode);
         var outcome = Outcome.FromResult(response);
 
-        var result = ProviderResiliencePipelines.IsTransient(outcome);
+        var result = ProviderResiliencePipelines.IsTransient(outcome, isUpstream: false);
 
         Assert.False(result);
     }
 
     [Fact]
-    public void IsTransient_WhenTheConnectionWasRefused_ReturnsTrue()
+    public void IsTransient_WhenTheHostConnectionWasRefused_ReturnsTrue()
     {
         var outcome = Outcome.FromException<HttpResponseMessage>(
             new HttpRequestException(HttpRequestError.ConnectionError, "refused")
         );
 
-        var result = ProviderResiliencePipelines.IsTransient(outcome);
+        var result = ProviderResiliencePipelines.IsTransient(outcome, isUpstream: false);
+
+        Assert.True(result);
+    }
+
+    [Fact]
+    public void IsTransient_WhenTheUpstreamConnectionWasRefused_ReturnsFalse()
+    {
+        var outcome = Outcome.FromException<HttpResponseMessage>(
+            new HttpRequestException(HttpRequestError.ConnectionError, "failed")
+        );
+
+        var result = ProviderResiliencePipelines.IsTransient(outcome, isUpstream: true);
+
+        Assert.False(result);
+    }
+
+    [Fact]
+    public void IsTransient_WhenTheUpstreamNameDidNotResolve_ReturnsFalse()
+    {
+        var outcome = Outcome.FromException<HttpResponseMessage>(
+            new HttpRequestException(HttpRequestError.NameResolutionError, "failed")
+        );
+
+        var result = ProviderResiliencePipelines.IsTransient(outcome, isUpstream: true);
+
+        Assert.False(result);
+    }
+
+    [Fact]
+    public void IsTransient_WhenTheUpstreamResponseEnded_ReturnsTrue()
+    {
+        var outcome = Outcome.FromException<HttpResponseMessage>(
+            new HttpRequestException(HttpRequestError.ResponseEnded, "failed")
+        );
+
+        var result = ProviderResiliencePipelines.IsTransient(outcome, isUpstream: true);
 
         Assert.True(result);
     }
@@ -72,7 +108,7 @@ public class ProviderResiliencePipelinesTests : BaseTests, IAsyncLifetime
             new TimeoutRejectedException("timed out", TimeSpan.FromSeconds(1))
         );
 
-        var result = ProviderResiliencePipelines.IsTransient(outcome);
+        var result = ProviderResiliencePipelines.IsTransient(outcome, isUpstream: false);
 
         Assert.True(result);
     }
@@ -145,8 +181,8 @@ public class ProviderResiliencePipelinesTests : BaseTests, IAsyncLifetime
         using var get = new HttpRequestMessage(HttpMethod.Get, "https://op.example/jwks");
         using var head = new HttpRequestMessage(HttpMethod.Head, "https://op.example/jwks");
 
-        var forGet = pipelines.Select(get);
-        var forHead = pipelines.Select(head);
+        var forGet = pipelines.Select(get, OpenIdClientTransports.Host);
+        var forHead = pipelines.Select(head, OpenIdClientTransports.Host);
 
         Assert.Same(forGet, forHead);
     }
@@ -158,10 +194,35 @@ public class ProviderResiliencePipelinesTests : BaseTests, IAsyncLifetime
         using var get = new HttpRequestMessage(HttpMethod.Get, "https://op.example/jwks");
         using var post = new HttpRequestMessage(HttpMethod.Post, "https://op.example/token");
 
-        var forGet = pipelines.Select(get);
-        var forPost = pipelines.Select(post);
+        var forGet = pipelines.Select(get, OpenIdClientTransports.Host);
+        var forPost = pipelines.Select(post, OpenIdClientTransports.Host);
 
         Assert.NotSame(forGet, forPost);
+    }
+
+    [Fact]
+    public void Select_WhenTheTransportIsUpstream_ReturnsAnotherPipelineThanTheHosts()
+    {
+        var pipelines = CreatePipelines();
+        using var request = new HttpRequestMessage(HttpMethod.Get, "https://op.example/jwks");
+
+        var forHost = pipelines.Select(request, OpenIdClientTransports.Host);
+        var forUpstream = pipelines.Select(request, OpenIdClientTransports.Upstream);
+
+        Assert.NotSame(forHost, forUpstream);
+    }
+
+    [Fact]
+    public void Select_WhenTheTransportIsUnknown_Throws()
+    {
+        var pipelines = CreatePipelines();
+        using var request = new HttpRequestMessage(HttpMethod.Get, "https://op.example/jwks");
+
+        var exception = Assert.Throws<ArgumentException>(() =>
+            pipelines.Select(request, "unknown")
+        );
+
+        Assert.Equal("transport", exception.ParamName);
     }
 
     #endregion

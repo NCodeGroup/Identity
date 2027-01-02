@@ -1,0 +1,5 @@
+NCode.Identity.OpenId.Connections.OpenIdConnect.OpenIdConnectConnectionLibrary
+NCode.Identity.OpenId.Connections.OpenIdConnect.DefaultRegistration
+NCode.Identity.OpenId.Connections.OpenIdConnect.DefaultRegistration.extension(NCode.Registration.IServiceBuilder<NCode.Identity.OpenId.Client.OpenIdClientLibrary>!)
+NCode.Identity.OpenId.Connections.OpenIdConnect.DefaultRegistration.extension(NCode.Registration.IServiceBuilder<NCode.Identity.OpenId.Client.OpenIdClientLibrary>!).AddOpenIdConnectConnections() -> NCode.Registration.IServiceBuilder<NCode.Identity.OpenId.Connections.OpenIdConnect.OpenIdConnectConnectionLibrary>!
+NCode.Identity.OpenId.Connections.OpenIdConnect.OpenIdConnectConnectionLibrary.OpenIdConnectConnectionLibrary() -> void

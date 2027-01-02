@@ -17,6 +17,11 @@ public static class OpenIdClientDefaults
     public const string HttpClientName = "NCode.Identity.OpenId.Client";
 
     /// <summary>
+    /// The name of the <c>IHttpClientFactory</c> client that the <c>upstream</c> transport sends its requests through.
+    /// </summary>
+    public const string UpstreamHttpClientName = "NCode.Identity.OpenId.Client.Upstream";
+
+    /// <summary>
     /// The prefix of the names of the <c>IHttpClientFactory</c> clients that present a TLS client certificate. The rest
     /// of the name is the uppercase hexadecimal SHA-256 hash of the certificate's DER encoding.
     /// </summary>

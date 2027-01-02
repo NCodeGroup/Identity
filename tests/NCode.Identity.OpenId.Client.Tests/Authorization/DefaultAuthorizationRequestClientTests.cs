@@ -48,7 +48,13 @@ public class DefaultAuthorizationRequestClientTests : BaseTests, IAsyncLifetime
     )
     {
         MockMetadataResolver
-            .Setup(x => x.GetMetadataAsync(Authority, It.IsAny<CancellationToken>()))
+            .Setup(x =>
+                x.GetMetadataAsync(
+                    Authority,
+                    OpenIdClientTransports.Host,
+                    It.IsAny<CancellationToken>()
+                )
+            )
             .ReturnsAsync(metadata)
             .Verifiable();
 

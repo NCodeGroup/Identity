@@ -1,5 +1,5 @@
 import { describe, expect, it, beforeEach, vi } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { Provider } from 'react-redux';
 import { createAppStore } from '@ncodegroup/identity-store';
 import type { BffRuntimeConfig } from '@ncodegroup/identity-config';
@@ -30,6 +30,7 @@ const local = {
   strategy: 'local',
   isSystem: false,
   isEnabled: true,
+  hasDependents: false,
   options: { store: 'default', extra: 1 },
 };
 
@@ -255,5 +256,123 @@ describe('ConnectionsPage', () => {
     expect(await screen.findByTestId('connection-tab-general')).toBeInTheDocument();
     fireEvent.click(screen.getByTestId('connection-detail-back'));
     expect(await screen.findByTestId('create-connection')).toBeInTheDocument();
+  });
+
+  describe('oidc connections', () => {
+    const oidcOptions = {
+      issuer: 'https://idp.example.com',
+      client_id: 'web',
+      client_authentication_method: 'client_secret_basic',
+      scopes: ['openid'],
+      presented_tokens: { access_token: true },
+    };
+    const oidc = { ...local, strategy: 'oidc', options: oidcOptions };
+
+    const setField = (id: string, value: string) =>
+      fireEvent.change(document.getElementById(id) as HTMLInputElement, { target: { value } });
+
+    it('creates an oidc connection whose options carry the issuer and client', async () => {
+      const calls = installFetch((url, method) => {
+        if (url.endsWith(listUrl) && method === 'POST') {
+          return jsonResponse({ ...oidc, connectionId: 'c-new' }, 201);
+        }
+        if (url.endsWith(listUrl)) {
+          return jsonResponse({ items: [local] });
+        }
+        throw new Error(`Unexpected ${method} ${url}`);
+      });
+
+      renderPage();
+      fireEvent.click(await screen.findByTestId('create-connection'));
+      fireEvent.change(screen.getByTestId('connection-name'), { target: { value: 'corp' } });
+      fireEvent.change(screen.getByTestId('connection-display-name'), {
+        target: { value: 'Corp' },
+      });
+      fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Strategy' }));
+      fireEvent.click(within(screen.getByRole('listbox')).getByRole('option', { name: 'oidc' }));
+      setField('connection-issuer', 'https://idp.example.com');
+      setField('connection-client-id', 'web');
+      fireEvent.click(screen.getByTestId('connection-form-submit'));
+
+      await waitFor(() =>
+        expect(screen.queryByTestId('connection-form-submit')).not.toBeInTheDocument(),
+      );
+      const post = calls.find((c) => c.method === 'POST');
+      expect(JSON.parse(post?.body ?? '{}')).toEqual({
+        name: 'corp',
+        displayName: 'Corp',
+        strategy: 'oidc',
+        isEnabled: true,
+        options: {
+          issuer: 'https://idp.example.com',
+          client_id: 'web',
+          client_authentication_method: 'client_secret_basic',
+          scopes: ['openid', 'profile', 'email'],
+        },
+      });
+    });
+
+    it('patches the changed options of an oidc connection and keeps its presented tokens', async () => {
+      const calls = installFetch((url, method) => {
+        if (url.endsWith(`${listUrl}/c-local`) && method === 'PATCH') {
+          return new Response(null, { status: 204 });
+        }
+        if (url.endsWith(listUrl)) {
+          return jsonResponse({ items: [oidc] });
+        }
+        throw new Error(`Unexpected ${method} ${url}`);
+      });
+
+      renderPage();
+      fireEvent.click(await screen.findByTestId('connection-edit-c-local'));
+      expect(document.getElementById('connection-issuer')).toHaveValue('https://idp.example.com');
+      setField('connection-client-id', 'mobile');
+      fireEvent.click(screen.getByTestId('connection-form-submit'));
+
+      await waitFor(() => expect(calls.some((c) => c.method === 'PATCH')).toBe(true));
+      const patch = calls.find((c) => c.method === 'PATCH');
+      expect(JSON.parse(patch?.body ?? '[]')).toContainEqual({
+        op: 'replace',
+        path: '/options',
+        value: { ...oidcOptions, client_id: 'mobile' },
+      });
+    });
+
+    it('shows a refused option on its field and keeps the form open', async () => {
+      installFetch((url, method) => {
+        if (url.endsWith(`${listUrl}/c-local`) && method === 'PATCH') {
+          return jsonResponse(
+            { title: 'Bad Request', detail: 'issuer: must be an https URL.' },
+            400,
+          );
+        }
+        if (url.endsWith(listUrl)) {
+          return jsonResponse({ items: [oidc] });
+        }
+        throw new Error(`Unexpected ${method} ${url}`);
+      });
+
+      renderPage();
+      fireEvent.click(await screen.findByTestId('connection-edit-c-local'));
+      fireEvent.click(screen.getByTestId('connection-form-submit'));
+
+      expect(await screen.findByText('must be an https URL.')).toBeInTheDocument();
+      expect(screen.queryByTestId('connection-form-error')).not.toBeInTheDocument();
+      expect(screen.getByTestId('connection-form-submit')).toBeInTheDocument();
+    });
+
+    it('keeps the issuer read-only while the connection has dependents', async () => {
+      installFetch((url) => {
+        if (url.endsWith(listUrl)) {
+          return jsonResponse({ items: [{ ...oidc, hasDependents: true }] });
+        }
+        throw new Error(`Unexpected ${url}`);
+      });
+
+      renderPage();
+      fireEvent.click(await screen.findByTestId('connection-edit-c-local'));
+
+      expect(document.getElementById('connection-issuer')).toHaveAttribute('readonly');
+    });
   });
 });

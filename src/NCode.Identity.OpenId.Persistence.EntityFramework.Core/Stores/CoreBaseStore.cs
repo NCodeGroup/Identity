@@ -299,7 +299,13 @@ internal abstract class CoreBaseStore<TItem, TEntity> : BaseStore<TItem, TEntity
             .ToListAsync(cancellationToken);
 
         var hasMore = fetched.Count > page.Limit;
-        var items = fetched.Take(page.Limit).Select(row => row.Projection).ToList();
+        var count = hasMore ? page.Limit : fetched.Count;
+        var items = new List<TProjection>(count);
+        for (var index = 0; index < count; index++)
+        {
+            items.Add(fetched[index].Projection);
+        }
+
         var nextCursor = hasMore ? EncodeCursor(fetched[page.Limit - 1].Id) : null;
 
         return new PagedResult<TProjection> { Items = items, NextCursor = nextCursor };

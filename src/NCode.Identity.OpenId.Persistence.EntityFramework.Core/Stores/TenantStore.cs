@@ -283,14 +283,31 @@ internal class TenantStore(
         CancellationToken cancellationToken
     )
     {
-        List<string?> normalizedTenantIds = [.. tenantIds.Select(Normalize)];
+        if (tenantIds.Count == 0)
+        {
+            return [];
+        }
+
+        var normalizedTenantIds = new List<string?>(tenantIds.Count);
+        foreach (var tenantId in tenantIds)
+        {
+            var normalizedTenantId = Normalize(tenantId);
+            normalizedTenantIds.Add(normalizedTenantId);
+        }
+
         var rows = await DbContext
             .Tenants.Where(tenant => normalizedTenantIds.Contains(tenant.NormalizedTenantId))
             .OrderBy(tenant => tenant.Id)
             .Select(SummaryRow)
             .ToListAsync(cancellationToken);
 
-        return rows.Select(row => row.Projection).ToList();
+        var projections = new List<TenantSummaryProjection>(rows.Count);
+        foreach (var row in rows)
+        {
+            projections.Add(row.Projection);
+        }
+
+        return projections;
     }
 
     /// <inheritdoc />

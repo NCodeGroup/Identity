@@ -175,5 +175,14 @@ public sealed class TenantStoreProjectionTests : IAsyncLifetime
         Assert.Equal(["team-b", "team-a"], projections.Select(projection => projection.TeamId));
     }
 
+    [Fact]
+    public async Task GetSummaryProjectionsAsync_WhenNoIdentifierIsGiven_QueriesNothing()
+    {
+        var projections = await Store.GetSummaryProjectionsAsync([], CancellationToken.None);
+
+        Assert.Empty(projections);
+        Assert.Empty(ExecutedCommands);
+    }
+
     #endregion
 }

@@ -237,7 +237,8 @@ internal sealed class ConnectionStore(
             .ToListAsync(cancellationToken);
 
         // The database collation decides the order of names, so the ordinal order is fixed in memory.
-        return projections.OrderBy(projection => projection.Name, StringComparer.Ordinal).ToList();
+        projections.Sort(static (left, right) => string.CompareOrdinal(left.Name, right.Name));
+        return projections;
     }
 
     /// <inheritdoc />
@@ -259,7 +260,8 @@ internal sealed class ConnectionStore(
         var projections = await query.Select(SignInProjection).ToListAsync(cancellationToken);
 
         // The database collation decides the order of names, so the ordinal order is fixed in memory.
-        return projections.OrderBy(projection => projection.Name, StringComparer.Ordinal).ToList();
+        projections.Sort(static (left, right) => string.CompareOrdinal(left.Name, right.Name));
+        return projections;
     }
 
     /// <inheritdoc />

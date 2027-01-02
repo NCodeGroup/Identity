@@ -190,10 +190,10 @@ public sealed class DefaultRegistrationTests : IAsyncLifetime
             .GetRequiredService<IHttpMessageHandlerFactory>()
             .CreateHandler(OpenIdClientDefaults.UpstreamHttpClientName);
         var isBounded = false;
-        while (handler is DelegatingHandler delegating)
+        while (handler is DelegatingHandler { InnerHandler: { } inner } delegating)
         {
             isBounded |= delegating is ProviderResilienceHandler;
-            handler = delegating.InnerHandler!;
+            handler = inner;
         }
 
         Assert.True(isBounded);
@@ -209,8 +209,8 @@ public sealed class DefaultRegistrationTests : IAsyncLifetime
         var handler = provider
             .GetRequiredService<IHttpMessageHandlerFactory>()
             .CreateHandler(OpenIdClientDefaults.UpstreamHttpClientName);
-        while (handler is DelegatingHandler delegating)
-            handler = delegating.InnerHandler!;
+        while (handler is DelegatingHandler { InnerHandler: { } inner })
+            handler = inner;
         var socketsHandler = Assert.IsType<SocketsHttpHandler>(handler);
         Assert.NotNull(socketsHandler.ConnectCallback);
 

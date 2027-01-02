@@ -401,7 +401,7 @@ public class ClientRegistrationTests
     [Fact]
     public void Transport_WhenUnknown_Throws()
     {
-        Assert.Throws<ArgumentException>(() =>
+        var exception = Assert.Throws<ArgumentException>(() =>
             new ClientRegistration(
                 "https://issuer.example",
                 "client",
@@ -411,6 +411,8 @@ public class ClientRegistrationTests
                 Transport = "elsewhere",
             }
         );
+
+        Assert.Equal("value", exception.ParamName);
     }
 
     [Fact]

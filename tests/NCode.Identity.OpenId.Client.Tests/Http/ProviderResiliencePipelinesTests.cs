@@ -182,7 +182,11 @@ public class ProviderResiliencePipelinesTests : BaseTests, IAsyncLifetime
         var pipelines = CreatePipelines();
         using var request = new HttpRequestMessage(HttpMethod.Get, "https://op.example/jwks");
 
-        Assert.Throws<ArgumentException>(() => pipelines.Select(request, "unknown"));
+        var exception = Assert.Throws<ArgumentException>(() =>
+            pipelines.Select(request, "unknown")
+        );
+
+        Assert.Equal("transport", exception.ParamName);
     }
 
     #endregion

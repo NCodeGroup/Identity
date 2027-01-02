@@ -3773,6 +3773,18 @@
       "package": "NCode.Identity.OpenId.Abstractions"
     },
     {
+      "id": "ncode-identity-openid-connections-presentedtokenpayloads",
+      "group": "ncode-identity-openid-abstractions",
+      "type": "PresentedTokenPayloads",
+      "member": null,
+      "signatures": [
+        "public static class PresentedTokenPayloads"
+      ],
+      "summary": "Reads the payload of a presented token before any connection has verified it.",
+      "page": "/packages/openid/",
+      "package": "NCode.Identity.OpenId.Abstractions"
+    },
+    {
       "id": "ncode-identity-openid-connections-presentedtokenuses",
       "group": "ncode-identity-openid-abstractions",
       "type": "PresentedTokenUses",

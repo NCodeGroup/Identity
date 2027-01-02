@@ -355,23 +355,63 @@ public sealed class AuditStreamStoreTests : IAsyncLifetime
 
     #endregion
 
-    #region GetPageAsync Tests
+    #region GetSummaryProjectionOrDefaultAsync Tests
+
+    [Fact]
+    public async Task GetSummaryProjectionOrDefaultAsync_WithTheSameStreamIdInAnotherTenant_ReturnsThisTenantsStream()
+    {
+        await AddAsync(CreateStream("stream-1", TenantA), CancellationToken.None);
+        await AddAsync(CreateStream("stream-1", TenantB), CancellationToken.None);
+        AmbientTenantAccessor.UseTenant(TenantB);
+
+        var projection = await ReadAsync(
+            store => store.GetSummaryProjectionOrDefaultAsync("stream-1", CancellationToken.None),
+            CancellationToken.None
+        );
+
+        var tenantProjection = Assert.IsType<AuditStreamSummaryProjection>(projection);
+        Assert.Equal(TenantB, tenantProjection.TenantId);
+    }
+
+    [Fact]
+    public async Task GetSummaryProjectionOrDefaultAsync_ForAnotherTenantsStream_ReturnsNull()
+    {
+        await AddAsync(CreateStream("stream-b", TenantB), CancellationToken.None);
+        AmbientTenantAccessor.UseTenant(TenantA);
+
+        var projection = await ReadAsync(
+            store => store.GetSummaryProjectionOrDefaultAsync("stream-b", CancellationToken.None),
+            CancellationToken.None
+        );
+
+        Assert.Null(projection);
+    }
+
+    #endregion
+
+    #region GetSummaryProjectionPageAsync Tests
 
     // The page follows the surrogate keys, which the sequential generator mints in the order the streams are added.
     [Fact]
-    public async Task GetPageAsync_Always_PagesInInsertionOrder()
+    public async Task GetSummaryProjectionPageAsync_Always_PagesTheTenantsStreamsInInsertionOrder()
     {
         await AddAsync(CreateStream("stream-c"), CancellationToken.None);
+        await AddAsync(CreateStream("stream-d", TenantB), CancellationToken.None);
         await AddAsync(CreateStream("stream-a"), CancellationToken.None);
         await AddAsync(CreateStream("stream-b"), CancellationToken.None);
+        AmbientTenantAccessor.UseTenant(TenantA);
 
         var first = await ReadAsync(
-            store => store.GetPageAsync(new PageRequest { Limit = 2 }, CancellationToken.None),
+            store =>
+                store.GetSummaryProjectionPageAsync(
+                    new PageRequest { Limit = 2 },
+                    CancellationToken.None
+                ),
             CancellationToken.None
         );
         var second = await ReadAsync(
             store =>
-                store.GetPageAsync(
+                store.GetSummaryProjectionPageAsync(
                     new PageRequest { Limit = 2, Cursor = first.NextCursor },
                     CancellationToken.None
                 ),
@@ -379,9 +419,10 @@ public sealed class AuditStreamStoreTests : IAsyncLifetime
         );
 
         Assert.Equal(
-            new[] { "stream-c", "stream-a", "stream-b" },
-            first.Items.Concat(second.Items).Select(stream => stream.StreamId)
+            ["stream-c", "stream-a", "stream-b"],
+            first.Items.Concat(second.Items).Select(projection => projection.StreamId)
         );
+        Assert.Null(second.NextCursor);
     }
 
     #endregion

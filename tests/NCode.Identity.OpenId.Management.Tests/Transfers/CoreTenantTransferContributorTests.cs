@@ -3,6 +3,7 @@
 
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Microsoft.Extensions.Time.Testing;
 using NCode.Identity.OpenId.Management.Authorization;
 using NCode.Identity.OpenId.Persistence.DataContracts;
 using NCode.Identity.OpenId.Persistence.Stores;
@@ -22,6 +23,8 @@ public sealed class CoreTenantTransferContributorTests : IDisposable
     private const string ImportedPrincipalId = "imported-client-principal";
     private const string UserPrincipalId = "user-principal";
 
+    private static DateTimeOffset ImportTime { get; } = new(2027, 1, 2, 12, 0, 0, TimeSpan.Zero);
+
     private MockRepository MockRepository { get; } = new(MockBehavior.Strict);
     private Mock<IStoreManagerFactory> MockStoreManagerFactory { get; }
     private Mock<IStoreManager> MockStoreManager { get; }
@@ -31,6 +34,7 @@ public sealed class CoreTenantTransferContributorTests : IDisposable
     private Mock<IClientStore> MockClientStore { get; }
     private Mock<IClientGrantStore> MockClientGrantStore { get; }
     private Mock<IRoleAssignmentStore> MockRoleAssignmentStore { get; }
+    private Mock<IAuditStreamStore> MockAuditStreamStore { get; }
     private Mock<IAmbientTenantAccessor> MockAmbientTenantAccessor { get; }
 
     private List<string> Calls { get; } = [];
@@ -40,6 +44,7 @@ public sealed class CoreTenantTransferContributorTests : IDisposable
     private List<PersistedClient> AddedClients { get; } = [];
     private List<PersistedClientGrant> AddedClientGrants { get; } = [];
     private List<PersistedRoleAssignment> AddedRoleAssignments { get; } = [];
+    private List<PersistedAuditStream> AddedAuditStreams { get; } = [];
 
     public CoreTenantTransferContributorTests()
     {
@@ -51,13 +56,18 @@ public sealed class CoreTenantTransferContributorTests : IDisposable
         MockClientStore = MockRepository.Create<IClientStore>();
         MockClientGrantStore = MockRepository.Create<IClientGrantStore>();
         MockRoleAssignmentStore = MockRepository.Create<IRoleAssignmentStore>();
+        MockAuditStreamStore = MockRepository.Create<IAuditStreamStore>();
         MockAmbientTenantAccessor = MockRepository.Create<IAmbientTenantAccessor>();
     }
 
     public void Dispose() => MockRepository.Verify();
 
     private CoreTenantTransferContributor CreateContributor() =>
-        new(MockStoreManagerFactory.Object, MockAmbientTenantAccessor.Object);
+        new(
+            MockStoreManagerFactory.Object,
+            MockAmbientTenantAccessor.Object,
+            new FakeTimeProvider(ImportTime)
+        );
 
     #region Helpers
 
@@ -102,6 +112,10 @@ public sealed class CoreTenantTransferContributorTests : IDisposable
         MockStoreManager
             .Setup(x => x.GetStore<IRoleAssignmentStore>())
             .Returns(MockRoleAssignmentStore.Object)
+            .Verifiable();
+        MockStoreManager
+            .Setup(x => x.GetStore<IAuditStreamStore>())
+            .Returns(MockAuditStreamStore.Object)
             .Verifiable();
     }
 
@@ -216,6 +230,49 @@ public sealed class CoreTenantTransferContributorTests : IDisposable
             ConcurrencyToken = "assignment-concurrency-token",
         };
 
+    private static PersistedAuditStream CreateAuditStream() =>
+        new()
+        {
+            TenantId = TenantId,
+            StreamId = "stream-1",
+            DisplayName = "Warehouse",
+            Endpoint = "https://siem.example.com/audit",
+            IsEnabled = true,
+            CreatedTime = ImportTime.AddDays(-30),
+            ConcurrencyToken = "stream-concurrency-token",
+            SigningSecrets =
+            [
+                new PersistedAuditStreamSigningSecret
+                {
+                    SecretId = "signing-secret-1",
+                    ProtectedValue = "signing-envelope-1",
+                    CreatedTime = ImportTime.AddDays(-30),
+                    ExpiryTime = ImportTime.AddHours(1),
+                },
+                new PersistedAuditStreamSigningSecret
+                {
+                    SecretId = "signing-secret-2",
+                    ProtectedValue = "signing-envelope-2",
+                    CreatedTime = ImportTime.AddHours(-23),
+                },
+            ],
+            State = new PersistedAuditStreamState
+            {
+                TenantId = TenantId,
+                StreamId = "stream-1",
+                PositionStoredTime = ImportTime.AddHours(-1),
+                PositionEventId = Guid.CreateVersion7(),
+                NextAttemptTime = ImportTime.AddMinutes(-1),
+                ConsecutiveFailures = 2,
+                LastDeliveryTime = ImportTime.AddHours(-1),
+                LastFailureTime = ImportTime.AddMinutes(-2),
+                LastError = "http_500",
+                LeaseHolder = "replica-1",
+                LeaseExpiryTime = ImportTime.AddMinutes(1),
+                ConcurrencyToken = "state-concurrency-token",
+            },
+        };
+
     private void SetupSource()
     {
         MockTenantStore
@@ -276,6 +333,21 @@ public sealed class CoreTenantTransferContributorTests : IDisposable
                 CreateRoleAssignment("assignment-1", UserPrincipalId),
                 CreateRoleAssignment("assignment-2", ExportedPrincipalId),
             ])
+            .Verifiable();
+        MockAuditStreamStore
+            .Setup(x =>
+                x.GetPageAsync(
+                    It.Is<PageRequest>(request => request.Cursor == null && request.Limit == 100),
+                    CancellationToken.None
+                )
+            )
+            .ReturnsAsync(
+                new PagedResult<PersistedAuditStream>
+                {
+                    Items = [CreateAuditStream()],
+                    NextCursor = null,
+                }
+            )
             .Verifiable();
     }
 
@@ -346,6 +418,17 @@ public sealed class CoreTenantTransferContributorTests : IDisposable
                 {
                     Calls.Add("role-assignment");
                     AddedRoleAssignments.Add(assignment);
+                }
+            )
+            .Returns(ValueTask.CompletedTask)
+            .Verifiable();
+        MockAuditStreamStore
+            .Setup(x => x.AddAsync(It.IsAny<PersistedAuditStream>(), CancellationToken.None))
+            .Callback<PersistedAuditStream, CancellationToken>(
+                (stream, _) =>
+                {
+                    Calls.Add("audit-stream");
+                    AddedAuditStreams.Add(stream);
                 }
             )
             .Returns(ValueTask.CompletedTask)
@@ -438,6 +521,7 @@ public sealed class CoreTenantTransferContributorTests : IDisposable
         Assert.Equal("core", section.Name);
         Assert.Equal(
             [
+                "auditStreams",
                 "clientGrants",
                 "clients",
                 "connections",
@@ -492,6 +576,13 @@ public sealed class CoreTenantTransferContributorTests : IDisposable
         Assert.Equal(2, grant.GetProperty("scopes").GetArrayLength());
 
         Assert.Equal(2, section.Json.GetProperty("roleAssignments").GetArrayLength());
+
+        // The delivery state is a position in the audit store of the cell that the tenant leaves.
+        var stream = Assert.Single(section.Json.GetProperty("auditStreams").EnumerateArray());
+        Assert.Equal("stream-1", stream.GetProperty("streamId").GetString());
+        Assert.Equal(JsonValueKind.Null, stream.GetProperty("state").ValueKind);
+        var signingSecret = stream.GetProperty("signingSecrets")[0];
+        Assert.Equal("signing-envelope-1", signingSecret.GetProperty("protectedValue").GetString());
     }
 
     #endregion
@@ -573,6 +664,7 @@ public sealed class CoreTenantTransferContributorTests : IDisposable
     [InlineData("clients")]
     [InlineData("clientGrants")]
     [InlineData("roleAssignments")]
+    [InlineData("auditStreams")]
     public async Task ImportAsync_WhenARecordGroupHoldsAnotherTenant_ThrowsBeforeAnyStoreWrite(
         string group
     )
@@ -608,6 +700,7 @@ public sealed class CoreTenantTransferContributorTests : IDisposable
                 "client-grant",
                 "role-assignment",
                 "role-assignment",
+                "audit-stream",
                 "save",
             ],
             Calls
@@ -730,6 +823,40 @@ public sealed class CoreTenantTransferContributorTests : IDisposable
         Assert.Equal("client-1", grant.ClientId);
         Assert.Equal("server-1", grant.ResourceServerId);
         Assert.Equal(["read", "write"], grant.Scopes);
+
+        var sourceStream = CreateAuditStream();
+        var stream = Assert.Single(AddedAuditStreams);
+        Assert.Equal(TenantId, stream.TenantId);
+        Assert.Equal(sourceStream.StreamId, stream.StreamId);
+        Assert.Equal(sourceStream.DisplayName, stream.DisplayName);
+        Assert.Equal(sourceStream.Endpoint, stream.Endpoint);
+        Assert.Equal(sourceStream.IsEnabled, stream.IsEnabled);
+        Assert.Equal(sourceStream.CreatedTime, stream.CreatedTime);
+        Assert.Equivalent(sourceStream.SigningSecrets, stream.SigningSecrets, strict: true);
+    }
+
+    // The cell can hold records of an earlier stay of the tenant, which a position before the import would send again.
+    [Fact]
+    public async Task ImportAsync_WhenTheSectionHoldsAnAuditStream_StartsItAtTheImport()
+    {
+        var section = await ExportSectionAsync(CancellationToken.None);
+        SetupTarget();
+
+        await CreateContributor().ImportAsync(TenantId, section, CancellationToken.None);
+
+        var stream = Assert.Single(AddedAuditStreams);
+        var state = Assert.IsType<PersistedAuditStreamState>(stream.State);
+        Assert.Equal(TenantId, state.TenantId);
+        Assert.Equal("stream-1", state.StreamId);
+        Assert.Equal(ImportTime, state.PositionStoredTime);
+        Assert.Equal(Guid.Empty, state.PositionEventId);
+        Assert.Equal(ImportTime, state.NextAttemptTime);
+        Assert.Equal(0, state.ConsecutiveFailures);
+        Assert.Null(state.LastDeliveryTime);
+        Assert.Null(state.LastFailureTime);
+        Assert.Null(state.LastError);
+        Assert.Null(state.LeaseHolder);
+        Assert.Null(state.LeaseExpiryTime);
     }
 
     #endregion

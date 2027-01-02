@@ -296,7 +296,11 @@ public sealed class TenantTransferKeyCustodyTests
             .ReturnsAsync(storeManager.Object);
         var accessor = new Mock<IAmbientTenantAccessor>();
         accessor.Setup(x => x.BeginScope(TenantId)).Returns(new Mock<IDisposable>().Object);
-        var contributor = new CoreTenantTransferContributor(factory.Object, accessor.Object);
+        var contributor = new CoreTenantTransferContributor(
+            factory.Object,
+            accessor.Object,
+            TimeProvider.System
+        );
 
         var exported = CreateTenant();
         exported.KeyCustody = TenantKeyCustody.Outgoing;
@@ -310,6 +314,7 @@ public sealed class TenantTransferKeyCustodyTests
                 clients = Array.Empty<PersistedClient>(),
                 clientGrants = Array.Empty<PersistedClientGrant>(),
                 roleAssignments = Array.Empty<PersistedRoleAssignment>(),
+                auditStreams = Array.Empty<PersistedAuditStream>(),
             },
             new JsonSerializerOptions(JsonSerializerDefaults.Web)
         );

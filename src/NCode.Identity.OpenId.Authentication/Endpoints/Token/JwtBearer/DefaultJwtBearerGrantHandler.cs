@@ -157,7 +157,7 @@ internal class DefaultJwtBearerGrantHandler(
         var createdWhen = TimeProvider.GetUtcNowWithPrecisionInSeconds();
         var authenticationProperties = new AuthenticationProperties
         {
-            IssuedUtc = ReadAuthTime(payload, createdWhen),
+            IssuedUtc = PresentedSubjects.ReadAuthTime(payload, createdWhen),
         };
         authenticationProperties.SetString(
             OpenIdConstants.AuthenticationPropertyItems.TenantId,
@@ -290,33 +290,6 @@ internal class DefaultJwtBearerGrantHandler(
         }
 
         return start is { } lifetimeStart && expiresAt - lifetimeStart <= maxLifetime;
-    }
-
-    /// <summary>
-    /// Reads when the subject authenticated: the assertion's authentication time, else its issued-at time, and never
-    /// later than the request.
-    /// </summary>
-    /// <param name="payload">The assertion's payload.</param>
-    /// <param name="createdWhen">When the request was created.</param>
-    /// <returns>The authentication time.</returns>
-    private static DateTimeOffset ReadAuthTime(JsonElement payload, DateTimeOffset createdWhen)
-    {
-        DateTimeOffset? authTime = null;
-        if (
-            payload.TryGetPropertyNumericDate(
-                JoseClaimNames.Payload.AuthTime,
-                out var authenticatedAt
-            )
-        )
-        {
-            authTime = authenticatedAt;
-        }
-        else if (payload.TryGetPropertyNumericDate(JoseClaimNames.Payload.Iat, out var issuedAt))
-        {
-            authTime = issuedAt;
-        }
-
-        return authTime is { } value && value < createdWhen ? value : createdWhen;
     }
 
     /// <summary>

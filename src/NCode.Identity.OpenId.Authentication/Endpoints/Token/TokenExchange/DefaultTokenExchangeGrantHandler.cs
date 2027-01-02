@@ -613,26 +613,10 @@ internal class DefaultTokenExchangeGrantHandler(
         JsonElement payload,
         bool isPresentedToken,
         DateTimeOffset createdWhen
-    )
-    {
-        var authTime = ReadAuthTime(payload);
-        if (!isPresentedToken)
-        {
-            return authTime ?? createdWhen;
-        }
-
-        if (authTime is null)
-        {
-            authTime = payload.TryGetPropertyNumericDate(
-                JoseClaimNames.Payload.Iat,
-                out var issuedAt
-            )
-                ? issuedAt
-                : null;
-        }
-
-        return authTime is { } value && value < createdWhen ? value : createdWhen;
-    }
+    ) =>
+        isPresentedToken
+            ? PresentedSubjects.ReadAuthTime(payload, createdWhen)
+            : ReadAuthTime(payload) ?? createdWhen;
 
     /// <summary>
     /// Gets the subject of the exchange with the identifier of the connection it signed in through, which the subject

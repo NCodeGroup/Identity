@@ -92,25 +92,9 @@ internal class DefaultSubjectTokenValidator(
         CancellationToken cancellationToken
     ) => ValidateIssuedAsync(openIdContext, token, tokenTypeIdentifier, cancellationToken);
 
-    private bool TryReadForeignIssuer(OpenIdContext openIdContext, string token)
-    {
-        foreach (var strategy in StrategyCatalog.Strategies)
-        {
-            if (strategy is not IPresentedTokenStrategy presentedStrategy)
-            {
-                continue;
-            }
-
-            if (!presentedStrategy.TryReadIssuer(token, out var issuer))
-            {
-                continue;
-            }
-
-            return !string.Equals(issuer, openIdContext.Tenant.Issuer, StringComparison.Ordinal);
-        }
-
-        return false;
-    }
+    private bool TryReadForeignIssuer(OpenIdContext openIdContext, string token) =>
+        PresentedSubjects.TryReadUnverifiedIssuer(StrategyCatalog.Strategies, token, out var issuer)
+        && !string.Equals(issuer, openIdContext.Tenant.Issuer, StringComparison.Ordinal);
 
     private async ValueTask<SubjectTokenValidationResult> ValidateIssuedAsync(
         OpenIdContext openIdContext,

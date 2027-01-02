@@ -10,6 +10,7 @@ using NCode.Identity.OpenId.Connections;
 using NCode.Identity.OpenId.Contexts;
 using NCode.Identity.OpenId.Settings;
 using NCode.Jose;
+using NCode.Jose.Json;
 
 namespace NCode.Identity.OpenId.Authentication.Connections;
 
@@ -110,8 +111,7 @@ internal class DefaultPresentedTokenValidator(
 
         var strategies = GetPresentedTokenStrategies();
 
-        var issuer = ReadIssuer(strategies, token);
-        if (issuer is null)
+        if (!PresentedSubjects.TryReadUnverifiedIssuer(strategies, token, out var issuer))
             return Refuse(Unreadable, null);
 
         var allowed = await GetAllowedAsync(
@@ -220,21 +220,6 @@ internal class DefaultPresentedTokenValidator(
         }
 
         return strategies;
-    }
-
-    /// <summary>
-    /// Reads the unverified issuer of a token through the first strategy that can read one.
-    /// </summary>
-    /// <returns>The issuer, or <see langword="null"/> when no strategy can read one.</returns>
-    private static string? ReadIssuer(List<IPresentedTokenStrategy> strategies, string token)
-    {
-        foreach (var strategy in strategies)
-        {
-            if (strategy.TryReadIssuer(token, out var issuer))
-                return issuer;
-        }
-
-        return null;
     }
 
     /// <summary>
@@ -476,13 +461,13 @@ internal class DefaultPresentedTokenValidator(
         }
 
         // The provider's application acting for itself is not an end user.
-        if (TryReadString(payload, JoseClaimNames.Payload.Sub, out var subject))
+        if (payload.TryGetNonEmptyString(JoseClaimNames.Payload.Sub, out var subject))
         {
             var isClientId =
-                TryReadString(payload, JoseClaimNames.Payload.ClientId, out var clientId)
+                payload.TryGetNonEmptyString(JoseClaimNames.Payload.ClientId, out var clientId)
                 && string.Equals(subject, clientId, StringComparison.Ordinal);
             var isAuthorizedParty =
-                TryReadString(payload, JoseClaimNames.Payload.Azp, out var authorizedParty)
+                payload.TryGetNonEmptyString(JoseClaimNames.Payload.Azp, out var authorizedParty)
                 && string.Equals(subject, authorizedParty, StringComparison.Ordinal);
             if (isClientId || isAuthorizedParty)
                 return ClientToken;
@@ -522,7 +507,7 @@ internal class DefaultPresentedTokenValidator(
         if (HasClaim(payload, JoseClaimNames.Payload.ClientId))
         {
             var isSameClient =
-                TryReadString(payload, JoseClaimNames.Payload.ClientId, out var clientId)
+                payload.TryGetNonEmptyString(JoseClaimNames.Payload.ClientId, out var clientId)
                 && string.Equals(clientId, openIdClient.ClientId, StringComparison.Ordinal);
             if (!isSameClient)
                 return ClientMismatch;
@@ -664,29 +649,6 @@ internal class DefaultPresentedTokenValidator(
 
         return payload.TryGetProperty(name, out var element)
             && element.ValueKind != JsonValueKind.Null;
-    }
-
-    /// <summary>
-    /// Reads a claim that is a non-empty string.
-    /// </summary>
-    private static bool TryReadString(JsonElement payload, string name, out string value)
-    {
-        value = string.Empty;
-        if (
-            payload.ValueKind != JsonValueKind.Object
-            || !payload.TryGetProperty(name, out var element)
-        )
-            return false;
-
-        if (element.ValueKind != JsonValueKind.String)
-            return false;
-
-        var text = element.GetString();
-        if (string.IsNullOrEmpty(text))
-            return false;
-
-        value = text;
-        return true;
     }
 
     /// <summary>

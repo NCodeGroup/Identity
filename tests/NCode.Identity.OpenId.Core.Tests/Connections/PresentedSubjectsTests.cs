@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 using System.Security.Claims;
+using System.Text.Json;
 using Moq;
 using NCode.Identity.OpenId.Connections;
 using NCode.Identity.OpenId.Contexts;
@@ -103,6 +104,117 @@ public class PresentedSubjectsTests : BaseTests
         );
 
         Assert.Equal("principal-1", result);
+    }
+
+    #endregion
+
+    #region TryReadUnverifiedIssuer Tests
+
+    [Fact]
+    public void TryReadUnverifiedIssuer_WhenTheFirstStrategyCannotRead_UsesTheNextThatCan()
+    {
+        const string token = "token";
+        const string issuer = "https://upstream.test";
+        var first = CreateStrictMock<IPresentedTokenStrategy>();
+        string? none;
+        first.Setup(x => x.TryReadIssuer(token, out none)).Returns(false).Verifiable();
+        var second = CreateStrictMock<IPresentedTokenStrategy>();
+        string? read = issuer;
+        second.Setup(x => x.TryReadIssuer(token, out read)).Returns(true).Verifiable();
+
+        var result = PresentedSubjects.TryReadUnverifiedIssuer(
+            [first.Object, second.Object],
+            token,
+            out var actual
+        );
+
+        Assert.True(result);
+        Assert.Equal(issuer, actual);
+    }
+
+    [Fact]
+    public void TryReadUnverifiedIssuer_WhenNoStrategyCanRead_ReturnsFalse()
+    {
+        const string token = "token";
+        var strategy = CreateStrictMock<IPresentedTokenStrategy>();
+        string? none;
+        strategy.Setup(x => x.TryReadIssuer(token, out none)).Returns(false).Verifiable();
+
+        var result = PresentedSubjects.TryReadUnverifiedIssuer(
+            [strategy.Object],
+            token,
+            out var actual
+        );
+
+        Assert.False(result);
+        Assert.Null(actual);
+    }
+
+    [Fact]
+    public void TryReadUnverifiedIssuer_WhenAStrategyJudgesNoPresentedToken_SkipsIt()
+    {
+        const string token = "token";
+        const string issuer = "https://upstream.test";
+        var plain = CreateStrictMock<IConnectionStrategy>();
+        var presented = CreateStrictMock<IPresentedTokenStrategy>();
+        string? read = issuer;
+        presented.Setup(x => x.TryReadIssuer(token, out read)).Returns(true).Verifiable();
+
+        var result = PresentedSubjects.TryReadUnverifiedIssuer(
+            [plain.Object, presented.Object],
+            token,
+            out var actual
+        );
+
+        Assert.True(result);
+        Assert.Equal(issuer, actual);
+    }
+
+    #endregion
+
+    #region ReadAuthTime Tests
+
+    private static DateTimeOffset RequestTime { get; } =
+        DateTimeOffset.FromUnixTimeSeconds(2_000_000_000);
+
+    [Fact]
+    public void ReadAuthTime_WhenTheTokenHasAnAuthTime_ReturnsIt()
+    {
+        var payload = JsonElement.Parse("""{"auth_time":1900000000,"iat":1800000000}""");
+
+        var result = PresentedSubjects.ReadAuthTime(payload, RequestTime);
+
+        Assert.Equal(DateTimeOffset.FromUnixTimeSeconds(1_900_000_000), result);
+    }
+
+    [Fact]
+    public void ReadAuthTime_WhenThereIsNoAuthTime_UsesIat()
+    {
+        var payload = JsonElement.Parse("""{"iat":1800000000}""");
+
+        var result = PresentedSubjects.ReadAuthTime(payload, RequestTime);
+
+        Assert.Equal(DateTimeOffset.FromUnixTimeSeconds(1_800_000_000), result);
+    }
+
+    [Fact]
+    public void ReadAuthTime_WhenTheTimeIsLaterThanTheRequest_ReturnsTheRequestTime()
+    {
+        var payload = JsonElement.Parse("""{"auth_time":2100000000}""");
+
+        var result = PresentedSubjects.ReadAuthTime(payload, RequestTime);
+
+        Assert.Equal(RequestTime, result);
+    }
+
+    [Fact]
+    public void ReadAuthTime_WhenThereIsNeither_ReturnsTheRequestTime()
+    {
+        var payload = JsonElement.Parse("""{}""");
+
+        var result = PresentedSubjects.ReadAuthTime(payload, RequestTime);
+
+        Assert.Equal(RequestTime, result);
     }
 
     #endregion

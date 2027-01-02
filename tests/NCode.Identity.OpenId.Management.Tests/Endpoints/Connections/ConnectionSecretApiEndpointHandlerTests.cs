@@ -318,6 +318,13 @@ public sealed class ConnectionSecretApiEndpointHandlerTests : IDisposable
             EncodedValue = $"envelope-of-{secretId}",
         }.Build();
 
+    private static SecretMetadataProjection CreateSharedProjection() =>
+        new PersistedSecretBuilder
+        {
+            SecretId = SecretId,
+            ConcurrencyToken = $"token-of-{SecretId}",
+        }.BuildMetadataProjection();
+
     private static PersistedSecret CreateKeyPair(string secretId = SecretId) =>
         new PersistedSecretBuilder
         {
@@ -397,8 +404,10 @@ public sealed class ConnectionSecretApiEndpointHandlerTests : IDisposable
         SetupAuthorization(Operations.Read);
         SetupStore();
         MockStore
-            .Setup(x => x.GetSecretsOrDefaultAsync(ConnectionId, It.IsAny<CancellationToken>()))
-            .ReturnsAsync((PersistedConnectionSecrets?)null)
+            .Setup(x =>
+                x.GetSecretsProjectionOrDefaultAsync(ConnectionId, It.IsAny<CancellationToken>())
+            )
+            .ReturnsAsync((ConnectionSecretsProjection?)null)
             .Verifiable();
 
         var result = await Handler.GetSecretsAsync(
@@ -412,13 +421,23 @@ public sealed class ConnectionSecretApiEndpointHandlerTests : IDisposable
     }
 
     [Fact]
-    public async Task GetSecretsAsync_WhenAuthorized_ReturnsTheMetadataAlone()
+    public async Task GetSecretsAsync_WhenAuthorized_ReturnsTheMetadata()
     {
         SetupAuthorization(Operations.Read);
         SetupStore();
         MockStore
-            .Setup(x => x.GetSecretsOrDefaultAsync(ConnectionId, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(CreateConnection(CreateShared()).Secrets)
+            .Setup(x =>
+                x.GetSecretsProjectionOrDefaultAsync(ConnectionId, It.IsAny<CancellationToken>())
+            )
+            .ReturnsAsync(
+                new ConnectionSecretsProjection
+                {
+                    TenantId = TenantId,
+                    ConnectionId = ConnectionId,
+                    ConcurrencyToken = "secrets-ct",
+                    Secrets = [CreateSharedProjection()],
+                }
+            )
             .Verifiable();
 
         var result = await Handler.GetSecretsAsync(
@@ -433,7 +452,7 @@ public sealed class ConnectionSecretApiEndpointHandlerTests : IDisposable
         Assert.Equal(TenantId, resource.TenantId);
         Assert.Equal(ConnectionId, resource.ConnectionId);
         Assert.Equal(SecretId, Assert.Single(resource.Secrets).SecretId);
-        Assert.DoesNotContain("envelope", JsonSerializer.Serialize(resource));
+        Assert.Equal("secrets-ct", resource.ConcurrencyToken);
     }
 
     #endregion
@@ -441,22 +460,19 @@ public sealed class ConnectionSecretApiEndpointHandlerTests : IDisposable
     #region GetSecretAsync Tests
 
     [Fact]
-    public async Task GetSecretAsync_WhenAuthorized_ReturnsTheMetadataAlone()
+    public async Task GetSecretAsync_WhenAuthorized_ReturnsTheMetadata()
     {
         SetupAuthorization(Operations.Read);
         SetupStore();
         MockStore
             .Setup(x =>
-                x.GetSecretOrDefaultAsync(ConnectionId, SecretId, It.IsAny<CancellationToken>())
+                x.GetSecretProjectionOrDefaultAsync(
+                    ConnectionId,
+                    SecretId,
+                    It.IsAny<CancellationToken>()
+                )
             )
-            .ReturnsAsync(
-                new PersistedConnectionSecret
-                {
-                    TenantId = TenantId,
-                    ConnectionId = ConnectionId,
-                    Value = CreateShared(),
-                }
-            )
+            .ReturnsAsync(CreateSharedProjection())
             .Verifiable();
 
         var result = await Handler.GetSecretAsync(
@@ -470,7 +486,7 @@ public sealed class ConnectionSecretApiEndpointHandlerTests : IDisposable
         var resource = Assert.IsType<JsonHttpResult<SecretResource>>(result).Value;
         Assert.NotNull(resource);
         Assert.Equal(SecretId, resource.SecretId);
-        Assert.DoesNotContain("envelope", JsonSerializer.Serialize(resource));
+        Assert.Equal($"token-of-{SecretId}", resource.ConcurrencyToken);
     }
 
     [Fact]
@@ -480,9 +496,13 @@ public sealed class ConnectionSecretApiEndpointHandlerTests : IDisposable
         SetupStore();
         MockStore
             .Setup(x =>
-                x.GetSecretOrDefaultAsync(ConnectionId, SecretId, It.IsAny<CancellationToken>())
+                x.GetSecretProjectionOrDefaultAsync(
+                    ConnectionId,
+                    SecretId,
+                    It.IsAny<CancellationToken>()
+                )
             )
-            .ReturnsAsync((PersistedConnectionSecret?)null)
+            .ReturnsAsync((SecretMetadataProjection?)null)
             .Verifiable();
 
         var result = await Handler.GetSecretAsync(

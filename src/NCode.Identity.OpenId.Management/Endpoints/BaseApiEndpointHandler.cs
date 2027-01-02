@@ -363,7 +363,17 @@ internal abstract class BaseApiEndpointHandler : ManagementApiEndpointHandler
     /// <returns>The mapped read-only collection of <see cref="SecretResource"/> instances.</returns>
     internal virtual IReadOnlyCollection<SecretResource> ToSecretsResource(
         IReadOnlyList<SecretMetadataProjection> secrets
-    ) => secrets.Select(ToSecretResource).ToList();
+    )
+    {
+        var resources = new List<SecretResource>(secrets.Count);
+        foreach (var secret in secrets)
+        {
+            var resource = ToSecretResource(secret);
+            resources.Add(resource);
+        }
+
+        return resources;
+    }
 
     /// <summary>
     /// Maps a single <see cref="PersistedSecret"/> instance to its <see cref="SecretResource"/> representation.

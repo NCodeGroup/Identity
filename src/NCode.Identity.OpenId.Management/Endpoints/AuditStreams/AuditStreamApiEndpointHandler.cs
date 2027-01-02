@@ -326,6 +326,20 @@ internal class AuditStreamApiEndpointHandler(
             }
             : null;
 
+        var signingSecrets = new List<AuditStreamSigningSecretProjection>(
+            stream.SigningSecrets.Count
+        );
+        foreach (var secret in stream.SigningSecrets)
+        {
+            var signingSecret = new AuditStreamSigningSecretProjection
+            {
+                SecretId = secret.SecretId,
+                CreatedTime = secret.CreatedTime,
+                ExpiryTime = secret.ExpiryTime,
+            };
+            signingSecrets.Add(signingSecret);
+        }
+
         var projection = new AuditStreamSummaryProjection
         {
             TenantId = stream.TenantId,
@@ -335,15 +349,7 @@ internal class AuditStreamApiEndpointHandler(
             Endpoint = stream.Endpoint,
             IsEnabled = stream.IsEnabled,
             CreatedTime = stream.CreatedTime,
-            SigningSecrets =
-            [
-                .. stream.SigningSecrets.Select(secret => new AuditStreamSigningSecretProjection
-                {
-                    SecretId = secret.SecretId,
-                    CreatedTime = secret.CreatedTime,
-                    ExpiryTime = secret.ExpiryTime,
-                }),
-            ],
+            SigningSecrets = signingSecrets,
             Delivery = delivery,
         };
         return ToAuditStreamResource(projection);
@@ -355,25 +361,30 @@ internal class AuditStreamApiEndpointHandler(
     /// </summary>
     /// <param name="stream">The <see cref="AuditStreamSummaryProjection"/> to map.</param>
     /// <returns>The mapped <see cref="AuditStreamResource"/>.</returns>
-    internal virtual AuditStreamResource ToAuditStreamResource(
-        AuditStreamSummaryProjection stream
-    ) =>
-        new()
+    internal virtual AuditStreamResource ToAuditStreamResource(AuditStreamSummaryProjection stream)
+    {
+        var signingSecrets = new List<AuditStreamSigningSecretResource>(
+            stream.SigningSecrets.Count
+        );
+        foreach (var secret in stream.SigningSecrets)
+        {
+            var signingSecret = new AuditStreamSigningSecretResource
+            {
+                SecretId = secret.SecretId,
+                CreatedTime = secret.CreatedTime,
+                ExpiryTime = secret.ExpiryTime,
+            };
+            signingSecrets.Add(signingSecret);
+        }
+
+        return new AuditStreamResource
         {
             StreamId = stream.StreamId,
             DisplayName = stream.DisplayName,
             Endpoint = stream.Endpoint,
             IsEnabled = stream.IsEnabled,
             CreatedTime = stream.CreatedTime,
-            SigningSecrets =
-            [
-                .. stream.SigningSecrets.Select(secret => new AuditStreamSigningSecretResource
-                {
-                    SecretId = secret.SecretId,
-                    CreatedTime = secret.CreatedTime,
-                    ExpiryTime = secret.ExpiryTime,
-                }),
-            ],
+            SigningSecrets = signingSecrets,
             Delivery = new AuditStreamDeliveryResource
             {
                 LastDeliveryTime = stream.Delivery?.LastDeliveryTime,
@@ -383,6 +394,7 @@ internal class AuditStreamApiEndpointHandler(
                 NextAttemptTime = stream.Delivery?.NextAttemptTime ?? stream.CreatedTime,
             },
         };
+    }
 
     /// <summary>
     /// Lists the audit streams of a tenant.

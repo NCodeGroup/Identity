@@ -15,6 +15,7 @@ using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Options;
 using NCode.Buffers;
 using NCode.Identity.AspNetCore;
 using NCode.Identity.Dispatch;
@@ -1674,7 +1675,8 @@ public class HostApplicationFactory : WebApplicationFactory<HostApiMarker>
             // seeder sees an empty set of clients).
             if (!SeedsDeveloperClients)
             {
-                serviceCollection.AddSingleton(new DeveloperInteractiveSeedOptions());
+                var noDeveloperClients = Options.Create(new DeveloperInteractiveSeedOptions());
+                serviceCollection.AddSingleton(noDeveloperClients);
             }
 
             // The stubs replace the SSRF-guarded client's primary handler (GuardedHttpClient.Name, ADR-1315), so a

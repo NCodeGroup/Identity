@@ -52,8 +52,8 @@ internal class DefaultIssuedTokenValidator(
                 ? tenantKeys
                 : [.. tenantKeys, .. options.AdditionalDecryptionKeys];
 
-        // The realm and ownership handlers read roles with ClaimsPrincipal.IsInRole, which keys off the identity's
-        // role-claim type; align it with the token's 'role' claim so a 'GlobalAdmin' role is recognized.
+        // ClaimsPrincipal.IsInRole keys off the identity's role-claim type, so it is aligned with the token's 'role'
+        // claim for a consumer that reads it. No management authority comes from the claim (ADR-1417).
         var parameters = new JwtValidationParameters
         {
             RoleClaimType = JoseClaimNames.Payload.Role,

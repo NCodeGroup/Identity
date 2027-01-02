@@ -1,11 +1,11 @@
 ---
-description: "NCode.Identity C# conventions for tests that drive a protocol flow."
-applyTo: "tests/NCode.Identity.OpenId.Integration.Tests/**/*.cs,tests/NCode.Identity.Server.Tests/**/*.cs"
+description: "NCode.Identity C# conventions for tests that drive a protocol flow or serve revocation data."
+applyTo: "tests/NCode.Identity.OpenId.Integration.Tests/**/*.cs,tests/NCode.Identity.Server.Tests/**/*.cs,tests/NCode.Identity.OpenId.Core.Tests/**/*.cs,tests/NCode.Identity.OpenId.Management.Tests/**/*.cs"
 ---
 
 # C# conventions: testing protocol
 
-NCode.Identity's rules for tests that drive a protocol flow. They add to
+NCode.Identity's rules for tests that drive a protocol flow or serve revocation data. They add to
 [`csharp-testing.instructions.md`](csharp-testing.instructions.md), whose legend and precedence they share.
 
 - 👁 **Seed through the provider before a relying party under test calls it.** A BFF or a protocol client bounds its

@@ -12,6 +12,7 @@ using NCode.Buffers;
 using NCode.Identity.Bff;
 using NCode.Identity.ManagementConsole;
 using NCode.Identity.OpenId.Integration.Tests.Infrastructure;
+using NCode.Identity.OpenId.Management;
 using Xunit;
 
 namespace NCode.Identity.OpenId.Integration.Tests.ManagementConsole;
@@ -97,6 +98,58 @@ public class ManagementConsoleEndToEndTests
         }
     }
 
+    private static async ValueTask SignInToConsoleAsync(
+        HttpClient providerBrowser,
+        HttpClient consoleBrowser,
+        Dictionary<string, string> consoleCookies,
+        string userName,
+        string password,
+        CancellationToken cancellationToken
+    )
+    {
+        var providerSession = await InteractiveLogin.SignInAsync(
+            providerBrowser,
+            userName,
+            password,
+            cancellationToken
+        );
+
+        using var login = await SendAsync(
+            consoleBrowser,
+            consoleCookies,
+            HttpMethod.Get,
+            $"{BffDefaults.EndpointPrefix}/login?returnUrl=%2Fteams",
+            [],
+            cancellationToken
+        );
+        Assert.Equal(HttpStatusCode.Redirect, login.StatusCode);
+        var authorizeUri = login.Headers.Location;
+        Assert.NotNull(authorizeUri);
+
+        using var authorizeRequest = new HttpRequestMessage(HttpMethod.Get, authorizeUri);
+        authorizeRequest.Headers.Add(
+            "Cookie",
+            $"{InteractiveLogin.SessionCookieName}={providerSession}"
+        );
+        using var authorize = await providerBrowser.SendAsync(authorizeRequest, cancellationToken);
+        Assert.Equal(HttpStatusCode.SeeOther, authorize.StatusCode);
+        var callbackUri = authorize.Headers.Location;
+        Assert.NotNull(callbackUri);
+        Assert.StartsWith(CallbackUri, callbackUri.OriginalString, StringComparison.Ordinal);
+
+        using var callback = await SendAsync(
+            consoleBrowser,
+            consoleCookies,
+            HttpMethod.Get,
+            callbackUri.PathAndQuery,
+            [],
+            cancellationToken
+        );
+        Assert.Equal(HttpStatusCode.Redirect, callback.StatusCode);
+        Assert.Equal("/teams", callback.Headers.Location?.OriginalString);
+        Assert.Contains(SessionCookieName, consoleCookies.Keys);
+    }
+
     #region Login Tests
 
     [Fact]
@@ -134,47 +187,14 @@ public class ManagementConsoleEndToEndTests
         );
         var consoleCookies = new Dictionary<string, string>(StringComparer.Ordinal);
 
-        var providerSession = await InteractiveLogin.SignInAsync(
+        await SignInToConsoleAsync(
             providerBrowser,
+            consoleBrowser,
+            consoleCookies,
             UserName,
             Password,
             CancellationToken.None
         );
-
-        using var login = await SendAsync(
-            consoleBrowser,
-            consoleCookies,
-            HttpMethod.Get,
-            $"{BffDefaults.EndpointPrefix}/login?returnUrl=%2Fteams",
-            [],
-            CancellationToken.None
-        );
-        Assert.Equal(HttpStatusCode.Redirect, login.StatusCode);
-        var authorizeUri = login.Headers.Location;
-        Assert.NotNull(authorizeUri);
-
-        using var authorizeRequest = new HttpRequestMessage(HttpMethod.Get, authorizeUri);
-        authorizeRequest.Headers.Add(
-            "Cookie",
-            $"{InteractiveLogin.SessionCookieName}={providerSession}"
-        );
-        using var authorize = await providerBrowser.SendAsync(authorizeRequest);
-        Assert.Equal(HttpStatusCode.SeeOther, authorize.StatusCode);
-        var callbackUri = authorize.Headers.Location;
-        Assert.NotNull(callbackUri);
-        Assert.StartsWith(CallbackUri, callbackUri.OriginalString, StringComparison.Ordinal);
-
-        using var callback = await SendAsync(
-            consoleBrowser,
-            consoleCookies,
-            HttpMethod.Get,
-            callbackUri.PathAndQuery,
-            [],
-            CancellationToken.None
-        );
-        Assert.Equal(HttpStatusCode.Redirect, callback.StatusCode);
-        Assert.Equal("/teams", callback.Headers.Location?.OriginalString);
-        Assert.Contains(SessionCookieName, consoleCookies.Keys);
 
         using var user = await SendAsync(
             consoleBrowser,
@@ -218,6 +238,59 @@ public class ManagementConsoleEndToEndTests
         var payload = JsonElement.Parse(payloadBytes);
         var htu = payload.GetProperty("htu").GetString();
         Assert.Equal("http://localhost/api/me", htu);
+    }
+
+    [Fact]
+    public async Task Login_AsTheSeededDeveloperAdministrator_HoldsGlobalAdminInTheConsole()
+    {
+        using var clientKey = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        await using var provider = new ManagementConsoleSeedingHostApplicationFactory(
+            CreateClientJwks(clientKey),
+            Password
+        );
+        using var providerBrowser = provider.CreateClient(
+            new WebApplicationFactoryClientOptions
+            {
+                AllowAutoRedirect = false,
+                HandleCookies = false,
+            }
+        );
+        await using var console = new ManagementConsoleApplicationFactory(provider, clientKey);
+        using var consoleBrowser = console.CreateClient(
+            new WebApplicationFactoryClientOptions
+            {
+                BaseAddress = new Uri("https://localhost:5005/"),
+                AllowAutoRedirect = false,
+                HandleCookies = false,
+            }
+        );
+        var consoleCookies = new Dictionary<string, string>(StringComparer.Ordinal);
+
+        await SignInToConsoleAsync(
+            providerBrowser,
+            consoleBrowser,
+            consoleCookies,
+            "admin",
+            Password,
+            CancellationToken.None
+        );
+
+        using var management = await SendAsync(
+            consoleBrowser,
+            consoleCookies,
+            HttpMethod.Get,
+            $"{ManagementConsoleDefaults.ApiPath}/me",
+            [(BffDefaults.AntiforgeryHeaderName, BffDefaults.AntiforgeryHeaderValue)],
+            CancellationToken.None
+        );
+        Assert.Equal(HttpStatusCode.OK, management.StatusCode);
+        var managementBody = await management.Content.ReadAsStringAsync();
+        var caller = JsonElement.Parse(managementBody);
+        // The console's home reads this flag, and shows a caller without it and without a team or tenant that it holds
+        // no role.
+        Assert.True(caller.GetProperty("isPlatformAdministrator").GetBoolean());
+        var assignment = Assert.Single(caller.GetProperty("assignments").EnumerateArray());
+        Assert.Equal(BuiltInRoles.GlobalAdmin, assignment.GetProperty("roleName").GetString());
     }
 
     #endregion

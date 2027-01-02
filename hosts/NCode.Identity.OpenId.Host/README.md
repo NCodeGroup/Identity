@@ -250,10 +250,11 @@ On first run the AppHost writes `bootstrap-admin-secret` and `admin-password` be
 `~/Library/Application Support` on macOS) and hands them to the hosts. It also writes `mgmt-client.pem` and
 `mgmt-dpop.pem`, the management console's client and DPoP keys, and hands the public key set of the client key to this
 host's developer seed. Sign in to the management console at `https://localhost:5005` as `admin` with the text of
-`admin-password`. The `bootstrap-admin` client authenticates with `client_secret_basic` and the text of
-`bootstrap-admin-secret`, which the API reference prefills when `LocalDevelopment:Enabled` is set. Delete a file and
-restart the AppHost to get a new value; the developer seed updates the console's registered key on that start when
-`mgmt-client.pem` is the file deleted.
+`admin-password`; the account holds the `GlobalAdmin` role at the platform. The `bootstrap-admin` client authenticates
+with `client_secret_basic` and the text of `bootstrap-admin-secret`, which the API reference prefills when
+`LocalDevelopment:Enabled` is set. Delete a file and restart the AppHost to get a new value; the developer seed updates
+the console's registered key on that start when `mgmt-client.pem` is the file deleted. The seed never changes a stored
+account's password, so a new `admin-password` also needs `build/dev-db-reset.ps1`, which erases the local database.
 
 A host run without the AppHost has no credential in its launch profiles, so set them in its user secrets (loaded in
 Development only):

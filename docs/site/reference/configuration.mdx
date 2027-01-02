@@ -956,7 +956,8 @@ it. It seeds public single-page-application clients, confidential BFF clients an
 exercises the interactive authorization code flow and every frontend surface. Each part is inert unless its inputs are
 configured. A host refuses the section unless `LocalDevelopment:Enabled` is set.
 
-- `TenantId` (string; required when there is anything to seed): the identifier of the one tenant to seed into.
+- `TenantId` (string; required when there is anything to seed): the identifier of the one tenant to seed into. It must
+  name the control-plane tenant when an administrator is seeded, and the host refuses to start otherwise.
 - `SpaClients` (list, empty): the public single-page-application clients, one per interactive frontend surface. An entry
   holds `ClientId` (string), `RedirectUris` (list of strings) and `RequireConsent` (boolean, `false`), and the host
   skips an entry that sets no client identifier or no redirect URI. There are no built-in clients.
@@ -965,7 +966,8 @@ configured. A host refuses the section unless `LocalDevelopment:Enabled` is set.
   `RedirectUris` (list of strings), `PostLogoutRedirectUris` (list of strings) and `BackchannelLogoutUri` (string,
   unset). The host skips an entry that sets no client identifier, key set or redirect URI. A stored client that differs
   from its entry is replaced.
-- `AdminUserName` (string, `admin`): the administrator user name to seed. Empty, the host seeds no user.
+- `AdminUserName` (string, `admin`): the administrator user name to seed. Empty, the host seeds no user. The user holds
+  the `GlobalAdmin` role at the platform.
 - `AdminEmail` (string, `admin@localhost`): the administrator email address.
 - `AdminPassword` (string, unset): the administrator password. Unset, the host seeds no user, and there is no default
   password.

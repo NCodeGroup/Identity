@@ -75,11 +75,14 @@ contributor has the whole loop:
   scripts read it.
 - **A rule loads with the code it governs.** A rule for one kind of C# code is in a topic file,
   `csharp-<topic>.instructions.md`, whose `applyTo` names that code, so an agent's context holds the rules its files
-  need. The core file's index names the change that needs each topic, for the code no path shows.
+  need. A testing topic's `applyTo` names every test project that holds a test its rules govern, such as each project
+  that tests a built frontend bundle. The core file's index names the change that needs each topic, for the code no path
+  shows.
 - **A check keeps every instruction file reachable.** The Definition of Done's `instruction topics` stage checks that
   `AGENTS.md` links each instruction file of this repository, or its core file's index a topic file, that each has a
-  `.claude/rules/` file with the same paths, and that each glob matches a file. A file whose `applyTo` names only
-  itself, such as the convention audit's, needs no `.claude/rules/` file, because its reader follows the link.
+  `.claude/rules/` file with the same paths, that each glob matches a file, and that a testing topic's `applyTo` covers
+  each test type the topic names in a code span. A file whose `applyTo` names only itself, such as the convention
+  audit's, needs no `.claude/rules/` file, because its reader follows the link.
 - **A workflow change is made in project-template** and pulled in with `/plan-template-update`. A repository-specific
   rule belongs in the instruction files, which every agent in the loop already loads.
 - **`PLAN.md` never outlives its change.** [GitHub issues](https://github.com/NCodeGroup/Identity/issues) track pending

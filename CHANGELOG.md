@@ -478,18 +478,20 @@ Until the first stable release, the [Unreleased] section describes the product a
 - **Development seeding signs in end to end (`AddDeveloperInteractiveSeed`).** A development-only, idempotent seeder
   provisions public (PKCE-only) single-page-application clients, confidential BFF clients and a deterministic
   administrator user into the tenant `DeveloperInteractiveSeed:TenantId` names, so the authorization-code + PKCE flow
-  and the management console sign in end to end. `DeveloperInteractiveSeedOptions.SpaClients` is empty by default and
-  the seeder registers exactly the clients configured under `DeveloperInteractiveSeed:SpaClients`
-  (`DeveloperSpaClientSeed`: `ClientId`, `RedirectUris`, `RequireConsent`) and exactly the BFF clients under
-  `DeveloperInteractiveSeed:BffClients` (`DeveloperBffClientSeed`: `ClientId`, `Jwks` registered by value,
-  `RedirectUris`, `PostLogoutRedirectUris`, `BackchannelLogoutUri`; private_key_jwt, PAR and DPoP-bound tokens), or
-  none. An existing BFF client is reconciled with its configuration: a client whose settings and keys differ is
-  replaced, and an entry that sets `ClientId` without `Jwks` or `RedirectUris` is skipped with a warning. The
-  administrator password has no default. The reference host declares `playground-spa` (which requires consent) and the
-  management console's BFF client `mgmt-console`, whose key set the AppHost supplies, in `appsettings.Development.json`,
-  beside the `Frontend` section that publishes `playground-spa`, and an integration test fails if the bootstrap document
-  publishes a client id the seed does not register (issues [#139](https://github.com/NCodeGroup/Identity/issues/139),
-  [#133](https://github.com/NCodeGroup/Identity/issues/133),
+  and the management console sign in end to end. The administrator holds a persisted `GlobalAdmin` role assignment at
+  the platform node, which the seeder adds to an existing administrator that lacks it, so it manages the whole platform
+  in the console. `DeveloperInteractiveSeedOptions.SpaClients` is empty by default and the seeder registers exactly the
+  clients configured under `DeveloperInteractiveSeed:SpaClients` (`DeveloperSpaClientSeed`: `ClientId`, `RedirectUris`,
+  `RequireConsent`) and exactly the BFF clients under `DeveloperInteractiveSeed:BffClients` (`DeveloperBffClientSeed`:
+  `ClientId`, `Jwks` registered by value, `RedirectUris`, `PostLogoutRedirectUris`, `BackchannelLogoutUri`;
+  private_key_jwt, PAR and DPoP-bound tokens), or none. An existing BFF client is reconciled with its configuration: a
+  client whose settings and keys differ is replaced, and an entry that sets `ClientId` without `Jwks` or `RedirectUris`
+  is skipped with a warning. The administrator password has no default. The reference host declares `playground-spa`
+  (which requires consent) and the management console's BFF client `mgmt-console`, whose key set the AppHost supplies,
+  in `appsettings.Development.json`, beside the `Frontend` section that publishes `playground-spa`, and an integration
+  test fails if the bootstrap document publishes a client id the seed does not register (issues
+  [#139](https://github.com/NCodeGroup/Identity/issues/139), [#133](https://github.com/NCodeGroup/Identity/issues/133),
+  [#1509](https://github.com/NCodeGroup/Identity/issues/1509),
   [ADR-1370](docs/decisions/1370-a-host-runs-the-deployment-posture-unless-configured-for-local-development-and-always-names-its-root-key-provider.md)).
 
 - **`IIdentityServerBuilder.AddFrontendBootstrap(configuration)` publishes a surface-aware runtime frontend bootstrap
@@ -783,10 +785,12 @@ Until the first stable release, the [Unreleased] section describes the product a
 
 - **Feature branches run a fast gate, and the merge queue runs the full gate.** `./build/dod.ps1 -Affected` (with
   `-Base`) runs only the test projects a change reaches through the project graph, and `-Filter` passes a `dotnet test
-  --filter` expression through; test assemblies run in parallel in every mode. A pull request into `main` runs the
-  affected tests, and the merge queue, `main` and the `release/**` lines run the full gate, so a branch need not be up
-  to date with `main` before it merges
-  ([ADR-1263](docs/decisions/1263-branches-and-pull-requests-run-an-affected-gate-and-the-merge-queue-runs-the-full-gate.md)).
+  --filter` expression through. Projects build and test assemblies run in parallel in every mode, and `-MaxCpuCount <n>`
+  caps how many at once, as it caps the builds of `./build/e2e.ps1`, so a gate shares its machine with other work. A
+  pull request into `main` runs the affected tests, and the merge queue, `main` and the `release/**` lines run the full
+  gate, so a branch need not be up to date with `main` before it merges
+  ([#1516](https://github.com/NCodeGroup/Identity/issues/1516),
+  [ADR-1263](docs/decisions/1263-branches-and-pull-requests-run-an-affected-gate-and-the-merge-queue-runs-the-full-gate.md)).
 
 - **CI runs once per commit of a pull request.** A push runs CI only on `main` and the `release/**` lines; any other
   branch is checked through its pull request or by running the workflow by hand, so each check appears once.
@@ -3871,12 +3875,12 @@ Until the first stable release, the [Unreleased] section describes the product a
   `.claude/worktrees/` in every tool, so several sessions work in one clone. `/plan-issue` plans an issue from its text
   and comments, `/triage-issues` lists the open issues ready to plan, `/plan-template-update` plans a template update
   from a trial run of it, `/ship-plan` lands a reviewed plan as the `## Landing` section of `AGENTS.md` says (here a
-  draft pull request with no release, gated by `./build/dod.ps1 -Fast -Affected`, filing follow-ups as issues labelled
-  `follow-up`), `/continue-plan` shows where each open plan stands, `/run-issues` takes issues from plan to a draft pull
-  request one at a time, answering review threads, top-level comments and review summaries and planning the next issue
-  while one waits, and `/finish-plan` retires a merged plan, asking `gh` for the branch's merged pull request,
-  fast-forwarding `main` and deleting the plan's branch and worktree. Plan steps execute on Claude Sonnet 5.5 in VS
-  Code, Copilot CLI and Claude Code. The repository-wide agent rules are in
+  draft pull request with no release, gated by `./build/dod.ps1 -Fast -Affected -MaxCpuCount 2`, filing follow-ups as
+  issues labelled `follow-up`), `/continue-plan` shows where each open plan stands, `/run-issues` takes issues from plan
+  to a draft pull request one at a time, answering review threads, top-level comments and review summaries and planning
+  the next issue while one waits, and `/finish-plan` retires a merged plan, asking `gh` for the branch's merged pull
+  request, fast-forwarding `main` and deleting the plan's branch and worktree. Plan steps execute on Claude Sonnet 5.5
+  in VS Code, Copilot CLI and Claude Code. The repository-wide agent rules are in
   `.github/instructions/repository.instructions.md`. `.gitignore` ignores, and Claude Code denies reading, only the root
   `secrets/` folder, so a `Secrets/` source folder such as `Contracts/Secrets/` is committed on every platform; the
   template update runs on Windows when the repository's `.gitignore` ignores a folder the template's does not, such as
@@ -4798,14 +4802,15 @@ Until the first stable release, the [Unreleased] section describes the product a
   [ADR-1437](docs/decisions/1437-the-management-console-is-a-confidential-client-whose-own-bff-host-serves-only-the-console.md),
   [ADR-1438](docs/decisions/1438-the-management-console-holds-no-token-and-reads-its-session-from-its-bff.md)).
 
-- **Management authority comes from role assignments.** No role claim but the development bootstrap client's
-  `GlobalAdmin` stamp confers authority, and the root administrator that setup creates holds a `GlobalAdmin` assignment
-  at the platform node like every other administrator; a tenant administrator reaches nothing above its tenant, so the
-  control-plane tenant's administrators never reach the platform or a team. The host-managed bootstrap client is changed
-  by no management caller, so authority over the root tenant's clients never yields a `GlobalAdmin` token
+- **Management authority comes from role assignments.** No role claim confers authority: the root administrator that
+  setup creates, the development bootstrap client and the developer seed's administrator each hold a `GlobalAdmin`
+  assignment at the platform node; a tenant administrator reaches nothing above its tenant, so the control-plane
+  tenant's administrators never reach the platform or a team. The host-managed bootstrap client is changed by no
+  management caller, so authority over the root tenant's clients never yields a `GlobalAdmin` token
   ([ADR-1417](docs/decisions/1417-management-authority-is-a-role-assignment-at-a-node-of-the-platform-team-and-tenant-hierarchy.md),
   [ADR-1044](docs/decisions/1044-the-management-api-authenticates-its-own-access-tokens-and-a-configured-client-bootstraps-the-first-globaladmin.md),
   [#556](https://github.com/NCodeGroup/Identity/issues/556), [#777](https://github.com/NCodeGroup/Identity/issues/777),
+  [#1509](https://github.com/NCodeGroup/Identity/issues/1509),
   [ADR-1512](docs/decisions/1512-an-instance-is-set-up-once-through-a-one-time-setup-token-that-creates-a-root-global-administrator.md)).
 
 - **A management route's caller is only the principal its management access token authenticates.** On every management
@@ -4964,12 +4969,14 @@ Until the first stable release, the [Unreleased] section describes the product a
 - **The development bootstrap client, the development administrator, and the conformance clients are seeded into one
   named tenant only.** `BootstrapAdmin:TenantId`, `DeveloperInteractiveSeed:TenantId`, and `ConformanceSeed:TenantId`
   are required whenever their seeder has something to seed, and the host does not start without them; the named tenant
-  may be the root tenant. Tenants created at runtime are seeded through the same pipeline, so none of them receives a
-  client whose tokens carry `GlobalAdmin` or accounts with well-known passwords. The `GlobalAdmin` stamp is carried only
-  by the bootstrap client in its tenant, not by a client that shares its identifier elsewhere; a deployed instance's
-  root administrator holds a role assignment instead
+  may be the root tenant, and it must be the control-plane tenant for the bootstrap client and the development
+  administrator, whose platform role is read there. Tenants created at runtime are seeded through the same pipeline, so
+  none of them receives a client or an account that holds `GlobalAdmin`, or accounts with well-known passwords. The
+  `GlobalAdmin` assignment names the principal the seed owns, so a client or an account that shares its name in another
+  tenant holds nothing
   ([ADR-1166](docs/decisions/1166-a-tenant-is-created-and-seeded-through-one-provisioning-pipeline-under-every-strategy.md),
   [#777](https://github.com/NCodeGroup/Identity/issues/777),
+  [#1509](https://github.com/NCodeGroup/Identity/issues/1509),
   [ADR-1512](docs/decisions/1512-an-instance-is-set-up-once-through-a-one-time-setup-token-that-creates-a-root-global-administrator.md)).
 
 - **No development or conformance credential is committed.** The development bootstrap client's secret

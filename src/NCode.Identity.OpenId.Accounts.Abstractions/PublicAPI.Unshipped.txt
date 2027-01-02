@@ -177,6 +177,8 @@ NCode.Identity.OpenId.Accounts.Stores.LocalAccountIdentifierShadowing.LocalAccou
 NCode.Identity.OpenId.Accounts.Stores.LocalAccountIdentifierShadowing.UserNameIsAnEmail.get -> bool
 NCode.Identity.OpenId.Accounts.Stores.LocalAccountIdentifierShadowing.UserNameIsAnEmail.init -> void
 static NCode.Identity.OpenId.Accounts.Stores.LocalAccountIdentifierShadowing.FindAsync(NCode.Identity.OpenId.Accounts.Stores.ILocalAccountStore! store, string! connectionId, NCode.Identity.OpenId.Accounts.Stores.LocalAccountIdentifierProposal! proposal, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<NCode.Identity.OpenId.Accounts.Stores.LocalAccountIdentifierShadowing!>
+NCode.Identity.OpenId.Accounts.Stores.LocalAccountPrincipals
+static NCode.Identity.OpenId.Accounts.Stores.LocalAccountPrincipals.StageAsync(NCode.Identity.Persistence.Stores.IStoreManager! storeManager, NCode.Identity.OpenId.Accounts.DataContracts.PersistedLocalAccount! account, NCode.Identity.OpenId.Persistence.DataContracts.PersistedFederatedPrincipal! principal, string! federatedIdentityId, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
 NCode.Identity.OpenId.Accounts.Stores.LocalAccountTransferRecord
 NCode.Identity.OpenId.Accounts.Stores.LocalAccountTransferRecord.AccessFailedCount.get -> int
 NCode.Identity.OpenId.Accounts.Stores.LocalAccountTransferRecord.AccessFailedCount.init -> void

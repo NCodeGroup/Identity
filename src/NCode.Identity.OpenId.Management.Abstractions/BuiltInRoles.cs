@@ -28,9 +28,11 @@ public static class BuiltInRoles
     public const string TenantAdmin = "TenantAdmin";
 
     /// <summary>
-    /// The role name for cell administrators, who manage every tenant their cell holds and everything beneath them but
-    /// create no tenant, team or platform resource.
+    /// The role name for cell administrators, who manage every tenant their cell holds and everything beneath them,
+    /// including creating the clients, resource servers and other resources of those tenants. They create a tenant only
+    /// of a team that grants their cell, and nothing else at a team or the platform.
     /// </summary>
+    // See ADR-1417 and ADR-1536.
     public const string CellAdmin = "CellAdmin";
 
     /// <summary>

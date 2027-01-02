@@ -455,7 +455,7 @@ A key ring's remote key needs the permissions of a bound key, because the host r
 The cells of a region that move tenants share one AWS account and region, one vault or one key ring, because a moved
 tenant's keys stay where they are, the target cell's sweep lists only its own location, and the import refuses a key
 outside the region, vault or key ring that the target cell's provider uses ([tenant move
-runbook](https://github.com/NCodeGroup/Identity/blob/main/docs/tenant-move.md#0-before-you-start)).
+runbook](/deploy/move-a-tenant/#0-before-you-start)).
 
 The server creates sign-only or decrypt-only keys, hardware-protected by default on Azure and Google, and destroys only
 the keys it created. Its logs carry identifiers only, never an input, a digest, a signature, a content key or a shared

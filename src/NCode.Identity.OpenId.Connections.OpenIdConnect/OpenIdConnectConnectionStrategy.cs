@@ -39,26 +39,21 @@ internal sealed class OpenIdConnectConnectionStrategy(
     private const int RandomSizeBytes = 32;
     private const int MaxVerifierBytes = 64;
 
-    private const string ErrorParameter = "error";
-    private const string IssuerParameter = OpenIdProtocol.Parameters.IssuerShort;
-    private const string CodeParameter = OpenIdProtocol.Parameters.AuthorizationCode;
-    private const string AmrClaim = "amr";
-
     private static HashSet<string> ExcludedClaims { get; } =
         new(StringComparer.Ordinal)
         {
             OpenIdProtocol.Parameters.IssuerShort,
-            "aud",
+            JoseClaimNames.Payload.Aud,
             OpenIdProtocol.Parameters.Expiration,
             OpenIdProtocol.Parameters.IssuedAt,
-            "nbf",
+            JoseClaimNames.Payload.Nbf,
             OpenIdProtocol.Parameters.Nonce,
             OpenIdProtocol.Parameters.AccessTokenHash,
             OpenIdProtocol.Parameters.CodeHash,
-            "azp",
-            "sid",
+            JoseClaimNames.Payload.Azp,
+            JoseClaimNames.Payload.Sid,
             OpenIdProtocol.Parameters.AuthTime,
-            AmrClaim,
+            JoseClaimNames.Payload.Amr,
         };
 
     private IConnectionClaimMappingValidator ClaimMappingValidator { get; } = claimMappingValidator;
@@ -94,7 +89,7 @@ internal sealed class OpenIdConnectConnectionStrategy(
     public string? IssuerOption => OpenIdConnectConnectionOptions.IssuerMember;
 
     /// <inheritdoc />
-    public string StateParameterName => "state";
+    public string StateParameterName => OpenIdProtocol.Parameters.State;
 
     /// <inheritdoc />
     public bool AcceptsFormPost => false;
@@ -143,11 +138,7 @@ internal sealed class OpenIdConnectConnectionStrategy(
         ArgumentNullException.ThrowIfNull(context);
 
         var connection = context.Connection;
-        var optionsDocument = connection.Connection.Options;
-        if (!OpenIdConnectConnectionOptions.TryParse(optionsDocument, out var options, out _))
-        {
-            throw new InvalidOperationException("The connection's options are invalid.");
-        }
+        var options = ParseOptionsOrThrow(connection);
 
         var metadata = await Provider.GetMetadataOrDefaultAsync(
             connection,
@@ -172,19 +163,28 @@ internal sealed class OpenIdConnectConnectionStrategy(
 
         var parameters = new List<string>
         {
-            CreateParameter("response_type", "code"),
-            CreateParameter("client_id", options.ClientId),
-            CreateParameter("redirect_uri", context.CallbackUri),
-            CreateParameter("scope", scope),
-            CreateParameter("state", context.State),
-            CreateParameter("nonce", nonce),
-            CreateParameter("code_challenge", codeChallenge),
-            CreateParameter("code_challenge_method", "S256"),
+            CreateParameter(
+                OpenIdProtocol.Parameters.ResponseType,
+                OpenIdProtocol.ResponseTypes.Code
+            ),
+            CreateParameter(OpenIdProtocol.Parameters.ClientId, options.ClientId),
+            CreateParameter(OpenIdProtocol.Parameters.RedirectUri, context.CallbackUri),
+            CreateParameter(OpenIdProtocol.Parameters.Scope, scope),
+            CreateParameter(OpenIdProtocol.Parameters.State, context.State),
+            CreateParameter(OpenIdProtocol.Parameters.Nonce, nonce),
+            CreateParameter(OpenIdProtocol.Parameters.CodeChallenge, codeChallenge),
+            CreateParameter(
+                OpenIdProtocol.Parameters.CodeChallengeMethod,
+                OpenIdProtocol.CodeChallengeMethods.S256
+            ),
         };
 
         if (context.ForceAuthentication)
         {
-            var prompt = CreateParameter("prompt", "login");
+            var prompt = CreateParameter(
+                OpenIdProtocol.Parameters.Prompt,
+                OpenIdProtocol.PromptTypes.Login
+            );
             parameters.Add(prompt);
         }
 
@@ -193,15 +193,14 @@ internal sealed class OpenIdConnectConnectionStrategy(
         {
             maxAgeSeconds = (long)maxAge.TotalSeconds;
             var maxAgeText = maxAgeSeconds.Value.ToString(CultureInfo.InvariantCulture);
-            var maxAgeParameter = CreateParameter("max_age", maxAgeText);
+            var maxAgeParameter = CreateParameter(OpenIdProtocol.Parameters.MaxAge, maxAgeText);
             parameters.Add(maxAgeParameter);
         }
 
         var query = string.Join('&', parameters);
         var separator = authorizationEndpoint.Contains('?') ? '&' : '?';
 
-        var startedAt = TimeProvider.GetUtcNow().ToUnixTimeSeconds();
-        var state = new OpenIdConnectKeptState(nonce, codeVerifier, maxAgeSeconds, startedAt);
+        var state = new OpenIdConnectKeptState(nonce, codeVerifier, maxAgeSeconds);
         var keptState = JsonSerializer.SerializeToElement(
             state,
             OpenIdConnectJsonContext.Default.OpenIdConnectKeptState
@@ -223,22 +222,21 @@ internal sealed class OpenIdConnectConnectionStrategy(
         ArgumentNullException.ThrowIfNull(context);
 
         var connection = context.Connection;
-        var optionsDocument = connection.Connection.Options;
-        if (!OpenIdConnectConnectionOptions.TryParse(optionsDocument, out var options, out _))
-        {
-            throw new InvalidOperationException("The connection's options are invalid.");
-        }
+        var options = ParseOptionsOrThrow(connection);
 
         var parameters = context.Parameters;
-        if (parameters.ContainsKey(ErrorParameter))
+        if (parameters.ContainsKey(OpenIdProtocol.Parameters.ErrorCode))
         {
-            return RedirectSignInResult.Fail("provider_error");
+            return RedirectSignInResult.Fail(RedirectSignInFailureReasons.ProviderError);
         }
 
-        var hasIssuer = parameters.TryGetValue(IssuerParameter, out var issuer);
+        var hasIssuer = parameters.TryGetValue(
+            OpenIdProtocol.Parameters.IssuerShort,
+            out var issuer
+        );
         if (hasIssuer && !string.Equals(issuer, options.Issuer, StringComparison.Ordinal))
         {
-            return RedirectSignInResult.Fail("issuer_mismatch");
+            return RedirectSignInResult.Fail(RedirectSignInFailureReasons.IssuerMismatch);
         }
 
         var metadata = await Provider.GetMetadataOrDefaultAsync(
@@ -248,17 +246,20 @@ internal sealed class OpenIdConnectConnectionStrategy(
         );
         if (metadata is { AuthorizationResponseIssParameterSupported: true } && !hasIssuer)
         {
-            return RedirectSignInResult.Fail("missing_issuer");
+            return RedirectSignInResult.Fail(RedirectSignInFailureReasons.MissingIssuer);
         }
 
         if (metadata is null)
         {
-            return RedirectSignInResult.Fail("invalid_metadata");
+            return RedirectSignInResult.Fail(RedirectSignInFailureReasons.InvalidMetadata);
         }
 
-        if (!parameters.TryGetValue(CodeParameter, out var code) || string.IsNullOrEmpty(code))
+        if (
+            !parameters.TryGetValue(OpenIdProtocol.Parameters.AuthorizationCode, out var code)
+            || string.IsNullOrEmpty(code)
+        )
         {
-            return RedirectSignInResult.Fail("invalid_response");
+            return RedirectSignInResult.Fail(RedirectSignInFailureReasons.InvalidResponse);
         }
 
         var keptState = JsonSerializer.Deserialize(
@@ -267,13 +268,13 @@ internal sealed class OpenIdConnectConnectionStrategy(
         );
         if (keptState is null)
         {
-            return RedirectSignInResult.Fail("invalid_response");
+            return RedirectSignInResult.Fail(RedirectSignInFailureReasons.InvalidResponse);
         }
 
         using var credentials = await Provider.GetCredentialsAsync(connection, cancellationToken);
         if (!HasCredential(options, credentials))
         {
-            return RedirectSignInResult.Fail("missing_credential");
+            return RedirectSignInResult.Fail(RedirectSignInFailureReasons.MissingCredential);
         }
 
         var registration = Provider.CreateRegistration(options, credentials.Keys);
@@ -295,13 +296,13 @@ internal sealed class OpenIdConnectConnectionStrategy(
         catch (Exception exception)
             when (exception is OpenIdProviderException or HttpRequestException)
         {
-            return RedirectSignInResult.Fail("token_request_failed");
+            return RedirectSignInResult.Fail(RedirectSignInFailureReasons.TokenRequestFailed);
         }
 
         var idToken = tokenResult.Response?.IdToken;
         if (string.IsNullOrEmpty(idToken))
         {
-            return RedirectSignInResult.Fail("token_request_failed");
+            return RedirectSignInResult.Fail(RedirectSignInFailureReasons.TokenRequestFailed);
         }
 
         TimeSpan? maxAge = keptState.MaxAgeSeconds is { } maxAgeSeconds
@@ -326,22 +327,22 @@ internal sealed class OpenIdConnectConnectionStrategy(
         }
         catch (OpenIdProviderException)
         {
-            return RedirectSignInResult.Fail("invalid_id_token");
+            return RedirectSignInResult.Fail(RedirectSignInFailureReasons.InvalidIdToken);
         }
 
         if (!validation.IsValid)
         {
             var failure =
                 validation.FailureCode == TokenValidationFailureCodes.InvalidAuthTime
-                    ? "authentication_too_old"
-                    : "invalid_id_token";
+                    ? RedirectSignInFailureReasons.AuthenticationTooOld
+                    : RedirectSignInFailureReasons.InvalidIdToken;
             return RedirectSignInResult.Fail(failure);
         }
 
         var authenticationTime = ReadAuthenticationTime(validation.Payload);
         var identity = CreateIdentity(options, validation.Payload, authenticationTime);
         return identity is null
-            ? RedirectSignInResult.Fail("invalid_id_token")
+            ? RedirectSignInResult.Fail(RedirectSignInFailureReasons.InvalidIdToken)
             : RedirectSignInResult.Success(identity);
     }
 
@@ -401,11 +402,7 @@ internal sealed class OpenIdConnectConnectionStrategy(
         ArgumentNullException.ThrowIfNull(connection);
         ArgumentNullException.ThrowIfNull(token);
 
-        var optionsDocument = connection.Connection.Options;
-        if (!OpenIdConnectConnectionOptions.TryParse(optionsDocument, out var options, out _))
-        {
-            throw new InvalidOperationException("The connection's options are invalid.");
-        }
+        var options = ParseOptionsOrThrow(connection);
 
         var keys = await Provider.GetSigningKeysOrDefaultAsync(
             connection,
@@ -630,7 +627,7 @@ internal sealed class OpenIdConnectConnectionStrategy(
     private static ImmutableArray<string> ReadAuthenticationMethods(JsonElement payload)
     {
         if (
-            !payload.TryGetProperty(AmrClaim, out var element)
+            !payload.TryGetProperty(JoseClaimNames.Payload.Amr, out var element)
             || element.ValueKind != JsonValueKind.Array
         )
         {
@@ -648,6 +645,20 @@ internal sealed class OpenIdConnectConnectionStrategy(
         }
 
         return methods.ToImmutable();
+    }
+
+    /// <summary>
+    /// Parses the options of a resolved connection, throwing when they are invalid.
+    /// </summary>
+    private static OpenIdConnectConnectionOptions ParseOptionsOrThrow(ResolvedConnection connection)
+    {
+        var optionsDocument = connection.Connection.Options;
+        if (!OpenIdConnectConnectionOptions.TryParse(optionsDocument, out var options, out _))
+        {
+            throw new InvalidOperationException("The connection's options are invalid.");
+        }
+
+        return options;
     }
 
     private static string CreateParameter(string name, string value)

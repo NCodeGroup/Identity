@@ -360,7 +360,6 @@ public class OpenIdConnectConnectionStrategyTests : BaseTests, IAsyncLifetime
         var kept = start.KeptState;
         Assert.Equal(query["nonce"], kept.GetProperty("nonce").GetString());
         Assert.Equal(43, kept.GetProperty("code_verifier").GetString()?.Length);
-        Assert.Equal(0, kept.GetProperty("started_at").GetInt64());
         Assert.Equal(JsonValueKind.Null, kept.GetProperty("max_age_seconds").ValueKind);
     }
 
@@ -408,8 +407,7 @@ public class OpenIdConnectConnectionStrategyTests : BaseTests, IAsyncLifetime
 
     private CompleteScenario CreateScenario(
         Dictionary<string, string> parameters,
-        string keptState =
-            """{"nonce":"n1","code_verifier":"v1","max_age_seconds":null,"started_at":0}"""
+        string keptState = """{"nonce":"n1","code_verifier":"v1","max_age_seconds":null}"""
     )
     {
         var provider = CreateProviderMock();

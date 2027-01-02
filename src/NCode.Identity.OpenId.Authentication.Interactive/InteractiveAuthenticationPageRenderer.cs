@@ -193,9 +193,11 @@ internal static class InteractiveAuthenticationPageRenderer
     internal static string SelfPostScriptSource { get; } =
         ContentSecurityPolicySources.Sha256(SelfPostScript);
 
-    /// <summary>A single requested scope the consent form presents as a checkbox. <paramref name="Checked"/> is the
-    /// default selection state — a consent screen pre-selects the requested scopes so <c>Allow</c> authorizes the
-    /// request, and the subject unchecks a scope to down-scope the grant.</summary>
+    /// <summary>
+    /// A single requested scope the consent form presents as a checkbox. <paramref name="Checked"/> is the default
+    /// selection state — a consent screen pre-selects the requested scopes so <c>Allow</c> authorizes the request, and
+    /// the subject unchecks a scope to down-scope the grant.
+    /// </summary>
     internal readonly record struct ScopeView(string Value, string? Description, bool Checked);
 
     /// <summary>
@@ -266,8 +268,15 @@ internal static class InteractiveAuthenticationPageRenderer
         WriteTail(writer, frame);
     }
 
-    // One form per redirect connection: a post to the connection's start that carries the same hidden fields the
-    // password form does.
+    /// <summary>
+    /// Writes one form per redirect connection: a post to the connection's start that carries the same hidden fields
+    /// the password form does.
+    /// </summary>
+    /// <param name="writer">The buffer the form is written to.</param>
+    /// <param name="frame">The document the page is written into.</param>
+    /// <param name="form">The form whose hidden fields the connection's form carries.</param>
+    /// <param name="name">The name of the connection.</param>
+    /// <param name="displayName">The name of the connection the button shows.</param>
     private static void WriteRedirectConnectionForm(
         IBufferWriter<char> writer,
         InteractivePageFrame frame,
@@ -1072,6 +1081,12 @@ internal static class InteractiveAuthenticationPageRenderer
         WriteTail(writer, frame);
     }
 
+    /// <summary>
+    /// Throws when the frame carries the bundle's shell: a page that continues a redirect sign-in is written without
+    /// the bundle.
+    /// </summary>
+    /// <param name="frame">The document the page is written into.</param>
+    /// <exception cref="ArgumentException">The frame has the bundle.</exception>
     private static void ThrowIfBundled(InteractivePageFrame frame)
     {
         if (frame.Shell is not null)

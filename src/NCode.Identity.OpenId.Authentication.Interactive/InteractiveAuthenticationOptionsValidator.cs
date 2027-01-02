@@ -17,8 +17,14 @@ namespace NCode.Identity.OpenId.Authentication.Interactive;
 internal sealed class InteractiveAuthenticationOptionsValidator(IUiLocaleCatalog uiLocaleCatalog)
     : IValidateOptions<InteractiveAuthenticationOptions>
 {
+    /// <summary>
+    /// The shortest <see cref="InteractiveAuthenticationOptions.RedirectSignInLifetime"/> the validator accepts.
+    /// </summary>
     private static TimeSpan MinRedirectSignInLifetime { get; } = TimeSpan.FromMinutes(1);
 
+    /// <summary>
+    /// The longest <see cref="InteractiveAuthenticationOptions.RedirectSignInLifetime"/> the validator accepts.
+    /// </summary>
     private static TimeSpan MaxRedirectSignInLifetime { get; } = TimeSpan.FromMinutes(30);
 
     private IUiLocaleCatalog UiLocaleCatalog { get; } = uiLocaleCatalog;

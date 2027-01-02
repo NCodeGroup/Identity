@@ -98,10 +98,15 @@ internal sealed partial class InteractiveAuthenticationEndpointHandler(
     // available.
     internal const string ConnectionUnavailableCode = "connection_unavailable";
 
-    // The `error` query value the login page reads back when a sign-in through a redirect connection does not complete.
+    /// <summary>
+    /// The `error` query value the login page reads back when a sign-in through a redirect connection does not
+    /// complete.
+    /// </summary>
     internal const string ConnectionFailedCode = "connection_failed";
 
-    // The error code of the page a callback that no transaction explains gets.
+    /// <summary>
+    /// The error code of the page a callback that no transaction explains gets.
+    /// </summary>
     internal const string SignInExpiredCode = "sign_in_expired";
 
     // The `status` query value the change-password page reads back to show its message.

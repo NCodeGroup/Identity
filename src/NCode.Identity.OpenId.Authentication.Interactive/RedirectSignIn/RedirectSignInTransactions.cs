@@ -41,13 +41,30 @@ internal class RedirectSignInTransactions(
     /// </summary>
     private const int MaxPresentedLength = 128;
 
+    /// <summary>
+    /// The size in bytes of the key derived from the state and of the AES-GCM content key.
+    /// </summary>
     private const int KeySize = 32;
+
+    /// <summary>
+    /// The size in bytes of the AES-GCM nonce.
+    /// </summary>
     private const int NonceSize = 12;
+
+    /// <summary>
+    /// The size in bytes of the AES-GCM tag.
+    /// </summary>
     private const int TagSize = 16;
 
+    /// <summary>
+    /// Gets the HKDF info that derives the transaction record's key from the state.
+    /// </summary>
     private static ReadOnlySpan<byte> RecordKeyInfo =>
         "NCode.Identity.Interactive.RedirectSignIn.Key"u8;
 
+    /// <summary>
+    /// Gets the HKDF info that derives the key that seals the transaction.
+    /// </summary>
     private static ReadOnlySpan<byte> ContentKeyInfo =>
         "NCode.Identity.Interactive.RedirectSignIn.Content"u8;
 

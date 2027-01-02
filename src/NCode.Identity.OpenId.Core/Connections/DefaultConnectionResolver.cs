@@ -126,7 +126,8 @@ internal sealed class DefaultConnectionResolver(
     /// Reads the enabled connections of the tenant with a registered strategy of a sign-in method, ordered by name.
     /// </summary>
     /// <param name="openIdContext">The context of the request.</param>
-    /// <param name="names">The names that limit the read, or <see langword="null"/> for every enabled connection.</param>
+    /// <param name="names">The names that limit the read, or <see langword="null"/> for every enabled
+    /// connection.</param>
     /// <param name="signInMethod">The sign-in method of the strategies to keep, compared ordinally.</param>
     /// <param name="cancellationToken">The token to monitor for cancellation requests.</param>
     /// <returns>The resolved connections.</returns>

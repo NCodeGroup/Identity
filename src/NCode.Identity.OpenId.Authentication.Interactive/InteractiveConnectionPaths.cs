@@ -29,8 +29,7 @@ internal static class InteractiveConnectionPaths
     }
 
     /// <summary>
-    /// Gets the path of a connection's start, relative to the surface's base, which already ends in
-    /// <c>/account/</c>.
+    /// Gets the path of a connection's start, relative to the surface's base, which already ends in <c>/account/</c>.
     /// </summary>
     /// <param name="name">The name of the connection.</param>
     /// <returns>The path without the base path, with the name escaped.</returns>

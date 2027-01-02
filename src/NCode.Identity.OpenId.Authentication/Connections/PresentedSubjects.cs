@@ -14,8 +14,8 @@ namespace NCode.Identity.OpenId.Connections;
 internal static class PresentedSubjects
 {
     /// <summary>
-    /// Creates the subject of a presented token, with its subject identifier normalized to the principal's
-    /// identifier and a claim that names the connection that verified the token.
+    /// Creates the subject of a presented token, with its subject identifier normalized to the principal's identifier
+    /// and a claim that names the connection that verified the token.
     /// </summary>
     public static ClaimsPrincipal CreateConnectedSubject(
         OpenIdContext openIdContext,

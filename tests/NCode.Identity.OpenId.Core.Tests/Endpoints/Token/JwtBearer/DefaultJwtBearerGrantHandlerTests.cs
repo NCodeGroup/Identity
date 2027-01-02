@@ -102,8 +102,8 @@ public class DefaultJwtBearerGrantHandlerTests : BaseTests
             Settings = CreateStrictMock<IReadOnlySettingCollection>().Object,
         };
 
-    // The steps of the handler in order, so a test names the last one its request reaches and the fixtures set up
-    // only what the handler reads up to it.
+    // The steps of the handler in order, so a test names the last one its request reaches and the fixtures set up only
+    // what the handler reads up to it.
     private enum Reach
     {
         PublicClientCheck,

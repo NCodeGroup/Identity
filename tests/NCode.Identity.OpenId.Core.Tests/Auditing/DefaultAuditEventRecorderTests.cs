@@ -1192,6 +1192,30 @@ public sealed class DefaultAuditEventRecorderTests : IDisposable
     }
 
     [Fact]
+    public async Task RecordSecondFactorRenamedAsync_Always_PublishesSuccessAuditEventWithTheCredential()
+    {
+        var captured = await RecordAsync<SecondFactorRenameAuditEvent>(
+            (recorder, openIdContext) =>
+                recorder.RecordSecondFactorRenamedAsync(
+                    openIdContext,
+                    "subject-1",
+                    "account-1",
+                    AuditCredentialFactors.Totp,
+                    "credential-1"
+                )
+        );
+
+        Assert.Equal("second_factor.rename", captured.EventName);
+        Assert.Equal(AuditOutcome.Success, captured.Outcome);
+        Assert.Equal("subject-1", captured.SubjectId);
+        Assert.Equal("account-1", captured.LocalAccountId);
+        Assert.Equal("totp", captured.Kind);
+        Assert.Equal("credential-1", captured.CredentialId);
+        Assert.Equal(AuditActor.EndUser("subject-1"), captured.Actor);
+        Assert.Null(captured.Error);
+    }
+
+    [Fact]
     public async Task RecordReauthenticatedAsync_Always_PublishesSuccessAuditEvent()
     {
         var captured = await RecordAsync<ReauthenticationAuditEvent>(

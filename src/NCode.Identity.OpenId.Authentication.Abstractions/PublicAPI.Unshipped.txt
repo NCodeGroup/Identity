@@ -4,6 +4,7 @@ const NCode.Identity.OpenId.Authentication.Auditing.AuditCredentialFactors.Totp 
 const NCode.Identity.OpenId.Authentication.Auditing.OpenIdAuditEventNames.Reauthentication = "subject.reauthentication" -> string!
 const NCode.Identity.OpenId.Authentication.Auditing.OpenIdAuditEventNames.SecondFactorEnrollment = "second_factor.enrollment" -> string!
 const NCode.Identity.OpenId.Authentication.Auditing.OpenIdAuditEventNames.SecondFactorRemoval = "second_factor.removal" -> string!
+const NCode.Identity.OpenId.Authentication.Auditing.OpenIdAuditEventNames.SecondFactorRename = "second_factor.rename" -> string!
 const NCode.Identity.OpenId.Authentication.ClaimShaping.ClaimShapingStages.AccessToken = "access_token" -> string!
 const NCode.Identity.OpenId.Authentication.ClaimShaping.ClaimShapingStages.IdToken = "id_token" -> string!
 const NCode.Identity.OpenId.Authentication.ClaimShaping.ClaimShapingStages.UserInfo = "user_info" -> string!
@@ -28,6 +29,7 @@ NCode.Identity.OpenId.Authentication.Auditing.IAuditEventRecorder.RecordReauthen
 NCode.Identity.OpenId.Authentication.Auditing.IAuditEventRecorder.RecordReauthenticationFailedAsync(NCode.Identity.OpenId.Contexts.OpenIdContext! openIdContext, string! subjectId, string! localAccountId, string! errorCode, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
 NCode.Identity.OpenId.Authentication.Auditing.IAuditEventRecorder.RecordSecondFactorEnrolledAsync(NCode.Identity.OpenId.Contexts.OpenIdContext! openIdContext, string! subjectId, string! localAccountId, string! kind, string! credentialId) -> System.Threading.Tasks.ValueTask
 NCode.Identity.OpenId.Authentication.Auditing.IAuditEventRecorder.RecordSecondFactorRemovedAsync(NCode.Identity.OpenId.Contexts.OpenIdContext! openIdContext, string! subjectId, string! localAccountId, string! kind, string! credentialId) -> System.Threading.Tasks.ValueTask
+NCode.Identity.OpenId.Authentication.Auditing.IAuditEventRecorder.RecordSecondFactorRenamedAsync(NCode.Identity.OpenId.Contexts.OpenIdContext! openIdContext, string! subjectId, string! localAccountId, string! kind, string! credentialId) -> System.Threading.Tasks.ValueTask
 NCode.Identity.OpenId.Authentication.Auditing.ReauthenticationAuditEvent
 NCode.Identity.OpenId.Authentication.Auditing.ReauthenticationAuditEvent.LocalAccountId.get -> string!
 NCode.Identity.OpenId.Authentication.Auditing.ReauthenticationAuditEvent.LocalAccountId.init -> void
@@ -49,6 +51,15 @@ NCode.Identity.OpenId.Authentication.Auditing.SecondFactorRemovalAuditEvent.Kind
 NCode.Identity.OpenId.Authentication.Auditing.SecondFactorRemovalAuditEvent.LocalAccountId.get -> string!
 NCode.Identity.OpenId.Authentication.Auditing.SecondFactorRemovalAuditEvent.LocalAccountId.init -> void
 NCode.Identity.OpenId.Authentication.Auditing.SecondFactorRemovalAuditEvent.WriteAuditDetails(System.Text.Json.Utf8JsonWriter! writer) -> void
+NCode.Identity.OpenId.Authentication.Auditing.SecondFactorRenameAuditEvent
+NCode.Identity.OpenId.Authentication.Auditing.SecondFactorRenameAuditEvent.CredentialId.get -> string!
+NCode.Identity.OpenId.Authentication.Auditing.SecondFactorRenameAuditEvent.CredentialId.init -> void
+NCode.Identity.OpenId.Authentication.Auditing.SecondFactorRenameAuditEvent.HasAuditDetails.get -> bool
+NCode.Identity.OpenId.Authentication.Auditing.SecondFactorRenameAuditEvent.Kind.get -> string!
+NCode.Identity.OpenId.Authentication.Auditing.SecondFactorRenameAuditEvent.Kind.init -> void
+NCode.Identity.OpenId.Authentication.Auditing.SecondFactorRenameAuditEvent.LocalAccountId.get -> string!
+NCode.Identity.OpenId.Authentication.Auditing.SecondFactorRenameAuditEvent.LocalAccountId.init -> void
+NCode.Identity.OpenId.Authentication.Auditing.SecondFactorRenameAuditEvent.WriteAuditDetails(System.Text.Json.Utf8JsonWriter! writer) -> void
 NCode.Identity.OpenId.Authentication.ClaimShaping.ClaimShaperOptions
 NCode.Identity.OpenId.Authentication.ClaimShaping.ClaimShaperOptions.After.get -> System.Collections.Generic.List<string!>!
 NCode.Identity.OpenId.Authentication.ClaimShaping.ClaimShaperOptions.Before.get -> System.Collections.Generic.List<string!>!
@@ -339,6 +350,9 @@ override NCode.Identity.OpenId.Authentication.Auditing.SecondFactorEnrollmentAud
 override NCode.Identity.OpenId.Authentication.Auditing.SecondFactorRemovalAuditEvent.EventCategory.get -> string!
 override NCode.Identity.OpenId.Authentication.Auditing.SecondFactorRemovalAuditEvent.EventName.get -> string!
 override NCode.Identity.OpenId.Authentication.Auditing.SecondFactorRemovalAuditEvent.Resources.get -> System.Collections.Generic.IReadOnlyList<NCode.Identity.Events.Audit.AuditResource!>!
+override NCode.Identity.OpenId.Authentication.Auditing.SecondFactorRenameAuditEvent.EventCategory.get -> string!
+override NCode.Identity.OpenId.Authentication.Auditing.SecondFactorRenameAuditEvent.EventName.get -> string!
+override NCode.Identity.OpenId.Authentication.Auditing.SecondFactorRenameAuditEvent.Resources.get -> System.Collections.Generic.IReadOnlyList<NCode.Identity.Events.Audit.AuditResource!>!
 static NCode.Identity.OpenId.Authentication.Auditing.AuditRequestFactory.Create(Microsoft.AspNetCore.Http.HttpContext! httpContext) -> NCode.Identity.Events.Audit.AuditRequest!
 NCode.Identity.OpenId.Authentication.Auditing.AuthorizationDeniedAuditEvent
 NCode.Identity.OpenId.Authentication.Auditing.AuthorizationGrantedAuditEvent

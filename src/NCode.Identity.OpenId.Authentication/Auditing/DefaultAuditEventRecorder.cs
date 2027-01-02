@@ -808,6 +808,41 @@ internal class DefaultAuditEventRecorder(
         "NCID0003",
         Justification = "The work follows a committed change and runs on its own bounded token, so no caller can pass a token that drops it (ADR-1351)."
     )]
+    public ValueTask RecordSecondFactorRenamedAsync(
+        OpenIdContext openIdContext,
+        string subjectId,
+        string localAccountId,
+        string kind,
+        string credentialId
+    )
+    {
+        var now = TimeProvider.GetUtcNow();
+        var auditEvent = new SecondFactorRenameAuditEvent
+        {
+            EventId = Guid.CreateVersion7(now),
+            EventTime = now,
+            EventSource = AuditEventSources.OpenId,
+            TenantId = openIdContext.Tenant.TenantId,
+            TenantEnvironmentType = GetTenantEnvironmentType(openIdContext),
+            SubjectId = subjectId,
+            Actor = AuditActor.EndUser(subjectId),
+            Request = CreateRequest(openIdContext),
+            Outcome = AuditOutcome.Success,
+            LocalAccountId = localAccountId,
+            Kind = kind,
+            CredentialId = credentialId,
+        };
+
+        return PublishAfterCommitAsync(auditEvent);
+    }
+
+    /// <inheritdoc />
+    // See ADR-1351 and ADR-1566.
+    [SuppressMessage(
+        "Design",
+        "NCID0003",
+        Justification = "The work follows a committed change and runs on its own bounded token, so no caller can pass a token that drops it (ADR-1351)."
+    )]
     public ValueTask RecordReauthenticatedAsync(
         OpenIdContext openIdContext,
         string subjectId,

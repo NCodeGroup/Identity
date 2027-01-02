@@ -596,6 +596,36 @@ public sealed class AuditEventShapeTests
 
     #endregion
 
+    #region SecondFactorRenameAuditEvent Tests
+
+    [Fact]
+    public void Serialize_WhenASecondFactorIsRenamed_WritesTheKindAndTheCredentialAsTheDetails()
+    {
+        var auditEvent = new SecondFactorRenameAuditEvent
+        {
+            EventSource = AuditEventSources.OpenId,
+            Outcome = AuditOutcome.Success,
+            LocalAccountId = "account-1",
+            Kind = AuditCredentialFactors.Totp,
+            CredentialId = "credential-1",
+        };
+
+        var record = ParseRecord(auditEvent);
+
+        Assert.Equal("second_factor.rename", auditEvent.EventName);
+        Assert.Equal(AuditEventCategories.Authentication, auditEvent.EventCategory);
+        Assert.Equal(
+            new AuditResource(AuditResourceTypes.LocalAccount, "account-1"),
+            Assert.Single(auditEvent.Resources)
+        );
+        Assert.Equal(
+            """{"kind":"totp","credential_id":"credential-1"}""",
+            record.GetProperty("details").GetRawText()
+        );
+    }
+
+    #endregion
+
     #region ReauthenticationAuditEvent Tests
 
     [Fact]

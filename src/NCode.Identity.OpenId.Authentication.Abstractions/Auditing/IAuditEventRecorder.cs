@@ -613,6 +613,35 @@ public interface IAuditEventRecorder
     );
 
     /// <summary>
+    /// Records that an end user renamed one of their second-factor credentials.
+    /// </summary>
+    /// <param name="openIdContext">The <see cref="OpenIdContext"/> associated with the current request.</param>
+    /// <param name="subjectId">The identifier of the subject the account belongs to.</param>
+    /// <param name="localAccountId">The identifier of the local account that holds the credential.</param>
+    /// <param name="kind">The kind of the second factor.</param>
+    /// <param name="credentialId">The identifier of the credential.</param>
+    /// <returns>
+    /// A <see cref="ValueTask"/> that represents the asynchronous operation.
+    /// </returns>
+    /// <remarks>
+    /// The change is committed when this is called, so the record runs on its own bounded token and a failure is
+    /// logged, never thrown.
+    /// </remarks>
+    // See ADR-1351 and ADR-1566.
+    [SuppressMessage(
+        "Design",
+        "NCID0003",
+        Justification = "The work follows a committed change and runs on its own bounded token, so no caller can pass a token that drops it (ADR-1351)."
+    )]
+    ValueTask RecordSecondFactorRenamedAsync(
+        OpenIdContext openIdContext,
+        string subjectId,
+        string localAccountId,
+        string kind,
+        string credentialId
+    );
+
+    /// <summary>
     /// Records that a signed-in end user presented the right password again.
     /// </summary>
     /// <param name="openIdContext">The <see cref="OpenIdContext"/> associated with the current request.</param>

@@ -115,7 +115,8 @@ public class DefaultSignInConnectionServiceTests : BaseTests
                     It.IsAny<CancellationToken>()
                 )
             )
-            .ReturnsAsync(allowed);
+            .ReturnsAsync(allowed)
+            .Verifiable();
 
     private void SetupAllowedRedirect(
         IReadOnlySettingCollection settings,
@@ -130,7 +131,8 @@ public class DefaultSignInConnectionServiceTests : BaseTests
                     It.IsAny<CancellationToken>()
                 )
             )
-            .ReturnsAsync(allowed);
+            .ReturnsAsync(allowed)
+            .Verifiable();
 
     private static void SetupDefault(Mock<IReadOnlySettingCollection> settings, string? name) =>
         settings.Setup(x => x.GetValue(It.IsAny<SettingKey<string>>())).Returns(name!);
@@ -142,8 +144,8 @@ public class DefaultSignInConnectionServiceTests : BaseTests
         mockRequest.SetupGet(x => x.ClientId).Returns("client-1");
         mockRequest.SetupGet(x => x.Connection).Returns(connection);
         mockRequest.SetupGet(x => x.AcrValues).Returns(acrValues);
-        mockRequest.SetupGet(x => x.PromptTypes).Returns([]);
-        mockRequest.SetupGet(x => x.MaxAge).Returns((TimeSpan?)null);
+        mockRequest.SetupGet(x => x.PromptTypes).Returns([]).Verifiable();
+        mockRequest.SetupGet(x => x.MaxAge).Returns((TimeSpan?)null).Verifiable();
         MockReader
             .Setup(x => x.ReadAsync(MockContext.Object, ReturnUrl, It.IsAny<CancellationToken>()))
             .ReturnsAsync(mockRequest.Object);

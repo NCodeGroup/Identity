@@ -298,7 +298,8 @@ public class DefaultConnectionResolverTests : BaseTests
                 Connection("alpha"),
                 Connection("corp", strategy: "federated"),
                 Connection("zeta"),
-            ]);
+            ])
+            .Verifiable();
 
         var result = await Resolver.GetEnabledAsync(
             MockContext.Object,

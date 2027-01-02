@@ -5,6 +5,7 @@ using System.Collections.Immutable;
 using System.Diagnostics.CodeAnalysis;
 using System.Text.Json;
 using NCode.Identity.OpenId.Persistence;
+using NCode.Jose;
 
 namespace NCode.Identity.OpenId.Connections.OpenIdConnect;
 
@@ -41,11 +42,6 @@ internal sealed class OpenIdConnectConnectionOptions
     internal const string PresentedTokensMember = "presented_tokens";
 
     /// <summary>
-    /// The scope every authentication request sends first.
-    /// </summary>
-    private const string OpenIdScope = "openid";
-
-    /// <summary>
     /// Gets the client authentication methods a connection may use.
     /// </summary>
     private static ImmutableArray<string> ClientAuthenticationMethods { get; } =
@@ -75,21 +71,21 @@ internal sealed class OpenIdConnectConnectionOptions
     internal static IReadOnlyDictionary<string, ImmutableArray<string>> DefaultClaims { get; } =
         new[]
         {
-            "name",
-            "given_name",
-            "family_name",
-            "middle_name",
-            "nickname",
-            "preferred_username",
-            "profile",
-            "picture",
-            "website",
-            "gender",
-            "birthdate",
-            "zoneinfo",
-            "locale",
-            "email",
-            "phone_number",
+            JoseClaimNames.Payload.Name,
+            JoseClaimNames.Payload.GivenName,
+            JoseClaimNames.Payload.FamilyName,
+            JoseClaimNames.Payload.MiddleName,
+            JoseClaimNames.Payload.Nickname,
+            JoseClaimNames.Payload.PreferredUsername,
+            JoseClaimNames.Payload.Profile,
+            JoseClaimNames.Payload.Picture,
+            JoseClaimNames.Payload.Website,
+            JoseClaimNames.Payload.Gender,
+            JoseClaimNames.Payload.Birthdate,
+            JoseClaimNames.Payload.Zoneinfo,
+            JoseClaimNames.Payload.Locale,
+            JoseClaimNames.Payload.Email,
+            JoseClaimNames.Payload.PhoneNumber,
         }.ToImmutableDictionary(
             claim => claim,
             claim => ImmutableArray.Create(claim),
@@ -99,7 +95,12 @@ internal sealed class OpenIdConnectConnectionOptions
     /// <summary>
     /// Gets the scopes the connection sends when its options list none.
     /// </summary>
-    private static ImmutableArray<string> DefaultScopes { get; } = ["openid", "profile", "email"];
+    private static ImmutableArray<string> DefaultScopes { get; } =
+    [
+        OpenIdProtocol.ScopeTypes.OpenId,
+        OpenIdProtocol.ScopeTypes.Profile,
+        OpenIdProtocol.ScopeTypes.Email,
+    ];
 
     /// <summary>
     /// Gets the issuer of the upstream provider.
@@ -140,7 +141,7 @@ internal sealed class OpenIdConnectConnectionOptions
     /// <summary>
     /// Reads a member that is a string, or <see langword="null"/> when it is absent or another kind.
     /// </summary>
-    private static string? ReadString(JsonElement options, string member) =>
+    internal static string? ReadString(JsonElement options, string member) =>
         options.TryGetProperty(member, out var element) && element.ValueKind == JsonValueKind.String
             ? element.GetString()
             : null;
@@ -202,7 +203,7 @@ internal sealed class OpenIdConnectConnectionOptions
         }
 
         var builder = ImmutableArray.CreateBuilder<string>();
-        builder.Add(OpenIdScope);
+        builder.Add(OpenIdProtocol.ScopeTypes.OpenId);
         foreach (var item in element.EnumerateArray())
         {
             var scope = item.ValueKind == JsonValueKind.String ? item.GetString() : null;

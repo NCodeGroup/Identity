@@ -375,7 +375,10 @@ internal sealed class OpenIdConnectConnectionStrategy(
             return false;
         }
 
-        var value = ReadString(payload, OpenIdProtocol.Parameters.IssuerShort);
+        var value = OpenIdConnectConnectionOptions.ReadString(
+            payload,
+            OpenIdProtocol.Parameters.IssuerShort
+        );
         if (string.IsNullOrEmpty(value))
         {
             return false;
@@ -570,7 +573,10 @@ internal sealed class OpenIdConnectConnectionStrategy(
             return null;
         }
 
-        var issuer = ReadString(payload, OpenIdProtocol.Parameters.IssuerShort);
+        var issuer = OpenIdConnectConnectionOptions.ReadString(
+            payload,
+            OpenIdProtocol.Parameters.IssuerShort
+        );
         var claims = ImmutableArray.CreateBuilder<Claim>();
         foreach (var property in payload.EnumerateObject())
         {
@@ -630,14 +636,6 @@ internal sealed class OpenIdConnectConnectionStrategy(
                 break;
         }
     }
-
-    /// <summary>
-    /// Reads a claim that is a string, or <see langword="null"/> when it is absent or another kind.
-    /// </summary>
-    private static string? ReadString(JsonElement payload, string name) =>
-        payload.TryGetProperty(name, out var element) && element.ValueKind == JsonValueKind.String
-            ? element.GetString()
-            : null;
 
     /// <summary>
     /// Reads the <c>auth_time</c> claim as a date.
@@ -733,8 +731,9 @@ internal sealed class OpenIdConnectConnectionStrategy(
     /// </summary>
     private static string? ReadIssuer(JsonElement options) =>
         options.ValueKind == JsonValueKind.Object
-        && options.TryGetProperty(OpenIdConnectConnectionOptions.IssuerMember, out var issuer)
-        && issuer.ValueKind == JsonValueKind.String
-            ? issuer.GetString()
+            ? OpenIdConnectConnectionOptions.ReadString(
+                options,
+                OpenIdConnectConnectionOptions.IssuerMember
+            )
             : null;
 }

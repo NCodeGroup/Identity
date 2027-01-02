@@ -166,7 +166,10 @@ internal class TenantStore(
         };
     }
 
-    // Every read of a whole tenant loads what MapFromEntityAsync maps.
+    /// <summary>
+    /// Queries the tenants with the rows that their mapping needs: the owning team and the secrets.
+    /// </summary>
+    /// <returns>The query.</returns>
     private IQueryable<TenantEntity> QueryTenants() =>
         DbContext
             .Tenants.Include(tenant => tenant.Team)

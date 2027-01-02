@@ -63,12 +63,13 @@ server refuses every other registry, the check fails closed, and it covers every
    `ghcr.io/ncodegroup/mirror/<registry>/<repository>` by `.github/workflows/mirror-images.yml` in
    `NCodeGroup/identity-platform`. The workflow runs on `main`, from a reviewed list of digests that Renovate proposes.
    Before it copies an image, it verifies the publisher's own signature wherever the publisher signs and scans the image
-   with Grype, as `publish-image.yml` scans the platform's own; then it signs the copy keyless. The mirror's packages
-   are public, so every node pulls them without a credential. A mirrored image is admitted only with a keyless signature
-   whose issuer is `https://token.actions.githubusercontent.com` and whose subject is
-   `https://github.com/NCodeGroup/identity-platform/.github/workflows/mirror-images.yml@refs/heads/main`. Each policy
-   matches only its own images, so the mirror's identity admits no image under the platform's own names and the
-   publishing workflow's admits none under `mirror/`. Every other image is refused.
+   with Grype, as `publish-image.yml` scans the platform's own; then it signs the copy keyless. A mirrored image may
+   carry reviewed, per-entry accepted vulnerability IDs, each with a reason; any other fixed high or critical finding
+   fails the scan. The mirror's packages are public, so every node pulls them without a credential. A mirrored image is
+   admitted only with a keyless signature whose issuer is `https://token.actions.githubusercontent.com` and whose
+   subject is `https://github.com/NCodeGroup/identity-platform/.github/workflows/mirror-images.yml@refs/heads/main`.
+   Each policy matches only its own images, so the mirror's identity admits no image under the platform's own names and
+   the publishing workflow's admits none under `mirror/`. Every other image is refused.
 5. **Where it applies.** The signature check covers every namespace but three: `kube-system`, where the cluster's vendor
    installs and upgrades the cluster's own add-ons, such as the CNI and CoreDNS; `kyverno`, where the check runs; and
    `flux-system`, where Flux runs. The policies select namespaces by the `kubernetes.io/metadata.name` label, which the

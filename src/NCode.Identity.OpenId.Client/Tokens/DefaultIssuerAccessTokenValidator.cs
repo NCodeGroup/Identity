@@ -55,7 +55,11 @@ internal class DefaultIssuerAccessTokenValidator(
         {
             if (signingKeys is null)
             {
-                var metadata = await MetadataResolver.GetMetadataAsync(issuer, cancellationToken);
+                var metadata = await MetadataResolver.GetMetadataAsync(
+                    issuer,
+                    OpenIdClientTransports.Host,
+                    cancellationToken
+                );
                 if (!string.Equals(metadata.Issuer, issuer, StringComparison.Ordinal))
                     return Fail(
                         TokenValidationFailureCodes.InvalidIssuer,
@@ -83,7 +87,13 @@ internal class DefaultIssuerAccessTokenValidator(
                 ValidCompressionAlgorithms = [],
                 ResolveValidationKeysAsync = (jose, _, _, ct) =>
                     signingKeys is null
-                        ? ProviderSignaturePolicy.ResolveKeysAsync(KeySetResolver, issuer, jose, ct)
+                        ? ProviderSignaturePolicy.ResolveKeysAsync(
+                            KeySetResolver,
+                            issuer,
+                            OpenIdClientTransports.Host,
+                            jose,
+                            ct
+                        )
                         : ProviderSignaturePolicy.ResolveGivenKeysAsync(signingKeys, jose, ct),
             }
                 .ValidateTokenType(request.TokenType)

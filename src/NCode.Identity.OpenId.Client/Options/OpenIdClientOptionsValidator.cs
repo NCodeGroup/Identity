@@ -91,26 +91,132 @@ internal sealed class OpenIdClientOptionsValidator : IValidateOptions<OpenIdClie
             }
         }
 
+        AddUpstreamFailures(options.Upstream, failures);
+
         return failures.Count == 0
             ? ValidateOptionsResult.Success
             : ValidateOptionsResult.Fail(failures);
     }
 
-    private static void AddHttpFailures(OpenIdClientOptions options, List<string> failures)
+    /// <summary>
+    /// Adds the failures of the options of the upstream transport.
+    /// </summary>
+    /// <param name="upstream">The <see cref="OpenIdClientTransportOptions"/> to check, or
+    /// <see langword="null"/>.</param>
+    /// <param name="failures">The failures to add to.</param>
+    private static void AddUpstreamFailures(
+        OpenIdClientTransportOptions? upstream,
+        List<string> failures
+    )
     {
-        if (options.AttemptTimeout < MinTimeout || options.AttemptTimeout > MaxTimeout)
+        if (upstream is null)
+        {
+            failures.Add($"{nameof(OpenIdClientOptions)}.Upstream must not be null.");
+            return;
+        }
+
+        AddNonPositiveTimeFailure(
+            failures,
+            nameof(upstream.RefreshInterval),
+            upstream.RefreshInterval
+        );
+        AddNonPositiveTimeFailure(failures, nameof(upstream.StaleLifetime), upstream.StaleLifetime);
+        AddNonPositiveTimeFailure(
+            failures,
+            nameof(upstream.MinimumRefreshInterval),
+            upstream.MinimumRefreshInterval
+        );
+        AddNonPositiveTimeFailure(
+            failures,
+            nameof(upstream.FailureLifetime),
+            upstream.FailureLifetime
+        );
+        AddTimeoutRangeFailure(
+            failures,
+            $"Upstream:{nameof(upstream.AttemptTimeout)}",
+            upstream.AttemptTimeout
+        );
+        AddTimeoutRangeFailure(
+            failures,
+            $"Upstream:{nameof(upstream.TotalTimeout)}",
+            upstream.TotalTimeout
+        );
+
+        if (upstream.MaxResponseSizeBytes < MinMaxResponseSizeBytes)
         {
             failures.Add(
-                $"{nameof(OpenIdClientOptions)}.{nameof(OpenIdClientOptions.AttemptTimeout)} must be between {MinTimeout} and {MaxTimeout}; it is {options.AttemptTimeout}."
+                $"{nameof(OpenIdClientOptions)}.Upstream:{nameof(upstream.MaxResponseSizeBytes)} must be at least {MinMaxResponseSizeBytes}; it is {upstream.MaxResponseSizeBytes}."
             );
         }
 
-        if (options.TotalTimeout < MinTimeout || options.TotalTimeout > MaxTimeout)
+        if (upstream.StaleLifetime < upstream.RefreshInterval)
         {
             failures.Add(
-                $"{nameof(OpenIdClientOptions)}.{nameof(OpenIdClientOptions.TotalTimeout)} must be between {MinTimeout} and {MaxTimeout}; it is {options.TotalTimeout}."
+                $"{nameof(OpenIdClientOptions)}.Upstream:{nameof(upstream.StaleLifetime)} must be at least {nameof(upstream.RefreshInterval)} ({upstream.RefreshInterval}); it is {upstream.StaleLifetime}."
             );
         }
+
+        if (upstream.TotalTimeout < upstream.AttemptTimeout)
+        {
+            failures.Add(
+                $"{nameof(OpenIdClientOptions)}.Upstream:{nameof(upstream.TotalTimeout)} must be at least {nameof(upstream.AttemptTimeout)} ({upstream.AttemptTimeout}); it is {upstream.TotalTimeout}."
+            );
+        }
+    }
+
+    /// <summary>
+    /// Adds a failure when a value that feeds a timer is outside the range the timers accept.
+    /// </summary>
+    /// <param name="failures">The failures to add to.</param>
+    /// <param name="label">The option's name, as it appears after the options type in the message.</param>
+    /// <param name="value">The value to check.</param>
+    private static void AddTimeoutRangeFailure(List<string> failures, string label, TimeSpan value)
+    {
+        if (value >= MinTimeout && value <= MaxTimeout)
+            return;
+
+        failures.Add(
+            $"{nameof(OpenIdClientOptions)}.{label} must be between {MinTimeout} and {MaxTimeout}; it is {value}."
+        );
+    }
+
+    /// <summary>
+    /// Adds a failure when an upstream option's time is not greater than zero.
+    /// </summary>
+    /// <param name="failures">The failures to add to.</param>
+    /// <param name="member">The option's name, as it appears after <c>Upstream:</c> in the message.</param>
+    /// <param name="value">The value to check.</param>
+    private static void AddNonPositiveTimeFailure(
+        List<string> failures,
+        string member,
+        TimeSpan value
+    )
+    {
+        if (value > TimeSpan.Zero)
+            return;
+
+        failures.Add(
+            $"{nameof(OpenIdClientOptions)}.Upstream:{member} must be greater than zero; it is {value}."
+        );
+    }
+
+    /// <summary>
+    /// Adds the failures of the host transport's timeouts and retry options.
+    /// </summary>
+    /// <param name="options">The <see cref="OpenIdClientOptions"/> to check.</param>
+    /// <param name="failures">The failures to add to.</param>
+    private static void AddHttpFailures(OpenIdClientOptions options, List<string> failures)
+    {
+        AddTimeoutRangeFailure(
+            failures,
+            nameof(OpenIdClientOptions.AttemptTimeout),
+            options.AttemptTimeout
+        );
+        AddTimeoutRangeFailure(
+            failures,
+            nameof(OpenIdClientOptions.TotalTimeout),
+            options.TotalTimeout
+        );
 
         if (options.AttemptTimeout > options.TotalTimeout)
         {

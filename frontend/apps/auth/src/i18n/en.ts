@@ -18,6 +18,7 @@ export const en: Messages = {
     invalidRequest: 'Enter both a username and a password.',
     connectionRequired: 'Choose a connection.',
     connectionUnavailable: 'This connection is not available. Choose another one.',
+    connectionFailed: 'The sign-in with the selected provider did not complete. Try again.',
     accessDenied: 'This account cannot sign in. Contact your administrator.',
     fallback: 'Sign-in failed. Please try again.',
   },

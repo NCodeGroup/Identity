@@ -3,6 +3,7 @@
 
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using NCode.Identity.OpenId.Management.Endpoints.Clients;
+using NCode.Identity.OpenId.Management.Endpoints.Connections;
 using NCode.Identity.Registration.AspNetCore;
 using NCode.Registration;
 
@@ -48,6 +49,7 @@ internal static class DefaultRegistration
                 TenantSettingsPromotionContributor
             >();
 
+            serviceCollection.TryAddSingleton<ConnectionDependentSources>();
             serviceCollection.TryAddEnumerableSingleton<
                 ITenantPromotionContributor,
                 ConnectionPromotionContributor

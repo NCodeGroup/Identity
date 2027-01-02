@@ -9,6 +9,12 @@
 .fapi1-keys/
 fapi1-advanced-*.json
 
+# run-conformance.ps1 -Fapi2: the FAPI 2.0 clients' generated keys and certificates, and the suite configurations that
+# carry them (the two templates stay tracked). Private keys are generated at run time and never committed.
+.fapi2-keys/
+fapi2-security-profile-*.json
+fapi2-message-signing-*.json
+
 # run-conformance.ps1 -IncludeBrowserPlans: the Basic OP suite configuration rendered from oidcc-basic.template.json,
 # which carries the conformance test user's per-machine password.
 oidcc-basic.json

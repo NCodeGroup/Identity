@@ -58,4 +58,10 @@ public sealed class ConnectionResource
     /// Gets the JSON object of strategy-specific options.
     /// </summary>
     public required JsonElement Options { get; init; }
+
+    /// <summary>
+    /// Gets a value indicating whether the connection holds federated identities or local accounts, so a change that
+    /// would move them out of reach, such as a new issuer, is refused.
+    /// </summary>
+    public required bool HasDependents { get; init; }
 }

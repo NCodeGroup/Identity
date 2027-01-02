@@ -43,6 +43,7 @@ internal class DefaultAuthorizationRequestClient(
 
         var metadata = await MetadataResolver.GetMetadataAsync(
             registration.Authority,
+            registration.Transport,
             cancellationToken
         );
 

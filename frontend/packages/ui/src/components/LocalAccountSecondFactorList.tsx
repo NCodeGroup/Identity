@@ -10,6 +10,7 @@ import TableHead from '@mui/material/TableHead';
 import TableRow from '@mui/material/TableRow';
 import Typography from '@mui/material/Typography';
 import { ConfirmDialog } from './ConfirmDialog.js';
+import { formatInstant } from './formatInstant.js';
 
 export type LocalAccountSecondFactorListProps = {
   /** The account's enrolled second factors. */
@@ -24,12 +25,6 @@ export type LocalAccountSecondFactorListProps = {
 /** What a confirmed action does: remove one factor, or every factor of the account. */
 type PendingAction =
   { readonly kind: 'one'; readonly credentialId: string } | { readonly kind: 'all' };
-
-/** Formats an ISO-8601 instant for display, falling back to the raw value if it is unparseable. */
-function formatInstant(value: string): string {
-  const parsed = Date.parse(value);
-  return Number.isNaN(parsed) ? value : new Date(parsed).toLocaleString();
-}
 
 /**
  * Presentational list of an account's second factors. It keeps only the open state of its confirmation dialog; the

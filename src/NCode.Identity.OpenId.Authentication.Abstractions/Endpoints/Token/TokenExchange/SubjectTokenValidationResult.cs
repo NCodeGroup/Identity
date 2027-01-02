@@ -5,6 +5,7 @@ using System.Diagnostics.CodeAnalysis;
 using System.Security.Claims;
 using System.Text.Json;
 using JetBrains.Annotations;
+using NCode.Identity.OpenId.Connections;
 using NCode.Identity.OpenId.Messages;
 
 namespace NCode.Identity.OpenId.Authentication.Endpoints.Token.TokenExchange;
@@ -44,6 +45,29 @@ public sealed class SubjectTokenValidationResult
         };
 
     /// <summary>
+    /// Creates a <see cref="SubjectTokenValidationResult"/> that represents a token another issuer issued and a
+    /// connection judged.
+    /// </summary>
+    /// <param name="connection">The <see cref="ResolvedConnection"/> the presented token was judged through.</param>
+    /// <param name="principal">The validated <see cref="ClaimsPrincipal"/>.</param>
+    /// <param name="payload">The decoded token payload.</param>
+    /// <param name="tokenTypeIdentifier">The RFC 8693 token type identifier the token was validated as.</param>
+    /// <returns>The successful <see cref="SubjectTokenValidationResult"/>.</returns>
+    public static SubjectTokenValidationResult Presented(
+        ResolvedConnection connection,
+        ClaimsPrincipal principal,
+        JsonElement payload,
+        string tokenTypeIdentifier
+    ) =>
+        new()
+        {
+            Connection = connection,
+            Principal = principal,
+            Payload = payload,
+            TokenTypeIdentifier = tokenTypeIdentifier,
+        };
+
+    /// <summary>
     /// Gets a value indicating whether the token was successfully validated.
     /// </summary>
     [MemberNotNullWhen(false, nameof(Error))]
@@ -54,6 +78,12 @@ public sealed class SubjectTokenValidationResult
     /// Gets the <see cref="IOpenIdError"/> describing why validation failed, or <see langword="null"/> on success.
     /// </summary>
     public IOpenIdError? Error { get; init; }
+
+    /// <summary>
+    /// Gets the <see cref="ResolvedConnection"/> a presented token was judged through, or <see langword="null"/> for a
+    /// token of the tenant's own issuer.
+    /// </summary>
+    public ResolvedConnection? Connection { get; init; }
 
     /// <summary>
     /// Gets the validated <see cref="ClaimsPrincipal"/>, or <see langword="null"/> on failure.

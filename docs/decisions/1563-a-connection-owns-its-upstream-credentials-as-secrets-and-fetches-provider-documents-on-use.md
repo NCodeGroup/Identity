@@ -203,6 +203,12 @@ differs from those rules, the bound holds for `upstream`.
   document's address: the documents are public, so two tenants that trust one provider share them, while a document
   fetched over the host's own transport, which is unguarded and can be served for longer, never answers an `upstream`
   call.
+- The transports are a closed pair, `host` and `upstream`, because a transport is a trust posture, not a routing choice:
+  each fixes the network a call may reach, the schemes it may use, its bounds and the cache entries that may answer it,
+  and every caller of the client relies on all of them holding together. A `ClientRegistration` names one of the two and
+  refuses any other name, so no package adds a posture that the forgery guard and the caches were not built for. This is
+  the proof of closure that [ADR-1150](1150-vocabularies-are-open-unless-provably-closed.md), which keeps a vocabulary
+  open unless it is provably closed, asks for; a third posture is a change to this record.
 
 A fetch that fails, a refused address and invalid metadata fail the sign-in or the token, never the write. The server
 logs the reason from `OutboundFetchFailureReasons`, or `invalid_metadata` or `issuer_mismatch`, with the tenant and the

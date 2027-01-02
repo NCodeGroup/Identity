@@ -36,6 +36,12 @@ composes coordination and names its cluster, as `AddIdentityCoordination` does.
 `NCode.Identity.OpenId.Client.Abstractions` holds contracts only and registers nothing; a host references it alone to
 code against the client without its implementation.
 
+`ClientRegistration.Transport` names the transport a registration's calls use: `host`, the default, is the host's own
+client for providers its operator configures, and `upstream` is the guarded client of a tenant's connection, which calls
+`https` addresses alone. `ClientRegistration.Credentials` holds the keys a registration presents for one call, used in
+place of its key ring; the caller owns and disposes them. The `Upstream` member of `OpenIdClientOptions` bounds the
+`upstream` transport's cache lifetimes, timeouts and response size.
+
 ## Read more
 
 - [Backend for frontend](/guides/backend-for-frontend/): the confidential client built on this library.

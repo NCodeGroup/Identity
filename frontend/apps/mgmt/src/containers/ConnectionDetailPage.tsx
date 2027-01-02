@@ -9,12 +9,19 @@ import Tab from '@mui/material/Tab';
 import Tabs from '@mui/material/Tabs';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
-import type { ConnectionResource } from '@ncodegroup/identity-api';
+import { ConnectionCredentialsPanel } from '@ncodegroup/identity-ui';
+import type { ConnectionResource, RotateConnectionSecretRequest } from '@ncodegroup/identity-api';
 import {
   apiErrorMessage,
+  useCreateConnectionKeyPairMutation,
+  useCreateConnectionSharedSecretMutation,
+  useDeleteConnectionSecretMutation,
   useGetConnectionEffectiveSettingsQuery,
   useGetConnectionSettingLimitsQuery,
   useGetConnectionSettingsQuery,
+  useLazyGetConnectionSecretPublicKeyQuery,
+  useListConnectionSecretsQuery,
+  useRotateConnectionSecretMutation,
   useUpdateConnectionMutation,
   useUpdateConnectionSettingsMutation,
   type ApiError,
@@ -22,13 +29,22 @@ import {
 import { useTenantCell } from '../tenantCell.js';
 import { SettingsManager } from './SettingsManager.js';
 
+/** The RSA key for PS256 `private_key_jwt`, which every OpenID provider accepts; the panel offers no other. */
+const GENERATED_KEY_PAIR = {
+  secretType: 'rsa',
+  keySizeBits: 2048,
+  curve: null,
+  use: 'sig',
+  algorithm: 'PS256',
+} as const;
+
 export type ConnectionDetailPageProps = {
   readonly tenantId: string;
   readonly connection: ConnectionResource;
   readonly onBack: () => void;
 };
 
-type ConnectionSurface = 'general' | 'settings';
+type ConnectionSurface = 'general' | 'settings' | 'credentials';
 
 /** The named local-account store a connection's options carry, or the default when they name none. */
 export function connectionStore(connection: ConnectionResource): string {
@@ -72,11 +88,18 @@ export function ConnectionDetailPage({ tenantId, connection, onBack }: Connectio
       >
         <Tab value="general" label="General" data-testid="connection-tab-general" />
         <Tab value="settings" label="Settings" data-testid="connection-tab-settings" />
+        {connection.strategy === 'oidc' && (
+          <Tab value="credentials" label="Credentials" data-testid="connection-tab-credentials" />
+        )}
       </Tabs>
-      {surface === 'general' ? (
+      {surface === 'general' && (
         <ConnectionGeneralTab tenantId={tenantId} connection={connection} />
-      ) : (
+      )}
+      {surface === 'settings' && (
         <ConnectionSettingsTab tenantId={tenantId} connectionId={connection.connectionId} />
+      )}
+      {surface === 'credentials' && (
+        <ConnectionCredentialsTab tenantId={tenantId} connectionId={connection.connectionId} />
       )}
     </>
   );
@@ -205,6 +228,58 @@ function ConnectionSettingsTab({
           cell,
         }).unwrap();
       }}
+    />
+  );
+}
+
+/** A connection's credentials: metadata only, never a value; the panel's calls go through the connection's secrets. */
+function ConnectionCredentialsTab({
+  tenantId,
+  connectionId,
+}: {
+  readonly tenantId: string;
+  readonly connectionId: string;
+}) {
+  const cell = useTenantCell();
+  const args = { tenantId, connectionId, cell };
+  const { data } = useListConnectionSecretsQuery(args);
+  const [createSharedSecret, { isLoading: isStoring }] = useCreateConnectionSharedSecretMutation();
+  const [createKeyPair, { isLoading: isGenerating }] = useCreateConnectionKeyPairMutation();
+  const [rotateSecret, { isLoading: isRotating }] = useRotateConnectionSecretMutation();
+  const [deleteSecret, { isLoading: isDeleting }] = useDeleteConnectionSecretMutation();
+  const [getPublicKey] = useLazyGetConnectionSecretPublicKeyQuery();
+  const [error, setError] = useState<string>();
+
+  const run = async (call: () => Promise<unknown>) => {
+    setError(undefined);
+    try {
+      await call();
+    } catch (callError) {
+      setError(apiErrorMessage(callError as ApiError));
+    }
+  };
+
+  return (
+    <ConnectionCredentialsPanel
+      credentials={data?.secrets ?? []}
+      isSubmitting={isStoring || isGenerating || isRotating || isDeleting}
+      error={error}
+      onStoreSharedSecret={(value, expiresWhen) =>
+        void run(() => createSharedSecret({ ...args, body: { value, expiresWhen } }).unwrap())
+      }
+      onGenerateKeyPair={(expiresWhen) =>
+        void run(() =>
+          createKeyPair({
+            ...args,
+            body: { ...GENERATED_KEY_PAIR, expiresWhen },
+          }).unwrap(),
+        )
+      }
+      onRotate={(secretId: string, body: RotateConnectionSecretRequest) =>
+        void run(() => rotateSecret({ ...args, secretId, body }).unwrap())
+      }
+      onDelete={(secretId) => void run(() => deleteSecret({ ...args, secretId }).unwrap())}
+      onExportPublicKey={(secretId) => getPublicKey({ ...args, secretId }).unwrap()}
     />
   );
 }

@@ -25,7 +25,13 @@ public class DefaultDPoPProofFactoryTests : BaseTests, IAsyncLifetime
     private Mock<IProviderMetadataResolver> CreateMetadataMock()
     {
         var mock = CreateStrictMock<IProviderMetadataResolver>();
-        mock.Setup(x => x.GetMetadataAsync(Authority, It.IsAny<CancellationToken>()))
+        mock.Setup(x =>
+                x.GetMetadataAsync(
+                    Authority,
+                    OpenIdClientTransports.Host,
+                    It.IsAny<CancellationToken>()
+                )
+            )
             .ReturnsAsync(new OpenIdProviderMetadata { DPoPSigningAlgValuesSupported = ["ES256"] })
             .Verifiable();
         return mock;

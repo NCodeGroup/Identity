@@ -34,6 +34,7 @@ internal class DefaultTokenClient(
 
         var metadata = await MetadataResolver.GetMetadataAsync(
             registration.Authority,
+            registration.Transport,
             cancellationToken
         );
 

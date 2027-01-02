@@ -136,6 +136,8 @@ NCode.Identity.OpenId.Authentication.Interactive.InteractiveAuthenticationOption
 NCode.Identity.OpenId.Authentication.Interactive.InteractiveAuthenticationOptions.BundleRootPath.get -> string?
 NCode.Identity.OpenId.Authentication.Interactive.InteractiveAuthenticationOptions.BundleRootPath.set -> void
 NCode.Identity.OpenId.Authentication.Interactive.InteractiveAuthenticationOptions.InteractiveAuthenticationOptions() -> void
+NCode.Identity.OpenId.Authentication.Interactive.InteractiveAuthenticationOptions.RedirectSignInLifetime.get -> System.TimeSpan
+NCode.Identity.OpenId.Authentication.Interactive.InteractiveAuthenticationOptions.RedirectSignInLifetime.set -> void
 NCode.Identity.OpenId.Authentication.Interactive.InteractivePasswordChangeErrors
 const NCode.Identity.OpenId.Authentication.Interactive.InteractiveAuthenticationDefaults.AntiforgeryTokenCookieName = "__Host-XSRF-TOKEN" -> string!
 const NCode.Identity.OpenId.Authentication.Interactive.InteractiveAuthenticationDefaults.SessionCookieName = "__Host-NCode.Identity.Interactive" -> string!
@@ -154,8 +156,11 @@ const NCode.Identity.OpenId.Authentication.Interactive.InteractiveAuthentication
 const NCode.Identity.OpenId.Authentication.Interactive.InteractiveAuthenticationDefaults.PasswordPath = "/account/password" -> string!
 const NCode.Identity.OpenId.Authentication.Interactive.InteractiveAuthenticationDefaults.SessionsPath = "/account/sessions" -> string!
 const NCode.Identity.OpenId.Authentication.Interactive.InteractiveAuthenticationDefaults.SessionsListPath = "/account/sessions/list" -> string!
+const NCode.Identity.OpenId.Authentication.Interactive.InteractiveAuthenticationDefaults.RedirectSignInCookieName = "__Host-NCode.Identity.Interactive.RedirectSignIn" -> string!
 const NCode.Identity.OpenId.Authentication.Interactive.InteractiveAuthenticationDefaults.SessionsRevokePath = "/account/sessions/revoke" -> string!
 const NCode.Identity.OpenId.Authentication.Interactive.InteractiveAuthenticationDefaults.SessionsRevokeAllPath = "/account/sessions/revoke-all" -> string!
+const NCode.Identity.OpenId.Authentication.Interactive.InteractiveAuthenticationDefaults.ConnectionCallbackPath = "/account/connections/{name}/callback" -> string!
+const NCode.Identity.OpenId.Authentication.Interactive.InteractiveAuthenticationDefaults.ConnectionStartPath = "/account/connections/{name}/start" -> string!
 const NCode.Identity.OpenId.Authentication.Interactive.InteractiveAuthenticationDefaults.EmailPath = "/account/email" -> string!
 const NCode.Identity.OpenId.Authentication.Interactive.InteractiveAuthenticationDefaults.EmailSendPath = "/account/email/send" -> string!
 const NCode.Identity.OpenId.Authentication.Interactive.InteractiveAuthenticationDefaults.EmailStatusPath = "/account/email/status" -> string!
@@ -279,6 +284,8 @@ NCode.Identity.OpenId.Authentication.Interactive.InteractiveMessages.CodeSentSta
 NCode.Identity.OpenId.Authentication.Interactive.InteractiveMessages.CodeSentStatus.init -> void
 NCode.Identity.OpenId.Authentication.Interactive.InteractiveMessages.ConfirmPasswordLabel.get -> string!
 NCode.Identity.OpenId.Authentication.Interactive.InteractiveMessages.ConfirmPasswordLabel.init -> void
+NCode.Identity.OpenId.Authentication.Interactive.InteractiveMessages.ConnectionFailedError.get -> string!
+NCode.Identity.OpenId.Authentication.Interactive.InteractiveMessages.ConnectionFailedError.init -> void
 NCode.Identity.OpenId.Authentication.Interactive.InteractiveMessages.ConnectionLabel.get -> string!
 NCode.Identity.OpenId.Authentication.Interactive.InteractiveMessages.ConnectionLabel.init -> void
 NCode.Identity.OpenId.Authentication.Interactive.InteractiveMessages.ConnectionRequiredError.get -> string!
@@ -287,6 +294,10 @@ NCode.Identity.OpenId.Authentication.Interactive.InteractiveMessages.ConnectionU
 NCode.Identity.OpenId.Authentication.Interactive.InteractiveMessages.ConnectionUnavailableError.init -> void
 NCode.Identity.OpenId.Authentication.Interactive.InteractiveMessages.ConsentPromptFormat.get -> string!
 NCode.Identity.OpenId.Authentication.Interactive.InteractiveMessages.ConsentPromptFormat.init -> void
+NCode.Identity.OpenId.Authentication.Interactive.InteractiveMessages.ConnectionContinueButton.get -> string!
+NCode.Identity.OpenId.Authentication.Interactive.InteractiveMessages.ConnectionContinueButton.init -> void
+NCode.Identity.OpenId.Authentication.Interactive.InteractiveMessages.ConnectionContinuePrompt.get -> string!
+NCode.Identity.OpenId.Authentication.Interactive.InteractiveMessages.ConnectionContinuePrompt.init -> void
 NCode.Identity.OpenId.Authentication.Interactive.InteractiveMessages.DenyButton.get -> string!
 NCode.Identity.OpenId.Authentication.Interactive.InteractiveMessages.DenyButton.init -> void
 NCode.Identity.OpenId.Authentication.Interactive.InteractiveMessages.EmailCodeFailedError.get -> string!
@@ -351,6 +362,8 @@ NCode.Identity.OpenId.Authentication.Interactive.InteractiveMessages.SignInCodeP
 NCode.Identity.OpenId.Authentication.Interactive.InteractiveMessages.SignInCodePrompt.init -> void
 NCode.Identity.OpenId.Authentication.Interactive.InteractiveMessages.SignInCodeTitle.get -> string!
 NCode.Identity.OpenId.Authentication.Interactive.InteractiveMessages.SignInCodeTitle.init -> void
+NCode.Identity.OpenId.Authentication.Interactive.InteractiveMessages.SignInExpiredError.get -> string!
+NCode.Identity.OpenId.Authentication.Interactive.InteractiveMessages.SignInExpiredError.init -> void
 NCode.Identity.OpenId.Authentication.Interactive.InteractiveMessages.SignInFailedError.get -> string!
 NCode.Identity.OpenId.Authentication.Interactive.InteractiveMessages.SignInFailedError.init -> void
 NCode.Identity.OpenId.Authentication.Interactive.InteractiveMessages.SignInMailBodyFormat.get -> string!

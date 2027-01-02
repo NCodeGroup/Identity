@@ -14,7 +14,9 @@ namespace NCode.Identity.OpenId.Connections;
 /// <remarks>
 /// The registered set is validated when the catalog is composed: a strategy with a null, empty or whitespace name, a
 /// name registered more than once, a blank or repeated <see cref="IConnectionStrategy.CredentialOptions"/> member, or
-/// credential options that leave out the <see cref="IConnectionStrategy.IssuerOption"/> is an error, never ignored.
+/// credential options that leave out the <see cref="IConnectionStrategy.IssuerOption"/>, or the
+/// <see cref="ConnectionSignInMethods.Redirect"/> sign-in method without an <see cref="IRedirectConnectionStrategy"/>
+/// is an error, never ignored.
 /// </remarks>
 // See ADR-1535.
 internal sealed class DefaultConnectionStrategyCatalog(IEnumerable<IConnectionStrategy> strategies)
@@ -26,7 +28,8 @@ internal sealed class DefaultConnectionStrategyCatalog(IEnumerable<IConnectionSt
     /// <param name="strategies">The registered strategies.</param>
     /// <returns>The strategies keyed by name.</returns>
     /// <exception cref="InvalidOperationException">A strategy has no name, two strategies share a name, or a strategy's
-    /// credential options are not valid.</exception>
+    /// credential options are not valid, or a strategy declares the redirect sign-in method without implementing
+    /// <see cref="IRedirectConnectionStrategy"/>.</exception>
     private static FrozenDictionary<string, IConnectionStrategy> Index(
         IEnumerable<IConnectionStrategy> strategies
     )
@@ -44,6 +47,7 @@ internal sealed class DefaultConnectionStrategyCatalog(IEnumerable<IConnectionSt
             }
 
             EnsureCredentialOptions(strategy);
+            EnsureSignInMethod(strategy);
 
             if (!strategiesByName.TryAdd(name, strategy))
             {
@@ -87,6 +91,29 @@ internal sealed class DefaultConnectionStrategyCatalog(IEnumerable<IConnectionSt
         {
             throw new InvalidOperationException(
                 $"The credential options of the connection strategy '{strategy.Name}' leave out its issuer option '{issuerOption}'."
+            );
+        }
+    }
+
+    /// <summary>
+    /// Checks that a strategy that declares the redirect sign-in method implements the seam that method needs.
+    /// </summary>
+    /// <param name="strategy">The strategy to check.</param>
+    /// <exception cref="InvalidOperationException">The strategy declares the redirect sign-in method without
+    /// implementing <see cref="IRedirectConnectionStrategy"/>.</exception>
+    // See ADR-1562.
+    private static void EnsureSignInMethod(IConnectionStrategy strategy)
+    {
+        if (
+            string.Equals(
+                strategy.SignInMethod,
+                ConnectionSignInMethods.Redirect,
+                StringComparison.Ordinal
+            ) && strategy is not IRedirectConnectionStrategy
+        )
+        {
+            throw new InvalidOperationException(
+                $"The connection strategy '{strategy.Name}' declares the sign-in method 'redirect' without implementing IRedirectConnectionStrategy."
             );
         }
     }

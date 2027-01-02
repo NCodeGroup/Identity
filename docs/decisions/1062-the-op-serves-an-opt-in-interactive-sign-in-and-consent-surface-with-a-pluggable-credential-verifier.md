@@ -68,9 +68,10 @@ existing challenge and authenticate seam; it is never wired by default and it ad
   (OpenID Connect Core §3.1.2.6), as a consent denial does; with no parked request it returns to the home page. An end
   user so declines an authorization at the first interactive step, whatever the client's `require_consent` and whatever
   the subject has consented to before.
-- The ids `username`, `password`, `login`, `login-cancel`, `consent-allow` and `consent-deny` are the stable locators.
-  They are set explicitly in both the server pages and the bundle, because MUI's generated ids are not stable selectors,
-  and they match the conformance `browser` config (`docs/conformance-testing.md`, Appendices B and D).
+- The ids `username`, `password`, `login`, `login-cancel`, `consent-allow` and `consent-deny` are the stable locators,
+  and so is `connection-<name>` for the button of each redirect connection the login page offers. They are set
+  explicitly in both the server pages and the bundle, because MUI's generated ids are not stable selectors, and they
+  match the conformance `browser` config (`docs/conformance-testing.md`, Appendices B and D).
 
 ### The packages
 

@@ -127,6 +127,7 @@ internal class BffLogoutHandler(
         {
             metadata = await MetadataResolver.GetMetadataAsync(
                 registration.Authority,
+                OpenIdClientTransports.Host,
                 cancellationToken
             );
         }

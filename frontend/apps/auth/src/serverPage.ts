@@ -20,6 +20,16 @@ export type ServerConnection = {
   readonly displayName: string;
 };
 
+/** A redirect connection the login page offers. */
+export type ServerRedirectConnection = {
+  /** The connection's name, from the id of its button. */
+  readonly name: string;
+  /** The text the button shows. */
+  readonly displayName: string;
+  /** The address its form posts to, which begins the sign-in through the connection. */
+  readonly action: string;
+};
+
 /**
  * The state of the page the host rendered. The page the host rendered is the bundle's initial state, so mounting
  * discards no input: what the end-user typed or the browser autofilled, the field that had focus, the consent scopes
@@ -40,6 +50,8 @@ export type ServerPage = {
   readonly connections: readonly ServerConnection[];
   /** The name of the connection the form preselects, or `null` when it selects none. */
   readonly selectedConnection: string | null;
+  /** The redirect connections the login page offers, each with the address its form posts to. */
+  readonly redirectConnections: readonly ServerRedirectConnection[];
   /** The state of a second-factor page, which is empty on every other page. */
   readonly secondFactor: ServerSecondFactorPage;
 };
@@ -53,6 +65,7 @@ export const EMPTY_SERVER_PAGE: ServerPage = {
   forgotPasswordHref: null,
   connections: [],
   selectedConnection: null,
+  redirectConnections: [],
   secondFactor: EMPTY_SECOND_FACTOR_PAGE,
 };
 
@@ -117,6 +130,19 @@ export function readServerPage(container: HTMLElement, activeElement: Element | 
     selectedConnection = hidden.value;
   }
 
+  const redirectConnections: ServerRedirectConnection[] = [];
+  for (const button of container.querySelectorAll<HTMLButtonElement>('button[id^="connection-"]')) {
+    const action = button.closest('form')?.getAttribute('action');
+    if (action) {
+      redirectConnections.push({
+        name: button.id.slice('connection-'.length),
+        // An element's textContent is never null.
+        displayName: button.textContent!,
+        action,
+      });
+    }
+  }
+
   return {
     fieldValues,
     clearedScopes,
@@ -125,6 +151,7 @@ export function readServerPage(container: HTMLElement, activeElement: Element | 
     forgotPasswordHref,
     connections,
     selectedConnection,
+    redirectConnections,
     secondFactor: readSecondFactorPage(container),
   };
 }

@@ -232,7 +232,11 @@ public class OpenIdClientEndToEndTests
 
         var keys = await provider
             .GetRequiredService<IProviderKeySetResolver>()
-            .GetSigningKeysAsync(HostApplicationFactory.TestServerIssuer, CancellationToken.None);
+            .GetSigningKeysAsync(
+                HostApplicationFactory.TestServerIssuer,
+                OpenIdClientTransports.Host,
+                CancellationToken.None
+            );
 
         Assert.True(keys.Count >= 1);
     }

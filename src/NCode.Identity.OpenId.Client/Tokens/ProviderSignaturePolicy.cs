@@ -54,11 +54,16 @@ internal static class ProviderSignaturePolicy
     public static async ValueTask<IReadOnlyCollection<SecretKey>> ResolveKeysAsync(
         IProviderKeySetResolver keySetResolver,
         string authority,
+        string transport,
         JoseToken token,
         CancellationToken cancellationToken
     )
     {
-        var keys = await keySetResolver.GetSigningKeysAsync(authority, cancellationToken);
+        var keys = await keySetResolver.GetSigningKeysAsync(
+            authority,
+            transport,
+            cancellationToken
+        );
 
         if (!TryGetKeyId(token, out var kid))
             return keys;
@@ -66,7 +71,11 @@ internal static class ProviderSignaturePolicy
         if (keys.TryGetByKeyId(kid, out var key))
             return [key];
 
-        keys = await keySetResolver.RefreshSigningKeysAsync(authority, cancellationToken);
+        keys = await keySetResolver.RefreshSigningKeysAsync(
+            authority,
+            transport,
+            cancellationToken
+        );
         return keys.TryGetByKeyId(kid, out key) ? [key] : [];
     }
 

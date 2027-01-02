@@ -10,11 +10,15 @@ import {
   DataStateBoundary,
   LoadMoreButton,
   emptyConnectionFormValues,
+  fromOidcOptions,
+  parseOptionsFieldError,
+  toOidcOptions,
   type ConnectionFormValues,
 } from '@ncodegroup/identity-ui';
 import type { ConnectionResource } from '@ncodegroup/identity-api';
 import {
   apiErrorMessage,
+  apiProblem,
   pagedItems,
   useCreateConnectionMutation,
   useDeleteConnectionMutation,
@@ -37,6 +41,9 @@ type DialogState =
 
 const closed: DialogState = { kind: 'none' };
 
+/** The strategies the console has a form for; no route lists the registered strategies. */
+const strategies = ['local', 'oidc'];
+
 /**
  * Container: browses and administers the connections of a tenant. Wires the RTK Query connection list and mutations to
  * the stateless {@link ConnectionTable}, {@link ConnectionFormDialog} and {@link ConfirmDialog}; owns only dialog,
@@ -56,6 +63,7 @@ export function ConnectionsPage({ tenantId }: ConnectionsPageProps) {
   const [selectedId, setSelectedId] = useState<string>();
   const [dialog, setDialog] = useState<DialogState>(closed);
   const [formError, setFormError] = useState<string>();
+  const [fieldErrors, setFieldErrors] = useState<Readonly<Record<string, string>>>();
   const [deleteError, setDeleteError] = useState<string>();
 
   const selected = connections.find((c) => c.connectionId === selectedId);
@@ -71,6 +79,7 @@ export function ConnectionsPage({ tenantId }: ConnectionsPageProps) {
 
   const openCreate = () => {
     setFormError(undefined);
+    setFieldErrors(undefined);
     setDialog({ kind: 'create' });
   };
   const openEdit = (connectionId: string) => {
@@ -79,6 +88,7 @@ export function ConnectionsPage({ tenantId }: ConnectionsPageProps) {
       return;
     }
     setFormError(undefined);
+    setFieldErrors(undefined);
     setDialog({ kind: 'edit', connection });
   };
   const openDelete = (connectionId: string) => {
@@ -94,16 +104,21 @@ export function ConnectionsPage({ tenantId }: ConnectionsPageProps) {
   const formInitial: ConnectionFormValues =
     dialog.kind === 'edit'
       ? {
+          ...emptyConnectionFormValues,
           name: dialog.connection.name,
           displayName: dialog.connection.displayName,
           strategy: dialog.connection.strategy,
           store: connectionStore(dialog.connection),
           isEnabled: dialog.connection.isEnabled,
+          ...(dialog.connection.strategy === 'oidc'
+            ? fromOidcOptions(dialog.connection.options)
+            : {}),
         }
       : emptyConnectionFormValues;
 
   const handleSubmit = async (values: ConnectionFormValues) => {
     setFormError(undefined);
+    setFieldErrors(undefined);
     try {
       if (dialog.kind === 'create') {
         await createConnection({
@@ -113,7 +128,7 @@ export function ConnectionsPage({ tenantId }: ConnectionsPageProps) {
             displayName: values.displayName,
             strategy: values.strategy,
             isEnabled: values.isEnabled,
-            options: { store: values.store },
+            options: values.strategy === 'oidc' ? toOidcOptions(values) : { store: values.store },
           },
           cell,
         }).unwrap();
@@ -125,14 +140,23 @@ export function ConnectionsPage({ tenantId }: ConnectionsPageProps) {
           fields: {
             displayName: values.displayName,
             isEnabled: values.isEnabled,
-            options: dialog.connection.options,
+            options:
+              dialog.connection.strategy === 'oidc'
+                ? toOidcOptions(values, dialog.connection.options)
+                : dialog.connection.options,
           },
           cell,
         }).unwrap();
       }
       setDialog(closed);
     } catch (submitError) {
-      setFormError(apiErrorMessage(submitError as ApiError));
+      const detail = apiProblem(submitError as ApiError)?.detail;
+      const fieldError = typeof detail === 'string' ? parseOptionsFieldError(detail) : undefined;
+      if (fieldError) {
+        setFieldErrors({ [fieldError.member]: fieldError.message });
+      } else {
+        setFormError(apiErrorMessage(submitError as ApiError));
+      }
     }
   };
 
@@ -200,6 +224,9 @@ export function ConnectionsPage({ tenantId }: ConnectionsPageProps) {
         submitLabel={dialog.kind === 'edit' ? 'Save' : 'Create'}
         nameEditable={dialog.kind !== 'edit'}
         initialValues={formInitial}
+        strategies={strategies}
+        issuerLocked={dialog.kind === 'edit' && dialog.connection.hasDependents}
+        {...(fieldErrors ? { fieldErrors } : {})}
         isSubmitting={isCreating || isUpdating}
         error={formError}
         onSubmit={handleSubmit}

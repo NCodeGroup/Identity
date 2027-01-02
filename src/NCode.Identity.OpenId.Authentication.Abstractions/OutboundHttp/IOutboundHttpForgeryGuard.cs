@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 using System.Net;
+using JetBrains.Annotations;
 
 namespace NCode.Identity.OpenId.Authentication.OutboundHttp;
 
@@ -10,9 +11,12 @@ namespace NCode.Identity.OpenId.Authentication.OutboundHttp;
 /// client-supplied URL (for example <c>sector_identifier_uri</c>, <c>jwks_uri</c>, and the JAR <c>request_uri</c>). An
 /// implementation is wired as the <see cref="SocketsHttpHandler.ConnectCallback"/> of the named HTTP client each fetch
 /// uses, so every connection attempt — including one reached through a DNS answer or a redirect — is pinned to a
-/// resolved IP address and rejected when that address is not a public, globally-routable unicast address.
+/// resolved IP address and rejected when that address is not a public, globally-routable unicast address. Every HTTP
+/// client of the <c>upstream</c> transport connects through it.
 /// </summary>
-internal interface IOutboundHttpForgeryGuard
+// See ADR-1315 and ADR-1563.
+[PublicAPI]
+public interface IOutboundHttpForgeryGuard
 {
     /// <summary>
     /// Connects to the requested host only when it resolves to a permitted public address, defeating SSRF attempts

@@ -441,6 +441,101 @@ public sealed class DefaultTokenServiceTests : BaseTests, IAsyncLifetime
     #region CreateIdTokenAsync Tests
 
     [Fact]
+    public async Task CreateIdTokenAsync_WhenTheBoundIsEarlierThanTheLifetime_ExpiresAtTheBound()
+    {
+        SetupContext();
+        var settings = CreateLooseMock<IReadOnlySettingCollection>();
+        settings
+            .Setup(x => x.GetValue(OpenIdSettingKeys.IdTokenLifetime))
+            .Returns(TimeSpan.FromMinutes(5));
+        MockClient.SetupGet(x => x.Settings).Returns(settings.Object).Verifiable();
+        MockClient.SetupGet(x => x.ClientId).Returns("client-1").Verifiable();
+        MockClientJwtCredentialSelector
+            .Setup(x =>
+                x.SelectCredentialsAsync(
+                    MockContext.Object,
+                    MockClient.Object,
+                    ClientJwtProtectionSettings.IdToken,
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .ReturnsAsync(new ClientJwtCredentials(SigningCredentials, null))
+            .Verifiable();
+        MockMediator
+            .Setup(x =>
+                x.SendAsync(
+                    It.IsAny<GetIdTokenSubjectClaimsCommand>(),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .Callback(
+                (GetIdTokenSubjectClaimsCommand command, CancellationToken _) =>
+                    command.SubjectClaims.Add(new Claim(JoseClaimNames.Payload.Sub, "user-1"))
+            )
+            .Returns(ValueTask.CompletedTask)
+            .Verifiable();
+        MockMediator
+            .Setup(x =>
+                x.SendAsync(
+                    It.IsAny<GetIdTokenPayloadClaimsCommand>(),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .Returns(ValueTask.CompletedTask)
+            .Verifiable();
+        JwtIssuanceParameters? issued = null;
+        MockJwtIssuer
+            .Setup(x =>
+                x.IssueAsync(It.IsAny<JwtIssuanceParameters>(), It.IsAny<CancellationToken>())
+            )
+            .Callback(
+                (JwtIssuanceParameters parameters, CancellationToken _) => issued = parameters
+            )
+            .ReturnsAsync("id-token")
+            .Verifiable();
+        MockAuditEventRecorder
+            .Setup(x =>
+                x.RecordTokenIssuedAsync(
+                    MockContext.Object,
+                    MockClient.Object,
+                    "user-1",
+                    It.IsAny<SecurityToken>(),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .Returns(ValueTask.CompletedTask)
+            .Verifiable();
+        var subject = new ClaimsPrincipal(
+            new ClaimsIdentity([new Claim(JoseClaimNames.Payload.Sub, "user-1")])
+        );
+        var expected = CreatedWhen + TimeSpan.FromMinutes(1);
+        var tokenRequest = new CreateSecurityTokenRequest
+        {
+            CreatedWhen = CreatedWhen,
+            GrantType = OpenIdProtocol.GrantTypes.TokenExchange,
+            OriginalScopes = ["openid"],
+            EffectiveScopes = ["openid"],
+            ExpiresNoLaterThan = expected,
+            SubjectAuthentication = new SubjectAuthentication(
+                "scheme",
+                new AuthenticationProperties(),
+                subject,
+                "user-1"
+            ),
+        };
+
+        await Service.CreateIdTokenAsync(
+            MockContext.Object,
+            MockClient.Object,
+            tokenRequest,
+            CancellationToken.None
+        );
+
+        Assert.NotNull(issued);
+        Assert.Equal(expected, issued.Expires);
+    }
+
+    [Fact]
     public async Task CreateIdTokenAsync_WithNonceCodeAccessTokenStateAndSession_IssuesTheirClaims()
     {
         SetupContext();
@@ -558,6 +653,122 @@ public sealed class DefaultTokenServiceTests : BaseTests, IAsyncLifetime
     #endregion
 
     #region CreateAccessTokenAsync Tests
+
+    private async ValueTask<(
+        SecurityToken Token,
+        JwtIssuanceParameters Encoded
+    )> IssueAccessTokenAsync(
+        CreateSecurityTokenRequest tokenRequest,
+        TimeSpan lifetime,
+        CancellationToken cancellationToken
+    )
+    {
+        var resolution = SetupResolution(tokenRequest);
+        SetupContext();
+        SetupClaimsCommands();
+
+        var policy = new AccessTokenPolicy
+        {
+            Settings = CreatePolicySettings(lifetime),
+            SigningCredentials = SigningCredentials,
+        };
+        MockPolicyService
+            .Setup(x =>
+                x.Evaluate(
+                    MockContext.Object,
+                    MockClient.Object,
+                    tokenRequest.Confirmation,
+                    resolution
+                )
+            )
+            .Returns(policy)
+            .Verifiable();
+
+        JwtIssuanceParameters? encoded = null;
+        MockJwtIssuer
+            .Setup(x =>
+                x.IssueAsync(It.IsAny<JwtIssuanceParameters>(), It.IsAny<CancellationToken>())
+            )
+            .Callback(
+                (JwtIssuanceParameters parameters, CancellationToken _) => encoded = parameters
+            )
+            .ReturnsAsync("access-token-jwt")
+            .Verifiable();
+        MockAuditEventRecorder
+            .Setup(x =>
+                x.RecordTokenIssuedAsync(
+                    MockContext.Object,
+                    MockClient.Object,
+                    null,
+                    It.IsAny<SecurityToken>(),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .Returns(ValueTask.CompletedTask)
+            .Verifiable();
+
+        var securityToken = await Service.CreateAccessTokenAsync(
+            MockContext.Object,
+            MockClient.Object,
+            tokenRequest,
+            cancellationToken
+        );
+
+        Assert.NotNull(encoded);
+        return (securityToken, encoded);
+    }
+
+    [Fact]
+    public async Task CreateAccessTokenAsync_WhenTheBoundIsEarlierThanTheLifetime_ExpiresAtTheBound()
+    {
+        var expected = CreatedWhen + TimeSpan.FromMinutes(1);
+        var tokenRequest = CreateTokenRequest() with { ExpiresNoLaterThan = expected };
+
+        var (securityToken, encoded) = await IssueAccessTokenAsync(
+            tokenRequest,
+            TimeSpan.FromMinutes(2),
+            CancellationToken.None
+        );
+
+        Assert.Equal(expected, encoded.Expires);
+        Assert.Equal(expected, securityToken.TokenLifetime.EndTime);
+    }
+
+    [Fact]
+    public async Task CreateAccessTokenAsync_WhenTheBoundIsLaterThanTheLifetime_ExpiresAfterTheLifetime()
+    {
+        var expected = CreatedWhen + TimeSpan.FromMinutes(2);
+        var tokenRequest = CreateTokenRequest() with
+        {
+            ExpiresNoLaterThan = CreatedWhen + TimeSpan.FromMinutes(5),
+        };
+
+        var (securityToken, encoded) = await IssueAccessTokenAsync(
+            tokenRequest,
+            TimeSpan.FromMinutes(2),
+            CancellationToken.None
+        );
+
+        Assert.Equal(expected, encoded.Expires);
+        Assert.Equal(expected, securityToken.TokenLifetime.EndTime);
+    }
+
+    [Fact]
+    public async Task CreateAccessTokenAsync_WhenTheBoundIsNotAfterTheCreation_Throws()
+    {
+        var tokenRequest = CreateTokenRequest() with { ExpiresNoLaterThan = CreatedWhen };
+
+        var exception = await Assert.ThrowsAsync<ArgumentException>(async () =>
+            await Service.CreateAccessTokenAsync(
+                MockContext.Object,
+                MockClient.Object,
+                tokenRequest,
+                CancellationToken.None
+            )
+        );
+
+        Assert.Equal("tokenRequest", exception.ParamName);
+    }
 
     [Fact]
     public async Task CreateAccessTokenAsync_WhenThePolicyAllowsTheToken_IssuesItUnderThePolicy()
@@ -956,6 +1167,26 @@ public sealed class DefaultTokenServiceTests : BaseTests, IAsyncLifetime
     #endregion
 
     #region CreateRefreshTokenAsync Tests
+
+    [Fact]
+    public async Task CreateRefreshTokenAsync_WhenTheRequestBoundsTheExpiry_Throws()
+    {
+        var tokenRequest = CreateRotationRequest() with
+        {
+            ExpiresNoLaterThan = CreatedWhen + TimeSpan.FromMinutes(1),
+        };
+
+        var exception = await Assert.ThrowsAsync<ArgumentException>(async () =>
+            await Service.CreateRefreshTokenAsync(
+                MockContext.Object,
+                MockClient.Object,
+                tokenRequest,
+                CancellationToken.None
+            )
+        );
+
+        Assert.Equal("tokenRequest", exception.ParamName);
+    }
 
     [Fact]
     public async Task CreateRefreshTokenAsync_WhenIssued_BeginsALineageThatExpiresAfterTheLifetime()

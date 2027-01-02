@@ -53,5 +53,12 @@ public static partial class OpenIdProtocol
         /// (<see href="https://datatracker.ietf.org/doc/html/rfc8693">RFC 8693</see> OAuth 2.0 Token Exchange).
         /// </summary>
         public const string TokenExchange = "urn:ietf:params:oauth:grant-type:token-exchange";
+
+        /// <summary>
+        /// Contains the constant value 'urn:ietf:params:oauth:grant-type:jwt-bearer'
+        /// (<see href="https://datatracker.ietf.org/doc/html/rfc7523#section-2.1">RFC 7523 §2.1</see> JWT Profile for
+        /// OAuth 2.0 Authorization Grants).
+        /// </summary>
+        public const string JwtBearer = "urn:ietf:params:oauth:grant-type:jwt-bearer";
     }
 }

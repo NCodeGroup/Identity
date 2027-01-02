@@ -26,7 +26,11 @@ NCode.Identity's rules for tests over a served host or a built frontend bundle. 
   only through `WithWebHostBuilder(…)` leaves the factory's own host, which seeds the data, on the system clock, so that
   host can date a tenant's keys after the time the clock stands at. `ShiftedTimeProvider` stands only the time of day
   still and moves it with `Shift`; a `FakeTimeProvider` also stops the timers and timestamps that a running host's
-  background work needs (`InteractiveSecurityTests`, `ManagementRateLimitTests`).
+  background work needs (`InteractiveSecurityTests`, `ManagementRateLimitTests`). A test that moves the host's clock
+  past the lifetime of a record the in-process coordination store keeps, which ages a record by the clock's timestamps,
+  registers the suite's `OffsetTimeProvider` the same way instead: `Advance` moves its time of day and its timestamps
+  ahead of the system's together, and its timers stay the system's (`RedirectConnectionApplicationFactory`,
+  `FederatedTenantsApplicationFactory`, `OffsetTimeProviderTests`).
 - 👁 **Never assert a startup failure through `WebApplicationFactory`** — template
   [Integration Tests](csharp-tests.instructions.md#integration-tests).
 - 👁 **The integration host is stopped by its own run loop, once** — template

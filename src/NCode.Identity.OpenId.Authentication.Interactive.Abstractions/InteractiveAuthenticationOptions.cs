@@ -19,4 +19,12 @@ public sealed class InteractiveAuthenticationOptions
     /// bundle; the credential endpoints still function.
     /// </summary>
     public string? BundleRootPath { get; set; }
+
+    /// <summary>
+    /// Gets or sets the lifetime of a redirect sign-in's transaction and of the cookie that binds it to the browser,
+    /// <c>InteractiveAuthentication:RedirectSignInLifetime</c>. It is between 1 and 30 minutes and defaults to 15
+    /// minutes.
+    /// </summary>
+    // See ADR-1562.
+    public TimeSpan RedirectSignInLifetime { get; set; } = TimeSpan.FromMinutes(15);
 }

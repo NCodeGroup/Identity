@@ -19,10 +19,13 @@ namespace NCode.Identity.OpenId.Management.Endpoints.Connections;
 /// </summary>
 internal sealed class DefaultConnectionValidator(
     IConnectionStrategyCatalog strategyCatalog,
-    IClientSettingsEvaluator settingsEvaluator
+    IClientSettingsEvaluator settingsEvaluator,
+    ConnectionDependentSources dependentSources
 ) : IConnectionValidator
 {
     private const string StrategyNotRegisteredDetail = "The connection strategy is not registered.";
+
+    private ConnectionDependentSources DependentSources { get; } = dependentSources;
 
     /// <summary>
     /// Creates the <c>400 Bad Request</c> error with the specified detail.
@@ -98,9 +101,18 @@ internal sealed class DefaultConnectionValidator(
             storeManager,
             cancellationToken
         );
-        return tenantSettings is null
-            ? TenantNotFound()
-            : ValidateUpdate(connection, previousOptions, tenantSettings);
+        if (tenantSettings is null)
+        {
+            return TenantNotFound();
+        }
+
+        var hasDependents = await DependentSources.HasDependentsAsync(
+            storeManager,
+            connection,
+            cancellationToken
+        );
+
+        return ValidateUpdate(connection, previousOptions, tenantSettings, hasDependents);
     }
 
     /// <summary>
@@ -109,11 +121,13 @@ internal sealed class DefaultConnectionValidator(
     /// <param name="connection">The connection with its updated values.</param>
     /// <param name="previousOptions">The options the connection had before the update.</param>
     /// <param name="tenantSettings">The effective settings of the connection's tenant.</param>
+    /// <param name="hasDependents">Whether the connection holds federated identities or local accounts.</param>
     /// <returns>The first error found, or <see langword="null"/> when the update is valid.</returns>
     private ManagementError? ValidateUpdate(
         PersistedConnection connection,
         JsonElement previousOptions,
-        IReadOnlySettingCollection tenantSettings
+        IReadOnlySettingCollection tenantSettings,
+        bool hasDependents
     )
     {
         if (!TryValidateContent(connection, tenantSettings, out var strategy, out var error))
@@ -121,7 +135,11 @@ internal sealed class DefaultConnectionValidator(
             return error;
         }
 
-        var changeError = strategy.ValidateOptionsChange(previousOptions, connection.Options);
+        var changeError = strategy.ValidateOptionsChange(
+            previousOptions,
+            connection.Options,
+            hasDependents
+        );
         return changeError is null
             ? GetIssuerChangeErrorOrDefault(connection, strategy, previousOptions)
             : BadRequest(changeError);

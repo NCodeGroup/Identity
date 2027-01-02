@@ -277,6 +277,26 @@ public class DefaultSettingDescriptorDataSourceTests : BaseTests
     }
 
     [Fact]
+    public void Descriptor_WhenJwtBearerAssertionMaxLifetime_IsAClientCeilingOfFiveMinutes()
+    {
+        var descriptor = Assert.IsType<SettingDescriptor<TimeSpan>>(
+            GetDescriptor(CreateDataSource(), OpenIdSettingNames.JwtBearerAssertionMaxLifetime)
+        );
+
+        Assert.Equal(TimeSpan.FromMinutes(5), descriptor.Default);
+        Assert.Equal([OpenIdSettingScopes.Client], descriptor.AppliesTo.AsEnumerable());
+        Assert.False(descriptor.TryValidate(TimeSpan.Zero, out _));
+        Assert.True(descriptor.TryValidate(TimeSpan.FromMinutes(5), out _));
+
+        var parent = descriptor.Create(TimeSpan.FromMinutes(5));
+        var shorter = descriptor.Create(TimeSpan.FromMinutes(1));
+        var longer = descriptor.Create(TimeSpan.FromMinutes(30));
+
+        Assert.Equal(TimeSpan.FromMinutes(1), descriptor.Merge(parent, shorter).Value);
+        Assert.Equal(TimeSpan.FromMinutes(5), descriptor.Merge(parent, longer).Value);
+    }
+
+    [Fact]
     public void Collection_EveryDefaultIsInItsOwnDomain()
     {
         var dataSource = CreateDataSource("fapi2");

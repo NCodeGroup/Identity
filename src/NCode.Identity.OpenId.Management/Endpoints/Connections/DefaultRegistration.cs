@@ -25,6 +25,7 @@ internal static class DefaultRegistration
                 IConnectionValidator,
                 DefaultConnectionValidator
             >();
+            builder.ServiceCollection.TryAddSingleton<ConnectionDependentSources>();
             builder.ServiceCollection.TryAddSingleton<
                 IClientSettingsEvaluator,
                 DefaultClientSettingsEvaluator

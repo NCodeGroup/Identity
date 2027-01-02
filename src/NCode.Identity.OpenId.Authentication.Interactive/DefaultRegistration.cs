@@ -14,6 +14,7 @@ using Microsoft.Extensions.Options;
 using NCode.Identity.AspNetCore;
 using NCode.Identity.OpenId.Authentication.Endpoints.Authorization.Commands;
 using NCode.Identity.OpenId.Authentication.Endpoints.EndSession.Commands;
+using NCode.Identity.OpenId.Authentication.Interactive.RedirectSignIn;
 using NCode.Identity.OpenId.Locales;
 using NCode.Identity.OpenId.Results;
 using NCode.Identity.RateLimiting;
@@ -296,6 +297,8 @@ public static class DefaultRegistration
             >();
 
             serviceCollection.TryAddSingleton<InteractiveLocaleSelector>();
+
+            serviceCollection.TryAddSingleton<RedirectSignInTransactions>();
 
             // A credential backend that holds passwords replaces this default, which reports that no change is
             // supported.

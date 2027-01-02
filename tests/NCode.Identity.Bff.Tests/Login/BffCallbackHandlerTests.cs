@@ -116,7 +116,13 @@ public class BffCallbackHandlerTests : BaseTests
             AuthorizationResponseIssParameterSupported = issSupported,
         };
         MetadataResolver
-            .Setup(x => x.GetMetadataAsync(Issuer, It.IsAny<CancellationToken>()))
+            .Setup(x =>
+                x.GetMetadataAsync(
+                    Issuer,
+                    OpenIdClientTransports.Host,
+                    It.IsAny<CancellationToken>()
+                )
+            )
             .ReturnsAsync(metadata)
             .Verifiable();
     }
@@ -327,7 +333,13 @@ public class BffCallbackHandlerTests : BaseTests
         };
         SetupTake(State, new BffLoginTransactionResult(transaction, null));
         MetadataResolver
-            .Setup(x => x.GetMetadataAsync(Issuer, It.IsAny<CancellationToken>()))
+            .Setup(x =>
+                x.GetMetadataAsync(
+                    Issuer,
+                    OpenIdClientTransports.Host,
+                    It.IsAny<CancellationToken>()
+                )
+            )
             .ThrowsAsync(new OpenIdProviderException("unavailable"))
             .Verifiable();
         SetupAudit(BffLoginFailureReasons.ProviderUnavailable);

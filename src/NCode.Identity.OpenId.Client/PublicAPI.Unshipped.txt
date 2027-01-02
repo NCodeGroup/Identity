@@ -48,5 +48,23 @@ NCode.Identity.OpenId.Client.Options.OpenIdClientOptions.RetryDelay.get -> Syste
 NCode.Identity.OpenId.Client.Options.OpenIdClientOptions.RetryDelay.set -> void
 NCode.Identity.OpenId.Client.Options.OpenIdClientOptions.StaleLifetime.get -> System.TimeSpan
 NCode.Identity.OpenId.Client.Options.OpenIdClientOptions.StaleLifetime.set -> void
+NCode.Identity.OpenId.Client.Options.OpenIdClientOptions.Upstream.get -> NCode.Identity.OpenId.Client.Options.OpenIdClientTransportOptions!
+NCode.Identity.OpenId.Client.Options.OpenIdClientOptions.Upstream.set -> void
+NCode.Identity.OpenId.Client.Options.OpenIdClientTransportOptions
+NCode.Identity.OpenId.Client.Options.OpenIdClientTransportOptions.AttemptTimeout.get -> System.TimeSpan
+NCode.Identity.OpenId.Client.Options.OpenIdClientTransportOptions.AttemptTimeout.set -> void
+NCode.Identity.OpenId.Client.Options.OpenIdClientTransportOptions.FailureLifetime.get -> System.TimeSpan
+NCode.Identity.OpenId.Client.Options.OpenIdClientTransportOptions.FailureLifetime.set -> void
+NCode.Identity.OpenId.Client.Options.OpenIdClientTransportOptions.MaxResponseSizeBytes.get -> int
+NCode.Identity.OpenId.Client.Options.OpenIdClientTransportOptions.MaxResponseSizeBytes.set -> void
+NCode.Identity.OpenId.Client.Options.OpenIdClientTransportOptions.MinimumRefreshInterval.get -> System.TimeSpan
+NCode.Identity.OpenId.Client.Options.OpenIdClientTransportOptions.MinimumRefreshInterval.set -> void
+NCode.Identity.OpenId.Client.Options.OpenIdClientTransportOptions.OpenIdClientTransportOptions() -> void
+NCode.Identity.OpenId.Client.Options.OpenIdClientTransportOptions.RefreshInterval.get -> System.TimeSpan
+NCode.Identity.OpenId.Client.Options.OpenIdClientTransportOptions.RefreshInterval.set -> void
+NCode.Identity.OpenId.Client.Options.OpenIdClientTransportOptions.StaleLifetime.get -> System.TimeSpan
+NCode.Identity.OpenId.Client.Options.OpenIdClientTransportOptions.StaleLifetime.set -> void
+NCode.Identity.OpenId.Client.Options.OpenIdClientTransportOptions.TotalTimeout.get -> System.TimeSpan
+NCode.Identity.OpenId.Client.Options.OpenIdClientTransportOptions.TotalTimeout.set -> void
 NCode.Identity.OpenId.Client.Options.OpenIdClientOptions.TotalTimeout.get -> System.TimeSpan
 NCode.Identity.OpenId.Client.Options.OpenIdClientOptions.TotalTimeout.set -> void

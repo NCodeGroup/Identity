@@ -18,6 +18,8 @@ export const de: Messages = {
     invalidRequest: 'Geben Sie sowohl einen Benutzernamen als auch ein Passwort ein.',
     connectionRequired: 'Wählen Sie eine Verbindung aus.',
     connectionUnavailable: 'Diese Verbindung ist nicht verfügbar. Wählen Sie eine andere aus.',
+    connectionFailed:
+      'Die Anmeldung über den gewählten Anbieter wurde nicht abgeschlossen. Versuchen Sie es erneut.',
     accessDenied: 'Dieses Konto kann sich nicht anmelden. Wenden Sie sich an Ihren Administrator.',
     fallback: 'Die Anmeldung ist fehlgeschlagen. Bitte versuchen Sie es erneut.',
   },

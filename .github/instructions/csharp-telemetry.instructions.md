@@ -78,6 +78,7 @@ NCode.Identity's rules for log messages, event IDs, metrics and traces. They add
     | `39000`–`39999` | `NCode.Identity.RateLimiting`                       |
     | `40000`–`40999` | `NCode.Identity.OpenId.Accounts.Authentication`     |
     | `41000`–`41999` | `NCode.Identity.OpenId.Authentication.Interactive`  |
+    | `42000`–`42999` | `NCode.Identity.OpenId.Connections.OpenIdConnect`   |
 
 ## Metrics
 

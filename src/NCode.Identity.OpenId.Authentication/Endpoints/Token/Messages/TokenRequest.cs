@@ -160,5 +160,12 @@ public sealed class TokenRequest : OpenIdMessage<TokenRequest>, ITokenRequest
     }
 
     /// <inheritdoc />
+    public string? Assertion
+    {
+        get => GetKnownParameter(OpenIdCommonParameters.Assertion);
+        set => SetKnownParameter(OpenIdCommonParameters.Assertion, value);
+    }
+
+    /// <inheritdoc />
     public override TokenRequest Clone() => new(this);
 }

@@ -7,9 +7,10 @@ namespace NCode.Identity.OpenId.Authentication.Interactive;
 
 /// <summary>
 /// The text of the pages the interactive surface renders on the server, and of the mail it sends, in one locale: the
-/// no-JavaScript login, consent, logout confirmation, security, authorization error and too-many-requests pages, and
-/// the messages the login page shows for a sign-in that fails. Every page value is written HTML-encoded, so a message
-/// holds plain text; the mail subjects and body formats are plain text the mail carries as they are.
+/// no-JavaScript login, consent, logout confirmation, security, authorization error and too-many-requests pages, the
+/// pages that continue a redirect sign-in, and the messages the login page shows for a sign-in that fails. Every page
+/// value is written HTML-encoded, so a message holds plain text; the mail subjects and body formats are plain text the
+/// mail carries as they are.
 /// </summary>
 // See ADR-1402.
 [PublicAPI]
@@ -130,6 +131,16 @@ public sealed record InteractiveMessages
     /// Gets the message the login page shows for any other sign-in failure.
     /// </summary>
     public required string SignInFailedError { get; init; }
+
+    /// <summary>
+    /// Gets the message the login page shows when a sign-in through a redirect connection does not complete.
+    /// </summary>
+    public required string ConnectionFailedError { get; init; }
+
+    /// <summary>
+    /// Gets the message the error page shows when a redirect sign-in's transaction has expired or was already used.
+    /// </summary>
+    public required string SignInExpiredError { get; init; }
 
     /// <summary>
     /// Gets the text of the link from the login page to the forgot-password page.
@@ -398,6 +409,16 @@ public sealed record InteractiveMessages
     /// Gets the text of the button that submits the password before a change of second factors.
     /// </summary>
     public required string ContinueButton { get; init; }
+
+    /// <summary>
+    /// Gets the text of the button that continues a redirect sign-in in a browser that runs no script.
+    /// </summary>
+    public required string ConnectionContinueButton { get; init; }
+
+    /// <summary>
+    /// Gets the sentence the pages that continue a redirect sign-in show.
+    /// </summary>
+    public required string ConnectionContinuePrompt { get; init; }
 
     /// <summary>
     /// Gets the sentence that explains how to set an authenticator app up.

@@ -31,7 +31,9 @@ public sealed class DefaultConnectionValidatorTests : IDisposable
     private Mock<IConnectionStore> MockConnectionStore { get; }
     private Mock<IClientSettingsEvaluator> MockSettingsEvaluator { get; }
     private Mock<IReadOnlySettingCollection> MockTenantSettings { get; }
-    private DefaultConnectionValidator Validator { get; }
+    private Mock<IConnectionDependentSource> MockDependentSource { get; }
+    private List<IConnectionDependentSource> DependentSources { get; } = [];
+    private DefaultConnectionValidator Validator => CreateValidator();
 
     public DefaultConnectionValidatorTests()
     {
@@ -42,12 +44,15 @@ public sealed class DefaultConnectionValidatorTests : IDisposable
         MockConnectionStore = MockRepository.Create<IConnectionStore>();
         MockSettingsEvaluator = MockRepository.Create<IClientSettingsEvaluator>();
         MockTenantSettings = MockRepository.Create<IReadOnlySettingCollection>();
-
-        Validator = new DefaultConnectionValidator(
-            MockCatalog.Object,
-            MockSettingsEvaluator.Object
-        );
+        MockDependentSource = MockRepository.Create<IConnectionDependentSource>();
     }
+
+    private DefaultConnectionValidator CreateValidator() =>
+        new(
+            MockCatalog.Object,
+            MockSettingsEvaluator.Object,
+            new ConnectionDependentSources(DependentSources)
+        );
 
     public void Dispose()
     {
@@ -98,7 +103,7 @@ public sealed class DefaultConnectionValidatorTests : IDisposable
             .ReturnsAsync(tenantSettings)
             .Verifiable();
 
-    private void SetupStrategy(string? optionsError, string? changeError = null)
+    private void SetupStrategy(string? optionsError)
     {
         SetupTenantSettings(MockTenantSettings.Object);
         var strategy = MockStrategy.Object;
@@ -110,10 +115,20 @@ public sealed class DefaultConnectionValidatorTests : IDisposable
             .Setup(x => x.ValidateOptions(It.IsAny<JsonElement>(), MockTenantSettings.Object))
             .Returns(optionsError)
             .Verifiable();
-        MockStrategy
-            .Setup(x => x.ValidateOptionsChange(It.IsAny<JsonElement>(), It.IsAny<JsonElement>()))
-            .Returns(changeError);
     }
+
+    // Only an update compares the options with the stored ones.
+    private void SetupOptionsChange(string? changeError = null, bool hasDependents = false) =>
+        MockStrategy
+            .Setup(x =>
+                x.ValidateOptionsChange(
+                    It.IsAny<JsonElement>(),
+                    It.IsAny<JsonElement>(),
+                    hasDependents
+                )
+            )
+            .Returns(changeError)
+            .Verifiable();
 
     private async ValueTask<ManagementError?> ValidateIssuerChangeAsync(
         string proposedOptions,
@@ -123,6 +138,7 @@ public sealed class DefaultConnectionValidatorTests : IDisposable
     )
     {
         SetupStrategy(null);
+        SetupOptionsChange();
         // The validator reads the member only for a connection that holds a shared secret.
         if (secrets.Any(secret => secret.SecretType == SecretTypes.Symmetric))
         {
@@ -412,7 +428,8 @@ public sealed class DefaultConnectionValidatorTests : IDisposable
     [Fact]
     public async Task ValidateUpdateAsync_ChangedOptionsTheStrategyRefuses_ReturnsBadRequest()
     {
-        SetupStrategy(null, "The store of a local connection cannot change.");
+        SetupStrategy(null);
+        SetupOptionsChange("The store of a local connection cannot change.");
 
         var result = await Validator.ValidateUpdateAsync(
             CreateConnection(),
@@ -427,9 +444,35 @@ public sealed class DefaultConnectionValidatorTests : IDisposable
     }
 
     [Fact]
+    public async Task ValidateUpdateAsync_WhenTheConnectionHasDependents_PassesItToTheStrategy()
+    {
+        DependentSources.Add(MockDependentSource.Object);
+        var connection = CreateConnection();
+        MockDependentSource
+            .Setup(x =>
+                x.HasDependentsAsync(MockStoreManager.Object, connection, CancellationToken.None)
+            )
+            .ReturnsAsync(true)
+            .Verifiable();
+        SetupStrategy(null);
+        SetupOptionsChange("The store of a local connection cannot change.", hasDependents: true);
+
+        var result = await Validator.ValidateUpdateAsync(
+            connection,
+            JsonSerializer.SerializeToElement(new { store = "other" }),
+            MockStoreManager.Object,
+            CancellationToken.None
+        );
+
+        Assert.NotNull(result);
+        Assert.Equal("The store of a local connection cannot change.", result.Detail);
+    }
+
+    [Fact]
     public async Task ValidateUpdateAsync_ChangedDisplayName_ReturnsNull()
     {
         SetupStrategy(null);
+        SetupOptionsChange();
 
         var result = await Validator.ValidateUpdateAsync(
             CreateConnection(displayName: "Corporate Sign-in"),

@@ -17,12 +17,30 @@ namespace NCode.Identity.OpenId.Authentication.Interactive;
 internal sealed class InteractiveAuthenticationOptionsValidator(IUiLocaleCatalog uiLocaleCatalog)
     : IValidateOptions<InteractiveAuthenticationOptions>
 {
+    /// <summary>
+    /// The shortest <see cref="InteractiveAuthenticationOptions.RedirectSignInLifetime"/> the validator accepts.
+    /// </summary>
+    private static TimeSpan MinRedirectSignInLifetime { get; } = TimeSpan.FromMinutes(1);
+
+    /// <summary>
+    /// The longest <see cref="InteractiveAuthenticationOptions.RedirectSignInLifetime"/> the validator accepts.
+    /// </summary>
+    private static TimeSpan MaxRedirectSignInLifetime { get; } = TimeSpan.FromMinutes(30);
+
     private IUiLocaleCatalog UiLocaleCatalog { get; } = uiLocaleCatalog;
 
     /// <inheritdoc />
     public ValidateOptionsResult Validate(string? name, InteractiveAuthenticationOptions options)
     {
-        var failures = FindLocalesWithoutMessages(UiLocaleCatalog);
+        var failures = FindLocalesWithoutMessages(UiLocaleCatalog).ToList();
+        var lifetime = options.RedirectSignInLifetime;
+        if (lifetime < MinRedirectSignInLifetime || lifetime > MaxRedirectSignInLifetime)
+        {
+            failures.Add(
+                "InteractiveAuthentication:RedirectSignInLifetime must be between 1 and 30 minutes."
+            );
+        }
+
         return failures.Count == 0
             ? ValidateOptionsResult.Success
             : ValidateOptionsResult.Fail(failures);

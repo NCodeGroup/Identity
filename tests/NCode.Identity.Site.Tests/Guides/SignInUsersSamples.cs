@@ -36,7 +36,8 @@ public class SignInUsersSamples
             .AddInteractiveAuthentication(builder.Configuration, builder.Environment)
             .AddLocalAccountInteractiveAuthentication(
                 localAccountStore,
-                identityServer.MailLibraryBuilder
+                identityServer.MailLibraryBuilder,
+                identityServer.WebAuthnLibraryBuilder
             );
         // end-snippet
 

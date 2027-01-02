@@ -18,6 +18,7 @@ using NCode.Identity.Secrets.Persistence;
 using NCode.Identity.Server.DevelopmentEnvironment.OpenApi;
 using NCode.Identity.Server.OpenApi;
 using NCode.Identity.Settings;
+using NCode.Identity.WebAuthn;
 using NCode.Jose;
 using NCode.Jwt;
 using NCode.Registration;
@@ -47,6 +48,9 @@ internal sealed class IdentityServerBuilder : IIdentityServerBuilder
 
     /// <inheritdoc />
     public IServiceBuilder<JoseLibrary> JoseLibraryBuilder { get; }
+
+    /// <inheritdoc />
+    public IServiceBuilder<WebAuthnLibrary> WebAuthnLibraryBuilder { get; }
 
     /// <inheritdoc />
     public IServiceBuilder<JwtLibrary> JwtLibraryBuilder { get; }
@@ -101,6 +105,7 @@ internal sealed class IdentityServerBuilder : IIdentityServerBuilder
         SecretPersistenceLibraryBuilder = SecretsLibraryBuilder.AddPersistenceLibrary();
 
         JoseLibraryBuilder = SecretsLibraryBuilder.AddJoseLibrary();
+        WebAuthnLibraryBuilder = JoseLibraryBuilder.AddWebAuthnLibrary();
         JwtLibraryBuilder = JoseLibraryBuilder.AddJwtLibrary();
         OpenIdClientLibraryBuilder = JwtLibraryBuilder.AddOpenIdClientLibrary();
 

@@ -10,6 +10,7 @@ using NCode.Identity.Mail;
 using NCode.Identity.OpenId.Accounts.Authentication.EmailCodes;
 using NCode.Identity.OpenId.Accounts.Authentication.Enrollments;
 using NCode.Identity.OpenId.Accounts.Authentication.Passkeys;
+using NCode.Identity.OpenId.Accounts.Authentication.RecoveryCodes;
 using NCode.Identity.OpenId.Accounts.Authentication.SecondFactorNotices;
 using NCode.Identity.OpenId.Accounts.Authentication.Totp;
 using NCode.Identity.OpenId.Authentication;
@@ -203,6 +204,10 @@ public static class DefaultRegistration
             serviceCollection.TryAddEnumerableSingleton<
                 IInteractiveSecondFactor,
                 LocalAccountPasskeySecondFactor
+            >();
+            serviceCollection.TryAddEnumerableSingleton<
+                IInteractiveSecondFactor,
+                LocalAccountRecoveryCodeSecondFactor
             >();
             serviceCollection.TryAddEnumerableSingleton<
                 IInteractiveSecondFactorEnroller,

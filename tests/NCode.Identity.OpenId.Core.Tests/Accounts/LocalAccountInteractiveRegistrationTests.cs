@@ -6,6 +6,7 @@ using NCode.Identity.Mail;
 using NCode.Identity.OpenId.Accounts;
 using NCode.Identity.OpenId.Accounts.Authentication;
 using NCode.Identity.OpenId.Accounts.Authentication.Passkeys;
+using NCode.Identity.OpenId.Accounts.Authentication.RecoveryCodes;
 using NCode.Identity.OpenId.Accounts.Authentication.Totp;
 using NCode.Identity.OpenId.Authentication;
 using NCode.Identity.OpenId.Authentication.Interactive;
@@ -47,6 +48,7 @@ public sealed class LocalAccountInteractiveRegistrationTests : BaseTests
                 typeof(LocalAccountEmailCodeSecondFactor),
                 typeof(LocalAccountTotpSecondFactor),
                 typeof(LocalAccountPasskeySecondFactor),
+                typeof(LocalAccountRecoveryCodeSecondFactor),
             ],
             serviceCollection
                 .Where(descriptor => descriptor.ServiceType == typeof(IInteractiveSecondFactor))

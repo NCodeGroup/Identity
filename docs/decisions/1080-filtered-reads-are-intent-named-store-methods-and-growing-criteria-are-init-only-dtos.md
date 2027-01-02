@@ -95,11 +95,12 @@ settings document too, except a tenant's, from which a list resolves the tenant'
 
 An audit stream's answer shows which secrets sign its deliveries
 ([ADR-1534](1534-a-tenants-audit-records-stream-to-its-endpoints-read-forward-from-the-audit-store-and-signed-as-standard-webhooks.md)),
-so `AuditStreamSummaryProjection` holds an `AuditStreamSigningSecretProjection` for each: its identifier, creation and
-expiry, with no member for the protected value. `GetSummaryProjectionPageAsync` answers the list and
-`GetSummaryProjectionOrDefaultAsync` one stream. The delivery, which signs, and an update, a rotation or a removal of a
-stream read the full `PersistedAuditStream` through `GetOrDefaultAsync`, and the rewrap of a master key's data reads the
-protected values through `GetProtectedSigningSecretPageAsync`.
+so the query of `AuditStreamSummaryProjection` joins the secrets' rows, and the projection holds an
+`AuditStreamSigningSecretProjection` for each: its identifier, creation and expiry, with no member for the protected
+value. `GetSummaryProjectionPageAsync` answers the list and `GetSummaryProjectionOrDefaultAsync` one stream. The
+delivery, which signs, and an update, a rotation or a removal of a stream read the full `PersistedAuditStream` through
+`GetOrDefaultAsync`, and the rewrap of a master key's data reads the protected values through
+`GetProtectedSigningSecretPageAsync`.
 
 `IClientStore.GetPageAsync`, `IResourceServerStore.GetPageAsync` and `IConnectionStore.GetAllAsync` answer the full
 DTOs, because the tenant transfer exports the secrets they return. `ITenantStore` and `IAuditStreamStore` have no list
@@ -144,9 +145,9 @@ read that answers a full `PersistedTenant` or `PersistedAuditStream`, since no r
 ## Consequences
 
 - A new filtered read adds a discrete store method by default, and `GetPageAsync` stays for unfiltered pagination.
-- A list's cost doesn't grow with the secrets its items own, and a list of tenants, clients, resource servers or
-  connections reads their secrets only for a reader that uses them. A page of audit streams reads the metadata of their
-  signing secrets, never a protected value.
+- A list of tenants, clients, resource servers or connections costs the same however many secrets its items own, and
+  reads their secrets only for a reader that uses them. A page of audit streams reads the metadata of their signing
+  secrets, never a protected value.
 - A resource-server runtime read transfers only the enabled servers and columns it needs, and discovery, the client
   scope service and the scope description service all ignore disabled resource servers.
 - A store interface gains a criterion without breaking implementers or callers once the family ships, because the

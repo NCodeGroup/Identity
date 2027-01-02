@@ -1128,14 +1128,14 @@ internal class ResourceServerApiEndpointHandler(
         };
 
     internal virtual ResourceServerSecretsResource ToResourceServerSecretsResource(
-        PersistedResourceServerSecrets secrets
+        ResourceServerSecretsProjection secrets
     ) =>
         new()
         {
             TenantId = secrets.TenantId,
             ResourceServerId = secrets.ResourceServerId,
             ConcurrencyToken = secrets.ConcurrencyToken,
-            Secrets = ToSecretsResource(secrets.Value),
+            Secrets = ToSecretsResource(secrets.Secrets),
         };
 
     internal virtual ResourceServerEffectiveSettingsResource ToResourceServerEffectiveSettingsResource(
@@ -1457,7 +1457,7 @@ internal class ResourceServerApiEndpointHandler(
             {
                 await using var storeManager = await StoreManagerFactory.CreateAsync(token);
                 var store = storeManager.GetStore<IResourceServerStore>();
-                return await store.GetSecretsOrDefaultAsync(resourceServerId, token);
+                return await store.GetSecretsProjectionOrDefaultAsync(resourceServerId, token);
             },
             ToResourceServerSecretsResource,
             cancellationToken
@@ -1739,12 +1739,11 @@ internal class ResourceServerApiEndpointHandler(
                 await using var storeManager = await StoreManagerFactory.CreateAsync(token);
                 var store = storeManager.GetStore<IResourceServerStore>();
 
-                var resourceServerSecret = await store.GetSecretOrDefaultAsync(
+                return await store.GetSecretProjectionOrDefaultAsync(
                     resourceServerId,
                     secretId,
                     token
                 );
-                return resourceServerSecret?.Value;
             },
             ToSecretResource,
             cancellationToken

@@ -785,10 +785,12 @@ Until the first stable release, the [Unreleased] section describes the product a
 
 - **Feature branches run a fast gate, and the merge queue runs the full gate.** `./build/dod.ps1 -Affected` (with
   `-Base`) runs only the test projects a change reaches through the project graph, and `-Filter` passes a `dotnet test
-  --filter` expression through; test assemblies run in parallel in every mode. A pull request into `main` runs the
-  affected tests, and the merge queue, `main` and the `release/**` lines run the full gate, so a branch need not be up
-  to date with `main` before it merges
-  ([ADR-1263](docs/decisions/1263-branches-and-pull-requests-run-an-affected-gate-and-the-merge-queue-runs-the-full-gate.md)).
+  --filter` expression through. Projects build and test assemblies run in parallel in every mode, and `-MaxCpuCount <n>`
+  caps how many at once, as it caps the builds of `./build/e2e.ps1`, so a gate shares its machine with other work. A
+  pull request into `main` runs the affected tests, and the merge queue, `main` and the `release/**` lines run the full
+  gate, so a branch need not be up to date with `main` before it merges
+  ([#1516](https://github.com/NCodeGroup/Identity/issues/1516),
+  [ADR-1263](docs/decisions/1263-branches-and-pull-requests-run-an-affected-gate-and-the-merge-queue-runs-the-full-gate.md)).
 
 - **CI runs once per commit of a pull request.** A push runs CI only on `main` and the `release/**` lines; any other
   branch is checked through its pull request or by running the workflow by hand, so each check appears once.
@@ -3873,12 +3875,12 @@ Until the first stable release, the [Unreleased] section describes the product a
   `.claude/worktrees/` in every tool, so several sessions work in one clone. `/plan-issue` plans an issue from its text
   and comments, `/triage-issues` lists the open issues ready to plan, `/plan-template-update` plans a template update
   from a trial run of it, `/ship-plan` lands a reviewed plan as the `## Landing` section of `AGENTS.md` says (here a
-  draft pull request with no release, gated by `./build/dod.ps1 -Fast -Affected`, filing follow-ups as issues labelled
-  `follow-up`), `/continue-plan` shows where each open plan stands, `/run-issues` takes issues from plan to a draft pull
-  request one at a time, answering review threads, top-level comments and review summaries and planning the next issue
-  while one waits, and `/finish-plan` retires a merged plan, asking `gh` for the branch's merged pull request,
-  fast-forwarding `main` and deleting the plan's branch and worktree. Plan steps execute on Claude Sonnet 5.5 in VS
-  Code, Copilot CLI and Claude Code. The repository-wide agent rules are in
+  draft pull request with no release, gated by `./build/dod.ps1 -Fast -Affected -MaxCpuCount 2`, filing follow-ups as
+  issues labelled `follow-up`), `/continue-plan` shows where each open plan stands, `/run-issues` takes issues from plan
+  to a draft pull request one at a time, answering review threads, top-level comments and review summaries and planning
+  the next issue while one waits, and `/finish-plan` retires a merged plan, asking `gh` for the branch's merged pull
+  request, fast-forwarding `main` and deleting the plan's branch and worktree. Plan steps execute on Claude Sonnet 5.5
+  in VS Code, Copilot CLI and Claude Code. The repository-wide agent rules are in
   `.github/instructions/repository.instructions.md`. `.gitignore` ignores, and Claude Code denies reading, only the root
   `secrets/` folder, so a `Secrets/` source folder such as `Contracts/Secrets/` is committed on every platform; the
   template update runs on Windows when the repository's `.gitignore` ignores a folder the template's does not, such as

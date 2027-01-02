@@ -68,25 +68,33 @@ function Invoke-EndToEnd([string]$Root, [string[]]$Arguments, [string]$Stubs) {
 }
 
 # A folder holding one stub command per entry of Commands. An entry with a PowerShell key becomes <command>.ps1 with
-# that text on every platform, as the pnpm that nvs and Corepack install is; any other entry becomes a .cmd stub from
-# its Windows text, or a Posix stub from its Posix text.
+# that text on every platform, as the pnpm that nvs and Corepack install is, and needs no execute bit, because PowerShell
+# runs it itself; any other entry becomes a .cmd stub from its Windows text, or a Posix stub from its Posix text. Each of
+# those is run once, whatever it exits with, because a stub that cannot run also fails as a broken command does.
 function New-Stubs([string]$Name, [hashtable]$Commands) {
     $folder = Join-Path $fixtureRoot "stubs-$Name"
     foreach ($command in $Commands.Keys) {
         if ($Commands[$command].ContainsKey('PowerShell')) {
-            $stub = Join-Path $folder "$command.ps1"
-            Write-FixtureFile $stub $Commands[$command].PowerShell
-            if (-not $IsWindows) {
-                & chmod +x $stub
-            }
+            Write-FixtureFile (Join-Path $folder "$command.ps1") $Commands[$command].PowerShell
+            continue
         }
-        elseif ($IsWindows) {
-            Write-FixtureFile (Join-Path $folder "$command.cmd") $Commands[$command].Windows
+        if ($IsWindows) {
+            $stub = Join-Path $folder "$command.cmd"
+            Write-FixtureFile $stub $Commands[$command].Windows
         }
         else {
             $stub = Join-Path $folder $command
             Write-FixtureFile $stub $Commands[$command].Posix
             & chmod +x $stub
+            if ($LASTEXITCODE -ne 0) {
+                throw "chmod could not make the stub '$stub' executable."
+            }
+        }
+        try {
+            $null = & $stub --version 2>&1
+        }
+        catch {
+            throw "The stub '$stub' does not run: $_"
         }
     }
     return $folder
@@ -107,6 +115,12 @@ $brokenPnpm = @{
 
 # A PowerShell pnpm that throws, as a broken PowerShell shim does.
 $throwingPnpmScript = @{ PowerShell = "throw 'corepack cannot start pnpm'`n" }
+
+# A dotnet that prints the arguments of each call and fails, so a run stops at its first build.
+$recordingDotnet = @{
+    Windows = "@echo dotnet %*`r`n@exit /b 1`r`n"
+    Posix   = "#!/bin/sh`necho `"dotnet `$*`"`nexit 1`n"
+}
 
 # A PowerShell pnpm that prints each argument it receives on its own line, inside angle brackets, and fails the turbo call.
 $recordingPnpmScript = @{ PowerShell = "foreach (`$argument in `$args) { Write-Output `"pnpm-argument: <`$argument>`" }`nif (`$args -contains 'turbo') { exit 1 }`nexit 0`n" }
@@ -252,6 +266,21 @@ try {
     if (Test-RunOutput $run 'pnpm ') {
         throw "Test 'a named suite that serves no bundles builds no frontend' expected no pnpm call, got:$([Environment]::NewLine)$($run.Output)"
     }
+
+    $stubs = New-Stubs 'recording-dotnet' @{ docker = $workingStub; pnpm = $recordingPnpm; dotnet = $recordingDotnet }
+    $run = Invoke-EndToEnd $fixture @('-Suite', 'A.EndToEnd.Tests') $stubs
+    Assert-Run 'a suite builds without a cap by default' $run $false @('--configuration Release -maxcpucount')
+    if (Test-RunOutput $run '-maxcpucount:') {
+        throw "Test 'a suite builds without a cap by default' expected no cap, got:$([Environment]::NewLine)$($run.Output)"
+    }
+
+    $run = Invoke-EndToEnd $fixture @('-Suite', 'A.EndToEnd.Tests', '-MaxCpuCount', '2') $stubs
+    Assert-Run 'a cap reaches the build of a suite' $run $false @('--configuration Release -maxcpucount:2')
+
+    $run = Invoke-EndToEnd $fixture @('-Suite', 'F.EndToEnd.Tests', '-MaxCpuCount', '2') $stubs
+    Assert-Run 'a cap reaches the build of the frontend packages' $run $false @(
+        'turbo run build --filter=@x/app --filter=@x/other --concurrency=2'
+    )
 
     $run = Invoke-EndToEnd $fixture @() $noDocker
     Assert-Run 'a run with a suite that starts containers checks Docker before it builds the frontend' $run $false @(

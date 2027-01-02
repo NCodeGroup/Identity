@@ -123,7 +123,7 @@ A tenant therefore has two lines of administrators above it: those of its teams,
 | --- | --- | --- | --- |
 | `GlobalAdmin` | The platform | Everything | Anything |
 | `TeamAdmin` | A team | The team, its child teams and their tenants | Child teams, tenants and what they hold |
-| `CellAdmin` | A cell | Every tenant the cell holds | Tenants in its cell, only of a team whose `tenant_creation_cells` setting names the cell. Nothing inside a tenant ([#1512](https://github.com/NCodeGroup/Identity/issues/1512)) |
+| `CellAdmin` | A cell | Every tenant the cell holds | Tenants in its cell, only of a team whose `tenant_creation_cells` setting names the cell, and the clients, resource servers and other resources of every tenant the cell holds |
 | `TenantAdmin` | A tenant | The tenant and everything in it | Clients, resource servers and other resources of the tenant |
 | `Owner` | One resource | That resource and everything beneath it | Nothing |
 

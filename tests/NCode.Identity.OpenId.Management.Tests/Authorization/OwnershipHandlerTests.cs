@@ -554,13 +554,73 @@ public class OwnershipHandlerTests : IDisposable
     }
 
     [Fact]
-    public async Task HandleRequirementAsync_WhenCreateAndCellAdminAtTheCell_DoesNotSucceed()
+    public async Task HandleRequirementAsync_WhenCreateAndCellAdminAtTheCell_Succeeds()
     {
         var succeeded = await HandleAsync(
             Operations.Create,
             ResourceNode.For(TenantId, ResourceNodeTypes.Tenant, TenantId),
             CreateSubject(),
             [Assignment(BuiltInRoles.CellAdmin, ResourceNodeTypes.Cell, "cell-1")],
+            CancellationToken.None
+        );
+
+        Assert.True(succeeded, "A CellAdmin is refused creation in a tenant its cell holds.");
+    }
+
+    [Fact]
+    public async Task HandleRequirementAsync_WhenCreateOnATenantsClientAndCellAdminAtTheCell_Succeeds()
+    {
+        var succeeded = await HandleAsync(
+            Operations.Create,
+            ClientNode(),
+            CreateSubject(),
+            [Assignment(BuiltInRoles.CellAdmin, ResourceNodeTypes.Cell, "cell-1")],
+            CancellationToken.None
+        );
+
+        Assert.True(succeeded, "A CellAdmin is refused creation beneath a tenant its cell holds.");
+    }
+
+    [Fact]
+    public async Task HandleRequirementAsync_WhenCreateOnTheTeamNodeAndCellAdminAtTheCell_DoesNotSucceed()
+    {
+        var succeeded = await HandleAsync(
+            Operations.Create,
+            TeamNode(),
+            CreateSubject(),
+            [Assignment(BuiltInRoles.CellAdmin, ResourceNodeTypes.Cell, "cell-1")],
+            new OwnershipHandlerOptions { ReadsTenant = false },
+            CancellationToken.None
+        );
+
+        Assert.False(succeeded);
+    }
+
+    [Fact]
+    public async Task HandleRequirementAsync_WhenCreateOnThePlatformNodeAndCellAdminAtTheCell_DoesNotSucceed()
+    {
+        var succeeded = await HandleAsync(
+            Operations.Create,
+            ResourceNode.For(TenantId, ResourceNodeTypes.Platform, "platform"),
+            CreateSubject(),
+            [Assignment(BuiltInRoles.CellAdmin, ResourceNodeTypes.Cell, "cell-1")],
+            new OwnershipHandlerOptions { ReadsTenant = false },
+            CancellationToken.None
+        );
+
+        Assert.False(succeeded);
+    }
+
+    // A tenant of another cell is not in this cell's store, so its chain holds no cell node.
+    [Fact]
+    public async Task HandleRequirementAsync_WhenCreateOnATenantTheCellDoesNotHoldAndCellAdminAtTheCell_DoesNotSucceed()
+    {
+        var succeeded = await HandleAsync(
+            Operations.Create,
+            ResourceNode.For(TenantId, ResourceNodeTypes.Tenant, TenantId),
+            CreateSubject(),
+            [Assignment(BuiltInRoles.CellAdmin, ResourceNodeTypes.Cell, "cell-1")],
+            new OwnershipHandlerOptions { TenantTeamId = null },
             CancellationToken.None
         );
 
@@ -613,6 +673,21 @@ public class OwnershipHandlerTests : IDisposable
         );
 
         Assert.True(succeeded);
+    }
+
+    [Fact]
+    public async Task HandleRequirementAsync_WhenCreateOnTheCellNodeAndCellAdminAtTheCell_DoesNotSucceed()
+    {
+        var succeeded = await HandleAsync(
+            Operations.Create,
+            CellNode(),
+            CreateSubject(),
+            [Assignment(BuiltInRoles.CellAdmin, ResourceNodeTypes.Cell, "cell-1")],
+            new OwnershipHandlerOptions { ReadsTenant = false },
+            CancellationToken.None
+        );
+
+        Assert.False(succeeded);
     }
 
     [Fact]
@@ -1094,6 +1169,7 @@ public class OwnershipHandlerTests : IDisposable
     // A caller of the cell's own management tenant: the principal is resolved locally and the control plane is never
     // asked, which the strict mock of IControlPlaneAuthority enforces.
     private async ValueTask<bool> HandleCellCallerAsync(
+        IAuthorizationRequirement requirement,
         ISupportTenantId resource,
         string role,
         string resourceType,
@@ -1175,7 +1251,7 @@ public class OwnershipHandlerTests : IDisposable
         }
 
         var context = new AuthorizationHandlerContext(
-            [Operations.Update],
+            [requirement],
             CreateUser([.. claims]),
             resource
         );
@@ -1189,6 +1265,7 @@ public class OwnershipHandlerTests : IDisposable
     public async Task HandleRequirementAsync_WhenACellCallerIsCellAdminAtTheCell_Succeeds()
     {
         var succeeded = await HandleCellCallerAsync(
+            Operations.Update,
             new TenantEntity(TenantId),
             BuiltInRoles.CellAdmin,
             ResourceNodeTypes.Cell,
@@ -1201,9 +1278,29 @@ public class OwnershipHandlerTests : IDisposable
     }
 
     [Fact]
+    public async Task HandleRequirementAsync_WhenACellCallerIsCellAdminAndCreatesInATenantOfTheCell_Succeeds()
+    {
+        var succeeded = await HandleCellCallerAsync(
+            Operations.Create,
+            new TenantEntity(TenantId),
+            BuiltInRoles.CellAdmin,
+            ResourceNodeTypes.Cell,
+            "cell-1",
+            forgedPlatformClaim: false,
+            CancellationToken.None
+        );
+
+        Assert.True(
+            succeeded,
+            "A cell caller who holds CellAdmin is refused creation in a tenant its cell holds."
+        );
+    }
+
+    [Fact]
     public async Task HandleRequirementAsync_WhenACellCallerHoldsAPlatformAssignmentAndAForgedRoleClaim_DoesNotSucceed()
     {
         var succeeded = await HandleCellCallerAsync(
+            Operations.Update,
             new TenantEntity(TenantId),
             BuiltInRoles.GlobalAdmin,
             ResourceNodeTypes.Platform,

@@ -69,6 +69,9 @@ git config core.hooksPath .githooks
 # The inner loop — the fast gate running only the tests that match a dotnet test filter.
 ./build/dod.ps1 -Fast -Filter 'FullyQualifiedName~MyTests'
 
+# Any of them beside other work on the machine — at most two projects build and two test assemblies run at once.
+./build/dod.ps1 -Fast -Affected -MaxCpuCount 2
+
 # Or drive the tools directly:
 dotnet csharpier format .    # format before committing
 dotnet build NCode.Identity.slnx

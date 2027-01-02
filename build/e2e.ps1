@@ -40,6 +40,11 @@
 .PARAMETER Base
     The commit-ish whose merge base with HEAD -Affected measures the changes from. Defaults to origin/main.
 
+.PARAMETER MaxCpuCount
+    The most projects and the most frontend packages that build at once, so the run leaves cores to the other work on a
+    shared machine, as the same parameter of ./build/dod.ps1 does. 0, the default, sets no cap. The suites themselves
+    always run one after another.
+
 .EXAMPLE
     ./build/e2e.ps1
 
@@ -55,12 +60,17 @@ param(
     [string]$Filter,
     [string[]]$Suite,
     [switch]$Affected,
-    [string]$Base = 'origin/main'
+    [string]$Base = 'origin/main',
+    [ValidateRange(0, [int]::MaxValue)]
+    [int]$MaxCpuCount = 0
 )
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
+. (Join-Path $PSScriptRoot 'script-helpers.ps1')
+
+$maxCpuCountArgument = Get-MaxCpuCountArgument $MaxCpuCount
 $root = Split-Path -Parent $PSScriptRoot
 $results = Join-Path $root 'artifacts/e2e-results'
 
@@ -144,7 +154,8 @@ try {
         }
 
         $filters = @(foreach ($package in $frontendPackages) { "--filter=$package" })
-        pnpm --dir $frontend exec turbo run build @filters
+        $concurrency = @(if ($MaxCpuCount -gt 0) { "--concurrency=$MaxCpuCount" })
+        pnpm --dir $frontend exec turbo run build @filters @concurrency
         if ($LASTEXITCODE -ne 0) {
             throw "Building the frontend packages $($frontendPackages -join ', ') failed with exit code $LASTEXITCODE."
         }
@@ -163,7 +174,7 @@ try {
 
         Write-Host "=== $relativeProject ===" -ForegroundColor Cyan
 
-        dotnet build $project --configuration $Configuration
+        dotnet build $project --configuration $Configuration $maxCpuCountArgument
         if ($LASTEXITCODE -ne 0) {
             throw "Building $relativeProject failed with exit code $LASTEXITCODE."
         }

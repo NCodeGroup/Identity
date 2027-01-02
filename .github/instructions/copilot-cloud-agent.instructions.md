@@ -24,7 +24,8 @@ everything on it. Only commits pushed from the repository clone survive — work
 - **Budget the gates.** On the standard runner a cold `dotnet build` takes about two minutes, and
   `./build/dod.ps1 -Fast -Affected` takes at most about five when the change reaches no integration test. A change that
   reaches `NCode.Identity.OpenId.Integration.Tests` takes it about 14 to 18 minutes on four cores, about 9 of them in
-  that suite. Iterate with targeted tests and run the pre-push gate once per item.
+  that suite. The runner is this session's alone, so leave out the `-MaxCpuCount 2` that the Landing section's `gate`
+  passes for a shared machine. Iterate with targeted tests and run the pre-push gate once per item.
 - **Validate the chart against a real API server.** `helm` and `kind` are on the runner, and a `kind` cluster starts in
   about a minute. Its API server checks the chart's manifests (`helm install --dry-run=server`), and Pod Security
   admission enforces a namespace labeled `restricted`. Pod-to-pod networking and cluster DNS do not work on the runner,

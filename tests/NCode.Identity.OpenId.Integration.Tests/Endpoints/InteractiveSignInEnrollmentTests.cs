@@ -431,6 +431,64 @@ public partial class InteractiveSignInEnrollmentTests
     }
 
     [Fact]
+    public async Task SetupPage_Always_IsNeverStored()
+    {
+        await using var factory = new HostApplicationFactory();
+        await factory.SeedTenantSettingsAsync(MfaRequiredSettings(), CancellationToken.None);
+        await factory.SeedPublicClientAsync(ClientId, [RedirectUri], CancellationToken.None);
+        await factory.SeedLocalAccountAsync(UserName, Password, CancellationToken.None);
+        var client = CreateClient(factory);
+        var pendingCookie = await BeginSignInAsync(client, CancellationToken.None);
+        var setupLocation = await ChooseKindAsync(
+            client,
+            pendingCookie,
+            "totp",
+            CancellationToken.None
+        );
+
+        using var request = new HttpRequestMessage(HttpMethod.Get, setupLocation.PathAndQuery);
+        request.Headers.Add("Cookie", $"{PendingCookieName}={pendingCookie}");
+        using var response = await client.SendAsync(request, CancellationToken.None);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var cacheControl = response.Headers.CacheControl;
+        Assert.NotNull(cacheControl);
+        Assert.True(cacheControl.NoStore);
+    }
+
+    [Theory]
+    [InlineData(EnrollPath)]
+    [InlineData(EnrollSetupPath)]
+    public async Task PostEnrollment_WithoutTheAntiforgeryToken_IsRefusedAndBeginsNothing(
+        string path
+    )
+    {
+        await using var factory = new HostApplicationFactory();
+        await factory.SeedTenantSettingsAsync(MfaRequiredSettings(), CancellationToken.None);
+        await factory.SeedPublicClientAsync(ClientId, [RedirectUri], CancellationToken.None);
+        await factory.SeedLocalAccountAsync(UserName, Password, CancellationToken.None);
+        var client = CreateClient(factory);
+        var pendingCookie = await BeginSignInAsync(client, CancellationToken.None);
+        var fields = new Dictionary<string, string>
+        {
+            ["kind"] = "totp",
+            ["flow"] = "flow-1",
+            ["code"] = "123456",
+            ["name"] = "My authenticator",
+        };
+        using var content = new FormUrlEncodedContent(fields);
+        using var request = new HttpRequestMessage(HttpMethod.Post, path);
+        request.Headers.Add("Cookie", $"{PendingCookieName}={pendingCookie}");
+        request.Content = content;
+
+        using var response = await client.SendAsync(request, CancellationToken.None);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        using var signIn = await SubmitPasswordAsync(client, CancellationToken.None);
+        Assert.Equal(EnrollPath, ReadLocation(signIn).AbsolutePath);
+    }
+
+    [Fact]
     public async Task PendingCookie_OpensNoSecurityPage()
     {
         await using var factory = new HostApplicationFactory();

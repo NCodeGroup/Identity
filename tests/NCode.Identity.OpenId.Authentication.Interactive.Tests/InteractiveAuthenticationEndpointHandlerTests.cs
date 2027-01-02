@@ -3104,16 +3104,23 @@ public sealed class InteractiveAuthenticationEndpointHandlerTests : IDisposable
             Settings = MockRepository.Create<IReadOnlySettingCollection>().Object,
         };
 
-    // A standalone TOTP kind that raises the authentication context, whose account holds a credential or not, and whose
-    // members the handler doesn't read are answered loosely.
+    // A standalone TOTP kind that raises the authentication context, whose account holds a credential or not. Its
+    // members are strict, and a member that some paths never read is verifiable at any count.
     private Mock<IInteractiveSecondFactor> CreateEnrollableFactor(bool holdsCredential)
     {
-        var mockFactor = MockRepository.Create<IInteractiveSecondFactor>(MockBehavior.Loose);
-        mockFactor.SetupGet(x => x.Kind).Returns(SecondFactorKinds.Totp);
-        mockFactor.SetupGet(x => x.IsStandalone).Returns(true);
-        mockFactor.SetupGet(x => x.RaisesAuthenticationContext).Returns(true);
-        mockFactor.SetupGet(x => x.AuthenticationMethods).Returns(["otp", "mfa"]);
-        mockFactor.Setup(x => x.IsEnabled(It.IsAny<ResolvedConnection>())).Returns(true);
+        var anyTimes = Times.Between(0, int.MaxValue, Moq.Range.Inclusive);
+        var mockFactor = MockRepository.Create<IInteractiveSecondFactor>();
+        mockFactor.SetupGet(x => x.Kind).Returns(SecondFactorKinds.Totp).Verifiable(anyTimes);
+        mockFactor.SetupGet(x => x.IsStandalone).Returns(true).Verifiable(anyTimes);
+        mockFactor.SetupGet(x => x.RaisesAuthenticationContext).Returns(true).Verifiable(anyTimes);
+        mockFactor
+            .SetupGet(x => x.AuthenticationMethods)
+            .Returns(["otp", "mfa"])
+            .Verifiable(anyTimes);
+        mockFactor
+            .Setup(x => x.IsEnabled(It.IsAny<ResolvedConnection>()))
+            .Returns(true)
+            .Verifiable(anyTimes);
         mockFactor
             .Setup(x =>
                 x.GetStateAsync(
@@ -3128,25 +3135,27 @@ public sealed class InteractiveAuthenticationEndpointHandlerTests : IDisposable
                     holdsCredential: holdsCredential,
                     canComplete: holdsCredential
                 )
-            );
+            )
+            .Verifiable(anyTimes);
         return mockFactor;
     }
 
-    // The enroller of the TOTP kind, which can enroll the account or not and confirms a code with the result given.
+    // The enroller of the TOTP kind, which can enroll the account or not and confirms a code with the result given. Its
+    // members are strict, and a member that some paths never read is verifiable at any count.
     private Mock<IInteractiveSecondFactorEnroller> CreateEnroller(
         bool canEnroll,
         InteractiveSecondFactorEnrollmentResult? confirmed
     )
     {
-        var mockEnroller = MockRepository.Create<IInteractiveSecondFactorEnroller>(
-            MockBehavior.Loose
-        );
-        mockEnroller.SetupGet(x => x.Kind).Returns(SecondFactorKinds.Totp);
-        mockEnroller.SetupGet(x => x.RequiresScript).Returns(false);
-        mockEnroller.SetupGet(x => x.MaxNameLength).Returns(50);
+        var anyTimes = Times.Between(0, int.MaxValue, Moq.Range.Inclusive);
+        var mockEnroller = MockRepository.Create<IInteractiveSecondFactorEnroller>();
+        mockEnroller.SetupGet(x => x.Kind).Returns(SecondFactorKinds.Totp).Verifiable(anyTimes);
+        mockEnroller.SetupGet(x => x.RequiresScript).Returns(false).Verifiable(anyTimes);
+        mockEnroller.SetupGet(x => x.MaxNameLength).Returns(50).Verifiable(anyTimes);
         mockEnroller
             .Setup(x => x.GetDisplayName(It.IsAny<InteractiveLocale>()))
-            .Returns("Authenticator app");
+            .Returns("Authenticator app")
+            .Verifiable(anyTimes);
         mockEnroller
             .Setup(x =>
                 x.CanEnrollAsync(
@@ -3154,7 +3163,9 @@ public sealed class InteractiveAuthenticationEndpointHandlerTests : IDisposable
                     It.IsAny<CancellationToken>()
                 )
             )
-            .ReturnsAsync(canEnroll);
+            .ReturnsAsync(canEnroll)
+            .Verifiable(anyTimes);
+
         if (confirmed is not null)
         {
             mockEnroller

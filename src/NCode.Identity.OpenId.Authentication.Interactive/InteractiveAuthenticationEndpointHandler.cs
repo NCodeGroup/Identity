@@ -801,14 +801,18 @@ internal sealed partial class InteractiveAuthenticationEndpointHandler(
         );
         surface.MapGet(InteractiveAuthenticationDefaults.LoginEnrollPath, GetSignInEnrollPageAsync);
         surface.MapPost(InteractiveAuthenticationDefaults.LoginEnrollPath, PostSignInEnrollAsync);
-        surface.MapGet(
-            InteractiveAuthenticationDefaults.LoginEnrollSetupPath,
-            GetSignInEnrollSetupPageAsync
-        );
-        surface.MapPost(
-            InteractiveAuthenticationDefaults.LoginEnrollSetupPath,
-            PostSignInEnrollSetupAsync
-        );
+        surface
+            .MapGet(
+                InteractiveAuthenticationDefaults.LoginEnrollSetupPath,
+                GetSignInEnrollSetupPageAsync
+            )
+            .WithNoStore();
+        surface
+            .MapPost(
+                InteractiveAuthenticationDefaults.LoginEnrollSetupPath,
+                PostSignInEnrollSetupAsync
+            )
+            .WithNoStore();
 
         // The callback's protection is the transaction bound to the browser, not antiforgery.
         // See ADR-1562.

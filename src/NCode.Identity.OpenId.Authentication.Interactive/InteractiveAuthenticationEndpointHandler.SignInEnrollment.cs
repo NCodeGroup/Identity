@@ -1,7 +1,6 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: Apache-2.0
 
-using System.Diagnostics.CodeAnalysis;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Http;
@@ -12,20 +11,6 @@ using NCode.Identity.OpenId.Contexts;
 using NCode.Identity.OpenId.Errors;
 
 namespace NCode.Identity.OpenId.Authentication.Interactive;
-
-/// <summary>
-/// The second factors a password check offers an account, or whether the account enrolls one during the sign-in.
-/// </summary>
-/// <param name="Factors">The factors the end user chooses from, which are empty when the password completes the
-/// sign-in, or <see langword="null"/> when the connection requires a second factor that the account cannot
-/// complete.</param>
-/// <param name="RequiresEnrollment">Whether the connection requires a second factor and the account holds no
-/// authenticator, so the end user enrolls a kind during the sign-in.</param>
-// See ADR-1566 decision 8.
-internal readonly record struct InteractiveSecondFactorSelection(
-    IReadOnlyList<IInteractiveSecondFactor>? Factors,
-    bool RequiresEnrollment
-);
 
 // The enrollment of a second factor during a sign-in that requires one. See ADR-1566 decision 8.
 internal sealed partial class InteractiveAuthenticationEndpointHandler
@@ -526,7 +511,7 @@ internal sealed partial class InteractiveAuthenticationEndpointHandler
     /// <param name="kind">The kind the request names, or <see langword="null"/>.</param>
     /// <param name="cancellationToken">The token to monitor for cancellation requests.</param>
     /// <returns>The pending enrollment, or the redirect that refuses the request.</returns>
-    private async ValueTask<SignInEnrollment> ReadSignInEnrollmentAsync(
+    private async ValueTask<InteractiveSignInEnrollment> ReadSignInEnrollmentAsync(
         HttpContext httpContext,
         string? kind,
         CancellationToken cancellationToken
@@ -542,7 +527,7 @@ internal sealed partial class InteractiveAuthenticationEndpointHandler
                 InteractiveAuthenticationDefaults.LoginPath,
                 languageTag: null
             );
-            return new SignInEnrollment(noPendingRedirect);
+            return new InteractiveSignInEnrollment(noPendingRedirect);
         }
 
         var principal = pending.Principal;
@@ -559,7 +544,7 @@ internal sealed partial class InteractiveAuthenticationEndpointHandler
                 InteractiveAuthenticationDefaults.LoginPath,
                 languageTag: null
             );
-            return new SignInEnrollment(noBindingRedirect);
+            return new InteractiveSignInEnrollment(noBindingRedirect);
         }
 
         var openIdContext = httpContext.GetOpenIdContext();
@@ -580,7 +565,7 @@ internal sealed partial class InteractiveAuthenticationEndpointHandler
                 InteractiveAuthenticationDefaults.LoginPath,
                 languageTag
             );
-            return new SignInEnrollment(notOfferedRedirect);
+            return new InteractiveSignInEnrollment(notOfferedRedirect);
         }
 
         var locale = SelectLocale(httpContext, languageTag);
@@ -591,7 +576,7 @@ internal sealed partial class InteractiveAuthenticationEndpointHandler
             bindingId,
             locale
         );
-        return new SignInEnrollment(enroller, enrollmentContext, returnUrl, languageTag);
+        return new InteractiveSignInEnrollment(enroller, enrollmentContext, returnUrl, languageTag);
     }
 
     /// <summary>
@@ -619,74 +604,4 @@ internal sealed partial class InteractiveAuthenticationEndpointHandler
             BindingId = bindingId,
             Locale = locale,
         };
-
-    /// <summary>
-    /// A pending enrollment of a sign-in, or the response that refuses the request that names none.
-    /// </summary>
-    private sealed class SignInEnrollment
-    {
-        /// <summary>
-        /// Initializes a new instance of the <see cref="SignInEnrollment"/> class.
-        /// </summary>
-        /// <param name="enroller">The enroller of the kind the request names.</param>
-        /// <param name="enrollmentContext">The context the enroller is called with.</param>
-        /// <param name="returnUrl">The return URL the end user continues to once the sign-in completes.</param>
-        /// <param name="languageTag">The language tag the pending sign-in carries, or <see langword="null"/>.</param>
-        public SignInEnrollment(
-            IInteractiveSecondFactorEnroller enroller,
-            InteractiveSecondFactorEnrollmentContext enrollmentContext,
-            string returnUrl,
-            string? languageTag
-        )
-        {
-            Enroller = enroller;
-            EnrollmentContext = enrollmentContext;
-            ReturnUrl = returnUrl;
-            LanguageTag = languageTag;
-        }
-
-        /// <summary>
-        /// Initializes a new instance of the <see cref="SignInEnrollment"/> class for a request that names no pending
-        /// enrollment.
-        /// </summary>
-        /// <param name="refusal">The response that refuses the request.</param>
-        public SignInEnrollment(IResult refusal)
-        {
-            Refusal = refusal;
-            ReturnUrl = string.Empty;
-        }
-
-        /// <summary>
-        /// Gets a value indicating whether the request names a pending enrollment.
-        /// </summary>
-        [MemberNotNullWhen(true, nameof(Enroller), nameof(EnrollmentContext))]
-        [MemberNotNullWhen(false, nameof(Refusal))]
-        public bool IsPending => Refusal is null;
-
-        /// <summary>
-        /// Gets the enroller of the kind the request names.
-        /// </summary>
-        public IInteractiveSecondFactorEnroller? Enroller { get; }
-
-        /// <summary>
-        /// Gets the context the enroller is called with.
-        /// </summary>
-        public InteractiveSecondFactorEnrollmentContext? EnrollmentContext { get; }
-
-        /// <summary>
-        /// Gets the return URL the end user continues to once the sign-in completes.
-        /// </summary>
-        public string ReturnUrl { get; }
-
-        /// <summary>
-        /// Gets the language tag the pending sign-in carries.
-        /// </summary>
-        public string? LanguageTag { get; }
-
-        /// <summary>
-        /// Gets the response that refuses the request, or <see langword="null"/> when the request names a pending
-        /// enrollment.
-        /// </summary>
-        public IResult? Refusal { get; }
-    }
 }

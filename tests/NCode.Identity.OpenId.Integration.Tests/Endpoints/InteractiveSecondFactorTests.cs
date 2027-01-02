@@ -154,12 +154,6 @@ public class InteractiveSecondFactorTests
         return cookies;
     }
 
-    private static string? ReadCookie(HttpResponseMessage response, string name) =>
-        ReadCookies(response)
-            .Where(cookie => string.Equals(cookie.Name, name, StringComparison.Ordinal))
-            .Select(cookie => cookie.Value)
-            .FirstOrDefault(value => value.Length > 0);
-
     // Posts the password form, and returns where it redirects with the pending sign-in cookie it sets.
     private static async ValueTask<(Uri Location, string? PendingCookie)> SubmitPasswordAsync(
         HttpClient client,
@@ -173,7 +167,7 @@ public class InteractiveSecondFactorTests
             ReturnUrl,
             cancellationToken
         );
-        return (ReadLocation(response), ReadCookie(response, PendingCookieName));
+        return (ReadLocation(response), InteractiveLogin.ReadCookie(response, PendingCookieName));
     }
 
     private static async ValueTask<HttpResponseMessage> PostCodeAsync(
@@ -213,51 +207,6 @@ public class InteractiveSecondFactorTests
         return await client.SendAsync(request, cancellationToken);
     }
 
-    private static async ValueTask<JsonElement> ReadIdTokenPayloadAsync(
-        HttpClient client,
-        string sessionCookie,
-        CancellationToken cancellationToken
-    )
-    {
-        var query =
-            $"?client_id={Uri.EscapeDataString(ClientId)}"
-            + $"&redirect_uri={Uri.EscapeDataString(RedirectUri)}"
-            + "&response_type=code&scope=openid&state=abc123&prompt=none"
-            + TestPkce.QueryParameters;
-        using var authorize = new HttpRequestMessage(HttpMethod.Get, "/oauth2/authorize" + query);
-        authorize.Headers.Add("Cookie", $"{InteractiveLogin.SessionCookieName}={sessionCookie}");
-        using var authorizeResponse = await client.SendAsync(authorize, cancellationToken);
-        Assert.NotNull(authorizeResponse.Headers.Location);
-        var parameters = HttpUtility.ParseQueryString(authorizeResponse.Headers.Location.Query);
-        var code = parameters["code"];
-        Assert.True(!string.IsNullOrEmpty(code), $"error='{parameters["error"]}'");
-
-        using var tokenRequest = new HttpRequestMessage(HttpMethod.Post, "/oauth2/token");
-        tokenRequest.Content = new FormUrlEncodedContent(
-            new Dictionary<string, string>
-            {
-                ["grant_type"] = "authorization_code",
-                ["code"] = code,
-                ["redirect_uri"] = RedirectUri,
-                ["client_id"] = ClientId,
-                ["code_verifier"] = TestPkce.CodeVerifier,
-            }
-        );
-        using var tokenResponse = await client.SendAsync(tokenRequest, cancellationToken);
-        var tokenBody = await tokenResponse.Content.ReadAsStringAsync(cancellationToken);
-        Assert.True(tokenResponse.StatusCode == HttpStatusCode.OK, tokenBody);
-
-        var tokens = JsonElement.Parse(tokenBody);
-        var idToken = tokens.GetProperty("id_token").GetString();
-        Assert.NotNull(idToken);
-        var payloadSegment = idToken.Split('.')[1];
-        var payload = BinaryTextEncoding.DecodeToArray(
-            payloadSegment,
-            BinaryTextFormat.Base64UrlStrict
-        );
-        return JsonElement.Parse(payload);
-    }
-
     #endregion
 
     #region Sign-in Tests
@@ -291,10 +240,19 @@ public class InteractiveSecondFactorTests
         );
         var signedInLocation = ReadLocation(codeResponse);
         Assert.Equal(ReturnUrl, signedInLocation.AbsolutePath);
-        var sessionCookie = ReadCookie(codeResponse, InteractiveLogin.SessionCookieName);
+        var sessionCookie = InteractiveLogin.ReadCookie(
+            codeResponse,
+            InteractiveLogin.SessionCookieName
+        );
         Assert.NotNull(sessionCookie);
 
-        var payload = await ReadIdTokenPayloadAsync(client, sessionCookie, CancellationToken.None);
+        var payload = await InteractiveLogin.ReadIdTokenPayloadAsync(
+            client,
+            sessionCookie,
+            ClientId,
+            RedirectUri,
+            CancellationToken.None
+        );
 
         var amr = payload.GetProperty("amr").EnumerateArray().Select(item => item.GetString());
         Assert.Contains("pwd", amr);

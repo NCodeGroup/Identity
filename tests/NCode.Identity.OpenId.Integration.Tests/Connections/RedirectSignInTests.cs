@@ -319,12 +319,6 @@ public class RedirectSignInTests
         return cookies;
     }
 
-    private static string? ReadCookie(HttpResponseMessage response, string name) =>
-        ReadCookies(response)
-            .Where(cookie => string.Equals(cookie.Name, name, StringComparison.Ordinal))
-            .Select(cookie => cookie.Value)
-            .FirstOrDefault(value => value.Length > 0);
-
     // Parks an authorization request of the client and returns the continue URL the login page is asked to return to.
     private static ValueTask<string> ParkAuthorizationRequestAsync(
         HttpClient client,
@@ -383,7 +377,7 @@ public class RedirectSignInTests
         );
         var state = HttpUtility.ParseQueryString(location.Query)["state"];
         Assert.NotNull(state);
-        var browserSecret = ReadCookie(response, RedirectSignInCookieName);
+        var browserSecret = InteractiveLogin.ReadCookie(response, RedirectSignInCookieName);
         Assert.NotNull(browserSecret);
         return (state, browserSecret);
     }
@@ -475,7 +469,7 @@ public class RedirectSignInTests
     {
         var location = ReadLocation(response);
         Assert.Equal(ReturnUrl, location.PathAndQuery);
-        Assert.NotNull(ReadCookie(response, InteractiveLogin.SessionCookieName));
+        Assert.NotNull(InteractiveLogin.ReadCookie(response, InteractiveLogin.SessionCookieName));
     }
 
     private static void AssertReturnedToLogin(HttpResponseMessage response, string error)
@@ -483,7 +477,7 @@ public class RedirectSignInTests
         var location = ReadLocation(response);
         Assert.Equal(LoginPath, location.AbsolutePath);
         Assert.Equal(error, HttpUtility.ParseQueryString(location.Query)["error"]);
-        Assert.Null(ReadCookie(response, InteractiveLogin.SessionCookieName));
+        Assert.Null(InteractiveLogin.ReadCookie(response, InteractiveLogin.SessionCookieName));
     }
 
     private static async ValueTask AssertSignInExpiredAsync(
@@ -494,7 +488,7 @@ public class RedirectSignInTests
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         var body = await response.Content.ReadAsStringAsync(cancellationToken);
         Assert.Contains("data-error-code=\"sign_in_expired\"", body);
-        Assert.Null(ReadCookie(response, InteractiveLogin.SessionCookieName));
+        Assert.Null(InteractiveLogin.ReadCookie(response, InteractiveLogin.SessionCookieName));
     }
 
     #endregion
@@ -531,7 +525,7 @@ public class RedirectSignInTests
         using var response = await PostStartAsync(client, ReturnUrl, CancellationToken.None);
 
         AssertReturnedToLogin(response, "connection_unavailable");
-        Assert.Null(ReadCookie(response, RedirectSignInCookieName));
+        Assert.Null(InteractiveLogin.ReadCookie(response, RedirectSignInCookieName));
     }
 
     [Fact]
@@ -552,7 +546,7 @@ public class RedirectSignInTests
         using var response = await PostStartAsync(client, returnUrl, CancellationToken.None);
 
         AssertReturnedToLogin(response, "connection_unavailable");
-        Assert.Null(ReadCookie(response, RedirectSignInCookieName));
+        Assert.Null(InteractiveLogin.ReadCookie(response, RedirectSignInCookieName));
     }
 
     [Fact]
@@ -569,7 +563,7 @@ public class RedirectSignInTests
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         Assert.Null(response.Headers.Location);
-        Assert.Null(ReadCookie(response, RedirectSignInCookieName));
+        Assert.Null(InteractiveLogin.ReadCookie(response, RedirectSignInCookieName));
     }
 
     #endregion
@@ -616,7 +610,7 @@ public class RedirectSignInTests
             TestRedirectConnectionStrategy.AuthorizeEndpoint,
             location.GetLeftPart(UriPartial.Path)
         );
-        Assert.NotNull(ReadCookie(response, RedirectSignInCookieName));
+        Assert.NotNull(InteractiveLogin.ReadCookie(response, RedirectSignInCookieName));
     }
 
     [Fact]
@@ -641,7 +635,7 @@ public class RedirectSignInTests
             TestRedirectConnectionStrategy.AuthorizeEndpoint,
             location.GetLeftPart(UriPartial.Path)
         );
-        Assert.NotNull(ReadCookie(response, RedirectSignInCookieName));
+        Assert.NotNull(InteractiveLogin.ReadCookie(response, RedirectSignInCookieName));
     }
 
     #endregion
@@ -682,7 +676,10 @@ public class RedirectSignInTests
         );
 
         AssertSignedIn(response);
-        var sessionCookie = ReadCookie(response, InteractiveLogin.SessionCookieName);
+        var sessionCookie = InteractiveLogin.ReadCookie(
+            response,
+            InteractiveLogin.SessionCookieName
+        );
         Assert.NotNull(sessionCookie);
         var principal = ReadSessionPrincipal(factory, sessionCookie);
         var connectionClaim = Assert.Single(principal.FindAll(ConnectionClaimTypes.Connection));
@@ -963,8 +960,8 @@ public class RedirectSignInTests
         var body = await response.Content.ReadAsStringAsync(CancellationToken.None);
         Assert.Contains($"<meta http-equiv=\"refresh\" content=\"0;url={LoginCodePath}", body);
         Assert.Contains($"<a id=\"redirect-sign-in-continue\" href=\"{LoginCodePath}", body);
-        Assert.Null(ReadCookie(response, InteractiveLogin.SessionCookieName));
-        var pendingCookie = ReadCookie(response, PendingCookieName);
+        Assert.Null(InteractiveLogin.ReadCookie(response, InteractiveLogin.SessionCookieName));
+        var pendingCookie = InteractiveLogin.ReadCookie(response, PendingCookieName);
         Assert.NotNull(pendingCookie);
 
         using var codeResponse = await PostCodeAsync(
@@ -1014,8 +1011,8 @@ public class RedirectSignInTests
         var body = await response.Content.ReadAsStringAsync(CancellationToken.None);
         Assert.Contains($"<meta http-equiv=\"refresh\" content=\"0;url={LoginEnrollPath}", body);
         Assert.Contains($"<a id=\"redirect-sign-in-continue\" href=\"{LoginEnrollPath}", body);
-        Assert.Null(ReadCookie(response, InteractiveLogin.SessionCookieName));
-        Assert.NotNull(ReadCookie(response, PendingCookieName));
+        Assert.Null(InteractiveLogin.ReadCookie(response, InteractiveLogin.SessionCookieName));
+        Assert.NotNull(InteractiveLogin.ReadCookie(response, PendingCookieName));
     }
 
     [Theory]
@@ -1045,7 +1042,7 @@ public class RedirectSignInTests
         );
 
         AssertReturnedToLogin(response, "access_denied");
-        Assert.Null(ReadCookie(response, PendingCookieName));
+        Assert.Null(InteractiveLogin.ReadCookie(response, PendingCookieName));
     }
 
     [Fact]
@@ -1155,7 +1152,7 @@ public class RedirectSignInTests
         );
 
         Assert.Equal(HttpStatusCode.MethodNotAllowed, refused.StatusCode);
-        Assert.Null(ReadCookie(refused, InteractiveLogin.SessionCookieName));
+        Assert.Null(InteractiveLogin.ReadCookie(refused, InteractiveLogin.SessionCookieName));
 
         using var response = await GetCallbackAsync(
             client,

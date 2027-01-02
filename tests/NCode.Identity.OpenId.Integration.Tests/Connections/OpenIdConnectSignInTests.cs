@@ -222,29 +222,6 @@ public class OpenIdConnectSignInTests
         return new Uri(baseUri, response.Headers.Location.OriginalString);
     }
 
-    private static string? ReadCookie(HttpResponseMessage response, string name)
-    {
-        if (!response.Headers.TryGetValues("Set-Cookie", out var setCookies))
-            return null;
-
-        foreach (var setCookie in setCookies)
-        {
-            var pair = setCookie.Split(';')[0];
-            var separator = pair.IndexOf('=');
-            if (separator <= 0)
-                continue;
-
-            var value = pair[(separator + 1)..];
-            if (
-                string.Equals(pair[..separator], name, StringComparison.Ordinal)
-                && value.Length > 0
-            )
-                return value;
-        }
-
-        return null;
-    }
-
     // Parks the public client's authorization request at the downstream and returns the URL the login page returns to.
     private static async ValueTask<string> ParkAuthorizationRequestAsync(
         Arrangement arrangement,
@@ -312,7 +289,7 @@ public class OpenIdConnectSignInTests
         );
         var authorizeUrl = ReadLocation(start, downstreamBase);
         Assert.Equal(UpstreamIssuer, authorizeUrl.GetLeftPart(UriPartial.Authority));
-        var browserSecret = ReadCookie(start, RedirectSignInCookieName);
+        var browserSecret = InteractiveLogin.ReadCookie(start, RedirectSignInCookieName);
         Assert.NotNull(browserSecret);
 
         var upstreamSession = await InteractiveLogin.SignInAsync(
@@ -342,7 +319,10 @@ public class OpenIdConnectSignInTests
         var continueUrl = ReadLocation(callback, downstreamBase);
         var expectedUrl = new Uri(downstreamBase, returnUrl);
         Assert.Equal(expectedUrl.PathAndQuery, continueUrl.PathAndQuery);
-        var downstreamSession = ReadCookie(callback, InteractiveLogin.SessionCookieName);
+        var downstreamSession = InteractiveLogin.ReadCookie(
+            callback,
+            InteractiveLogin.SessionCookieName
+        );
         Assert.NotNull(downstreamSession);
 
         using var resumed = await GetWithCookieAsync(

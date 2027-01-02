@@ -2,10 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 using System.Diagnostics;
-using System.Diagnostics.CodeAnalysis;
-using System.Globalization;
 using System.Net;
-using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Web;
@@ -68,41 +65,6 @@ public partial class LocalAccountSecondFactorNoticeTests
         return new Uri(new Uri("http://localhost"), response.Headers.Location.OriginalString);
     }
 
-    // Reads the raw value of the cookie of exactly this name, or null when the response sets none or clears it.
-    private static string? ReadCookie(HttpResponseMessage response, string name) =>
-        response.Headers.TryGetValues("Set-Cookie", out var cookies)
-            ? cookies
-                .Select(cookie => cookie.Split(';')[0].Split('=', 2))
-                .Where(pair => pair[0] == name && pair[1].Length > 0)
-                .Select(pair => pair[1])
-                .FirstOrDefault()
-            : null;
-
-    // Computes the code of RFC 6238 on its own from the key the page shows, as an authenticator app does.
-    [SuppressMessage(
-        "Security",
-        "CA5350:Do Not Use Weak Cryptographic Algorithms",
-        Justification = "RFC 6238 computes a code with HMAC-SHA-1, which every authenticator app supports."
-    )]
-    private static string ComputeCode(TimeProvider clock, string setupKey, int stepOffset)
-    {
-        var base32 = setupKey.Replace(" ", string.Empty, StringComparison.Ordinal);
-        var secret = BinaryTextEncoding.DecodeToArray(base32, BinaryTextFormat.Base32);
-        var step = clock.GetUtcNow().ToUnixTimeSeconds() / 30 + stepOffset;
-        var counter = BitConverter.GetBytes(step);
-        if (BitConverter.IsLittleEndian)
-            Array.Reverse(counter);
-
-        var hash = HMACSHA1.HashData(secret, counter);
-        var offset = hash[^1] & 0x0F;
-        var number =
-            (hash[offset] & 0x7F) << 24
-            | hash[offset + 1] << 16
-            | hash[offset + 2] << 8
-            | hash[offset + 3];
-        return (number % 1_000_000).ToString("D6", CultureInfo.InvariantCulture);
-    }
-
     private static async ValueTask<string> GetPageAsync(
         HttpClient client,
         string url,
@@ -155,13 +117,11 @@ public partial class LocalAccountSecondFactorNoticeTests
         );
         Assert.Equal(EnrollPath, begun.AbsolutePath);
         var page = await GetPageAsync(client, begun.PathAndQuery, sessionCookie, cancellationToken);
-        var match = SetupKeyRegex().Match(page);
-        Assert.True(match.Success, page);
-        var setupKey = match.Groups[1].Value;
+        var setupKey = TotpTestCodes.ReadSetupKey(page);
         var flow = HttpUtility.ParseQueryString(begun.Query)["flow"];
         Assert.NotNull(flow);
 
-        var code = ComputeCode(clock, setupKey, stepOffset: -1);
+        var code = TotpTestCodes.Compute(clock, setupKey, stepOffset: -1);
         var enrolled = await PostAsync(
             client,
             EnrollPath,
@@ -177,9 +137,6 @@ public partial class LocalAccountSecondFactorNoticeTests
         );
         Assert.Equal(SecurityPath + "?status=enrolled", enrolled.PathAndQuery);
     }
-
-    [GeneratedRegex("<code id=\"setup-key\">([A-Z2-7 ]+)</code>")]
-    private static partial Regex SetupKeyRegex();
 
     [GeneratedRegex("<li><code>([^<]+)</code></li>")]
     private static partial Regex RecoveryCodeRegex();
@@ -247,7 +204,7 @@ public partial class LocalAccountSecondFactorNoticeTests
             cancellationToken
         );
         Assert.Equal(LoginSecondFactorPath, ReadLocation(passwordResponse).AbsolutePath);
-        var pending = ReadCookie(passwordResponse, PendingCookieName);
+        var pending = InteractiveLogin.ReadCookie(passwordResponse, PendingCookieName);
         Assert.NotNull(pending);
 
         using var chosen = await InteractiveLogin.PostFormAsync(
@@ -260,7 +217,7 @@ public partial class LocalAccountSecondFactorNoticeTests
             cancellationToken
         );
         Assert.Equal(LoginCodePath, ReadLocation(chosen).AbsolutePath);
-        var renewed = ReadCookie(chosen, PendingCookieName);
+        var renewed = InteractiveLogin.ReadCookie(chosen, PendingCookieName);
         Assert.NotNull(renewed);
 
         using var verified = await InteractiveLogin.PostFormAsync(
@@ -273,7 +230,7 @@ public partial class LocalAccountSecondFactorNoticeTests
             cancellationToken
         );
         Assert.Equal(ReturnUrl, ReadLocation(verified).AbsolutePath);
-        Assert.NotNull(ReadCookie(verified, InteractiveLogin.SessionCookieName));
+        Assert.NotNull(InteractiveLogin.ReadCookie(verified, InteractiveLogin.SessionCookieName));
     }
 
     // Waits for the mail of the subject, which the host delivers from a queue.
@@ -295,7 +252,14 @@ public partial class LocalAccountSecondFactorNoticeTests
                 return mail;
             }
 
-            Assert.True(elapsed.Elapsed < MailTimeout, $"No mail of the subject '{subject}'.");
+            var delivered = string.Join(
+                ", ",
+                transport.Delivered.Select(candidate => candidate.Subject)
+            );
+            Assert.True(
+                elapsed.Elapsed < MailTimeout,
+                $"No mail of the subject '{subject}'; delivered: [{delivered}]."
+            );
             await Task.Delay(50, cancellationToken);
         }
     }

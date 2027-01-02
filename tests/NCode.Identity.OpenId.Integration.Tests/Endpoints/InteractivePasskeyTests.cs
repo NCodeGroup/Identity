@@ -216,16 +216,6 @@ public partial class InteractivePasskeyTests
         return node.ToJsonString();
     }
 
-    // Reads the raw value of the cookie of exactly this name, or null when the response sets none or clears it.
-    private static string? ReadCookie(HttpResponseMessage response, string name) =>
-        response.Headers.TryGetValues("Set-Cookie", out var cookies)
-            ? cookies
-                .Select(cookie => cookie.Split(';')[0].Split('=', 2))
-                .Where(pair => pair[0] == name && pair[1].Length > 0)
-                .Select(pair => pair[1])
-                .FirstOrDefault()
-            : null;
-
     private static string ReadOptions(string page)
     {
         var match = OptionsRegex().Match(page);
@@ -255,8 +245,8 @@ public partial class InteractivePasskeyTests
             cancellationToken
         );
         Assert.Equal(LoginCodePath, ReadLocation(response).AbsolutePath);
-        Assert.Null(ReadCookie(response, InteractiveLogin.SessionCookieName));
-        var pending = ReadCookie(response, PendingCookieName);
+        Assert.Null(InteractiveLogin.ReadCookie(response, InteractiveLogin.SessionCookieName));
+        var pending = InteractiveLogin.ReadCookie(response, PendingCookieName);
         Assert.NotNull(pending);
         return pending;
     }
@@ -292,7 +282,10 @@ public partial class InteractivePasskeyTests
             new Dictionary<string, string> { ["Cookie"] = $"{PendingCookieName}={pendingCookie}" },
             cancellationToken
         );
-        return (ReadLocation(response), ReadCookie(response, InteractiveLogin.SessionCookieName));
+        return (
+            ReadLocation(response),
+            InteractiveLogin.ReadCookie(response, InteractiveLogin.SessionCookieName)
+        );
     }
 
     // Signs in with the password and the authenticator's answer, and returns the session cookie.
@@ -331,51 +324,6 @@ public partial class InteractivePasskeyTests
         Assert.Equal(LoginCodePath, location.AbsolutePath);
         Assert.StartsWith("error=", location.Query.TrimStart('?'), StringComparison.Ordinal);
         Assert.Null(sessionCookie);
-    }
-
-    private static async ValueTask<JsonElement> ReadIdTokenPayloadAsync(
-        HttpClient client,
-        string sessionCookie,
-        CancellationToken cancellationToken
-    )
-    {
-        var query =
-            $"?client_id={Uri.EscapeDataString(ClientId)}"
-            + $"&redirect_uri={Uri.EscapeDataString(RedirectUri)}"
-            + "&response_type=code&scope=openid&state=abc123&prompt=none"
-            + TestPkce.QueryParameters;
-        using var authorize = new HttpRequestMessage(HttpMethod.Get, "/oauth2/authorize" + query);
-        authorize.Headers.Add("Cookie", $"{InteractiveLogin.SessionCookieName}={sessionCookie}");
-        using var authorizeResponse = await client.SendAsync(authorize, cancellationToken);
-        Assert.NotNull(authorizeResponse.Headers.Location);
-        var parameters = HttpUtility.ParseQueryString(authorizeResponse.Headers.Location.Query);
-        var code = parameters["code"];
-        Assert.True(!string.IsNullOrEmpty(code), $"error='{parameters["error"]}'");
-
-        using var tokenRequest = new HttpRequestMessage(HttpMethod.Post, "/oauth2/token");
-        tokenRequest.Content = new FormUrlEncodedContent(
-            new Dictionary<string, string>
-            {
-                ["grant_type"] = "authorization_code",
-                ["code"] = code,
-                ["redirect_uri"] = RedirectUri,
-                ["client_id"] = ClientId,
-                ["code_verifier"] = TestPkce.CodeVerifier,
-            }
-        );
-        using var tokenResponse = await client.SendAsync(tokenRequest, cancellationToken);
-        var tokenBody = await tokenResponse.Content.ReadAsStringAsync(cancellationToken);
-        Assert.True(tokenResponse.StatusCode == HttpStatusCode.OK, tokenBody);
-
-        var tokens = JsonElement.Parse(tokenBody);
-        var idToken = tokens.GetProperty("id_token").GetString();
-        Assert.NotNull(idToken);
-        var payloadSegment = idToken.Split('.')[1];
-        var payload = BinaryTextEncoding.DecodeToArray(
-            payloadSegment,
-            BinaryTextFormat.Base64UrlStrict
-        );
-        return JsonElement.Parse(payload);
     }
 
     // Seeds the account and registers the passkey of the authenticator in a session of its own.
@@ -529,7 +477,9 @@ public partial class InteractivePasskeyTests
         {
             var node = JsonNode.Parse(options);
             Assert.NotNull(node);
-            node["rp"]!["id"] = rpIdOverride;
+            var relyingParty = node["rp"];
+            Assert.NotNull(relyingParty);
+            relyingParty["id"] = rpIdOverride;
             options = node.ToJsonString();
         }
 
@@ -771,7 +721,13 @@ public partial class InteractivePasskeyTests
             CancellationToken.None
         );
 
-        var payload = await ReadIdTokenPayloadAsync(client, sessionCookie, CancellationToken.None);
+        var payload = await InteractiveLogin.ReadIdTokenPayloadAsync(
+            client,
+            sessionCookie,
+            ClientId,
+            RedirectUri,
+            CancellationToken.None
+        );
         var amr = payload
             .GetProperty("amr")
             .EnumerateArray()
@@ -791,8 +747,10 @@ public partial class InteractivePasskeyTests
     public async Task SignIn_ReplayedResponse_IsRefused()
     {
         using var authenticator = new WebAuthnTestAuthenticator();
+        var recorder = new RecordingAuditEventHandler();
         await using var factory = new HostApplicationFactory();
-        var client = CreateClient(factory);
+        await using var host = factory.WithWebHostBuilder(UseRecorder(recorder));
+        var client = CreateClient(host);
         await SeedRegisteredAccountAsync(factory, client, authenticator, CancellationToken.None);
         authenticator.SignCount = 1;
         var (firstPending, firstOptions) = await BeginSignInAsync(client, CancellationToken.None);
@@ -807,6 +765,22 @@ public partial class InteractivePasskeyTests
         var (secondPending, _) = await BeginSignInAsync(client, CancellationToken.None);
 
         await AssertSignInRefusedAsync(client, secondPending, response, CancellationToken.None);
+
+        // The replayed response names another challenge, so the refusal is not the counter's.
+        var audited = recorder
+            .Events.Where(candidate => candidate.EventName == "subject.second_factor")
+            .Select(candidate => JsonSerializer.Serialize<object>(candidate))
+            .ToList();
+        Assert.Contains(
+            audited,
+            text =>
+                text.Contains("passkey", StringComparison.Ordinal)
+                && text.Contains("invalid_passkey", StringComparison.Ordinal)
+        );
+        Assert.DoesNotContain(
+            audited,
+            text => text.Contains("signature_counter_not_advanced", StringComparison.Ordinal)
+        );
     }
 
     [Fact]

@@ -89,6 +89,7 @@
         <Project Path="src/NCode.Identity.Registration/NCode.Identity.Registration.csproj" />
         <Project Path="src/NCode.Identity.Time/NCode.Identity.Time.csproj" />
         <Project Path="src/NCode.Identity.WebAuthn.Abstractions/NCode.Identity.WebAuthn.Abstractions.csproj" />
+        <Project Path="src/NCode.Identity.WebAuthn/NCode.Identity.WebAuthn.csproj" />
     </Folder>
     <Folder Name="/tests/">
         <Project Path="tests/NCode.Identity.Analyzers.Tests/NCode.Identity.Analyzers.Tests.csproj" />
@@ -153,5 +154,6 @@
         <Project Path="tests/NCode.Identity.Time.Tests/NCode.Identity.Time.Tests.csproj" />
         <Project Path="tests/NCode.Identity.WebAuthn.TestSupport/NCode.Identity.WebAuthn.TestSupport.csproj" />
         <Project Path="tests/NCode.Identity.WebAuthn.TestSupport.Tests/NCode.Identity.WebAuthn.TestSupport.Tests.csproj" />
+        <Project Path="tests/NCode.Identity.WebAuthn.Tests/NCode.Identity.WebAuthn.Tests.csproj" />
     </Folder>
 </Solution>

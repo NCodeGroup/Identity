@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <PropertyGroup>
+        <TargetFramework>net10.0</TargetFramework>
+        <ImplicitUsings>enable</ImplicitUsings>
+        <Nullable>enable</Nullable>
+        <LangVersion>latest</LangVersion>
+        <RootNamespace>NCode.Identity.WebAuthn</RootNamespace>
+        <Description>Web Authentication (WebAuthn) verification for NCode.Identity: the options of a passkey's registration and sign-in, and the checks of WebAuthn §7.1 and §7.2 over the platform's cryptography, without attestation.</Description>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\NCode.Identity.WebAuthn.Abstractions\NCode.Identity.WebAuthn.Abstractions.csproj" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <PackageReference Include="JetBrains.Annotations" PrivateAssets="All" />
+        <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" />
+        <PackageReference Include="NCode.Buffers" />
+        <PackageReference Include="NCode.Cose" />
+        <PackageReference Include="NCode.Cose.Abstractions" />
+        <PackageReference Include="System.Formats.Cbor" />
+    </ItemGroup>
+</Project>

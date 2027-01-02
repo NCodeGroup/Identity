@@ -26,19 +26,44 @@ internal class DefaultPresentedTokenValidator(
     ILogger<DefaultPresentedTokenValidator> logger
 ) : IPresentedTokenValidator
 {
+    /// <summary>The refusal reason when no strategy can read an issuer from the token.</summary>
     private const string Unreadable = "unreadable";
+
+    /// <summary>The refusal reason when no connection of the tenant qualifies for the token's issuer.</summary>
     private const string UnknownIssuer = "unknown_issuer";
+
+    /// <summary>The refusal reason when more than one connection qualifies for the token's issuer.</summary>
     private const string AmbiguousIssuer = "ambiguous_issuer";
+
+    /// <summary>The refusal reason when the selected connection's strategy rejects the token without a
+    /// reason.</summary>
     private const string InvalidToken = "invalid_token";
+
+    /// <summary>The refusal reason when the token's <c>typ</c> header is malformed or not accepted.</summary>
     private const string InvalidType = "invalid_type";
+
+    /// <summary>The refusal reason when the token lacks a claim its use requires.</summary>
     private const string MissingClaim = "missing_claim";
+
+    /// <summary>The refusal reason when the token is bound to a key through a <c>cnf</c> claim.</summary>
     private const string BoundToken = "bound_token";
+
+    /// <summary>The refusal reason when a subject token is an assertion for the JWT bearer grant.</summary>
     private const string AssertionToken = "assertion";
+
+    /// <summary>The refusal reason when a subject token is the provider's application acting for itself.</summary>
     private const string ClientToken = "client_token";
+
+    /// <summary>The refusal reason when the token's audience does not entitle the client.</summary>
     private const string AudienceMismatch = "audience";
+
+    /// <summary>The refusal reason when an assertion's <c>client_id</c> names another client.</summary>
     private const string ClientMismatch = "client_mismatch";
+
+    /// <summary>The refusal reason when the use is neither a subject token nor an assertion.</summary>
     private const string UnsupportedUse = "unsupported_use";
 
+    /// <summary>The authentication type of the principal created for a validated token.</summary>
     private const string AuthenticationType = "presented";
 
     private IConnectionResolver ConnectionResolver { get; } = connectionResolver;
@@ -147,12 +172,16 @@ internal class DefaultPresentedTokenValidator(
         return PresentedTokenValidationResult.Success(connection, principal, validation.Payload);
     }
 
+    /// <summary>Logs the refusal and creates the failed result.</summary>
+    /// <param name="reason">The refusal reason.</param>
+    /// <param name="connection">The selected connection, or <see langword="null"/> when none was selected.</param>
     private PresentedTokenValidationResult Refuse(string reason, ResolvedConnection? connection)
     {
         Logger.PresentedTokenRefused(connection?.Name, reason);
         return PresentedTokenValidationResult.Fail(reason, connection);
     }
 
+    /// <summary>Gets the registered connection strategies that can judge a presented token.</summary>
     private List<IPresentedTokenStrategy> GetPresentedTokenStrategies()
     {
         var strategies = new List<IPresentedTokenStrategy>();
@@ -167,6 +196,8 @@ internal class DefaultPresentedTokenValidator(
         return strategies;
     }
 
+    /// <summary>Reads the unverified issuer of a token through the first strategy that can read one.</summary>
+    /// <returns>The issuer, or <see langword="null"/> when no strategy can read one.</returns>
     private static string? ReadIssuer(List<IPresentedTokenStrategy> strategies, string token)
     {
         foreach (var strategy in strategies)
@@ -178,6 +209,7 @@ internal class DefaultPresentedTokenValidator(
         return null;
     }
 
+    /// <summary>Gets the connections of the strategies' sign-in methods that the client is allowed to use.</summary>
     private async ValueTask<List<ResolvedConnection>> GetAllowedAsync(
         OpenIdContext openIdContext,
         OpenIdClient openIdClient,
@@ -202,6 +234,7 @@ internal class DefaultPresentedTokenValidator(
         return allowed;
     }
 
+    /// <summary>Gets the enabled connections of the strategies' sign-in methods, whatever the client may use.</summary>
     private async ValueTask<List<ResolvedConnection>> GetEnabledAsync(
         OpenIdContext openIdContext,
         List<IPresentedTokenStrategy> strategies,
@@ -224,6 +257,7 @@ internal class DefaultPresentedTokenValidator(
         return enabled;
     }
 
+    /// <summary>Gets the distinct sign-in methods of the strategies.</summary>
     private static List<string> GetSignInMethods(List<IPresentedTokenStrategy> strategies)
     {
         var signInMethods = new List<string>();
@@ -238,6 +272,10 @@ internal class DefaultPresentedTokenValidator(
         return signInMethods;
     }
 
+    /// <summary>
+    /// Gets the allowed connections that name the issuer, accept the use, require no second factor and match the
+    /// requested connection name when one is given.
+    /// </summary>
     private static List<(
         ResolvedConnection Connection,
         IPresentedTokenStrategy Strategy,
@@ -293,6 +331,8 @@ internal class DefaultPresentedTokenValidator(
         return candidates;
     }
 
+    /// <summary>Narrows the candidates to those whose options entitle the client to the token's unverified
+    /// audience.</summary>
     private static List<(
         ResolvedConnection Connection,
         IPresentedTokenStrategy Strategy,
@@ -334,6 +374,7 @@ internal class DefaultPresentedTokenValidator(
         return narrowed;
     }
 
+    /// <summary>Determines whether an enabled connection of the issuer lists the assertion use.</summary>
     private static bool IsAssertionListed(List<ResolvedConnection> enabled, string issuer)
     {
         foreach (var connection in enabled)
@@ -353,6 +394,8 @@ internal class DefaultPresentedTokenValidator(
         return false;
     }
 
+    /// <summary>Judges a validated token as a subject token of token exchange.</summary>
+    /// <returns>The refusal reason, or <see langword="null"/> when the token is acceptable.</returns>
     private static string? CheckSubjectToken(
         OpenIdContext openIdContext,
         OpenIdClient openIdClient,
@@ -404,6 +447,8 @@ internal class DefaultPresentedTokenValidator(
             : AudienceMismatch;
     }
 
+    /// <summary>Judges a validated token as an assertion of the JWT bearer grant.</summary>
+    /// <returns>The refusal reason, or <see langword="null"/> when the token is acceptable.</returns>
     private static string? CheckAssertion(
         OpenIdContext openIdContext,
         OpenIdClient openIdClient,
@@ -448,6 +493,10 @@ internal class DefaultPresentedTokenValidator(
         return null;
     }
 
+    /// <summary>
+    /// Determines whether a confidential client may present a token of these audiences, which holds when one is the
+    /// tenant's issuer or one the options list for the client.
+    /// </summary>
     private static bool IsEntitled(
         OpenIdContext openIdContext,
         OpenIdClient openIdClient,
@@ -474,6 +523,7 @@ internal class DefaultPresentedTokenValidator(
         return false;
     }
 
+    /// <summary>Determines whether every audience is the tenant's issuer or one of its published URIs.</summary>
     private static bool NamesOnlyTenant(OpenIdContext openIdContext, List<string> audiences)
     {
         var tenantIssuer = openIdContext.Tenant.Issuer;
@@ -491,6 +541,8 @@ internal class DefaultPresentedTokenValidator(
         return true;
     }
 
+    /// <summary>Determines whether a token's <c>typ</c> header suits the token type identifier the caller
+    /// gave.</summary>
     private static bool IsTypeAccepted(string tokenTypeIdentifier, string? type)
     {
         if (
@@ -525,11 +577,16 @@ internal class DefaultPresentedTokenValidator(
         return false;
     }
 
-    // The optional 'application/' prefix of a media type is ignored, and media types compare without case.
+    /// <summary>
+    /// Determines whether two media types are the same, where the optional <c>application/</c> prefix is ignored and
+    /// the comparison is without case.
+    /// </summary>
     private static bool IsType(string type, string expected) =>
         JoseTokenTypes.AreSame(type, expected);
 
-    // Reads the 'typ' header, where an absent one reads as null and a malformed one fails.
+    /// <summary>
+    /// Reads the <c>typ</c> header, where an absent one reads as <see langword="null"/> and a malformed one fails.
+    /// </summary>
     private static bool TryReadType(JsonElement header, out string? type)
     {
         type = null;
@@ -546,6 +603,7 @@ internal class DefaultPresentedTokenValidator(
         return !string.IsNullOrEmpty(type);
     }
 
+    /// <summary>Determines whether the payload holds a claim of that name whose value is not JSON null.</summary>
     private static bool HasClaim(JsonElement payload, string name)
     {
         if (payload.ValueKind != JsonValueKind.Object)
@@ -555,6 +613,7 @@ internal class DefaultPresentedTokenValidator(
             && element.ValueKind != JsonValueKind.Null;
     }
 
+    /// <summary>Reads a claim that is a non-empty string.</summary>
     private static bool TryReadString(JsonElement payload, string name, out string value)
     {
         value = string.Empty;
@@ -575,6 +634,7 @@ internal class DefaultPresentedTokenValidator(
         return true;
     }
 
+    /// <summary>Reads the <c>aud</c> claim, a non-empty string or a non-empty array of non-empty strings.</summary>
     private static bool TryReadAudiences(JsonElement payload, out List<string> audiences)
     {
         audiences = [];

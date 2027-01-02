@@ -15,13 +15,25 @@ namespace NCode.Identity.OpenId.Connections.OpenIdConnect;
 // See ADR-1562, ADR-1563 and ADR-1564.
 internal sealed class OpenIdConnectConnectionOptions
 {
+    /// <summary>The name of the member that holds the issuer of the upstream provider.</summary>
     internal const string IssuerMember = "issuer";
+
+    /// <summary>The name of the member that holds the identifier of the client at the provider.</summary>
     internal const string ClientIdMember = "client_id";
+
+    /// <summary>The name of the member that holds the client authentication method.</summary>
     internal const string ClientAuthenticationMethodMember = "client_authentication_method";
+
+    /// <summary>The name of the member that holds the scopes the connection sends.</summary>
     internal const string ScopesMember = "scopes";
+
+    /// <summary>The name of the member that holds the options for presented tokens.</summary>
     internal const string PresentedTokensMember = "presented_tokens";
+
+    /// <summary>The scope every authentication request sends first.</summary>
     private const string OpenIdScope = "openid";
 
+    /// <summary>Gets the client authentication methods a connection may use.</summary>
     private static ImmutableArray<string> ClientAuthenticationMethods { get; } =
     [
         OpenIdProtocol.ClientAuthenticationMethods.ClientSecretBasic,
@@ -29,6 +41,7 @@ internal sealed class OpenIdConnectConnectionOptions
         OpenIdProtocol.ClientAuthenticationMethods.PrivateKeyJwt,
     ];
 
+    /// <summary>Gets the members the options may hold; any other member is refused.</summary>
     private static ImmutableArray<string> KnownMembers { get; } =
     [
         IssuerMember,
@@ -108,11 +121,13 @@ internal sealed class OpenIdConnectConnectionOptions
     private static bool IsScopeToken(string value) =>
         value.Length > 0 && value.All(c => c is '!' or (>= '#' and <= '[') or (>= ']' and <= '~'));
 
+    /// <summary>Reads a member that is a string, or <see langword="null"/> when it is absent or another kind.</summary>
     private static string? ReadString(JsonElement options, string member) =>
         options.TryGetProperty(member, out var element) && element.ValueKind == JsonValueKind.String
             ? element.GetString()
             : null;
 
+    /// <summary>Reads and validates the issuer member.</summary>
     private static bool TryParseIssuer(
         JsonElement options,
         [NotNullWhen(false)] out string? error,
@@ -143,6 +158,7 @@ internal sealed class OpenIdConnectConnectionOptions
         return true;
     }
 
+    /// <summary>Reads and validates the scopes member, with <c>openid</c> first and once.</summary>
     private static bool TryParseScopes(
         JsonElement options,
         [NotNullWhen(false)] out string? error,

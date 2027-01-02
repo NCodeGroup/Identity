@@ -36,9 +36,13 @@ internal sealed class OpenIdConnectConnectionStrategy(
     TimeProvider timeProvider
 ) : IRedirectConnectionStrategy, IPresentedTokenStrategy
 {
+    /// <summary>The number of random bytes behind each state, nonce and code verifier.</summary>
     private const int RandomSizeBytes = 32;
+
+    /// <summary>The size of the buffer that holds the ASCII bytes of a code verifier.</summary>
     private const int MaxVerifierBytes = 64;
 
+    /// <summary>Gets the claims of an upstream token that are protocol details, never mapped as user claims.</summary>
     private static HashSet<string> ExcludedClaims { get; } =
         new(StringComparer.Ordinal)
         {
@@ -452,6 +456,10 @@ internal sealed class OpenIdConnectConnectionStrategy(
             : PresentedTokenValidation.Success(identity, header, payload);
     }
 
+    /// <summary>
+    /// Resolves the keys that may verify a presented token: the cached keys, or the one its <c>kid</c> names after a
+    /// refresh when the cache lacks it.
+    /// </summary>
     private async ValueTask<IReadOnlyCollection<SecretKey>> ResolvePresentedTokenKeysAsync(
         ResolvedConnection connection,
         OpenIdConnectConnectionOptions options,
@@ -484,6 +492,10 @@ internal sealed class OpenIdConnectConnectionStrategy(
         return refreshed is not null && refreshed.TryGetByKeyId(kid, out key) ? [key] : [];
     }
 
+    /// <summary>
+    /// Reads the time the user authenticated from <c>auth_time</c>, or <c>iat</c> when it is absent, never later than
+    /// now.
+    /// </summary>
     private DateTimeOffset? ReadPresentedAuthenticationTime(JsonElement payload)
     {
         var authenticationTime = ReadAuthenticationTime(payload);
@@ -497,6 +509,8 @@ internal sealed class OpenIdConnectConnectionStrategy(
         return time > now ? now : time;
     }
 
+    /// <summary>Determines whether the credentials hold a key that suits the connection's client authentication
+    /// method.</summary>
     private static bool HasCredential(
         OpenIdConnectConnectionOptions options,
         ConnectionCredentials credentials
@@ -519,6 +533,8 @@ internal sealed class OpenIdConnectConnectionStrategy(
         return false;
     }
 
+    /// <summary>Creates the upstream identity of a validated payload.</summary>
+    /// <returns>The identity, or <see langword="null"/> when the payload has no non-empty string <c>sub</c>.</returns>
     private static UpstreamIdentity? CreateIdentity(
         OpenIdConnectConnectionOptions options,
         JsonElement payload,
@@ -569,6 +585,7 @@ internal sealed class OpenIdConnectConnectionStrategy(
         };
     }
 
+    /// <summary>Adds a claim for a JSON value, one for each item of an array and none for a null.</summary>
     private static void AddClaims(
         ImmutableArray<Claim>.Builder claims,
         string name,
@@ -603,14 +620,17 @@ internal sealed class OpenIdConnectConnectionStrategy(
         }
     }
 
+    /// <summary>Reads a claim that is a string, or <see langword="null"/> when it is absent or another kind.</summary>
     private static string? ReadString(JsonElement payload, string name) =>
         payload.TryGetProperty(name, out var element) && element.ValueKind == JsonValueKind.String
             ? element.GetString()
             : null;
 
+    /// <summary>Reads the <c>auth_time</c> claim as a date.</summary>
     private static DateTimeOffset? ReadAuthenticationTime(JsonElement payload) =>
         ReadNumericDate(payload, OpenIdProtocol.Parameters.AuthTime);
 
+    /// <summary>Reads a claim that is a numeric date, or <see langword="null"/> when it is absent or not one.</summary>
     private static DateTimeOffset? ReadNumericDate(JsonElement payload, string name)
     {
         if (
@@ -624,6 +644,7 @@ internal sealed class OpenIdConnectConnectionStrategy(
         return date;
     }
 
+    /// <summary>Reads the non-empty strings of the <c>amr</c> claim, or none when it is not an array.</summary>
     private static ImmutableArray<string> ReadAuthenticationMethods(JsonElement payload)
     {
         if (
@@ -661,15 +682,18 @@ internal sealed class OpenIdConnectConnectionStrategy(
         return options;
     }
 
+    /// <summary>Creates a query parameter whose value is escaped.</summary>
     private static string CreateParameter(string name, string value)
     {
         var escaped = Uri.EscapeDataString(value);
         return $"{name}={escaped}";
     }
 
+    /// <summary>Creates an unguessable base64url value for a state, a nonce or a code verifier.</summary>
     private static string CreateRandomValue() =>
         BinaryTextEncoding.CreateRandomString(RandomSizeBytes, BinaryTextFormat.Base64UrlStrict);
 
+    /// <summary>Creates the <c>S256</c> code challenge of a code verifier.</summary>
     private static string CreateCodeChallenge(string codeVerifier)
     {
         Span<byte> verifierBytes = stackalloc byte[MaxVerifierBytes];
@@ -679,6 +703,7 @@ internal sealed class OpenIdConnectConnectionStrategy(
         return BinaryTextEncoding.EncodeToString(digest, BinaryTextFormat.Base64UrlStrict);
     }
 
+    /// <summary>Reads the issuer member of a connection's options without validating the rest.</summary>
     private static string? ReadIssuer(JsonElement options) =>
         options.ValueKind == JsonValueKind.Object
         && options.TryGetProperty(OpenIdConnectConnectionOptions.IssuerMember, out var issuer)

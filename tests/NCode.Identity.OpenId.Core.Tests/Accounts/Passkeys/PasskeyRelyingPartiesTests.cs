@@ -42,6 +42,19 @@ public sealed class PasskeyRelyingPartiesTests : BaseSignedInAccountTests
     }
 
     [Fact]
+    public void TryCreate_IssuerOnAnInternationalizedHost_UsesItsAsciiFormInTheOrigin()
+    {
+        SetupIssuer("https://Bücher.Example:8443/t/acme", string.Empty);
+
+        var created = PasskeyRelyingParties.TryCreate(MockContext.Object, out var relyingParty);
+
+        Assert.True(created);
+        Assert.NotNull(relyingParty);
+        Assert.Equal("xn--bcher-kva.example", relyingParty.Id);
+        Assert.Equal("https://xn--bcher-kva.example:8443", relyingParty.Origin);
+    }
+
+    [Fact]
     public void TryCreate_TenantWithDisplayName_NamesTheRelyingPartyAfterIt()
     {
         SetupIssuer("https://example.com", "Acme");

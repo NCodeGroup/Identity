@@ -108,6 +108,9 @@ internal sealed class LocalAccountPasskeySecondFactor(
     /// <inheritdoc />
     public bool RaisesAuthenticationContext => true;
 
+    /// <summary>
+    /// Gets the amr values a passkey proves, shared and never mutated.
+    /// </summary>
     private static string[] PasskeyAuthenticationMethods { get; } =
     [
         OpenIdProtocol.AuthenticationMethods.ProofOfPossession,
@@ -329,7 +332,8 @@ internal sealed class LocalAccountPasskeySecondFactor(
             );
         }
 
-        // Any response spends the challenge, so a challenge answers once.
+        // Any response, right or wrong, spends the challenge before it is judged (ADR-1568 decision 8), so a challenge
+        // answers once.
         var isTaken = await PendingEnrollments.TakeAsync(
             openIdContext,
             owner,
@@ -343,6 +347,8 @@ internal sealed class LocalAccountPasskeySecondFactor(
             );
         }
 
+        // A WebAuthn response is public key material, not a secret (ADR-1568 decision 13), so its text is read as a
+        // string for the JSON reader.
         var responseText = response.Reveal().ToString();
         var judged = await LocalAccountCredentialSaves.RunAsync(
             static (state, isLastAttempt, token) =>

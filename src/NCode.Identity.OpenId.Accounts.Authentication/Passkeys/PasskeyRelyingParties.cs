@@ -3,6 +3,7 @@
 
 using System.Buffers.Binary;
 using System.Diagnostics.CodeAnalysis;
+using System.Globalization;
 using System.Security.Cryptography;
 using NCode.Buffers;
 using NCode.Identity.OpenId.Contexts;
@@ -39,11 +40,20 @@ internal static class PasskeyRelyingParties
             openIdContext.Tenant.SettingsProvider.Collection
         );
 
+        // A browser serializes the origin with the host's ASCII form, as the RP ID is, and without a default port.
+        var scheme = uri.Scheme.ToLowerInvariant();
+        var origin = scheme + Uri.SchemeDelimiter + id;
+        if (!uri.IsDefaultPort)
+        {
+            var port = uri.Port.ToString(CultureInfo.InvariantCulture);
+            origin = origin + ":" + port;
+        }
+
         relyingParty = new WebAuthnRelyingParty
         {
             Id = id,
             Name = displayName ?? id,
-            Origin = uri.GetLeftPart(UriPartial.Authority).ToLowerInvariant(),
+            Origin = origin,
         };
         return true;
     }
@@ -75,6 +85,12 @@ internal static class PasskeyRelyingParties
         return BinaryTextEncoding.EncodeToString(digest, BinaryTextFormat.Base64UrlStrict);
     }
 
+    /// <summary>
+    /// Appends a value to a hash as its UTF-8 bytes preceded by their four-byte big-endian length, so no two lists of
+    /// values hash alike.
+    /// </summary>
+    /// <param name="hash">The hash the value is appended to.</param>
+    /// <param name="value">The value.</param>
     private static void AppendValue(IncrementalHash hash, string value)
     {
         var bytes = SecureEncoding.UTF8.GetBytes(value);

@@ -72,12 +72,44 @@ internal static partial class Log
     /// </summary>
     /// <param name="logger">The logger.</param>
     /// <param name="connectionName">The name of the connection.</param>
+    /// <param name="reason">The server-controlled reason the callback could not be completed.</param>
     [LoggerMessage(
         EventId = EventIds.RedirectSignInCallbackUnexplained,
         Level = LogLevel.Information,
-        Message = "A callback of the connection {ConnectionName} arrived with no transaction it could complete."
+        Message = "A callback of the connection {ConnectionName} arrived with no transaction it could complete: {Reason}."
     )]
     internal static partial void RedirectSignInCallbackUnexplained(
+        this ILogger logger,
+        string connectionName,
+        string reason
+    );
+
+    /// <summary>
+    /// Logs that a connection's callback was redirected back because the sign-in can no longer use the connection.
+    /// </summary>
+    /// <param name="logger">The logger.</param>
+    /// <param name="connectionName">The name of the connection.</param>
+    [LoggerMessage(
+        EventId = EventIds.RedirectSignInConnectionUnavailable,
+        Level = LogLevel.Warning,
+        Message = "A callback of the connection {ConnectionName} was refused because the sign-in can no longer use the connection."
+    )]
+    internal static partial void RedirectSignInConnectionUnavailable(
+        this ILogger logger,
+        string connectionName
+    );
+
+    /// <summary>
+    /// Logs that a callback was refused because its connection accepts no form post.
+    /// </summary>
+    /// <param name="logger">The logger.</param>
+    /// <param name="connectionName">The name of the connection.</param>
+    [LoggerMessage(
+        EventId = EventIds.RedirectSignInMethodRefused,
+        Level = LogLevel.Information,
+        Message = "A form post to the callback of the connection {ConnectionName} was refused because the connection accepts none."
+    )]
+    internal static partial void RedirectSignInMethodRefused(
         this ILogger logger,
         string connectionName
     );

@@ -4,6 +4,8 @@
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Testing;
 using NCode.Identity.OpenId.Connections;
 
 namespace NCode.Identity.OpenId.Integration.Tests.Infrastructure;
@@ -20,6 +22,11 @@ public sealed class RedirectConnectionApplicationFactory : HostApplicationFactor
     /// </summary>
     public OffsetTimeProvider Clock { get; } = new();
 
+    /// <summary>
+    /// Gets the log records the host wrote, at every level.
+    /// </summary>
+    public FakeLogCollector Logs { get; } = new();
+
     /// <inheritdoc />
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
@@ -29,6 +36,10 @@ public sealed class RedirectConnectionApplicationFactory : HostApplicationFactor
         {
             serviceCollection.AddSingleton<IConnectionStrategy, TestRedirectConnectionStrategy>();
             serviceCollection.AddSingleton<TimeProvider>(Clock);
+            serviceCollection.AddSingleton<ILoggerProvider>(new FakeLoggerProvider(Logs));
+            serviceCollection.AddLogging(logging =>
+                logging.AddFilter<FakeLoggerProvider>(level => level >= LogLevel.Trace)
+            );
         });
     }
 }

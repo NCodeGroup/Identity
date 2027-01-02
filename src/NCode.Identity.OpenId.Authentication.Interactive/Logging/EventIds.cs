@@ -37,4 +37,14 @@ internal static class EventIds
     /// Identifies the event that a connection's callback arrived with no transaction it could complete.
     /// </summary>
     public const int RedirectSignInCallbackUnexplained = Base + 4;
+
+    /// <summary>
+    /// Identifies the warning that a connection's callback named a connection the sign-in can no longer use.
+    /// </summary>
+    public const int RedirectSignInConnectionUnavailable = Base + 5;
+
+    /// <summary>
+    /// Identifies the event that a callback was refused because its connection accepts no form post.
+    /// </summary>
+    public const int RedirectSignInMethodRefused = Base + 6;
 }

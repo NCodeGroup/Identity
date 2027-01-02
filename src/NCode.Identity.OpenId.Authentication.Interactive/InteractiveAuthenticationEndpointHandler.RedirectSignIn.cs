@@ -25,6 +25,36 @@ internal sealed partial class InteractiveAuthenticationEndpointHandler
     private const string RedirectSignInReplayValue = "1";
 
     /// <summary>
+    /// The callback named no redirect connection of the tenant.
+    /// </summary>
+    private const string UnknownConnectionReason = "unknown_connection";
+
+    /// <summary>
+    /// The callback's form post could not be read.
+    /// </summary>
+    private const string UnreadableFormReason = "unreadable_form";
+
+    /// <summary>
+    /// The self-post came back without the browser's cookie.
+    /// </summary>
+    private const string ReplayReason = "replay";
+
+    /// <summary>
+    /// The callback carried no single, non-empty state.
+    /// </summary>
+    private const string MissingStateReason = "missing_state";
+
+    /// <summary>
+    /// The callback carried no browser secret.
+    /// </summary>
+    private const string MissingCookieReason = "missing_cookie";
+
+    /// <summary>
+    /// No pending transaction matched the callback's state and browser secret.
+    /// </summary>
+    private const string NoTransactionReason = "no_transaction";
+
+    /// <summary>
     /// Begins a redirect sign-in: it stores the pending transaction under a fresh state, binds it to the browser with
     /// the secret of the browser's cookie and redirects the browser to the connection's provider.
     /// </summary>
@@ -205,11 +235,12 @@ internal sealed partial class InteractiveAuthenticationEndpointHandler
         );
         if (routed is null || routed.Strategy is not IRedirectConnectionStrategy strategy)
         {
-            return CreateSignInExpiredPage(httpContext, name);
+            return CreateSignInExpiredPage(httpContext, name, UnknownConnectionReason);
         }
 
         if (isPost && !strategy.AcceptsFormPost)
         {
+            Logger.RedirectSignInMethodRefused(name);
             return TypedResults.StatusCode(StatusCodes.Status405MethodNotAllowed);
         }
 
@@ -226,7 +257,7 @@ internal sealed partial class InteractiveAuthenticationEndpointHandler
             var form = await httpContext.Request.TryReadFormAsync(cancellationToken);
             if (form is null)
             {
-                return CreateSignInExpiredPage(httpContext, name);
+                return CreateSignInExpiredPage(httpContext, name, UnreadableFormReason);
             }
 
             values = form.ToList();
@@ -250,7 +281,7 @@ internal sealed partial class InteractiveAuthenticationEndpointHandler
                 )
             );
             return isReplay
-                ? CreateSignInExpiredPage(httpContext, name)
+                ? CreateSignInExpiredPage(httpContext, name, ReplayReason)
                 : CreateSelfPostPage(httpContext, values);
         }
 
@@ -260,13 +291,14 @@ internal sealed partial class InteractiveAuthenticationEndpointHandler
             )
             .SelectMany(value => value.Value)
             .ToList();
-        if (
-            stateValues.Count != 1
-            || stateValues[0] is not { Length: > 0 } state
-            || string.IsNullOrEmpty(browserSecret)
-        )
+        if (stateValues.Count != 1 || stateValues[0] is not { Length: > 0 } state)
         {
-            return CreateSignInExpiredPage(httpContext, name);
+            return CreateSignInExpiredPage(httpContext, name, MissingStateReason);
+        }
+
+        if (string.IsNullOrEmpty(browserSecret))
+        {
+            return CreateSignInExpiredPage(httpContext, name, MissingCookieReason);
         }
 
         var transaction = await RedirectSignInTransactions.TakeAsync(
@@ -277,7 +309,7 @@ internal sealed partial class InteractiveAuthenticationEndpointHandler
         );
         if (transaction is null)
         {
-            return CreateSignInExpiredPage(httpContext, name);
+            return CreateSignInExpiredPage(httpContext, name, NoTransactionReason);
         }
 
         var safeReturnUrl = ResolveSafeReturnUrl(httpContext, transaction.ReturnUrl);
@@ -302,6 +334,7 @@ internal sealed partial class InteractiveAuthenticationEndpointHandler
             )
         )
         {
+            Logger.RedirectSignInConnectionUnavailable(name);
             var refusedRedirect = BuildLoginRedirect(
                 httpContext,
                 safeReturnUrl,
@@ -415,9 +448,13 @@ internal sealed partial class InteractiveAuthenticationEndpointHandler
         return new InteractivePageFrame(Shell: null, surfaceBase, branding, security.Nonce, locale);
     }
 
-    private IResult CreateSignInExpiredPage(HttpContext httpContext, string connectionName)
+    private IResult CreateSignInExpiredPage(
+        HttpContext httpContext,
+        string connectionName,
+        string reason
+    )
     {
-        Logger.RedirectSignInCallbackUnexplained(connectionName);
+        Logger.RedirectSignInCallbackUnexplained(connectionName, reason);
 
         var frame = CreateStandalonePageFrame(httpContext, out var security);
         var html = InteractiveHtmlResult.CreateBuffer();

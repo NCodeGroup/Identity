@@ -2467,6 +2467,71 @@ public sealed class InteractiveAuthenticationEndpointHandlerTests : IDisposable
         Assert.Equal(providerUri, redirect.Url);
     }
 
+    [Fact]
+    public async Task GetLoginPageAsync_WhenTheRequestedRedirectConnectionFailsToBegin_RedirectsBackWithConnectionFailed()
+    {
+        var mockCatalog = MockRepository.Create<IUiLocaleCatalog>();
+        mockCatalog.SetupGet(x => x.Locales).Returns([TestLocales.Xx]).Verifiable();
+        var mockTenant = MockRepository.Create<OpenIdTenant>();
+        mockTenant.SetupGet(x => x.Issuer).Returns("https://acme.auth.test/").Verifiable();
+        var mockContext = MockRepository.Create<OpenIdContext>();
+        mockContext.SetupGet(x => x.Tenant).Returns(mockTenant.Object).Verifiable();
+        var mockFeature = MockRepository.Create<IOpenIdContextFeature>();
+        mockFeature.SetupGet(x => x.OpenIdContext).Returns(mockContext.Object).Verifiable();
+
+        var strategy = MockRepository.Create<IRedirectConnectionStrategy>();
+        strategy
+            .Setup(x =>
+                x.BeginAsync(It.IsAny<RedirectSignInBeginContext>(), It.IsAny<CancellationToken>())
+            )
+            .ThrowsAsync(new InvalidOperationException())
+            .Verifiable();
+        var connection = CreateRedirectConnection(strategy.Object, "corp", "Corp");
+        var mockConnections = MockRepository.Create<ISignInConnectionService>();
+        mockConnections
+            .Setup(x => x.GetOfferedAsync(mockContext.Object, null, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(
+                new SignInConnections
+                {
+                    Offered = [],
+                    Redirect = [connection],
+                    RequestedRedirect = connection,
+                }
+            )
+            .Verifiable();
+
+        var mockTenantResolver = MockRepository.Create<ITenantResolver>();
+        mockTenantResolver
+            .Setup(x => x.GetTenantRoute())
+            .Returns(RoutePatternFactory.Parse("/{tenantId}"))
+            .Verifiable();
+        await using var serviceProvider = new ServiceCollection()
+            .AddRouting()
+            .BuildServiceProvider();
+        using var bundle = new SinglePageBundle<InteractiveBundleShell>(null, _ => null);
+        var logger = new FakeLogger<InteractiveAuthenticationEndpointHandler>();
+        var handler = CreateHandler(
+            mockCatalog.Object,
+            mockTenantResolver.Object,
+            serviceProvider,
+            bundle,
+            signInConnectionService: mockConnections.Object,
+            logger: logger
+        );
+        var httpContext = new DefaultHttpContext { RequestServices = serviceProvider };
+        httpContext.Features.Set(mockFeature.Object);
+        httpContext.Request.RouteValues["tenantId"] = "acme";
+
+        var result = await handler.GetLoginPageAsync(httpContext);
+
+        var redirect = Assert.IsType<RedirectHttpResult>(result);
+        Assert.Contains("error=connection_failed", redirect.Url, StringComparison.Ordinal);
+        var records = logger.Collector.GetSnapshot();
+        // Event 41003 is RedirectSignInRefused.
+        var record = Assert.Single(records, candidate => candidate.Id.Id == 41003);
+        Assert.Contains("provider_unavailable", record.Message, StringComparison.Ordinal);
+    }
+
     #endregion
 
     #region GetSecondFactorChooserPageAsync Tests
@@ -3537,7 +3602,8 @@ public sealed class InteractiveAuthenticationEndpointHandlerTests : IDisposable
         IInteractiveSessionProofs? sessionProofs = null,
         IInteractiveSecondFactorManager? secondFactorManager = null,
         IUpstreamPrincipalFactory? upstreamPrincipalFactory = null,
-        RedirectSignInTransactions? redirectSignInTransactions = null
+        RedirectSignInTransactions? redirectSignInTransactions = null,
+        ILogger<InteractiveAuthenticationEndpointHandler>? logger = null
     )
     {
         var factorCatalog =
@@ -3589,7 +3655,7 @@ public sealed class InteractiveAuthenticationEndpointHandlerTests : IDisposable
                     TimeProvider.System
                 ),
             Options.Create(new InteractiveAuthenticationOptions()),
-            NullLogger<InteractiveAuthenticationEndpointHandler>.Instance
+            logger ?? NullLogger<InteractiveAuthenticationEndpointHandler>.Instance
         );
     }
 

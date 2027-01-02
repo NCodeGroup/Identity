@@ -10,6 +10,7 @@ using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using NCode.Buffers;
 using NCode.Identity.OpenId.Authentication.Interactive;
@@ -614,6 +615,10 @@ public class RedirectSignInTests
         );
 
         await AssertSignInExpiredAsync(replayed, CancellationToken.None);
+        var records = factory.Logs.GetSnapshot();
+        // Event 41004 is RedirectSignInCallbackUnexplained.
+        var record = Assert.Single(records, candidate => candidate.Id.Id == 41004);
+        Assert.Contains(": no_transaction.", record.Message);
     }
 
     [Fact]
@@ -733,6 +738,29 @@ public class RedirectSignInTests
         );
 
         AssertReturnedToLogin(response, "connection_unavailable");
+    }
+
+    [Fact]
+    public async Task Callback_WhenTheConnectionIsDisabled_LogsTheConnectionUnavailable()
+    {
+        await using var factory = new RedirectConnectionApplicationFactory();
+        var connectionId = await SeedAsync(factory, CancellationToken.None);
+        var client = CreateClient(factory);
+        var (state, browserSecret) = await StartAsync(client, ReturnUrl, CancellationToken.None);
+        await DisableConnectionAsync(factory, connectionId, CancellationToken.None);
+
+        using var response = await GetCallbackAsync(
+            client,
+            CreateCallbackQuery(state),
+            browserSecret,
+            CancellationToken.None
+        );
+
+        AssertReturnedToLogin(response, "connection_unavailable");
+        var records = factory.Logs.GetSnapshot();
+        // Event 41005 is RedirectSignInConnectionUnavailable.
+        var record = Assert.Single(records, candidate => candidate.Id.Id == 41005);
+        Assert.Equal(LogLevel.Warning, record.Level);
     }
 
     [Fact]

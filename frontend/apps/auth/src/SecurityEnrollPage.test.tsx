@@ -139,6 +139,37 @@ describe('SecurityEnrollPage', () => {
       submit.mockRestore();
     });
 
+    it('shows the failure when the browser answers no credential', async () => {
+      stubBrowser(() => Promise.resolve(null));
+      const submit = vi.spyOn(HTMLFormElement.prototype, 'submit').mockImplementation(() => {});
+      renderPage({ setup: passkey });
+
+      fireEvent.click(screen.getByRole('button', { name: en.security.passkeyCreate }));
+
+      expect(await screen.findByText(en.security.passkeyFailed)).toBeInTheDocument();
+      expect(submit).not.toHaveBeenCalled();
+      submit.mockRestore();
+    });
+
+    it('shows the error the host sent above the passkey', () => {
+      stubBrowser(() => Promise.resolve(credential));
+      renderPage({ setup: passkey, errorMessage: 'An error' });
+
+      expect(screen.getByRole('alert')).toHaveTextContent('An error');
+    });
+
+    it('posts to the action it is given and offers no link back', () => {
+      stubBrowser(() => Promise.resolve(credential));
+      const { container } = renderPage({ setup: passkey, action: '/account/login/enroll/setup' });
+
+      expect(container.querySelector('form')).toHaveAttribute(
+        'action',
+        '/account/login/enroll/setup',
+      );
+      expect(screen.queryByRole('link', { name: en.security.title })).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: en.security.title })).not.toBeInTheDocument();
+    });
+
     it('disables the button when the browser has no passkeys', () => {
       vi.stubGlobal('PublicKeyCredential', undefined);
       renderPage({ setup: passkey });

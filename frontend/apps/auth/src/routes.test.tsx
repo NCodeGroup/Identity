@@ -330,6 +330,28 @@ describe('resolveRoute', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
+  it('shows the recovery codes the host wrote after the enrollment begins', () => {
+    renderRoute({
+      ...baseContext,
+      pathname: '/account/security/enroll/begin',
+      serverPage: secondFactorPage({
+        recoveryCodes: ['aaaa-1111'],
+        recoveryCodesKindName: 'Recovery codes',
+      }),
+    });
+
+    expect(screen.getByText('aaaa-1111')).toBeInTheDocument();
+  });
+
+  it('renders the login surface after the enrollment begins without codes', () => {
+    const { container } = renderRoute({
+      ...baseContext,
+      pathname: '/account/security/enroll/begin',
+    });
+
+    expect(container.querySelector('#login')).not.toBeNull();
+  });
+
   it.each(['security', 'security/confirm'])('shows no error on %s without a code', (path) => {
     renderRoute({ ...baseContext, pathname: `/account/${path}` });
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();

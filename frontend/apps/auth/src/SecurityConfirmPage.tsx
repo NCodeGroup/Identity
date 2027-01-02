@@ -61,11 +61,11 @@ export function SecurityConfirmPage({
   const [failed, setFailed] = useState(false);
   const isPasskey = webauthnOptions != null;
   const isAvailable = isWebAuthnAvailable();
-  const confirmWithPasskey = async () => {
+  const confirmWithPasskey = async (options: string) => {
     setFailed(false);
     try {
       const credential = await navigator.credentials.get({
-        publicKey: toRequestOptions(webauthnOptions ?? ''),
+        publicKey: toRequestOptions(options),
       });
       if (!credential || !codeRef.current) {
         setFailed(true);
@@ -125,7 +125,7 @@ export function SecurityConfirmPage({
                 variant="contained"
                 fullWidth
                 disabled={!isAvailable}
-                onClick={() => void confirmWithPasskey()}
+                onClick={() => void confirmWithPasskey(webauthnOptions)}
               >
                 {messages.secondFactor.usePasskey}
               </Button>

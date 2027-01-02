@@ -128,6 +128,18 @@ describe('SecurityConfirmPage', () => {
       submit.mockRestore();
     });
 
+    it('shows the failure when the browser answers no credential', async () => {
+      stubBrowser(() => Promise.resolve(null));
+      const submit = vi.spyOn(HTMLFormElement.prototype, 'submit').mockImplementation(() => {});
+      renderPage({ asksForCode: true, webauthnOptions: options });
+
+      fireEvent.click(screen.getByRole('button', { name: en.secondFactor.usePasskey }));
+
+      expect(await screen.findByText(en.security.passkeyFailed)).toBeInTheDocument();
+      expect(submit).not.toHaveBeenCalled();
+      submit.mockRestore();
+    });
+
     it('disables the button when the browser has no passkeys', () => {
       vi.stubGlobal('PublicKeyCredential', undefined);
       renderPage({ asksForCode: true, webauthnOptions: options });

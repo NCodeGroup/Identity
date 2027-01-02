@@ -65,11 +65,11 @@ export function SignInCodePage({
     prompt = messages.secondFactor.recoveryCodePrompt;
   }
 
-  const sign = async () => {
+  const sign = async (options: string) => {
     setFailed(false);
     try {
       const credential = await navigator.credentials.get({
-        publicKey: toRequestOptions(webauthnOptions ?? ''),
+        publicKey: toRequestOptions(options),
       });
       if (!credential || !codeRef.current) {
         setFailed(true);
@@ -128,7 +128,7 @@ export function SignInCodePage({
                   variant="contained"
                   fullWidth
                   disabled={!isAvailable}
-                  onClick={() => void sign()}
+                  onClick={() => void sign(webauthnOptions)}
                 >
                   {messages.secondFactor.usePasskey}
                 </Button>

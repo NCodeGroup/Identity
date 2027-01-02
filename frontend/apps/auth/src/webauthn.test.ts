@@ -81,6 +81,44 @@ describe('webauthn', () => {
     });
   });
 
+  it("writes a registration's response with its authenticator attachment", () => {
+    const credential = {
+      ...fakeCredential({ clientDataJSON: buffer(1), attestationObject: buffer(2) }),
+      authenticatorAttachment: 'platform',
+    } as unknown as PublicKeyCredential;
+    const json = JSON.parse(registrationToJson(credential));
+    expect(json.authenticatorAttachment).toBe('platform');
+  });
+
+  it("writes an assertion's response with its user handle and authenticator attachment", () => {
+    const credential = {
+      ...fakeCredential({
+        clientDataJSON: buffer(1),
+        authenticatorData: buffer(2),
+        signature: buffer(3),
+        userHandle: buffer(4),
+      }),
+      authenticatorAttachment: 'platform',
+    } as unknown as PublicKeyCredential;
+    const json = JSON.parse(assertionToJson(credential));
+    expect(json.authenticatorAttachment).toBe('platform');
+    expect(json.response.userHandle).toBe('BA');
+  });
+
+  it("writes an assertion's response without an empty user handle", () => {
+    const json = JSON.parse(
+      assertionToJson(
+        fakeCredential({
+          clientDataJSON: buffer(1),
+          authenticatorData: buffer(2),
+          signature: buffer(3),
+          userHandle: buffer(),
+        }),
+      ),
+    );
+    expect('userHandle' in json.response).toBe(false);
+  });
+
   it("writes an assertion's response without a user handle", () => {
     const json = JSON.parse(
       assertionToJson(

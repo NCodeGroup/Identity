@@ -588,15 +588,14 @@ public class DefaultJwtBearerGrantHandlerTests : BaseTests
     }
 
     [Fact]
-    public async Task HandleAsync_WhenTheRequestNamesNoScopes_TakesTheAssertionsScopesTheClientIsAllowed()
+    public async Task HandleAsync_WhenTheRequestNamesNoScopes_IssuesNoScopesWhateverTheAssertionNames()
     {
         var mockContext = CreateContext(Reach.Issued);
-        var mockClient = CreateClient(Reach.Issued, readsClientId: true);
+        var mockClient = CreateClient(Reach.Issued);
         var mockTokenRequest = CreateTokenRequest(Reach.Issued);
         SetupValidatorSuccess(CreatePayloadJson(scope: "read write"));
         SetupPrincipalResolution();
         SetupSubjectValidation(mockContext);
-        SetupAllowedScopes("write");
         SetupReplay(recorded: true);
         CreateSecurityTokenRequest? issued = null;
         SetupAccessToken(request => issued = request);
@@ -604,7 +603,7 @@ public class DefaultJwtBearerGrantHandlerTests : BaseTests
         await HandleAsync(mockContext, mockClient, mockTokenRequest);
 
         Assert.NotNull(issued);
-        Assert.Equal(["write"], issued.Value.EffectiveScopes);
+        Assert.Empty(issued.Value.EffectiveScopes);
     }
 
     #endregion

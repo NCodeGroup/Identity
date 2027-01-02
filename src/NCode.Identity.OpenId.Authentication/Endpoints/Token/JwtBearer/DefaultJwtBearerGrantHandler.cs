@@ -294,7 +294,7 @@ internal class DefaultJwtBearerGrantHandler(
 
     /// <summary>
     /// Resolves the scopes of the access token: the requested scopes the client is allowed, narrowed by the assertion's
-    /// own when it names any. A request that names none takes the assertion's.
+    /// own when it names any. A request that names none gets none.
     /// </summary>
     /// <param name="openIdContext">The context that holds the tenant.</param>
     /// <param name="openIdClient">The authenticated client.</param>
@@ -320,10 +320,6 @@ internal class DefaultJwtBearerGrantHandler(
             {
                 narrowedBy = new HashSet<string>(assertionScopes, StringComparer.Ordinal);
             }
-        }
-        else
-        {
-            candidates.AddRange(assertionScopes);
         }
 
         if (candidates.Count == 0)

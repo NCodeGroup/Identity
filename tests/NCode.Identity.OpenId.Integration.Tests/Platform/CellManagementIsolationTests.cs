@@ -4,6 +4,7 @@
 using System.Net;
 using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
+using NCode.Identity.OpenId.Connections;
 using NCode.Identity.OpenId.GlobalDirectory;
 using NCode.Identity.OpenId.Integration.Tests.Infrastructure;
 using NCode.Identity.OpenId.Management;
@@ -18,8 +19,9 @@ namespace NCode.Identity.OpenId.Integration.Tests.Platform;
 /// Proves that each workload cell is set up and managed on its own: the setup command creates a workload cell's first
 /// <c>CellAdmin</c> and its cell console's client on an empty database and publishes the control-plane cell's
 /// administrator through the outbox; a <c>CellAdmin</c> lists the cell's tenants and creates a tenant of a team that
-/// grants the cell with the control-plane cell down, and only the creation waits for the directory; and the
-/// control-plane cell republishes, at its next start, a document whose rows no outbox row ever published.
+/// grants the cell with the control-plane cell down, and only the creation waits for the directory; a <c>CellAdmin</c>
+/// creates a client and a local account in a tenant of its cell with the control-plane cell down; and the control-plane
+/// cell republishes, at its next start, a document whose rows no outbox row ever published.
 /// </summary>
 public class CellManagementIsolationTests
 {
@@ -416,6 +418,80 @@ public class CellManagementIsolationTests
             timeout.Token
         );
         Assert.True(refused.Status == HttpStatusCode.Forbidden, refused.Body);
+    }
+
+    // One platform proves each creation inside a tenant the cell holds, each on the tenant the one before it leaves: a
+    // harness platform takes seconds to start, so the steps share one.
+    [Fact]
+    public async Task GlobalPlaneDown_WhenACellAdministratorCreatesInATenantOfItsCell_CreatesAClientAndALocalAccount()
+    {
+        using var timeout = CreateTimeout();
+        await using var platform = await PlatformHarness.StartAsync(timeout.Token);
+        var administrator = await platform.CreateAdministratorAsync(timeout.Token);
+        await platform.WaitForReplicaAsync(PlatformHarness.CellBName, administrator, timeout.Token);
+        await CreateTeamAsync(platform, administrator, [PlatformHarness.CellBName], timeout.Token);
+        await platform.RecoverCellAdministratorAsync(
+            CellAdminUserName,
+            CellAdminPassword,
+            timeout.Token
+        );
+        var userClient = await PlatformHarness.RegisterUserClientAsync(
+            administrator,
+            PlatformHarness.CellBName,
+            PlatformHarness.CellBTenantId,
+            timeout.Token
+        );
+
+        // The control-plane cell, and the platform console it serves, are down.
+        platform.Router.Stop(PlatformHarness.ControlPlaneName);
+
+        var cellAdministrator = await platform.CreateUserCallerAsync(
+            PlatformHarness.CellBName,
+            userClient,
+            CellAdminUserName,
+            CellAdminPassword,
+            timeout.Token
+        );
+        var tenant = await CreateTenantAsync(
+            cellAdministrator,
+            PlatformHarness.CellBName,
+            TeamId,
+            "acme-beta",
+            timeout.Token
+        );
+        Assert.True(tenant.Status == HttpStatusCode.Created, tenant.Body);
+
+        // A CellAdmin creates inside each tenant its cell holds, as a TenantAdmin does inside one.
+        var tenantUrl = $"{PlatformHarness.CellBUrl}/api/tenants/acme-beta";
+        using var client = await cellAdministrator.SendAsync(
+            HttpMethod.Post,
+            $"{tenantUrl}/clients",
+            new { isDisabled = false, settings = new Dictionary<string, object>() },
+            timeout.Token
+        );
+        var clientBody = await client.Content.ReadAsStringAsync(timeout.Token);
+        Assert.True(client.StatusCode == HttpStatusCode.Created, clientBody);
+
+        var connections = await cellAdministrator.GetAsync(
+            $"{tenantUrl}/connections",
+            timeout.Token
+        );
+        Assert.True(connections.Status == HttpStatusCode.OK, connections.Body);
+        var connectionId = JsonElement
+            .Parse(connections.Body)
+            .GetProperty("items")
+            .EnumerateArray()
+            .Single(item => item.GetProperty("name").GetString() == ConnectionDefaults.Name)
+            .GetProperty("connectionId")
+            .GetString();
+        using var account = await cellAdministrator.SendAsync(
+            HttpMethod.Post,
+            $"{tenantUrl}/connections/{connectionId}/local-accounts",
+            new { userName = "acme-user", password = "acme-user-has-a-long-passphrase-1" },
+            timeout.Token
+        );
+        var accountBody = await account.Content.ReadAsStringAsync(timeout.Token);
+        Assert.True(account.StatusCode == HttpStatusCode.Created, accountBody);
     }
 
     #endregion

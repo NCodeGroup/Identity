@@ -28,12 +28,13 @@ namespace NCode.Identity.OpenId.Management.Authorization;
 /// tenant. This realizes ownership: an <c>Owner</c> assignment at an instance lets the principal manage that instance
 /// (and everything beneath it) without any tenant-wide role. Ownership grants every operation except
 /// <see cref="Operations.Create"/>; creating a new resource is authority at the parent node, held by a
-/// <c>TeamAdmin</c>, <c>TenantAdmin</c> or <c>GlobalAdmin</c> assignment at the node or an ancestor. The platform and
-/// team roles come from <see cref="IControlPlaneAuthority"/>, asked about the caller's <c>sub</c> and <c>client_id</c>
-/// claims and the teams above the node, which also answers the control-plane principal identifier that the cell's
-/// tenant-level and resource-level assignments are matched against. A caller whose management token the cell's own
-/// management tenant issued never reaches <see cref="IControlPlaneAuthority"/>: its principal is resolved in that
-/// tenant and it is authorized only by the assignments the cell stores, never by a platform or team role.
+/// <c>TeamAdmin</c>, <c>TenantAdmin</c> or <c>GlobalAdmin</c> assignment at the node or an ancestor, or by a
+/// <c>CellAdmin</c> assignment at the cell's node when the node is a tenant the cell holds or lies beneath one. The
+/// platform and team roles come from <see cref="IControlPlaneAuthority"/>, asked about the caller's <c>sub</c> and
+/// <c>client_id</c> claims and the teams above the node, which also answers the control-plane principal identifier that
+/// the cell's tenant-level and resource-level assignments are matched against. A caller whose management token the
+/// cell's own management tenant issued never reaches <see cref="IControlPlaneAuthority"/>: its principal is resolved in
+/// that tenant and it is authorized only by the assignments the cell stores, never by a platform or team role.
 /// </summary>
 // See ADR-1411 and ADR-1466.
 internal sealed class OwnershipHandler(
@@ -195,7 +196,7 @@ internal sealed class OwnershipHandler(
             }
 
             var isAuthorizingRole = isCreate
-                ? IsCreationRole(assignment.RoleName)
+                ? IsCreationRole(assignment.RoleName) || IsCellCreation(assignment, node)
                 : IsManagementRole(assignment.RoleName);
             if (!isAuthorizingRole)
             {
@@ -280,6 +281,21 @@ internal sealed class OwnershipHandler(
         string.Equals(roleName, BuiltInRoles.TeamAdmin, StringComparison.OrdinalIgnoreCase)
         || string.Equals(roleName, BuiltInRoles.TenantAdmin, StringComparison.OrdinalIgnoreCase)
         || string.Equals(roleName, BuiltInRoles.GlobalAdmin, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Says whether the assignment is a <c>CellAdmin</c> at a node of type <c>cell</c> that creates at the node: true
+    /// for a tenant the cell holds and everything beneath it, whose authority chains hold the cell's node, and never
+    /// for the cell's own node; a team's or the platform's chain holds no cell node.
+    /// </summary>
+    // See ADR-1417 and ADR-1536.
+    private static bool IsCellCreation(PersistedRoleAssignment assignment, IResourceNode node) =>
+        string.Equals(
+            assignment.RoleName,
+            BuiltInRoles.CellAdmin,
+            StringComparison.OrdinalIgnoreCase
+        )
+        && string.Equals(assignment.ResourceType, ResourceNodeTypes.Cell, StringComparison.Ordinal)
+        && !string.Equals(node.ResourceType, ResourceNodeTypes.Cell, StringComparison.Ordinal);
 
     private static bool IsManagementRole(string roleName) =>
         string.Equals(roleName, BuiltInRoles.Owner, StringComparison.OrdinalIgnoreCase)

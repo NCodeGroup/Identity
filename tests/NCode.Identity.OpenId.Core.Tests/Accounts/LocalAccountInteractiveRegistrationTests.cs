@@ -63,6 +63,21 @@ public sealed class LocalAccountInteractiveRegistrationTests : BaseTests
     }
 
     [Fact]
+    public void AddLocalAccountInteractiveAuthentication_Always_RegistersTheCredentialDescribers()
+    {
+        var serviceCollection = AddLocalAccountInteractiveAuthentication();
+
+        Assert.Equal(
+            [typeof(PasskeyCredentialDescriber), typeof(RecoveryCodeCredentialDescriber)],
+            serviceCollection
+                .Where(descriptor =>
+                    descriptor.ServiceType == typeof(ILocalAccountCredentialDescriber)
+                )
+                .Select(descriptor => descriptor.ImplementationType)
+        );
+    }
+
+    [Fact]
     public void AddLocalAccountInteractiveAuthentication_Always_RegistersThePasskeyEnroller()
     {
         var serviceCollection = AddLocalAccountInteractiveAuthentication();

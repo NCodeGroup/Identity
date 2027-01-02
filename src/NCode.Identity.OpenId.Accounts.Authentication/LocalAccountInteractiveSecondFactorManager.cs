@@ -2,9 +2,6 @@
 // SPDX-License-Identifier: Apache-2.0
 
 using System.Security.Claims;
-using NCode.Identity.Json;
-using NCode.Identity.OpenId.Accounts.Authentication.Passkeys;
-using NCode.Identity.OpenId.Accounts.Authentication.RecoveryCodes;
 using NCode.Identity.OpenId.Accounts.Authentication.SecondFactorNotices;
 using NCode.Identity.OpenId.Accounts.DataContracts;
 using NCode.Identity.OpenId.Accounts.Stores;
@@ -28,7 +25,7 @@ internal sealed class LocalAccountInteractiveSecondFactorManager(
     IEnumerable<IInteractiveSecondFactorEnroller> enrollers,
     LocalAccountSecondFactorNotifier notifier,
     IAuditEventRecorder auditEventRecorder,
-    IPersistedPayloadSerializer payloadSerializer
+    IEnumerable<ILocalAccountCredentialDescriber> describers
 ) : IInteractiveSecondFactorManager
 {
     /// <summary>
@@ -58,9 +55,36 @@ internal sealed class LocalAccountInteractiveSecondFactorManager(
     private IAuditEventRecorder AuditEventRecorder { get; } = auditEventRecorder;
 
     /// <summary>
-    /// Gets the serializer of the data a credential stores.
+    /// Gets the registered describers of the stored credentials, by the kind they describe.
     /// </summary>
-    private IPersistedPayloadSerializer PayloadSerializer { get; } = payloadSerializer;
+    private Dictionary<string, ILocalAccountCredentialDescriber> Describers { get; } =
+        IndexDescribers(describers);
+
+    /// <summary>
+    /// Indexes the describers by kind.
+    /// </summary>
+    /// <param name="describers">The registered describers.</param>
+    /// <returns>The describers by the kind they describe.</returns>
+    /// <exception cref="InvalidOperationException">Two describers describe the same kind.</exception>
+    private static Dictionary<string, ILocalAccountCredentialDescriber> IndexDescribers(
+        IEnumerable<ILocalAccountCredentialDescriber> describers
+    )
+    {
+        var lookup = new Dictionary<string, ILocalAccountCredentialDescriber>(
+            StringComparer.Ordinal
+        );
+        foreach (var describer in describers)
+        {
+            if (!lookup.TryAdd(describer.Kind, describer))
+            {
+                throw new InvalidOperationException(
+                    $"The second-factor kind '{describer.Kind}' has two credential describers."
+                );
+            }
+        }
+
+        return lookup;
+    }
 
     /// <summary>
     /// Gets the name of a kind in the language of a locale.
@@ -118,50 +142,12 @@ internal sealed class LocalAccountInteractiveSecondFactorManager(
 
         var credentials = await store.GetByAccountAsync(account.LocalAccountId, cancellationToken);
         var listed = new List<InteractiveSecondFactorCredential>(credentials.Count);
-        string? relyingPartyId = null;
-        var isRelyingPartyRead = false;
         foreach (var credential in credentials)
         {
             var isSuspended = LocalAccountCredentialLimits.IsSuspended(credential);
-            var isRegisteredElsewhere = false;
-            int? remainingCodes = null;
-            if (string.Equals(credential.Kind, SecondFactorKinds.Passkey, StringComparison.Ordinal))
-            {
-                var data = PayloadSerializer.Deserialize<PasskeyCredentialData>(
-                    credential.Data,
-                    PasskeyJsonContext.Default.Options
-                );
-                if (!isRelyingPartyRead)
-                {
-                    isRelyingPartyRead = true;
-                    relyingPartyId = PasskeyRelyingParties.TryCreate(
-                        openIdContext,
-                        out var relyingParty
-                    )
-                        ? relyingParty.Id
-                        : null;
-                }
-
-                isRegisteredElsewhere = !string.Equals(
-                    data.RelyingPartyId,
-                    relyingPartyId,
-                    StringComparison.Ordinal
-                );
-            }
-            else if (
-                string.Equals(
-                    credential.Kind,
-                    SecondFactorKinds.RecoveryCode,
-                    StringComparison.Ordinal
-                )
-            )
-            {
-                var data = PayloadSerializer.Deserialize<RecoveryCodeData>(
-                    credential.Data,
-                    RecoveryCodeJsonContext.Default.Options
-                );
-                remainingCodes = data.Hashes.Count;
-            }
+            var state = Describers.TryGetValue(credential.Kind, out var describer)
+                ? describer.Describe(openIdContext, credential)
+                : LocalAccountCredentialState.None;
 
             var item = new InteractiveSecondFactorCredential
             {
@@ -171,8 +157,8 @@ internal sealed class LocalAccountInteractiveSecondFactorManager(
                 CreatedWhen = credential.CreatedWhen,
                 LastUsedWhen = credential.LastUsedWhen,
                 IsSuspended = isSuspended,
-                IsRegisteredElsewhere = isRegisteredElsewhere,
-                RemainingCodes = remainingCodes,
+                IsRegisteredElsewhere = state.IsRegisteredElsewhere,
+                RemainingCodes = state.RemainingCodes,
             };
             listed.Add(item);
         }

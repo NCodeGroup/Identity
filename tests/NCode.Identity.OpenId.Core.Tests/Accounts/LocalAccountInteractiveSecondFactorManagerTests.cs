@@ -6,8 +6,6 @@ using Microsoft.Extensions.Time.Testing;
 using Moq;
 using NCode.Identity.Mail;
 using NCode.Identity.OpenId.Accounts.Authentication;
-using NCode.Identity.OpenId.Accounts.Authentication.Passkeys;
-using NCode.Identity.OpenId.Accounts.Authentication.RecoveryCodes;
 using NCode.Identity.OpenId.Accounts.Authentication.SecondFactorNotices;
 using NCode.Identity.OpenId.Accounts.DataContracts;
 using NCode.Identity.OpenId.Authentication.Interactive;
@@ -48,7 +46,8 @@ public sealed class LocalAccountInteractiveSecondFactorManagerTests : BaseSigned
     }
 
     private LocalAccountInteractiveSecondFactorManager CreateManager(
-        LocalAccountSignedInAccountFinder accountFinder
+        LocalAccountSignedInAccountFinder accountFinder,
+        params ILocalAccountCredentialDescriber[] describers
     ) =>
         new(
             MockStoreManagerFactory.Object,
@@ -62,7 +61,7 @@ public sealed class LocalAccountInteractiveSecondFactorManagerTests : BaseSigned
                 NoticeLogger
             ),
             MockAuditEventRecorder.Object,
-            TotpTestData.CreateSerializer()
+            describers
         );
 
     private ValueTask<bool> RemoveAsync(string credentialId, CancellationToken cancellationToken) =>
@@ -119,16 +118,23 @@ public sealed class LocalAccountInteractiveSecondFactorManagerTests : BaseSigned
     }
 
     [Fact]
-    public async Task ListOrDefaultAsync_PasskeyOfAnotherHost_IsRegisteredElsewhere()
+    public async Task ListOrDefaultAsync_KindWithADescriber_ShowsItsState()
     {
         SetupAccount(CreateAccount());
-        MockTenant.SetupGet(x => x.Issuer).Returns("https://op.example/acme").Verifiable();
-        SetupBranding("Acme");
-        var here = CreatePasskey("credential-1", "op.example");
-        var elsewhere = CreatePasskey("credential-2", "other.example");
-        MockCredentialStore.SetupCredentials(() => [here, elsewhere]);
+        var mockDescriber = CreateStrictMock<ILocalAccountCredentialDescriber>();
+        mockDescriber.SetupGet(x => x.Kind).Returns("custom");
+        var described = TotpTestData.CreateCredential("credential-1", kind: "custom");
+        var plain = TotpTestData.CreateCredential("credential-2");
+        mockDescriber
+            .Setup(x => x.Describe(MockContext.Object, described))
+            .Returns(
+                new LocalAccountCredentialState { IsRegisteredElsewhere = true, RemainingCodes = 4 }
+            )
+            .Verifiable();
+        MockCredentialStore.SetupCredentials(() => [described, plain]);
+        var manager = CreateManager(AccountFinder, mockDescriber.Object);
 
-        var credentials = await Manager.ListOrDefaultAsync(
+        var credentials = await manager.ListOrDefaultAsync(
             MockContext.Object,
             Principal,
             CancellationToken.None
@@ -137,64 +143,32 @@ public sealed class LocalAccountInteractiveSecondFactorManagerTests : BaseSigned
         Assert.NotNull(credentials);
         Assert.Collection(
             credentials,
-            credential => Assert.False(credential.IsRegisteredElsewhere),
-            credential => Assert.True(credential.IsRegisteredElsewhere)
+            credential =>
+            {
+                Assert.True(credential.IsRegisteredElsewhere);
+                Assert.Equal(4, credential.RemainingCodes);
+            },
+            credential =>
+            {
+                Assert.False(credential.IsRegisteredElsewhere);
+                Assert.Null(credential.RemainingCodes);
+            }
         );
     }
 
     [Fact]
-    public async Task ListOrDefaultAsync_RecoveryCodes_CountsTheCodesLeft()
+    public void Constructor_TwoDescribersOfOneKind_Throws()
     {
-        SetupAccount(CreateAccount());
-        var codes = TotpTestData.CreateCredential(
-            "credential-1",
-            kind: SecondFactorKinds.RecoveryCode
-        );
-        codes.Data = TotpTestData
-            .CreateSerializer()
-            .Serialize(
-                new RecoveryCodeData(["hash-1", "hash-2", "hash-3"]),
-                RecoveryCodeJsonContext.Default.Options
-            );
-        var totp = TotpTestData.CreateCredential("credential-2");
-        MockCredentialStore.SetupCredentials(() => [codes, totp]);
+        var first = CreateStrictMock<ILocalAccountCredentialDescriber>();
+        first.SetupGet(x => x.Kind).Returns("custom");
+        var second = CreateStrictMock<ILocalAccountCredentialDescriber>();
+        second.SetupGet(x => x.Kind).Returns("custom");
 
-        var credentials = await Manager.ListOrDefaultAsync(
-            MockContext.Object,
-            Principal,
-            CancellationToken.None
+        var exception = Assert.Throws<InvalidOperationException>(() =>
+            CreateManager(AccountFinder, first.Object, second.Object)
         );
 
-        Assert.NotNull(credentials);
-        Assert.Collection(
-            credentials,
-            credential => Assert.Equal(3, credential.RemainingCodes),
-            credential => Assert.Null(credential.RemainingCodes)
-        );
-    }
-
-    private static PersistedLocalAccountCredential CreatePasskey(
-        string credentialId,
-        string relyingPartyId
-    )
-    {
-        var data = new PasskeyCredentialData
-        {
-            CredentialId = "AQID",
-            PublicKey = "AQID",
-            RelyingPartyId = relyingPartyId,
-            SignCount = 0,
-            Transports = ["internal"],
-            IsUserVerified = true,
-            IsBackupEligible = false,
-            IsBackedUp = false,
-            Aaguid = Guid.Empty,
-        };
-        var credential = TotpTestData.CreateCredential(credentialId, kind: "passkey");
-        credential.Data = TotpTestData
-            .CreateSerializer()
-            .Serialize(data, PasskeyJsonContext.Default.Options);
-        return credential;
+        Assert.Contains("'custom'", exception.Message);
     }
 
     [Theory]

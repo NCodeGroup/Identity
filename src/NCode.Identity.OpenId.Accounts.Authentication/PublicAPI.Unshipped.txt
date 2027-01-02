@@ -12,3 +12,12 @@ NCode.Identity.OpenId.Accounts.Authentication.DefaultRegistration
 NCode.Identity.OpenId.Accounts.Authentication.DefaultRegistration.extension(NCode.Registration.IServiceBuilder<NCode.Identity.OpenId.Authentication.OpenIdAuthenticationLibrary>!)
 NCode.Identity.OpenId.Accounts.Authentication.DefaultRegistration.extension(NCode.Registration.IServiceBuilder<NCode.Identity.OpenId.Authentication.OpenIdAuthenticationLibrary>!).AddLocalAccountAuthentication(NCode.Registration.IServiceBuilder<NCode.Identity.OpenId.Accounts.LocalAccountLibrary>! localAccountStore) -> NCode.Registration.IServiceBuilder<NCode.Identity.OpenId.Authentication.OpenIdAuthenticationLibrary>!
 NCode.Identity.OpenId.Accounts.Authentication.DefaultRegistration.extension(NCode.Registration.IServiceBuilder<NCode.Identity.OpenId.Authentication.OpenIdAuthenticationLibrary>!).AddLocalAccountInteractiveAuthentication(NCode.Registration.IServiceBuilder<NCode.Identity.OpenId.Accounts.LocalAccountLibrary>! localAccountStore, NCode.Registration.IServiceBuilder<NCode.Identity.Mail.MailLibrary>! mailLibrary, NCode.Registration.IServiceBuilder<NCode.Identity.WebAuthn.WebAuthnLibrary>! webAuthnLibrary) -> NCode.Registration.IServiceBuilder<NCode.Identity.OpenId.Authentication.OpenIdAuthenticationLibrary>!
+NCode.Identity.OpenId.Accounts.Authentication.ILocalAccountCredentialDescriber
+NCode.Identity.OpenId.Accounts.Authentication.ILocalAccountCredentialDescriber.Describe(NCode.Identity.OpenId.Contexts.OpenIdContext! openIdContext, NCode.Identity.OpenId.Accounts.DataContracts.PersistedLocalAccountCredential! credential) -> NCode.Identity.OpenId.Accounts.Authentication.LocalAccountCredentialState!
+NCode.Identity.OpenId.Accounts.Authentication.ILocalAccountCredentialDescriber.Kind.get -> string!
+NCode.Identity.OpenId.Accounts.Authentication.LocalAccountCredentialState
+NCode.Identity.OpenId.Accounts.Authentication.LocalAccountCredentialState.IsRegisteredElsewhere.get -> bool
+NCode.Identity.OpenId.Accounts.Authentication.LocalAccountCredentialState.IsRegisteredElsewhere.init -> void
+NCode.Identity.OpenId.Accounts.Authentication.LocalAccountCredentialState.RemainingCodes.get -> int?
+NCode.Identity.OpenId.Accounts.Authentication.LocalAccountCredentialState.RemainingCodes.init -> void
+static NCode.Identity.OpenId.Accounts.Authentication.LocalAccountCredentialState.None.get -> NCode.Identity.OpenId.Accounts.Authentication.LocalAccountCredentialState!

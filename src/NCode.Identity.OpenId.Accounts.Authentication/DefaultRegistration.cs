@@ -226,6 +226,14 @@ public static class DefaultRegistration
                 IInteractiveSecondFactorEnroller,
                 LocalAccountRecoveryCodeEnroller
             >();
+            serviceCollection.TryAddEnumerableSingleton<
+                ILocalAccountCredentialDescriber,
+                PasskeyCredentialDescriber
+            >();
+            serviceCollection.TryAddEnumerableSingleton<
+                ILocalAccountCredentialDescriber,
+                RecoveryCodeCredentialDescriber
+            >();
             var secondFactorManagerDescriptor = ServiceDescriptor.Singleton<
                 IInteractiveSecondFactorManager,
                 LocalAccountInteractiveSecondFactorManager

@@ -100,8 +100,11 @@ and the authentication context, the audit trail and the end of sessions follow w
 4. **Where the code lives.** The three seams, `IInteractivePasswordConfirmer` of item 10 and `SecondFactorKinds` are in
    `NCode.Identity.OpenId.Authentication.Interactive.Abstractions`. The credential contracts are in
    `NCode.Identity.OpenId.Accounts.Abstractions`. The four kinds are implemented for local accounts in
-   `NCode.Identity.OpenId.Accounts.Authentication` and registered by `AddLocalAccountInteractiveAuthentication`.
-   WebAuthn verification is a package pair of its own (ADR-1568).
+   `NCode.Identity.OpenId.Accounts.Authentication` and registered by `AddLocalAccountInteractiveAuthentication`. A kind
+   that shows more of a stored credential than its metadata, such as a passkey registered for another address or the
+   codes a set has left, registers an `ILocalAccountCredentialDescriber` in that package, and the local accounts'
+   manager lists each credential through its kind's describer, so it knows no kind. WebAuthn verification is a package
+   pair of its own (ADR-1568).
 5. **A credential is stored with its account.** `ILocalAccountCredentialStore` adds, lists, updates and removes the
    `PersistedLocalAccountCredential`s of an account in the ambient tenant. It is a factory of the connection's
    `LocalAccountStoreRegistration`

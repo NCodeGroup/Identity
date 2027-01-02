@@ -56,7 +56,7 @@ public sealed class AuditStreamStoreTests : IAsyncLifetime
 
     private AuditStreamStore CreateStore(OpenIdDbContext context) =>
         new(
-            Mock.Of<IStoreProvider>(),
+            new Mock<IStoreProvider>(MockBehavior.Strict).Object,
             Provider.GetRequiredService<ISurrogateKeyGenerator>(),
             TestPageCursorProtector.Instance,
             context
@@ -185,7 +185,7 @@ public sealed class AuditStreamStoreTests : IAsyncLifetime
         using var scope = Provider.CreateScope();
         var context = scope.ServiceProvider.GetRequiredService<OpenIdDbContext>();
         var recordStore = new AuditRecordStore(
-            Mock.Of<IStoreProvider>(),
+            new Mock<IStoreProvider>(MockBehavior.Strict).Object,
             Provider.GetRequiredService<ISurrogateKeyGenerator>(),
             TestPageCursorProtector.Instance,
             context,

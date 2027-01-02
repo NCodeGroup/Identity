@@ -2043,3 +2043,14 @@ NCode.Identity.OpenId.Authentication.Persistence.IPersistedGrantService.RevokeWh
 NCode.Identity.OpenId.Authentication.Persistence.IPersistedGrantService.UpdatePayloadAsync<TPayload>(NCode.Identity.OpenId.Contexts.OpenIdContext! openIdContext, NCode.Identity.OpenId.Authentication.Persistence.PersistedGrantId grantId, System.Func<NCode.Identity.OpenId.Authentication.Persistence.PersistedGrant<TPayload>, System.Threading.CancellationToken, System.Threading.Tasks.ValueTask<NCode.Identity.OpenId.Authentication.Persistence.PersistedGrantUpdate<TPayload>?>>! update, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<bool>
 NCode.Identity.OpenId.Authentication.Persistence.PersistedGrantUpdate<TPayload>.Jobs.get -> System.Collections.Generic.IReadOnlyList<NCode.Identity.Dispatch.IDispatchJob!>!
 NCode.Identity.OpenId.Authentication.Persistence.PersistedGrantUpdate<TPayload>.Jobs.init -> void
+NCode.Identity.OpenId.Authentication.SecondFactors.LocalAccountSecondFactorsRemovedCommand
+NCode.Identity.OpenId.Authentication.SecondFactors.LocalAccountSecondFactorsRemovedCommand.Email.get -> string?
+NCode.Identity.OpenId.Authentication.SecondFactors.LocalAccountSecondFactorsRemovedCommand.Email.init -> void
+NCode.Identity.OpenId.Authentication.SecondFactors.LocalAccountSecondFactorsRemovedCommand.Kinds.get -> System.Collections.Generic.IReadOnlyList<string!>!
+NCode.Identity.OpenId.Authentication.SecondFactors.LocalAccountSecondFactorsRemovedCommand.Kinds.init -> void
+NCode.Identity.OpenId.Authentication.SecondFactors.LocalAccountSecondFactorsRemovedCommand.LocalAccountId.get -> string!
+NCode.Identity.OpenId.Authentication.SecondFactors.LocalAccountSecondFactorsRemovedCommand.LocalAccountId.init -> void
+NCode.Identity.OpenId.Authentication.SecondFactors.LocalAccountSecondFactorsRemovedCommand.LocalAccountSecondFactorsRemovedCommand() -> void
+NCode.Identity.OpenId.Authentication.SecondFactors.LocalAccountSecondFactorsRemovedCommand.LocalAccountSecondFactorsRemovedCommand(NCode.Identity.OpenId.Contexts.OpenIdContext! OpenIdContext, string! LocalAccountId, string? Email, System.Collections.Generic.IReadOnlyList<string!>! Kinds) -> void
+NCode.Identity.OpenId.Authentication.SecondFactors.LocalAccountSecondFactorsRemovedCommand.OpenIdContext.get -> NCode.Identity.OpenId.Contexts.OpenIdContext!
+NCode.Identity.OpenId.Authentication.SecondFactors.LocalAccountSecondFactorsRemovedCommand.OpenIdContext.init -> void

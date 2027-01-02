@@ -16,6 +16,7 @@ using NCode.Identity.OpenId.Accounts.DataContracts;
 using NCode.Identity.OpenId.Accounts.Management.Contracts;
 using NCode.Identity.OpenId.Accounts.Stores;
 using NCode.Identity.OpenId.Authentication.Passwords;
+using NCode.Identity.OpenId.Authentication.SecondFactors;
 using NCode.Identity.OpenId.Authentication.Sessions;
 using NCode.Identity.OpenId.Authentication.Subject;
 using NCode.Identity.OpenId.Connections;
@@ -77,7 +78,8 @@ public sealed class LocalAccountApiEndpointHandlerTests : IDisposable
 
     private static PersistedLocalAccount CreateAccount(
         string localAccountId = LocalAccountId,
-        string connectionId = ConnectionId
+        string connectionId = ConnectionId,
+        string? email = null
     ) =>
         new()
         {
@@ -86,7 +88,7 @@ public sealed class LocalAccountApiEndpointHandlerTests : IDisposable
             ConnectionId = connectionId,
             DisplayName = DisplayName,
             UserName = UserName,
-            Email = null,
+            Email = email,
             EmailVerified = false,
             IsEnabled = true,
             Claims = [],
@@ -195,6 +197,7 @@ public sealed class LocalAccountApiEndpointHandlerTests : IDisposable
     private Mock<IManagementAuditRecorder> MockManagementAuditRecorder { get; }
     private Mock<ISessionService> MockSessionService { get; }
     private Mock<IOpenIdContextFactory> MockOpenIdContextFactory { get; }
+    private Mock<IMediator> MockMediator { get; }
     private Mock<IEffectiveSettingsResolver> MockEffectiveSettingsResolver { get; }
     private Mock<IPasswordPolicy> MockPasswordPolicy { get; }
     private Mock<IPostCommitSecurityEffects> MockPostCommitSecurityEffects { get; }
@@ -221,6 +224,7 @@ public sealed class LocalAccountApiEndpointHandlerTests : IDisposable
         MockManagementAuditRecorder = MockRepository.Create<IManagementAuditRecorder>();
         MockSessionService = MockRepository.Create<ISessionService>();
         MockOpenIdContextFactory = MockRepository.Create<IOpenIdContextFactory>();
+        MockMediator = MockRepository.Create<IMediator>();
         MockEffectiveSettingsResolver = MockRepository.Create<IEffectiveSettingsResolver>();
         MockPasswordPolicy = MockRepository.Create<IPasswordPolicy>();
         MockPostCommitSecurityEffects = MockRepository.Create<IPostCommitSecurityEffects>();
@@ -481,6 +485,7 @@ public sealed class LocalAccountApiEndpointHandlerTests : IDisposable
     private void SetupTenantContext()
     {
         var openIdContext = MockRepository.Create<OpenIdContext>();
+        openIdContext.SetupGet(x => x.Mediator).Returns(MockMediator.Object);
         openIdContext
             .Protected()
             .Setup<ValueTask>("DisposeAsyncCore")
@@ -497,6 +502,21 @@ public sealed class LocalAccountApiEndpointHandlerTests : IDisposable
             )
             .ReturnsAsync(openIdContext.Object)
             .Verifiable();
+    }
+
+    private List<LocalAccountSecondFactorsRemovedCommand> SetupRemovalNotice()
+    {
+        var sent = new List<LocalAccountSecondFactorsRemovedCommand>();
+        MockMediator
+            .Setup(x =>
+                x.SendAsync(
+                    It.IsAny<LocalAccountSecondFactorsRemovedCommand>(),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .Callback((LocalAccountSecondFactorsRemovedCommand command, CancellationToken _) => sent.Add(command))
+            .Returns(ValueTask.CompletedTask);
+        return sent;
     }
 
     private void SetupIdentity(Action? onLookup = null)
@@ -2433,6 +2453,7 @@ public sealed class LocalAccountApiEndpointHandlerTests : IDisposable
         SetupIdentity();
         SetupTenantContext();
         SetupCredentials(CreateCredential("credential-1"), CreateCredential("credential-2"));
+        SetupRemovalNotice();
         MockCredentialStore
             .Setup(x =>
                 x.RemoveAsync(
@@ -2483,11 +2504,58 @@ public sealed class LocalAccountApiEndpointHandlerTests : IDisposable
     }
 
     [Fact]
+    public async Task RemoveSecondFactorAsync_HeldCredential_SendsTheRemovalNotice()
+    {
+        SetupAuthorizeUpdate(error: null);
+        SetupAccount(CreateAccount(email: "user@example.com"));
+        SetupNoIdentity();
+        SetupTenantContext();
+        var sent = SetupRemovalNotice();
+        SetupCredentials(CreateCredential("credential-1"), CreateCredential("credential-2"));
+        MockCredentialStore
+            .Setup(x =>
+                x.RemoveAsync(
+                    It.Is<PersistedLocalAccountCredential>(c => c.CredentialId == "credential-1"),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .Returns(ValueTask.CompletedTask)
+            .Verifiable();
+        SetupSaved();
+        MockManagementAuditRecorder
+            .Setup(x =>
+                x.RecordResourceChangeAsync(
+                    It.IsAny<HttpContext>(),
+                    It.IsAny<ResourceChangeAuditEvent>()
+                )
+            )
+            .Returns(ValueTask.CompletedTask)
+            .Verifiable();
+
+        var result = await Handler.RemoveSecondFactorAsync(
+            CreateHttpContext(),
+            TenantId,
+            ConnectionId,
+            LocalAccountId,
+            "credential-1",
+            CancellationToken.None
+        );
+
+        Assert.IsType<NoContent>(result);
+        var command = Assert.Single(sent);
+        Assert.Equal(LocalAccountId, command.LocalAccountId);
+        Assert.Equal("user@example.com", command.Email);
+        Assert.Equal(["totp"], command.Kinds);
+    }
+
+    [Fact]
     public async Task RemoveSecondFactorAsync_LastAuthenticator_RemovesTheRecoveryCodesToo()
     {
         SetupAuthorizeUpdate(error: null);
         SetupAccount(CreateAccount());
         SetupNoIdentity();
+        SetupTenantContext();
+        SetupRemovalNotice();
         SetupCredentials(
             CreateCredential("credential-1"),
             CreateCredential("credential-2", kind: "recovery_code")
@@ -2537,6 +2605,7 @@ public sealed class LocalAccountApiEndpointHandlerTests : IDisposable
         SetupAuthorizeUpdate(error: null);
         SetupAccount(CreateAccount());
         SetupNoIdentity();
+        SetupTenantContext();
         SetupCredentials(CreateCredential("credential-2"));
 
         var result = await Handler.RemoveSecondFactorAsync(
@@ -2558,6 +2627,8 @@ public sealed class LocalAccountApiEndpointHandlerTests : IDisposable
         SetupAuthorizeUpdate(error: null);
         SetupAccount(CreateAccount());
         SetupNoIdentity();
+        SetupTenantContext();
+        SetupRemovalNotice();
         MockCredentialStore
             .Setup(x => x.RemoveAllAsync(LocalAccountId, It.IsAny<CancellationToken>()))
             .ReturnsAsync([CreateCredential("credential-1")])

@@ -100,6 +100,24 @@ internal sealed class LocalAccountSecondFactorNotifier(
         PersistedLocalAccount account,
         InteractiveLocale locale,
         string kindName
+    ) => NotifyRemovedAsync(openIdContext, account.Email, account.LocalAccountId, locale, kindName);
+
+    /// <summary>
+    /// Mails an address that a second factor was removed from its account.
+    /// </summary>
+    /// <param name="openIdContext">The <see cref="OpenIdContext"/> of the request.</param>
+    /// <param name="email">The address of the account, or <see langword="null"/> when it has none.</param>
+    /// <param name="localAccountId">The identifier of the account that held the second factor.</param>
+    /// <param name="locale">The locale whose messages word the mail.</param>
+    /// <param name="kindName">The name of the second factor's kind, or the names of its kinds, in the wording of the
+    /// locale.</param>
+    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation.</returns>
+    public ValueTask NotifyRemovedAsync(
+        OpenIdContext openIdContext,
+        string? email,
+        string localAccountId,
+        InteractiveLocale locale,
+        string kindName
     )
     {
         var body = string.Format(
@@ -109,7 +127,8 @@ internal sealed class LocalAccountSecondFactorNotifier(
         );
         return NotifyAsync(
             openIdContext,
-            account,
+            email,
+            localAccountId,
             locale.Messages.SecondFactorRemovedMailSubject,
             body
         );
@@ -197,14 +216,31 @@ internal sealed class LocalAccountSecondFactorNotifier(
     /// <param name="subject">The subject of the mail.</param>
     /// <param name="body">The finished body of the mail.</param>
     /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation.</returns>
-    private async ValueTask NotifyAsync(
+    private ValueTask NotifyAsync(
         OpenIdContext openIdContext,
         PersistedLocalAccount account,
         string subject,
         string body
+    ) => NotifyAsync(openIdContext, account.Email, account.LocalAccountId, subject, body);
+
+    /// <summary>
+    /// Queues a notice for an address.
+    /// </summary>
+    /// <param name="openIdContext">The <see cref="OpenIdContext"/> of the request.</param>
+    /// <param name="email">The address that is mailed, or <see langword="null"/> when the account has none.</param>
+    /// <param name="localAccountId">The identifier of the account, which a failure to queue the notice logs.</param>
+    /// <param name="subject">The subject of the mail.</param>
+    /// <param name="body">The finished body of the mail.</param>
+    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation.</returns>
+    private async ValueTask NotifyAsync(
+        OpenIdContext openIdContext,
+        string? email,
+        string localAccountId,
+        string subject,
+        string body
     )
     {
-        if (string.IsNullOrEmpty(account.Email) || !MailTransport.IsConfigured)
+        if (string.IsNullOrEmpty(email) || !MailTransport.IsConfigured)
         {
             return;
         }
@@ -214,7 +250,7 @@ internal sealed class LocalAccountSecondFactorNotifier(
         {
             var settings = tenant.SettingsProvider.Collection;
             var fromDisplayName = TenantDisplayNames.GetOrDefault(settings);
-            var mail = new LocalAccountNoticeMail(account.Email, fromDisplayName, subject, body);
+            var mail = new LocalAccountNoticeMail(email, fromDisplayName, subject, body);
             await PostCommitWork.RunAsync(
                 TimeProvider,
                 static (state, cancellationToken) =>
@@ -227,7 +263,7 @@ internal sealed class LocalAccountSecondFactorNotifier(
             // The change is committed and no caller token reaches the mail, so every failure, its bound included, is
             // logged.
             var tenantId = tenant.TenantId;
-            Logger.SecondFactorNoticeFailed(exception, tenantId, account.LocalAccountId);
+            Logger.SecondFactorNoticeFailed(exception, tenantId, localAccountId);
         }
     }
 }

@@ -17,6 +17,7 @@ using NCode.Identity.OpenId.Authentication;
 using NCode.Identity.OpenId.Authentication.Endpoints.Token.Commands;
 using NCode.Identity.OpenId.Authentication.Endpoints.UserInfo.Commands;
 using NCode.Identity.OpenId.Authentication.Interactive;
+using NCode.Identity.OpenId.Authentication.SecondFactors;
 using NCode.Identity.OpenId.Authentication.Subject;
 using NCode.Identity.WebAuthn;
 using NCode.Mediator;
@@ -157,6 +158,10 @@ public static class DefaultRegistration
                 LocalAccountNoticeMailComposer
             >();
             serviceCollection.TryAddSingleton<LocalAccountSecondFactorNotifier>();
+            serviceCollection.TryAddEnumerableSingleton<
+                ICommandHandler<LocalAccountSecondFactorsRemovedCommand>,
+                LocalAccountSecondFactorsRemovedHandler
+            >();
             serviceCollection.TryAddSingleton<IPendingEnrollments, DefaultPendingEnrollments>();
 
             // Replace (not TryAdd) so this capability wins over the surface's default changer, which reports that no

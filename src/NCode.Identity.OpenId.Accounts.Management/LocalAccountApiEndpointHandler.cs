@@ -12,6 +12,7 @@ using NCode.Identity.Events.Audit;
 using NCode.Identity.OpenId.Accounts.DataContracts;
 using NCode.Identity.OpenId.Accounts.Management.Contracts;
 using NCode.Identity.OpenId.Accounts.Stores;
+using NCode.Identity.OpenId.Authentication.SecondFactors;
 using NCode.Identity.OpenId.Authentication.Sessions;
 using NCode.Identity.OpenId.Authentication.Subject;
 using NCode.Identity.OpenId.Connections;
@@ -1588,8 +1589,8 @@ internal class LocalAccountApiEndpointHandler(
             return ManagementProblems.ResourceNotFound();
         }
 
-        // An account with an identity has its principal's sessions ended, so the tenant's context is created before
-        // anything is written: a tenant that is not served refuses the request here.
+        // The tenant's context is created before anything is written: a tenant that is not served refuses the request
+        // here. It ends the sessions of an account with an identity, and the notice of the removal needs the tenant.
         var principalId = await FindPrincipalIdAsync(
             storeManager,
             found.Connection.ConnectionId,
@@ -1597,9 +1598,11 @@ internal class LocalAccountApiEndpointHandler(
             cancellationToken
         );
 
-        await using var tenantContext = principalId is null
-            ? null
-            : await CreateTenantContextAsync(httpContext, tenantId, cancellationToken);
+        await using var tenantContext = await CreateTenantContextAsync(
+            httpContext,
+            tenantId,
+            cancellationToken
+        );
 
         IReadOnlyList<PersistedLocalAccountCredential> removed;
         if (credentialId is null)
@@ -1653,7 +1656,7 @@ internal class LocalAccountApiEndpointHandler(
 
         await storeManager.SaveChangesAsync(cancellationToken);
 
-        if (tenantContext is not null && principalId is not null)
+        if (principalId is not null)
         {
             // The change is committed, so the termination runs on its own bounded token and a failure is logged. See
             // ADR-1566 and ADR-1351.
@@ -1680,6 +1683,21 @@ internal class LocalAccountApiEndpointHandler(
             ResourceChangeTypes.Updated,
             resourceValues
         );
+
+        // The removal is committed, so the account's holder is told of it. See ADR-1566.
+        var removedKinds = new List<string>(removed.Count);
+        foreach (var credential in removed)
+        {
+            removedKinds.Add(credential.Kind);
+        }
+
+        var removedCommand = new LocalAccountSecondFactorsRemovedCommand(
+            tenantContext,
+            localAccountId,
+            found.Account.Email,
+            removedKinds
+        );
+        await tenantContext.Mediator.SendAsync(removedCommand, cancellationToken);
 
         return TypedResults.NoContent();
     }

@@ -160,15 +160,15 @@ internal class DefaultPresentedTokenValidator(
         string? failure;
         if (isSubjectToken)
         {
-            var enabled = await GetEnabledAsync(openIdContext, strategies, cancellationToken);
-            var assertionListed = IsAssertionListed(enabled, issuer);
-            failure = CheckSubjectToken(
+            failure = await CheckSubjectTokenAsync(
                 openIdContext,
                 openIdClient,
                 tokenTypeIdentifier,
                 options,
-                assertionListed,
-                validation
+                issuer,
+                strategies,
+                validation,
+                cancellationToken
             );
         }
         else if (string.Equals(use, PresentedTokenUses.Assertion, StringComparison.Ordinal))
@@ -432,16 +432,19 @@ internal class DefaultPresentedTokenValidator(
     }
 
     /// <summary>
-    /// Judges a validated token as a subject token of token exchange.
+    /// Judges a validated token as a subject token of token exchange. It reads the tenant's enabled connections only
+    /// for a token that could be an assertion.
     /// </summary>
     /// <returns>The refusal reason, or <see langword="null"/> when the token is acceptable.</returns>
-    private static string? CheckSubjectToken(
+    private async ValueTask<string?> CheckSubjectTokenAsync(
         OpenIdContext openIdContext,
         OpenIdClient openIdClient,
         string tokenTypeIdentifier,
         PresentedTokenOptions options,
-        bool assertionListed,
-        PresentedTokenValidation validation
+        string issuer,
+        List<IPresentedTokenStrategy> strategies,
+        PresentedTokenValidation validation,
+        CancellationToken cancellationToken
     )
     {
         var header = validation.Header;
@@ -465,8 +468,12 @@ internal class DefaultPresentedTokenValidator(
         // A token addressed to this tenant alone, typed 'JWT' or untyped, is an assertion that the JWT bearer grant
         // spends once, when a connection of the issuer lists that use.
         var isJwtOrUntyped = type is null || IsType(type, JoseTokenTypes.Jwt);
-        if (assertionListed && isJwtOrUntyped && NamesOnlyTenant(openIdContext, audiences))
-            return AssertionToken;
+        if (isJwtOrUntyped && NamesOnlyTenant(openIdContext, audiences))
+        {
+            var enabled = await GetEnabledAsync(openIdContext, strategies, cancellationToken);
+            if (IsAssertionListed(enabled, issuer))
+                return AssertionToken;
+        }
 
         // The provider's application acting for itself is not an end user.
         if (TryReadString(payload, JoseClaimNames.Payload.Sub, out var subject))

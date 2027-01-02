@@ -436,7 +436,7 @@ public class DefaultPresentedTokenValidatorTests : BaseTests
         var second = AddConnection("second", SubjectOnly, validation);
         SetupPrincipal();
         SetupEnabled();
-        SetupTenant();
+        SetupTenant(readsPublishedUris: true);
         SetupClientConfidential();
 
         var result = await ValidateAsync(connectionName: "SECOND");
@@ -483,8 +483,7 @@ public class DefaultPresentedTokenValidatorTests : BaseTests
         AddConnection("other", SubjectOnly);
         var portal = AddConnection("portal", listed, validation);
         SetupPrincipal();
-        SetupEnabled();
-        SetupTenant();
+        SetupTenant(readsPublishedUris: true);
         SetupClientConfidential();
         SetupClientId();
         var token = CompactTokenOf(payload);
@@ -550,7 +549,7 @@ public class DefaultPresentedTokenValidatorTests : BaseTests
         var connection = AddConnection("corp", SubjectOnly, validation);
         SetupPrincipal();
         SetupEnabled();
-        SetupTenant();
+        SetupTenant(readsPublishedUris: true);
         SetupClientConfidential();
 
         var result = await ValidateAsync();
@@ -564,13 +563,29 @@ public class DefaultPresentedTokenValidatorTests : BaseTests
     }
 
     [Fact]
+    public async Task ValidateAsync_WhenTheSubjectTokenCannotBeAnAssertion_ReadsNoEnabledConnections()
+    {
+        var validation = Valid(AccessTokenHeader, TenantAudiencePayload);
+        AddConnection("corp", SubjectOnly, validation);
+        SetupPrincipal();
+        SetupTenant();
+        SetupClientConfidential();
+
+        var result = await ValidateAsync(
+            tokenTypeIdentifier: OpenIdProtocol.TokenTypeIdentifiers.AccessToken
+        );
+
+        Assert.True(result.IsValid);
+    }
+
+    [Fact]
     public async Task ValidateAsync_WhenTheStrategyValidates_PassesTheClientsClockSkew()
     {
         var validation = Valid(JwtHeader, TenantAudiencePayload);
         var connection = AddConnection("corp", SubjectOnly, validation);
         SetupPrincipal();
         SetupEnabled();
-        SetupTenant();
+        SetupTenant(readsPublishedUris: true);
         SetupClientConfidential();
         MockClientSettings
             .Setup(x => x.GetValue(OpenIdSettingKeys.ClockSkew))
@@ -603,8 +618,7 @@ public class DefaultPresentedTokenValidatorTests : BaseTests
         var validation = Valid(JwtHeader, payload);
         AddConnection("corp", options, validation);
         SetupPrincipal();
-        SetupEnabled();
-        SetupTenant();
+        SetupTenant(readsPublishedUris: true);
         SetupClientConfidential();
         SetupClientId();
 
@@ -620,7 +634,6 @@ public class DefaultPresentedTokenValidatorTests : BaseTests
         var validation = Valid(header, TenantAudiencePayload);
         AddConnection("corp", SubjectOnly, validation);
         SetupPrincipal();
-        SetupEnabled();
         SetupTenant();
         SetupClientConfidential();
 
@@ -636,7 +649,6 @@ public class DefaultPresentedTokenValidatorTests : BaseTests
     {
         var validation = Valid(AccessTokenHeader, TenantAudiencePayload);
         AddConnection("corp", SubjectOnly, validation);
-        SetupEnabled();
 
         var result = await ValidateAsync();
 
@@ -649,7 +661,6 @@ public class DefaultPresentedTokenValidatorTests : BaseTests
     {
         var validation = Valid(UntypedHeader, TenantAudiencePayload);
         AddConnection("corp", SubjectOnly, validation);
-        SetupEnabled();
 
         var result = await ValidateAsync(
             tokenTypeIdentifier: OpenIdProtocol.TokenTypeIdentifiers.AccessToken
@@ -665,7 +676,6 @@ public class DefaultPresentedTokenValidatorTests : BaseTests
         const string header = """{"alg":"RS256","typ":"logout+jwt"}""";
         var validation = Valid(header, TenantAudiencePayload);
         AddConnection("corp", SubjectOnly, validation);
-        SetupEnabled();
 
         var result = await ValidateAsync(
             tokenTypeIdentifier: OpenIdProtocol.TokenTypeIdentifiers.Jwt
@@ -683,7 +693,6 @@ public class DefaultPresentedTokenValidatorTests : BaseTests
             """;
         var validation = Valid(JwtHeader, payload);
         AddConnection("corp", SubjectOnly, validation);
-        SetupEnabled();
 
         var result = await ValidateAsync();
 
@@ -699,7 +708,6 @@ public class DefaultPresentedTokenValidatorTests : BaseTests
             """;
         var validation = Valid(JwtHeader, payload);
         AddConnection("corp", SubjectOnly, validation);
-        SetupEnabled();
 
         var result = await ValidateAsync();
 
@@ -744,7 +752,6 @@ public class DefaultPresentedTokenValidatorTests : BaseTests
             """;
         var validation = Valid(AccessTokenHeader, payload);
         AddConnection("corp", SubjectOnly, validation);
-        SetupEnabled();
 
         var result = await ValidateAsync(
             tokenTypeIdentifier: OpenIdProtocol.TokenTypeIdentifiers.AccessToken
@@ -763,6 +770,7 @@ public class DefaultPresentedTokenValidatorTests : BaseTests
         var validation = Valid(JwtHeader, payload);
         AddConnection("corp", SubjectOnly, validation);
         SetupEnabled();
+        SetupTenant(readsPublishedUris: true);
 
         var result = await ValidateAsync();
 
@@ -778,8 +786,7 @@ public class DefaultPresentedTokenValidatorTests : BaseTests
             """;
         var validation = Valid(JwtHeader, payload);
         AddConnection("corp", SubjectOnly, validation);
-        SetupEnabled();
-        SetupTenant();
+        SetupTenant(readsPublishedUris: true);
         SetupClientConfidential();
 
         var result = await ValidateAsync();
@@ -795,6 +802,7 @@ public class DefaultPresentedTokenValidatorTests : BaseTests
         var validation = Valid(JwtHeader, TenantAudiencePayload);
         AddConnection("corp", SubjectOnly, validation);
         SetupEnabled();
+        SetupTenant(readsPublishedUris: true);
 
         var result = await ValidateAsync();
 

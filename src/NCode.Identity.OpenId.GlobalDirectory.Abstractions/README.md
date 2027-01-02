@@ -25,6 +25,6 @@ keeps the local adapters `NCode.Identity.OpenId.Core` registers.
   a platform is a global directory over independent cells, and a cell's tenants share one database.
 - [ADR-1536](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1536-a-platforms-global-plane-is-a-standalone-directory-and-a-dedicated-control-plane-cell-and-every-other-cell-runs-and-is-managed-on-its-own.md):
   a platform's global plane is a standalone directory and a dedicated control-plane cell.
-- [Tenant move](https://github.com/NCodeGroup/Identity/blob/main/docs/tenant-move.md)
+- [Tenant move](https://identity.ncode.io/deploy/move-a-tenant/)
 - NCode.Identity is pre-release: its API, settings and stored formats change without a deprecation cycle
   ([ADR-1025](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1025-the-family-is-greenfield-and-pre-release-tracks-its-public-api-and-models-auth0-parity-plus.md)).

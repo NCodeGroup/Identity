@@ -109,11 +109,13 @@ internal class DefaultProviderKeySetResolver(
     {
         var isUpstream = ProviderTransports.IsUpstream(transport);
 
-        if (!ProviderUri.TryParseEndpoint(jwksUri, out var uri))
-            throw Fail(jwksUri, "The jwks_uri is not an https URL (or http on a loopback host).");
-
-        if (isUpstream && uri.Scheme != Uri.UriSchemeHttps)
-            throw Fail(jwksUri, "The jwks_uri is not an https URL.");
+        if (!ProviderUri.TryParseEndpoint(jwksUri, isUpstream, out _))
+            throw Fail(
+                jwksUri,
+                isUpstream
+                    ? "The jwks_uri is not an https URL."
+                    : "The jwks_uri is not an https URL (or http on a loopback host)."
+            );
 
         using var request = new HttpRequestMessage(HttpMethod.Get, jwksUri);
         var jwkSetAccept = new MediaTypeWithQualityHeaderValue(OpenIdProtocol.MediaTypes.JwkSet);

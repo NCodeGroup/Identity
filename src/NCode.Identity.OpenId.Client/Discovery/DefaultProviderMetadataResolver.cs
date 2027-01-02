@@ -44,7 +44,7 @@ internal class DefaultProviderMetadataResolver(
         ProviderTransports.ThrowIfUnknown(transport, nameof(transport));
 
         var isUpstream = ProviderTransports.IsUpstream(transport);
-        if (!IsAcceptable(authority, isUpstream) || authority.Contains('?'))
+        if (!ProviderUri.TryParseEndpoint(authority, isUpstream, out _) || authority.Contains('?'))
             throw new ArgumentException(
                 isUpstream
                     ? "The authority must be an absolute https URL without a query."
@@ -62,17 +62,6 @@ internal class DefaultProviderMetadataResolver(
             cancellationToken
         );
     }
-
-    /// <summary>
-    /// Determines whether a value is an endpoint URL the client accepts: an absolute <c>https</c> URL, or also
-    /// <c>http</c> on a loopback host, except that the upstream transport accepts <c>https</c> alone.
-    /// </summary>
-    /// <param name="value">The value to check.</param>
-    /// <param name="isUpstream">Whether the value is read over the upstream transport.</param>
-    /// <returns><see langword="true"/> when the client accepts the value; otherwise, <see langword="false"/>.</returns>
-    private static bool IsAcceptable(string? value, bool isUpstream) =>
-        ProviderUri.TryParseEndpoint(value, out var uri)
-        && (!isUpstream || uri.Scheme == Uri.UriSchemeHttps);
 
     private async ValueTask<OpenIdProviderMetadata> FetchAsync(
         string authority,
@@ -153,7 +142,7 @@ internal class DefaultProviderMetadataResolver(
             }
         )
         {
-            if (value is not null && !IsAcceptable(value, isUpstream))
+            if (value is not null && !ProviderUri.TryParseEndpoint(value, isUpstream, out _))
                 throw Fail(
                     authority,
                     $"The {name} of the discovery document is not an https URL (or http on a loopback host)."
@@ -164,7 +153,7 @@ internal class DefaultProviderMetadataResolver(
         {
             foreach (var (name, value) in metadata.MtlsEndpointAliases)
             {
-                if (!IsAcceptable(value, isUpstream))
+                if (!ProviderUri.TryParseEndpoint(value, isUpstream, out _))
                     throw Fail(
                         authority,
                         $"The {OpenIdProtocol.MetadataNames.MtlsEndpointAliases} entry '{name}' of the discovery document is not an https URL (or http on a loopback host)."

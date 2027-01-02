@@ -45,6 +45,8 @@ internal class ProviderHttpClient(
             ? Options.Upstream.MaxResponseSizeBytes
             : Options.MaxResponseSizeBytes;
 
+        // The sink refuses an upstream request that is not https whatever the resolvers checked, so no caller reaches a
+        // provider over http.
         if (isUpstream && request.RequestUri?.Scheme != Uri.UriSchemeHttps)
             throw new OpenIdProviderException(
                 $"The upstream request to '{address}' is not an https URL."

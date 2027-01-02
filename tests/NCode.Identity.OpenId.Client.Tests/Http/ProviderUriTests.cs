@@ -42,5 +42,27 @@ public class ProviderUriTests : BaseTests
         Assert.Null(uri);
     }
 
+    [Theory]
+    [InlineData("http://localhost:5000")]
+    [InlineData("http://127.0.0.1/x")]
+    public void TryParseEndpoint_WhenHttpsOnlyAndTheValueIsLoopbackHttp_ReturnsFalse(string value)
+    {
+        var result = ProviderUri.TryParseEndpoint(value, httpsOnly: true, out var uri);
+
+        Assert.False(result);
+        Assert.Null(uri);
+    }
+
+    [Theory]
+    [InlineData("https://op.example.test")]
+    [InlineData("https://op.example.test/t1")]
+    public void TryParseEndpoint_WhenHttpsOnlyAndTheValueIsHttps_ReturnsTrue(string value)
+    {
+        var result = ProviderUri.TryParseEndpoint(value, httpsOnly: true, out var uri);
+
+        Assert.True(result);
+        Assert.NotNull(uri);
+    }
+
     #endregion
 }

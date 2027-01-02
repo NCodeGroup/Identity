@@ -13,7 +13,6 @@ import {
   CREDENTIAL_ID_FIELD,
   FACTOR_NAME_FIELD,
   SECURITY_ENROLL_BEGIN_ACTION,
-  SECOND_FACTOR_NAME_MAX_LENGTH,
   SECURITY_REMOVE_ACTION,
   SECURITY_RENAME_PATH,
   resolveSurfacePath,
@@ -27,6 +26,8 @@ export type SecurityPageProps = {
   readonly factors: readonly ServerSecondFactor[];
   /** The kinds the end-user can add a second factor of. */
   readonly kinds: readonly ServerSecondFactorKind[];
+  /** The number of characters a second factor's name has at most, which the rename field enforces. */
+  readonly maxNameLength: number;
   /** Whether the account holds no recovery codes, so the page points to them. */
   readonly isMissingRecoveryCodes?: boolean;
   /** The `status` query value, which reports a completed change. */
@@ -46,6 +47,7 @@ export function SecurityPage({
   antiforgeryToken,
   factors,
   kinds,
+  maxNameLength,
   isMissingRecoveryCodes,
   status,
   errorMessage,
@@ -81,6 +83,7 @@ export function SecurityPage({
             <FactorItem
               key={factor.credentialId}
               factor={factor}
+              maxNameLength={maxNameLength}
               antiforgeryToken={antiforgeryToken}
             />
           ))}
@@ -118,9 +121,11 @@ export function SecurityPage({
 
 function FactorItem({
   factor,
+  maxNameLength,
   antiforgeryToken,
 }: {
   readonly factor: ServerSecondFactor;
+  readonly maxNameLength: number;
   readonly antiforgeryToken: string;
 }) {
   const { locale, messages } = useLocale();
@@ -165,7 +170,7 @@ function FactorItem({
           size="small"
           autoComplete="off"
           slotProps={{
-            htmlInput: { maxLength: SECOND_FACTOR_NAME_MAX_LENGTH, 'aria-label': text.name },
+            htmlInput: { maxLength: maxNameLength, 'aria-label': text.name },
           }}
         />
         <Button type="submit" variant="outlined" size="small">

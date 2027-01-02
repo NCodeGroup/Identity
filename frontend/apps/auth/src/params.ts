@@ -133,12 +133,6 @@ export const SECURITY_ENROLL_BEGIN_ACTION = 'security/enroll/begin';
 /** The surface path the security page posts to in order to rename a second factor. */
 export const SECURITY_RENAME_PATH = 'security/rename';
 
-/**
- * The number of characters the name of a second factor has at most, which is
- * `InteractiveSecondFactorCredential.MaxNameLength` of the server.
- */
-export const SECOND_FACTOR_NAME_MAX_LENGTH = 64;
-
 /** The surface path the security page posts to in order to remove a second factor. */
 export const SECURITY_REMOVE_ACTION = 'security/remove';
 
@@ -381,8 +375,6 @@ export function describeSecurityError(error: string | null, messages: Messages):
       return messages.emailCodeErrors.missingFields;
     case 'invalid_code':
       return messages.emailCodeErrors.invalidCode;
-    case 'invalid_name':
-      return messages.securityErrors.invalidNameFor(SECOND_FACTOR_NAME_MAX_LENGTH);
     case 'invalid_passkey':
     case 'signature_counter_not_advanced':
       return messages.security.passkeyFailed;

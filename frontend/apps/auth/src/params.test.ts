@@ -314,7 +314,6 @@ describe('describeSecurityError', () => {
     ['invalid_password', en.securityErrors.invalidPassword],
     ['invalid_request', en.emailCodeErrors.missingFields],
     ['invalid_code', en.emailCodeErrors.invalidCode],
-    ['invalid_name', en.securityErrors.invalidNameFor(64)],
     ['invalid_passkey', en.security.passkeyFailed],
     ['signature_counter_not_advanced', en.security.passkeyFailed],
     ['enrollment_ended', en.securityErrors.enrollmentEnded],

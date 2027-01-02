@@ -1,9 +1,10 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   assertionToJson,
   base64UrlToBytes,
   bytesToBase64Url,
   registrationToJson,
+  submitPasskeyResponse,
   toCreationOptions,
   toRequestOptions,
 } from './webauthn.js';
@@ -136,5 +137,77 @@ describe('webauthn', () => {
       signature: 'Aw',
     });
     expect('userHandle' in json.response).toBe(false);
+  });
+
+  describe('submitPasskeyResponse', () => {
+    const credential = fakeCredential({});
+
+    it('writes the credential into the field and submits the form', async () => {
+      const code = document.createElement('input');
+      const form = document.createElement('form');
+      form.submit = vi.fn();
+
+      const result = await submitPasskeyResponse(
+        () => Promise.resolve(credential),
+        () => 'json',
+        code,
+        form,
+      );
+
+      expect(result).toBe(true);
+      expect(code.value).toBe('json');
+      expect(form.submit).toHaveBeenCalledOnce();
+    });
+
+    it('returns true without a form to submit', async () => {
+      const code = document.createElement('input');
+
+      const result = await submitPasskeyResponse(
+        () => Promise.resolve(credential),
+        () => 'json',
+        code,
+        null,
+      );
+
+      expect(result).toBe(true);
+      expect(code.value).toBe('json');
+    });
+
+    it('returns false when the browser refuses', async () => {
+      const form = document.createElement('form');
+      form.submit = vi.fn();
+
+      const result = await submitPasskeyResponse(
+        () => Promise.reject(new Error('refused')),
+        () => 'json',
+        document.createElement('input'),
+        form,
+      );
+
+      expect(result).toBe(false);
+      expect(form.submit).not.toHaveBeenCalled();
+    });
+
+    it('returns false when the browser answers no credential', async () => {
+      const result = await submitPasskeyResponse(
+        () => Promise.resolve(null),
+        () => 'json',
+        document.createElement('input'),
+        null,
+      );
+
+      expect(result).toBe(false);
+    });
+
+    it('returns false when the field is missing', async () => {
+      const result = await submitPasskeyResponse(
+        () => Promise.resolve(credential),
+        () => 'json',
+        null,
+        null,
+      );
+
+      expect(result).toBe(false);
+    });
   });
 });

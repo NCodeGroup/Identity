@@ -20,7 +20,12 @@ import {
   resolveSurfacePath,
 } from './params.js';
 import type { ServerSecondFactorSetup } from './secondFactorPage.js';
-import { isWebAuthnAvailable, registrationToJson, toCreationOptions } from './webauthn.js';
+import {
+  isWebAuthnAvailable,
+  registrationToJson,
+  submitPasskeyResponse,
+  toCreationOptions,
+} from './webauthn.js';
 
 export type SecurityEnrollPageProps = {
   /** The antiforgery request token echoed from the host-set cookie. */
@@ -167,19 +172,14 @@ function PasskeyEnrollPage({
 
   const create = async () => {
     setFailed(false);
-    try {
-      const credential = await navigator.credentials.create({
-        publicKey: toCreationOptions(options),
-      });
-      if (!credential || !codeRef.current) {
-        setFailed(true);
-        return;
-      }
-      codeRef.current.value = registrationToJson(credential as PublicKeyCredential);
-      formRef.current?.submit();
-    } catch {
-      setFailed(true);
-    }
+    setFailed(
+      !(await submitPasskeyResponse(
+        () => navigator.credentials.create({ publicKey: toCreationOptions(options) }),
+        registrationToJson,
+        codeRef.current,
+        formRef.current,
+      )),
+    );
   };
 
   return (

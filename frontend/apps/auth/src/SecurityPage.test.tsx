@@ -21,7 +21,13 @@ function renderPage(props: Partial<SecurityPageProps>) {
   return render(
     <LocaleProvider pageLanguage="en">
       <AppThemeProvider>
-        <SecurityPage antiforgeryToken="tok" factors={[]} kinds={[]} {...props} />
+        <SecurityPage
+          antiforgeryToken="tok"
+          factors={[]}
+          kinds={[]}
+          maxNameLength={40}
+          {...props}
+        />
       </AppThemeProvider>
     </LocaleProvider>,
   );
@@ -83,6 +89,15 @@ describe('SecurityPage', () => {
     expect(screen.getByRole('button', { name: 'Remove: Phone' })).toHaveAttribute('type', 'submit');
     expect(screen.queryByText(en.security.empty)).not.toBeInTheDocument();
     expect(container.querySelector('#add-second-factor')).toBeNull();
+  });
+
+  it('limits the name of a second factor to the length it is given', () => {
+    renderPage({ factors: [phone], maxNameLength: 25 });
+
+    expect(screen.getByRole('textbox', { name: en.security.name })).toHaveAttribute(
+      'maxlength',
+      '25',
+    );
   });
 
   it('says that a second factor was never used and is suspended', () => {

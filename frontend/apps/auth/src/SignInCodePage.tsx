@@ -15,7 +15,12 @@ import {
   LOGIN_CODE_PATH,
   resolveSurfacePath,
 } from './params.js';
-import { assertionToJson, isWebAuthnAvailable, toRequestOptions } from './webauthn.js';
+import {
+  assertionToJson,
+  isWebAuthnAvailable,
+  submitPasskeyResponse,
+  toRequestOptions,
+} from './webauthn.js';
 
 export type SignInCodePageProps = {
   /** The antiforgery request token echoed from the host-set cookie. */
@@ -67,19 +72,14 @@ export function SignInCodePage({
 
   const sign = async (options: string) => {
     setFailed(false);
-    try {
-      const credential = await navigator.credentials.get({
-        publicKey: toRequestOptions(options),
-      });
-      if (!credential || !codeRef.current) {
-        setFailed(true);
-        return;
-      }
-      codeRef.current.value = assertionToJson(credential as PublicKeyCredential);
-      formRef.current?.submit();
-    } catch {
-      setFailed(true);
-    }
+    setFailed(
+      !(await submitPasskeyResponse(
+        () => navigator.credentials.get({ publicKey: toRequestOptions(options) }),
+        assertionToJson,
+        codeRef.current,
+        formRef.current,
+      )),
+    );
   };
   return (
     <Box

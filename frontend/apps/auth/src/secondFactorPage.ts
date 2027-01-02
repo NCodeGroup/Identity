@@ -55,6 +55,11 @@ export type ServerSecondFactorPage = {
   readonly factors: readonly ServerSecondFactor[];
   /** The kinds the page offers, to add on the security page and to choose on the others. */
   readonly kinds: readonly ServerSecondFactorKind[];
+  /**
+   * The number of characters the name of a second factor has at most, which the rename field limits, or `0` without
+   * one.
+   */
+  readonly renameMaxNameLength: number;
   /** Whether the confirmation page asks for the password. */
   readonly asksForPassword: boolean;
   /** Whether the confirmation page asks for the code of a second factor. */
@@ -83,6 +88,7 @@ export type ServerSecondFactorPage = {
 export const EMPTY_SECOND_FACTOR_PAGE: ServerSecondFactorPage = {
   factors: [],
   kinds: [],
+  renameMaxNameLength: 0,
   asksForPassword: false,
   asksForCode: false,
   returnUrl: '',
@@ -146,10 +152,12 @@ export function readSecondFactorPage(container: HTMLElement): ServerSecondFactor
     (code) => code.textContent!,
   );
   const factorName = container.querySelector<HTMLInputElement>('#factor-name');
+  const renameField = container.querySelector<HTMLInputElement>('form.rename input[name="name"]');
 
   return {
     factors,
     kinds,
+    renameMaxNameLength: renameField?.maxLength ?? 0,
     asksForPassword: container.querySelector('#confirm-password') !== null,
     asksForCode: container.querySelector('#confirm-code') !== null,
     returnUrl: hiddenValueOf(container, RETURN_URL_FIELD),

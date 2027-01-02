@@ -21,6 +21,8 @@ describe('readSecondFactorPage', () => {
         <li data-credential-id="c1"><strong>Phone</strong> <span>Authenticator app</span><br>Added:
           <time data-moment="added" datetime="2027-01-01T10:00:00Z">2027-01-01</time><br>Last used:
           <time data-moment="last-used" datetime="2027-01-02T10:00:00Z">2027-01-02</time>
+          <form class="rename" method="post" action="security/rename"><input name="name" type="text" maxlength="64"
+            value="Phone"><button type="submit">Rename</button></form>
           <form method="post" action="security/remove"><button type="submit">Remove</button></form></li>
         <li data-credential-id="c2" data-suspended></li></ul>
         <form id="add-second-factor" method="post" action="security/enroll/begin">
@@ -54,6 +56,7 @@ describe('readSecondFactorPage', () => {
       { kind: 'totp', displayName: 'Authenticator app' },
       { kind: 'passkey', displayName: 'Passkey' },
     ]);
+    expect(page.renameMaxNameLength).toBe(64);
     expect(page.setup).toBeNull();
   });
 
@@ -71,6 +74,7 @@ describe('readSecondFactorPage', () => {
         <span>Recovery codes</span><br><span data-remaining-codes="7">7 recovery codes left</span></li></ul>
         <p id="recovery-codes-missing">None.</p></main>`),
     );
+    expect(listed.renameMaxNameLength).toBe(0);
     expect(listed.recoveryCodes).toEqual([]);
     expect(listed.factors[0]?.remainingCodes).toBe(7);
     expect(listed.isMissingRecoveryCodes).toBe(true);

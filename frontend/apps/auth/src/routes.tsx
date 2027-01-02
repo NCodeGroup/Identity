@@ -229,9 +229,14 @@ const ROUTES: readonly Route[] = [
         antiforgeryToken={antiforgeryToken}
         factors={serverPage.secondFactor.factors}
         kinds={serverPage.secondFactor.kinds}
+        maxNameLength={serverPage.secondFactor.renameMaxNameLength}
         isMissingRecoveryCodes={serverPage.secondFactor.isMissingRecoveryCodes}
         status={status ?? null}
-        errorMessage={describeSecurityError(errorCode ?? null, messages)}
+        errorMessage={describeEnrollError(
+          errorCode ?? null,
+          messages,
+          serverPage.secondFactor.renameMaxNameLength,
+        )}
         {...productNameOf(branding)}
       />
     ),

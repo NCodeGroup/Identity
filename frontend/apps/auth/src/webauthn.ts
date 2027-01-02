@@ -139,3 +139,26 @@ export function isWebAuthnAvailable(): boolean {
     typeof navigator.credentials?.create === 'function'
   );
 }
+
+/**
+ * Runs a passkey ceremony, writes the JSON of its credential into the hidden field and submits the form. Returns `true`
+ * once the form is submitted, or `false` when the browser refuses, answers no credential or the field is missing.
+ */
+export async function submitPasskeyResponse(
+  ceremony: () => Promise<Credential | null>,
+  toJson: (credential: PublicKeyCredential) => string,
+  code: HTMLInputElement | null,
+  form: HTMLFormElement | null,
+): Promise<boolean> {
+  try {
+    const credential = await ceremony();
+    if (!credential || !code) {
+      return false;
+    }
+    code.value = toJson(credential as PublicKeyCredential);
+    form?.submit();
+    return true;
+  } catch {
+    return false;
+  }
+}

@@ -271,10 +271,15 @@ describe('resolveRoute', () => {
             remainingCodes: null,
           },
         ],
+        renameMaxNameLength: 30,
       }),
     });
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(
       en.security.titleFor('Acme'),
+    );
+    expect(screen.getByRole('textbox', { name: en.security.name })).toHaveAttribute(
+      'maxlength',
+      '30',
     );
     expect(screen.getByText('Phone')).toBeInTheDocument();
     expect(screen.getByRole('alert')).toHaveTextContent(en.security.enrolled);

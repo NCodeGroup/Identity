@@ -130,4 +130,21 @@ internal static partial class Log
         Exception exception,
         string connectionName
     );
+
+    /// <summary>
+    /// Logs that a redirect sign-in through a connection could not complete.
+    /// </summary>
+    /// <param name="logger">The logger.</param>
+    /// <param name="exception">The exception that kept the sign-in from completing.</param>
+    /// <param name="connectionName">The name of the connection.</param>
+    [LoggerMessage(
+        EventId = EventIds.RedirectSignInCompleteFailed,
+        Level = LogLevel.Warning,
+        Message = "The redirect sign-in through the connection {ConnectionName} could not complete."
+    )]
+    internal static partial void RedirectSignInCompleteFailed(
+        this ILogger logger,
+        Exception exception,
+        string connectionName
+    );
 }

@@ -15,7 +15,8 @@ namespace NCode.Identity.OpenId.Integration.Tests.Infrastructure;
 /// the callback's <c>sub</c> parameter names, or fails when the callback carries <c>error</c>. It asserts a <c>name</c>
 /// and a claim of the server-owned type <see cref="ConnectionClaimTypes.Connection"/>, which the server never copies.
 /// The host registers it twice, as <see cref="StrategyName"/> accepting a form post and as
-/// <see cref="GetOnlyStrategyName"/> accepting none.
+/// <see cref="GetOnlyStrategyName"/> accepting none. A callback whose <c>sub</c> is <see cref="ThrowingSubject"/> makes
+/// it throw an <see cref="InvalidOperationException"/>.
 /// </summary>
 /// <param name="name">The name the strategy registers under.</param>
 /// <param name="acceptsFormPost">Whether the callback accepts a form post.</param>
@@ -46,6 +47,11 @@ public sealed class TestRedirectConnectionStrategy(string name, bool acceptsForm
     /// The connection the provider claims, which the server never copies.
     /// </summary>
     public const string ForgedConnectionId = "cid-forged-by-the-provider";
+
+    /// <summary>
+    /// The subject whose callback makes the strategy throw, as a connection that cannot complete a sign-in does.
+    /// </summary>
+    public const string ThrowingSubject = "subject-that-throws";
 
     private const string KeptStateMember = "state";
 
@@ -117,6 +123,14 @@ public sealed class TestRedirectConnectionStrategy(string name, bool acceptsForm
         }
 
         var keptState = context.KeptState.GetProperty(KeptStateMember).GetString();
+        if (
+            parameters.TryGetValue("sub", out var requested)
+            && string.Equals(requested, ThrowingSubject, StringComparison.Ordinal)
+        )
+        {
+            throw new InvalidOperationException("The connection cannot complete the sign-in.");
+        }
+
         if (
             !parameters.TryGetValue(StateParameterName, out var state)
             || !string.Equals(state, keptState, StringComparison.Ordinal)

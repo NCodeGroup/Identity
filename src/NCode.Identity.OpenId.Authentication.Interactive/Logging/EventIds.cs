@@ -52,4 +52,9 @@ internal static class EventIds
     /// Identifies the warning that a redirect sign-in through a connection could not begin.
     /// </summary>
     public const int RedirectSignInBeginFailed = Base + 7;
+
+    /// <summary>
+    /// Identifies the warning that a redirect sign-in through a connection could not complete.
+    /// </summary>
+    public const int RedirectSignInCompleteFailed = Base + 8;
 }

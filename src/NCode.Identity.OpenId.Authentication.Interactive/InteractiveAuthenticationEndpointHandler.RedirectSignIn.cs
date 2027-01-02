@@ -389,7 +389,23 @@ internal sealed partial class InteractiveAuthenticationEndpointHandler
             KeptState = transaction.KeptState,
             Parameters = parameters.ToFrozenDictionary(StringComparer.Ordinal),
         };
-        var result = await strategy.CompleteAsync(completeContext, cancellationToken);
+        RedirectSignInResult result;
+        try
+        {
+            result = await strategy.CompleteAsync(completeContext, cancellationToken);
+        }
+        catch (InvalidOperationException exception)
+        {
+            Logger.RedirectSignInCompleteFailed(exception, connection.Name);
+            var completeFailedRedirect = BuildLoginRedirect(
+                httpContext,
+                safeReturnUrl,
+                ConnectionFailedCode,
+                languageTag
+            );
+            return TypedResults.Redirect(completeFailedRedirect);
+        }
+
         if (!result.IsSuccess)
         {
             Logger.RedirectSignInRefused(connection.Name, result.FailureReason);

@@ -45,6 +45,10 @@ public interface IRedirectConnectionStrategy : IConnectionStrategy
     /// <param name="context">The <see cref="RedirectSignInCompleteContext"/> that holds the callback.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> to observe.</param>
     /// <returns>The <see cref="RedirectSignInResult"/> with what the provider asserted, or why it failed.</returns>
+    /// <exception cref="InvalidOperationException">
+    /// The connection cannot complete a sign-in now, such as when its options are invalid; the server logs the
+    /// exception and sends the browser back to the login page.
+    /// </exception>
     ValueTask<RedirectSignInResult> CompleteAsync(
         RedirectSignInCompleteContext context,
         CancellationToken cancellationToken

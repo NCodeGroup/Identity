@@ -182,6 +182,36 @@ public class RedirectSignInTests
         await storeManager.SaveChangesAsync(cancellationToken);
     }
 
+    private static async ValueTask ReplaceConnectionAsync(
+        HostApplicationFactory factory,
+        string connectionId,
+        CancellationToken cancellationToken
+    )
+    {
+        using var scope = factory.CreateTenantScope();
+        var storeManagerFactory = scope.ServiceProvider.GetRequiredService<IStoreManagerFactory>();
+        await using var storeManager = await storeManagerFactory.CreateAsync(cancellationToken);
+        var store = storeManager.GetStore<IConnectionStore>();
+        await store.RemoveAsync(connectionId, cancellationToken);
+        await storeManager.SaveChangesAsync(cancellationToken);
+
+        // The name is unique, so the removal is saved before the connection is added again.
+        await store.AddAsync(
+            new PersistedConnectionBuilder
+            {
+                TenantId = HostApplicationFactory.TenantId,
+                ConnectionId = $"cid-{Guid.NewGuid():N}",
+                Name = ConnectionName,
+                Strategy = TestRedirectConnectionStrategy.StrategyName,
+                DisplayName = "Corp",
+                IsEnabled = true,
+                Options = JsonElement.Parse("{}"),
+            }.Build(),
+            cancellationToken
+        );
+        await storeManager.SaveChangesAsync(cancellationToken);
+    }
+
     private static async ValueTask AllowConnectionsAsync(
         HostApplicationFactory factory,
         string[] allowedConnections,
@@ -743,6 +773,30 @@ public class RedirectSignInTests
     }
 
     [Fact]
+    public async Task Callback_WhenTheStrategyThrows_ReturnsToTheLoginPageWithConnectionFailed()
+    {
+        await using var factory = new RedirectConnectionApplicationFactory();
+        await SeedAsync(factory, CancellationToken.None);
+        var client = CreateClient(factory);
+        var (state, browserSecret) = await StartAsync(client, ReturnUrl, CancellationToken.None);
+
+        using var response = await GetCallbackAsync(
+            client,
+            $"?state={Uri.EscapeDataString(state)}&sub={TestRedirectConnectionStrategy.ThrowingSubject}",
+            browserSecret,
+            CancellationToken.None
+        );
+
+        AssertReturnedToLogin(response, "connection_failed");
+        var records = factory.Logs.GetSnapshot();
+        // Event 41008 is RedirectSignInCompleteFailed.
+        var record = Assert.Single(records, candidate => candidate.Id.Id == 41008);
+        Assert.Equal(LogLevel.Warning, record.Level);
+        Assert.IsType<InvalidOperationException>(record.Exception);
+        Assert.DoesNotContain(records, candidate => candidate.Id.Id == 41003);
+    }
+
+    [Fact]
     public async Task Callback_WhenTheConnectionIsDisabled_ReturnsToTheLoginPageWithConnectionUnavailable()
     {
         await using var factory = new RedirectConnectionApplicationFactory();
@@ -769,6 +823,29 @@ public class RedirectSignInTests
         var client = CreateClient(factory);
         var (state, browserSecret) = await StartAsync(client, ReturnUrl, CancellationToken.None);
         await DisableConnectionAsync(factory, connectionId, CancellationToken.None);
+
+        using var response = await GetCallbackAsync(
+            client,
+            CreateCallbackQuery(state),
+            browserSecret,
+            CancellationToken.None
+        );
+
+        AssertReturnedToLogin(response, "connection_unavailable");
+        var records = factory.Logs.GetSnapshot();
+        // Event 41005 is RedirectSignInConnectionUnavailable.
+        var record = Assert.Single(records, candidate => candidate.Id.Id == 41005);
+        Assert.Equal(LogLevel.Warning, record.Level);
+    }
+
+    [Fact]
+    public async Task Callback_WhenTheConnectionWasRecreatedUnderTheSameName_ReturnsToTheLoginPageWithConnectionUnavailable()
+    {
+        await using var factory = new RedirectConnectionApplicationFactory();
+        var connectionId = await SeedAsync(factory, CancellationToken.None);
+        var client = CreateClient(factory);
+        var (state, browserSecret) = await StartAsync(client, ReturnUrl, CancellationToken.None);
+        await ReplaceConnectionAsync(factory, connectionId, CancellationToken.None);
 
         using var response = await GetCallbackAsync(
             client,

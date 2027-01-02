@@ -1,0 +1,145 @@
+#nullable enable
+const NCode.Identity.WebAuthn.WebAuthnErrors.BackupEligibilityChanged = "backup_eligibility_changed" -> string!
+const NCode.Identity.WebAuthn.WebAuthnErrors.ChallengeMismatch = "challenge_mismatch" -> string!
+const NCode.Identity.WebAuthn.WebAuthnErrors.CredentialIdTooLong = "credential_id_too_long" -> string!
+const NCode.Identity.WebAuthn.WebAuthnErrors.CrossOrigin = "cross_origin" -> string!
+const NCode.Identity.WebAuthn.WebAuthnErrors.InvalidBackupFlags = "invalid_backup_flags" -> string!
+const NCode.Identity.WebAuthn.WebAuthnErrors.InvalidPublicKey = "invalid_public_key" -> string!
+const NCode.Identity.WebAuthn.WebAuthnErrors.InvalidSignature = "invalid_signature" -> string!
+const NCode.Identity.WebAuthn.WebAuthnErrors.MalformedResponse = "malformed_response" -> string!
+const NCode.Identity.WebAuthn.WebAuthnErrors.OriginMismatch = "origin_mismatch" -> string!
+const NCode.Identity.WebAuthn.WebAuthnErrors.RelyingPartyMismatch = "relying_party_mismatch" -> string!
+const NCode.Identity.WebAuthn.WebAuthnErrors.SignatureCounterNotAdvanced = "signature_counter_not_advanced" -> string!
+const NCode.Identity.WebAuthn.WebAuthnErrors.UnknownCredential = "unknown_credential" -> string!
+const NCode.Identity.WebAuthn.WebAuthnErrors.UnsupportedAlgorithm = "unsupported_algorithm" -> string!
+const NCode.Identity.WebAuthn.WebAuthnErrors.UserHandleMismatch = "user_handle_mismatch" -> string!
+const NCode.Identity.WebAuthn.WebAuthnErrors.UserNotPresent = "user_not_present" -> string!
+const NCode.Identity.WebAuthn.WebAuthnErrors.WrongType = "wrong_type" -> string!
+NCode.Identity.WebAuthn.IWebAuthnCeremonies
+NCode.Identity.WebAuthn.IWebAuthnCeremonies.CreateAuthenticationOptions(NCode.Identity.WebAuthn.WebAuthnAuthenticationOptionsRequest! request) -> string!
+NCode.Identity.WebAuthn.IWebAuthnCeremonies.CreateRegistrationOptions(NCode.Identity.WebAuthn.WebAuthnRegistrationOptionsRequest! request) -> string!
+NCode.Identity.WebAuthn.IWebAuthnCeremonies.VerifyAuthentication(NCode.Identity.WebAuthn.WebAuthnAuthenticationVerificationRequest! request) -> NCode.Identity.WebAuthn.WebAuthnAuthenticationResult!
+NCode.Identity.WebAuthn.IWebAuthnCeremonies.VerifyRegistration(NCode.Identity.WebAuthn.WebAuthnRegistrationVerificationRequest! request) -> NCode.Identity.WebAuthn.WebAuthnRegistrationResult!
+NCode.Identity.WebAuthn.IWebAuthnSignatureAlgorithm
+NCode.Identity.WebAuthn.IWebAuthnSignatureAlgorithm.Identifier.get -> int
+NCode.Identity.WebAuthn.IWebAuthnSignatureAlgorithm.IsKeyCompatible(NCode.Secrets.Keys.SecretKey! publicKey) -> bool
+NCode.Identity.WebAuthn.IWebAuthnSignatureAlgorithm.Verify(NCode.Secrets.Keys.SecretKey! publicKey, System.ReadOnlySpan<byte> data, System.ReadOnlySpan<byte> signature) -> bool
+NCode.Identity.WebAuthn.WebAuthnAssertedCredential
+NCode.Identity.WebAuthn.WebAuthnAssertedCredential.Id.get -> System.ReadOnlyMemory<byte>
+NCode.Identity.WebAuthn.WebAuthnAssertedCredential.Id.init -> void
+NCode.Identity.WebAuthn.WebAuthnAssertedCredential.IsBackedUp.get -> bool
+NCode.Identity.WebAuthn.WebAuthnAssertedCredential.IsBackedUp.init -> void
+NCode.Identity.WebAuthn.WebAuthnAssertedCredential.IsUserVerified.get -> bool
+NCode.Identity.WebAuthn.WebAuthnAssertedCredential.IsUserVerified.init -> void
+NCode.Identity.WebAuthn.WebAuthnAssertedCredential.SignCount.get -> uint
+NCode.Identity.WebAuthn.WebAuthnAssertedCredential.SignCount.init -> void
+NCode.Identity.WebAuthn.WebAuthnAssertedCredential.WebAuthnAssertedCredential() -> void
+NCode.Identity.WebAuthn.WebAuthnAuthenticationOptionsRequest
+NCode.Identity.WebAuthn.WebAuthnAuthenticationOptionsRequest.AllowCredentials.get -> System.Collections.Generic.IReadOnlyList<NCode.Identity.WebAuthn.WebAuthnCredentialDescriptor!>!
+NCode.Identity.WebAuthn.WebAuthnAuthenticationOptionsRequest.AllowCredentials.init -> void
+NCode.Identity.WebAuthn.WebAuthnAuthenticationOptionsRequest.Challenge.get -> System.ReadOnlyMemory<byte>
+NCode.Identity.WebAuthn.WebAuthnAuthenticationOptionsRequest.Challenge.init -> void
+NCode.Identity.WebAuthn.WebAuthnAuthenticationOptionsRequest.RelyingPartyId.get -> string!
+NCode.Identity.WebAuthn.WebAuthnAuthenticationOptionsRequest.RelyingPartyId.init -> void
+NCode.Identity.WebAuthn.WebAuthnAuthenticationOptionsRequest.Timeout.get -> System.TimeSpan
+NCode.Identity.WebAuthn.WebAuthnAuthenticationOptionsRequest.Timeout.init -> void
+NCode.Identity.WebAuthn.WebAuthnAuthenticationOptionsRequest.WebAuthnAuthenticationOptionsRequest() -> void
+NCode.Identity.WebAuthn.WebAuthnAuthenticationResult
+NCode.Identity.WebAuthn.WebAuthnAuthenticationResult.Credential.get -> NCode.Identity.WebAuthn.WebAuthnAssertedCredential?
+NCode.Identity.WebAuthn.WebAuthnAuthenticationResult.Error.get -> string?
+NCode.Identity.WebAuthn.WebAuthnAuthenticationResult.IsVerified.get -> bool
+NCode.Identity.WebAuthn.WebAuthnAuthenticationVerificationRequest
+NCode.Identity.WebAuthn.WebAuthnAuthenticationVerificationRequest.AllowedCredentials.get -> System.Collections.Generic.IReadOnlyList<NCode.Identity.WebAuthn.WebAuthnStoredCredential!>!
+NCode.Identity.WebAuthn.WebAuthnAuthenticationVerificationRequest.AllowedCredentials.init -> void
+NCode.Identity.WebAuthn.WebAuthnAuthenticationVerificationRequest.Challenge.get -> System.ReadOnlyMemory<byte>
+NCode.Identity.WebAuthn.WebAuthnAuthenticationVerificationRequest.Challenge.init -> void
+NCode.Identity.WebAuthn.WebAuthnAuthenticationVerificationRequest.RelyingParty.get -> NCode.Identity.WebAuthn.WebAuthnRelyingParty!
+NCode.Identity.WebAuthn.WebAuthnAuthenticationVerificationRequest.RelyingParty.init -> void
+NCode.Identity.WebAuthn.WebAuthnAuthenticationVerificationRequest.Response.get -> string!
+NCode.Identity.WebAuthn.WebAuthnAuthenticationVerificationRequest.Response.init -> void
+NCode.Identity.WebAuthn.WebAuthnAuthenticationVerificationRequest.UserHandle.get -> System.ReadOnlyMemory<byte>
+NCode.Identity.WebAuthn.WebAuthnAuthenticationVerificationRequest.UserHandle.init -> void
+NCode.Identity.WebAuthn.WebAuthnAuthenticationVerificationRequest.WebAuthnAuthenticationVerificationRequest() -> void
+NCode.Identity.WebAuthn.WebAuthnCredentialDescriptor
+NCode.Identity.WebAuthn.WebAuthnCredentialDescriptor.Id.get -> System.ReadOnlyMemory<byte>
+NCode.Identity.WebAuthn.WebAuthnCredentialDescriptor.Id.init -> void
+NCode.Identity.WebAuthn.WebAuthnCredentialDescriptor.Transports.get -> System.Collections.Generic.IReadOnlyList<string!>!
+NCode.Identity.WebAuthn.WebAuthnCredentialDescriptor.Transports.init -> void
+NCode.Identity.WebAuthn.WebAuthnCredentialDescriptor.WebAuthnCredentialDescriptor() -> void
+NCode.Identity.WebAuthn.WebAuthnErrors
+NCode.Identity.WebAuthn.WebAuthnLibrary
+NCode.Identity.WebAuthn.WebAuthnLibrary.WebAuthnLibrary() -> void
+NCode.Identity.WebAuthn.WebAuthnRegisteredCredential
+NCode.Identity.WebAuthn.WebAuthnRegisteredCredential.Aaguid.get -> System.Guid
+NCode.Identity.WebAuthn.WebAuthnRegisteredCredential.Aaguid.init -> void
+NCode.Identity.WebAuthn.WebAuthnRegisteredCredential.Algorithm.get -> int
+NCode.Identity.WebAuthn.WebAuthnRegisteredCredential.Algorithm.init -> void
+NCode.Identity.WebAuthn.WebAuthnRegisteredCredential.Id.get -> System.ReadOnlyMemory<byte>
+NCode.Identity.WebAuthn.WebAuthnRegisteredCredential.Id.init -> void
+NCode.Identity.WebAuthn.WebAuthnRegisteredCredential.IsBackedUp.get -> bool
+NCode.Identity.WebAuthn.WebAuthnRegisteredCredential.IsBackedUp.init -> void
+NCode.Identity.WebAuthn.WebAuthnRegisteredCredential.IsBackupEligible.get -> bool
+NCode.Identity.WebAuthn.WebAuthnRegisteredCredential.IsBackupEligible.init -> void
+NCode.Identity.WebAuthn.WebAuthnRegisteredCredential.IsUserVerified.get -> bool
+NCode.Identity.WebAuthn.WebAuthnRegisteredCredential.IsUserVerified.init -> void
+NCode.Identity.WebAuthn.WebAuthnRegisteredCredential.PublicKey.get -> System.ReadOnlyMemory<byte>
+NCode.Identity.WebAuthn.WebAuthnRegisteredCredential.PublicKey.init -> void
+NCode.Identity.WebAuthn.WebAuthnRegisteredCredential.SignCount.get -> uint
+NCode.Identity.WebAuthn.WebAuthnRegisteredCredential.SignCount.init -> void
+NCode.Identity.WebAuthn.WebAuthnRegisteredCredential.Transports.get -> System.Collections.Generic.IReadOnlyList<string!>!
+NCode.Identity.WebAuthn.WebAuthnRegisteredCredential.Transports.init -> void
+NCode.Identity.WebAuthn.WebAuthnRegisteredCredential.WebAuthnRegisteredCredential() -> void
+NCode.Identity.WebAuthn.WebAuthnRegistrationOptionsRequest
+NCode.Identity.WebAuthn.WebAuthnRegistrationOptionsRequest.Challenge.get -> System.ReadOnlyMemory<byte>
+NCode.Identity.WebAuthn.WebAuthnRegistrationOptionsRequest.Challenge.init -> void
+NCode.Identity.WebAuthn.WebAuthnRegistrationOptionsRequest.ExcludeCredentials.get -> System.Collections.Generic.IReadOnlyList<NCode.Identity.WebAuthn.WebAuthnCredentialDescriptor!>!
+NCode.Identity.WebAuthn.WebAuthnRegistrationOptionsRequest.ExcludeCredentials.init -> void
+NCode.Identity.WebAuthn.WebAuthnRegistrationOptionsRequest.RelyingParty.get -> NCode.Identity.WebAuthn.WebAuthnRelyingParty!
+NCode.Identity.WebAuthn.WebAuthnRegistrationOptionsRequest.RelyingParty.init -> void
+NCode.Identity.WebAuthn.WebAuthnRegistrationOptionsRequest.Timeout.get -> System.TimeSpan
+NCode.Identity.WebAuthn.WebAuthnRegistrationOptionsRequest.Timeout.init -> void
+NCode.Identity.WebAuthn.WebAuthnRegistrationOptionsRequest.User.get -> NCode.Identity.WebAuthn.WebAuthnUser!
+NCode.Identity.WebAuthn.WebAuthnRegistrationOptionsRequest.User.init -> void
+NCode.Identity.WebAuthn.WebAuthnRegistrationOptionsRequest.WebAuthnRegistrationOptionsRequest() -> void
+NCode.Identity.WebAuthn.WebAuthnRegistrationResult
+NCode.Identity.WebAuthn.WebAuthnRegistrationResult.Credential.get -> NCode.Identity.WebAuthn.WebAuthnRegisteredCredential?
+NCode.Identity.WebAuthn.WebAuthnRegistrationResult.Error.get -> string?
+NCode.Identity.WebAuthn.WebAuthnRegistrationResult.IsVerified.get -> bool
+NCode.Identity.WebAuthn.WebAuthnRegistrationVerificationRequest
+NCode.Identity.WebAuthn.WebAuthnRegistrationVerificationRequest.Challenge.get -> System.ReadOnlyMemory<byte>
+NCode.Identity.WebAuthn.WebAuthnRegistrationVerificationRequest.Challenge.init -> void
+NCode.Identity.WebAuthn.WebAuthnRegistrationVerificationRequest.RelyingParty.get -> NCode.Identity.WebAuthn.WebAuthnRelyingParty!
+NCode.Identity.WebAuthn.WebAuthnRegistrationVerificationRequest.RelyingParty.init -> void
+NCode.Identity.WebAuthn.WebAuthnRegistrationVerificationRequest.Response.get -> string!
+NCode.Identity.WebAuthn.WebAuthnRegistrationVerificationRequest.Response.init -> void
+NCode.Identity.WebAuthn.WebAuthnRegistrationVerificationRequest.WebAuthnRegistrationVerificationRequest() -> void
+NCode.Identity.WebAuthn.WebAuthnRelyingParty
+NCode.Identity.WebAuthn.WebAuthnRelyingParty.Id.get -> string!
+NCode.Identity.WebAuthn.WebAuthnRelyingParty.Id.init -> void
+NCode.Identity.WebAuthn.WebAuthnRelyingParty.Name.get -> string!
+NCode.Identity.WebAuthn.WebAuthnRelyingParty.Name.init -> void
+NCode.Identity.WebAuthn.WebAuthnRelyingParty.Origin.get -> string!
+NCode.Identity.WebAuthn.WebAuthnRelyingParty.Origin.init -> void
+NCode.Identity.WebAuthn.WebAuthnRelyingParty.WebAuthnRelyingParty() -> void
+NCode.Identity.WebAuthn.WebAuthnStoredCredential
+NCode.Identity.WebAuthn.WebAuthnStoredCredential.Id.get -> System.ReadOnlyMemory<byte>
+NCode.Identity.WebAuthn.WebAuthnStoredCredential.Id.init -> void
+NCode.Identity.WebAuthn.WebAuthnStoredCredential.IsBackupEligible.get -> bool
+NCode.Identity.WebAuthn.WebAuthnStoredCredential.IsBackupEligible.init -> void
+NCode.Identity.WebAuthn.WebAuthnStoredCredential.PublicKey.get -> System.ReadOnlyMemory<byte>
+NCode.Identity.WebAuthn.WebAuthnStoredCredential.PublicKey.init -> void
+NCode.Identity.WebAuthn.WebAuthnStoredCredential.SignCount.get -> uint
+NCode.Identity.WebAuthn.WebAuthnStoredCredential.SignCount.init -> void
+NCode.Identity.WebAuthn.WebAuthnStoredCredential.WebAuthnStoredCredential() -> void
+NCode.Identity.WebAuthn.WebAuthnUser
+NCode.Identity.WebAuthn.WebAuthnUser.DisplayName.get -> string!
+NCode.Identity.WebAuthn.WebAuthnUser.DisplayName.init -> void
+NCode.Identity.WebAuthn.WebAuthnUser.Id.get -> System.ReadOnlyMemory<byte>
+NCode.Identity.WebAuthn.WebAuthnUser.Id.init -> void
+NCode.Identity.WebAuthn.WebAuthnUser.Name.get -> string!
+NCode.Identity.WebAuthn.WebAuthnUser.Name.init -> void
+NCode.Identity.WebAuthn.WebAuthnUser.WebAuthnUser() -> void
+static NCode.Identity.WebAuthn.WebAuthnAuthenticationResult.Refused(string! error) -> NCode.Identity.WebAuthn.WebAuthnAuthenticationResult!
+static NCode.Identity.WebAuthn.WebAuthnAuthenticationResult.Verified(NCode.Identity.WebAuthn.WebAuthnAssertedCredential! credential) -> NCode.Identity.WebAuthn.WebAuthnAuthenticationResult!
+static NCode.Identity.WebAuthn.WebAuthnRegistrationResult.Refused(string! error) -> NCode.Identity.WebAuthn.WebAuthnRegistrationResult!
+static NCode.Identity.WebAuthn.WebAuthnRegistrationResult.Verified(NCode.Identity.WebAuthn.WebAuthnRegisteredCredential! credential) -> NCode.Identity.WebAuthn.WebAuthnRegistrationResult!

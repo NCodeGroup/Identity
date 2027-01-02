@@ -29,6 +29,7 @@ internal sealed class DefaultAuthenticationContextReferenceResolver
             OpenIdProtocol.AuthenticationMethods.OneTimePassword,
             OpenIdProtocol.AuthenticationMethods.ProofOfPossessionHardwareSecuredKey,
             OpenIdProtocol.AuthenticationMethods.ProofOfPossessionSoftwareSecuredKey,
+            OpenIdProtocol.AuthenticationMethods.ProofOfPossession,
             OpenIdProtocol.AuthenticationMethods.ConfirmationBySms,
             OpenIdProtocol.AuthenticationMethods.ConfirmationByTelephone,
             OpenIdProtocol.AuthenticationMethods.SmartCard,

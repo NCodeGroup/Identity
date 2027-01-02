@@ -274,3 +274,4 @@ static NCode.Identity.OpenId.AbsoluteUri.TryParseServiceUrl(string? value, out S
 NCode.Identity.OpenId.LocalUrl
 static NCode.Identity.OpenId.LocalUrl.IsLocal(string? value) -> bool
 static NCode.Identity.OpenId.LocalUrl.IsLocal(System.ReadOnlySpan<char> value) -> bool
+const NCode.Identity.OpenId.OpenIdProtocol.AuthenticationMethods.ProofOfPossession = "pop" -> string!

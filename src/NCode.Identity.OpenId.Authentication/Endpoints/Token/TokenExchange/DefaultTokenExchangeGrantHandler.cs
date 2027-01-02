@@ -316,8 +316,9 @@ internal class DefaultTokenExchangeGrantHandler(
             IssuedUtc = ReadSubjectAuthTime(subjectResult.Payload, isPresentedToken, createdWhen),
         };
 
-        // The subject token was validated as one this tenant issued, so the subject belongs to this tenant; an ID token
-        // carries no tid claim. See ADR-1225.
+        // The subject belongs to this tenant: a subject token this tenant issued names one of its subjects, and a
+        // presented token's subject is resolved through one of its connections; an ID token carries no tid claim. See
+        // ADR-1225.
         var tenantId = openIdContext.Tenant.TenantId;
         authenticationProperties.SetString(
             OpenIdConstants.AuthenticationPropertyItems.TenantId,

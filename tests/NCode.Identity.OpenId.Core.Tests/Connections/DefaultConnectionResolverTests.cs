@@ -290,7 +290,7 @@ public class DefaultConnectionResolverTests : BaseTests
     }
 
     [Fact]
-    public async Task GetEnabledAsync_WhenTheClientLimitsItsConnections_ReturnsEveryEnabledConnectionOfTheMethod()
+    public async Task GetEnabledAsync_WhenAStrategyHasAnotherSignInMethod_OmitsIt()
     {
         MockStore
             .Setup(x => x.GetEnabledSignInProjectionsAsync(null, It.IsAny<CancellationToken>()))

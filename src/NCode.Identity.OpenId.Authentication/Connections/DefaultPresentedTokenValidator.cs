@@ -1,6 +1,7 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: Apache-2.0
 
+using System.Diagnostics.CodeAnalysis;
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
 using NCode.Identity.OpenId.Authentication.Clients;
@@ -330,15 +331,7 @@ internal class DefaultPresentedTokenValidator(
 
         foreach (var connection in allowed)
         {
-            if (connection.Strategy is not IPresentedTokenStrategy strategy)
-                continue;
-
-            var connectionOptions = connection.Connection.Options;
-            if (!strategy.NamesIssuer(connectionOptions, issuer))
-                continue;
-
-            var options = strategy.GetPresentedTokenOptions(connectionOptions);
-            if (!options.Allows(use))
+            if (!TryMatch(connection, issuer, use, out var strategy, out var options))
                 continue;
 
             // Neither grant can carry a second factor, so a connection that requires one accepts no presented token.
@@ -363,6 +356,48 @@ internal class DefaultPresentedTokenValidator(
         }
 
         return candidates;
+    }
+
+    /// <summary>
+    /// Determines whether the connection's strategy reads presented tokens, names the issuer and allows the use.
+    /// </summary>
+    /// <param name="connection">The connection to match.</param>
+    /// <param name="issuer">The issuer the token names.</param>
+    /// <param name="use">The use the token is presented for.</param>
+    /// <param name="strategy">
+    /// The connection's presented-token strategy when it matches; otherwise, <see langword="null"/>.
+    /// </param>
+    /// <param name="options">
+    /// The connection's presented-token options when it matches; otherwise, <see langword="null"/>.
+    /// </param>
+    /// <returns><see langword="true"/> when the connection matches; otherwise, <see langword="false"/>.</returns>
+    private static bool TryMatch(
+        ResolvedConnection connection,
+        string issuer,
+        string use,
+        [NotNullWhen(true)] out IPresentedTokenStrategy? strategy,
+        [NotNullWhen(true)] out PresentedTokenOptions? options
+    )
+    {
+        strategy = null;
+        options = null;
+
+        if (connection.Strategy is not IPresentedTokenStrategy presentedTokenStrategy)
+            return false;
+
+        var connectionOptions = connection.Connection.Options;
+        if (!presentedTokenStrategy.NamesIssuer(connectionOptions, issuer))
+            return false;
+
+        var presentedTokenOptions = presentedTokenStrategy.GetPresentedTokenOptions(
+            connectionOptions
+        );
+        if (!presentedTokenOptions.Allows(use))
+            return false;
+
+        strategy = presentedTokenStrategy;
+        options = presentedTokenOptions;
+        return true;
     }
 
     /// <summary>
@@ -424,15 +459,7 @@ internal class DefaultPresentedTokenValidator(
     {
         foreach (var connection in enabled)
         {
-            if (connection.Strategy is not IPresentedTokenStrategy strategy)
-                continue;
-
-            var connectionOptions = connection.Connection.Options;
-            if (!strategy.NamesIssuer(connectionOptions, issuer))
-                continue;
-
-            var options = strategy.GetPresentedTokenOptions(connectionOptions);
-            if (options.Allows(PresentedTokenUses.Assertion))
+            if (TryMatch(connection, issuer, PresentedTokenUses.Assertion, out _, out _))
                 return true;
         }
 

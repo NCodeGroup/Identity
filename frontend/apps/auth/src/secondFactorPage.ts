@@ -63,6 +63,10 @@ export type ServerSecondFactorPage = {
   readonly isDelivered: boolean;
   /** The address of the sign-in's chooser page, or `null` when the end-user has no other kind. */
   readonly otherKindsHref: string | null;
+  /** The kind of the second factor the sign-in's code page asks for, or `null` on every other page. */
+  readonly kind: string | null;
+  /** The assertion options of the passkey the page asks for, as the JSON the browser needs, or `null` for a code. */
+  readonly webauthnOptions: string | null;
   /** What sets a second factor up, or `null` on every other page. */
   readonly setup: ServerSecondFactorSetup | null;
 };
@@ -76,6 +80,8 @@ export const EMPTY_SECOND_FACTOR_PAGE: ServerSecondFactorPage = {
   returnUrl: '',
   isDelivered: false,
   otherKindsHref: null,
+  kind: null,
+  webauthnOptions: null,
   setup: null,
 };
 
@@ -127,6 +133,11 @@ export function readSecondFactorPage(container: HTMLElement): ServerSecondFactor
     returnUrl: hiddenValueOf(container, RETURN_URL_FIELD),
     isDelivered: container.querySelector('#resend') !== null,
     otherKindsHref: container.querySelector('#other-kinds')?.getAttribute('href') ?? null,
+    kind:
+      container
+        .querySelector('[data-second-factor-kind]')
+        ?.getAttribute('data-second-factor-kind') ?? null,
+    webauthnOptions: webauthnOptions?.getAttribute('data-webauthn-options') ?? null,
     setup:
       (setupUri || webauthnOptions) && factorName
         ? {

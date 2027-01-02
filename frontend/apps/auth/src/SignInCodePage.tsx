@@ -1,3 +1,4 @@
+import { useRef, useState } from 'react';
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
@@ -14,6 +15,7 @@ import {
   LOGIN_CODE_PATH,
   resolveSurfacePath,
 } from './params.js';
+import { assertionToJson, isWebAuthnAvailable, toRequestOptions } from './webauthn.js';
 
 export type SignInCodePageProps = {
   /** The antiforgery request token echoed from the host-set cookie. */
@@ -26,6 +28,10 @@ export type SignInCodePageProps = {
   readonly isDelivered: boolean;
   /** The address of the page with the account's other second factors, or `null` when it has none. */
   readonly otherKindsHref: string | null;
+  /** The kind of the second factor the page asks for, or `null` when it asks for the mailed code. */
+  readonly kind?: string | null;
+  /** The assertion options of the passkey the page asks for, as the JSON the browser needs, or `null` for a code. */
+  readonly webauthnOptions?: string | null;
 };
 
 /**
@@ -41,9 +47,40 @@ export function SignInCodePage({
   sent,
   isDelivered,
   otherKindsHref,
+  kind,
+  webauthnOptions,
 }: SignInCodePageProps) {
   const { messages } = useLocale();
   const text = messages.signInCode;
+  const formRef = useRef<HTMLFormElement>(null);
+  const codeRef = useRef<HTMLInputElement>(null);
+  const [failed, setFailed] = useState(false);
+  const isPasskey = webauthnOptions != null;
+  const isAvailable = isWebAuthnAvailable();
+  const isRecoveryCode = kind === 'recovery_code';
+  let prompt = isDelivered ? text.prompt : messages.secondFactor.codePrompt;
+  if (isPasskey) {
+    prompt = messages.secondFactor.passkeyPrompt;
+  } else if (isRecoveryCode) {
+    prompt = messages.secondFactor.recoveryCodePrompt;
+  }
+
+  const sign = async () => {
+    setFailed(false);
+    try {
+      const credential = await navigator.credentials.get({
+        publicKey: toRequestOptions(webauthnOptions ?? ''),
+      });
+      if (!credential || !codeRef.current) {
+        setFailed(true);
+        return;
+      }
+      codeRef.current.value = assertionToJson(credential as PublicKeyCredential);
+      formRef.current?.submit();
+    } catch {
+      setFailed(true);
+    }
+  };
   return (
     <Box
       sx={{
@@ -57,6 +94,7 @@ export function SignInCodePage({
       <TenantCard maxWidth={400}>
         <CardContent>
           <Stack
+            ref={formRef}
             spacing={3}
             component="form"
             method="post"
@@ -70,34 +108,57 @@ export function SignInCodePage({
 
             {errorMessage ? <Alert severity="error">{errorMessage}</Alert> : null}
 
+            {failed ? <Alert severity="error">{messages.security.passkeyFailed}</Alert> : null}
+
+            {isPasskey && !isAvailable ? (
+              <Alert severity="warning">{messages.security.passkeyUnsupported}</Alert>
+            ) : null}
+
             <input type="hidden" name={ANTIFORGERY_FIELD} value={antiforgeryToken} />
 
-            <Typography variant="body2">
-              {isDelivered ? text.prompt : messages.secondFactor.codePrompt}
-            </Typography>
+            <Typography variant="body2">{prompt}</Typography>
 
-            <TextField
-              id="code"
-              name={CODE_FIELD}
-              label={text.code}
-              autoComplete="one-time-code"
-              autoFocus
-              required
-              fullWidth
-              slotProps={{ htmlInput: { inputMode: 'numeric' } }}
-            />
+            {isPasskey ? (
+              <>
+                <input type="hidden" name={ACTION_FIELD} value="verify" />
+                <input ref={codeRef} type="hidden" name={CODE_FIELD} />
+                <Button
+                  id="verify"
+                  type="button"
+                  variant="contained"
+                  fullWidth
+                  disabled={!isAvailable}
+                  onClick={() => void sign()}
+                >
+                  {messages.secondFactor.usePasskey}
+                </Button>
+              </>
+            ) : (
+              <>
+                <TextField
+                  id="code"
+                  name={CODE_FIELD}
+                  label={text.code}
+                  autoComplete={isRecoveryCode ? 'off' : 'one-time-code'}
+                  autoFocus
+                  required
+                  fullWidth
+                  slotProps={isRecoveryCode ? undefined : { htmlInput: { inputMode: 'numeric' } }}
+                />
 
-            <Button
-              id="verify"
-              name={ACTION_FIELD}
-              value="verify"
-              type="submit"
-              variant="contained"
-              fullWidth
-            >
-              {text.verify}
-            </Button>
-            {isDelivered ? (
+                <Button
+                  id="verify"
+                  name={ACTION_FIELD}
+                  value="verify"
+                  type="submit"
+                  variant="contained"
+                  fullWidth
+                >
+                  {text.verify}
+                </Button>
+              </>
+            )}
+            {isDelivered && !isPasskey && !isRecoveryCode ? (
               <Button
                 id="resend"
                 name={ACTION_FIELD}

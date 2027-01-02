@@ -98,6 +98,16 @@ describe('readSecondFactorPage', () => {
     });
   });
 
+  it('reads the kind and the assertion options of the sign-in code page', () => {
+    const page = readSecondFactorPage(
+      pageOf(`<main data-second-factor-kind="passkey"><div id="webauthn-options"
+        data-webauthn-options='{"challenge":"abc"}' hidden></div></main>`),
+    );
+
+    expect(page).toMatchObject({ kind: 'passkey', webauthnOptions: '{"challenge":"abc"}' });
+    expect(page.setup).toBeNull();
+  });
+
   it('reads the registration options of a passkey and the flag of a passkey registered elsewhere', () => {
     const page = readSecondFactorPage(
       pageOf(`<h1>Passkey</h1><span id="webauthn-options" data-webauthn-options='{"challenge":"abc"}'></span>

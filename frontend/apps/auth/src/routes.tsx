@@ -130,6 +130,8 @@ const ROUTES: readonly Route[] = [
         sent={status === 'sent'}
         isDelivered={serverPage.secondFactor.isDelivered}
         otherKindsHref={serverPage.secondFactor.otherKindsHref}
+        kind={serverPage.secondFactor.kind}
+        webauthnOptions={serverPage.secondFactor.webauthnOptions}
       />
     ),
   },

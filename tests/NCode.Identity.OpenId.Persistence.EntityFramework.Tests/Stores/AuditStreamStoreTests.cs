@@ -56,7 +56,7 @@ public sealed class AuditStreamStoreTests : IAsyncLifetime
 
     private AuditStreamStore CreateStore(OpenIdDbContext context) =>
         new(
-            Mock.Of<IStoreProvider>(),
+            new Mock<IStoreProvider>(MockBehavior.Strict).Object,
             Provider.GetRequiredService<ISurrogateKeyGenerator>(),
             TestPageCursorProtector.Instance,
             context
@@ -185,7 +185,7 @@ public sealed class AuditStreamStoreTests : IAsyncLifetime
         using var scope = Provider.CreateScope();
         var context = scope.ServiceProvider.GetRequiredService<OpenIdDbContext>();
         var recordStore = new AuditRecordStore(
-            Mock.Of<IStoreProvider>(),
+            new Mock<IStoreProvider>(MockBehavior.Strict).Object,
             Provider.GetRequiredService<ISurrogateKeyGenerator>(),
             TestPageCursorProtector.Instance,
             context,
@@ -243,6 +243,55 @@ public sealed class AuditStreamStoreTests : IAsyncLifetime
         Assert.Equal(0, state.ConsecutiveFailures);
         Assert.Null(state.LeaseHolder);
         Assert.NotEmpty(state.ConcurrencyToken);
+    }
+
+    [Fact]
+    public async Task AddAsync_WhenTheStreamCarriesAState_StoresTheStateWithAFreshToken()
+    {
+        var positionEventId = Guid.CreateVersion7();
+        var carried = CreateStream("stream-1", createdTime: Now.AddDays(-30));
+        var stream = new PersistedAuditStream
+        {
+            TenantId = carried.TenantId,
+            StreamId = carried.StreamId,
+            DisplayName = carried.DisplayName,
+            Endpoint = carried.Endpoint,
+            IsEnabled = carried.IsEnabled,
+            CreatedTime = carried.CreatedTime,
+            ConcurrencyToken = carried.ConcurrencyToken,
+            SigningSecrets = carried.SigningSecrets,
+            State = new PersistedAuditStreamState
+            {
+                TenantId = TenantA,
+                StreamId = "stream-1",
+                PositionStoredTime = Now,
+                PositionEventId = positionEventId,
+                NextAttemptTime = Now.AddMinutes(1),
+                ConsecutiveFailures = 2,
+                LastDeliveryTime = Now.AddMinutes(-3),
+                LastFailureTime = Now.AddMinutes(-2),
+                LastError = "http_500",
+                LeaseHolder = "replica-1",
+                LeaseExpiryTime = Now.AddMinutes(2),
+                ConcurrencyToken = "carried-token",
+            },
+        };
+
+        await AddAsync(stream, CancellationToken.None);
+
+        var stored = await GetAsync("stream-1", CancellationToken.None);
+        Assert.Equal(Now.AddDays(-30), stored.CreatedTime);
+        var state = Assert.IsType<PersistedAuditStreamState>(stored.State);
+        Assert.Equal(Now, state.PositionStoredTime);
+        Assert.Equal(positionEventId, state.PositionEventId);
+        Assert.Equal(Now.AddMinutes(1), state.NextAttemptTime);
+        Assert.Equal(2, state.ConsecutiveFailures);
+        Assert.Equal(Now.AddMinutes(-3), state.LastDeliveryTime);
+        Assert.Equal(Now.AddMinutes(-2), state.LastFailureTime);
+        Assert.Equal("http_500", state.LastError);
+        Assert.Equal("replica-1", state.LeaseHolder);
+        Assert.Equal(Now.AddMinutes(2), state.LeaseExpiryTime);
+        Assert.NotEqual("carried-token", state.ConcurrencyToken);
     }
 
     #endregion
@@ -357,21 +406,101 @@ public sealed class AuditStreamStoreTests : IAsyncLifetime
 
     #region GetPageAsync Tests
 
-    // The page follows the surrogate keys, which the sequential generator mints in the order the streams are added.
     [Fact]
-    public async Task GetPageAsync_Always_PagesInInsertionOrder()
+    public async Task GetPageAsync_Always_PagesTheTenantsStreamsWithTheirProtectedValues()
     {
-        await AddAsync(CreateStream("stream-c"), CancellationToken.None);
-        await AddAsync(CreateStream("stream-a"), CancellationToken.None);
-        await AddAsync(CreateStream("stream-b"), CancellationToken.None);
+        await AddAsync(
+            CreateStream("stream-b", secrets: CreateSecret("secret-1", "value-1")),
+            CancellationToken.None
+        );
+        await AddAsync(CreateStream("stream-c", TenantB), CancellationToken.None);
+        await AddAsync(
+            CreateStream("stream-a", secrets: CreateSecret("secret-2", "value-2")),
+            CancellationToken.None
+        );
+        AmbientTenantAccessor.UseTenant(TenantA);
 
         var first = await ReadAsync(
-            store => store.GetPageAsync(new PageRequest { Limit = 2 }, CancellationToken.None),
+            store => store.GetPageAsync(new PageRequest { Limit = 1 }, CancellationToken.None),
             CancellationToken.None
         );
         var second = await ReadAsync(
             store =>
                 store.GetPageAsync(
+                    new PageRequest { Limit = 1, Cursor = first.NextCursor },
+                    CancellationToken.None
+                ),
+            CancellationToken.None
+        );
+
+        var streams = first.Items.Concat(second.Items).ToList();
+        Assert.Equal(["stream-b", "stream-a"], streams.Select(stream => stream.StreamId));
+        Assert.Equal(
+            ["value-1", "value-2"],
+            streams.SelectMany(stream => stream.SigningSecrets).Select(x => x.ProtectedValue)
+        );
+        Assert.Null(second.NextCursor);
+    }
+
+    #endregion
+
+    #region GetSummaryProjectionOrDefaultAsync Tests
+
+    [Fact]
+    public async Task GetSummaryProjectionOrDefaultAsync_WithTheSameStreamIdInAnotherTenant_ReturnsThisTenantsStream()
+    {
+        await AddAsync(CreateStream("stream-1", TenantA), CancellationToken.None);
+        await AddAsync(CreateStream("stream-1", TenantB), CancellationToken.None);
+        AmbientTenantAccessor.UseTenant(TenantB);
+
+        var projection = await ReadAsync(
+            store => store.GetSummaryProjectionOrDefaultAsync("stream-1", CancellationToken.None),
+            CancellationToken.None
+        );
+
+        var tenantProjection = Assert.IsType<AuditStreamSummaryProjection>(projection);
+        Assert.Equal(TenantB, tenantProjection.TenantId);
+    }
+
+    [Fact]
+    public async Task GetSummaryProjectionOrDefaultAsync_ForAnotherTenantsStream_ReturnsNull()
+    {
+        await AddAsync(CreateStream("stream-b", TenantB), CancellationToken.None);
+        AmbientTenantAccessor.UseTenant(TenantA);
+
+        var projection = await ReadAsync(
+            store => store.GetSummaryProjectionOrDefaultAsync("stream-b", CancellationToken.None),
+            CancellationToken.None
+        );
+
+        Assert.Null(projection);
+    }
+
+    #endregion
+
+    #region GetSummaryProjectionPageAsync Tests
+
+    // The page follows the surrogate keys, which the sequential generator mints in the order the streams are added.
+    [Fact]
+    public async Task GetSummaryProjectionPageAsync_Always_PagesTheTenantsStreamsInInsertionOrder()
+    {
+        await AddAsync(CreateStream("stream-c"), CancellationToken.None);
+        await AddAsync(CreateStream("stream-d", TenantB), CancellationToken.None);
+        await AddAsync(CreateStream("stream-a"), CancellationToken.None);
+        await AddAsync(CreateStream("stream-b"), CancellationToken.None);
+        AmbientTenantAccessor.UseTenant(TenantA);
+
+        var first = await ReadAsync(
+            store =>
+                store.GetSummaryProjectionPageAsync(
+                    new PageRequest { Limit = 2 },
+                    CancellationToken.None
+                ),
+            CancellationToken.None
+        );
+        var second = await ReadAsync(
+            store =>
+                store.GetSummaryProjectionPageAsync(
                     new PageRequest { Limit = 2, Cursor = first.NextCursor },
                     CancellationToken.None
                 ),
@@ -379,9 +508,10 @@ public sealed class AuditStreamStoreTests : IAsyncLifetime
         );
 
         Assert.Equal(
-            new[] { "stream-c", "stream-a", "stream-b" },
-            first.Items.Concat(second.Items).Select(stream => stream.StreamId)
+            ["stream-c", "stream-a", "stream-b"],
+            first.Items.Concat(second.Items).Select(projection => projection.StreamId)
         );
+        Assert.Null(second.NextCursor);
     }
 
     #endregion

@@ -35,7 +35,7 @@ public sealed class TeamStoreLifecycleTests : IAsyncLifetime
         DbContext.Database.EnsureCreated();
         KeyGenerator = Provider.GetRequiredService<ISurrogateKeyGenerator>();
         Store = new TeamStore(
-            Mock.Of<IStoreProvider>(),
+            new Mock<IStoreProvider>(MockBehavior.Strict).Object,
             KeyGenerator,
             TestPageCursorProtector.Instance,
             DbContext,
@@ -372,7 +372,7 @@ public sealed class TeamStoreLifecycleTests : IAsyncLifetime
         await using var provider = serviceCollection.BuildServiceProvider();
         var dbContext = provider.GetRequiredService<OpenIdDbContext>();
         var store = new TeamStore(
-            Mock.Of<IStoreProvider>(),
+            new Mock<IStoreProvider>(MockBehavior.Strict).Object,
             provider.GetRequiredService<ISurrogateKeyGenerator>(),
             TestPageCursorProtector.Instance,
             dbContext,
@@ -408,7 +408,7 @@ public sealed class TeamStoreLifecycleTests : IAsyncLifetime
         await using var provider = serviceCollection.BuildServiceProvider();
         var dbContext = provider.GetRequiredService<OpenIdDbContext>();
         var store = new TeamStore(
-            Mock.Of<IStoreProvider>(),
+            new Mock<IStoreProvider>(MockBehavior.Strict).Object,
             provider.GetRequiredService<ISurrogateKeyGenerator>(),
             TestPageCursorProtector.Instance,
             dbContext,

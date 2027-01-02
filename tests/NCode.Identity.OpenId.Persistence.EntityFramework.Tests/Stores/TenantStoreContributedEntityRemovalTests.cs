@@ -42,7 +42,7 @@ public sealed class TenantStoreContributedEntityRemovalTests : IAsyncLifetime
 
         var keyGenerator = Provider.GetRequiredService<ISurrogateKeyGenerator>();
         Store = new TenantStore(
-            Mock.Of<IStoreProvider>(),
+            new Mock<IStoreProvider>(MockBehavior.Strict).Object,
             keyGenerator,
             TestPageCursorProtector.Instance,
             DbContext

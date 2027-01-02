@@ -83,6 +83,7 @@ query never joins them, and a holder can't mistake it for an item that owns none
 | `ClientSummaryProjection`               | The management lists of a tenant's clients, a resource server's clients and a node's machine clients                |
 | `ResourceServerSummaryProjection`       | The management list of resource servers                                                                             |
 | `ConnectionSummaryProjection`           | The management list of connections and the local accounts' tenant transfer                                          |
+| `AuditStreamSummaryProjection`          | The management list of a tenant's audit streams and the read of one                                                 |
 | `ClientConfigurationProjection`         | `DefaultTenantConfigurationExporter`, whose document carries no secret                                              |
 | `ResourceServerConfigurationProjection` | `DefaultTenantConfigurationExporter`                                                                                |
 | `ConnectionConfigurationProjection`     | `DefaultTenantConfigurationExporter`                                                                                |
@@ -92,9 +93,43 @@ A store answers them from `GetSummaryProjectionPageAsync` and its siblings, and 
 settings document too, except a tenant's, from which a list resolves the tenant's environment
 ([ADR-1289](1289-a-tenant-declares-its-environment-type-which-selects-its-guardrails.md)).
 
-`IClientStore.GetPageAsync`, `IResourceServerStore.GetPageAsync` and `IConnectionStore.GetAllAsync` answer the full
-DTOs, because the tenant transfer exports the secrets they return. `ITenantStore` has no list read that answers a full
-`PersistedTenant`, since no reader uses one.
+An audit stream's answer shows which secrets sign its deliveries
+([ADR-1534](1534-a-tenants-audit-records-stream-to-its-endpoints-read-forward-from-the-audit-store-and-signed-as-standard-webhooks.md)),
+so the query of `AuditStreamSummaryProjection` joins the secrets' rows, and the projection holds an
+`AuditStreamSigningSecretProjection` for each: its identifier, creation and expiry, with no member for the protected
+value. `GetSummaryProjectionPageAsync` answers the list and `GetSummaryProjectionOrDefaultAsync` one stream. The
+delivery, which signs, and an update, a rotation or a removal of a stream read the full `PersistedAuditStream` through
+`GetOrDefaultAsync`, and the rewrap of a master key's data reads the protected values through
+`GetProtectedSigningSecretPageAsync`.
+
+`IClientStore.GetPageAsync`, `IResourceServerStore.GetPageAsync`, `IAuditStreamStore.GetPageAsync` and
+`IConnectionStore.GetAllAsync` answer the full DTOs, because the tenant transfer exports the secrets they return.
+`ITenantStore` has no list read that answers a full `PersistedTenant`, since no reader uses one.
+
+### Reads of secret metadata
+
+The list of an owner's secrets and the read of one show metadata, never a value
+([ADR-1050](1050-a-secret-is-generated-by-the-server-revealed-once-and-never-cached.md)), for a tenant, a client, a
+resource server and a connection alike. Their stores answer both from projections that hold a `SecretMetadataProjection`
+for each secret, with no member for `EncodedValue` or `PublicKey`, and track nothing:
+
+| Method of each owner's store         | Answer                                                             |
+| ------------------------------------ | ------------------------------------------------------------------ |
+| `GetSecretsProjectionOrDefaultAsync` | The owner, the concurrency token and the secrets, the oldest first |
+| `GetSecretProjectionOrDefaultAsync`  | The `SecretMetadataProjection` of one secret                       |
+
+The first answers a `TenantSecretsProjection`, `ClientSecretsProjection`, `ResourceServerSecretsProjection` or
+`ConnectionSecretsProjection`.
+
+A remote key's value is the reference `{Provider}:{KeyId}`, whose provider the answer shows and whose key identifier it
+never does ([ADR-1471](1471-a-tenants-signing-and-encryption-keys-can-be-held-in-a-key-management-service.md)). The
+query has the database read the provider's name from the reference, so the reference itself doesn't leave the database
+either, and no second column repeats what it says.
+
+The full `PersistedSecret` stays with the readers that use it. `GetSecretOrDefaultAsync` serves the public key, which a
+secret can hold as its value, and an update, a rotation or a deletion. `GetSecretsOrDefaultAsync` serves the tenant key
+rollover, a connection's credentials and a seed that replaces a client's secret, and `IResourceServerStore` has none,
+because the credential resolver reads the whole resource server.
 
 ### Evolving criteria
 
@@ -127,6 +162,8 @@ DTOs, because the tenant transfer exports the secrets they return. `ITenantStore
 - **Add criteria as positional or optional parameters.** It is the shortest edit for one more filter, but each addition
   changes the method signature and breaks source and binary compatibility for implementers and callers of a shipped
   store interface. Rejected.
+- **Store a remote key's provider in a column of its own.** The query would name the value in no expression, but two
+  columns would state one fact, and each writer of a secret would have to keep them equal. Rejected.
 - **Wrap every parameter in a DTO.** It would give one uniform shape, but a required identity key is the operation's
   subject and gains nothing from an optional bag of properties. Rejected.
 - The chosen design is discrete intent-named store methods that project what the caller needs, and init-only criteria
@@ -135,8 +172,10 @@ DTOs, because the tenant transfer exports the secrets they return. `ITenantStore
 ## Consequences
 
 - A new filtered read adds a discrete store method by default, and `GetPageAsync` stays for unfiltered pagination.
-- A list's cost doesn't grow with the secrets its items own, and a list of tenants, clients, resource servers or
-  connections reads their secrets only for a reader that uses them.
+- A list of tenants, clients, resource servers or connections costs the same however many secrets its items own, and
+  reads their secrets only for a reader that uses them. A page of audit streams reads the metadata of their signing
+  secrets, never a protected value.
+- The list of an owner's secrets and the read of one return no stored value, private or public, from the database.
 - A resource-server runtime read transfers only the enabled servers and columns it needs, and discovery, the client
   scope service and the scope description service all ignore disabled resource servers.
 - A store interface gains a criterion without breaking implementers or callers once the family ships, because the

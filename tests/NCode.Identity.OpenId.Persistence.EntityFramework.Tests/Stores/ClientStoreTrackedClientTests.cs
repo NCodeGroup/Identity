@@ -46,13 +46,13 @@ public sealed class ClientStoreTrackedClientTests : IAsyncLifetime
         DbContext.Database.EnsureCreated();
         var keyGenerator = Provider.GetRequiredService<ISurrogateKeyGenerator>();
         ClientGrantStore = new ClientGrantStore(
-            Mock.Of<IStoreProvider>(),
+            new Mock<IStoreProvider>(MockBehavior.Strict).Object,
             keyGenerator,
             TestPageCursorProtector.Instance,
             DbContext
         );
         Store = new ClientStore(
-            Mock.Of<IStoreProvider>(),
+            new Mock<IStoreProvider>(MockBehavior.Strict).Object,
             keyGenerator,
             TestPageCursorProtector.Instance,
             DbContext,
@@ -89,7 +89,7 @@ public sealed class ClientStoreTrackedClientTests : IAsyncLifetime
         DbContext.SeedTenant(keyGenerator, TenantId);
 
         var resourceServerStore = new ResourceServerStore(
-            Mock.Of<IStoreProvider>(),
+            new Mock<IStoreProvider>(MockBehavior.Strict).Object,
             keyGenerator,
             TestPageCursorProtector.Instance,
             DbContext

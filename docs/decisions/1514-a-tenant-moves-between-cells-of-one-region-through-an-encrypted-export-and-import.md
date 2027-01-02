@@ -61,16 +61,16 @@ tenant is created there instead.**
    format version, and a section's shape changes only with a new format version. The sections come from the
    `ITenantTransferContributor` strategy collection in `Order`: the core contributor carries the tenant row and its
    settings, its connections with their secrets, its clients with their secrets, its client grants, its resource servers
-   with their scopes and secrets, its own secrets and its tenant-level role assignments; the local accounts contributor
-   carries each local account, its claims and its password hash, through `ILocalAccountTransferStore`;
-   `LocalAccountTransferRecord` carries the hash on the public surface because the stores that implement the seam and
-   the contributor that reads it are separate packages, and it is a plain class whose `ToString()` writes none of it.
-   Secret values stay as their protected envelopes. `IMasterKeyTransfer` seals the owner's master keys to the same
-   recipient key, with the owner's root key reference when the tenant holds its own. A package is at most 64 MiB
-   (`TenantTransferLimits.MaxPackageBytes`), the tenant's local accounts included, and the export answers `422` for a
-   larger one, so a move's memory is bounded in both cells; the move offer recorded for it expires unused. The route is
-   authorized with `Operations.Update` at the platform node, writes the audit record `tenant.exported` and never logs
-   its response.
+   with their scopes and secrets, its own secrets, its tenant-level role assignments and its audit streams with their
+   signing secrets; the local accounts contributor carries each local account, its claims and its password hash, through
+   `ILocalAccountTransferStore`; `LocalAccountTransferRecord` carries the hash on the public surface because the stores
+   that implement the seam and the contributor that reads it are separate packages, and it is a plain class whose
+   `ToString()` writes none of it. Secret values stay as their protected envelopes. `IMasterKeyTransfer` seals the
+   owner's master keys to the same recipient key, with the owner's root key reference when the tenant holds its own. A
+   package is at most 64 MiB (`TenantTransferLimits.MaxPackageBytes`), the tenant's local accounts included, and the
+   export answers `422` for a larger one, so a move's memory is bounded in both cells; the move offer recorded for it
+   expires unused. The route is authorized with `Operations.Update` at the platform node, writes the audit record
+   `tenant.exported` and never logs its response.
 4. **The target imports the graph and rewraps the master key under its root.** `POST api/tenant-imports` takes the `kid`
    and the package in a request body of at most 64 MiB plus 64 KiB (`413` above it). It answers `422` for an empty
    `kid`, takes the private key once (`422` when it is gone), and answers `422` before it decrypts a package whose
@@ -88,11 +88,20 @@ tenant is created there instead.**
    answers `422` before any key is retagged, because the target's sweep lists only that location. When any part before
    the move fails, the import removes every section it imported and tags the remote keys back to the source cell before
    it answers. The tenant stays disabled, and the audit record `tenant.imported` names the source cell.
-5. **Some records travel and others do not.** The package carries the tenant's configuration, its secrets, its local
-   accounts and its master keys. Grants, consents, sessions, federated principals and identities are dropped, so each
-   person signs in again, and the dropped rows hold only what a sign-in recreates. Audit and usage records stay in the
-   source cell, in its region, until their retention ends
+5. **Some records travel and others do not.** The package carries the tenant's configuration, its audit streams, its
+   secrets, its local accounts and its master keys. Grants, consents, sessions, federated principals and identities are
+   dropped, so each person signs in again, and the dropped rows hold only what a sign-in recreates. Audit and usage
+   records stay in the source cell, in its region, until their retention ends
    ([ADR-1303](1303-audit-records-are-kept-in-an-indexed-store-that-each-replica-writes-in-batches.md)).
+   - **An audit stream travels whole but for its delivery state.** It keeps its identifier, its settings, its creation
+     time and its signing secrets, each with its expiry, so its receiver verifies the target's deliveries with the
+     secret it holds. `max_audit_streams` limits a creation, so a tenant keeps every stream it brings.
+   - **A stream starts in the target at its import.** Its delivery state is a position in the source's audit store
+     ([ADR-1534](1534-a-tenants-audit-records-stream-to-its-endpoints-read-forward-from-the-audit-store-and-signed-as-standard-webhooks.md)),
+     so the export leaves it out and the import gives the stream a state positioned at the time of the import. The
+     target can hold records of an earlier stay of the tenant, which its stream read then, so a position at the stream's
+     creation would send them again. The source's copy of the stream delivers the source's records until the release
+     removes it.
 6. **The directory placement changes, and the source deletes the tenant without retiring it.**
    - The export takes the target cell's name (`targetCell`) with the transfer key. It records a move offer from the
      source cell to the target cell through `ITenantDirectory.OfferMoveAsync`, valid for the transfer key's hour, and
@@ -177,6 +186,10 @@ tenant in the cell it moved to once the move completes.
   placement.
 - **A live move of an enabled tenant.** Rejected: writes during the export would be lost or need a replication protocol.
   Disabling the tenant for the move is short, explicit and testable.
+- **Dropping the audit streams.** Rejected: the tenant's SIEM would stop receiving records with no error on either side,
+  and a stream created again has another signing secret, which its receiver has to take.
+- **Refusing the release while a stream has records to deliver.** Rejected: an endpoint that fails would keep the tenant
+  in both cells for as long as it fails.
 - **A move across regions.** Rejected: a tenant's data stays in its cell's region, and the platform's hostnames carry
   the region. A new tenant is created in the other region.
 
@@ -192,6 +205,12 @@ tenant in the cell it moved to once the move completes.
   control-plane cell.
 - The source cell keeps the tenant's audit and usage records until their retention ends, while the target starts its
   own.
+- A record that the source's copy of an audit stream has not delivered when the release removes the copy is not
+  streamed, and stays in the source's audit store. The records of the export and the release are two of them when the
+  move runs through without a pause, because a stream reads a record only after `OpenId:AuditRecords:StreamSettleDelay`.
+  An operator who pauses between the disable and the export gives each stream whose endpoint accepts its deliveries the
+  time to send what the tenant recorded before the move. A stream that is behind, or that waits to retry a failed
+  delivery, needs a longer pause.
 - The operator who moves a tenant holds the `Update` operation at the platform node in both cells, and each cell
   authenticates to the directory as its own machine client.
 - The transfer key lives in a record of the target cell's coordination, so a node other than the one that issued it can
@@ -228,4 +247,5 @@ tenant in the cell it moved to once the move completes.
   [ADR-1411](1411-a-platform-is-a-global-directory-over-independent-cells-and-a-cells-tenants-share-one-database.md),
   [ADR-1414](1414-a-tenant-can-wrap-its-master-keys-under-a-root-key-it-controls.md),
   [ADR-1478](1478-a-background-job-destroys-the-key-management-service-keys-that-no-stored-secret-names.md),
-  [ADR-1495](1495-the-hosted-platform-runs-customer-environments-as-tenants-on-production-under-the-ncodeid-net-platform-domain.md)
+  [ADR-1495](1495-the-hosted-platform-runs-customer-environments-as-tenants-on-production-under-the-ncodeid-net-platform-domain.md),
+  [ADR-1534](1534-a-tenants-audit-records-stream-to-its-endpoints-read-forward-from-the-audit-store-and-signed-as-standard-webhooks.md)

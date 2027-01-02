@@ -14441,6 +14441,42 @@
       "package": "NCode.Identity.OpenId.Messages.Abstractions"
     },
     {
+      "id": "ncode-identity-openid-persistence-datacontracts-auditstreamdeliveryprojection",
+      "group": "ncode-identity-openid-persistence-abstractions",
+      "type": "AuditStreamDeliveryProjection",
+      "member": null,
+      "signatures": [
+        "public sealed class AuditStreamDeliveryProjection"
+      ],
+      "summary": "Contains a read projection of an audit stream's delivery state for a reader that shows how the stream's deliveries fare. It has no member for the stream's position or lease, which only the delivery uses.",
+      "page": "/packages/openid/",
+      "package": "NCode.Identity.OpenId.Persistence.Abstractions"
+    },
+    {
+      "id": "ncode-identity-openid-persistence-datacontracts-auditstreamsigningsecretprojection",
+      "group": "ncode-identity-openid-persistence-abstractions",
+      "type": "AuditStreamSigningSecretProjection",
+      "member": null,
+      "signatures": [
+        "public sealed class AuditStreamSigningSecretProjection"
+      ],
+      "summary": "Contains a read projection of an audit stream's signing secret for a reader that shows the secret's metadata. It has no member for the secret's protected value, so its query reads none.",
+      "page": "/packages/openid/",
+      "package": "NCode.Identity.OpenId.Persistence.Abstractions"
+    },
+    {
+      "id": "ncode-identity-openid-persistence-datacontracts-auditstreamsummaryprojection",
+      "group": "ncode-identity-openid-persistence-abstractions",
+      "type": "AuditStreamSummaryProjection",
+      "member": null,
+      "signatures": [
+        "public sealed class AuditStreamSummaryProjection"
+      ],
+      "summary": "Contains a read projection of an audit stream for a reader that shows the stream, with the metadata of its signing secrets and the progress of its deliveries. It has no member for a signing secret's protected value, so its query reads none.",
+      "page": "/packages/openid/",
+      "package": "NCode.Identity.OpenId.Persistence.Abstractions"
+    },
+    {
       "id": "ncode-identity-openid-persistence-datacontracts-basepersistedclientresource",
       "group": "ncode-identity-openid-persistence-abstractions",
       "type": "BasePersistedClientResource",
@@ -14537,6 +14573,18 @@
       "package": "NCode.Identity.OpenId.Persistence.Abstractions"
     },
     {
+      "id": "ncode-identity-openid-persistence-datacontracts-clientsecretsprojection",
+      "group": "ncode-identity-openid-persistence-abstractions",
+      "type": "ClientSecretsProjection",
+      "member": null,
+      "signatures": [
+        "public sealed class ClientSecretsProjection"
+      ],
+      "summary": "Contains a read projection of the secrets that a client owns for a reader that shows their metadata.",
+      "page": "/packages/openid/",
+      "package": "NCode.Identity.OpenId.Persistence.Abstractions"
+    },
+    {
       "id": "ncode-identity-openid-persistence-datacontracts-clientsummaryprojection",
       "group": "ncode-identity-openid-persistence-abstractions",
       "type": "ClientSummaryProjection",
@@ -14557,6 +14605,18 @@
         "public sealed class ConnectionConfigurationProjection"
       ],
       "summary": "Contains a read projection of a connection's configuration for a reader that copies connections without their credentials. It has no member for the connection's secrets, so a holder can't mistake it for a connection that owns none.",
+      "page": "/packages/openid/",
+      "package": "NCode.Identity.OpenId.Persistence.Abstractions"
+    },
+    {
+      "id": "ncode-identity-openid-persistence-datacontracts-connectionsecretsprojection",
+      "group": "ncode-identity-openid-persistence-abstractions",
+      "type": "ConnectionSecretsProjection",
+      "member": null,
+      "signatures": [
+        "public sealed class ConnectionSecretsProjection"
+      ],
+      "summary": "Contains a read projection of the secrets that a connection owns for a reader that shows their metadata.",
       "page": "/packages/openid/",
       "package": "NCode.Identity.OpenId.Persistence.Abstractions"
     },
@@ -15233,6 +15293,18 @@
       "package": "NCode.Identity.OpenId.Persistence.Abstractions"
     },
     {
+      "id": "ncode-identity-openid-persistence-datacontracts-resourceserversecretsprojection",
+      "group": "ncode-identity-openid-persistence-abstractions",
+      "type": "ResourceServerSecretsProjection",
+      "member": null,
+      "signatures": [
+        "public sealed class ResourceServerSecretsProjection"
+      ],
+      "summary": "Contains a read projection of the secrets that a resource server owns for a reader that shows their metadata.",
+      "page": "/packages/openid/",
+      "package": "NCode.Identity.OpenId.Persistence.Abstractions"
+    },
+    {
       "id": "ncode-identity-openid-persistence-datacontracts-resourceserversummaryprojection",
       "group": "ncode-identity-openid-persistence-abstractions",
       "type": "ResourceServerSummaryProjection",
@@ -15253,6 +15325,18 @@
         "public static class TenantKeyCustody"
       ],
       "summary": "Contains the values of a tenant's key-custody fence, which says whether this cell may use the tenant's keys while a move to or from another cell is in flight. The set is closed: a move has two sides, and the cell holding the keys is the third state.",
+      "page": "/packages/openid/",
+      "package": "NCode.Identity.OpenId.Persistence.Abstractions"
+    },
+    {
+      "id": "ncode-identity-openid-persistence-datacontracts-tenantsecretsprojection",
+      "group": "ncode-identity-openid-persistence-abstractions",
+      "type": "TenantSecretsProjection",
+      "member": null,
+      "signatures": [
+        "public sealed class TenantSecretsProjection"
+      ],
+      "summary": "Contains a read projection of the secrets that an OpenID tenant owns for a reader that shows their metadata.",
       "page": "/packages/openid/",
       "package": "NCode.Identity.OpenId.Persistence.Abstractions"
     },
@@ -18109,6 +18193,18 @@
         "public static class PersistedSecretExtensions"
       ],
       "summary": "Provides extension methods for `PersistedSecret`: whether its public key is at hand, and where it stands in its lifecycle at an instant.",
+      "page": "/packages/secrets/",
+      "package": "NCode.Identity.Secrets.Persistence.Abstractions"
+    },
+    {
+      "id": "ncode-identity-secrets-persistence-datacontracts-secretmetadataprojection",
+      "group": "ncode-identity-secrets-persistence-abstractions",
+      "type": "SecretMetadataProjection",
+      "member": null,
+      "signatures": [
+        "public sealed class SecretMetadataProjection"
+      ],
+      "summary": "Contains a read projection of a secret for a reader that shows the secret's metadata. It has no member for the secret's stored value or its public half, so its query returns neither.",
       "page": "/packages/secrets/",
       "package": "NCode.Identity.Secrets.Persistence.Abstractions"
     },

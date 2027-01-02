@@ -542,6 +542,36 @@ NCode.Identity.Secrets.Persistence.DataContracts.PersistedOwnerRootKey.Validated
 NCode.Identity.Secrets.Persistence.DataContracts.PersistedOwnerRootKey.PersistedOwnerRootKey() -> void
 NCode.Identity.Secrets.Persistence.DataContracts.PersistedMasterKey.RootKeyReference.get -> string?
 NCode.Identity.Secrets.Persistence.DataContracts.PersistedMasterKey.RootKeyReference.set -> void
+NCode.Identity.Secrets.Persistence.DataContracts.SecretMetadataProjection
+NCode.Identity.Secrets.Persistence.DataContracts.SecretMetadataProjection.ActivatesWhen.get -> System.DateTimeOffset
+NCode.Identity.Secrets.Persistence.DataContracts.SecretMetadataProjection.ActivatesWhen.init -> void
+NCode.Identity.Secrets.Persistence.DataContracts.SecretMetadataProjection.Algorithm.get -> string?
+NCode.Identity.Secrets.Persistence.DataContracts.SecretMetadataProjection.Algorithm.init -> void
+NCode.Identity.Secrets.Persistence.DataContracts.SecretMetadataProjection.ConcurrencyToken.get -> string!
+NCode.Identity.Secrets.Persistence.DataContracts.SecretMetadataProjection.ConcurrencyToken.init -> void
+NCode.Identity.Secrets.Persistence.DataContracts.SecretMetadataProjection.CreatedWhen.get -> System.DateTimeOffset
+NCode.Identity.Secrets.Persistence.DataContracts.SecretMetadataProjection.CreatedWhen.init -> void
+NCode.Identity.Secrets.Persistence.DataContracts.SecretMetadataProjection.ExpiresWhen.get -> System.DateTimeOffset
+NCode.Identity.Secrets.Persistence.DataContracts.SecretMetadataProjection.ExpiresWhen.init -> void
+NCode.Identity.Secrets.Persistence.DataContracts.SecretMetadataProjection.KeyId.get -> string?
+NCode.Identity.Secrets.Persistence.DataContracts.SecretMetadataProjection.KeyId.init -> void
+NCode.Identity.Secrets.Persistence.DataContracts.SecretMetadataProjection.KeySizeBits.get -> int
+NCode.Identity.Secrets.Persistence.DataContracts.SecretMetadataProjection.KeySizeBits.init -> void
+NCode.Identity.Secrets.Persistence.DataContracts.SecretMetadataProjection.ManagedBy.get -> string?
+NCode.Identity.Secrets.Persistence.DataContracts.SecretMetadataProjection.ManagedBy.init -> void
+NCode.Identity.Secrets.Persistence.DataContracts.SecretMetadataProjection.RemoteKeyProvider.get -> string?
+NCode.Identity.Secrets.Persistence.DataContracts.SecretMetadataProjection.RemoteKeyProvider.init -> void
+NCode.Identity.Secrets.Persistence.DataContracts.SecretMetadataProjection.RetiresWhen.get -> System.DateTimeOffset
+NCode.Identity.Secrets.Persistence.DataContracts.SecretMetadataProjection.RetiresWhen.init -> void
+NCode.Identity.Secrets.Persistence.DataContracts.SecretMetadataProjection.SecretEncoding.get -> string!
+NCode.Identity.Secrets.Persistence.DataContracts.SecretMetadataProjection.SecretEncoding.init -> void
+NCode.Identity.Secrets.Persistence.DataContracts.SecretMetadataProjection.SecretId.get -> string!
+NCode.Identity.Secrets.Persistence.DataContracts.SecretMetadataProjection.SecretId.init -> void
+NCode.Identity.Secrets.Persistence.DataContracts.SecretMetadataProjection.SecretMetadataProjection() -> void
+NCode.Identity.Secrets.Persistence.DataContracts.SecretMetadataProjection.SecretType.get -> string!
+NCode.Identity.Secrets.Persistence.DataContracts.SecretMetadataProjection.SecretType.init -> void
+NCode.Identity.Secrets.Persistence.DataContracts.SecretMetadataProjection.Use.get -> string?
+NCode.Identity.Secrets.Persistence.DataContracts.SecretMetadataProjection.Use.init -> void
 NCode.Identity.Secrets.Persistence.Protection.OwnerRootKeyStates
 const NCode.Identity.Secrets.Persistence.Protection.OwnerRootKeyStates.Active = "active" -> string!
 const NCode.Identity.Secrets.Persistence.Protection.OwnerRootKeyStates.Removing = "removing" -> string!

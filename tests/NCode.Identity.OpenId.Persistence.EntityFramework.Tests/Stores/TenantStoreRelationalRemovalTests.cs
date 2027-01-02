@@ -40,19 +40,19 @@ public sealed class TenantStoreRelationalRemovalTests : IAsyncLifetime
 
         var keyGenerator = Provider.GetRequiredService<ISurrogateKeyGenerator>();
         Store = new TenantStore(
-            Mock.Of<IStoreProvider>(),
+            new Mock<IStoreProvider>(MockBehavior.Strict).Object,
             keyGenerator,
             TestPageCursorProtector.Instance,
             DbContext
         );
         ResourceServerStore = new ResourceServerStore(
-            Mock.Of<IStoreProvider>(),
+            new Mock<IStoreProvider>(MockBehavior.Strict).Object,
             keyGenerator,
             TestPageCursorProtector.Instance,
             DbContext
         );
         RoleAssignmentStore = new RoleAssignmentStore(
-            Mock.Of<IStoreProvider>(),
+            new Mock<IStoreProvider>(MockBehavior.Strict).Object,
             keyGenerator,
             TestPageCursorProtector.Instance,
             DbContext
@@ -187,25 +187,25 @@ public sealed class TenantStoreRelationalRemovalTests : IAsyncLifetime
     {
         var keyGenerator = Provider.GetRequiredService<ISurrogateKeyGenerator>();
         var grantStore = new GrantStore(
-            Mock.Of<IStoreProvider>(),
+            new Mock<IStoreProvider>(MockBehavior.Strict).Object,
             keyGenerator,
             TestPageCursorProtector.Instance,
             DbContext
         );
         var principalStore = new FederatedPrincipalStore(
-            Mock.Of<IStoreProvider>(),
+            new Mock<IStoreProvider>(MockBehavior.Strict).Object,
             keyGenerator,
             TestPageCursorProtector.Instance,
             DbContext
         );
         var connectionStore = new ConnectionStore(
-            Mock.Of<IStoreProvider>(),
+            new Mock<IStoreProvider>(MockBehavior.Strict).Object,
             keyGenerator,
             TestPageCursorProtector.Instance,
             DbContext
         );
         var identityStore = new FederatedIdentityStore(
-            Mock.Of<IStoreProvider>(),
+            new Mock<IStoreProvider>(MockBehavior.Strict).Object,
             keyGenerator,
             TestPageCursorProtector.Instance,
             DbContext
@@ -451,7 +451,11 @@ public sealed class TenantStoreRelationalRemovalTests : IAsyncLifetime
         await SeedTenantWithSystemRowsAsync(TenantOneId, CancellationToken.None);
         var day = new DateOnly(2026, 10, 21);
         var keyGenerator = Provider.GetRequiredService<ISurrogateKeyGenerator>();
-        var usageStore = new TenantUsageStore(Mock.Of<IStoreProvider>(), keyGenerator, DbContext);
+        var usageStore = new TenantUsageStore(
+            new Mock<IStoreProvider>(MockBehavior.Strict).Object,
+            keyGenerator,
+            DbContext
+        );
         await usageStore.AddAsync(
             Guid.NewGuid(),
             1,

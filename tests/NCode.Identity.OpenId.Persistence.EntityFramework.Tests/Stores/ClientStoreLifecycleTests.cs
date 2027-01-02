@@ -31,13 +31,13 @@ public sealed class ClientStoreLifecycleTests : IAsyncLifetime
         DbContext = Provider.GetRequiredService<OpenIdDbContext>();
         var keyGenerator = Provider.GetRequiredService<ISurrogateKeyGenerator>();
         TenantStore = new TenantStore(
-            Mock.Of<IStoreProvider>(),
+            new Mock<IStoreProvider>(MockBehavior.Strict).Object,
             keyGenerator,
             TestPageCursorProtector.Instance,
             DbContext
         );
         Store = new ClientStore(
-            Mock.Of<IStoreProvider>(),
+            new Mock<IStoreProvider>(MockBehavior.Strict).Object,
             keyGenerator,
             TestPageCursorProtector.Instance,
             DbContext,
@@ -208,7 +208,7 @@ public sealed class ClientStoreLifecycleTests : IAsyncLifetime
     {
         await SeedClientAsync([], CancellationToken.None);
         var roleAssignmentStore = new RoleAssignmentStore(
-            Mock.Of<IStoreProvider>(),
+            new Mock<IStoreProvider>(MockBehavior.Strict).Object,
             Provider.GetRequiredService<ISurrogateKeyGenerator>(),
             TestPageCursorProtector.Instance,
             DbContext
@@ -249,7 +249,7 @@ public sealed class ClientStoreLifecycleTests : IAsyncLifetime
         Assert.NotNull(client);
         var principalId = client.PrincipalId;
         var roleAssignmentStore = new RoleAssignmentStore(
-            Mock.Of<IStoreProvider>(),
+            new Mock<IStoreProvider>(MockBehavior.Strict).Object,
             Provider.GetRequiredService<ISurrogateKeyGenerator>(),
             TestPageCursorProtector.Instance,
             DbContext

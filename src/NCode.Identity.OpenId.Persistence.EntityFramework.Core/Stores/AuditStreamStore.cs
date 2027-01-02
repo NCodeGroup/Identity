@@ -32,6 +32,48 @@ internal sealed class AuditStreamStore(
         "The audit stream has been modified by another process. Please reload and try again.";
 
     /// <summary>
+    /// Gets the columns that a reader that shows a stream reads, with the surrogate key that a page continues from. Of
+    /// each signing secret the query reads the metadata, never the protected value, and it tracks nothing.
+    /// </summary>
+    private static Expression<
+        Func<AuditStreamEntity, ProjectionRow<AuditStreamSummaryProjection>>
+    > SummaryRow { get; } =
+        entity => new ProjectionRow<AuditStreamSummaryProjection>
+        {
+            Id = entity.Id,
+            Projection = new AuditStreamSummaryProjection
+            {
+                TenantId = entity.Tenant.TenantId,
+                StreamId = entity.StreamId,
+                ConcurrencyToken = entity.ConcurrencyToken,
+                DisplayName = entity.DisplayName,
+                Endpoint = entity.Endpoint,
+                IsEnabled = entity.IsEnabled,
+                CreatedTime = entity.CreatedTime,
+                SigningSecrets = entity
+                    .SigningSecrets.OrderBy(secret => secret.Id)
+                    .Select(secret => new AuditStreamSigningSecretProjection
+                    {
+                        SecretId = secret.SecretId,
+                        CreatedTime = secret.CreatedTime,
+                        ExpiryTime = secret.ExpiryTime,
+                    })
+                    .ToList(),
+                Delivery =
+                    entity.State == null
+                        ? null
+                        : new AuditStreamDeliveryProjection
+                        {
+                            NextAttemptTime = entity.State.NextAttemptTime,
+                            ConsecutiveFailures = entity.State.ConsecutiveFailures,
+                            LastDeliveryTime = entity.State.LastDeliveryTime,
+                            LastFailureTime = entity.State.LastFailureTime,
+                            LastError = entity.State.LastError,
+                        },
+            },
+        };
+
+    /// <summary>
     /// Maps the delivery state entity of an audit stream to its persisted model.
     /// </summary>
     /// <param name="entity">The entity to map.</param>
@@ -57,6 +99,24 @@ internal sealed class AuditStreamStore(
             LeaseHolder = entity.LeaseHolder,
             LeaseExpiryTime = entity.LeaseExpiryTime,
             ConcurrencyToken = entity.ConcurrencyToken,
+        };
+
+    /// <summary>
+    /// Creates the delivery state of a stream that starts at its creation: the first delivery is due at once and reads
+    /// the records stored since then.
+    /// </summary>
+    /// <param name="stream">The stream to create the state for.</param>
+    /// <returns>The persisted delivery state.</returns>
+    private static PersistedAuditStreamState CreateInitialState(PersistedAuditStream stream) =>
+        new()
+        {
+            TenantId = stream.TenantId,
+            StreamId = stream.StreamId,
+            PositionStoredTime = stream.CreatedTime,
+            PositionEventId = Guid.Empty,
+            NextAttemptTime = stream.CreatedTime,
+            ConsecutiveFailures = 0,
+            ConcurrencyToken = string.Empty,
         };
 
     /// <inheritdoc />
@@ -97,8 +157,7 @@ internal sealed class AuditStreamStore(
             CreatedTime = entity.CreatedTime,
             ConcurrencyToken = entity.ConcurrencyToken,
             SigningSecrets = entity
-                .SigningSecrets.OrderBy(secret => secret.CreatedTime)
-                .ThenBy(secret => secret.SecretId, StringComparer.Ordinal)
+                .SigningSecrets.OrderBy(secret => secret.Id)
                 .Select(secret => new PersistedAuditStreamSigningSecret
                 {
                     SecretId = secret.SecretId,
@@ -181,6 +240,29 @@ internal sealed class AuditStreamStore(
     }
 
     /// <inheritdoc />
+    public async ValueTask<AuditStreamSummaryProjection?> GetSummaryProjectionOrDefaultAsync(
+        string streamId,
+        CancellationToken cancellationToken
+    )
+    {
+        return await DbContext
+            .AuditStreams.Where(entity => entity.StreamId == streamId)
+            .Select(SummaryRow)
+            .Select(row => row.Projection)
+            .SingleOrDefaultAsync(cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public async ValueTask<PagedResult<AuditStreamSummaryProjection>> GetSummaryProjectionPageAsync(
+        PageRequest page,
+        CancellationToken cancellationToken
+    )
+    {
+        var rows = DbContext.AuditStreams.Select(SummaryRow);
+        return await GetProjectionPageAsync(rows, page, cancellationToken);
+    }
+
+    /// <inheritdoc />
     public async ValueTask<int> CountAsync(CancellationToken cancellationToken)
     {
         return await DbContext.AuditStreams.CountAsync(cancellationToken);
@@ -222,18 +304,24 @@ internal sealed class AuditStreamStore(
             await DbContext.AuditStreamSigningSecrets.AddAsync(secretEntity, cancellationToken);
         }
 
-        // The stream's first delivery is due at once and reads the records stored since its creation.
+        var state = stream.State ?? CreateInitialState(stream);
+        state.ConcurrencyToken = NextConcurrencyToken();
         var stateEntity = new AuditStreamStateEntity
         {
             Id = NextId(),
             TenantId = tenantEntity.Id,
             NormalizedTenantId = tenantEntity.NormalizedTenantId,
             AuditStreamId = streamEntity.Id,
-            PositionStoredTime = createdTime,
-            PositionEventId = Guid.Empty,
-            NextAttemptTime = createdTime,
-            ConsecutiveFailures = 0,
-            ConcurrencyToken = NextConcurrencyToken(),
+            PositionStoredTime = state.PositionStoredTime.ToUniversalTime(),
+            PositionEventId = state.PositionEventId,
+            NextAttemptTime = state.NextAttemptTime.ToUniversalTime(),
+            ConsecutiveFailures = state.ConsecutiveFailures,
+            LastDeliveryTime = state.LastDeliveryTime?.ToUniversalTime(),
+            LastFailureTime = state.LastFailureTime?.ToUniversalTime(),
+            LastError = state.LastError,
+            LeaseHolder = state.LeaseHolder,
+            LeaseExpiryTime = state.LeaseExpiryTime?.ToUniversalTime(),
+            ConcurrencyToken = state.ConcurrencyToken,
             Tenant = tenantEntity,
             AuditStream = streamEntity,
         };

@@ -233,18 +233,6 @@ public interface IResourceServerStore : IStore<PersistedResourceServer>
     );
 
     /// <summary>
-    /// Attempts to get the collection of secrets owned by a resource server.
-    /// </summary>
-    /// <param name="resourceServerId">The opaque identifier of the resource server.</param>
-    /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
-    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing the
-    /// <see cref="PersistedResourceServerSecrets"/> if the resource server was found; otherwise <c>null</c>.</returns>
-    ValueTask<PersistedResourceServerSecrets?> GetSecretsOrDefaultAsync(
-        string resourceServerId,
-        CancellationToken cancellationToken
-    );
-
-    /// <summary>
     /// Attempts to get a single secret owned by a resource server.
     /// </summary>
     /// <param name="resourceServerId">The opaque identifier of the resource server.</param>
@@ -253,6 +241,35 @@ public interface IResourceServerStore : IStore<PersistedResourceServer>
     /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing the
     /// <see cref="PersistedResourceServerSecret"/> if found; otherwise <c>null</c>.</returns>
     ValueTask<PersistedResourceServerSecret?> GetSecretOrDefaultAsync(
+        string resourceServerId,
+        string secretId,
+        CancellationToken cancellationToken
+    );
+
+    /// <summary>
+    /// Attempts to get a projection of the secrets of a resource server, with their metadata, the oldest first. The
+    /// result carries no secret's value, and it reads the database, so it omits a secret added earlier in the same unit
+    /// of work.
+    /// </summary>
+    /// <param name="resourceServerId">The opaque identifier of the resource server.</param>
+    /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
+    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing the
+    /// <see cref="ResourceServerSecretsProjection"/> if the resource server was found; otherwise <c>null</c>.</returns>
+    ValueTask<ResourceServerSecretsProjection?> GetSecretsProjectionOrDefaultAsync(
+        string resourceServerId,
+        CancellationToken cancellationToken
+    );
+
+    /// <summary>
+    /// Attempts to get a projection of one secret of a resource server, with its metadata. The result carries no value
+    /// of the secret, and it reads the database, so it omits a secret added earlier in the same unit of work.
+    /// </summary>
+    /// <param name="resourceServerId">The opaque identifier of the resource server.</param>
+    /// <param name="secretId">The identifier of the secret.</param>
+    /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
+    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing the
+    /// <see cref="SecretMetadataProjection"/> if found; otherwise <c>null</c>.</returns>
+    ValueTask<SecretMetadataProjection?> GetSecretProjectionOrDefaultAsync(
         string resourceServerId,
         string secretId,
         CancellationToken cancellationToken

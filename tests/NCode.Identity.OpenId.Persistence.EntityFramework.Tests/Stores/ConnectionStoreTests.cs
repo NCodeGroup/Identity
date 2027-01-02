@@ -40,13 +40,13 @@ public sealed class ConnectionStoreTests : IAsyncLifetime
         DbContext = Provider.GetRequiredService<OpenIdDbContext>();
         var keyGenerator = Provider.GetRequiredService<ISurrogateKeyGenerator>();
         TenantStore = new TenantStore(
-            Mock.Of<IStoreProvider>(),
+            new Mock<IStoreProvider>(MockBehavior.Strict).Object,
             keyGenerator,
             TestPageCursorProtector.Instance,
             DbContext
         );
         Store = new ConnectionStore(
-            Mock.Of<IStoreProvider>(),
+            new Mock<IStoreProvider>(MockBehavior.Strict).Object,
             keyGenerator,
             TestPageCursorProtector.Instance,
             DbContext
@@ -596,7 +596,7 @@ public sealed class ConnectionStoreTests : IAsyncLifetime
         await AddAndSaveAsync(CreateConnection(), CancellationToken.None);
         await AddAndSaveAsync(CreateConnection("conn-2", "other"), CancellationToken.None);
         var roleAssignmentStore = new RoleAssignmentStore(
-            Mock.Of<IStoreProvider>(),
+            new Mock<IStoreProvider>(MockBehavior.Strict).Object,
             Provider.GetRequiredService<ISurrogateKeyGenerator>(),
             TestPageCursorProtector.Instance,
             DbContext

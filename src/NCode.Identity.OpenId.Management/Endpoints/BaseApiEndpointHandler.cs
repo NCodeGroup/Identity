@@ -357,16 +357,22 @@ internal abstract class BaseApiEndpointHandler : ManagementApiEndpointHandler
     }
 
     /// <summary>
-    /// Maps a collection of <see cref="PersistedSecret"/> instances to their <see cref="SecretResource"/>
-    /// representations.
+    /// Maps the metadata of an owner's secrets to their <see cref="SecretResource"/> representations.
     /// </summary>
-    /// <param name="secrets">The collection of <see cref="PersistedSecret"/> instances to map.</param>
+    /// <param name="secrets">The <see cref="SecretMetadataProjection"/> instances to map.</param>
     /// <returns>The mapped read-only collection of <see cref="SecretResource"/> instances.</returns>
     internal virtual IReadOnlyCollection<SecretResource> ToSecretsResource(
-        IReadOnlyCollection<PersistedSecret> secrets
+        IReadOnlyList<SecretMetadataProjection> secrets
     )
     {
-        return secrets.Select(ToSecretResource).ToList();
+        var resources = new List<SecretResource>(secrets.Count);
+        foreach (var secret in secrets)
+        {
+            var resource = ToSecretResource(secret);
+            resources.Add(resource);
+        }
+
+        return resources;
     }
 
     /// <summary>
@@ -376,10 +382,38 @@ internal abstract class BaseApiEndpointHandler : ManagementApiEndpointHandler
     /// <returns>The mapped <see cref="SecretResource"/>.</returns>
     internal virtual SecretResource ToSecretResource(PersistedSecret secret)
     {
+        var projection = new SecretMetadataProjection
+        {
+            SecretId = secret.SecretId,
+            KeyId = secret.KeyId,
+            ConcurrencyToken = secret.ConcurrencyToken,
+            Use = secret.Use,
+            Algorithm = secret.Algorithm,
+            CreatedWhen = secret.CreatedWhen,
+            ActivatesWhen = secret.ActivatesWhen,
+            RetiresWhen = secret.RetiresWhen,
+            ExpiresWhen = secret.ExpiresWhen,
+            SecretType = secret.SecretType,
+            SecretEncoding = secret.SecretEncoding,
+            ManagedBy = secret.ManagedBy,
+            KeySizeBits = secret.KeySizeBits,
+            RemoteKeyProvider = GetRemoteKeyProvider(secret),
+        };
+        return ToSecretResource(projection);
+    }
+
+    /// <summary>
+    /// Maps a secret's metadata to its <see cref="SecretResource"/> representation. A key without a <c>kid</c> of its
+    /// own is identified by its secret identifier.
+    /// </summary>
+    /// <param name="secret">The <see cref="SecretMetadataProjection"/> to map.</param>
+    /// <returns>The mapped <see cref="SecretResource"/>.</returns>
+    internal virtual SecretResource ToSecretResource(SecretMetadataProjection secret)
+    {
         return new SecretResource
         {
             SecretId = secret.SecretId,
-            KeyId = GetKeyId(secret),
+            KeyId = secret.KeyId ?? secret.SecretId,
             ConcurrencyToken = secret.ConcurrencyToken,
             Use = secret.Use,
             Algorithm = secret.Algorithm,
@@ -391,7 +425,7 @@ internal abstract class BaseApiEndpointHandler : ManagementApiEndpointHandler
             KeySizeBits = secret.KeySizeBits,
             ManagedBy = secret.ManagedBy,
             IsVerifier = SecretEncodings.IsVerifier(secret.SecretEncoding),
-            RemoteKeyProvider = GetRemoteKeyProvider(secret),
+            RemoteKeyProvider = secret.RemoteKeyProvider,
         };
     }
 

@@ -729,24 +729,6 @@ internal class ResourceServerStore(
     }
 
     /// <inheritdoc />
-    public async ValueTask<PersistedResourceServerSecrets?> GetSecretsOrDefaultAsync(
-        string resourceServerId,
-        CancellationToken cancellationToken
-    )
-    {
-        var resourceServerEntity = await GetEntityOrDefaultAsync(
-            resourceServerId,
-            cancellationToken
-        );
-        if (resourceServerEntity is null)
-        {
-            return null;
-        }
-
-        return MapSecrets(resourceServerEntity);
-    }
-
-    /// <inheritdoc />
     public async ValueTask<PersistedResourceServerSecret?> GetSecretOrDefaultAsync(
         string resourceServerId,
         string secretId,
@@ -781,6 +763,54 @@ internal class ResourceServerStore(
             ResourceServerId = row.ResourceServerId,
             Value = MapToPersistedSecret(row.Secret),
         };
+    }
+
+    /// <inheritdoc />
+    public async ValueTask<ResourceServerSecretsProjection?> GetSecretsProjectionOrDefaultAsync(
+        string resourceServerId,
+        CancellationToken cancellationToken
+    )
+    {
+        var normalizedResourceServerId = Normalize(resourceServerId);
+
+        return await DbContext
+            .ResourceServers.Where(resourceServer =>
+                resourceServer.NormalizedResourceServerId == normalizedResourceServerId
+            )
+            .Select(resourceServer => new ResourceServerSecretsProjection
+            {
+                TenantId = resourceServer.Tenant.TenantId,
+                ResourceServerId = resourceServer.ResourceServerId,
+                ConcurrencyToken = resourceServer.SecretsConcurrencyToken,
+                Secrets = resourceServer
+                    .Secrets.Select(resourceServerSecret => resourceServerSecret.Secret)
+                    .AsQueryable()
+                    .OrderBy(secret => secret.Id)
+                    .Select(SecretProjections.Metadata)
+                    .ToList(),
+            })
+            .SingleOrDefaultAsync(cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public async ValueTask<SecretMetadataProjection?> GetSecretProjectionOrDefaultAsync(
+        string resourceServerId,
+        string secretId,
+        CancellationToken cancellationToken
+    )
+    {
+        var normalizedResourceServerId = Normalize(resourceServerId);
+        var normalizedSecretId = Normalize(secretId);
+
+        return await DbContext
+            .ResourceServerSecrets.Where(resourceServerSecret =>
+                resourceServerSecret.ResourceServer.NormalizedResourceServerId
+                    == normalizedResourceServerId
+                && resourceServerSecret.Secret.NormalizedSecretId == normalizedSecretId
+            )
+            .Select(resourceServerSecret => resourceServerSecret.Secret)
+            .Select(SecretProjections.Metadata)
+            .SingleOrDefaultAsync(cancellationToken);
     }
 
     /// <inheritdoc />

@@ -51,7 +51,7 @@ public sealed class TenantIssuerIndexTests : IAsyncLifetime
         var context = scope.ServiceProvider.GetRequiredService<OpenIdDbContext>();
         var keyGenerator = Provider.GetRequiredService<ISurrogateKeyGenerator>();
         var store = new TenantStore(
-            Mock.Of<IStoreProvider>(),
+            new Mock<IStoreProvider>(MockBehavior.Strict).Object,
             keyGenerator,
             TestPageCursorProtector.Instance,
             context

@@ -28,7 +28,7 @@ public sealed class FederatedPrincipalStoreTests : IAsyncLifetime
         DbContext = Provider.GetRequiredService<OpenIdDbContext>();
         var keyGenerator = Provider.GetRequiredService<ISurrogateKeyGenerator>();
         Store = new FederatedPrincipalStore(
-            Mock.Of<IStoreProvider>(),
+            new Mock<IStoreProvider>(MockBehavior.Strict).Object,
             keyGenerator,
             TestPageCursorProtector.Instance,
             DbContext
@@ -214,7 +214,7 @@ public sealed class FederatedPrincipalStoreTests : IAsyncLifetime
         await Store.AddAsync(CreatePrincipal("principal-1"), CancellationToken.None);
         await Store.AddAsync(CreatePrincipal("principal-2"), CancellationToken.None);
         var clientStore = new ClientStore(
-            Mock.Of<IStoreProvider>(),
+            new Mock<IStoreProvider>(MockBehavior.Strict).Object,
             keyGenerator,
             TestPageCursorProtector.Instance,
             DbContext,
@@ -223,7 +223,7 @@ public sealed class FederatedPrincipalStoreTests : IAsyncLifetime
         await clientStore.AddAsync(CreateClient(clientId), CancellationToken.None);
         await DbContext.SaveChangesAsync();
         var consentStore = new ConsentStore(
-            Mock.Of<IStoreProvider>(),
+            new Mock<IStoreProvider>(MockBehavior.Strict).Object,
             keyGenerator,
             TestPageCursorProtector.Instance,
             DbContext
@@ -237,7 +237,7 @@ public sealed class FederatedPrincipalStoreTests : IAsyncLifetime
             CancellationToken.None
         );
         var grantStore = new GrantStore(
-            Mock.Of<IStoreProvider>(),
+            new Mock<IStoreProvider>(MockBehavior.Strict).Object,
             keyGenerator,
             TestPageCursorProtector.Instance,
             DbContext

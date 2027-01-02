@@ -38,13 +38,13 @@ public sealed class ResourceServerStoreTests : IAsyncLifetime
         DbContext = Provider.GetRequiredService<OpenIdDbContext>();
         var keyGenerator = Provider.GetRequiredService<ISurrogateKeyGenerator>();
         TenantStore = new TenantStore(
-            Mock.Of<IStoreProvider>(),
+            new Mock<IStoreProvider>(MockBehavior.Strict).Object,
             keyGenerator,
             TestPageCursorProtector.Instance,
             DbContext
         );
         Store = new ResourceServerStore(
-            Mock.Of<IStoreProvider>(),
+            new Mock<IStoreProvider>(MockBehavior.Strict).Object,
             keyGenerator,
             TestPageCursorProtector.Instance,
             DbContext
@@ -253,7 +253,7 @@ public sealed class ResourceServerStoreTests : IAsyncLifetime
         await SeedTenantAsync(CancellationToken.None);
         await Store.AddAsync(CreateResourceServer(), CancellationToken.None);
         var roleAssignmentStore = new RoleAssignmentStore(
-            Mock.Of<IStoreProvider>(),
+            new Mock<IStoreProvider>(MockBehavior.Strict).Object,
             Provider.GetRequiredService<ISurrogateKeyGenerator>(),
             TestPageCursorProtector.Instance,
             DbContext
@@ -362,7 +362,10 @@ public sealed class ResourceServerStoreTests : IAsyncLifetime
         await DbContext.SaveChangesAsync();
         DbContext.ChangeTracker.Clear();
 
-        var before = await Store.GetSecretsOrDefaultAsync(ResourceServerId, CancellationToken.None);
+        var before = await Store.GetSecretsProjectionOrDefaultAsync(
+            ResourceServerId,
+            CancellationToken.None
+        );
         Assert.NotNull(before);
         var originalToken = before.ConcurrencyToken;
 
@@ -370,13 +373,12 @@ public sealed class ResourceServerStoreTests : IAsyncLifetime
         await DbContext.SaveChangesAsync();
         DbContext.ChangeTracker.Clear();
 
-        var secrets = await Store.GetSecretsOrDefaultAsync(
+        var secrets = await Store.GetSecretsProjectionOrDefaultAsync(
             ResourceServerId,
             CancellationToken.None
         );
         Assert.NotNull(secrets);
-        Assert.Single(secrets.Value);
-        Assert.Equal("s-1", secrets.Value.First().SecretId);
+        Assert.Equal("s-1", Assert.Single(secrets.Secrets).SecretId);
         Assert.NotEqual(originalToken, secrets.ConcurrencyToken);
     }
 
@@ -474,12 +476,12 @@ public sealed class ResourceServerStoreTests : IAsyncLifetime
         DbContext.ChangeTracker.Clear();
 
         Assert.True(removed);
-        var secrets = await Store.GetSecretsOrDefaultAsync(
+        var secrets = await Store.GetSecretsProjectionOrDefaultAsync(
             ResourceServerId,
             CancellationToken.None
         );
         Assert.NotNull(secrets);
-        Assert.Empty(secrets.Value);
+        Assert.Empty(secrets.Secrets);
     }
 
     [Fact]
@@ -499,7 +501,9 @@ public sealed class ResourceServerStoreTests : IAsyncLifetime
         DbContext.ChangeTracker.Clear();
 
         Assert.Null(await Store.GetOrDefaultAsync(ResourceServerId, CancellationToken.None));
-        Assert.Null(await Store.GetSecretsOrDefaultAsync(ResourceServerId, CancellationToken.None));
+        Assert.Null(
+            await Store.GetSecretsProjectionOrDefaultAsync(ResourceServerId, CancellationToken.None)
+        );
     }
 
     #endregion
@@ -913,7 +917,7 @@ public sealed class ResourceServerStoreTests : IAsyncLifetime
             []
         );
         var scopedStore = new ResourceServerStore(
-            Mock.Of<IStoreProvider>(),
+            new Mock<IStoreProvider>(MockBehavior.Strict).Object,
             Provider.GetRequiredService<ISurrogateKeyGenerator>(),
             TestPageCursorProtector.Instance,
             scopedDbContext

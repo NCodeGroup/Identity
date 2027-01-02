@@ -33,7 +33,7 @@ public sealed class OwnerRootKeyStoreDueTests : IAsyncLifetime
 
     private OwnerRootKeyStore CreateStore(OpenIdDbContext context) =>
         new(
-            Mock.Of<IStoreProvider>(),
+            new Mock<IStoreProvider>(MockBehavior.Strict).Object,
             Provider.GetRequiredService<ISurrogateKeyGenerator>(),
             TestPageCursorProtector.Instance,
             context

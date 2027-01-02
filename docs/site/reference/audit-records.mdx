@@ -726,6 +726,12 @@ again after `StreamRetryDelay`, which doubles with each failure in a row up to `
 streams it holds. A stream that is disabled delivers nothing and resumes from its position when it is enabled. A stream
 that falls behind by more than the retention loses the records the prune removes.
 
+**Moving with the tenant.** A tenant that moves to another cell takes its streams and their signing secrets along, so a
+receiver keeps its endpoint and its secret. Each stream starts in the new cell at the import, with a delivery status of
+its own, and reads the records stored there from then on. The old cell delivers its own records until the operator
+releases the tenant there, and a record it has not delivered by then is not streamed
+([ADR-1514](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1514-a-tenant-moves-between-cells-of-one-region-through-an-encrypted-export-and-import.md)).
+
 **Rotating the secret.** `POST api/tenants/{tenantId}/audit-streams/{streamId}/signing-secrets` returns a new secret in
 a `201` response, shown once as `signingSecret`. The previous secrets keep signing for 24 hours beside it, so a receiver
 adds the new secret, then drops the old one once the day has passed. A stream has at most three secrets that sign: a

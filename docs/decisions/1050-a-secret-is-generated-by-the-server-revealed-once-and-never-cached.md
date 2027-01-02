@@ -64,7 +64,9 @@ on `ITenantStore`, `IClientStore`, `IResourceServerStore` and `IConnectionStore`
 
 ### The reveal
 
-- Every read, list, import, update and effective-settings preview answers the material-free `SecretResource`.
+- Every read, list, import, update and effective-settings preview answers the material-free `SecretResource`. The list
+  of an owner's secrets and the read of one don't load the stored value either
+  ([ADR-1080](1080-filtered-reads-are-intent-named-store-methods-and-growing-criteria-are-init-only-dtos.md)).
 - The reveal is decided by owner. The client secret create, the rotate and the method-changing settings `PATCH`
   ([ADR-1391](1391-a-client-secret-is-a-one-way-verifier-unless-its-method-keys-from-its-utf-8-octets.md)), and the
   resource-server secret create, answer a `CreatedSecretResource`: the `SecretResource` fields plus `SecretMaterial`. A

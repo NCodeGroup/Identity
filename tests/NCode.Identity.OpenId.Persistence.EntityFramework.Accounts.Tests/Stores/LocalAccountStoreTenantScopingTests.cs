@@ -41,7 +41,7 @@ public sealed class LocalAccountStoreTenantScopingTests : IAsyncLifetime
         DbContext.SeedTenant(keyGenerator, TenantA);
         DbContext.SeedTenant(keyGenerator, TenantB);
         Store = new LocalAccountStore(
-            Mock.Of<IStoreProvider>(),
+            new Mock<IStoreProvider>(MockBehavior.Strict).Object,
             keyGenerator,
             TestPageCursorProtector.Instance,
             Mock.Of<IPasswordHasher>(),

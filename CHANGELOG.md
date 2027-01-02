@@ -4359,9 +4359,12 @@ Until the first stable release, the [Unreleased] section describes the product a
   `max_audit_streams` (2) HTTPS endpoints; every replica follows the audit store forward under each stream's saved
   position and lease, posts batches of up to 100 records signed as Standard Webhooks with a `whsec_` secret that rotates
   with a 24-hour overlap, at most three signing at once, retries with back-off, and reports each stream's delivery
-  status; `ncode.identity.audit_stream.deliveries` and `ncode.identity.audit_stream.records` count them
+  status; a tenant that moves to another cell takes its streams and their signing secrets along, and each starts there
+  at its import; `ncode.identity.audit_stream.deliveries` and `ncode.identity.audit_stream.records` count them
   ([ADR-1534](docs/decisions/1534-a-tenants-audit-records-stream-to-its-endpoints-read-forward-from-the-audit-store-and-signed-as-standard-webhooks.md),
-  [#910](https://github.com/NCodeGroup/Identity/issues/910)).
+  [ADR-1514](docs/decisions/1514-a-tenant-moves-between-cells-of-one-region-through-an-encrypted-export-and-import.md),
+  [#910](https://github.com/NCodeGroup/Identity/issues/910),
+  [#1524](https://github.com/NCodeGroup/Identity/issues/1524)).
 
 - **An incident-response runbook for the hosted platform.** [`docs/incident-response.md`](docs/incident-response.md)
   gives the severities, paging, triage, containment playbooks, customer communication, evidence and review

@@ -17,14 +17,16 @@ namespace NCode.Identity.OpenId.Management.Transfers;
 /// <summary>
 /// Provides an implementation of <see cref="ITenantTransferContributor"/> that carries a tenant's core records: the
 /// tenant row and its settings, its connections with their secrets, its clients with their secrets, its client grants,
-/// its resource servers with their scopes and secrets, its own secrets and its tenant-level role assignments. Secret
-/// values stay as their protected envelopes. Grants, consents, sessions, federated principals and identities are not
-/// carried, and the audit and usage records stay in the cell that the tenant leaves.
+/// its resource servers with their scopes and secrets, its own secrets, its tenant-level role assignments and its audit
+/// streams with their signing secrets. Secret values stay as their protected envelopes. Grants, consents, sessions,
+/// federated principals and identities are not carried, and the audit and usage records stay in the cell that the
+/// tenant leaves, so an imported audit stream starts at its import.
 /// </summary>
 // See ADR-1514.
 internal class CoreTenantTransferContributor(
     IStoreManagerFactory storeManagerFactory,
-    IAmbientTenantAccessor ambientTenantAccessor
+    IAmbientTenantAccessor ambientTenantAccessor,
+    TimeProvider timeProvider
 ) : ITenantTransferContributor
 {
     /// <summary>
@@ -40,11 +42,21 @@ internal class CoreTenantTransferContributor(
     private const string ClientGrantsProperty = "clientGrants";
     private const string RoleAssignmentsProperty = "roleAssignments";
 
+    /// <summary>
+    /// The name of the section's property that holds the audit streams.
+    /// </summary>
+    private const string AuditStreamsProperty = "auditStreams";
+
     private static JsonSerializerOptions JsonOptions { get; } = new(JsonSerializerDefaults.Web);
 
     private IStoreManagerFactory StoreManagerFactory { get; } = storeManagerFactory;
 
     private IAmbientTenantAccessor AmbientTenantAccessor { get; } = ambientTenantAccessor;
+
+    /// <summary>
+    /// Gets the clock whose time at the import is where each imported audit stream starts.
+    /// </summary>
+    private TimeProvider TimeProvider { get; } = timeProvider;
 
     /// <inheritdoc />
     public string Name => SectionName;
@@ -98,6 +110,14 @@ internal class CoreTenantTransferContributor(
             .GetStore<IRoleAssignmentStore>()
             .GetByResourceAsync(ResourceNodeTypes.Tenant, tenantId, cancellationToken);
 
+        // A delivery state is a position in this cell's audit store, which the tenant leaves behind.
+        var auditStreamStore = storeManager.GetStore<IAuditStreamStore>();
+        var storedAuditStreams = await ReadAllAsync(
+            (page, token) => auditStreamStore.GetPageAsync(page, token),
+            cancellationToken
+        );
+        var auditStreams = storedAuditStreams.ConvertAll(stream => WithState(stream, state: null));
+
         var document = new JsonObject
         {
             [TenantProperty] = JsonSerializer.SerializeToNode(tenant, JsonOptions),
@@ -112,6 +132,7 @@ internal class CoreTenantTransferContributor(
                 roleAssignments,
                 JsonOptions
             ),
+            [AuditStreamsProperty] = JsonSerializer.SerializeToNode(auditStreams, JsonOptions),
         };
 
         return new TenantTransferSection
@@ -148,6 +169,7 @@ internal class CoreTenantTransferContributor(
             section.Json,
             RoleAssignmentsProperty
         );
+        var auditStreams = Read<List<PersistedAuditStream>>(section.Json, AuditStreamsProperty);
 
         EnsureTenant(tenantId, tenant.TenantId);
         EnsureTenant(tenantId, tenant.Settings.TenantId);
@@ -162,6 +184,7 @@ internal class CoreTenantTransferContributor(
         clients.ForEach(client => EnsureTenant(tenantId, client.TenantId));
         clientGrants.ForEach(grant => EnsureTenant(tenantId, grant.TenantId));
         roleAssignments.ForEach(assignment => EnsureTenant(tenantId, assignment.TenantId));
+        auditStreams.ForEach(stream => EnsureTenant(tenantId, stream.TenantId));
 
         await using var storeManager = await StoreManagerFactory.CreateAsync(cancellationToken);
         using var scope = AmbientTenantAccessor.BeginScope(tenantId);
@@ -229,6 +252,26 @@ internal class CoreTenantTransferContributor(
             await roleAssignmentStore.AddAsync(roleAssignment, cancellationToken);
         }
 
+        // This cell can still hold records of an earlier stay of the tenant, which were streamed then, so a stream
+        // reads only the records stored from its import on.
+        var auditStreamStore = storeManager.GetStore<IAuditStreamStore>();
+        var importTime = TimeProvider.GetUtcNow();
+        foreach (var stream in auditStreams)
+        {
+            var state = new PersistedAuditStreamState
+            {
+                TenantId = tenantId,
+                StreamId = stream.StreamId,
+                PositionStoredTime = importTime,
+                PositionEventId = Guid.Empty,
+                NextAttemptTime = importTime,
+                ConsecutiveFailures = 0,
+                ConcurrencyToken = string.Empty,
+            };
+            var auditStream = WithState(stream, state);
+            await auditStreamStore.AddAsync(auditStream, cancellationToken);
+        }
+
         await storeManager.SaveChangesAsync(cancellationToken);
 
         IEnumerable<PersistedSecret> secrets =
@@ -265,6 +308,29 @@ internal class CoreTenantTransferContributor(
 
         return items;
     }
+
+    /// <summary>
+    /// Copies an audit stream with the given delivery state in place of its own.
+    /// </summary>
+    /// <param name="stream">The audit stream to copy, which stays as it is.</param>
+    /// <param name="state">The delivery state of the copy, or <c>null</c> for a copy without one.</param>
+    /// <returns>The copy of the audit stream.</returns>
+    private static PersistedAuditStream WithState(
+        PersistedAuditStream stream,
+        PersistedAuditStreamState? state
+    ) =>
+        new()
+        {
+            TenantId = stream.TenantId,
+            StreamId = stream.StreamId,
+            DisplayName = stream.DisplayName,
+            Endpoint = stream.Endpoint,
+            IsEnabled = stream.IsEnabled,
+            CreatedTime = stream.CreatedTime,
+            ConcurrencyToken = stream.ConcurrencyToken,
+            SigningSecrets = stream.SigningSecrets,
+            State = state,
+        };
 
     private static T Read<T>(JsonElement json, string property)
         where T : class

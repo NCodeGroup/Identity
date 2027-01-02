@@ -9,6 +9,7 @@ using Microsoft.Extensions.DependencyInjection;
 using NCode.Buffers;
 using NCode.Identity.OpenId.Accounts.Stores;
 using NCode.Identity.OpenId.Integration.Tests.Infrastructure;
+using NCode.Identity.OpenId.Persistence.DataContracts;
 using NCode.Identity.OpenId.Persistence.Stores;
 using NCode.Identity.Persistence.Stores;
 using NCode.Identity.Secrets.Persistence;
@@ -32,6 +33,7 @@ public class TenantMoveTests
     private const string UserName = "move-user";
     private const string Password = "move-user-password-long";
     private const string CredentialValue = "value-the-provider-issued";
+    private const string StreamEndpoint = "https://siem.example.test/audit";
     private const string CellA = "cell-a";
     private const string CellB = "cell-b";
     private const string CellC = "cell-c";
@@ -77,6 +79,10 @@ public class TenantMoveTests
             administratorA,
             CancellationToken.None
         );
+        var (streamId, signingSecret) = await CreateAuditStreamAsync(
+            administratorA,
+            CancellationToken.None
+        );
         var keyIds = await GetRemoteKeyIdsAsync(cellA, CancellationToken.None);
         Assert.NotEmpty(keyIds);
         Assert.Empty(keyIds.Except(await ListKeyIdsAsync(provider, CellA, CancellationToken.None)));
@@ -93,6 +99,7 @@ public class TenantMoveTests
             CancellationToken.None
         );
 
+        var beforeImport = DateTimeOffset.UtcNow;
         using var importResponse = await administratorB.PostAsJsonAsync(
             "/api/tenant-imports",
             new { kid = transferKey.Kid, package },
@@ -143,6 +150,18 @@ public class TenantMoveTests
             CredentialValue,
             await ReadCredentialAsync(cellB, connectionId, CancellationToken.None)
         );
+
+        // The audit stream moves with its signing secret, and reads the receiving cell's records from the import on.
+        var stream = await GetAuditStreamOrDefaultAsync(cellB, streamId, CancellationToken.None);
+        Assert.NotNull(stream);
+        Assert.Equal(StreamEndpoint, stream.Endpoint);
+        Assert.NotNull(stream.State);
+        Assert.True(stream.State.PositionStoredTime >= beforeImport);
+        Assert.Equal(
+            signingSecret,
+            await ReadSigningSecretAsync(cellB, stream, CancellationToken.None)
+        );
+        Assert.Null(await GetAuditStreamOrDefaultAsync(cellA, streamId, CancellationToken.None));
 
         Assert.Empty(keyIds.Except(await ListKeyIdsAsync(provider, CellB, CancellationToken.None)));
         Assert.Empty(
@@ -395,6 +414,68 @@ public class TenantMoveTests
         var secretBody = await secret.Content.ReadAsStringAsync(cancellationToken);
         Assert.True(secret.StatusCode == HttpStatusCode.Created, secretBody);
         return connectionId;
+    }
+
+    private static async ValueTask<(string StreamId, string SigningSecret)> CreateAuditStreamAsync(
+        HttpClient administrator,
+        CancellationToken cancellationToken
+    )
+    {
+        using var response = await administrator.PostAsJsonAsync(
+            $"/api/tenants/{TenantId}/audit-streams",
+            new { displayName = "Warehouse", endpoint = StreamEndpoint },
+            cancellationToken
+        );
+        var body = await response.Content.ReadAsStringAsync(cancellationToken);
+        Assert.True(response.StatusCode == HttpStatusCode.Created, body);
+        var resource = JsonElement.Parse(body);
+        return (
+            resource.GetProperty("auditStream").GetProperty("streamId").GetString()!,
+            resource.GetProperty("signingSecret").GetProperty("signingSecret").GetString()!
+        );
+    }
+
+    private static async ValueTask<PersistedAuditStream?> GetAuditStreamOrDefaultAsync(
+        HostApplicationFactory factory,
+        string streamId,
+        CancellationToken cancellationToken
+    )
+    {
+        using var serviceScope = factory.CreateTenantScope(TenantId);
+        await using var storeManager = await serviceScope
+            .ServiceProvider.GetRequiredService<IStoreManagerFactory>()
+            .CreateAsync(cancellationToken);
+        return await storeManager
+            .GetStore<IAuditStreamStore>()
+            .GetOrDefaultAsync(streamId, cancellationToken);
+    }
+
+    // Unprotects the stream's one signing secret with the tenant's master key in the cell, as the text its creation
+    // showed.
+    private static async ValueTask<string> ReadSigningSecretAsync(
+        HostApplicationFactory factory,
+        PersistedAuditStream stream,
+        CancellationToken cancellationToken
+    )
+    {
+        using var serviceScope = factory.CreateTenantScope(TenantId);
+        var secret = Assert.Single(stream.SigningSecrets);
+        var protector = await serviceScope
+            .ServiceProvider.GetRequiredService<ISecretProtectorProvider>()
+            .GetProtectorAsync(
+                SecretOwner.ForTenant(TenantId),
+                [secret.ProtectedValue],
+                cancellationToken
+            );
+        var buffer = new ArrayBufferWriter<byte>();
+        IBufferWriter<byte> writer = buffer;
+        var context = SecretProtectionContext.ForAuditStreamSigningSecret(secret.SecretId);
+        protector.Unprotect(secret.ProtectedValue, context, ref writer);
+        var encoded = BinaryTextEncoding.EncodeToString(
+            buffer.WrittenSpan,
+            BinaryTextFormat.Base64
+        );
+        return $"whsec_{encoded}";
     }
 
     // Unprotects the connection's one credential with the tenant's master key in the cell.

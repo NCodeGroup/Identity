@@ -39,7 +39,7 @@ public sealed class GrantStoreConcurrencyTests : IAsyncLifetime
         context.SeedTeam(Provider.GetRequiredService<ISurrogateKeyGenerator>(), "platform");
 
         var tenantStore = new TenantStore(
-            Mock.Of<IStoreProvider>(),
+            new Mock<IStoreProvider>(MockBehavior.Strict).Object,
             Provider.GetRequiredService<ISurrogateKeyGenerator>(),
             TestPageCursorProtector.Instance,
             context
@@ -56,7 +56,7 @@ public sealed class GrantStoreConcurrencyTests : IAsyncLifetime
 
     private GrantStore CreateStore(OpenIdDbContext context) =>
         new(
-            Mock.Of<IStoreProvider>(),
+            new Mock<IStoreProvider>(MockBehavior.Strict).Object,
             Provider.GetRequiredService<ISurrogateKeyGenerator>(),
             TestPageCursorProtector.Instance,
             context

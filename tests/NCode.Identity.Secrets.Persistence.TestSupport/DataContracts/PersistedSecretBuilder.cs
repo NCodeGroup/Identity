@@ -9,6 +9,7 @@ namespace NCode.Identity.Secrets.Persistence.DataContracts;
 /// <summary>
 /// Builds a <see cref="PersistedSecret"/> for tests. Each property holds a value a test may care about; the defaults
 /// describe a generated 256-bit symmetric key active from the Unix epoch for one year.
+/// <see cref="BuildMetadataProjection"/> builds the projection that a reader of the secret's metadata gets.
 /// </summary>
 [ExcludeFromCodeCoverage]
 public sealed record PersistedSecretBuilder
@@ -94,6 +95,12 @@ public sealed record PersistedSecretBuilder
     public string? PublicKey { get; init; }
 
     /// <summary>
+    /// Gets the name of the provider that holds a remote key, which only the metadata projection carries. Defaults to
+    /// <see langword="null"/>.
+    /// </summary>
+    public string? RemoteKeyProvider { get; init; }
+
+    /// <summary>
     /// Builds the <see cref="PersistedSecret"/>.
     /// </summary>
     /// <returns>A new <see cref="PersistedSecret"/> that carries every property of this builder.</returns>
@@ -116,5 +123,28 @@ public sealed record PersistedSecretBuilder
             KeySizeBits = KeySizeBits,
             EncodedValue = EncodedValue,
             PublicKey = PublicKey,
+        };
+
+    /// <summary>
+    /// Builds the <see cref="SecretMetadataProjection"/> of the secret.
+    /// </summary>
+    /// <returns>A new <see cref="SecretMetadataProjection"/> that carries the secret's metadata.</returns>
+    public SecretMetadataProjection BuildMetadataProjection() =>
+        new()
+        {
+            SecretId = SecretId,
+            KeyId = KeyId,
+            ConcurrencyToken = ConcurrencyToken,
+            Use = Use,
+            Algorithm = Algorithm,
+            CreatedWhen = CreatedWhen,
+            ActivatesWhen = ActivatesWhen,
+            RetiresWhen = RetiresWhen,
+            ExpiresWhen = ExpiresWhen,
+            SecretType = SecretType,
+            SecretEncoding = SecretEncoding,
+            ManagedBy = ManagedBy,
+            KeySizeBits = KeySizeBits,
+            RemoteKeyProvider = RemoteKeyProvider,
         };
 }

@@ -254,19 +254,19 @@ internal class ConnectionSecretApiEndpointHandler(
     }
 
     /// <summary>
-    /// Maps a <see cref="PersistedConnectionSecrets"/> to its <see cref="ConnectionSecretsResource"/> representation.
+    /// Maps a <see cref="ConnectionSecretsProjection"/> to its <see cref="ConnectionSecretsResource"/> representation.
     /// </summary>
-    /// <param name="secrets">The <see cref="PersistedConnectionSecrets"/> to map.</param>
+    /// <param name="secrets">The <see cref="ConnectionSecretsProjection"/> to map.</param>
     /// <returns>The mapped <see cref="ConnectionSecretsResource"/>.</returns>
     internal virtual ConnectionSecretsResource ToConnectionSecretsResource(
-        PersistedConnectionSecrets secrets
+        ConnectionSecretsProjection secrets
     ) =>
         new()
         {
             TenantId = secrets.TenantId,
             ConnectionId = secrets.ConnectionId,
             ConcurrencyToken = secrets.ConcurrencyToken,
-            Secrets = ToSecretsResource(secrets.Value),
+            Secrets = ToSecretsResource(secrets.Secrets),
         };
 
     /// <summary>
@@ -567,7 +567,7 @@ internal class ConnectionSecretApiEndpointHandler(
             {
                 await using var storeManager = await StoreManagerFactory.CreateAsync(token);
                 var store = storeManager.GetStore<IConnectionStore>();
-                return await store.GetSecretsOrDefaultAsync(connectionId, token);
+                return await store.GetSecretsProjectionOrDefaultAsync(connectionId, token);
             },
             ToConnectionSecretsResource,
             cancellationToken
@@ -756,8 +756,7 @@ internal class ConnectionSecretApiEndpointHandler(
             {
                 await using var storeManager = await StoreManagerFactory.CreateAsync(token);
                 var store = storeManager.GetStore<IConnectionStore>();
-                var secret = await store.GetSecretOrDefaultAsync(connectionId, secretId, token);
-                return secret?.Value;
+                return await store.GetSecretProjectionOrDefaultAsync(connectionId, secretId, token);
             },
             ToSecretResource,
             cancellationToken

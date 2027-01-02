@@ -36,7 +36,7 @@ public sealed class TenantStoreKeyCustodyTests : IAsyncLifetime
         DbContext.SeedTeam(keyGenerator, "platform");
 
         Store = new TenantStore(
-            Mock.Of<IStoreProvider>(),
+            new Mock<IStoreProvider>(MockBehavior.Strict).Object,
             keyGenerator,
             TestPageCursorProtector.Instance,
             DbContext

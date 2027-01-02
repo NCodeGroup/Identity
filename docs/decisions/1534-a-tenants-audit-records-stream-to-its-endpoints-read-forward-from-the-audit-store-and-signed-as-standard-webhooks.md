@@ -49,9 +49,10 @@ once the endpoint accepts them.**
 3. **The position.** The store stamps each record with the time it stores it (`StoredTime`). A stream reads its tenant's
    records ordered by stored time and event identifier after its position and stored before the current time less
    `OpenId:AuditRecords:StreamSettleDelay` (one minute), so a batch that another replica is still committing is read on
-   a later pass. A stream starts at its creation. The position is saved only after a `2xx`, so a replica that stops
-   sends the last batch again and a receiver deduplicates by `eventId`. The settle delay assumes that the replicas'
-   clocks agree within it.
+   a later pass. A stream starts at its creation, and one that moves with its tenant to another cell starts there at its
+   import ([ADR-1514](1514-a-tenant-moves-between-cells-of-one-region-through-an-encrypted-export-and-import.md)). The
+   position is saved only after a `2xx`, so a replica that stops sends the last batch again and a receiver deduplicates
+   by `eventId`. The settle delay assumes that the replicas' clocks agree within it.
 4. **Batches.** A batch holds up to `StreamBatchSize` (100) records, and a replica keeps sending full batches while half
    its lease remains. The request is `POST` with `Content-Type: application/json` and the body
    `{"type":"audit_records","timestamp":…,"data":{"tenantId":…,"records":[…]}}`, each record in the lookup's item shape.
@@ -120,6 +121,8 @@ once the endpoint accepts them.**
 - [ADR-1424](1424-a-management-route-authorizes-at-the-node-it-names-before-it-reads-through-replaceable-validators.md):
   A management route authorizes at the node it names before it reads, through replaceable validators — management route
   authorization
+- [ADR-1514](1514-a-tenant-moves-between-cells-of-one-region-through-an-encrypted-export-and-import.md): A tenant moves
+  between cells of one region through an encrypted export and import — a stream that moves with its tenant
 - [ADR-1527](1527-the-hosted-platform-keeps-audit-records-for-90-days-and-a-customer-exports-them-through-the-management-api.md):
   The hosted platform keeps audit records for 90 days, and a customer exports them through the management API — audit
   retention and export

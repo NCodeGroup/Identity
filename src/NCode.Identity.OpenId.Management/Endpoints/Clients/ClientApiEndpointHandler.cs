@@ -508,18 +508,18 @@ internal class ClientApiEndpointHandler(
     }
 
     /// <summary>
-    /// Maps a <see cref="PersistedClientSecrets"/> to its <see cref="ClientSecretsResource"/> representation.
+    /// Maps a <see cref="ClientSecretsProjection"/> to its <see cref="ClientSecretsResource"/> representation.
     /// </summary>
-    /// <param name="secrets">The <see cref="PersistedClientSecrets"/> to map.</param>
+    /// <param name="secrets">The <see cref="ClientSecretsProjection"/> to map.</param>
     /// <returns>The mapped <see cref="ClientSecretsResource"/>.</returns>
-    internal virtual ClientSecretsResource ToClientSecretsResource(PersistedClientSecrets secrets)
+    internal virtual ClientSecretsResource ToClientSecretsResource(ClientSecretsProjection secrets)
     {
         return new ClientSecretsResource
         {
             TenantId = secrets.TenantId,
             ClientId = secrets.ClientId,
             ConcurrencyToken = secrets.ConcurrencyToken,
-            Secrets = ToSecretsResource(secrets.Value),
+            Secrets = ToSecretsResource(secrets.Secrets),
         };
     }
 
@@ -1835,7 +1835,7 @@ internal class ClientApiEndpointHandler(
             {
                 await using var storeManager = await StoreManagerFactory.CreateAsync(token);
                 var store = storeManager.GetStore<IClientStore>();
-                return await store.GetSecretsOrDefaultAsync(clientId, token);
+                return await store.GetSecretsProjectionOrDefaultAsync(clientId, token);
             },
             ToClientSecretsResource,
             cancellationToken
@@ -2202,8 +2202,7 @@ internal class ClientApiEndpointHandler(
                 await using var storeManager = await StoreManagerFactory.CreateAsync(token);
                 var store = storeManager.GetStore<IClientStore>();
 
-                var clientSecret = await store.GetSecretOrDefaultAsync(clientId, secretId, token);
-                return clientSecret?.Value;
+                return await store.GetSecretProjectionOrDefaultAsync(clientId, secretId, token);
             },
             ToSecretResource,
             cancellationToken

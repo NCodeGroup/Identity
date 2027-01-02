@@ -33,20 +33,20 @@ public sealed class RemoteKeyReferenceStoreTests : IAsyncLifetime
         DbContext = ServiceProvider.GetRequiredService<OpenIdDbContext>();
         var keyGenerator = ServiceProvider.GetRequiredService<ISurrogateKeyGenerator>();
         TenantStore = new TenantStore(
-            Mock.Of<IStoreProvider>(),
+            new Mock<IStoreProvider>(MockBehavior.Strict).Object,
             keyGenerator,
             TestPageCursorProtector.Instance,
             DbContext
         );
         ClientStore = new ClientStore(
-            Mock.Of<IStoreProvider>(),
+            new Mock<IStoreProvider>(MockBehavior.Strict).Object,
             keyGenerator,
             TestPageCursorProtector.Instance,
             DbContext,
             TestCryptoServices.CreateResourceIdGenerator()
         );
         Store = new RemoteKeyReferenceStore(
-            Mock.Of<IStoreProvider>(),
+            new Mock<IStoreProvider>(MockBehavior.Strict).Object,
             TestPageCursorProtector.Instance,
             DbContext
         );

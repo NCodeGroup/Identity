@@ -47,14 +47,14 @@ public sealed class ResourceServerStoreTrackedResourceServerTests : IAsyncLifeti
         DbContext.Database.EnsureCreated();
         var keyGenerator = Provider.GetRequiredService<ISurrogateKeyGenerator>();
         ClientStore = new ClientStore(
-            Mock.Of<IStoreProvider>(),
+            new Mock<IStoreProvider>(MockBehavior.Strict).Object,
             keyGenerator,
             TestPageCursorProtector.Instance,
             DbContext,
             TestCryptoServices.CreateResourceIdGenerator()
         );
         Store = new ResourceServerStore(
-            Mock.Of<IStoreProvider>(),
+            new Mock<IStoreProvider>(MockBehavior.Strict).Object,
             keyGenerator,
             TestPageCursorProtector.Instance,
             DbContext
@@ -225,12 +225,12 @@ public sealed class ResourceServerStoreTrackedResourceServerTests : IAsyncLifeti
         DbContext.ChangeTracker.Clear();
 
         Assert.True(removed);
-        var secrets = await Store.GetSecretsOrDefaultAsync(
+        var secrets = await Store.GetSecretsProjectionOrDefaultAsync(
             ResourceServerId,
             CancellationToken.None
         );
         Assert.NotNull(secrets);
-        Assert.Empty(secrets.Value);
+        Assert.Empty(secrets.Secrets);
     }
 
     #endregion

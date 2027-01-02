@@ -55,13 +55,13 @@ public sealed class OpenIdDbContextTests : IAsyncLifetime
         var dbContext = ScopeProvider.GetRequiredService<OpenIdDbContext>();
         var keyGenerator = ScopeProvider.GetRequiredService<ISurrogateKeyGenerator>();
         var tenantStore = new TenantStore(
-            Mock.Of<IStoreProvider>(),
+            new Mock<IStoreProvider>(MockBehavior.Strict).Object,
             keyGenerator,
             TestPageCursorProtector.Instance,
             dbContext
         );
         var clientStore = new ClientStore(
-            Mock.Of<IStoreProvider>(),
+            new Mock<IStoreProvider>(MockBehavior.Strict).Object,
             keyGenerator,
             TestPageCursorProtector.Instance,
             dbContext,

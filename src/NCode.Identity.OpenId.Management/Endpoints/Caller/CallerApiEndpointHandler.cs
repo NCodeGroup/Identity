@@ -184,10 +184,18 @@ internal class CallerApiEndpointHandler(
             async (storeManager, teamIds, ct) =>
             {
                 var teams = await storeManager.GetStore<ITeamStore>().GetManyAsync(teamIds, ct);
-                return teams
-                    .OrderBy(team => team.TeamId, StringComparer.Ordinal)
-                    .Select(TeamApiEndpointHandler.ToTeamResource)
-                    .ToList();
+                var resources = new List<TeamResource>(teams.Count);
+                for (var index = 0; index < teams.Count; index++)
+                {
+                    var resource = TeamApiEndpointHandler.ToTeamResource(teams[index]);
+                    resources.Add(resource);
+                }
+
+                // The store answers in the order of its own keys.
+                resources.Sort(
+                    static (left, right) => string.CompareOrdinal(left.TeamId, right.TeamId)
+                );
+                return resources;
             },
             cancellationToken
         );
@@ -213,10 +221,18 @@ internal class CallerApiEndpointHandler(
                 var tenants = await storeManager
                     .GetStore<ITenantStore>()
                     .GetSummaryProjectionsAsync(tenantIds, ct);
-                return tenants
-                    .OrderBy(tenant => tenant.TenantId, StringComparer.Ordinal)
-                    .Select(tenant => TenantApiEndpointHandler.ToTenantResource(tenant))
-                    .ToList();
+                var resources = new List<TenantResource>(tenants.Count);
+                for (var index = 0; index < tenants.Count; index++)
+                {
+                    var resource = TenantApiEndpointHandler.ToTenantResource(tenants[index]);
+                    resources.Add(resource);
+                }
+
+                // The store answers in the order of its own keys.
+                resources.Sort(
+                    static (left, right) => string.CompareOrdinal(left.TenantId, right.TenantId)
+                );
+                return resources;
             },
             cancellationToken
         );

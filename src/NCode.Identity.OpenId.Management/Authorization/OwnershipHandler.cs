@@ -282,8 +282,11 @@ internal sealed class OwnershipHandler(
         || string.Equals(roleName, BuiltInRoles.TenantAdmin, StringComparison.OrdinalIgnoreCase)
         || string.Equals(roleName, BuiltInRoles.GlobalAdmin, StringComparison.OrdinalIgnoreCase);
 
-    // A CellAdmin at the cell's node creates in each tenant the cell holds and beneath it, whose chains hold the cell's
-    // node, and never at the cell's node itself; a team's or the platform's chain holds no cell node.
+    /// <summary>
+    /// Says whether the assignment is a <c>CellAdmin</c> at a node of type <c>cell</c> that creates at the node: true
+    /// for a tenant the cell holds and everything beneath it, whose authority chains hold the cell's node, and never
+    /// for the cell's own node; a team's or the platform's chain holds no cell node.
+    /// </summary>
     // See ADR-1417 and ADR-1536.
     private static bool IsCellCreation(PersistedRoleAssignment assignment, IResourceNode node) =>
         string.Equals(

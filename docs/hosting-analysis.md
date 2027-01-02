@@ -523,7 +523,8 @@ anchor.
 - **A tenant moves between cells of one region** through an encrypted export and import, with its identifier and issuer
   unchanged
   ([ADR-1514](decisions/1514-a-tenant-moves-between-cells-of-one-region-through-an-encrypted-export-and-import.md)). The
-  [tenant move runbook](tenant-move.md) lists the stages, what moves and the DNS record of the tenant's hostname.
+  [tenant move runbook](https://identity.ncode.io/deploy/move-a-tenant/) lists the stages, what moves and the DNS record
+  of the tenant's hostname.
 - **Valkey is shared by cluster.** Every coordination key a cell writes lies in the keyspace of its coordination
   cluster, `Coordination:Host:Cluster`, so cells that share one Valkey keep to their own keys when each names its own
   cluster.
@@ -1693,8 +1694,9 @@ move is gradual:
 A cell moves between vendors by moving its database, unlike a move between clusters at one vendor: a new cell on AWS
 takes its tenants through the export and import of
 [ADR-1514](decisions/1514-a-tenant-moves-between-cells-of-one-region-through-an-encrypted-export-and-import.md)
-([tenant-move.md](tenant-move.md)), or the database moves by PostgreSQL logical replication with a short cutover.
-`us-east-2` is about 10–15 ms from Washington, DC _(measure)_, a small addition to a token request or a sign-in.
+([tenant move runbook](https://identity.ncode.io/deploy/move-a-tenant/)), or the database moves by PostgreSQL logical
+replication with a short cutover. `us-east-2` is about 10–15 ms from Washington, DC _(measure)_, a small addition to a
+token request or a sign-in.
 
 ## 12. Shared and dedicated cells
 

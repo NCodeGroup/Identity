@@ -977,7 +977,7 @@ recoverably, a key that has no enabled version left, and leaves out purge; on Go
 crypto key in it, so give each cell a key ring of its own, and the cells of a region that move tenants between them one
 key ring for the region, with `cloudkms.cryptoKeys.get` and `cloudkms.cryptoKeys.update` for the move's retag. Cells
 that move tenants share one AWS account and region, one vault or one key ring, because the target cell's sweep lists
-only its own location ([tenant move runbook](../../docs/tenant-move.md#0-before-you-start)).
+only its own location ([tenant move runbook](https://identity.ncode.io/deploy/move-a-tenant/#0-before-you-start)).
 
 **Choosing a provider.** A tenant, a team or the platform selects a provider with the setting `tenant_key_provider`,
 whose value is empty (local keys) or an enabled provider with its location: `aws-kms`, `azure-key-vault` or

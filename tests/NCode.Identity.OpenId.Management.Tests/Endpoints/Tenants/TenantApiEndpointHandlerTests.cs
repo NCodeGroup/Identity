@@ -767,12 +767,42 @@ public sealed class TenantApiEndpointHandlerTests : IDisposable
             SettingsConcurrencyToken = concurrencyToken,
         }.BuildSettings();
 
-    private static PersistedTenantSecrets CreateSecretsCollection(string concurrencyToken) =>
-        new PersistedTenantBuilder
+    private static SecretMetadataProjection CreateSecretProjection() =>
+        new PersistedSecretBuilder
         {
-            TenantId = TenantId,
-            SecretsConcurrencyToken = concurrencyToken,
-        }.BuildSecrets();
+            ConcurrencyToken = "secret-ct",
+            KeyId = "kid-1",
+            Use = "sig",
+            Algorithm = "PS256",
+            CreatedWhen = DateTimeOffset.UnixEpoch.AddDays(1),
+            ActivatesWhen = DateTimeOffset.UnixEpoch.AddDays(2),
+            RetiresWhen = DateTimeOffset.UnixEpoch.AddDays(3),
+            ExpiresWhen = DateTimeOffset.UnixEpoch.AddDays(4),
+            SecretType = SecretTypes.Rsa,
+            SecretEncoding = NCode.Secrets.SecretEncodings.Remote,
+            ManagedBy = "rollover",
+            KeySizeBits = 2048,
+            RemoteKeyProvider = "aws-kms",
+        }.BuildMetadataProjection();
+
+    private static void AssertSecretResource(SecretResource? resource)
+    {
+        Assert.NotNull(resource);
+        Assert.Equal("secret-1", resource.SecretId);
+        Assert.Equal("kid-1", resource.KeyId);
+        Assert.Equal("secret-ct", resource.ConcurrencyToken);
+        Assert.Equal("sig", resource.Use);
+        Assert.Equal("PS256", resource.Algorithm);
+        Assert.Equal(DateTimeOffset.UnixEpoch.AddDays(1), resource.CreatedWhen);
+        Assert.Equal(DateTimeOffset.UnixEpoch.AddDays(2), resource.ActivatesWhen);
+        Assert.Equal(DateTimeOffset.UnixEpoch.AddDays(3), resource.RetiresWhen);
+        Assert.Equal(DateTimeOffset.UnixEpoch.AddDays(4), resource.ExpiresWhen);
+        Assert.Equal(SecretTypes.Rsa, resource.SecretType);
+        Assert.Equal(2048, resource.KeySizeBits);
+        Assert.Equal("rollover", resource.ManagedBy);
+        Assert.False(resource.IsVerifier);
+        Assert.Equal("aws-kms", resource.RemoteKeyProvider);
+    }
 
     private static PersistedSecret CreatePersistedSecret(
         string secretId = "secret-1",
@@ -2360,8 +2390,17 @@ public sealed class TenantApiEndpointHandlerTests : IDisposable
     {
         SetupStore();
         MockTenantStore
-            .Setup(x => x.GetSecretsOrDefaultAsync(TenantId, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(CreateSecretsCollection("secrets-ct"))
+            .Setup(x =>
+                x.GetSecretsProjectionOrDefaultAsync(TenantId, It.IsAny<CancellationToken>())
+            )
+            .ReturnsAsync(
+                new TenantSecretsProjection
+                {
+                    TenantId = TenantId,
+                    ConcurrencyToken = "secrets-ct",
+                    Secrets = [CreateSecretProjection()],
+                }
+            )
             .Verifiable();
         SetupAuthorization(AuthorizationResult.Success());
 
@@ -2370,7 +2409,14 @@ public sealed class TenantApiEndpointHandlerTests : IDisposable
         var result = await Handler.GetSecretsAsync(httpContext, TenantId, CancellationToken.None);
 
         var json = Assert.IsType<JsonHttpResult<TenantSecretsResource>>(result);
-        Assert.Equal(TenantId, json.Value?.TenantId);
+        Assert.NotNull(json.Value);
+        Assert.Equal(TenantId, json.Value.TenantId);
+        Assert.Equal("secrets-ct", json.Value.ConcurrencyToken);
+        AssertSecretResource(Assert.Single(json.Value.Secrets));
+        Assert.Equal(
+            ManagementEntityTags.Format("secrets-ct"),
+            httpContext.Response.Headers.ETag.ToString()
+        );
     }
 
     [Fact]
@@ -2378,8 +2424,10 @@ public sealed class TenantApiEndpointHandlerTests : IDisposable
     {
         SetupStore();
         MockTenantStore
-            .Setup(x => x.GetSecretsOrDefaultAsync(TenantId, It.IsAny<CancellationToken>()))
-            .ReturnsAsync((PersistedTenantSecrets?)null)
+            .Setup(x =>
+                x.GetSecretsProjectionOrDefaultAsync(TenantId, It.IsAny<CancellationToken>())
+            )
+            .ReturnsAsync((TenantSecretsProjection?)null)
             .Verifiable();
         SetupAuthorization(AuthorizationResult.Success());
 
@@ -3520,9 +3568,13 @@ public sealed class TenantApiEndpointHandlerTests : IDisposable
         SetupStore();
         MockTenantStore
             .Setup(x =>
-                x.GetSecretOrDefaultAsync(TenantId, "secret-1", It.IsAny<CancellationToken>())
+                x.GetSecretProjectionOrDefaultAsync(
+                    TenantId,
+                    "secret-1",
+                    It.IsAny<CancellationToken>()
+                )
             )
-            .ReturnsAsync(CreatePersistedSecret())
+            .ReturnsAsync(CreateSecretProjection())
             .Verifiable();
         SetupAuthorization(AuthorizationResult.Success());
 
@@ -3536,7 +3588,11 @@ public sealed class TenantApiEndpointHandlerTests : IDisposable
         );
 
         var json = Assert.IsType<JsonHttpResult<SecretResource>>(result);
-        Assert.Equal("secret-1", json.Value?.SecretId);
+        AssertSecretResource(json.Value);
+        Assert.Equal(
+            ManagementEntityTags.Format("secret-ct"),
+            httpContext.Response.Headers.ETag.ToString()
+        );
     }
 
     [Fact]
@@ -3744,9 +3800,13 @@ public sealed class TenantApiEndpointHandlerTests : IDisposable
         SetupStore();
         MockTenantStore
             .Setup(x =>
-                x.GetSecretOrDefaultAsync(TenantId, "secret-1", It.IsAny<CancellationToken>())
+                x.GetSecretProjectionOrDefaultAsync(
+                    TenantId,
+                    "secret-1",
+                    It.IsAny<CancellationToken>()
+                )
             )
-            .ReturnsAsync(CreatePersistedSecret())
+            .ReturnsAsync(CreateSecretProjection())
             .Verifiable();
         object? capturedResource = null;
         SetupAuthorizationCapture(resource => capturedResource = resource);

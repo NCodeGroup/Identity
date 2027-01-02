@@ -668,17 +668,17 @@ internal class TenantApiEndpointHandler(
     }
 
     /// <summary>
-    /// Maps a <see cref="PersistedTenantSecrets"/> to its <see cref="TenantSecretsResource"/> representation.
+    /// Maps a <see cref="TenantSecretsProjection"/> to its <see cref="TenantSecretsResource"/> representation.
     /// </summary>
-    /// <param name="secrets">The <see cref="PersistedTenantSecrets"/> to map.</param>
+    /// <param name="secrets">The <see cref="TenantSecretsProjection"/> to map.</param>
     /// <returns>The mapped <see cref="TenantSecretsResource"/>.</returns>
-    internal virtual TenantSecretsResource ToTenantSecretsResource(PersistedTenantSecrets secrets)
+    internal virtual TenantSecretsResource ToTenantSecretsResource(TenantSecretsProjection secrets)
     {
         return new TenantSecretsResource
         {
             TenantId = secrets.TenantId,
             ConcurrencyToken = secrets.ConcurrencyToken,
-            Secrets = ToSecretsResource(secrets.Value),
+            Secrets = ToSecretsResource(secrets.Secrets),
         };
     }
 
@@ -2175,7 +2175,7 @@ internal class TenantApiEndpointHandler(
             {
                 await using var storeManager = await StoreManagerFactory.CreateAsync(token);
                 var store = storeManager.GetStore<ITenantStore>();
-                return await store.GetSecretsOrDefaultAsync(tenantId, token);
+                return await store.GetSecretsProjectionOrDefaultAsync(tenantId, token);
             },
             ToTenantSecretsResource,
             cancellationToken
@@ -2443,8 +2443,7 @@ internal class TenantApiEndpointHandler(
             {
                 await using var storeManager = await StoreManagerFactory.CreateAsync(token);
                 var store = storeManager.GetStore<ITenantStore>();
-                var secret = await store.GetSecretOrDefaultAsync(tenantId, secretId, token);
-                return secret;
+                return await store.GetSecretProjectionOrDefaultAsync(tenantId, secretId, token);
             },
             ToSecretResource,
             cancellationToken

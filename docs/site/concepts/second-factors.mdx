@@ -130,12 +130,13 @@ fifth are removed, and each removal of one that another request stored is record
 
 ## Limits and roadmap
 
-- **Passkeys and recovery codes are decided and not built:**
+- **Passkeys and recovery codes are kinds an end user enrolls on the security page:**
   [ADR-1568](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1568-a-passkey-is-a-second-factor-scoped-to-its-tenants-issuer-host.md)
-  and
-  [ADR-1567](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1567-a-totp-code-and-a-recovery-code-are-each-accepted-once-and-limited-per-account.md).
-- **A sign-in enrolls nothing.** Under `mfa_required`, an account without an authenticator is refused with
-  `access_denied` ([#1383](https://github.com/NCodeGroup/Identity/issues/1383)).
+  describes passkeys and
+  [ADR-1567](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1567-a-totp-code-and-a-recovery-code-are-each-accepted-once-and-limited-per-account.md)
+  recovery codes. A sign-in that requires a factor enrolls one.
+- **A sign-in that requires a factor enrolls one.** Under `mfa_required`, an account without an authenticator enrolls
+  one during the sign-in. It is refused with `access_denied` only when no kind can be enrolled.
 - **A code can be phished within its 90 seconds.** A passkey can't.
 - **The pages serve local accounts** whose store holds second factors, which the store over ASP.NET Core Identity
   doesn't.

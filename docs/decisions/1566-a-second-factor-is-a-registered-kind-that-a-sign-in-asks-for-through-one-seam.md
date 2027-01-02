@@ -34,16 +34,6 @@ enrollment is a second seam. An account that holds an authenticator, such as an 
 always asked for one of its factors, `mfa_required` refuses every other account, which enrolls one on its security page,
 and the authentication context, the audit trail and the end of sessions follow what the factor proves.**
 
-The product does the rest of this record, and these parts are decided and pending:
-
-- passkeys and the rename of a credential, in [#1380](https://github.com/NCodeGroup/Identity/issues/1380) and
-  [#1381](https://github.com/NCodeGroup/Identity/issues/1381);
-- recovery codes, in [#1382](https://github.com/NCodeGroup/Identity/issues/1382);
-- the enrollment during a sign-in, in [#1383](https://github.com/NCodeGroup/Identity/issues/1383);
-- setup's requirement, which builds on that enrollment, in [#1387](https://github.com/NCodeGroup/Identity/issues/1387);
-- the mail about an administrator's removal, a new set of recovery codes and a sign-in with one, in
-  [#1466](https://github.com/NCodeGroup/Identity/issues/1466).
-
 1. **The kinds.** `SecondFactorKinds` holds the known names, which the audit trail's `factor` uses too. Another package
    adds a kind by registering it.
 
@@ -163,7 +153,7 @@ The product does the rest of this record, and these parts are decided and pendin
    | ---------------------------------------------------------------------------- | -------------- | -------------------- | ---------------------------------------- |
    | Holds an authenticator, and can complete one of its kinds or a recovery code | Either         | Either               | Asks for one of them                     |
    | Holds an authenticator, and can complete neither                             | Either         | Either               | Is refused with `access_denied`          |
-   | Holds none                                                                   | On             | Either               | Is refused with `access_denied` (item 8) |
+   | Holds none                                                                   | On             | Either               | Enrolls one during the sign-in (item 8)  |
    | Holds none and has an email address                                          | Off            | On                   | Asks for a mailed code                   |
    | Holds none and has no email address                                          | Off            | On                   | Is refused with `access_denied` (item 8) |
    | Holds none                                                                   | Off            | Off                  | Completes with the password              |
@@ -178,15 +168,12 @@ The product does the rest of this record, and these parts are decided and pendin
      being able to complete one of them.
    - The challenge page lists every kind the account can complete, in `Order`, and the end user chooses.
    - No browser is remembered in place of a factor.
-8. **A sign-in enrolls nothing, and its enrollment is pending.** An account that would have to enroll is refused with
-   `access_denied`, so its end user enrolls on the security page before the requirement binds them. The enrollment
-   during the sign-in is pending in [#1383](https://github.com/NCodeGroup/Identity/issues/1383) and decided as follows.
-   The account is sent to an enrollment page for that sign-in, which offers each standalone kind that the account can
-   enroll. The pending sign-in cookie authorizes an enrollment for its own principal and nothing else, within its 15
-   minutes from the password check (ADR-1533). A confirmed enrollment completes the second factor. It is confirmed only
-   while the account holds no authenticator, so a pending sign-in that began before another enrollment adds no factor.
-   The sign-in is refused with `access_denied` when no standalone kind can be enrolled, such as when every one is off or
-   the connection's store holds no credentials.
+8. **A sign-in that requires a factor enrolls one.** The account is sent to an enrollment page for that sign-in, which
+   offers each standalone kind that the account can enroll. The pending sign-in cookie authorizes an enrollment for its
+   own principal and nothing else, within its 15 minutes from the password check (ADR-1533). A confirmed enrollment
+   completes the second factor. It is confirmed only while the account holds no authenticator, so a pending sign-in that
+   began before another enrollment adds no factor. The sign-in is refused with `access_denied` when no standalone kind
+   can be enrolled, such as when every one is off or the connection's store holds no credentials.
 9. **Failed attempts are counted per account.** The surface counts each attempt before it is judged, in a coordination
    counter of its own per `(tenant, connection, account)` that every kind whose `RaisesAuthenticationContext` is `true`
    shares, and `password_failed_attempts_limit` and `password_failed_attempts_window` bound it as they bound failed
@@ -252,13 +239,9 @@ The product does the rest of this record, and these parts are decided and pendin
       ([ADR-1085](1085-ciba-is-a-pending-request-in-the-grant-store-delivered-by-poll-ping-or-push.md)) is the
       deployment's own authentication of the end user on a separate device. The server authenticates nobody there, so
       the deployment asks for the factor.
-13. **Setup requires a second factor once a sign-in can enroll.** Until then (item 8), setup leaves `mfa_required`
-    unset, because the requirement would refuse the administrator it creates. The requirement is pending in
-    [#1387](https://github.com/NCodeGroup/Identity/issues/1387), which builds on
-    [#1383](https://github.com/NCodeGroup/Identity/issues/1383). With the enrollment during a sign-in, setup, by the
-    wizard and by the headless command alike, writes `mfa_required` as `true` into the settings of the tenant it creates
-    the administrator in, the control-plane tenant or a workload cell's management tenant, in the same save, unless that
-    tenant already has a value of its own
+13. **Setup requires a second factor.** Setup, by the wizard and by the headless command alike, writes `mfa_required` as
+    `true` into the settings of the tenant it creates the administrator in, the control-plane tenant or a workload
+    cell's management tenant, in the same save, unless that tenant already has a value of its own
     ([ADR-1512](1512-an-instance-is-set-up-once-through-a-one-time-setup-token-that-creates-a-root-global-administrator.md)).
     The first sign-in enrolls an authenticator, which needs no mail transport. `recover-admin` removes every credential
     of the administrator it restores, and `recover-sign-in` clears both floors
@@ -311,7 +294,7 @@ The product does the rest of this record, and these parts are decided and pendin
 - **Asking for an enrolled factor only where the policy requires one.** Rejected: the end user who enrolled one would be
   signed in without it.
 - **Refusing an account that has no factor when one is required, for good.** Rejected: turning the requirement on locks
-  out every account that hasn't enrolled. A sign-in refuses it only while its enrollment is pending (item 8).
+  out every account that hasn't enrolled. A sign-in enrolls one for such an account instead (item 8).
 - **Offering the mailed code as a fallback to an account that holds an authenticator.** Rejected: whoever holds the
   password and the mailbox would pass the stronger factor.
 - **Counting second-factor failures in the password counter.** Rejected: each verified password clears it, so it never
@@ -334,8 +317,8 @@ The product does the rest of this record, and these parts are decided and pendin
 - A sibling package adds a kind by registering a strategy, an enroller when it has something to enroll, and a setting.
 - `mfa_required` on a connection whose store holds no credentials, such as one over ASP.NET Core Identity, refuses every
   sign-in through it.
-- Turning `mfa_required` on refuses every account that holds no authenticator, so a tenant has its end users enroll on
-  their security pages first. An end user who hasn't is let in only by turning it off again (item 8).
+- Turning `mfa_required` on sends every account that holds no authenticator to enroll one at its next sign-in (item 8),
+  so no end user is locked out.
 - A tenant under `mfa_required` signs no end user in through another provider. The tenant that setup prepares is one
   once setup writes the setting (item 13), until an administrator changes it.
 - Until an account enrolls, whoever knows its password can enroll a factor of their own, where the password alone signs

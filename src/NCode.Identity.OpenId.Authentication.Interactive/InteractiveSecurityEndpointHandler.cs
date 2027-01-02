@@ -162,6 +162,13 @@ internal sealed class InteractiveSecurityEndpointHandler(
             InteractiveSecondFactorErrors.EnrollmentEnded => messages.EnrollmentEndedError,
             InteractiveSecondFactorErrors.TooManyCredentials => messages.TooManyFactorsError,
             InteractiveSecondFactorErrors.TooManyAttempts => messages.ConfirmTooManyAttemptsError,
+            InteractiveSecondFactorErrors.InvalidName => string.Format(
+                CultureInfo.InvariantCulture,
+                messages.InvalidNameErrorFormat,
+                InteractiveSecondFactorCredential.MaxNameLength
+            ),
+            InteractiveSecondFactorErrors.InvalidPasskey
+            or InteractiveSecondFactorErrors.SignatureCounterNotAdvanced => messages.InvalidPasskeyError,
             _ => messages.SecondFactorUnavailableError,
         };
 

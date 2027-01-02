@@ -649,6 +649,9 @@ public sealed class InteractiveSecurityEndpointHandlerTests : IAsyncLifetime
             ["enrollment_ended"] = messages.EnrollmentEndedError,
             ["too_many_credentials"] = messages.TooManyFactorsError,
             ["too_many_attempts"] = messages.ConfirmTooManyAttemptsError,
+            ["invalid_name"] = "Xx invalid name error 64",
+            ["invalid_passkey"] = messages.InvalidPasskeyError,
+            ["signature_counter_not_advanced"] = messages.InvalidPasskeyError,
             ["another"] = messages.SecondFactorUnavailableError,
         };
 

@@ -55,4 +55,9 @@ public sealed class InteractiveSecondFactorCredential
     /// Gets a value indicating whether the credential is a passkey registered for another address of the tenant.
     /// </summary>
     public bool IsRegisteredElsewhere { get; init; }
+
+    /// <summary>
+    /// Gets the number of codes a set of recovery codes has left, or <see langword="null"/> for another kind.
+    /// </summary>
+    public int? RemainingCodes { get; init; }
 }

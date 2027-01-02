@@ -4,6 +4,7 @@
 using System.Security.Claims;
 using NCode.Identity.Json;
 using NCode.Identity.OpenId.Accounts.Authentication.Passkeys;
+using NCode.Identity.OpenId.Accounts.Authentication.RecoveryCodes;
 using NCode.Identity.OpenId.Accounts.Authentication.SecondFactorNotices;
 using NCode.Identity.OpenId.Accounts.DataContracts;
 using NCode.Identity.OpenId.Accounts.Stores;
@@ -123,6 +124,7 @@ internal sealed class LocalAccountInteractiveSecondFactorManager(
         {
             var isSuspended = LocalAccountCredentialLimits.IsSuspended(credential);
             var isRegisteredElsewhere = false;
+            int? remainingCodes = null;
             if (string.Equals(credential.Kind, SecondFactorKinds.Passkey, StringComparison.Ordinal))
             {
                 var data = PayloadSerializer.Deserialize<PasskeyCredentialData>(
@@ -143,6 +145,14 @@ internal sealed class LocalAccountInteractiveSecondFactorManager(
                     StringComparison.Ordinal
                 );
             }
+            else if (string.Equals(credential.Kind, SecondFactorKinds.RecoveryCode, StringComparison.Ordinal))
+            {
+                var data = PayloadSerializer.Deserialize<RecoveryCodeData>(
+                    credential.Data,
+                    RecoveryCodeJsonContext.Default.Options
+                );
+                remainingCodes = data.Hashes.Count;
+            }
 
             var item = new InteractiveSecondFactorCredential
             {
@@ -153,6 +163,7 @@ internal sealed class LocalAccountInteractiveSecondFactorManager(
                 LastUsedWhen = credential.LastUsedWhen,
                 IsSuspended = isSuspended,
                 IsRegisteredElsewhere = isRegisteredElsewhere,
+                RemainingCodes = remainingCodes,
             };
             listed.Add(item);
         }

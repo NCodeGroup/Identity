@@ -153,6 +153,7 @@ const ROUTES: readonly Route[] = [
         asksForPassword={serverPage.secondFactor.asksForPassword}
         asksForCode={serverPage.secondFactor.asksForCode}
         kinds={serverPage.secondFactor.kinds}
+        webauthnOptions={serverPage.secondFactor.webauthnOptions}
         errorMessage={describeSecurityError(errorCode ?? null, messages)}
         carriedPassword={serverPage.fieldValues.password}
       />

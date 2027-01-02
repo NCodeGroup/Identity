@@ -92,10 +92,26 @@ internal class DefaultSubjectTokenValidator(
         CancellationToken cancellationToken
     ) => ValidateIssuedAsync(openIdContext, token, tokenTypeIdentifier, cancellationToken);
 
+    /// <summary>
+    /// Determines whether a presented-token strategy reads an issuer from the token that is not the tenant's.
+    /// </summary>
+    /// <param name="openIdContext">The <see cref="OpenIdContext"/> whose tenant's issuer the token is compared
+    /// with.</param>
+    /// <param name="token">The subject token, whose issuer is read without verifying it.</param>
+    /// <returns><see langword="true"/> to send the token to the presented-token validator, or <see langword="false"/>
+    /// to validate it as one the tenant issued.</returns>
     private bool TryReadForeignIssuer(OpenIdContext openIdContext, string token) =>
         PresentedSubjects.TryReadUnverifiedIssuer(StrategyCatalog.Strategies, token, out var issuer)
         && !string.Equals(issuer, openIdContext.Tenant.Issuer, StringComparison.Ordinal);
 
+    /// <summary>
+    /// Validates a token that the tenant issued.
+    /// </summary>
+    /// <param name="openIdContext">The <see cref="OpenIdContext"/> whose tenant issued the token.</param>
+    /// <param name="token">The token to validate.</param>
+    /// <param name="tokenTypeIdentifier">The RFC 8693 token type identifier that the token claims.</param>
+    /// <param name="cancellationToken">The <see cref="CancellationToken"/> to observe.</param>
+    /// <returns>The <see cref="SubjectTokenValidationResult"/> of the validation.</returns>
     private async ValueTask<SubjectTokenValidationResult> ValidateIssuedAsync(
         OpenIdContext openIdContext,
         string token,

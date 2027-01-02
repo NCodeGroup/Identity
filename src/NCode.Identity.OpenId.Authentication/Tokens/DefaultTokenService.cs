@@ -661,6 +661,11 @@ internal class DefaultTokenService(
         );
     }
 
+    /// <summary>
+    /// Throws when the request's expiry bound is not later than its creation time.
+    /// </summary>
+    /// <param name="tokenRequest">The <see cref="CreateSecurityTokenRequest"/> to check.</param>
+    /// <exception cref="ArgumentException">The expiry bound is not later than the creation time.</exception>
     private static void ThrowIfExpiryBoundIsNotLaterThanCreation(
         CreateSecurityTokenRequest tokenRequest
     )
@@ -674,6 +679,14 @@ internal class DefaultTokenService(
         }
     }
 
+    /// <summary>
+    /// Gets the expiry of a token: the creation time plus the lifetime, never later than the request's
+    /// <see cref="CreateSecurityTokenRequest.ExpiresNoLaterThan"/>.
+    /// </summary>
+    /// <param name="createdWhen">The creation time of the token.</param>
+    /// <param name="lifetime">The lifetime that the settings give the token.</param>
+    /// <param name="tokenRequest">The <see cref="CreateSecurityTokenRequest"/> that may bound the expiry.</param>
+    /// <returns>The expiry of the token.</returns>
     private static DateTimeOffset GetExpiresWhen(
         DateTimeOffset createdWhen,
         TimeSpan lifetime,

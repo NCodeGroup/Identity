@@ -837,6 +837,13 @@ internal static partial class Log
         string tenantId
     );
 
+    /// <summary>
+    /// Logs that a presented token was refused.
+    /// </summary>
+    /// <param name="logger">The <see cref="ILogger"/> to write to.</param>
+    /// <param name="connectionName">The name of the selected connection, or <see langword="null"/> when none
+    /// was.</param>
+    /// <param name="reason">The reason the token was refused.</param>
     // See ADR-1565.
     [LoggerMessage(
         EventId = EventIds.PresentedTokenRefused,
@@ -849,6 +856,13 @@ internal static partial class Log
         string reason
     );
 
+    /// <summary>
+    /// Logs that an assertion of the JWT bearer grant was refused.
+    /// </summary>
+    /// <param name="logger">The <see cref="ILogger"/> to write to.</param>
+    /// <param name="connectionName">The name of the selected connection, or <see langword="null"/> when none
+    /// was.</param>
+    /// <param name="reason">The reason the assertion was refused.</param>
     // See ADR-1565.
     [LoggerMessage(
         EventId = EventIds.JwtBearerAssertionRefused,

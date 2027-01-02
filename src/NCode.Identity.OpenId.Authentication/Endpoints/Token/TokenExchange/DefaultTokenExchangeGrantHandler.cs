@@ -580,6 +580,16 @@ internal class DefaultTokenExchangeGrantHandler(
         );
     }
 
+    /// <summary>
+    /// Resolves the identifier of the principal that a presented token's subject maps to through its connection.
+    /// </summary>
+    /// <param name="openIdContext">The <see cref="OpenIdContext"/> whose tenant owns the connection.</param>
+    /// <param name="connection">The <see cref="ResolvedConnection"/> that the presented token arrived through.</param>
+    /// <param name="principal">The principal of the validated presented token.</param>
+    /// <param name="payload">The payload of the presented token, whose issuer the resolution reads.</param>
+    /// <param name="cancellationToken">The <see cref="CancellationToken"/> to observe.</param>
+    /// <returns>The identifier of the resolved principal, or <see langword="null"/> when the token carries no subject
+    /// or the subject maps to no known principal.</returns>
     private async ValueTask<string?> ResolvePresentedPrincipalIdOrDefaultAsync(
         OpenIdContext openIdContext,
         ResolvedConnection connection,
@@ -606,10 +616,24 @@ internal class DefaultTokenExchangeGrantHandler(
         );
     }
 
+    /// <summary>
+    /// Determines whether the payload carries the <c>urn:ncode:identity:presented</c> claim as <c>true</c>.
+    /// </summary>
+    /// <param name="payload">The payload of the validated subject token.</param>
+    /// <returns><see langword="true"/> when the payload carries the claim as <c>true</c>; otherwise,
+    /// <see langword="false"/>.</returns>
     private static bool IsPresentedTokenIssuedByTenant(JsonElement payload) =>
         payload.TryGetProperty(ConnectionClaimTypes.Presented, out var presented)
         && presented.ValueKind == JsonValueKind.True;
 
+    /// <summary>
+    /// Reads the authentication time of the subject token: a presented token's through
+    /// <c>PresentedSubjects.ReadAuthTime</c>, a tenant token's <c>auth_time</c> or else the request's time.
+    /// </summary>
+    /// <param name="payload">The payload of the validated subject token.</param>
+    /// <param name="isPresentedToken">Whether the subject token is a presented token.</param>
+    /// <param name="createdWhen">The time of the request.</param>
+    /// <returns>The authentication time of the subject.</returns>
     private static DateTimeOffset ReadSubjectAuthTime(
         JsonElement payload,
         bool isPresentedToken,

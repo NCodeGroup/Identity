@@ -205,6 +205,11 @@ internal class ClientRequestSender(
         var httpClientName = ProviderTransports.GetHttpClientName(registration.Transport);
         if (authenticator.UsesMutualTls)
         {
+            if (ProviderTransports.IsUpstream(registration.Transport))
+                throw new InvalidOperationException(
+                    "A registration of the upstream transport cannot authenticate by mutual TLS: its client connects through the outbound forgery guard alone."
+                );
+
             httpClientName = CertificateProvider.SelectHttpClientName(registration);
 
             // RFC 8705 §5: a client using mutual TLS sends the request to the endpoint's alias when the provider has

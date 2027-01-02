@@ -315,11 +315,16 @@ public class InteractiveSecondFactorTests
     }
 
     [Fact]
-    public async Task SignIn_MfaRequiredWithoutAnyKind_IsRefusedWithAccessDenied()
+    public async Task SignIn_MfaRequiredAndNoKindEnabled_IsRefusedWithAccessDenied()
     {
         await using var factory = new HostApplicationFactory();
         await factory.SeedTenantSettingsAsync(
-            new Dictionary<string, object> { [OpenIdSettingNames.MfaRequired] = true },
+            new Dictionary<string, object>
+            {
+                [OpenIdSettingNames.MfaRequired] = true,
+                [OpenIdSettingNames.TotpEnabled] = false,
+                [OpenIdSettingNames.PasskeyEnabled] = false,
+            },
             CancellationToken.None
         );
         await factory.SeedLocalAccountAsync(UserName, Password, CancellationToken.None);

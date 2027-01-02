@@ -29,7 +29,30 @@ public sealed class OpenIdConnectProviderTests : BaseTests, IAsyncLifetime
 
     private ProviderHandler Handler { get; } = new();
 
-    private CapturingLogger Logger { get; } = new();
+    private Mock<ILogger<OpenIdConnectProvider>> MockLogger { get; }
+
+    public OpenIdConnectProviderTests()
+    {
+        MockLogger = CreateStrictMock<ILogger<OpenIdConnectProvider>>();
+    }
+
+    private void ExpectUnreachable(string reason)
+    {
+        MockLogger.Setup(x => x.IsEnabled(LogLevel.Warning)).Returns(true).Verifiable();
+        MockLogger
+            .Setup(x =>
+                x.Log(
+                    LogLevel.Warning,
+                    It.Is<EventId>(eventId => eventId.Id == EventIds.ProviderUnreachable),
+                    It.Is<It.IsAnyType>(
+                        (state, _) => $"{state}".EndsWith($": {reason}.", StringComparison.Ordinal)
+                    ),
+                    It.IsAny<Exception?>(),
+                    It.IsAny<Func<It.IsAnyType, Exception?, string>>()
+                )
+            )
+            .Verifiable(Times.Once);
+    }
 
     private ServiceProvider? Provider { get; set; }
 
@@ -59,7 +82,7 @@ public sealed class OpenIdConnectProviderTests : BaseTests, IAsyncLifetime
             Provider.GetRequiredService<IProviderMetadataResolver>(),
             Provider.GetRequiredService<IProviderKeySetResolver>(),
             CreateStrictMock<IConnectionCredentialProvider>().Object,
-            Logger
+            MockLogger.Object
         );
     }
 
@@ -107,19 +130,17 @@ public sealed class OpenIdConnectProviderTests : BaseTests, IAsyncLifetime
     {
         using var rsa = RSA.Create(2048);
         var parameters = rsa.ExportParameters(includePrivateParameters: false);
+        var modulus =
+            parameters.Modulus ?? throw new InvalidOperationException("The key has no modulus.");
+        var exponent =
+            parameters.Exponent ?? throw new InvalidOperationException("The key has no exponent.");
         var jwk = new Dictionary<string, object>
         {
             ["kty"] = "RSA",
             ["kid"] = "k1",
             ["use"] = "sig",
-            ["n"] = BinaryTextEncoding.EncodeToString(
-                parameters.Modulus!,
-                BinaryTextFormat.Base64UrlStrict
-            ),
-            ["e"] = BinaryTextEncoding.EncodeToString(
-                parameters.Exponent!,
-                BinaryTextFormat.Base64UrlStrict
-            ),
+            ["n"] = BinaryTextEncoding.EncodeToString(modulus, BinaryTextFormat.Base64UrlStrict),
+            ["e"] = BinaryTextEncoding.EncodeToString(exponent, BinaryTextFormat.Base64UrlStrict),
         };
         return JsonSerializer.Serialize(
             new Dictionary<string, object> { ["keys"] = new[] { jwk } }
@@ -141,12 +162,12 @@ public sealed class OpenIdConnectProviderTests : BaseTests, IAsyncLifetime
         );
 
         Assert.Equal(Issuer, metadata?.Issuer);
-        Assert.Empty(Logger.Messages);
     }
 
     [Fact]
     public async Task GetMetadataOrDefaultAsync_WhenTheIssuerDiffers_ReturnsNullAndLogsIssuerMismatch()
     {
+        ExpectUnreachable("issuer_mismatch");
         var mockResolver = CreateStrictMock<IProviderMetadataResolver>();
         mockResolver
             .Setup(x =>
@@ -162,7 +183,7 @@ public sealed class OpenIdConnectProviderTests : BaseTests, IAsyncLifetime
             mockResolver.Object,
             CreateStrictMock<IProviderKeySetResolver>().Object,
             CreateStrictMock<IConnectionCredentialProvider>().Object,
-            Logger
+            MockLogger.Object
         );
 
         var metadata = await provider.GetMetadataOrDefaultAsync(
@@ -172,14 +193,12 @@ public sealed class OpenIdConnectProviderTests : BaseTests, IAsyncLifetime
         );
 
         Assert.Null(metadata);
-        var message = Assert.Single(Logger.Messages);
-        Assert.Equal(EventIds.ProviderUnreachable, message.EventId);
-        Assert.Contains("issuer_mismatch", message.Text);
     }
 
     [Fact]
     public async Task GetMetadataOrDefaultAsync_WhenTheProviderRedirects_ReturnsNull()
     {
+        ExpectUnreachable("provider_unavailable");
         Handler.Respond = _ =>
         {
             var response = new HttpResponseMessage(HttpStatusCode.Found);
@@ -195,12 +214,12 @@ public sealed class OpenIdConnectProviderTests : BaseTests, IAsyncLifetime
         );
 
         Assert.Null(metadata);
-        Assert.Contains("provider_unavailable", Assert.Single(Logger.Messages).Text);
     }
 
     [Fact]
     public async Task GetMetadataOrDefaultAsync_WhenTheFetchFails_ReturnsNull()
     {
+        ExpectUnreachable("provider_unavailable");
         Handler.Respond = _ => throw new HttpRequestException("unreachable");
         var provider = CreateProvider();
 
@@ -211,12 +230,12 @@ public sealed class OpenIdConnectProviderTests : BaseTests, IAsyncLifetime
         );
 
         Assert.Null(metadata);
-        Assert.Contains("provider_unavailable", Assert.Single(Logger.Messages).Text);
     }
 
     [Fact]
     public async Task GetMetadataOrDefaultAsync_WhenTheDocumentIsPastItsHour_ReturnsNull()
     {
+        ExpectUnreachable("provider_unavailable");
         Handler.Respond = _ => Json(HttpStatusCode.OK, CreateDocument());
         var provider = CreateProvider();
         var first = await provider.GetMetadataOrDefaultAsync(
@@ -285,7 +304,8 @@ public sealed class OpenIdConnectProviderTests : BaseTests, IAsyncLifetime
 
         Assert.Equal(Issuer, registration.Authority);
         Assert.Equal(OpenIdClientTransports.Upstream, registration.Transport);
-        Assert.Empty(registration.Credentials!);
+        Assert.NotNull(registration.Credentials);
+        Assert.Empty(registration.Credentials);
     }
 
     #endregion
@@ -313,25 +333,5 @@ public sealed class OpenIdConnectProviderTests : BaseTests, IAsyncLifetime
             Paths.Add(request.RequestUri?.AbsolutePath ?? string.Empty);
             return Task.FromResult(Respond(request));
         }
-    }
-
-    private sealed record CapturedMessage(int EventId, string Text);
-
-    private sealed class CapturingLogger : ILogger<OpenIdConnectProvider>
-    {
-        public List<CapturedMessage> Messages { get; } = [];
-
-        public IDisposable? BeginScope<TState>(TState state)
-            where TState : notnull => null;
-
-        public bool IsEnabled(LogLevel logLevel) => true;
-
-        public void Log<TState>(
-            LogLevel logLevel,
-            EventId eventId,
-            TState state,
-            Exception? exception,
-            Func<TState, Exception?, string> formatter
-        ) => Messages.Add(new CapturedMessage(eventId.Id, formatter(state, exception)));
     }
 }

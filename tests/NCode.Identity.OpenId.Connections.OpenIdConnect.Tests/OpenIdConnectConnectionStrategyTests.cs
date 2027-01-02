@@ -772,7 +772,8 @@ public class OpenIdConnectConnectionStrategyTests : BaseTests, IAsyncLifetime
         );
 
         Assert.True(parsed);
-        Assert.Equal(["openid", "email"], [.. options!.Scopes]);
+        Assert.NotNull(options);
+        Assert.Equal(["openid", "email"], [.. options.Scopes]);
     }
 
     [Fact]
@@ -785,7 +786,8 @@ public class OpenIdConnectConnectionStrategyTests : BaseTests, IAsyncLifetime
         );
 
         Assert.True(parsed);
-        Assert.Equal(["openid", "profile", "email"], [.. options!.Scopes]);
+        Assert.NotNull(options);
+        Assert.Equal(["openid", "profile", "email"], [.. options.Scopes]);
     }
 
     #endregion

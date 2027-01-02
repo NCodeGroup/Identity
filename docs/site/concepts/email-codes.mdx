@@ -41,6 +41,8 @@ address is a mailbox the end user reads, and, when a tenant requires it, proves 
 
 ```mermaid
 sequenceDiagram
+    accTitle: Resetting a forgotten password with an email code
+    accDescr: The sign-in surface starts a reset for a username. The local-account seam stores the code's hash under a new flow handle and queues the code for the account's verified address, and the reset page is the same for every username. The user sends the code and a new password, the seam judges the password with the policy and spends the code in at most five guesses, then sets the password and ends the account's sessions.
     actor User as End user
     participant Page as Sign-in surface
     participant Seam as Local-account seam

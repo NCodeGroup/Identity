@@ -300,6 +300,8 @@ export function describeLoginError(error: string | null, messages: Messages): st
       return messages.loginErrors.connectionRequired;
     case 'connection_unavailable':
       return messages.loginErrors.connectionUnavailable;
+    case 'connection_failed':
+      return messages.loginErrors.connectionFailed;
     case 'access_denied':
       return messages.loginErrors.accessDenied;
     case 'too_many_codes':

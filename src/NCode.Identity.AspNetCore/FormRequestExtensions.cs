@@ -17,12 +17,13 @@ public static class FormRequestExtensions
     extension(HttpRequest request)
     {
         /// <summary>
-        /// Reads the form body, or returns <c>null</c> when the request carries no form or its body is malformed or
-        /// over the form limits — the client's error, which an endpoint answers with <c>400</c>. A parsed form is
-        /// cached on the request.
+        /// Reads the form body, or returns <c>null</c> when the request carries no form or its body is malformed, ends
+        /// before its form does or is over the form limits — the client's error, which an endpoint answers with
+        /// <c>400</c>. A parsed form is cached on the request.
         /// </summary>
         /// <param name="cancellationToken">The <see cref="CancellationToken"/> to observe.</param>
         /// <returns>The form, or <c>null</c> when the request carries no readable form.</returns>
+        /// <exception cref="IOException">The client aborted the request while its body was read.</exception>
         public async ValueTask<IFormCollection?> TryReadFormAsync(
             CancellationToken cancellationToken
         )
@@ -34,13 +35,19 @@ public static class FormRequestExtensions
                 return null;
             }
 
-            // A malformed body, or one over the form limits, throws InvalidDataException: the request is bad, not the
-            // server.
+            // A malformed body, or one over the form limits, throws InvalidDataException, and a body that ends before
+            // its form does, such as a multipart section whose closing boundary never comes, throws IOException: the
+            // request is bad, not the server. A request the client aborted keeps its IOException, since no answer
+            // reaches that client.
             try
             {
                 return await request.ReadFormAsync(cancellationToken);
             }
             catch (InvalidDataException)
+            {
+                return null;
+            }
+            catch (IOException) when (!request.HttpContext.RequestAborted.IsCancellationRequested)
             {
                 return null;
             }

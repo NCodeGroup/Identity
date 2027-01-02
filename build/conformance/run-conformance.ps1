@@ -15,9 +15,9 @@
          that exercises the confidential / server-initiated legs a browser cannot, failing early before the slower
          external suite is even started;
       3. brings up the external certified suite from prebuilt Docker images (no Java build);
-      4. drives the Config OP + Basic OP plans (or, with -Fapi1Advanced, the FAPI 1.0 Advanced Final plans) headlessly
-         via the suite's `run-test-plan.py`, gated on the committed `expected-failures.json` / `expected-skips.json`
-         baselines;
+      4. drives the Config OP + Basic OP plans (or, with -Fapi1Advanced, the FAPI 1.0 Advanced Final plans, or, with
+         -Fapi2, the FAPI 2.0 Final plans) headlessly via the suite's `run-test-plan.py`, gated on the committed
+         `expected-failures.json` / `expected-skips.json` baselines;
       5. tears everything down and surfaces a single non-zero exit code on any unexpected failure.
 
     It is deliberately NOT part of `build/dod.ps1` — the suite needs Docker + Python 3 and is slow, so it runs
@@ -42,6 +42,9 @@
 
 .EXAMPLE
     ./build/conformance/run-conformance.ps1 -Fapi1Advanced
+
+.EXAMPLE
+    ./build/conformance/run-conformance.ps1 -Fapi2
 
 .EXAMPLE
     ./build/conformance/run-conformance.ps1 -SkipPreflight -Plans oidcc-basic-certification-test-plan -Configs oidcc-basic.json
@@ -84,6 +87,13 @@ param(
     # advertised certificate binding requires a certificate only from a client whose security profile requires
     # binding (#233), and the pre-flight's client selects none.
     [switch] $Fapi1Advanced,
+
+    # Run the FAPI 2.0 Security Profile and Message Signing Final plans instead of -Plans: private_key_jwt and
+    # self_signed_tls_client_auth clients, each with DPoP and with certificate-bound access tokens. Each client's key and
+    # self-signed certificate is generated on first use into the gitignored `.fapi2-keys/` (never committed) and
+    # reused. The OP is launched requesting client certificates and advertising certificate-bound access tokens, so the
+    # run needs a fresh OP, and the pre-flight runs first, as for -Fapi1Advanced.
+    [switch] $Fapi2,
 
     # Skip the in-house probe-runner pre-flight (step 2).
     [switch] $SkipPreflight,
@@ -253,6 +263,21 @@ $Fapi1Configurations = @(
 $Fapi1ResponseModes = @('plain_response', 'jarm')
 $Fapi1KeyDir = Join-Path $PSScriptRoot '.fapi1-keys'
 
+# The FAPI 2.0 Final plans, one Security Profile plan and one Message Signing plan per client-authentication method and
+# sender-constraining method, each paired with the suite configuration rendered from its template. A configuration
+# renders them with alias 'ncode-fapi2-<Name>' and clients 'fapi2-<Name>' and 'fapi2-<Name>-2'.
+$Fapi2SecurityProfilePlanName = 'fapi2-security-profile-final-test-plan'
+$Fapi2MessageSigningPlanName = 'fapi2-message-signing-final-test-plan'
+$Fapi2SecurityProfileTemplate = 'fapi2-security-profile.template.json'
+$Fapi2MessageSigningTemplate = 'fapi2-message-signing.template.json'
+$Fapi2Configurations = @(
+    @{ Name = 'private-key-jwt-dpop'; ClientAuthType = 'private_key_jwt'; ClientAuthMethod = 'private_key_jwt'; SenderConstrain = 'dpop' },
+    @{ Name = 'private-key-jwt-mtls'; ClientAuthType = 'private_key_jwt'; ClientAuthMethod = 'private_key_jwt'; SenderConstrain = 'mtls' },
+    @{ Name = 'mtls-dpop'; ClientAuthType = 'mtls'; ClientAuthMethod = 'self_signed_tls_client_auth'; SenderConstrain = 'dpop' },
+    @{ Name = 'mtls-mtls'; ClientAuthType = 'mtls'; ClientAuthMethod = 'self_signed_tls_client_auth'; SenderConstrain = 'mtls' }
+)
+$Fapi2KeyDir = Join-Path $PSScriptRoot '.fapi2-keys'
+
 # The environment variables this run sets (the OP inherits them) and the suite configurations it renders, both removed
 # when the run ends.
 $RunEnvironmentNames = [System.Collections.Generic.List[string]]::new()
@@ -264,13 +289,19 @@ $SeedCredentials = $null
 
 function Get-Fapi1ConfigFileName([hashtable] $Configuration) { "fapi1-advanced-$($Configuration.Name).json" }
 
-function Get-Fapi1ClientCredential([string] $ClientId) {
+function Get-Fapi2ConfigFileName([string] $Prefix, [hashtable] $Configuration) { "$Prefix-$($Configuration.Name).json" }
+
+function Get-Fapi1ClientCredential([string] $ClientId) { Get-FapiClientCredential $ClientId $Fapi1KeyDir }
+
+function Get-Fapi2ClientCredential([string] $ClientId) { Get-FapiClientCredential $ClientId $Fapi2KeyDir }
+
+function Get-FapiClientCredential([string] $ClientId, [string] $KeyDir) {
     # A P-256 key and a self-signed certificate for it: the key signs the client's assertions and request objects, and
     # the certificate is the one it presents for self_signed_tls_client_auth and certificate-bound access tokens.
-    $certPath = Join-Path $Fapi1KeyDir "$ClientId.crt.pem"
-    $keyPath = Join-Path $Fapi1KeyDir "$ClientId.key.pem"
+    $certPath = Join-Path $KeyDir "$ClientId.crt.pem"
+    $keyPath = Join-Path $KeyDir "$ClientId.key.pem"
     if (-not ((Test-Path $certPath) -and (Test-Path $keyPath))) {
-        New-Item -ItemType Directory -Force -Path $Fapi1KeyDir | Out-Null
+        New-Item -ItemType Directory -Force -Path $KeyDir | Out-Null
         $newKey = [System.Security.Cryptography.ECDsa]::Create([System.Security.Cryptography.ECCurve+NamedCurves]::nistP256)
         try {
             $request = [System.Security.Cryptography.X509Certificates.CertificateRequest]::new(
@@ -379,6 +410,49 @@ function Initialize-Fapi1Run {
     }
 }
 
+function Initialize-Fapi2Run {
+    # The seeded FAPI 2.0 clients are listed in appsettings.Conformance.json without a key set, which leaves them
+    # unseeded; each one's public key set is supplied here, keyed by its client id, through the environment the OP
+    # inherits.
+    $settingsPath = Join-Path $HostProject 'appsettings.Conformance.json'
+    $seededClients = (Get-Content $settingsPath -Raw | ConvertFrom-Json -AsHashtable).ConformanceSeed.Clients
+
+    # Request client certificates at the handshake, and advertise certificate-bound access tokens; a FAPI 2.0 client's
+    # security profile narrows the binding to itself. FAPI 2.0 uses the authorization code flow alone, so the hybrid
+    # response type and the implicit grant type are not advertised.
+    Set-RunEnvironment 'Kestrel__EndpointDefaults__ClientCertificateMode' 'AllowCertificate'
+    Set-RunEnvironment 'OpenId__Platform__Settings__tls_client_certificate_bound_access_tokens' 'true'
+
+    $plans = @(
+        @{ Template = $Fapi2SecurityProfileTemplate; Prefix = 'fapi2-security-profile' },
+        @{ Template = $Fapi2MessageSigningTemplate; Prefix = 'fapi2-message-signing' }
+    )
+    foreach ($plan in $plans) {
+        $templateText = Get-Content (Join-Path $ConfigDir $plan.Template) -Raw
+        foreach ($configuration in $Fapi2Configurations) {
+            $tokens = [ordered]@{
+                issuer = $IssuerUrl
+                alias = "ncode-fapi2-$($configuration.Name)"
+                client_id = "fapi2-$($configuration.Name)"
+                client2_id = "fapi2-$($configuration.Name)-2"
+            } + (Get-TestUserTokens)
+            $suiteConfig = Expand-ConfigTemplate $templateText $tokens | ConvertFrom-Json -AsHashtable
+            $suiteConfig.Remove('comment:template')
+            foreach ($pair in @(@('client', 'mtls'), @('client2', 'mtls2'))) {
+                $clientId = $suiteConfig[$pair[0]].client_id
+                if (-not $seededClients.Contains($clientId)) { throw "The FAPI client '$clientId' is not listed in $settingsPath." }
+                $credential = Get-Fapi2ClientCredential $clientId
+                Set-RunEnvironment "ConformanceSeed__Clients__${clientId}__Jwks" ($credential.PublicJwks | ConvertTo-Json -Depth 5 -Compress)
+                $suiteConfig[$pair[0]].jwks = $credential.PrivateJwks
+                $suiteConfig[$pair[1]] = [ordered]@{ cert = $credential.CertPem; key = $credential.KeyPem }
+            }
+            $generated = Join-Path $ConfigDir (Get-Fapi2ConfigFileName $plan.Prefix $configuration)
+            Set-Content -Path $generated -Value ($suiteConfig | ConvertTo-Json -Depth 10)
+            $GeneratedConfigs.Add($generated)
+        }
+    }
+}
+
 try {
     Write-Step 'Reading the conformance seed''s per-machine credentials (generated on first use, never committed).'
     $SeedCredentials = & (Join-Path $PSScriptRoot 'Get-ConformanceSeedCredentials.ps1')
@@ -388,6 +462,13 @@ try {
         if ($IncludeBrowserPlans) { throw '-Fapi1Advanced runs only the FAPI plans; omit -IncludeBrowserPlans.' }
         Write-Step 'Preparing the FAPI 1.0 Advanced clients (keys under .fapi1-keys/, never committed).'
         Initialize-Fapi1Run
+    }
+    if ($Fapi2) {
+        if ($UseRunningOp) { throw '-Fapi2 launches the OP with the FAPI configuration; omit -UseRunningOp.' }
+        if ($IncludeBrowserPlans) { throw '-Fapi2 runs only the FAPI plans; omit -IncludeBrowserPlans.' }
+        if ($Fapi1Advanced) { throw '-Fapi2 and -Fapi1Advanced configure the OP differently; run them one at a time.' }
+        Write-Step 'Preparing the FAPI 2.0 clients (keys under .fapi2-keys/, never committed).'
+        Initialize-Fapi2Run
     }
     Assert-HostResolves ([uri] $IssuerUrl).Host
     if (-not $PreflightOnly) {
@@ -492,6 +573,18 @@ try {
                     $plansToRun += "$Fapi1PlanName[client_auth_type=$($configuration.ClientAuthType)][fapi_auth_request_method=pushed][fapi_profile=plain_fapi][fapi_response_mode=$responseMode]"
                     $configsToRun += Get-Fapi1ConfigFileName $configuration
                 }
+            }
+        }
+        if ($Fapi2) {
+            $plansToRun = @()
+            $configsToRun = @()
+            foreach ($configuration in $Fapi2Configurations) {
+                $plansToRun += "$Fapi2SecurityProfilePlanName[client_auth_type=$($configuration.ClientAuthType)][sender_constrain=$($configuration.SenderConstrain)][openid=openid_connect][fapi_profile=plain_fapi]"
+                $configsToRun += Get-Fapi2ConfigFileName 'fapi2-security-profile' $configuration
+            }
+            foreach ($configuration in $Fapi2Configurations) {
+                $plansToRun += "$Fapi2MessageSigningPlanName[client_auth_type=$($configuration.ClientAuthType)][sender_constrain=$($configuration.SenderConstrain)][openid=openid_connect][fapi_profile=plain_fapi][fapi_request_method=signed_non_repudiation][fapi_response_mode=plain_response]"
+                $configsToRun += Get-Fapi2ConfigFileName 'fapi2-message-signing' $configuration
             }
         }
         if ($IncludeBrowserPlans) {

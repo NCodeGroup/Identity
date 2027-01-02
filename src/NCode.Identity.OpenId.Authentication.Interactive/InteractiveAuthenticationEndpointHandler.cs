@@ -8,6 +8,8 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 using NCode.Buffers;
 using NCode.Identity.AspNetCore;
 using NCode.Identity.OpenId.Authentication.Auditing;
@@ -17,6 +19,7 @@ using NCode.Identity.OpenId.Authentication.Endpoints.Continue;
 using NCode.Identity.OpenId.Authentication.Endpoints.EndSession.Commands;
 using NCode.Identity.OpenId.Authentication.Endpoints.EndSession.Messages;
 using NCode.Identity.OpenId.Authentication.Endpoints.EndSession.Models;
+using NCode.Identity.OpenId.Authentication.Interactive.RedirectSignIn;
 using NCode.Identity.OpenId.Authentication.Sessions;
 using NCode.Identity.OpenId.Authentication.Subject;
 using NCode.Identity.OpenId.Connections;
@@ -64,7 +67,11 @@ internal sealed partial class InteractiveAuthenticationEndpointHandler(
     SinglePageBundle<InteractiveBundleShell> bundle,
     InteractiveSurfacePaths surfacePaths,
     ITenantEnvironmentCatalog tenantEnvironmentCatalog,
-    InteractiveLocaleSelector localeSelector
+    InteractiveLocaleSelector localeSelector,
+    IUpstreamPrincipalFactory upstreamPrincipalFactory,
+    RedirectSignInTransactions redirectSignInTransactions,
+    IOptions<InteractiveAuthenticationOptions> options,
+    ILogger<InteractiveAuthenticationEndpointHandler> logger
 )
     : BaseInteractiveEndpointHandler(
         connectionResolver,
@@ -93,6 +100,17 @@ internal sealed partial class InteractiveAuthenticationEndpointHandler(
     // The `error` query value the login and forgot-password pages read back when the posted connection is not
     // available.
     internal const string ConnectionUnavailableCode = "connection_unavailable";
+
+    /// <summary>
+    /// The `error` query value the login page reads back when a sign-in through a redirect connection does not
+    /// complete.
+    /// </summary>
+    internal const string ConnectionFailedCode = "connection_failed";
+
+    /// <summary>
+    /// The error code of the page a callback that no transaction explains gets.
+    /// </summary>
+    internal const string SignInExpiredCode = "sign_in_expired";
 
     // The `status` query value the change-password page reads back to show its message.
     private const string PasswordChangedStatus = "changed";
@@ -617,6 +635,7 @@ internal sealed partial class InteractiveAuthenticationEndpointHandler(
             InvalidCredentialsCode => messages.InvalidCredentialsError,
             ConnectionRequiredCode => messages.ConnectionRequiredError,
             ConnectionUnavailableCode => messages.ConnectionUnavailableError,
+            ConnectionFailedCode => messages.ConnectionFailedError,
             OpenIdProtocol.ErrorCodes.InvalidRequest => messages.MissingCredentialsError,
             OpenIdProtocol.ErrorCodes.AccessDenied => messages.AccessDeniedError,
             InteractiveEmailCodeErrors.TooManyCodes => messages.TooManyCodesError,
@@ -698,6 +717,11 @@ internal sealed partial class InteractiveAuthenticationEndpointHandler(
     private IPostCommitSecurityEffects PostCommitSecurityEffects { get; } =
         postCommitSecurityEffects;
     private TimeProvider TimeProvider { get; } = timeProvider;
+    private IUpstreamPrincipalFactory UpstreamPrincipalFactory { get; } = upstreamPrincipalFactory;
+    private RedirectSignInTransactions RedirectSignInTransactions { get; } =
+        redirectSignInTransactions;
+    private IOptions<InteractiveAuthenticationOptions> Options { get; } = options;
+    private ILogger<InteractiveAuthenticationEndpointHandler> Logger { get; } = logger;
 
     /// <inheritdoc />
     public void Map(IEndpointRouteBuilder endpoints)
@@ -786,6 +810,23 @@ internal sealed partial class InteractiveAuthenticationEndpointHandler(
             PostSignInEnrollSetupAsync
         );
 
+        // The callback's protection is the transaction bound to the browser, not antiforgery.
+        // See ADR-1562.
+        surface.MapPost(
+            InteractiveAuthenticationDefaults.ConnectionStartPath,
+            PostConnectionStartAsync
+        );
+        surface.MapGet(
+            InteractiveAuthenticationDefaults.ConnectionCallbackPath,
+            GetConnectionCallbackAsync
+        );
+        surface
+            .MapPost(
+                InteractiveAuthenticationDefaults.ConnectionCallbackPath,
+                PostConnectionCallbackAsync
+            )
+            .DisableAntiforgery();
+
         surface.MapGet(InteractiveAuthenticationDefaults.EmailPath, GetEmailPageAsync);
         surface.MapGet(InteractiveAuthenticationDefaults.EmailStatusPath, GetEmailStatusAsync);
         surface.MapPost(InteractiveAuthenticationDefaults.EmailSendPath, PostSendEmailCodeAsync);
@@ -795,12 +836,42 @@ internal sealed partial class InteractiveAuthenticationEndpointHandler(
     /// <summary>
     /// Serves the login page. The server renders a working no-JavaScript login form (progressive-enhancement baseline)
     /// carrying the antiforgery token and the return URL; when the single-page bundle is present the form is injected
-    /// into its <c>#root</c> so the SPA replaces it on mount.
+    /// into its <c>#root</c> so the SPA replaces it on mount. When the parked request names a redirect connection that
+    /// the client allows, and the page is not shown for an error, it begins that connection's sign-in instead.
     /// </summary>
+    // See ADR-1562.
     public async ValueTask<IResult> GetLoginPageAsync(HttpContext httpContext)
     {
-        var tokens = IssueAntiforgeryTokens(httpContext);
         var query = httpContext.Request.Query;
+        var returnUrl = query[ReturnUrlName].ToString();
+        var offered = await GetOfferedAsync(httpContext, returnUrl, httpContext.RequestAborted);
+        var errorQueryValue = query[ErrorQueryName].ToString();
+        var carriedUiLocales = query[InteractiveAuthenticationPageRenderer.UiLocalesFieldName];
+        var carriedLanguageTag = LocaleSelector.GetCarriedLanguageTag(carriedUiLocales);
+
+        // A parked request that names a redirect connection begins it instead of showing the page, unless the page is
+        // shown for an error. See ADR-1562.
+        if (
+            string.IsNullOrEmpty(errorQueryValue)
+            && offered.RequestedRedirect is { } requested
+            && requested.Strategy is IRedirectConnectionStrategy requestedStrategy
+        )
+        {
+            var safeReturnUrl = ResolveSafeReturnUrl(httpContext, returnUrl);
+            var openIdContext = httpContext.GetOpenIdContext();
+            return await BeginRedirectSignInAsync(
+                httpContext,
+                openIdContext,
+                requested,
+                requestedStrategy,
+                offered,
+                safeReturnUrl,
+                carriedLanguageTag,
+                httpContext.RequestAborted
+            );
+        }
+
+        var tokens = IssueAntiforgeryTokens(httpContext);
         var branding = ReadBranding(httpContext);
         var security = InteractivePageSecurity.Create(branding);
         var frame = await CreatePageFrameAsync(
@@ -810,9 +881,7 @@ internal sealed partial class InteractiveAuthenticationEndpointHandler(
             httpContext.RequestAborted
         );
         var html = InteractiveHtmlResult.CreateBuffer();
-        var returnUrl = query[ReturnUrlName].ToString();
-        var offered = await GetOfferedAsync(httpContext, returnUrl, httpContext.RequestAborted);
-        var errorQueryValue = query[ErrorQueryName].ToString();
+
         var loginError = DescribeLoginError(errorQueryValue, frame.Locale.Messages);
         var statusQueryValue = query[StatusQueryName].ToString();
         var statusMessage = string.Equals(
@@ -825,8 +894,6 @@ internal sealed partial class InteractiveAuthenticationEndpointHandler(
 
         // The link to the forgot-password page appears while any offered connection lets its end users reset a
         // password. See ADR-1533.
-        var carriedUiLocales = query[InteractiveAuthenticationPageRenderer.UiLocalesFieldName];
-        var carriedLanguageTag = LocaleSelector.GetCarriedLanguageTag(carriedUiLocales);
         var forgotPasswordHref = GetForgotPasswordHref(offered, returnUrl, carriedLanguageTag);
         var form = new InteractivePageForm(tokens)
         {
@@ -834,6 +901,7 @@ internal sealed partial class InteractiveAuthenticationEndpointHandler(
             ErrorMessage = loginError,
             StatusMessage = statusMessage,
             Connections = ToConnectionViews(offered.Offered),
+            RedirectConnections = ToConnectionViews(offered.Redirect),
             SelectedConnection = offered.Preselected?.Name,
             ForgotPasswordHref = forgotPasswordHref,
         };
@@ -1060,6 +1128,41 @@ internal sealed partial class InteractiveAuthenticationEndpointHandler(
             return TypedResults.Redirect(invalidCredentialsRedirect);
         }
 
+        return await FinalizeSignInAsync(
+            httpContext,
+            openIdContext,
+            selectedConnection,
+            principal,
+            safeReturnUrl,
+            languageTag,
+            httpContext.RequestAborted
+        );
+    }
+
+    /// <summary>
+    /// Finalizes a sign-in whose credential is verified; every sign-in runs it once its credential is verified. It
+    /// normalizes the subject to the stable principal, validates the end user's standing, selects and begins a second
+    /// factor when the account needs one, and otherwise creates the session and redirects to the return URL.
+    /// </summary>
+    /// <param name="httpContext">The current request.</param>
+    /// <param name="openIdContext">The <see cref="OpenIdContext"/> associated with the current request.</param>
+    /// <param name="connection">The connection that verified the credential.</param>
+    /// <param name="principal">The principal whose credential is verified.</param>
+    /// <param name="safeReturnUrl">The return URL, which is local to the server.</param>
+    /// <param name="languageTag">The language tag the page carries, or <see langword="null"/>.</param>
+    /// <param name="cancellationToken">The token to monitor for cancellation requests.</param>
+    /// <returns>The response that continues or refuses the sign-in.</returns>
+    // See ADR-1562 section 6.
+    private async ValueTask<IResult> FinalizeSignInAsync(
+        HttpContext httpContext,
+        OpenIdContext openIdContext,
+        ResolvedConnection connection,
+        ClaimsPrincipal principal,
+        string safeReturnUrl,
+        string? languageTag,
+        CancellationToken cancellationToken
+    )
+    {
         // Resolve the verified credential to the stable, server-owned principal id and normalize the cookie subject to
         // it, so the session, every subsequent authorize request, and the grants they issue all key on the single
         // principal regardless of how the user authenticates (ADR-1035). Without this the interactive path would carry
@@ -1068,19 +1171,15 @@ internal sealed partial class InteractiveAuthenticationEndpointHandler(
         // every ticket-construction site (ADR-1035).
         principal = await NormalizeSubjectToPrincipalAsync(
             openIdContext,
-            selectedConnection,
+            connection,
             principal,
-            httpContext.RequestAborted
+            cancellationToken
         );
 
         // The end user's standing is validated before a session is created, so a blocked principal or a disabled
         // account signs in nowhere.
         // See ADR-1229.
-        var standing = await ValidateStandingAsync(
-            openIdContext,
-            principal,
-            httpContext.RequestAborted
-        );
+        var standing = await ValidateStandingAsync(openIdContext, principal, cancellationToken);
         if (standing.HasError)
         {
             return await RefuseSignInAsync(
@@ -1089,7 +1188,7 @@ internal sealed partial class InteractiveAuthenticationEndpointHandler(
                 safeReturnUrl,
                 languageTag,
                 standing.Error,
-                httpContext.RequestAborted
+                cancellationToken
             );
         }
 
@@ -1098,20 +1197,20 @@ internal sealed partial class InteractiveAuthenticationEndpointHandler(
         // See ADR-1566.
         var secondFactorSelection = await SelectSecondFactorsAsync(
             openIdContext,
-            selectedConnection,
+            connection,
             principal,
-            httpContext.RequestAborted
+            cancellationToken
         );
         if (secondFactorSelection.RequiresEnrollment)
         {
             return await BeginSignInEnrollmentAsync(
                 httpContext,
                 openIdContext,
-                selectedConnection,
+                connection,
                 principal,
                 safeReturnUrl,
                 languageTag,
-                httpContext.RequestAborted
+                cancellationToken
             );
         }
 
@@ -1127,7 +1226,7 @@ internal sealed partial class InteractiveAuthenticationEndpointHandler(
                 safeReturnUrl,
                 languageTag,
                 accessDenied,
-                httpContext.RequestAborted
+                cancellationToken
             );
         }
 
@@ -1136,14 +1235,14 @@ internal sealed partial class InteractiveAuthenticationEndpointHandler(
             return await BeginSecondFactorAsync(
                 httpContext,
                 openIdContext,
-                selectedConnection,
+                connection,
                 principal,
                 offeredFactors[0],
                 [offeredFactors[0].Kind],
                 safeReturnUrl,
                 languageTag,
                 pending: null,
-                httpContext.RequestAborted
+                cancellationToken
             );
         }
 

@@ -33,6 +33,12 @@ internal sealed record InteractivePageForm(AntiforgeryTokenSet Antiforgery)
     public IReadOnlyList<(string Name, string DisplayName)> Connections { get; init; } = [];
 
     /// <summary>
+    /// Gets the redirect connections the page offers as buttons, as name and display name, or none for a page that
+    /// offers no redirect connection.
+    /// </summary>
+    public IReadOnlyList<(string Name, string DisplayName)> RedirectConnections { get; init; } = [];
+
+    /// <summary>
     /// Gets the name of the connection the form preselects, or <see langword="null"/> for none.
     /// </summary>
     public string? SelectedConnection { get; init; }

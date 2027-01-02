@@ -18,6 +18,11 @@ internal sealed class LocalConnectionStrategy(LocalAccountStoreCatalog catalog)
     private const string StoreProperty = "store";
 
     /// <summary>
+    /// The start of every error <see cref="ValidateOptions"/> returns, which names the options member.
+    /// </summary>
+    private const string ErrorPrefix = StoreProperty + ": ";
+
+    /// <summary>
     /// Reads the store name from a connection's options.
     /// </summary>
     /// <param name="options">The options of a local connection.</param>
@@ -45,32 +50,36 @@ internal sealed class LocalConnectionStrategy(LocalAccountStoreCatalog catalog)
     {
         if (options.ValueKind != JsonValueKind.Object)
         {
-            return "The options of a local connection must be a JSON object.";
+            return ErrorPrefix + "The options of a local connection must be a JSON object.";
         }
 
         foreach (var property in options.EnumerateObject())
         {
             if (!string.Equals(property.Name, StoreProperty, StringComparison.Ordinal))
             {
-                return $"The options of a local connection have no '{property.Name}' member.";
+                return $"{ErrorPrefix}The options of a local connection have no '{property.Name}' member.";
             }
         }
 
         if (!options.TryGetPropertyValue<string>(StoreProperty, out var storeName))
         {
-            return $"The options of a local connection must have a string '{StoreProperty}' that names a local-account store.";
+            return $"{ErrorPrefix}The options of a local connection must have a string '{StoreProperty}' that names a local-account store.";
         }
 
         if (!catalog.Contains(storeName))
         {
-            return $"The local-account store '{storeName}' is not registered.";
+            return $"{ErrorPrefix}The local-account store '{storeName}' is not registered.";
         }
 
         return null;
     }
 
     /// <inheritdoc/>
-    public string? ValidateOptionsChange(JsonElement current, JsonElement proposed)
+    public string? ValidateOptionsChange(
+        JsonElement current,
+        JsonElement proposed,
+        bool hasDependents
+    )
     {
         // The store holds the connection's accounts, so a different store would leave them unreachable.
         var currentStore = ReadStore(current);

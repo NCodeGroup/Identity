@@ -122,4 +122,10 @@ public interface ITokenRequest : IOpenIdRequest
     /// the resource owner signs in through.
     /// </summary>
     string? Connection { get; set; }
+
+    /// <summary>
+    /// Gets or sets a <see cref="string"/> value containing the <c>assertion</c> parameter of a JWT bearer grant (RFC
+    /// 7523 §2.1): the JWT that is the authorization grant.
+    /// </summary>
+    string? Assertion { get; set; }
 }

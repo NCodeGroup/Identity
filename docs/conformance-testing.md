@@ -90,9 +90,11 @@ Selected under "Test an OpenID Provider" in the suite:
    so these profiles apply only to a host that enables them.
 5. **Dynamic OP** — Dynamic Client Registration (RFC 7591) is implemented
    ([ADR-1192](decisions/1192-dynamic-client-registration-rides-the-client-and-grant-stores-authorized-by-single-use-initial-access-tokens.md)).
-6. **FAPI 1.0 Advanced** — wired as `run-conformance.ps1 -Fapi1Advanced`; its run and baseline are tracked in
-   [#124](https://github.com/NCodeGroup/Identity/issues/124). FAPI 2 is out of scope unless the family targets
-   open-finance ecosystems.
+6. **FAPI 1.0 Advanced** — wired as `run-conformance.ps1 -Fapi1Advanced`; the `Conformance` workflow runs it every
+   night.
+7. **FAPI 2.0 Security Profile and Message Signing** — `fapi2` is the family's primary profile, so both Final plans are
+   targets, wired as `run-conformance.ps1 -Fapi2`; their first run and its baseline are tracked in
+   [#1414](https://github.com/NCodeGroup/Identity/issues/1414).
 
 ## What "full automation" requires in this repo
 

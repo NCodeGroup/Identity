@@ -9,6 +9,7 @@ using NCode.Identity.OpenId.Authentication.Endpoints.Token.Commands;
 using NCode.Identity.OpenId.Authentication.Endpoints.Token.DeviceCode;
 using NCode.Identity.OpenId.Authentication.Endpoints.Token.Grants;
 using NCode.Identity.OpenId.Authentication.Endpoints.Token.Handlers;
+using NCode.Identity.OpenId.Authentication.Endpoints.Token.JwtBearer;
 using NCode.Identity.OpenId.Authentication.Endpoints.Token.Messages;
 using NCode.Identity.OpenId.Authentication.Endpoints.Token.Password;
 using NCode.Identity.OpenId.Authentication.Endpoints.Token.RefreshToken;
@@ -154,6 +155,18 @@ internal static class DefaultRegistration
             serviceCollection.TryAddEnumerableSingleton<
                 ICommandHandler<ValidateTokenGrantCommand<TokenExchangeGrant>>,
                 DefaultValidateTokenExchangeGrantHandler
+            >();
+
+            // JWT Bearer (RFC 7523)
+
+            serviceCollection.TryAddEnumerableSingleton<
+                ITokenGrantHandler,
+                DefaultJwtBearerGrantHandler
+            >();
+
+            serviceCollection.TryAddEnumerableSingleton<
+                ICommandHandler<ValidateTokenGrantCommand<JwtBearerGrant>>,
+                DefaultValidateJwtBearerGrantHandler
             >();
         }
     }

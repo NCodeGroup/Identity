@@ -38,7 +38,11 @@ public class DefaultSignInConnectionServiceTests : BaseTests
             IReadOnlySettingCollection tenantSettings
         ) => null;
 
-        public string? ValidateOptionsChange(JsonElement current, JsonElement proposed) => null;
+        public string? ValidateOptionsChange(
+            JsonElement current,
+            JsonElement proposed,
+            bool hasDependents
+        ) => null;
     }
 
     private Mock<PendingAuthorizationRequestReader> MockReader { get; }
@@ -92,6 +96,15 @@ public class DefaultSignInConnectionServiceTests : BaseTests
     private void SetupAllowed(
         IReadOnlySettingCollection settings,
         params ResolvedConnection[] allowed
+    )
+    {
+        SetupAllowedRedirect(settings);
+        SetupAllowedPassword(settings, allowed);
+    }
+
+    private void SetupAllowedPassword(
+        IReadOnlySettingCollection settings,
+        params ResolvedConnection[] allowed
     ) =>
         MockConnectionResolver
             .Setup(x =>
@@ -102,7 +115,24 @@ public class DefaultSignInConnectionServiceTests : BaseTests
                     It.IsAny<CancellationToken>()
                 )
             )
-            .ReturnsAsync(allowed);
+            .ReturnsAsync(allowed)
+            .Verifiable();
+
+    private void SetupAllowedRedirect(
+        IReadOnlySettingCollection settings,
+        params ResolvedConnection[] allowed
+    ) =>
+        MockConnectionResolver
+            .Setup(x =>
+                x.GetAllowedAsync(
+                    MockContext.Object,
+                    settings,
+                    ConnectionSignInMethods.Redirect,
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .ReturnsAsync(allowed)
+            .Verifiable();
 
     private static void SetupDefault(Mock<IReadOnlySettingCollection> settings, string? name) =>
         settings.Setup(x => x.GetValue(It.IsAny<SettingKey<string>>())).Returns(name!);
@@ -114,6 +144,8 @@ public class DefaultSignInConnectionServiceTests : BaseTests
         mockRequest.SetupGet(x => x.ClientId).Returns("client-1");
         mockRequest.SetupGet(x => x.Connection).Returns(connection);
         mockRequest.SetupGet(x => x.AcrValues).Returns(acrValues);
+        mockRequest.SetupGet(x => x.PromptTypes).Returns([]).Verifiable();
+        mockRequest.SetupGet(x => x.MaxAge).Returns((TimeSpan?)null).Verifiable();
         MockReader
             .Setup(x => x.ReadAsync(MockContext.Object, ReturnUrl, It.IsAny<CancellationToken>()))
             .ReturnsAsync(mockRequest.Object);
@@ -349,5 +381,110 @@ public class DefaultSignInConnectionServiceTests : BaseTests
                 ),
             Times.Never
         );
+    }
+
+    [Fact]
+    public async Task GetOfferedAsync_WhenTheClientAllowsRedirectConnections_OffersThemInNameOrder()
+    {
+        SetupAllowedPassword(MockTenantSettings.Object);
+        SetupAllowedRedirect(
+            MockTenantSettings.Object,
+            Resolved("b", ConnectionSignInMethods.Redirect),
+            Resolved("a", ConnectionSignInMethods.Redirect)
+        );
+        SetupDefault(MockTenantSettings, null);
+
+        var result = await Service.GetOfferedAsync(
+            MockContext.Object,
+            null,
+            CancellationToken.None
+        );
+
+        Assert.Equal(["a", "b"], result.Redirect.Select(x => x.Name));
+        Assert.Null(result.RequestedRedirect);
+    }
+
+    [Fact]
+    public async Task GetOfferedAsync_WhenTheRequestNamesARedirectConnection_ReturnsItAsRequested()
+    {
+        var clientSettings = SetupRequest("other", []);
+        var other = Resolved("other", ConnectionSignInMethods.Redirect);
+        SetupAllowedPassword(clientSettings);
+        SetupAllowedRedirect(
+            clientSettings,
+            Resolved("local", ConnectionSignInMethods.Redirect),
+            other
+        );
+
+        var result = await Service.GetOfferedAsync(
+            MockContext.Object,
+            ReturnUrl,
+            CancellationToken.None
+        );
+
+        Assert.Same(other, result.RequestedRedirect);
+        Assert.Same(other, Assert.Single(result.Redirect));
+    }
+
+    [Fact]
+    public async Task GetOfferedAsync_WhenTheDefaultConnectionIsARedirectConnection_PutsItFirst()
+    {
+        SetupAllowedPassword(MockTenantSettings.Object);
+        SetupAllowedRedirect(
+            MockTenantSettings.Object,
+            Resolved("a", ConnectionSignInMethods.Redirect),
+            Resolved("b", ConnectionSignInMethods.Redirect)
+        );
+        SetupDefault(MockTenantSettings, "B");
+
+        var result = await Service.GetOfferedAsync(
+            MockContext.Object,
+            null,
+            CancellationToken.None
+        );
+
+        Assert.Equal(["b", "a"], result.Redirect.Select(x => x.Name));
+        Assert.Null(result.Preselected);
+    }
+
+    [Fact]
+    public async Task SelectRedirectAsync_WhenTheConnectionIsAllowed_SelectsIt()
+    {
+        var idp = Resolved("idp", ConnectionSignInMethods.Redirect);
+        SetupAllowedPassword(MockTenantSettings.Object);
+        SetupAllowedRedirect(MockTenantSettings.Object, idp);
+        SetupDefault(MockTenantSettings, null);
+
+        var result = await Service.SelectRedirectAsync(
+            MockContext.Object,
+            null,
+            "IDP",
+            CancellationToken.None
+        );
+
+        Assert.False(result.IsRefused);
+        Assert.Same(idp, result.Connection);
+    }
+
+    [Fact]
+    public async Task SelectRedirectAsync_WhenTheConnectionIsNotAllowed_IsRefused()
+    {
+        SetupAllowedPassword(MockTenantSettings.Object);
+        SetupAllowedRedirect(
+            MockTenantSettings.Object,
+            Resolved("idp", ConnectionSignInMethods.Redirect)
+        );
+        SetupDefault(MockTenantSettings, null);
+
+        var result = await Service.SelectRedirectAsync(
+            MockContext.Object,
+            null,
+            "missing",
+            CancellationToken.None
+        );
+
+        Assert.True(result.IsRefused);
+        Assert.Equal(ConnectionSelectionErrors.Unavailable, result.ErrorCode);
+        Assert.Equal("The connection is not available for the sign-in.", result.ErrorDescription);
     }
 }

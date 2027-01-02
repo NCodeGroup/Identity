@@ -32,6 +32,7 @@ const localConnection = {
   displayName: 'Username and password',
   strategy: 'local',
   isEnabled: true,
+  hasDependents: false,
   options: { store: 'default' },
 };
 

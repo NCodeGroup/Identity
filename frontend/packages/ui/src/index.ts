@@ -134,8 +134,12 @@ export {
   ConnectionFormDialog,
   emptyConnectionFormValues,
   isValidConnectionName,
+  toOidcOptions,
+  fromOidcOptions,
+  parseOptionsFieldError,
   type ConnectionFormDialogProps,
   type ConnectionFormValues,
+  type OidcClientAuthenticationMethod,
 } from './components/ConnectionFormDialog.js';
 export {
   ScopeFormDialog,
@@ -193,6 +197,10 @@ export {
   LocalAccountClaimsEditor,
   type LocalAccountClaimsEditorProps,
 } from './components/LocalAccountClaimsEditor.js';
+export {
+  ConnectionCredentialsPanel,
+  type ConnectionCredentialsPanelProps,
+} from './components/ConnectionCredentialsPanel.js';
 export {
   LocalAccountSecondFactorList,
   type LocalAccountSecondFactorListProps,

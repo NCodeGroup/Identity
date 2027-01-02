@@ -293,6 +293,8 @@ NCode.Identity.OpenId.Authentication.Endpoints.Token.Messages.TokenRequest.Usern
 NCode.Identity.OpenId.Authentication.Endpoints.Token.Messages.TokenRequest.Username.set -> void
 NCode.Identity.OpenId.Authentication.Endpoints.Token.Messages.TokenRequest.Connection.get -> string?
 NCode.Identity.OpenId.Authentication.Endpoints.Token.Messages.TokenRequest.Connection.set -> void
+NCode.Identity.OpenId.Authentication.Endpoints.Token.Messages.TokenRequest.Assertion.get -> string?
+NCode.Identity.OpenId.Authentication.Endpoints.Token.Messages.TokenRequest.Assertion.set -> void
 NCode.Identity.OpenId.Authentication.Endpoints.Token.Messages.TokenResponse
 NCode.Identity.OpenId.Authentication.Endpoints.Token.Messages.TokenResponse.AccessToken.get -> string?
 NCode.Identity.OpenId.Authentication.Endpoints.Token.Messages.TokenResponse.AccessToken.set -> void

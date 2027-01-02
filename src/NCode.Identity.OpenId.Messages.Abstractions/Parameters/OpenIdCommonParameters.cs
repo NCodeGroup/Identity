@@ -449,6 +449,16 @@ public static class OpenIdCommonParameters
         };
 
     /// <summary>
+    /// Gets the <see cref="KnownParameter"/> for the <c>assertion</c> message parameter (RFC 7521 §4.1) which parses
+    /// <see cref="StringValues"/> into a <see cref="String"/> result.
+    /// </summary>
+    public static KnownParameter<string> Assertion { get; } =
+        new(OpenIdProtocol.Parameters.Assertion, CommonParameterParsers.String)
+        {
+            AllowMissingStringValues = true,
+        };
+
+    /// <summary>
     /// Gets the <see cref="KnownParameter"/> for the <c>subject_token</c> message parameter (RFC 8693 §2.1) which
     /// parses <see cref="StringValues"/> into a <see cref="String"/> result.
     /// </summary>

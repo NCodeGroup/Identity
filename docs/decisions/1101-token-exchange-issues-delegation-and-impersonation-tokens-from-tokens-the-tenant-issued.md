@@ -25,17 +25,26 @@ caching of keys, and for SAML an XML assertion stack.
 ## Decision
 
 **`DefaultTokenExchangeGrantHandler` serves `urn:ietf:params:oauth:grant-type:token-exchange` for both impersonation and
-delegation, and accepts only tokens the tenant issued, validated through the replaceable `ISubjectTokenValidator`.**
+delegation, and judges a token of the tenant's own issuer by the issued-token policy alone, validated through
+`ISubjectTokenValidator`.**
 
 - **Extension-grant seam.** The handler advertises `GrantTypes = { token-exchange }` and the token endpoint routes to it
   with no endpoint change. The grant is not in the default `grant_types_supported`: like `client_credentials` and
   `password` it is a powerful grant an operator opts into, which is the secure baseline of
   [ADR-1010](1010-settings-merge-as-ceilings-and-floors-unset-lists-restrict-nothing-and-a-secure-baseline-supplies-defaults.md).
-- **Tokens the tenant issued, behind a validator seam.** `ISubjectTokenValidator`, whose default is
-  `DefaultSubjectTokenValidator`, validates `subject_token` and `actor_token` through `IIssuedTokenValidator` and
-  resolves each to a `ClaimsPrincipal`. It accepts a token of type `access_token` under the access-token policy, of type
-  `id_token` under the ID-token policy, and of type `jwt` only when it validates as one of those two. Any other type is
-  `invalid_request`. An external issuer is added by registering another validator; the core accepts none.
+- **Tokens the tenant issued, and the validator seam.** `ISubjectTokenValidator`, whose default is
+  `DefaultSubjectTokenValidator`, judges a `subject_token` of the tenant's issuer through `IIssuedTokenValidator` by the
+  issued-token policy alone and resolves it to a `ClaimsPrincipal`. It accepts a token of type `access_token` under the
+  access-token policy, of type `id_token` under the ID-token policy, and of type `jwt` only when it validates as one of
+  those two. Any other type is `invalid_request`. A `subject_token` of another issuer goes to
+  `IPresentedTokenValidator`, which trusts it only through a connection that opts in, as
+  [ADR-1565](1565-an-upstream-token-selects-its-connection-by-issuer-and-counts-only-for-opted-in-uses.md) decides.
+- **The actor is the tenant's own.** An `actor_token` is always a token of the tenant, judged through
+  `ISubjectTokenValidator.ValidateActorAsync` by the issued-token policy alone, and never reaches the presented-token
+  validator.
+- **A token issued from a presented token.** A token issued from a presented token carries
+  `urn:ncode:identity:presented` and gets no refresh token. An exchange of such a token issues one that keeps the claim,
+  gets no refresh token and expires no later than it.
 - **Requester entitlement.** The requester must be a confidential client, and the presented token must be issued to it
   (`client_id`) or name it in `aud`, so a client cannot exchange a token never meant for it.
 - **Impersonation and delegation.** Without an `actor_token` the exchange is impersonation. With one it is delegation:
@@ -66,17 +75,16 @@ delegation, and accepts only tokens the tenant issued, validated through the rep
 
 ## Options considered
 
-- **Accept external or enterprise IdP tokens in the core.** Rejected: it is a separate brokering capability with its own
-  trusted-issuer configuration, key discovery and assertion formats, and it would widen the trust boundary of every
-  tenant by default.
-- **Tokens the tenant issued, behind a replaceable validator.** Chosen: it matches mature implementations, keeps the
-  trust boundary to keys the tenant owns, and leaves registration of another validator as the extension point.
+- **Accept a token of any issuer.** Rejected: it would widen the trust boundary of every tenant by default.
+- **Tokens the tenant issued, and those of a connection that opts in.** Chosen: the trust boundary stays the tenant's
+  own keys, and a token of another issuer counts only through a connection its operator opted in.
 
 ## Consequences
 
 - The OP mints delegation and impersonation tokens for service-to-service chaining from the tokens it issued, with
   spec-correct `act` and `may_act` handling and an opt-in grant.
-- An external issuer is added by registering an `ISubjectTokenValidator`, with no change to the grant handler.
+- A token of another issuer is exchanged only through a connection that lists the `subject_token` use, and the token
+  issued from it carries `urn:ncode:identity:presented`, so it never becomes a refresh token.
 - A pairwise `sub` is never reversed, so an exchange whose subject token carries one resolves only when
   `IPrincipalResolver` can resolve it forward; the default public subject type resolves directly.
 - A client tells a bad input token, which is `invalid_request`, from a grant it may not use, which is
@@ -93,4 +101,5 @@ delegation, and accepts only tokens the tenant issued, validated through the rep
 - [ADR-1010](1010-settings-merge-as-ceilings-and-floors-unset-lists-restrict-nothing-and-a-secure-baseline-supplies-defaults.md),
   [ADR-1167](1167-the-server-validates-the-tokens-it-issued-under-one-policy.md),
   [ADR-1225](1225-every-grant-that-issues-tokens-for-a-subject-validates-it.md),
-  [ADR-1297](1297-a-refresh-token-family-expires-at-a-fixed-horizon-that-the-token-response-announces.md).
+  [ADR-1297](1297-a-refresh-token-family-expires-at-a-fixed-horizon-that-the-token-response-announces.md),
+  [ADR-1565](1565-an-upstream-token-selects-its-connection-by-issuer-and-counts-only-for-opted-in-uses.md).

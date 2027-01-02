@@ -163,6 +163,10 @@
       "title": "NCode.Identity.OpenId.Client.Abstractions"
     },
     {
+      "id": "ncode-identity-openid-connections-openidconnect",
+      "title": "NCode.Identity.OpenId.Connections.OpenIdConnect"
+    },
+    {
       "id": "ncode-identity-openid-core",
       "title": "NCode.Identity.OpenId.Core"
     },
@@ -3669,6 +3673,30 @@
       "package": "NCode.Identity.OpenId.Abstractions"
     },
     {
+      "id": "ncode-identity-openid-connections-ipresentedtokenstrategy",
+      "group": "ncode-identity-openid-abstractions",
+      "type": "IPresentedTokenStrategy",
+      "member": null,
+      "signatures": [
+        "public interface IPresentedTokenStrategy"
+      ],
+      "summary": "Represents a connection strategy whose provider issues tokens that a client can present to this server, such as a `subject_token` or a JWT bearer assertion. The strategy tells which of its connections issued a token and verifies the token; it never decides whether a use or a client is allowed, which the presented-token validator does from `GetPresentedTokenOptions`.",
+      "page": "/packages/openid/",
+      "package": "NCode.Identity.OpenId.Abstractions"
+    },
+    {
+      "id": "ncode-identity-openid-connections-iredirectconnectionstrategy",
+      "group": "ncode-identity-openid-abstractions",
+      "type": "IRedirectConnectionStrategy",
+      "member": null,
+      "signatures": [
+        "public interface IRedirectConnectionStrategy"
+      ],
+      "summary": "Represents a connection strategy whose provider signs the user in on its own pages. The interactive surface sends the browser to the provider and completes the sign-in on the connection's callback. A strategy never reads a cookie, a session or the coordination store: it returns what the provider asserted, never a principal.",
+      "page": "/packages/openid/",
+      "package": "NCode.Identity.OpenId.Abstractions"
+    },
+    {
       "id": "ncode-identity-openid-connections-iserverownedclaimtypecatalog",
       "group": "ncode-identity-openid-abstractions",
       "type": "IServerOwnedClaimTypeCatalog",
@@ -3737,6 +3765,126 @@
         "public sealed class MappedUpstreamClaims"
       ],
       "summary": "Contains the claims a connection's mapping read from what its provider asserted.",
+      "page": "/packages/openid/",
+      "package": "NCode.Identity.OpenId.Abstractions"
+    },
+    {
+      "id": "ncode-identity-openid-connections-presentedtokenfailurereasons",
+      "group": "ncode-identity-openid-abstractions",
+      "type": "PresentedTokenFailureReasons",
+      "member": null,
+      "signatures": [
+        "public static class PresentedTokenFailureReasons"
+      ],
+      "summary": "Contains the reasons a connection's strategy refuses a presented token, the vocabulary of its log. The vocabulary is open.",
+      "page": "/packages/openid/",
+      "package": "NCode.Identity.OpenId.Abstractions"
+    },
+    {
+      "id": "ncode-identity-openid-connections-presentedtokenoptions",
+      "group": "ncode-identity-openid-abstractions",
+      "type": "PresentedTokenOptions",
+      "member": null,
+      "signatures": [
+        "public sealed class PresentedTokenOptions"
+      ],
+      "summary": "Contains the `presented_tokens` option of a connection: the uses its provider's tokens count for and the clients that may present them. A connection without the option accepts no presented token.",
+      "page": "/packages/openid/",
+      "package": "NCode.Identity.OpenId.Abstractions"
+    },
+    {
+      "id": "ncode-identity-openid-connections-presentedtokenpayloads",
+      "group": "ncode-identity-openid-abstractions",
+      "type": "PresentedTokenPayloads",
+      "member": null,
+      "signatures": [
+        "public static class PresentedTokenPayloads"
+      ],
+      "summary": "Reads the payload of a presented token before any connection has verified it.",
+      "page": "/packages/openid/",
+      "package": "NCode.Identity.OpenId.Abstractions"
+    },
+    {
+      "id": "ncode-identity-openid-connections-presentedtokenstrategyresult",
+      "group": "ncode-identity-openid-abstractions",
+      "type": "PresentedTokenStrategyResult",
+      "member": null,
+      "signatures": [
+        "public sealed class PresentedTokenStrategyResult"
+      ],
+      "summary": "Contains the outcome of validating a token an upstream provider issued: what the provider asserted and the token's verified header and payload, or why the token was refused.",
+      "page": "/packages/openid/",
+      "package": "NCode.Identity.OpenId.Abstractions"
+    },
+    {
+      "id": "ncode-identity-openid-connections-presentedtokenuses",
+      "group": "ncode-identity-openid-abstractions",
+      "type": "PresentedTokenUses",
+      "member": null,
+      "signatures": [
+        "public static class PresentedTokenUses"
+      ],
+      "summary": "Names the uses a token an upstream provider issued can be presented for, which a connection lists in its `presented_tokens` option. The vocabulary is open: a grant that accepts a presented token names its own use.",
+      "page": "/packages/openid/",
+      "package": "NCode.Identity.OpenId.Abstractions"
+    },
+    {
+      "id": "ncode-identity-openid-connections-redirectsigninbegincontext",
+      "group": "ncode-identity-openid-abstractions",
+      "type": "RedirectSignInBeginContext",
+      "member": null,
+      "signatures": [
+        "public sealed class RedirectSignInBeginContext"
+      ],
+      "summary": "Contains what a `IRedirectConnectionStrategy` needs to begin a sign-in with its provider.",
+      "page": "/packages/openid/",
+      "package": "NCode.Identity.OpenId.Abstractions"
+    },
+    {
+      "id": "ncode-identity-openid-connections-redirectsignincompletecontext",
+      "group": "ncode-identity-openid-abstractions",
+      "type": "RedirectSignInCompleteContext",
+      "member": null,
+      "signatures": [
+        "public sealed class RedirectSignInCompleteContext"
+      ],
+      "summary": "Contains what a `IRedirectConnectionStrategy` needs to complete a sign-in from its provider's response.",
+      "page": "/packages/openid/",
+      "package": "NCode.Identity.OpenId.Abstractions"
+    },
+    {
+      "id": "ncode-identity-openid-connections-redirectsigninfailurereasons",
+      "group": "ncode-identity-openid-abstractions",
+      "type": "RedirectSignInFailureReasons",
+      "member": null,
+      "signatures": [
+        "public static class RedirectSignInFailureReasons"
+      ],
+      "summary": "Contains the reasons a redirect sign-in fails, the vocabulary of its log. The vocabulary is open.",
+      "page": "/packages/openid/",
+      "package": "NCode.Identity.OpenId.Abstractions"
+    },
+    {
+      "id": "ncode-identity-openid-connections-redirectsigninresult",
+      "group": "ncode-identity-openid-abstractions",
+      "type": "RedirectSignInResult",
+      "member": null,
+      "signatures": [
+        "public sealed class RedirectSignInResult"
+      ],
+      "summary": "Contains the outcome of completing a redirect sign-in: what the provider asserted, or why it failed.",
+      "page": "/packages/openid/",
+      "package": "NCode.Identity.OpenId.Abstractions"
+    },
+    {
+      "id": "ncode-identity-openid-connections-redirectsigninstart",
+      "group": "ncode-identity-openid-abstractions",
+      "type": "RedirectSignInStart",
+      "member": null,
+      "signatures": [
+        "public sealed class RedirectSignInStart"
+      ],
+      "summary": "Contains where to send the browser to begin a sign-in with a provider, and what the strategy needs back on the callback.",
       "page": "/packages/openid/",
       "package": "NCode.Identity.OpenId.Abstractions"
     },
@@ -7281,6 +7429,18 @@
       "package": "NCode.Identity.OpenId.Authentication.Abstractions"
     },
     {
+      "id": "ncode-identity-openid-authentication-connections-ipresentedtokenvalidator",
+      "group": "ncode-identity-openid-authentication-abstractions",
+      "type": "IPresentedTokenValidator",
+      "member": null,
+      "signatures": [
+        "public interface IPresentedTokenValidator"
+      ],
+      "summary": "Validates a token presented to this server, such as the `subject_token` of a token exchange or the assertion of the JWT bearer grant, that a connection's provider issued, and resolves it to the connection and the principal the token asserts.",
+      "page": "/packages/openid/",
+      "package": "NCode.Identity.OpenId.Authentication.Abstractions"
+    },
+    {
       "id": "ncode-identity-openid-authentication-connections-isigninconnectionservice",
       "group": "ncode-identity-openid-authentication-abstractions",
       "type": "ISignInConnectionService",
@@ -7289,6 +7449,18 @@
         "public interface ISignInConnectionService"
       ],
       "summary": "Offers the connections an interactive sign-in surface lets an end user sign in through, from the authorization request that is parked behind a return URL.",
+      "page": "/packages/openid/",
+      "package": "NCode.Identity.OpenId.Authentication.Abstractions"
+    },
+    {
+      "id": "ncode-identity-openid-authentication-connections-presentedtokenvalidationresult",
+      "group": "ncode-identity-openid-authentication-abstractions",
+      "type": "PresentedTokenValidationResult",
+      "member": null,
+      "signatures": [
+        "public sealed class PresentedTokenValidationResult"
+      ],
+      "summary": "Contains the outcome of validating a presented token: the connection that issued it, the principal it asserts and its payload, or why it was refused.",
       "page": "/packages/openid/",
       "package": "NCode.Identity.OpenId.Authentication.Abstractions"
     },
@@ -8277,6 +8449,18 @@
       "package": "NCode.Identity.OpenId.Authentication.Abstractions"
     },
     {
+      "id": "ncode-identity-openid-authentication-endpoints-token-grants-jwtbearergrant",
+      "group": "ncode-identity-openid-authentication-abstractions",
+      "type": "JwtBearerGrant",
+      "member": null,
+      "signatures": [
+        "public readonly record struct JwtBearerGrant"
+      ],
+      "summary": "Represents an OAuth 2.0 JWT bearer grant ( RFC 7523 ), where a client exchanges an assertion that an upstream provider issued for an access token.",
+      "page": "/packages/openid/",
+      "package": "NCode.Identity.OpenId.Authentication.Abstractions"
+    },
+    {
       "id": "ncode-identity-openid-authentication-endpoints-token-grants-passwordgrant",
       "group": "ncode-identity-openid-authentication-abstractions",
       "type": "PasswordGrant",
@@ -8477,6 +8661,18 @@
         "public interface IOutboundHttpContentReader"
       ],
       "summary": "Reads the body of a server-initiated outbound HTTP response into a caller-provided `IBufferWriter` under a hard byte cap. Every fetch of a client-supplied URL (`jwks_uri`, `sector_identifier_uri`, and the JAR `request_uri`) shares this replaceable seam so the oversized-response resource-exhaustion (DoS) defense is uniform. Writing into a caller-owned (typically pooled) sink keeps the read free of an intermediate array and lets the caller parse directly from the resulting `ReadOnlySequence`.",
+      "page": "/packages/openid/",
+      "package": "NCode.Identity.OpenId.Authentication.Abstractions"
+    },
+    {
+      "id": "ncode-identity-openid-authentication-outboundhttp-ioutboundhttpforgeryguard",
+      "group": "ncode-identity-openid-authentication-abstractions",
+      "type": "IOutboundHttpForgeryGuard",
+      "member": null,
+      "signatures": [
+        "public interface IOutboundHttpForgeryGuard"
+      ],
+      "summary": "Provides the shared server-side request forgery (SSRF) network floor for every server-initiated outbound fetch of a client-supplied URL (for example `sector_identifier_uri`, `jwks_uri`, and the JAR `request_uri`). An implementation is wired as the `ConnectCallback` of the named HTTP client each fetch uses, so every connection attempt — including one reached through a DNS answer or a redirect — is pinned to a resolved IP address and rejected when that address is not a public, globally-routable unicast address. Every HTTP client of the `upstream` transport connects through it.",
       "page": "/packages/openid/",
       "package": "NCode.Identity.OpenId.Authentication.Abstractions"
     },
@@ -9544,7 +9740,7 @@
       "signatures": [
         "public sealed record InteractiveMessages"
       ],
-      "summary": "The text of the pages the interactive surface renders on the server, and of the mail it sends, in one locale: the no-JavaScript login, consent, logout confirmation, security, authorization error and too-many-requests pages, and the messages the login page shows for a sign-in that fails. Every page value is written HTML-encoded, so a message holds plain text; the mail subjects and body formats are plain text the mail carries as they are.",
+      "summary": "The text of the pages the interactive surface renders on the server, and of the mail it sends, in one locale: the no-JavaScript login, consent, logout confirmation, security, authorization error and too-many-requests pages, the pages that continue a redirect sign-in, and the messages the login page shows for a sign-in that fails. Every page value is written HTML-encoded, so a message holds plain text; the mail subjects and body formats are plain text the mail carries as they are.",
       "page": "/packages/interactive-sign-in/",
       "package": "NCode.Identity.OpenId.Authentication.Interactive.Abstractions"
     },
@@ -9785,6 +9981,18 @@
         "public sealed class OpenIdClientOptions"
       ],
       "summary": "Configures how the OpenID client retrieves, caches and refreshes the metadata and signing keys of an OpenID Provider.",
+      "page": "/packages/protocol-client/",
+      "package": "NCode.Identity.OpenId.Client"
+    },
+    {
+      "id": "ncode-identity-openid-client-options-openidclienttransportoptions",
+      "group": "ncode-identity-openid-client",
+      "type": "OpenIdClientTransportOptions",
+      "member": null,
+      "signatures": [
+        "public sealed class OpenIdClientTransportOptions"
+      ],
+      "summary": "Bounds the calls of the `upstream` transport, which a tenant's connection uses to reach its provider.",
       "page": "/packages/protocol-client/",
       "package": "NCode.Identity.OpenId.Client"
     },
@@ -10101,6 +10309,18 @@
       "package": "NCode.Identity.OpenId.Client.Abstractions"
     },
     {
+      "id": "ncode-identity-openid-client-openidclienttransports",
+      "group": "ncode-identity-openid-client-abstractions",
+      "type": "OpenIdClientTransports",
+      "member": null,
+      "signatures": [
+        "public static class OpenIdClientTransports"
+      ],
+      "summary": "Names the transports that a `ClientRegistration` sends its calls through.",
+      "page": "/packages/protocol-client/",
+      "package": "NCode.Identity.OpenId.Client.Abstractions"
+    },
+    {
       "id": "ncode-identity-openid-client-openidproviderexception",
       "group": "ncode-identity-openid-client-abstractions",
       "type": "OpenIdProviderException",
@@ -10255,6 +10475,30 @@
       "summary": "Represents the outcome of a UserInfo request: the claims about the end-user, the protocol error the endpoint reported, or the reason its response is invalid.",
       "page": "/packages/protocol-client/",
       "package": "NCode.Identity.OpenId.Client.Abstractions"
+    },
+    {
+      "id": "ncode-identity-openid-connections-openidconnect-defaultregistration",
+      "group": "ncode-identity-openid-connections-openidconnect",
+      "type": "DefaultRegistration",
+      "member": null,
+      "signatures": [
+        "public static class DefaultRegistration"
+      ],
+      "summary": "Provides opt-in extension methods for the `OpenIdClientLibrary` builder to register the `oidc` connection strategy.",
+      "page": "/packages/connections/",
+      "package": "NCode.Identity.OpenId.Connections.OpenIdConnect"
+    },
+    {
+      "id": "ncode-identity-openid-connections-openidconnect-openidconnectconnectionlibrary",
+      "group": "ncode-identity-openid-connections-openidconnect",
+      "type": "OpenIdConnectConnectionLibrary",
+      "member": null,
+      "signatures": [
+        "public readonly struct OpenIdConnectConnectionLibrary"
+      ],
+      "summary": "The marker of the oidc connection library's builder.",
+      "page": "/packages/connections/",
+      "package": "NCode.Identity.OpenId.Connections.OpenIdConnect"
     },
     {
       "id": "ncode-identity-openid-coordination-ichangenotificationhandler",

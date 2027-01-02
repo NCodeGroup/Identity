@@ -108,6 +108,7 @@ internal class BffCallbackHandler(
         {
             metadata = await MetadataResolver.GetMetadataAsync(
                 transaction.Issuer,
+                OpenIdClientTransports.Host,
                 cancellationToken
             );
         }

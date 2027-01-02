@@ -110,7 +110,85 @@ internal class DefaultSignInConnectionService(
 
         var preselected = Preselect(clientSettings, requestedName, offered);
 
-        return new SignInConnections { Offered = offered, Preselected = preselected };
+        var allowedRedirect = await ConnectionResolver.GetAllowedAsync(
+            openIdContext,
+            clientSettings,
+            ConnectionSignInMethods.Redirect,
+            cancellationToken
+        );
+        var redirect = new List<ResolvedConnection>(allowedRedirect.Count);
+        ResolvedConnection? requestedRedirect = null;
+        foreach (var connection in allowedRedirect)
+        {
+            if (requestedName is null)
+            {
+                redirect.Add(connection);
+            }
+            else if (
+                string.Equals(connection.Name, requestedName, StringComparison.OrdinalIgnoreCase)
+            )
+            {
+                redirect.Add(connection);
+                requestedRedirect = connection;
+            }
+        }
+
+        redirect.Sort(
+            (left, right) =>
+                string.Compare(left.Name, right.Name, StringComparison.OrdinalIgnoreCase)
+        );
+
+        var defaultName = clientSettings.GetValue(OpenIdSettingKeys.DefaultConnection);
+        if (requestedName is null && !string.IsNullOrEmpty(defaultName))
+        {
+            var index = redirect.FindIndex(connection =>
+                string.Equals(connection.Name, defaultName, StringComparison.OrdinalIgnoreCase)
+            );
+            if (index > 0)
+            {
+                var defaultConnection = redirect[index];
+                redirect.RemoveAt(index);
+                redirect.Insert(0, defaultConnection);
+            }
+        }
+
+        return new SignInConnections
+        {
+            Offered = offered,
+            Preselected = preselected,
+            Redirect = redirect,
+            RequestedRedirect = requestedRedirect,
+            ForceAuthentication =
+                request is not null
+                && request.PromptTypes.Contains(
+                    OpenIdProtocol.PromptTypes.Login,
+                    StringComparer.Ordinal
+                ),
+            MaxAge = request?.MaxAge,
+        };
+    }
+
+    /// <inheritdoc />
+    public async ValueTask<ConnectionSelection> SelectRedirectAsync(
+        OpenIdContext openIdContext,
+        string? returnUrl,
+        string name,
+        CancellationToken cancellationToken
+    )
+    {
+        var connections = await GetOfferedAsync(openIdContext, returnUrl, cancellationToken);
+
+        foreach (var connection in connections.Redirect)
+        {
+            if (string.Equals(connection.Name, name, StringComparison.OrdinalIgnoreCase))
+                return new ConnectionSelection { Connection = connection };
+        }
+
+        return new ConnectionSelection
+        {
+            ErrorCode = ConnectionSelectionErrors.Unavailable,
+            ErrorDescription = "The connection is not available for the sign-in.",
+        };
     }
 
     /// <inheritdoc />

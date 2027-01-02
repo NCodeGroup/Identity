@@ -29,6 +29,7 @@ export type Messages = {
     readonly invalidRequest: string;
     readonly connectionRequired: string;
     readonly connectionUnavailable: string;
+    readonly connectionFailed: string;
     readonly accessDenied: string;
     readonly fallback: string;
   };

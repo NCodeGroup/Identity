@@ -38,6 +38,8 @@ one of their own. A proof from the last five minutes, a mail and the end of ever
 
 ```mermaid
 sequenceDiagram
+    accTitle: Adding an authenticator app
+    accDescr: An end user adds an authenticator app from the security page, which asks for the password and a code of a held app unless a proof from the last five minutes exists. The local-account seam keeps the encrypted secret for 10 minutes while the page shows it as a QR code, a key and an address. The code the app shows and a name confirm it, the seam takes the enrollment once and stores the authenticator with the code's time step, and the page says it is added and mails the account when it has an address.
     actor User as End user
     participant Page as Security page
     participant Seam as Local-account seam

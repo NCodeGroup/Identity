@@ -202,7 +202,13 @@ public class BffLogoutHandlerTests : BaseTests
         httpContext.Request.Host = new HostString("attacker.example");
         SetupEnd(httpContext, state);
         MetadataResolver
-            .Setup(x => x.GetMetadataAsync("https://op.example", It.IsAny<CancellationToken>()))
+            .Setup(x =>
+                x.GetMetadataAsync(
+                    "https://op.example",
+                    OpenIdClientTransports.Host,
+                    It.IsAny<CancellationToken>()
+                )
+            )
             .ReturnsAsync(
                 new OpenIdProviderMetadata { EndSessionEndpoint = "https://op.example/logout" }
             )
@@ -232,7 +238,13 @@ public class BffLogoutHandlerTests : BaseTests
         var httpContext = CreateHttpContext("sid=guard-value");
         SetupEnd(httpContext, state);
         MetadataResolver
-            .Setup(x => x.GetMetadataAsync("https://op.example", It.IsAny<CancellationToken>()))
+            .Setup(x =>
+                x.GetMetadataAsync(
+                    "https://op.example",
+                    OpenIdClientTransports.Host,
+                    It.IsAny<CancellationToken>()
+                )
+            )
             .ReturnsAsync(new OpenIdProviderMetadata())
             .Verifiable();
         var handler = CreateHandler();
@@ -251,7 +263,13 @@ public class BffLogoutHandlerTests : BaseTests
         var httpContext = CreateHttpContext("sid=guard-value");
         SetupEnd(httpContext, state);
         MetadataResolver
-            .Setup(x => x.GetMetadataAsync("https://op.example", It.IsAny<CancellationToken>()))
+            .Setup(x =>
+                x.GetMetadataAsync(
+                    "https://op.example",
+                    OpenIdClientTransports.Host,
+                    It.IsAny<CancellationToken>()
+                )
+            )
             .Throws(new OpenIdProviderException("unavailable"))
             .Verifiable();
         var handler = CreateHandler();
@@ -270,7 +288,13 @@ public class BffLogoutHandlerTests : BaseTests
         var httpContext = CreateHttpContext("sid=guard-value");
         SetupEnd(httpContext, state);
         MetadataResolver
-            .Setup(x => x.GetMetadataAsync("https://op.example", It.IsAny<CancellationToken>()))
+            .Setup(x =>
+                x.GetMetadataAsync(
+                    "https://op.example",
+                    OpenIdClientTransports.Host,
+                    It.IsAny<CancellationToken>()
+                )
+            )
             .ThrowsAsync(new HttpRequestException("down"))
             .Verifiable();
         var handler = CreateHandler();

@@ -21,14 +21,47 @@ public class DefaultConnectionResolverTests : BaseTests
 {
     private const string TenantId = "tenant-1";
 
-    private sealed class TestStrategy(
-        string name,
-        string signInMethod = ConnectionSignInMethods.Password
-    ) : IConnectionStrategy
+    private sealed class TestRedirectStrategy(string name) : IRedirectConnectionStrategy
     {
         public string Name { get; } = name;
 
-        public string SignInMethod { get; } = signInMethod;
+        public string SignInMethod => ConnectionSignInMethods.Redirect;
+
+        public IReadOnlyCollection<string> CredentialOptions => [];
+
+        public string? IssuerOption => null;
+
+        public string StateParameterName => "state";
+
+        public bool AcceptsFormPost => false;
+
+        public string? ValidateOptions(
+            JsonElement options,
+            IReadOnlySettingCollection tenantSettings
+        ) => null;
+
+        public string? ValidateOptionsChange(
+            JsonElement current,
+            JsonElement proposed,
+            bool hasDependents
+        ) => null;
+
+        public ValueTask<RedirectSignInStart> BeginAsync(
+            RedirectSignInBeginContext context,
+            CancellationToken cancellationToken
+        ) => throw new NotSupportedException();
+
+        public ValueTask<RedirectSignInResult> CompleteAsync(
+            RedirectSignInCompleteContext context,
+            CancellationToken cancellationToken
+        ) => throw new NotSupportedException();
+    }
+
+    private sealed class TestStrategy(string name) : IConnectionStrategy
+    {
+        public string Name { get; } = name;
+
+        public string SignInMethod => ConnectionSignInMethods.Password;
 
         public IReadOnlyCollection<string> CredentialOptions => [];
 
@@ -39,7 +72,11 @@ public class DefaultConnectionResolverTests : BaseTests
             IReadOnlySettingCollection tenantSettings
         ) => null;
 
-        public string? ValidateOptionsChange(JsonElement current, JsonElement proposed) => null;
+        public string? ValidateOptionsChange(
+            JsonElement current,
+            JsonElement proposed,
+            bool hasDependents
+        ) => null;
     }
 
     private Mock<IStoreManagerFactory> MockStoreManagerFactory { get; }
@@ -95,7 +132,7 @@ public class DefaultConnectionResolverTests : BaseTests
             MockAmbientTenantAccessor.Object,
             new DefaultConnectionStrategyCatalog([
                 new TestStrategy("local"),
-                new TestStrategy("federated", "redirect"),
+                new TestRedirectStrategy("federated"),
             ]),
             MockSettingsResolver.Object
         );
@@ -250,6 +287,27 @@ public class DefaultConnectionResolverTests : BaseTests
         );
 
         Assert.Equal(["alpha"], result.Select(item => item.Name));
+    }
+
+    [Fact]
+    public async Task GetEnabledAsync_WhenAStrategyHasAnotherSignInMethod_OmitsIt()
+    {
+        MockStore
+            .Setup(x => x.GetEnabledSignInProjectionsAsync(null, It.IsAny<CancellationToken>()))
+            .ReturnsAsync([
+                Connection("alpha"),
+                Connection("corp", strategy: "federated"),
+                Connection("zeta"),
+            ])
+            .Verifiable();
+
+        var result = await Resolver.GetEnabledAsync(
+            MockContext.Object,
+            ConnectionSignInMethods.Password,
+            CancellationToken.None
+        );
+
+        Assert.Equal(["alpha", "zeta"], result.Select(item => item.Name));
     }
 
     [Fact]

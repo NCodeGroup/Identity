@@ -81,6 +81,19 @@ public readonly record struct CreateSecurityTokenRequest
     public DateTimeOffset? RefreshTokenLineageCreatedWhen { get; init; }
 
     /// <summary>
+    /// Gets the latest time the issued access or ID token may expire, or <see langword="null"/> when its lifetime
+    /// setting alone sets its expiry. The token expires at the earlier of this time and its lifetime after
+    /// <see cref="CreatedWhen"/>.
+    /// </summary>
+    /// <remarks>
+    /// A request that sets it must set it later than <see cref="CreatedWhen"/>. A refresh token is never bounded this
+    /// way, because the rotation family it begins outlives any one token: a request for a refresh token that sets it is
+    /// refused.
+    /// </remarks>
+    // See ADR-1565.
+    public DateTimeOffset? ExpiresNoLaterThan { get; init; }
+
+    /// <summary>
     /// Gets the claims requested via the OpenID Connect <c>claims</c> request parameter, or <see langword="null"/> when
     /// none were requested. Honored additively on top of the scope-driven claims.
     /// </summary>

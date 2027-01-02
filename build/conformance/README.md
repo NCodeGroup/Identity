@@ -6,7 +6,11 @@ The design and the suite results live in [`docs/conformance-testing.md`](../../d
 [`docs/conformance/external-suite.md`](../../docs/conformance/external-suite.md).
 
 This harness is **not** part of [`build/dod.ps1`](../dod.ps1): the external suite needs Docker + Python 3 and is slow,
-so it runs as an opt-in / nightly gate while the `dod.ps1` inner loop stays fast and hermetic.
+so it runs as an opt-in / nightly gate while the `dod.ps1` inner loop stays fast and hermetic. The
+[`Conformance`](../../.github/workflows/conformance.yml) workflow runs it every night and on `workflow_dispatch`: the
+Basic OP plan (`-IncludeBrowserPlans`) and the FAPI 1.0 Advanced Final plans (`-Fapi1Advanced`), one OP each, with each
+run's result zips and `report.html` uploaded as the artifacts `conformance-basic` and `conformance-fapi1-advanced`; the
+workflow fails when either run exits non-zero.
 
 ## Contents
 
@@ -104,6 +108,18 @@ for name in localhost.emobix.co.uk host.docker.internal; do
 done
 ```
 
+The suite's containers reach the OP across a Docker bridge network, on the host's TCP port 5001. A host firewall that
+drops incoming traffic by default, such as `ufw` with its default `deny (incoming)` policy, needs a rule that allows
+that port from the bridge networks' addresses; without it every module of a plan ends `INTERRUPTED`, because the suite
+can't fetch `https://host.docker.internal:5001/.well-known/openid-configuration`. Docker's default address pools for
+bridge networks lie in `172.16.0.0/12`; where `/etc/docker/daemon.json` sets `default-address-pools`, allow those pools
+instead. With `ufw`:
+
+```bash
+# Allows the OP's port from Docker's default bridge address pools.
+sudo ufw allow from 172.16.0.0/12 to any port 5001 proto tcp
+```
+
 On Linux and macOS the host restricts TLS to the AEAD cipher suites
 [ADR-1499](../../docs/decisions/1499-the-host-accepts-only-tls-1-2-and-1-3-with-aead-cipher-suites.md) lists, so the
 FAPI plan's `DisallowInsecureCipher` check finds its insecure suites refused; on Windows, SChannel's system
@@ -132,6 +148,9 @@ shell-profile snippets in [`frontend/README.md`](../../frontend/README.md).
 
 # The FAPI 1.0 Advanced Final plans instead of the default ones:
 ./build/conformance/run-conformance.ps1 -Fapi1Advanced
+
+# The FAPI 2.0 Security Profile and Message Signing Final plans instead of the default ones:
+./build/conformance/run-conformance.ps1 -Fapi2
 ```
 
 **Default profile scope.** The default run gates on the **Config OP** profile only. The browser-driven **Basic OP**
@@ -156,6 +175,24 @@ the switch needs a fresh OP (not `-UseRunningOp`). The pre-flight still runs fir
 certificate binding requires a certificate only from a client whose security profile requires binding (issue
 [#233](https://github.com/NCodeGroup/Identity/issues/233)), and the pre-flight's `client` selects none.
 `-Fapi1Advanced -PreflightOnly` runs only that pre-flight against the FAPI-configured OP, without Docker or Python.
+
+**FAPI 2.0.** `-Fapi2` runs `fapi2-security-profile-final-test-plan` and `fapi2-message-signing-final-test-plan`, each
+four times, for the four combinations of `private_key_jwt` or `mtls` client authentication and `dpop` or `mtls` sender
+constraining. The `mtls` client authentication uses `self_signed_tls_client_auth`. The `fapi2-*` clients in
+`appsettings.Conformance.json` get a P-256 key and a self-signed certificate for it, generated on first use into
+`./.fapi2-keys/` (gitignored, never committed) and reused; the script writes each client's public key set to
+`ConformanceSeed__Clients__<client_id>__Jwks`, as for FAPI 1.0. It renders the suite configuration for each plan and
+configuration, with the private keys and certificates, from `fapi2-security-profile.template.json` and
+`fapi2-message-signing.template.json`, and writes `fapi2-security-profile-<configuration>.json` and
+`fapi2-message-signing-<configuration>.json` beside them (gitignored, deleted when the run ends). The OP is launched
+requesting client certificates and advertising certificate-bound access tokens, so the switch needs a fresh OP (not
+`-UseRunningOp`) and is refused with `-Fapi1Advanced` and `-IncludeBrowserPlans`. `-Fapi2 -PreflightOnly` runs only the
+pre-flight against the FAPI-configured OP, without Docker or Python.
+
+The first end-to-end `-Fapi2` run writes the FAPI 2.0 results into
+[`docs/conformance/external-suite.md`](../../docs/conformance/external-suite.md) and records each module it finds failed
+or warned as a baseline entry or a follow-up issue, as issue [#1414](https://github.com/NCodeGroup/Identity/issues/1414)
+tracks.
 
 The pre-flight step bootstraps the frontend pnpm workspace via [`build/frontend-install.ps1`](../frontend-install.ps1)
 (idempotent; also self-heals a partially-installed `node_modules`). Pass `-SkipFrontendInstall` to skip it when the

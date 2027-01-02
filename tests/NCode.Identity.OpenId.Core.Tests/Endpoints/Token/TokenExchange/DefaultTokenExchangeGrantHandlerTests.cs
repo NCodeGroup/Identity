@@ -115,6 +115,7 @@ public class DefaultTokenExchangeGrantHandlerTests : BaseTests
         string? actorToken = null,
         string? actorTokenType = null,
         string? requestedTokenType = null,
+        string? connection = null,
         RequestReads readsThrough = RequestReads.ActorToken
     )
     {
@@ -123,6 +124,7 @@ public class DefaultTokenExchangeGrantHandlerTests : BaseTests
         if (readsThrough >= RequestReads.SubjectTokenType)
         {
             mock.SetupGet(x => x.SubjectTokenType).Returns(subjectTokenType).Verifiable();
+            mock.SetupGet(x => x.Connection).Returns(connection);
         }
 
         if (readsThrough >= RequestReads.RequestedTokenType)
@@ -166,6 +168,37 @@ public class DefaultTokenExchangeGrantHandlerTests : BaseTests
         MockSubjectTokenValidator
             .Setup(x =>
                 x.ValidateAsync(
+                    It.IsAny<OpenIdContext>(),
+                    It.IsAny<OpenIdClient>(),
+                    token,
+                    It.IsAny<string>(),
+                    It.IsAny<string?>(),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .Returns(
+                new ValueTask<SubjectTokenValidationResult>(
+                    SubjectTokenValidationResult.Success(
+                        principal,
+                        Payload(payloadJson),
+                        OpenIdProtocol.TokenTypeIdentifiers.AccessToken
+                    )
+                )
+            )
+            .Verifiable();
+        return principal;
+    }
+
+    private ClaimsPrincipal SetupActorValidatorSuccess(
+        string token,
+        string payloadJson,
+        params Claim[] claims
+    )
+    {
+        var principal = new ClaimsPrincipal(new ClaimsIdentity(claims));
+        MockSubjectTokenValidator
+            .Setup(x =>
+                x.ValidateActorAsync(
                     It.IsAny<OpenIdContext>(),
                     It.IsAny<OpenIdClient>(),
                     token,
@@ -392,6 +425,7 @@ public class DefaultTokenExchangeGrantHandlerTests : BaseTests
                     It.IsAny<OpenIdClient>(),
                     "subject.jwt",
                     It.IsAny<string>(),
+                    It.IsAny<string?>(),
                     It.IsAny<CancellationToken>()
                 )
             )
@@ -411,6 +445,47 @@ public class DefaultTokenExchangeGrantHandlerTests : BaseTests
         );
 
         Assert.Same(mockValidatorError.Object, result);
+    }
+
+    [Fact]
+    public async Task HandleAsync_WhenTheRequestNamesAConnection_PassesItToTheSubjectTokenValidator()
+    {
+        var (mockContext, _) = SetupContextWithErrorFactory();
+        var mockClient = SetupConfidentialClient(readsClientId: false);
+        var mockTokenRequest = SetupTokenRequest(
+            connection: "upstream",
+            readsThrough: RequestReads.SubjectTokenType
+        );
+        var mockValidatorError = CreateLooseMock<IOpenIdError>();
+
+        MockSubjectTokenValidator
+            .Setup(x =>
+                x.ValidateAsync(
+                    It.IsAny<OpenIdContext>(),
+                    It.IsAny<OpenIdClient>(),
+                    "subject.jwt",
+                    It.IsAny<string>(),
+                    "upstream",
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .Returns(
+                new ValueTask<SubjectTokenValidationResult>(
+                    SubjectTokenValidationResult.Fail(mockValidatorError.Object)
+                )
+            )
+            .Verifiable();
+
+        var result = await Handler.HandleAsync(
+            mockContext.Object,
+            mockClient.Object,
+            mockTokenRequest.Object,
+            ProofOfPossessionBinding.Unbound,
+            CancellationToken.None
+        );
+
+        Assert.Same(mockValidatorError.Object, result);
+        MockSubjectTokenValidator.Verify();
     }
 
     [Fact]
@@ -614,7 +689,7 @@ public class DefaultTokenExchangeGrantHandlerTests : BaseTests
             "subject.jwt",
             $$"""{"sub":"alice","client_id":"{{RequesterClientId}}"}"""
         );
-        SetupSubjectValidatorSuccess(
+        SetupActorValidatorSuccess(
             "actor.jwt",
             $$"""{"sub":"alice","client_id":"{{RequesterClientId}}"}"""
         );
@@ -646,7 +721,7 @@ public class DefaultTokenExchangeGrantHandlerTests : BaseTests
             "subject.jwt",
             $$"""{"sub":"alice","client_id":"{{RequesterClientId}}"}"""
         );
-        SetupSubjectValidatorSuccess(
+        SetupActorValidatorSuccess(
             "actor.jwt",
             $$"""{"sub":"service-agent","client_id":"{{RequesterClientId}}"}"""
         );
@@ -677,10 +752,7 @@ public class DefaultTokenExchangeGrantHandlerTests : BaseTests
             "subject.jwt",
             $$"""{"sub":"alice","client_id":"{{RequesterClientId}}"}"""
         );
-        SetupSubjectValidatorSuccess(
-            "actor.jwt",
-            """{"sub":"service-agent","client_id":"other"}"""
-        );
+        SetupActorValidatorSuccess("actor.jwt", """{"sub":"service-agent","client_id":"other"}""");
 
         var result = await Handler.HandleAsync(
             mockContext.Object,
@@ -708,7 +780,7 @@ public class DefaultTokenExchangeGrantHandlerTests : BaseTests
             "subject.jwt",
             $$"""{"sub":"alice","client_id":"{{RequesterClientId}}"}"""
         );
-        SetupSubjectValidatorSuccess("actor.jwt", $$"""{"client_id":"{{RequesterClientId}}"}""");
+        SetupActorValidatorSuccess("actor.jwt", $$"""{"client_id":"{{RequesterClientId}}"}""");
 
         var result = await Handler.HandleAsync(
             mockContext.Object,
@@ -747,7 +819,7 @@ public class DefaultTokenExchangeGrantHandlerTests : BaseTests
             "subject.jwt",
             $$"""{"sub":"alice","client_id":"{{RequesterClientId}}","may_act":{{mayAct}}}"""
         );
-        SetupSubjectValidatorSuccess(
+        SetupActorValidatorSuccess(
             "actor.jwt",
             $$"""{"sub":"service-agent","client_id":"{{RequesterClientId}}"}"""
         );
@@ -909,6 +981,458 @@ public class DefaultTokenExchangeGrantHandlerTests : BaseTests
         );
 
         AssertIsInvalidRequest(mockError, result);
+    }
+
+    #endregion
+
+    #region Presented tokens
+
+    private const string TenantIssuer = "https://tenant.test";
+    private const string UpstreamIssuer = "https://upstream.test";
+
+    private static long UtcNowSeconds { get; } = UtcNow.ToUnixTimeSeconds();
+
+    private ClaimsPrincipal SetupPresentedSubjectValidatorSuccess(
+        ResolvedConnection connection,
+        string payloadJson
+    )
+    {
+        var principal = new ClaimsPrincipal(new ClaimsIdentity([new Claim("sub", "upstream-sub")]));
+        MockSubjectTokenValidator
+            .Setup(x =>
+                x.ValidateAsync(
+                    It.IsAny<OpenIdContext>(),
+                    It.IsAny<OpenIdClient>(),
+                    "subject.jwt",
+                    It.IsAny<string>(),
+                    It.IsAny<string?>(),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .Returns(
+                new ValueTask<SubjectTokenValidationResult>(
+                    SubjectTokenValidationResult.Presented(
+                        connection,
+                        principal,
+                        Payload(payloadJson),
+                        OpenIdProtocol.TokenTypeIdentifiers.AccessToken
+                    )
+                )
+            )
+            .Verifiable();
+        return principal;
+    }
+
+    private void SetupPresentedPrincipalResolution(ResolvedConnection connection)
+    {
+        MockPrincipalResolver
+            .Setup(x =>
+                x.ResolvePrincipalIdAsync(
+                    It.IsAny<OpenIdContext>(),
+                    It.Is<ConnectionIdentity>(identity =>
+                        ReferenceEquals(identity.Connection, connection)
+                        && identity.Subject == "upstream-sub"
+                        && identity.Issuer == UpstreamIssuer
+                    ),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .Returns(new ValueTask<string>("principal-1"))
+            .Verifiable();
+    }
+
+    private void SetupTenantAndEnvironment(Mock<OpenIdContext> mockContext)
+    {
+        var mockTenant = CreateStrictMock<OpenIdTenant>();
+        mockTenant.SetupGet(x => x.TenantId).Returns("tenant-1");
+        mockTenant.SetupGet(x => x.Issuer).Returns(TenantIssuer);
+        mockContext.SetupGet(x => x.Tenant).Returns(mockTenant.Object);
+        mockContext
+            .Setup(x => x.NormalizeSubjectId(It.IsAny<ClaimsPrincipal>(), "principal-1"))
+            .Returns((ClaimsPrincipal subject, string _) => subject);
+    }
+
+    // Runs an exchange up to the token service, which it stops there, and gets the request it was asked to issue.
+    private async ValueTask<CreateSecurityTokenRequest> GetIssuedRequestAsync(
+        Mock<OpenIdContext> mockContext,
+        Mock<ITokenRequest> mockTokenRequest,
+        string requestedTokenType,
+        bool presented,
+        bool readsClientId,
+        CancellationToken cancellationToken
+    )
+    {
+        SetupTenantAndEnvironment(mockContext);
+        var mockEnvironment = CreateLooseMock<OpenIdEnvironment>();
+        mockEnvironment
+            .Setup(x => x.GetSubjectIdentity(It.IsAny<ClaimsPrincipal>()))
+            .Returns((ClaimsPrincipal principal) => principal.Identities.First());
+        mockContext.SetupGet(x => x.Environment).Returns(mockEnvironment.Object);
+        if (presented)
+        {
+            mockContext
+                .Setup(x => x.GetSubjectId(It.IsAny<ClaimsPrincipal>()))
+                .Returns("upstream-sub");
+        }
+
+        mockTokenRequest.SetupGet(x => x.Scopes).Returns(["read"]);
+        mockTokenRequest.SetupGet(x => x.Resources).Returns((List<string>?)null);
+        mockTokenRequest.SetupGet(x => x.Audience).Returns((List<string>?)null);
+
+        Mock.Get(mockContext.Object.Mediator)
+            .Setup(x =>
+                x.SendAsync(
+                    It.IsAny<ValidateTokenGrantCommand<TokenExchangeGrant>>(),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .Returns(ValueTask.CompletedTask);
+
+        CreateSecurityTokenRequest? captured = null;
+        MockTokenService
+            .Setup(x =>
+                x.CreateAccessTokenAsync(
+                    It.IsAny<OpenIdContext>(),
+                    It.IsAny<OpenIdClient>(),
+                    It.IsAny<CreateSecurityTokenRequest>(),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .Callback(
+                (
+                    OpenIdContext _,
+                    OpenIdClient _,
+                    CreateSecurityTokenRequest request,
+                    CancellationToken _
+                ) => captured = request
+            )
+            .ThrowsAsync(new InvalidOperationException("stop"));
+        MockTokenService
+            .Setup(x =>
+                x.CreateIdTokenAsync(
+                    It.IsAny<OpenIdContext>(),
+                    It.IsAny<OpenIdClient>(),
+                    It.IsAny<CreateSecurityTokenRequest>(),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .Callback(
+                (
+                    OpenIdContext _,
+                    OpenIdClient _,
+                    CreateSecurityTokenRequest request,
+                    CancellationToken _
+                ) => captured = request
+            )
+            .ThrowsAsync(new InvalidOperationException("stop"));
+
+        await Assert.ThrowsAsync<InvalidOperationException>(async () =>
+            await Handler.HandleAsync(
+                mockContext.Object,
+                SetupConfidentialClient(readsClientId).Object,
+                mockTokenRequest.Object,
+                ProofOfPossessionBinding.Unbound,
+                cancellationToken
+            )
+        );
+
+        return captured
+            ?? throw new InvalidOperationException(
+                "The token service was not asked to issue a token."
+            );
+    }
+
+    [Fact]
+    public async Task HandleAsync_WhenTheSubjectTokenIsPresented_ResolvesItsSubjectThroughItsConnection()
+    {
+        var (mockContext, _) = SetupContextWithErrorFactory();
+        var connection = CreateConnection();
+        SetupNoActingClient();
+        // The client is named neither by client_id nor by aud: the connection's judgment is the entitlement.
+        SetupPresentedSubjectValidatorSuccess(
+            connection,
+            $$"""{"sub":"upstream-sub","iss":"{{UpstreamIssuer}}","client_id":"another","aud":"elsewhere"}"""
+        );
+        SetupPresentedPrincipalResolution(connection);
+
+        var request = await GetIssuedRequestAsync(
+            mockContext,
+            SetupTokenRequest(),
+            OpenIdProtocol.TokenTypeIdentifiers.AccessToken,
+            presented: true,
+            readsClientId: false,
+            CancellationToken.None
+        );
+
+        Assert.Null(request.ExpiresNoLaterThan);
+        Assert.NotNull(request.ExtraPayloadClaims);
+        Assert.Equal(true, request.ExtraPayloadClaims[ConnectionClaimTypes.Presented]);
+        var subject = request.SubjectAuthentication?.Subject;
+        Assert.NotNull(subject);
+        var connectionClaim = Assert.Single(subject.FindAll(ConnectionClaimTypes.Connection));
+        Assert.Equal(ConnectionId, connectionClaim.Value);
+    }
+
+    [Fact]
+    public async Task HandleAsync_WhenTheSubjectTokenIsPresentedAndARefreshTokenIsRequested_RefusesBeforeResolvingAPrincipal()
+    {
+        var (mockContext, mockError) = SetupContextWithErrorFactory();
+        SetupNoActingClient();
+        SetupPresentedSubjectValidatorSuccess(
+            CreateConnection(),
+            $$"""{"sub":"upstream-sub","iss":"{{UpstreamIssuer}}"}"""
+        );
+        var mockClient = SetupConfidentialClient(readsClientId: false);
+        var mockSettings = CreateLooseMock<IReadOnlySettingCollection>();
+        mockSettings.Setup(x => x.GetValue(It.IsAny<SettingKey<bool>>())).Returns(true);
+        mockClient.SetupGet(x => x.Settings).Returns(mockSettings.Object);
+        var mockTokenRequest = SetupTokenRequest(
+            requestedTokenType: OpenIdProtocol.TokenTypeIdentifiers.RefreshToken,
+            readsThrough: RequestReads.RequestedTokenType
+        );
+
+        var result = await Handler.HandleAsync(
+            mockContext.Object,
+            mockClient.Object,
+            mockTokenRequest.Object,
+            ProofOfPossessionBinding.Unbound,
+            CancellationToken.None
+        );
+
+        AssertIsInvalidRequest(mockError, result);
+    }
+
+    [Fact]
+    public async Task HandleAsync_WhenAPresentedTokensMayActLacksTheTenantsIssuer_ReturnsInvalidRequest()
+    {
+        var (mockContext, mockError) = SetupContextWithErrorFactory();
+        SetupTenantAndEnvironment(mockContext);
+        SetupNoActingClient();
+        SetupPresentedSubjectValidatorSuccess(
+            CreateConnection(),
+            $$"""{"sub":"upstream-sub","iss":"{{UpstreamIssuer}}","may_act":{"sub":"service-agent"} }"""
+        );
+        SetupActorValidatorSuccess(
+            "actor.jwt",
+            $$"""{"sub":"service-agent","client_id":"{{RequesterClientId}}"}"""
+        );
+
+        var result = await Handler.HandleAsync(
+            mockContext.Object,
+            SetupConfidentialClient().Object,
+            SetupTokenRequest(
+                actorToken: "actor.jwt",
+                actorTokenType: OpenIdProtocol.TokenTypeIdentifiers.AccessToken
+            ).Object,
+            ProofOfPossessionBinding.Unbound,
+            CancellationToken.None
+        );
+
+        AssertIsInvalidRequest(mockError, result);
+    }
+
+    [Fact]
+    public async Task HandleAsync_WhenAPresentedTokensMayActNamesTheTenantsIssuer_AuthorizesTheActorWithoutCopyingItsAct()
+    {
+        var (mockContext, _) = SetupContextWithErrorFactory();
+        var connection = CreateConnection();
+        SetupNoActingClient();
+        SetupPresentedSubjectValidatorSuccess(
+            connection,
+            $$"""
+            {"sub":"upstream-sub","iss":"{{UpstreamIssuer}}",
+             "may_act":{"sub":"service-agent","iss":"{{TenantIssuer}}"},
+             "act":{"sub":"earlier-actor"} }
+            """
+        );
+        SetupPresentedPrincipalResolution(connection);
+        SetupActorValidatorSuccess(
+            "actor.jwt",
+            $$"""{"sub":"service-agent","client_id":"{{RequesterClientId}}"}"""
+        );
+
+        var request = await GetIssuedRequestAsync(
+            mockContext,
+            SetupTokenRequest(
+                actorToken: "actor.jwt",
+                actorTokenType: OpenIdProtocol.TokenTypeIdentifiers.AccessToken
+            ),
+            OpenIdProtocol.TokenTypeIdentifiers.AccessToken,
+            presented: true,
+            readsClientId: true,
+            CancellationToken.None
+        );
+
+        Assert.NotNull(request.ExtraPayloadClaims);
+        var act = Assert.IsAssignableFrom<IReadOnlyDictionary<string, object>>(
+            request.ExtraPayloadClaims[JoseClaimNames.Payload.Act]
+        );
+        Assert.Equal("service-agent", act[JoseClaimNames.Payload.Sub]);
+        Assert.DoesNotContain(JoseClaimNames.Payload.Act, act.Keys);
+        Assert.Equal(true, request.ExtraPayloadClaims[ConnectionClaimTypes.Presented]);
+    }
+
+    [Theory]
+    [InlineData(OpenIdProtocol.TokenTypeIdentifiers.AccessToken)]
+    [InlineData(OpenIdProtocol.TokenTypeIdentifiers.IdToken)]
+    public async Task HandleAsync_WhenTheTenantsTokenCarriesThePresentedClaim_BoundsTheIssuedTokenByItsExpiry(
+        string requestedTokenType
+    )
+    {
+        var (mockContext, _) = SetupContextWithErrorFactory();
+        SetupNoActingClient();
+        var expiresAt = UtcNowSeconds + 600;
+        SetupSubjectValidatorSuccess(
+            "subject.jwt",
+            $$"""
+            {"client_id":"{{RequesterClientId}}","sub":"subject-1","exp":{{expiresAt}},
+             "urn:ncode:identity:presented":true}
+            """,
+            new Claim(ConnectionClaimTypes.Connection, ConnectionId)
+        );
+        SetupPrincipalResolution("principal-1");
+
+        var request = await GetIssuedRequestAsync(
+            mockContext,
+            SetupTokenRequest(requestedTokenType: requestedTokenType),
+            requestedTokenType,
+            presented: false,
+            readsClientId: true,
+            CancellationToken.None
+        );
+
+        Assert.Equal(DateTimeOffset.FromUnixTimeSeconds(expiresAt), request.ExpiresNoLaterThan);
+        Assert.NotNull(request.ExtraPayloadClaims);
+        Assert.Equal(true, request.ExtraPayloadClaims[ConnectionClaimTypes.Presented]);
+    }
+
+    [Fact]
+    public async Task HandleAsync_WhenTheTenantsTokenCarriesThePresentedClaimAndARefreshTokenIsRequested_ReturnsInvalidRequest()
+    {
+        var (mockContext, mockError) = SetupContextWithErrorFactory();
+        SetupNoActingClient();
+        SetupSubjectValidatorSuccess(
+            "subject.jwt",
+            $$"""
+            {"client_id":"{{RequesterClientId}}","sub":"subject-1","exp":{{UtcNowSeconds + 600}},
+             "urn:ncode:identity:presented":true}
+            """
+        );
+        var mockClient = SetupConfidentialClient();
+        var mockSettings = CreateLooseMock<IReadOnlySettingCollection>();
+        mockSettings.Setup(x => x.GetValue(It.IsAny<SettingKey<bool>>())).Returns(true);
+        mockClient.SetupGet(x => x.Settings).Returns(mockSettings.Object);
+        var mockTokenRequest = SetupTokenRequest(
+            requestedTokenType: OpenIdProtocol.TokenTypeIdentifiers.RefreshToken,
+            readsThrough: RequestReads.RequestedTokenType
+        );
+
+        var result = await Handler.HandleAsync(
+            mockContext.Object,
+            mockClient.Object,
+            mockTokenRequest.Object,
+            ProofOfPossessionBinding.Unbound,
+            CancellationToken.None
+        );
+
+        AssertIsInvalidRequest(mockError, result);
+    }
+
+    [Fact]
+    public async Task HandleAsync_WhenTheTenantsTokenCarriesThePresentedClaimAndHasExpired_ReturnsInvalidRequest()
+    {
+        var (mockContext, mockError) = SetupContextWithErrorFactory();
+        SetupNoActingClient();
+        SetupSubjectValidatorSuccess(
+            "subject.jwt",
+            $$"""
+            {"client_id":"{{RequesterClientId}}","sub":"subject-1","exp":{{UtcNowSeconds}},
+             "urn:ncode:identity:presented":true}
+            """
+        );
+        var mockTokenRequest = SetupTokenRequest(readsThrough: RequestReads.RequestedTokenType);
+
+        var result = await Handler.HandleAsync(
+            mockContext.Object,
+            SetupConfidentialClient().Object,
+            mockTokenRequest.Object,
+            ProofOfPossessionBinding.Unbound,
+            CancellationToken.None
+        );
+
+        AssertIsInvalidRequest(mockError, result);
+    }
+
+    [Fact]
+    public async Task HandleAsync_WhenTheClockPassesTheSubjectsExpiryDuringTheRequest_StillIssuesWithCreatedWhenBeforeTheBound()
+    {
+        var (mockContext, _) = SetupContextWithErrorFactory();
+        SetupNoActingClient();
+        var expiresAt = UtcNowSeconds + 1;
+        SetupSubjectValidatorSuccess(
+            "subject.jwt",
+            $$"""
+            {"client_id":"{{RequesterClientId}}","sub":"subject-1","exp":{{expiresAt}},
+             "urn:ncode:identity:presented":true}
+            """,
+            new Claim(ConnectionClaimTypes.Connection, ConnectionId)
+        );
+        var mockStoreManager = CreateStrictMock<IStoreManager>();
+        mockStoreManager.Setup(x => x.DisposeAsync()).Returns(ValueTask.CompletedTask).Verifiable();
+        MockStoreManagerFactory
+            .Setup(x => x.CreateAsync(It.IsAny<CancellationToken>()))
+            .Returns(new ValueTask<IStoreManager>(mockStoreManager.Object))
+            .Verifiable();
+        MockPrincipalResolver
+            .Setup(x =>
+                x.ResolvePrincipalIdOrDefaultAsync(
+                    It.IsAny<OpenIdContext>(),
+                    It.IsAny<ClaimsPrincipal>(),
+                    It.IsAny<IStoreManager>(),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .Callback(() => TimeProvider.Advance(TimeSpan.FromSeconds(2)))
+            .Returns(new ValueTask<string?>("principal-1"))
+            .Verifiable();
+
+        var request = await GetIssuedRequestAsync(
+            mockContext,
+            SetupTokenRequest(),
+            OpenIdProtocol.TokenTypeIdentifiers.AccessToken,
+            presented: false,
+            readsClientId: true,
+            CancellationToken.None
+        );
+
+        Assert.Equal(DateTimeOffset.FromUnixTimeSeconds(expiresAt), request.ExpiresNoLaterThan);
+        Assert.Equal(UtcNow, request.CreatedWhen);
+        Assert.True(request.CreatedWhen < request.ExpiresNoLaterThan);
+    }
+
+    [Fact]
+    public async Task HandleAsync_WhenTheTenantsTokenCarriesNoPresentedClaim_IssuesWithoutItOrABound()
+    {
+        var (mockContext, _) = SetupContextWithErrorFactory();
+        SetupNoActingClient();
+        SetupSubjectValidatorSuccess(
+            "subject.jwt",
+            $$"""{"client_id":"{{RequesterClientId}}","sub":"subject-1","exp":{{UtcNowSeconds + 600}}}""",
+            new Claim(ConnectionClaimTypes.Connection, ConnectionId)
+        );
+        SetupPrincipalResolution("principal-1");
+
+        var request = await GetIssuedRequestAsync(
+            mockContext,
+            SetupTokenRequest(),
+            OpenIdProtocol.TokenTypeIdentifiers.AccessToken,
+            presented: false,
+            readsClientId: true,
+            CancellationToken.None
+        );
+
+        Assert.Null(request.ExpiresNoLaterThan);
+        Assert.Null(request.ExtraPayloadClaims);
     }
 
     #endregion

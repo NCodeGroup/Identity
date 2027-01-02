@@ -196,12 +196,30 @@ internal static class InteractiveAuthenticationPageRenderer
     private const string StandaloneHeadEnd = "</title></head><body><div id=\"root\">";
     private const string StandaloneTail = "</div></body></html>";
 
+    /// <summary>
+    /// The id of the element that a browser-automation locator finds on the pages that continue a redirect sign-in.
+    /// </summary>
+    private const string ContinueElementId = "redirect-sign-in-continue";
+
     private const string BrandingStart = "<script type=\"application/json\" id=\"branding\">";
     private const string BrandingEnd = "</script>";
 
-    /// <summary>A single requested scope the consent form presents as a checkbox. <paramref name="Checked"/> is the
-    /// default selection state — a consent screen pre-selects the requested scopes so <c>Allow</c> authorizes the
-    /// request, and the subject unchecks a scope to down-scope the grant.</summary>
+    /// <summary>
+    /// The script that submits the form of the self-posting page that continues a redirect sign-in.
+    /// </summary>
+    internal const string SelfPostScript = "document.forms[0].submit();";
+
+    /// <summary>
+    /// Gets the <c>script-src</c> source that allows <see cref="SelfPostScript"/> on the self-posting page.
+    /// </summary>
+    internal static string SelfPostScriptSource { get; } =
+        ContentSecurityPolicySources.Sha256(SelfPostScript);
+
+    /// <summary>
+    /// A single requested scope the consent form presents as a checkbox. <paramref name="Checked"/> is the default
+    /// selection state — a consent screen pre-selects the requested scopes so <c>Allow</c> authorizes the request, and
+    /// the subject unchecks a scope to down-scope the grant.
+    /// </summary>
     internal readonly record struct ScopeView(string Value, string? Description, bool Checked);
 
     /// <summary>
@@ -262,8 +280,43 @@ internal static class InteractiveAuthenticationPageRenderer
             WriteEncoded(writer, messages.ForgotPasswordLink);
             Write(writer, "</a></p>");
         }
-        Write(writer, "</form></main>");
+        Write(writer, "</form>");
+        foreach (var (name, displayName) in form.RedirectConnections)
+        {
+            WriteRedirectConnectionForm(writer, frame, form, name, displayName);
+        }
+
+        Write(writer, "</main>");
         WriteTail(writer, frame);
+    }
+
+    /// <summary>
+    /// Writes one form per redirect connection: a post to the connection's start that carries the same hidden fields
+    /// the password form does.
+    /// </summary>
+    /// <param name="writer">The buffer the form is written to.</param>
+    /// <param name="frame">The document the page is written into.</param>
+    /// <param name="form">The form whose hidden fields the connection's form carries.</param>
+    /// <param name="name">The name of the connection.</param>
+    /// <param name="displayName">The name of the connection the button shows.</param>
+    private static void WriteRedirectConnectionForm(
+        IBufferWriter<char> writer,
+        InteractivePageFrame frame,
+        InteractivePageForm form,
+        string name,
+        string displayName
+    )
+    {
+        Write(writer, "<form method=\"post\" action=\"");
+        var startPath = InteractiveConnectionPaths.GetStartPathFromSurface(name);
+        WriteEncoded(writer, frame.SurfaceBase + startPath);
+        Write(writer, "\">");
+        WriteHiddenFields(writer, form, frame.Locale);
+        Write(writer, "<button id=\"connection-");
+        WriteEncoded(writer, name);
+        Write(writer, "\" type=\"submit\">");
+        WriteEncoded(writer, displayName);
+        Write(writer, "</button></form>");
     }
 
     /// <summary>
@@ -1234,6 +1287,100 @@ internal static class InteractiveAuthenticationPageRenderer
     }
 
     /// <summary>
+    /// Renders the page that posts a redirect sign-in's fields to the callback: a form of hidden inputs that a script
+    /// submits at once, with a continue button for a browser that runs no script. The page is written into a standalone
+    /// frame, without the bundle, because the bundle would draw the page of its own route over it.
+    /// </summary>
+    /// <param name="writer">The buffer the page is written to.</param>
+    /// <param name="frame">The document the page is written into.</param>
+    /// <param name="action">The address the form posts to.</param>
+    /// <param name="fields">The hidden fields the form carries, in order.</param>
+    /// <exception cref="ArgumentException">The frame has the bundle.</exception>
+    // See ADR-1562.
+    public static void RenderSelfPostPage(
+        IBufferWriter<char> writer,
+        InteractivePageFrame frame,
+        string action,
+        IReadOnlyList<KeyValuePair<string, string>> fields
+    )
+    {
+        ThrowIfBundled(frame);
+
+        var messages = frame.Locale.Messages;
+        WriteHead(writer, frame, messages.SignInTitle);
+        Write(
+            writer,
+            "<main class=\"auth-card\"><form id=\""
+                + ContinueElementId
+                + "\" method=\"post\" action=\""
+        );
+        WriteEncoded(writer, action);
+        Write(writer, "\">");
+        foreach (var field in fields)
+        {
+            Write(writer, "<input type=\"hidden\" name=\"");
+            WriteEncoded(writer, field.Key);
+            Write(writer, "\" value=\"");
+            WriteEncoded(writer, field.Value);
+            Write(writer, "\" />");
+        }
+
+        Write(writer, "<noscript><p>");
+        WriteEncoded(writer, messages.ConnectionContinuePrompt);
+        Write(writer, "</p><button type=\"submit\">");
+        WriteEncoded(writer, messages.ConnectionContinueButton);
+        Write(writer, "</button></noscript></form><script>");
+        Write(writer, SelfPostScript);
+        Write(writer, "</script></main>");
+        WriteTail(writer, frame);
+    }
+
+    /// <summary>
+    /// Renders the page that refreshes the browser to the next step of a redirect sign-in, with a link for a browser
+    /// that does not follow the refresh. The page is written into a standalone frame, without the bundle, because the
+    /// bundle would draw the page of its own route over it.
+    /// </summary>
+    /// <param name="writer">The buffer the page is written to.</param>
+    /// <param name="frame">The document the page is written into.</param>
+    /// <param name="href">The address the page refreshes to.</param>
+    /// <exception cref="ArgumentException">The frame has the bundle.</exception>
+    // See ADR-1562.
+    public static void RenderRefreshPage(
+        IBufferWriter<char> writer,
+        InteractivePageFrame frame,
+        string href
+    )
+    {
+        ThrowIfBundled(frame);
+
+        var messages = frame.Locale.Messages;
+        WriteHead(writer, frame, messages.SignInTitle, href);
+        Write(writer, "<main class=\"auth-card\"><p><a id=\"" + ContinueElementId + "\" href=\"");
+        WriteEncoded(writer, href);
+        Write(writer, "\">");
+        WriteEncoded(writer, messages.ConnectionContinuePrompt);
+        Write(writer, "</a></p></main>");
+        WriteTail(writer, frame);
+    }
+
+    /// <summary>
+    /// Throws when the frame carries the bundle's shell: a page that continues a redirect sign-in is written without
+    /// the bundle.
+    /// </summary>
+    /// <param name="frame">The document the page is written into.</param>
+    /// <exception cref="ArgumentException">The frame has the bundle.</exception>
+    private static void ThrowIfBundled(InteractivePageFrame frame)
+    {
+        if (frame.Shell is not null)
+        {
+            throw new ArgumentException(
+                "A page that continues a redirect sign-in is written without the bundle.",
+                nameof(frame)
+            );
+        }
+    }
+
+    /// <summary>
     /// Renders a page the single-page bundle draws entirely (the account, applications, and sessions pages): the
     /// bundle's document with its base set to the surface beneath the tenant and its mount point left empty.
     /// </summary>
@@ -1427,17 +1574,31 @@ internal static class InteractiveAuthenticationPageRenderer
         Write(writer, "\" />");
     }
 
-    // Writes the bundle's head, which ends inside its #root, so the SPA enhances the form on mount; without the bundle,
-    // a minimal standalone document keeps the form working. Either way the document's base is the surface beneath the
-    // request's tenant, so the bundle's relative asset URLs, its API calls, and the forms' relative actions resolve
-    // there whatever path the page itself was served at (ADR-1193). The tenant's branding follows the base, so the
-    // bundle finds it in the page it mounts over. The bundle's own markup carries the nonce and the language tag in
-    // place of their placeholders; no rendered value does. A tenant's tab icon is the page's only icon, written before
-    // the bundle's head, which is then written without the family's icon links (ADR-1253). See ADR-1256 and ADR-1402.
+    /// <summary>
+    /// Writes the bundle's head, which ends inside its <c>#root</c>, so the SPA enhances the form on mount; without the
+    /// bundle, a minimal standalone document keeps the form working.
+    /// </summary>
+    /// <remarks>
+    /// Either way the document's base is the surface beneath the request's tenant, so the bundle's relative asset URLs,
+    /// its API calls, and the forms' relative actions resolve there whatever path the page itself was served at. The
+    /// tenant's branding follows the base, so the bundle finds it in the page it mounts over. The bundle's own markup
+    /// carries the nonce and the language tag in place of their placeholders; no rendered value does. A tenant's tab
+    /// icon is the page's only icon, written before the bundle's head, which is then written without the family's icon
+    /// links. A standalone page that only forwards the browser carries a refresh to its next address.
+    /// </remarks>
+    /// <param name="writer">The buffer the head is written to.</param>
+    /// <param name="frame">The document the page is written into.</param>
+    /// <param name="title">The title of the standalone document; the bundle's head carries its own.</param>
+    /// <param name="refreshHref">
+    /// When not null, the address that the standalone page refreshes to through a meta refresh; the bundle's head
+    /// ignores it.
+    /// </param>
+    // See ADR-1193, ADR-1253, ADR-1256 and ADR-1402.
     private static void WriteHead(
         IBufferWriter<char> writer,
         InteractivePageFrame frame,
-        string title
+        string title,
+        string? refreshHref = null
     )
     {
         if (frame.Shell is { } shell)
@@ -1467,6 +1628,13 @@ internal static class InteractiveAuthenticationPageRenderer
         WriteEncoded(writer, frame.Locale.LanguageTag);
         Write(writer, StandaloneHeadAfterLanguage);
         WriteBase(writer, frame.SurfaceBase);
+        if (refreshHref is not null)
+        {
+            Write(writer, "<meta http-equiv=\"refresh\" content=\"0;url=");
+            WriteEncoded(writer, refreshHref);
+            Write(writer, "\" />");
+        }
+
         if (frame.Branding is { FaviconUri: not null, FaviconUrl: { } standaloneFaviconUrl })
         {
             var standaloneIconLink = HtmlIconLinks.Create(standaloneFaviconUrl);

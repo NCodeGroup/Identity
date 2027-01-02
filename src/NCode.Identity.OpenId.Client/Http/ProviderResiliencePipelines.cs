@@ -16,7 +16,10 @@ namespace NCode.Identity.OpenId.Client.Http;
 /// Holds the resilience pipelines that bound a request to an OpenID Provider and selects the one that fits a request. A
 /// request that is safe to resend — a GET or HEAD without a body or a DPoP proof, while retries are turned on — runs
 /// through the total timeout, a bounded and jittered retry, and a per-attempt timeout; any other request runs through
-/// the total timeout only, so it is never sent twice.
+/// the total timeout only, so it is never sent twice. The upstream retry never resends after a connection or
+/// name-resolution error, the error with which the forgery guard refuses an address. Each transport has its own bounds:
+/// the host's are the root options' timeouts and the upstream's are those of
+/// <see cref="OpenIdClientOptions.Upstream"/>.
 /// </summary>
 /// <param name="options">The <see cref="OpenIdClientOptions"/> that hold the limits.</param>
 /// <param name="metrics">The <see cref="ProviderMetrics"/> that count the retries and the timeouts.</param>
@@ -26,19 +29,80 @@ internal sealed class ProviderResiliencePipelines(
     ProviderMetrics metrics
 )
 {
-    private ResiliencePipeline<HttpResponseMessage> Retrying { get; } =
-        Build(options.Value, options.Value.MaxRetryAttempts, metrics);
-
-    private ResiliencePipeline<HttpResponseMessage> Bounded { get; } =
-        Build(options.Value, maxRetryAttempts: 0, metrics);
+    /// <summary>
+    /// Gets the pipeline of a request that is safe to resend on the host transport: the root options' timeouts and a
+    /// bounded retry.
+    /// </summary>
+    private ResiliencePipeline<HttpResponseMessage> HostRetrying { get; } =
+        Build(
+            options.Value,
+            isUpstream: false,
+            options.Value.MaxRetryAttempts,
+            options.Value.TotalTimeout,
+            options.Value.AttemptTimeout,
+            metrics
+        );
 
     /// <summary>
-    /// Selects the pipeline that bounds <paramref name="request"/>.
+    /// Gets the pipeline of any other request on the host transport: the root options' timeouts and no retry.
+    /// </summary>
+    private ResiliencePipeline<HttpResponseMessage> HostBounded { get; } =
+        Build(
+            options.Value,
+            isUpstream: false,
+            maxRetryAttempts: 0,
+            options.Value.TotalTimeout,
+            options.Value.AttemptTimeout,
+            metrics
+        );
+
+    /// <summary>
+    /// Gets the pipeline of a request that is safe to resend on the upstream transport: the timeouts of
+    /// <see cref="OpenIdClientOptions.Upstream"/> and a bounded retry.
+    /// </summary>
+    private ResiliencePipeline<HttpResponseMessage> UpstreamRetrying { get; } =
+        Build(
+            options.Value,
+            isUpstream: true,
+            options.Value.MaxRetryAttempts,
+            options.Value.Upstream.TotalTimeout,
+            options.Value.Upstream.AttemptTimeout,
+            metrics
+        );
+
+    /// <summary>
+    /// Gets the pipeline of any other request on the upstream transport: the timeouts of
+    /// <see cref="OpenIdClientOptions.Upstream"/> and no retry.
+    /// </summary>
+    private ResiliencePipeline<HttpResponseMessage> UpstreamBounded { get; } =
+        Build(
+            options.Value,
+            isUpstream: true,
+            maxRetryAttempts: 0,
+            options.Value.Upstream.TotalTimeout,
+            options.Value.Upstream.AttemptTimeout,
+            metrics
+        );
+
+    /// <summary>
+    /// Selects the pipeline that bounds <paramref name="request"/> on <paramref name="transport"/>.
     /// </summary>
     /// <param name="request">The request that is about to be sent.</param>
+    /// <param name="transport">The transport of the request, one of <see cref="OpenIdClientTransports"/>.</param>
     /// <returns>The pipeline that runs the request.</returns>
-    public ResiliencePipeline<HttpResponseMessage> Select(HttpRequestMessage request) =>
-        IsRetryable(request) ? Retrying : Bounded;
+    public ResiliencePipeline<HttpResponseMessage> Select(
+        HttpRequestMessage request,
+        string transport
+    )
+    {
+        ProviderTransports.ThrowIfUnknown(transport, nameof(transport));
+
+        var isRetryable = IsRetryable(request);
+        if (ProviderTransports.IsUpstream(transport))
+            return isRetryable ? UpstreamRetrying : UpstreamBounded;
+
+        return isRetryable ? HostRetrying : HostBounded;
+    }
 
     /// <summary>
     /// Determines whether <paramref name="request"/> may be sent again after a failed attempt. A request with a body is
@@ -60,13 +124,33 @@ internal sealed class ProviderResiliencePipelines(
     }
 
     /// <summary>
-    /// Determines whether the outcome of an attempt is transient and may be retried: a failed connection, a request
-    /// that the per-attempt timeout cancelled, or a 408, 429 or 5xx response.
+    /// Determines whether the outcome of an attempt is transient and may be retried: a failed request, a request that
+    /// the per-attempt timeout cancelled, or a 408, 429 or 5xx response. On the upstream transport a connection or
+    /// name-resolution error is not transient, because the forgery guard refuses an address with one and refuses it
+    /// again on every attempt; the host transport's provider is operator-configured and refuses connections while it
+    /// restarts.
     /// </summary>
     /// <param name="outcome">The outcome of the attempt.</param>
+    /// <param name="isUpstream">
+    /// <see langword="true"/> when the attempt ran on the upstream transport, whose provider a tenant's connection
+    /// names.
+    /// </param>
     /// <returns><c>true</c> when the outcome is transient; otherwise, <c>false</c>.</returns>
-    internal static bool IsTransient(Outcome<HttpResponseMessage> outcome)
+    internal static bool IsTransient(Outcome<HttpResponseMessage> outcome, bool isUpstream)
     {
+        if (
+            isUpstream
+            && outcome.Exception
+                is HttpRequestException
+                {
+                    HttpRequestError: HttpRequestError.ConnectionError
+                        or HttpRequestError.NameResolutionError,
+                }
+        )
+        {
+            return false;
+        }
+
         if (outcome.Exception is HttpRequestException or TimeoutRejectedException)
             return true;
 
@@ -142,13 +226,16 @@ internal sealed class ProviderResiliencePipelines(
 
     private static ResiliencePipeline<HttpResponseMessage> Build(
         OpenIdClientOptions options,
+        bool isUpstream,
         int maxRetryAttempts,
+        TimeSpan totalTimeoutValue,
+        TimeSpan attemptTimeoutValue,
         ProviderMetrics metrics
     )
     {
         var builder = new ResiliencePipelineBuilder<HttpResponseMessage>();
         var totalTimeout = CreateTimeout(
-            options.TotalTimeout,
+            totalTimeoutValue,
             ProviderMetrics.TotalTimeoutScope,
             metrics
         );
@@ -162,9 +249,9 @@ internal sealed class ProviderResiliencePipelines(
                 Delay = options.RetryDelay,
                 BackoffType = DelayBackoffType.Exponential,
                 UseJitter = true,
-                ShouldHandle = static args =>
+                ShouldHandle = args =>
                 {
-                    var isTransient = IsTransient(args.Outcome);
+                    var isTransient = IsTransient(args.Outcome, isUpstream);
                     return ValueTask.FromResult(isTransient);
                 },
                 OnRetry = args =>
@@ -177,7 +264,7 @@ internal sealed class ProviderResiliencePipelines(
             };
             builder.AddRetry(retryOptions);
             var attemptTimeout = CreateTimeout(
-                options.AttemptTimeout,
+                attemptTimeoutValue,
                 ProviderMetrics.AttemptTimeoutScope,
                 metrics
             );

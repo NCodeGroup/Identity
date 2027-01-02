@@ -156,6 +156,11 @@ public static class PackageFamilies
             "Rate limiting",
             ["NCode.Identity.RateLimiting", "NCode.Identity.RateLimiting.Abstractions"]
         ),
+        new(
+            "connections",
+            "Enterprise connections",
+            ["NCode.Identity.OpenId.Connections.OpenIdConnect"]
+        ),
     ];
 
     /// <summary>

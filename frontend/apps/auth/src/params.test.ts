@@ -203,6 +203,7 @@ describe('describeLoginError', () => {
     expect(describeLoginError('connection_unavailable', en)).toBe(
       en.loginErrors.connectionUnavailable,
     );
+    expect(describeLoginError('connection_failed', en)).toBe(en.loginErrors.connectionFailed);
     expect(describeLoginError('access_denied', en)).toMatch(/cannot sign in/i);
     expect(describeLoginError('too_many_codes', en)).toBe(en.emailCodeErrors.tooManyCodes);
     expect(describeLoginError('too_many_attempts', en)).toBe(en.secondFactor.tooManyAttempts);

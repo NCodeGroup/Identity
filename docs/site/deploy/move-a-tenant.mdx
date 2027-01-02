@@ -1,12 +1,18 @@
-# Tenant move runbook
+---
+title: 'Move a tenant between cells'
+description: 'How an operator moves a tenant from one cell of a platform to another cell of the same region, and recovers from a stage that fails.'
+sidebar:
+  label: 'Move a tenant'
+  order: 7
+---
 
-- **Status:** Living runbook — update it in the same change as anything it describes.
-- **Audience:** an operator who moves a tenant from one cell of a platform to another cell of the same region
-  ([ADR-1514](decisions/1514-a-tenant-moves-between-cells-of-one-region-through-an-encrypted-export-and-import.md)).
-- **Scope:** the whole move: the four calls that the management console runs for you (transfer key, export, import,
-  release) and the three steps around them that only the operator does (disable the tenant, point its hostname at the
-  target cell, enable it). The platform's cells and their machine clients are
-  [Run the cells of a platform](platform-bootstrap.md#9-run-the-cells-of-a-platform).
+This page is for an operator who moves a tenant from one cell of a platform to another cell of the same region
+([ADR-1514](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1514-a-tenant-moves-between-cells-of-one-region-through-an-encrypted-export-and-import.md)).
+It covers the whole move: the four calls that the management console runs for you (transfer key, export, import,
+release) and the three steps around them that only the operator does (disable the tenant, point its hostname at the
+target cell, enable it).
+[Run the cells of a platform](https://github.com/NCodeGroup/Identity/blob/main/docs/platform-bootstrap.md#9-run-the-cells-of-a-platform)
+sets up the platform's cells and their machine clients.
 
 A tenant keeps its identifier and its issuer when it moves, so its clients, its relying parties and the tokens it issued
 are unaffected. Only the cell that serves it changes. A tenant lives in exactly one cell, and its data stays in that
@@ -60,9 +66,8 @@ relative to the API of the cell that each stage names.
   `aws:RequestTag/ncode-identity:deployment` condition lists the names of the region's cells, on Azure
   `Microsoft.KeyVault/vaults/keys/read` and `Microsoft.KeyVault/vaults/keys/update/action` on the region's vault, and on
   Google `cloudkms.cryptoKeys.get` and `cloudkms.cryptoKeys.update` on the region's key ring ([scoping the
-  identity](https://identity.ncode.io/concepts/remote-keys/#permissions)). A root key that the tenant brings passes
-  `<target>`'s root-key checks, an allowed provider and a key in `<target>`'s cloud regions among them, or the import
-  answers `422`.
+  identity](/concepts/remote-keys/#permissions)). A root key that the tenant brings passes `<target>`'s root-key checks,
+  an allowed provider and a key in `<target>`'s cloud regions among them, or the import answers `422`.
 - **A window with the tenant unavailable.** The tenant serves no request from the disable until it is enabled in
   `<target>`. Choose a time for it, and have the DNS change ready.
 
@@ -154,7 +159,8 @@ hostname has to resolve to `<target>`'s ingress. Write an explicit DNS record fo
 `<tenant>.auth.<region>.ncodeid.net` on the hosted platform, and for the tenant's mTLS alias,
 `<tenant>.mtls.<region>.ncodeid.net`, when the tenant publishes one. The record names `<target>`'s ingress and takes
 precedence over the region's wildcard record. On the NCode hosted platform the OpenTofu pipeline of the infrastructure
-repository is the only writer of DNS ([hosting analysis](hosting-analysis.md#domains-and-dns),
+repository is the only writer of DNS
+([hosting analysis](https://github.com/NCodeGroup/Identity/blob/main/docs/hosting-analysis.md#domains-and-dns),
 [#755](https://github.com/NCodeGroup/Identity/issues/755)). `<target>`'s ingress has to serve a certificate for the
 hostname, as it does for the other tenants of its region.
 
@@ -187,8 +193,7 @@ token with its secret.
 
 The directory keeps the tenant's identifier and issuer reserved throughout, so no other tenant takes them. Its placement
 changes from `<source>` to `<target>` at the import. The audit records of the move are `tenant.exported` and
-`tenant.released` in `<source>` and `tenant.imported` in `<target>`
-([audit records](https://identity.ncode.io/reference/audit-records/)).
+`tenant.released` in `<source>` and `tenant.imported` in `<target>` ([audit records](/reference/audit-records/)).
 
 ## Recovering from a failed stage
 
@@ -239,9 +244,12 @@ the move again from the transfer key: an export that then finds the tenant place
 
 ## References
 
-- [ADR-1514](decisions/1514-a-tenant-moves-between-cells-of-one-region-through-an-encrypted-export-and-import.md): the
-  decision, the options and the consequences.
-- [Run the cells of a platform](platform-bootstrap.md#9-run-the-cells-of-a-platform) and
-  [cells and the global directory](hosting-analysis.md#cells-and-the-global-directory).
-- [Domains and DNS](hosting-analysis.md#domains-and-dns): the tenant hostnames.
-- [Audit records](https://identity.ncode.io/reference/audit-records/): the events of a move.
+- [ADR-1514](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1514-a-tenant-moves-between-cells-of-one-region-through-an-encrypted-export-and-import.md):
+  the decision, the options and the consequences.
+- [Run the cells of a platform](https://github.com/NCodeGroup/Identity/blob/main/docs/platform-bootstrap.md#9-run-the-cells-of-a-platform):
+  the cells and their machine clients.
+- [Cells and the global directory](https://github.com/NCodeGroup/Identity/blob/main/docs/hosting-analysis.md#cells-and-the-global-directory):
+  the hosted platform's cells and its directory.
+- [Domains and DNS](https://github.com/NCodeGroup/Identity/blob/main/docs/hosting-analysis.md#domains-and-dns): the
+  tenant hostnames.
+- [Audit records](/reference/audit-records/): the events of a move.

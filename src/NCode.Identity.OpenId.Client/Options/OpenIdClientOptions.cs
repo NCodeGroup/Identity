@@ -72,4 +72,11 @@ public sealed class OpenIdClientOptions
     /// client holds a compatible asymmetric key.
     /// </summary>
     public List<string> ClientAssertionSigningAlgorithms { get; set; } = [];
+
+    /// <summary>
+    /// Gets or sets the bounds of the <c>upstream</c> transport, which a tenant's connection uses to reach its
+    /// provider.
+    /// </summary>
+    // See ADR-1563.
+    public OpenIdClientTransportOptions Upstream { get; set; } = new();
 }

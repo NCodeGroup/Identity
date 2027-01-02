@@ -543,7 +543,9 @@ export type LocalAccountSecondFactor = {
 /**
  * Mirror of `ConnectionResource`: a tenant-scoped, named sign-in resource of a registered strategy. `name` and
  * `strategy` are immutable; `isSystem` marks a reserved connection that cannot be deleted; `options` is the strategy's
- * JSON object (a `local` connection names its account store as `{ "store": "<name>" }`).
+ * JSON object (a `local` connection names its account store as `{ "store": "<name>" }`). `hasDependents` says whether
+ * the connection holds federated identities or local accounts, so the console keeps an `oidc` connection's issuer
+ * read-only while it does.
  */
 export type ConnectionResource = {
   readonly tenantId: string;
@@ -554,6 +556,7 @@ export type ConnectionResource = {
   readonly strategy: string;
   readonly isSystem: boolean;
   readonly isEnabled: boolean;
+  readonly hasDependents: boolean;
   readonly options: Readonly<Record<string, unknown>>;
 };
 
@@ -587,6 +590,32 @@ export type ConnectionSettingsResource = {
   readonly connectionId: string;
   readonly concurrencyToken: string;
   readonly settings: Readonly<Record<string, unknown>>;
+};
+
+/** Mirror of `ConnectionSecretsResource`: the secrets of one connection with the connection's concurrency token. */
+export type ConnectionSecretsResource = {
+  readonly tenantId: string;
+  readonly connectionId: string;
+  readonly concurrencyToken: string;
+  readonly secrets: readonly SecretResource[];
+};
+
+/** Mirror of `CreateConnectionSharedSecretRequest`: a shared secret the caller supplies, with its ISO-8601 expiry. */
+export type CreateConnectionSharedSecretRequest = {
+  readonly value: string;
+  readonly expiresWhen: string;
+};
+
+/**
+ * Mirror of `RotateConnectionSecretRequest`: the replacement of a connection's secret. A shared secret's rotation
+ * carries `value` and no `activatesWhen`; a key pair's carries `activatesWhen` and no `value`. `expiresWhen` is the
+ * replacement's ISO-8601 expiry and `rotatedExpiresWhen` the rotated secret's.
+ */
+export type RotateConnectionSecretRequest = {
+  readonly value?: string;
+  readonly expiresWhen: string;
+  readonly activatesWhen?: string;
+  readonly rotatedExpiresWhen?: string;
 };
 
 /** Mirror of `ScopeResource` — a scope (a permission, in Auth0 terms) owned by a resource server. */

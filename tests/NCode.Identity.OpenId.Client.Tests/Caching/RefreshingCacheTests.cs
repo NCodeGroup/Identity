@@ -15,7 +15,8 @@ public class RefreshingCacheTests : BaseTests
         new(
             RefreshInterval: TimeSpan.FromHours(1),
             MinimumRefreshInterval: TimeSpan.FromMinutes(5),
-            StaleLifetime: TimeSpan.FromHours(24)
+            StaleLifetime: TimeSpan.FromHours(24),
+            FailureLifetime: TimeSpan.Zero
         );
 
     private FakeTimeProvider TimeProvider { get; } = new(DateTimeOffset.UnixEpoch);
@@ -70,6 +71,28 @@ public class RefreshingCacheTests : BaseTests
     }
 
     [Fact]
+    public async Task GetAsync_JustBeforeTheInterval_DoesNotFetch()
+    {
+        var first = await GetAsync(CancellationToken.None);
+        TimeProvider.Advance(TimeSpan.FromHours(1) - TimeSpan.FromSeconds(1));
+        var second = await GetAsync(CancellationToken.None);
+
+        Assert.Equal(1, FetchCount);
+        Assert.Equal(first, second);
+    }
+
+    [Fact]
+    public async Task GetAsync_AtTheInterval_Fetches()
+    {
+        await GetAsync(CancellationToken.None);
+        TimeProvider.Advance(TimeSpan.FromHours(1));
+        var second = await GetAsync(CancellationToken.None);
+
+        Assert.Equal(2, FetchCount);
+        Assert.Equal("value-2", second);
+    }
+
+    [Fact]
     public async Task GetAsync_FailedRefreshWithinStaleLifetime_ReturnsStaleValue()
     {
         var first = await GetAsync(CancellationToken.None);
@@ -95,6 +118,33 @@ public class RefreshingCacheTests : BaseTests
         await Assert.ThrowsAsync<OpenIdProviderException>(async () =>
             await GetAsync(CancellationToken.None)
         );
+    }
+
+    [Fact]
+    public async Task GetAsync_FailedRefreshJustBeforeTheStaleLifetime_ReturnsStaleValue()
+    {
+        var first = await GetAsync(CancellationToken.None);
+        TimeProvider.Advance(TimeSpan.FromHours(24) - TimeSpan.FromSeconds(1));
+        ShouldFail = true;
+
+        var second = await GetAsync(CancellationToken.None);
+
+        Assert.Equal(2, FetchCount);
+        Assert.Equal(first, second);
+    }
+
+    [Fact]
+    public async Task GetAsync_FailedRefreshAtTheStaleLifetime_Throws()
+    {
+        await GetAsync(CancellationToken.None);
+        TimeProvider.Advance(TimeSpan.FromHours(24));
+        ShouldFail = true;
+
+        await Assert.ThrowsAsync<OpenIdProviderException>(async () =>
+            await GetAsync(CancellationToken.None)
+        );
+
+        Assert.Equal(2, FetchCount);
     }
 
     [Fact]
@@ -151,6 +201,42 @@ public class RefreshingCacheTests : BaseTests
         Assert.Equal("value-2", value);
     }
 
+    [Fact]
+    public async Task GetAsync_WithinFailureLifetime_ThrowsANewExceptionWrappingTheRememberedOne()
+    {
+        var policy = Policy with { FailureLifetime = TimeSpan.FromMinutes(1) };
+        ShouldFail = true;
+        var first = await Assert.ThrowsAsync<OpenIdProviderException>(async () =>
+            await Cache.GetAsync(Key, policy, FetchAsync, CancellationToken.None)
+        );
+
+        var second = await Assert.ThrowsAsync<OpenIdProviderException>(async () =>
+            await Cache.GetAsync(Key, policy, FetchAsync, CancellationToken.None)
+        );
+
+        Assert.NotSame(first, second);
+        Assert.Same(first, second.InnerException);
+        Assert.Equal(1, FetchCount);
+    }
+
+    [Fact]
+    public async Task GetAsync_AfterFailureLifetime_FetchesAgain()
+    {
+        var policy = Policy with { FailureLifetime = TimeSpan.FromMinutes(1) };
+        ShouldFail = true;
+        await Assert.ThrowsAsync<OpenIdProviderException>(async () =>
+            await Cache.GetAsync(Key, policy, FetchAsync, CancellationToken.None)
+        );
+        ShouldFail = false;
+        var elapsed = TimeSpan.FromMinutes(2);
+        TimeProvider.Advance(elapsed);
+
+        var value = await Cache.GetAsync(Key, policy, FetchAsync, CancellationToken.None);
+
+        Assert.Equal(2, FetchCount);
+        Assert.Equal("value-2", value);
+    }
+
     #endregion
 
     #region RefreshAsync Tests
@@ -171,6 +257,29 @@ public class RefreshingCacheTests : BaseTests
     {
         await GetAsync(CancellationToken.None);
         TimeProvider.Advance(TimeSpan.FromMinutes(6));
+
+        var value = await RefreshAsync(CancellationToken.None);
+
+        Assert.Equal(2, FetchCount);
+        Assert.Equal("value-2", value);
+    }
+
+    [Fact]
+    public async Task RefreshAsync_JustBeforeTheMinimumInterval_DoesNotFetch()
+    {
+        await GetAsync(CancellationToken.None);
+        TimeProvider.Advance(TimeSpan.FromMinutes(5) - TimeSpan.FromSeconds(1));
+
+        await RefreshAsync(CancellationToken.None);
+
+        Assert.Equal(1, FetchCount);
+    }
+
+    [Fact]
+    public async Task RefreshAsync_AtTheMinimumInterval_Fetches()
+    {
+        await GetAsync(CancellationToken.None);
+        TimeProvider.Advance(TimeSpan.FromMinutes(5));
 
         var value = await RefreshAsync(CancellationToken.None);
 

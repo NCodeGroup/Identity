@@ -8,16 +8,16 @@ sidebar:
 
 A deployment serves many tenants without their data bleeding across. This page explains the model behind that: the
 global directory and the cells it spans, the way a request finds its tenant, and the way the persistence layer keeps a
-tenant's data apart from every other tenant's. The
-[platform topology](https://github.com/NCodeGroup/Identity/blob/main/docs/platform-topology.md) page defines the words
-and shows in diagrams how the parts relate and who may manage each.
+tenant's data apart from every other tenant's. The [platform topology](/concepts/platform-topology/) page defines the
+words and shows in diagrams how the parts relate and who may manage each.
 
 ## The global directory and its cells
 
 A platform is a global directory over independent cells. A cell is one host with its database, its Valkey and its KMS
 keys, in one region. It is the unit of deployment and of residency: a cell's tenants share that one database and are
-separated by fail-closed scoping, and a tenant lives in exactly one cell, with its data in that cell's region. A team
-groups a customer's tenants and spans cells
+separated by fail-closed scoping, and a tenant lives in exactly one cell, with its data in that cell's region. An
+operator [moves a tenant](/deploy/move-a-tenant/) to another cell of the same region. A team groups a customer's tenants
+and spans cells
 ([ADR-1411](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1411-a-platform-is-a-global-directory-over-independent-cells-and-a-cells-tenants-share-one-database.md)).
 
 A cell has a name, a region, a kind (`shared`, `dedicated` or `sovereign`), the cloud regions its keys may live in and a

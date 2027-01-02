@@ -13,6 +13,11 @@ requests.
 rings of the top-level `KeyRings` section, from PEM files and from keys a key management service holds, when the host
 starts, and `AddClientAuthenticator(…)` registers a client authentication method.
 
+`ClientRegistration.Transport` names the transport a registration's calls use: `host`, the default, is the host's own
+client for providers its operator configures, and `upstream` is the guarded client of a tenant's connection, which calls
+`https` addresses alone. `ClientRegistration.Credentials` holds the keys a registration presents for one call, used in
+place of its key ring; the caller owns and disposes them.
+
 Logout-token validation records each handled token in a record of NCode.Coordination's `IRecordService`, so the host
 composes coordination and names its cluster, as `AddIdentityCoordination` does.
 

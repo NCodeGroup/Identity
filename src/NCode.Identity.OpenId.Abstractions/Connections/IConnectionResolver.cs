@@ -63,6 +63,22 @@ public interface IConnectionResolver
     );
 
     /// <summary>
+    /// Gets every enabled connection of the tenant with a registered strategy of the given sign-in method, ordered by
+    /// name, whatever a client's <c>allowed_connections</c> setting lists.
+    /// </summary>
+    /// <param name="openIdContext">The <see cref="OpenIdContext"/> whose tenant owns the connections.</param>
+    /// <param name="signInMethod">The sign-in method of the strategies to keep, compared ordinally, such as
+    /// <see cref="ConnectionSignInMethods.Password"/>.</param>
+    /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
+    /// <returns>The <see cref="ValueTask{TResult}"/> that represents the asynchronous operation, containing the enabled
+    /// connections.</returns>
+    ValueTask<IReadOnlyList<ResolvedConnection>> GetEnabledAsync(
+        OpenIdContext openIdContext,
+        string signInMethod,
+        CancellationToken cancellationToken
+    );
+
+    /// <summary>
     /// Selects the connection a request signs in through. A requested name must name an allowed connection, or the
     /// request is refused; without one, the client's <c>default_connection</c> is selected when it is usable, and
     /// otherwise no connection is selected.

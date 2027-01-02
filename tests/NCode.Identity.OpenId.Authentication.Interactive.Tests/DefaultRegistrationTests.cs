@@ -14,6 +14,7 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 using Moq;
 using NCode.Buffers;
+using NCode.Identity.OpenId.Authentication.Interactive.RedirectSignIn;
 using NCode.Identity.OpenId.Locales;
 using NCode.Identity.OpenId.Tenants;
 using NCode.Identity.RateLimiting;
@@ -328,6 +329,25 @@ public sealed class DefaultRegistrationTests : IDisposable
         );
         Assert.Equal(typeof(InteractiveRateLimitSurface), surface.ImplementationType);
         Assert.Equal(ServiceLifetime.Singleton, surface.Lifetime);
+    }
+
+    [Fact]
+    public void AddInteractiveAuthentication_WhenCalledTwice_RegistersTheRedirectSignInTransactionsOnceAsASingleton()
+    {
+        var configuration = new ConfigurationBuilder().Build();
+        var hostEnvironment = MockRepository.Create<IHostEnvironment>();
+        var serviceCollection = new ServiceCollection();
+        var builder = serviceCollection.NewBuilder<OpenIdAuthenticationLibrary>();
+
+        builder.AddInteractiveAuthentication(configuration, hostEnvironment.Object);
+        builder.AddInteractiveAuthentication(configuration, hostEnvironment.Object);
+
+        var transactions = Assert.Single(
+            serviceCollection,
+            descriptor => descriptor.ServiceType == typeof(RedirectSignInTransactions)
+        );
+        Assert.Equal(typeof(RedirectSignInTransactions), transactions.ImplementationType);
+        Assert.Equal(ServiceLifetime.Singleton, transactions.Lifetime);
     }
 
     [Fact]

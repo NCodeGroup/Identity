@@ -45,11 +45,14 @@ twice.
 3. **Only a safe request is retried.** A GET or HEAD without a body and without a `DPoP` header, while
    `MaxRetryAttempts` is above zero, runs through the total timeout, then the retry, then the per-attempt timeout. A
    request with a body is never resent, so a retry never replays content that an attempt has consumed. A DPoP proof's
-   `jti` is single-use (RFC 9449 §11.1), so a request that carries one is never resent. The retry handles any
-   `HttpRequestException`, a `TimeoutRejectedException` from the attempt timeout, and the statuses 408, 429 and 5xx. A
-   refused connection counts as transient, because the provider is operator-configured and refuses connections while it
-   restarts. The backoff is exponential with jitter. `Retry-After` is ignored; the total timeout bounds the call. The
-   retry disposes each response it discards.
+   `jti` is single-use (RFC 9449 §11.1), so a request that carries one is never resent. The retry handles an
+   `HttpRequestException`, a `TimeoutRejectedException` from the attempt timeout, and the statuses 408, 429 and 5xx. On
+   the `host` transport a refused connection counts as transient, because the provider is operator-configured and
+   refuses connections while it restarts. The `upstream` transport never retries an `HttpRequestException` whose
+   `HttpRequestError` is `ConnectionError` or `NameResolutionError`: its provider's address comes from a tenant's
+   connection, and the outbound forgery guard refuses an address it does not allow with a connection error, a refusal
+   that every attempt repeats. The backoff is exponential with jitter. `Retry-After` is ignored; the total timeout
+   bounds the call. The retry disposes each response it discards.
 
 4. **Any other request gets the total timeout only.** A token, PAR or revocation request keeps its full total timeout
    and the pipeline never resends it, because its body may be consumed and a DPoP proof's `jti` is single-use. Only a
@@ -85,6 +88,8 @@ twice.
   higher, or the host does not start.
 - Discovery, JWKS and bearer userinfo GETs survive a transient provider failure; token requests still fail on the first
   error.
+- An `upstream` call fails on its first connection or name-resolution error, so a tenant's connection never makes the
+  forgery guard refuse one address several times in one call, while a `host` call rides out a provider restart.
 - The BFF's lease check reads `TotalTimeout`
   ([ADR-1291](1291-the-bff-refreshes-a-sessions-token-single-flight-under-a-lease-its-winner-releases-by-owner-token.md)).
 - `NCode.Identity.OpenId.Client` carries `Polly.Core` and does not carry `Microsoft.Extensions.Telemetry.Abstractions`.

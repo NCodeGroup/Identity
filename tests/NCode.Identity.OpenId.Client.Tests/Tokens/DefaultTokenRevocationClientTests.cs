@@ -32,7 +32,13 @@ public class DefaultTokenRevocationClientTests : BaseTests
     )
     {
         MockMetadataResolver
-            .Setup(x => x.GetMetadataAsync(Authority, It.IsAny<CancellationToken>()))
+            .Setup(x =>
+                x.GetMetadataAsync(
+                    Authority,
+                    OpenIdClientTransports.Host,
+                    It.IsAny<CancellationToken>()
+                )
+            )
             .ReturnsAsync(
                 new OpenIdProviderMetadata
                 {

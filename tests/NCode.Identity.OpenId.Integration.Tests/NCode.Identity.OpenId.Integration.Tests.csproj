@@ -29,6 +29,7 @@
         <ProjectReference Include="..\..\src\NCode.Identity.Bff\NCode.Identity.Bff.csproj" />
         <ProjectReference Include="..\..\hosts\NCode.Identity.ManagementConsole.Host\NCode.Identity.ManagementConsole.Host.csproj" />
         <ProjectReference Include="..\..\src\NCode.Identity.OpenId.Client\NCode.Identity.OpenId.Client.csproj" />
+        <ProjectReference Include="..\..\src\NCode.Identity.OpenId.Connections.OpenIdConnect\NCode.Identity.OpenId.Connections.OpenIdConnect.csproj" />
         <ProjectReference Include="..\..\hosts\NCode.Identity.OpenId.GlobalDirectory.Host\NCode.Identity.OpenId.GlobalDirectory.Host.csproj" />
         <ProjectReference Include="..\..\src\NCode.Identity.OpenId.GlobalDirectory.Server\NCode.Identity.OpenId.GlobalDirectory.Server.csproj" />
         <ProjectReference Include="..\..\hosts\NCode.Identity.OpenId.Host\NCode.Identity.OpenId.Host.csproj" />

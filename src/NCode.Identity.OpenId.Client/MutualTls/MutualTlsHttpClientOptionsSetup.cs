@@ -36,7 +36,10 @@ internal class MutualTlsHttpClientOptionsSetup(
         {
             builder.PrimaryHandler = CertificateProvider.CreatePrimaryHandler(thumbprint);
 
-            var resilienceHandler = new ProviderResilienceHandler(ResiliencePipelines);
+            var resilienceHandler = new ProviderResilienceHandler(
+                ResiliencePipelines,
+                OpenIdClientTransports.Host
+            );
             builder.AdditionalHandlers.Add(resilienceHandler);
         });
         options.HttpClientActions.Add(static client => client.Timeout = Timeout.InfiniteTimeSpan);

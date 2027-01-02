@@ -235,6 +235,59 @@ describe('LoginForm', () => {
   });
 });
 
+describe('LoginForm redirect connections', () => {
+  const redirectConnections = [
+    { name: 'corp', displayName: 'Corp', action: '/account/connections/corp/start' },
+    { name: 'acme', displayName: 'Acme', action: '/account/connections/acme/start' },
+  ];
+
+  it('renders one form per connection with its button, action and hidden fields, outside the password form', () => {
+    const { container } = render(
+      <LocaleProvider pageLanguage="fr">
+        <AppThemeProvider>
+          <LoginForm
+            returnUrl="/continue"
+            antiforgeryToken="the-token"
+            redirectConnections={redirectConnections}
+          />
+        </AppThemeProvider>
+      </LocaleProvider>,
+    );
+
+    for (const connection of redirectConnections) {
+      const button = container.querySelector(`#connection-${connection.name}`);
+      expect(button).toBe(screen.getByRole('button', { name: connection.displayName }));
+      const form = button!.closest('form')!;
+      expect(form.getAttribute('action')).toBe(connection.action);
+      expect(form.getAttribute('method')).toBe('post');
+      expect(form).not.toBe(container.querySelector('#login')!.closest('form'));
+      expect(form.contains(container.querySelector('#login'))).toBe(false);
+      expect(form.querySelector('input[name="ReturnUrl"]')).toHaveValue('/continue');
+      expect(form.querySelector('input[name="__RequestVerificationToken"]')).toHaveValue(
+        'the-token',
+      );
+      expect(form.querySelector('input[name="ui_locales"]')).toHaveValue('fr');
+    }
+  });
+
+  it('renders no connection form without connections or a page language', () => {
+    const { container } = renderForm({ returnUrl: '/', antiforgeryToken: 't' });
+    expect(container.querySelectorAll('form')).toHaveLength(1);
+
+    const { container: other } = renderForm({
+      returnUrl: '/',
+      antiforgeryToken: 't',
+      redirectConnections: [redirectConnections[0]!],
+    });
+    expect(
+      other
+        .querySelector('#connection-corp')!
+        .closest('form')!
+        .querySelector('input[name="ui_locales"]'),
+    ).toBeNull();
+  });
+});
+
 describe('LoginForm connection field', () => {
   const connections = [
     { name: 'local', displayName: 'Local' },

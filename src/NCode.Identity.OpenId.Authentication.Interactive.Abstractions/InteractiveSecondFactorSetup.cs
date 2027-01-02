@@ -7,9 +7,9 @@ using NCode.Buffers;
 namespace NCode.Identity.OpenId.Authentication.Interactive;
 
 /// <summary>
-/// Contains what an end user sets a pending second factor up with: either a setup key and a setup URI, or the options
-/// a page's script passes to the browser. The key and the URI are secret: the surface writes them only into the body
-/// of an uncacheable page, and disposing the setup clears them.
+/// Contains what an end user sets a pending second factor up with: either a setup key and a setup URI, or the options a
+/// page's script passes to the browser. The key and the URI are secret: the surface writes them only into the body of
+/// an uncacheable page, and disposing the setup clears them.
 /// </summary>
 // See ADR-1567.
 [PublicAPI]

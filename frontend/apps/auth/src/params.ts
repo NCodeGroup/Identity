@@ -110,7 +110,9 @@ export const LOGIN_CODE_PATH = 'login/code';
 /** The page where an end-user whose password is verified chooses a second factor; its form posts to it. */
 export const LOGIN_SECOND_FACTOR_PATH = 'login/second-factor';
 
-/** The page where an end-user whose sign-in requires a second factor chooses the kind to enroll; its form posts to it. */
+/**
+ * The page where an end-user whose sign-in requires a second factor chooses the kind to enroll; its form posts to it.
+ */
 export const LOGIN_ENROLL_PATH = 'login/enroll';
 
 /** The page that sets a second factor up during a sign-in; its form posts to it. */

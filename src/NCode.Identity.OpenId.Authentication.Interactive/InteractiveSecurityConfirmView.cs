@@ -25,8 +25,8 @@ internal sealed record InteractiveSecurityConfirmView
     public required IReadOnlyList<InteractiveSecondFactorOption> Kinds { get; init; }
 
     /// <summary>
-    /// Gets the options of the WebAuthn ceremony of the pending second factor, or <see langword="null"/> for a kind that
-    /// needs no script.
+    /// Gets the options of the WebAuthn ceremony of the pending second factor, or <see langword="null"/> for a kind
+    /// that needs no script.
     /// </summary>
     public string? ScriptOptions { get; init; }
 }

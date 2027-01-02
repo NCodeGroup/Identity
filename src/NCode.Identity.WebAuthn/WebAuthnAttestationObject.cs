@@ -15,10 +15,11 @@ internal static class WebAuthnAttestationObject
     /// Reads the authenticator data of an attestation object, and skips its attestation statement.
     /// </summary>
     /// <param name="cbor">The CBOR encoded attestation object.</param>
-    /// <param name="authData">The authenticator data, or empty when this method returns <see langword="false"/>.</param>
+    /// <param name="authData">The authenticator data, or empty when this method returns
+    /// <see langword="false"/>.</param>
     /// <returns>
-    /// <see langword="false"/> when the object is not a map of a text <c>fmt</c>, a map <c>attStmt</c> and a byte string
-    /// <c>authData</c>.
+    /// <see langword="false"/> when the object is not a map of a text <c>fmt</c>, a map <c>attStmt</c> and a byte
+    /// string <c>authData</c>.
     /// </returns>
     public static bool TryReadAuthenticatorData(
         ReadOnlyMemory<byte> cbor,

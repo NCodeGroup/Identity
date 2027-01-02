@@ -39,7 +39,8 @@ internal readonly record struct WebAuthnClientData
     /// Reads client data.
     /// </summary>
     /// <param name="json">The UTF-8 JSON.</param>
-    /// <param name="value">The data read, or the default value when this method returns <see langword="false"/>.</param>
+    /// <param name="value">The data read, or the default value when this method returns
+    /// <see langword="false"/>.</param>
     /// <returns>
     /// <see langword="false"/> when the JSON is malformed, or a member is missing or has a wrong JSON type.
     /// </returns>

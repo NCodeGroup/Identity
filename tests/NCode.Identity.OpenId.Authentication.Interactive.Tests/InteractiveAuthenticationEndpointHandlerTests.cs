@@ -2878,8 +2878,8 @@ public sealed class InteractiveAuthenticationEndpointHandlerTests : IDisposable
 
     #region Helpers
 
-    // A standalone TOTP kind that raises the authentication context, whose account holds a credential or not, and
-    // whose members the handler doesn't read are answered loosely.
+    // A standalone TOTP kind that raises the authentication context, whose account holds a credential or not, and whose
+    // members the handler doesn't read are answered loosely.
     private Mock<IInteractiveSecondFactor> CreateEnrollableFactor(bool holdsCredential)
     {
         var mockFactor = MockRepository.Create<IInteractiveSecondFactor>(MockBehavior.Loose);

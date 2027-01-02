@@ -37,8 +37,8 @@ namespace NCode.Identity.OpenId.Setup;
 /// <see cref="BuiltInRoles.GlobalAdmin"/> at the platform node. Both clients are staged through
 /// <see cref="IClientCreator"/>, so each passes the same validation as a client that the management API creates. The
 /// tenant requires a second factor unless its settings already hold a value for it, so the administrator enrolls one at
-/// the first sign-in. Setup updates the singleton row that a host replica may have written for its generated token,
-/// and runs again, up to <see cref="MaxSetUpAttempts"/> times, when a replica changes that row while it runs.
+/// the first sign-in. Setup updates the singleton row that a host replica may have written for its generated token, and
+/// runs again, up to <see cref="MaxSetUpAttempts"/> times, when a replica changes that row while it runs.
 /// </summary>
 internal sealed class DefaultInstanceSetupService(
     IStoreManagerFactory storeManagerFactory,

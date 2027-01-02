@@ -797,10 +797,10 @@ internal sealed class InteractiveSecurityEndpointHandler(
     }
 
     /// <summary>
-    /// Renames one of the end user's second factors, then redirects to the security page with
-    /// <c>?status=renamed</c>. A name that is empty or too long redirects with <c>?error=invalid_name</c>. A second
-    /// factor the end user doesn't hold redirects to the page without a message. No session ends. Without a recent
-    /// proof of the end user it redirects to the confirmation page.
+    /// Renames one of the end user's second factors, then redirects to the security page with <c>?status=renamed</c>. A
+    /// name that is empty or too long redirects with <c>?error=invalid_name</c>. A second factor the end user doesn't
+    /// hold redirects to the page without a message. No session ends. Without a recent proof of the end user it
+    /// redirects to the confirmation page.
     /// </summary>
     /// <param name="httpContext">The current request.</param>
     /// <param name="credentialId">The identifier of the second factor to rename, or <see langword="null"/>.</param>

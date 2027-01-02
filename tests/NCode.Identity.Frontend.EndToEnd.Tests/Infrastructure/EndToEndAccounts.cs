@@ -103,8 +103,8 @@ public static class EndToEndAccounts
     }
 
     /// <summary>
-    /// Sets whether every sign-in to the host's static tenant must complete a second factor. A test that sets it sets it
-    /// back before it ends, because the tests of the collection share the host.
+    /// Sets whether every sign-in to the host's static tenant must complete a second factor. A test that sets it sets
+    /// it back before it ends, because the tests of the collection share the host.
     /// </summary>
     /// <param name="host">The OpenID Provider's reference host.</param>
     /// <param name="isRequired">Whether every sign-in must complete a second factor.</param>

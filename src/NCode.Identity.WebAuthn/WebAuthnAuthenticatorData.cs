@@ -88,7 +88,8 @@ internal readonly record struct WebAuthnAuthenticatorData
     /// </summary>
     /// <param name="data">The authenticator data.</param>
     /// <param name="expectsCredential">Whether the data must attest a credential.</param>
-    /// <param name="value">The data read, or the default value when this method returns <see langword="false"/>.</param>
+    /// <param name="value">The data read, or the default value when this method returns
+    /// <see langword="false"/>.</param>
     /// <returns>
     /// <see langword="false"/> when the data is short, a length runs past it, it attests a credential that
     /// <paramref name="expectsCredential"/> does not expect or the reverse, or anything but one map of extensions

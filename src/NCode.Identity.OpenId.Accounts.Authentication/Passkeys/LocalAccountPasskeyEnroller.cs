@@ -441,8 +441,8 @@ internal sealed class LocalAccountPasskeyEnroller(
     }
 
     /// <summary>
-    /// Stores a verified passkey in a unit of work of its own, once the account holds fewer than the most it can and
-    /// no credential of the kind has the passkey's identifier.
+    /// Stores a verified passkey in a unit of work of its own, once the account holds fewer than the most it can and no
+    /// credential of the kind has the passkey's identifier.
     /// </summary>
     /// <param name="context">The context of the request.</param>
     /// <param name="credentialName">The name of the passkey.</param>

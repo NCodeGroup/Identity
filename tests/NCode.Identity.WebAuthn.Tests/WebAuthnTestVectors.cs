@@ -4,8 +4,8 @@
 namespace NCode.Identity.WebAuthn.Tests;
 
 /// <summary>
-/// The test vectors of Web Authentication Level 3 §16, read 2026-12-31, as hexadecimal byte strings. Every vector
-/// uses the relying party ID <c>example.org</c> and the origin <c>https://example.org</c>.
+/// The test vectors of Web Authentication Level 3 §16, read 2026-12-31, as hexadecimal byte strings. Every vector uses
+/// the relying party ID <c>example.org</c> and the origin <c>https://example.org</c>.
 /// </summary>
 internal static class WebAuthnTestVectors
 {

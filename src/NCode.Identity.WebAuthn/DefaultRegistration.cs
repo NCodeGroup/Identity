@@ -26,7 +26,8 @@ public static class DefaultRegistration
         /// options of a passkey's registration and sign-in and verify their responses, and the signature algorithms
         /// they accept.
         /// </summary>
-        /// <returns>The <see cref="IServiceBuilder{T}"/> for the WebAuthn library so that calls can be chained.</returns>
+        /// <returns>The <see cref="IServiceBuilder{T}"/> for the WebAuthn library so that calls can be
+        /// chained.</returns>
         // See ADR-1568.
         [PublicAPI]
         public IServiceBuilder<WebAuthnLibrary> AddWebAuthnLibrary()

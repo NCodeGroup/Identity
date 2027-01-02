@@ -3061,8 +3061,8 @@ internal sealed partial class InteractiveAuthenticationEndpointHandler(
 
     /// <summary>
     /// Resolves the authentication context class reference again, from the authentication methods the identity holds
-    /// once a second factor that raises the authentication context is complete, and replaces the identity's
-    /// <c>acr</c> claim with it.
+    /// once a second factor that raises the authentication context is complete, and replaces the identity's <c>acr</c>
+    /// claim with it.
     /// </summary>
     /// <param name="identity">The identity of the signed-in principal, which holds the methods of the completed
     /// factor.</param>

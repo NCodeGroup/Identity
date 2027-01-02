@@ -261,9 +261,8 @@ internal sealed class LocalAccountRecoveryCodeSecondFactor(
 
         try
         {
-            // One conditional write spends the code or counts the failure, before what the code allows, so two
-            // requests that present one code never both succeed. A failure is counted even when the client
-            // disconnects.
+            // One conditional write spends the code or counts the failure, before what the code allows, so two requests
+            // that present one code never both succeed. A failure is counted even when the client disconnects.
             var saveToken = isAccepted ? cancellationToken : CancellationToken.None;
             await storeManager.SaveChangesAsync(saveToken);
         }
@@ -370,8 +369,8 @@ internal sealed class LocalAccountRecoveryCodeSecondFactor(
     /// <param name="set">The set of recovery codes, which isn't suspended.</param>
     /// <param name="response">The code the end user presented.</param>
     /// <param name="cancellationToken">The token to monitor for cancellation requests.</param>
-    /// <returns>The count of codes the set holds after the presented code is spent, or -1 when the set did not hold
-    /// the code.</returns>
+    /// <returns>The count of codes the set holds after the presented code is spent, or -1 when the set did not hold the
+    /// code.</returns>
     private async ValueTask<int> JudgeAsync(
         ILocalAccountCredentialStore store,
         PersistedLocalAccountCredential set,

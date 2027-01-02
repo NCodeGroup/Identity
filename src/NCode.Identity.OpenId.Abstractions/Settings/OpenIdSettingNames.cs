@@ -1229,8 +1229,8 @@ public static class OpenIdSettingNames
     public const string PasskeyEnabled = "passkey_enabled";
 
     /// <summary>
-    /// Contains the name of the <c>recovery_codes_enabled</c> setting: whether a local account's end user can
-    /// generate recovery codes and sign in with one as a second factor. Defaults to <see langword="true"/>.
+    /// Contains the name of the <c>recovery_codes_enabled</c> setting: whether a local account's end user can generate
+    /// recovery codes and sign in with one as a second factor. Defaults to <see langword="true"/>.
     /// </summary>
     public const string RecoveryCodesEnabled = "recovery_codes_enabled";
 

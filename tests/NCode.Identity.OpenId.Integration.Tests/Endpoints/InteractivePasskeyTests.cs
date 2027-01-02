@@ -23,8 +23,8 @@ using Xunit;
 
 namespace NCode.Identity.OpenId.Integration.Tests.Endpoints;
 
-// A signed-in end user registers a passkey from the security page, sees it listed, renames it and removes it again,
-// and signs in and confirms themselves with it (ADR-1566 and ADR-1568).
+// A signed-in end user registers a passkey from the security page, sees it listed, renames it and removes it again, and
+// signs in and confirms themselves with it (ADR-1566 and ADR-1568).
 public partial class InteractivePasskeyTests
 {
     private const string UserName = "passkey-user";

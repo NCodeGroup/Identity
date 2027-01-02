@@ -6,8 +6,8 @@ using JetBrains.Annotations;
 namespace NCode.Identity.WebAuthn;
 
 /// <summary>
-/// Defines the error codes that a refused WebAuthn ceremony names. The vocabulary is open: a verifier may name a code of
-/// its own.
+/// Defines the error codes that a refused WebAuthn ceremony names. The vocabulary is open: a verifier may name a code
+/// of its own.
 /// </summary>
 // See ADR-1568.
 [PublicAPI]

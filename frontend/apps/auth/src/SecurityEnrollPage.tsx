@@ -37,10 +37,10 @@ export type SecurityEnrollPageProps = {
 };
 
 /**
- * The page that sets a second factor up. For an authenticator app it shows a QR code of the setup address, the same secret as a setup key and a
- * link, and the form that confirms it with a code of the app. The secret never leaves the page, so the QR code is drawn
- * here. It is black on white with its quiet zone whatever the theme is, since many cameras read no inverted code. For
- * a passkey it asks the browser to create one and posts its response.
+ * The page that sets a second factor up. For an authenticator app it shows a QR code of the setup address, the same
+ * secret as a setup key and a link, and the form that confirms it with a code of the app. The secret never leaves the
+ * page, so the QR code is drawn here. It is black on white with its quiet zone whatever the theme is, since many
+ * cameras read no inverted code. For a passkey it asks the browser to create one and posts its response.
  */
 export function SecurityEnrollPage({
   antiforgeryToken,

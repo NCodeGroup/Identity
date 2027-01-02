@@ -135,6 +135,9 @@ export type Messages = {
     readonly codePrompt: string;
     readonly chooserPrompt: string;
     readonly tooManyAttempts: string;
+    readonly passkeyPrompt: string;
+    readonly usePasskey: string;
+    readonly recoveryCodePrompt: string;
   };
   /** The messages the email-code pages show for the `error` codes the host redirects back with. */
   readonly emailCodeErrors: {
@@ -190,6 +193,19 @@ export type Messages = {
     readonly scan: string;
     /** The text that stands for the QR code for an end-user who can't see it. */
     readonly qrCode: string;
+    readonly passkeyPrompt: string;
+    readonly passkeyCreate: string;
+    readonly passkeyRequiresScript: string;
+    readonly passkeyUnsupported: string;
+    readonly passkeyFailed: string;
+    readonly otherAddress: string;
+    readonly rename: string;
+    readonly renamed: string;
+    readonly recoveryCodesPrompt: string;
+    readonly recoveryCodesRemaining: (count: number) => string;
+    readonly recoveryCodesMissing: string;
+    readonly recoveryCodesGenerate: string;
+    readonly enrollRequiredPrompt: string;
   };
   /** The messages the security pages show for the `error` codes the host redirects back with. */
   readonly securityErrors: {

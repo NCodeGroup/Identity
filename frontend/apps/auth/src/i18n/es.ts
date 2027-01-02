@@ -128,6 +128,10 @@ export const es: Messages = {
     codePrompt: 'Introduzca el código de su autenticador para terminar de iniciar sesión.',
     chooserPrompt: 'Elija cómo confirmar su identidad.',
     tooManyAttempts: 'Demasiados intentos. Vuelva a iniciar sesión más tarde.',
+    passkeyPrompt: 'Use su llave de acceso para terminar de iniciar sesión.',
+    usePasskey: 'Usar mi llave de acceso',
+    recoveryCodePrompt:
+      'Introduzca uno de sus códigos de recuperación para terminar de iniciar sesión.',
   },
   emailCodeErrors: {
     invalidCode: 'El código es incorrecto o ha caducado.',
@@ -181,6 +185,25 @@ export const es: Messages = {
     loading: 'Cargando…',
     scan: 'Escanee este código QR con su aplicación de autenticación.',
     qrCode: 'Código QR de la dirección de configuración',
+    passkeyPrompt:
+      'Cree una llave de acceso con su dispositivo o llave de seguridad. Después, póngale un nombre.',
+    passkeyCreate: 'Crear una llave de acceso',
+    passkeyRequiresScript:
+      'Una llave de acceso necesita JavaScript. Actívelo en su navegador o use otro segundo factor.',
+    passkeyUnsupported:
+      'Este navegador no puede usar llaves de acceso. Use otro navegador u otro segundo factor.',
+    passkeyFailed: 'No se creó ni se usó la llave de acceso. Vuelva a intentarlo.',
+    otherAddress: 'Registrada para otra dirección de este servicio',
+    rename: 'Cambiar nombre',
+    renamed: 'Se cambió el nombre del segundo factor.',
+    recoveryCodesPrompt:
+      'Guarde estos códigos en un lugar seguro. Cada uno inicia sesión una vez cuando sus otros segundos factores no están disponibles. No se vuelven a mostrar.',
+    recoveryCodesRemaining: (count: number) => `Quedan ${count} códigos de recuperación`,
+    recoveryCodesMissing:
+      'Su cuenta no tiene códigos de recuperación. Genere un conjunto para poder iniciar sesión si pierde su autenticador.',
+    recoveryCodesGenerate: 'Generar nuevos códigos de recuperación',
+    enrollRequiredPrompt:
+      'Su cuenta necesita un segundo factor antes de que pueda iniciar sesión. Elija uno para añadir.',
   },
   securityErrors: {
     invalidPassword: 'La contraseña es incorrecta.',

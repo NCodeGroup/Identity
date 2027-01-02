@@ -110,12 +110,9 @@ internal sealed partial class InteractiveAuthenticationEndpointHandler
         {
             start = await strategy.BeginAsync(context, cancellationToken);
         }
-        catch (InvalidOperationException)
+        catch (InvalidOperationException exception)
         {
-            Logger.RedirectSignInRefused(
-                connection.Name,
-                RedirectSignInFailureReasons.ProviderUnavailable
-            );
+            Logger.RedirectSignInBeginFailed(exception, connection.Name);
             var failedRedirect = BuildLoginRedirect(
                 httpContext,
                 safeReturnUrl,

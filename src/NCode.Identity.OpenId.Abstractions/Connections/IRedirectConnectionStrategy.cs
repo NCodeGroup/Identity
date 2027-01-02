@@ -30,6 +30,10 @@ public interface IRedirectConnectionStrategy : IConnectionStrategy
     /// <param name="context">The <see cref="RedirectSignInBeginContext"/> that describes the sign-in.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> to observe.</param>
     /// <returns>The <see cref="RedirectSignInStart"/> with the address to send the browser to.</returns>
+    /// <exception cref="InvalidOperationException">
+    /// The connection cannot begin a sign-in now, such as when its options are invalid or its provider is unavailable;
+    /// the server logs the exception and sends the browser back to the login page.
+    /// </exception>
     ValueTask<RedirectSignInStart> BeginAsync(
         RedirectSignInBeginContext context,
         CancellationToken cancellationToken

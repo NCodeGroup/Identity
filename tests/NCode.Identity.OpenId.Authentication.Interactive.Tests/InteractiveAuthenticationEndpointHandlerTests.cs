@@ -2479,12 +2479,13 @@ public sealed class InteractiveAuthenticationEndpointHandlerTests : IDisposable
         var mockFeature = MockRepository.Create<IOpenIdContextFeature>();
         mockFeature.SetupGet(x => x.OpenIdContext).Returns(mockContext.Object).Verifiable();
 
+        var exception = new InvalidOperationException("The provider's metadata is unavailable.");
         var strategy = MockRepository.Create<IRedirectConnectionStrategy>();
         strategy
             .Setup(x =>
                 x.BeginAsync(It.IsAny<RedirectSignInBeginContext>(), It.IsAny<CancellationToken>())
             )
-            .ThrowsAsync(new InvalidOperationException())
+            .ThrowsAsync(exception)
             .Verifiable();
         var connection = CreateRedirectConnection(strategy.Object, "corp", "Corp");
         var mockConnections = MockRepository.Create<ISignInConnectionService>();
@@ -2527,9 +2528,11 @@ public sealed class InteractiveAuthenticationEndpointHandlerTests : IDisposable
         var redirect = Assert.IsType<RedirectHttpResult>(result);
         Assert.Contains("error=connection_failed", redirect.Url, StringComparison.Ordinal);
         var records = logger.Collector.GetSnapshot();
-        // Event 41003 is RedirectSignInRefused.
-        var record = Assert.Single(records, candidate => candidate.Id.Id == 41003);
-        Assert.Contains("provider_unavailable", record.Message, StringComparison.Ordinal);
+        // Event 41007 is RedirectSignInBeginFailed.
+        var record = Assert.Single(records, candidate => candidate.Id.Id == 41007);
+        Assert.Equal(LogLevel.Warning, record.Level);
+        Assert.Same(exception, record.Exception);
+        Assert.DoesNotContain(records, candidate => candidate.Id.Id == 41003);
     }
 
     #endregion

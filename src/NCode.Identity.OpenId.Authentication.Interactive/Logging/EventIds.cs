@@ -47,4 +47,9 @@ internal static class EventIds
     /// Identifies the event that a callback was refused because its connection accepts no form post.
     /// </summary>
     public const int RedirectSignInMethodRefused = Base + 6;
+
+    /// <summary>
+    /// Identifies the warning that a redirect sign-in through a connection could not begin.
+    /// </summary>
+    public const int RedirectSignInBeginFailed = Base + 7;
 }

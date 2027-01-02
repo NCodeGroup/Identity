@@ -13,6 +13,7 @@ using NCode.Identity.OpenId.Accounts.Authentication.Passkeys;
 using NCode.Identity.OpenId.Accounts.Authentication.RecoveryCodes;
 using NCode.Identity.OpenId.Accounts.Authentication.SecondFactorNotices;
 using NCode.Identity.OpenId.Accounts.Authentication.Totp;
+using NCode.Identity.OpenId.Accounts.DataContracts;
 using NCode.Identity.OpenId.Authentication;
 using NCode.Identity.OpenId.Authentication.Endpoints.Token.Commands;
 using NCode.Identity.OpenId.Authentication.Endpoints.UserInfo.Commands;
@@ -158,6 +159,13 @@ public static class DefaultRegistration
                 LocalAccountNoticeMailComposer
             >();
             serviceCollection.TryAddSingleton<LocalAccountSecondFactorNotifier>();
+
+            // The credentials that only stand in for an authenticator go with the last one. See ADR-1566.
+            serviceCollection.TryAddEnumerableSingleton<
+                ILocalAccountStandInKindProvider,
+                InteractiveStandInKindProvider
+            >();
+            serviceCollection.TryAddSingleton<LocalAccountCredentialStandIns>();
             serviceCollection.TryAddEnumerableSingleton<
                 ICommandHandler<LocalAccountSecondFactorsRemovedCommand>,
                 LocalAccountSecondFactorsRemovedHandler

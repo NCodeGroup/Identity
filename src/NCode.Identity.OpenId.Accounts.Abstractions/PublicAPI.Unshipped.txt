@@ -241,6 +241,9 @@ static NCode.Identity.OpenId.Accounts.DataContracts.LocalAccountCredentialLimits
 NCode.Identity.OpenId.Accounts.Stores.LocalAccountAttemptKeys
 static NCode.Identity.OpenId.Accounts.Stores.LocalAccountAttemptKeys.ForAccount(string! localAccountId) -> string!
 static NCode.Identity.OpenId.Accounts.Stores.LocalAccountAttemptKeys.ForIdentifier(string! submitted) -> string!
+NCode.Identity.OpenId.Accounts.DataContracts.ILocalAccountStandInKindProvider
+NCode.Identity.OpenId.Accounts.DataContracts.ILocalAccountStandInKindProvider.GetStandInKinds() -> System.Collections.Generic.IEnumerable<string!>!
 NCode.Identity.OpenId.Accounts.DataContracts.LocalAccountCredentialStandIns
-const NCode.Identity.OpenId.Accounts.DataContracts.LocalAccountCredentialStandIns.RecoveryCodeKind = "recovery_code" -> string!
-static NCode.Identity.OpenId.Accounts.DataContracts.LocalAccountCredentialStandIns.FindOrphaned(System.Collections.Generic.IReadOnlyCollection<NCode.Identity.OpenId.Accounts.DataContracts.PersistedLocalAccountCredential!>! remaining) -> System.Collections.Generic.IReadOnlyList<NCode.Identity.OpenId.Accounts.DataContracts.PersistedLocalAccountCredential!>!
+NCode.Identity.OpenId.Accounts.DataContracts.LocalAccountCredentialStandIns.FindOrphaned(System.Collections.Generic.IReadOnlyCollection<NCode.Identity.OpenId.Accounts.DataContracts.PersistedLocalAccountCredential!>! remaining) -> System.Collections.Generic.IReadOnlyList<NCode.Identity.OpenId.Accounts.DataContracts.PersistedLocalAccountCredential!>!
+NCode.Identity.OpenId.Accounts.DataContracts.LocalAccountCredentialStandIns.IsStandIn(string! kind) -> bool
+NCode.Identity.OpenId.Accounts.DataContracts.LocalAccountCredentialStandIns.LocalAccountCredentialStandIns(System.Collections.Generic.IEnumerable<NCode.Identity.OpenId.Accounts.DataContracts.ILocalAccountStandInKindProvider!>! providers) -> void

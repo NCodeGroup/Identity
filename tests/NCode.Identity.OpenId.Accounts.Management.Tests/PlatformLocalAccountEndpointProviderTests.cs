@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Options;
 using NCode.Identity.Cryptography;
+using NCode.Identity.OpenId.Accounts.DataContracts;
 using NCode.Identity.OpenId.Accounts.Stores;
 using NCode.Identity.OpenId.Authentication.Passwords;
 using NCode.Identity.OpenId.Authentication.Sessions;
@@ -76,7 +77,8 @@ public sealed class PlatformLocalAccountEndpointProviderTests : IDisposable
             ambientTenantAccessor,
             localAccountStoreCatalog,
             defaultConnectionReader,
-            TimeProvider.System
+            TimeProvider.System,
+            new LocalAccountCredentialStandIns([])
         );
 
         var cellOptions = new CellOptions { IsControlPlane = isControlPlane };

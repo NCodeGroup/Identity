@@ -277,8 +277,14 @@ public sealed class LocalAccountApiEndpointHandlerTests : IDisposable
                 MockTenantResolver.Object,
                 new StoredTenantSettingsReader(MockEffectiveSettingsResolver.Object)
             ),
-            new FakeTimeProvider()
+            new FakeTimeProvider(),
+            new LocalAccountCredentialStandIns([new StubStandInKindProvider()])
         );
+    }
+
+    private sealed class StubStandInKindProvider : ILocalAccountStandInKindProvider
+    {
+        public IEnumerable<string> GetStandInKinds() => ["recovery_code"];
     }
 
     public void Dispose()

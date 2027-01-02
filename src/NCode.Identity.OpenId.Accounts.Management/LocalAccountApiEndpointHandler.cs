@@ -89,7 +89,8 @@ internal class LocalAccountApiEndpointHandler(
     IAmbientTenantAccessor ambientTenantAccessor,
     LocalAccountStoreCatalog localAccountStoreCatalog,
     ControlPlaneDefaultConnectionReader defaultConnectionReader,
-    TimeProvider timeProvider
+    TimeProvider timeProvider,
+    LocalAccountCredentialStandIns standIns
 ) : ManagementApiEndpointHandler, IEndpointProvider
 {
     private const string PrincipalRoleRemovalReason = "principal role removal";
@@ -253,6 +254,7 @@ internal class LocalAccountApiEndpointHandler(
     private ControlPlaneDefaultConnectionReader DefaultConnectionReader { get; } =
         defaultConnectionReader;
     private TimeProvider TimeProvider { get; } = timeProvider;
+    private LocalAccountCredentialStandIns StandIns { get; } = standIns;
 
     /// <inheritdoc />
     public void Map(IEndpointRouteBuilder endpoints)
@@ -1640,7 +1642,7 @@ internal class LocalAccountApiEndpointHandler(
             await credentialStore.RemoveAsync(target, cancellationToken);
             var removedWithTarget = new List<PersistedLocalAccountCredential> { target };
 
-            // The recovery codes stand in for an authenticator, so the last one's removal takes them along.
+            // A credential that only stands in for an authenticator goes with the last one. See ADR-1566 decision 14.
             var others = new List<PersistedLocalAccountCredential>(existing.Count);
             foreach (var credential in existing)
             {
@@ -1648,7 +1650,7 @@ internal class LocalAccountApiEndpointHandler(
                     others.Add(credential);
             }
 
-            foreach (var orphan in LocalAccountCredentialStandIns.FindOrphaned(others))
+            foreach (var orphan in StandIns.FindOrphaned(others))
             {
                 await credentialStore.RemoveAsync(orphan, cancellationToken);
                 removedWithTarget.Add(orphan);

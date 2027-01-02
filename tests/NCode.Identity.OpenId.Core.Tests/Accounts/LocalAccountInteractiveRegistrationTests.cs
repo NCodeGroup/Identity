@@ -8,6 +8,7 @@ using NCode.Identity.OpenId.Accounts.Authentication;
 using NCode.Identity.OpenId.Accounts.Authentication.Passkeys;
 using NCode.Identity.OpenId.Accounts.Authentication.RecoveryCodes;
 using NCode.Identity.OpenId.Accounts.Authentication.Totp;
+using NCode.Identity.OpenId.Accounts.DataContracts;
 using NCode.Identity.OpenId.Authentication;
 using NCode.Identity.OpenId.Authentication.Interactive;
 using NCode.Identity.WebAuthn;
@@ -74,6 +75,23 @@ public sealed class LocalAccountInteractiveRegistrationTests : BaseTests
                     descriptor.ServiceType == typeof(ILocalAccountCredentialDescriber)
                 )
                 .Select(descriptor => descriptor.ImplementationType)
+        );
+    }
+
+    [Fact]
+    public void AddLocalAccountInteractiveAuthentication_Always_RegistersTheStandInKinds()
+    {
+        var serviceCollection = AddLocalAccountInteractiveAuthentication();
+
+        Assert.Contains(
+            serviceCollection,
+            descriptor =>
+                descriptor.ServiceType == typeof(ILocalAccountStandInKindProvider)
+                && descriptor.ImplementationType == typeof(InteractiveStandInKindProvider)
+        );
+        Assert.Contains(
+            serviceCollection,
+            descriptor => descriptor.ServiceType == typeof(LocalAccountCredentialStandIns)
         );
     }
 

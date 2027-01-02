@@ -61,8 +61,14 @@ public sealed class LocalAccountInteractiveSecondFactorManagerTests : BaseSigned
                 NoticeLogger
             ),
             MockAuditEventRecorder.Object,
-            describers
+            describers,
+            new LocalAccountCredentialStandIns([new StubStandInKindProvider()])
         );
+
+    private sealed class StubStandInKindProvider : ILocalAccountStandInKindProvider
+    {
+        public IEnumerable<string> GetStandInKinds() => ["recovery_code"];
+    }
 
     private ValueTask<bool> RemoveAsync(string credentialId, CancellationToken cancellationToken) =>
         Manager.RemoveAsync(MockContext.Object, Principal, credentialId, Locale, cancellationToken);

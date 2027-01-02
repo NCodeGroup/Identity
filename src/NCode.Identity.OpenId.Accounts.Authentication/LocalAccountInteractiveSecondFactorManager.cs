@@ -25,9 +25,15 @@ internal sealed class LocalAccountInteractiveSecondFactorManager(
     IEnumerable<IInteractiveSecondFactorEnroller> enrollers,
     LocalAccountSecondFactorNotifier notifier,
     IAuditEventRecorder auditEventRecorder,
-    IEnumerable<ILocalAccountCredentialDescriber> describers
+    IEnumerable<ILocalAccountCredentialDescriber> describers,
+    LocalAccountCredentialStandIns standIns
 ) : IInteractiveSecondFactorManager
 {
+    /// <summary>
+    /// Gets the finder of the credentials that only stand in for an authenticator.
+    /// </summary>
+    private LocalAccountCredentialStandIns StandIns { get; } = standIns;
+
     /// <summary>
     /// Gets the factory of the units of work that read and change the accounts.
     /// </summary>
@@ -212,7 +218,7 @@ internal sealed class LocalAccountInteractiveSecondFactorManager(
 
         await store.RemoveAsync(target, cancellationToken);
 
-        // The recovery codes stand in for an authenticator, so the last one's removal takes them along.
+        // A credential that only stands in for an authenticator goes with the last one. See ADR-1566 decision 14.
         var others = new List<PersistedLocalAccountCredential>(credentials.Count);
         foreach (var credential in credentials)
         {
@@ -220,7 +226,7 @@ internal sealed class LocalAccountInteractiveSecondFactorManager(
                 others.Add(credential);
         }
 
-        var orphaned = LocalAccountCredentialStandIns.FindOrphaned(others);
+        var orphaned = StandIns.FindOrphaned(others);
         foreach (var credential in orphaned)
         {
             await store.RemoveAsync(credential, cancellationToken);

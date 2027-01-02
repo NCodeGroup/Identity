@@ -256,7 +256,10 @@ and the authentication context, the audit trail and the end of sessions follow w
       ([ADR-1229](1229-a-blocked-disabled-or-deleted-end-user-loses-its-sessions-and-is-refused-with-access-denied.md)).
     - The end user's own removal ends every session but the current one, as a password change does (ADR-1230).
     - An enrollment, a rename and a new set of recovery codes end none.
-    - The last authenticator takes the recovery codes with it, in the same write.
+    - The last authenticator takes with it, in the same write, every credential of a kind whose `IsStandalone` is
+      `false` and `RaisesAuthenticationContext` is `true`, such as a set of recovery codes.
+      `LocalAccountCredentialStandIns` finds them for every removal path, from the kinds that each
+      `ILocalAccountStandInKindProvider` names.
 15. **The events.** Beside `subject.second_factor`, whose `factor` is the kind, the `authentication` category has
     `second_factor.enrollment`, `second_factor.removal`, `second_factor.rename` and `subject.reauthentication`, the
     password that the confirmation page of item 10 asks for; the factor it asks for after that is another

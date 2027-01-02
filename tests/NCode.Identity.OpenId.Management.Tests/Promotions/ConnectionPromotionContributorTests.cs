@@ -8,6 +8,7 @@ using NCode.Identity.Events.Audit;
 using NCode.Identity.OpenId.Connections;
 using NCode.Identity.OpenId.Management.Auditing;
 using NCode.Identity.OpenId.Management.Contracts.Tenants;
+using NCode.Identity.OpenId.Management.Endpoints.Connections;
 using NCode.Identity.OpenId.Persistence;
 using NCode.Identity.OpenId.Persistence.DataContracts;
 using NCode.Identity.OpenId.Persistence.Stores;
@@ -105,14 +106,16 @@ public sealed class ConnectionPromotionContributorTests : IDisposable
             .Verifiable();
     }
 
-    private ConnectionPromotionContributor CreateContributor() =>
+    private ConnectionPromotionContributor CreateContributor(
+        IConnectionDependentSource[]? dependentSources = null
+    ) =>
         new(
             MockPromotedSettingsComposer.Object,
             MockSettingSerializer.Object,
             MockStrategyCatalog.Object,
             MockEffectiveSettingsResolver.Object,
             MockCryptoService.Object,
-            []
+            new ConnectionDependentSources(dependentSources ?? [])
         );
 
     // Differs from the target tenant's stored settings, so a test tells which of the two judged the options.
@@ -819,6 +822,52 @@ public sealed class ConnectionPromotionContributorTests : IDisposable
         var resourceValues = Assert.NotNull(auditEvent.ResourceValues);
         var hasDependents = resourceValues.GetProperty("hasDependents");
         Assert.Equal(JsonValueKind.False, hasDependents.ValueKind);
+    }
+
+    [Fact]
+    public async Task ApplyAsync_WhenTheUpdatedTargetHoldsDependents_StagesAnUpdatedEventWithHasDependents()
+    {
+        SetupStores();
+        SetupScopes();
+        var context = CreateContext();
+        var source = CreateSource(
+            displayName: "New",
+            isEnabled: false,
+            settingsJson: """{"a":1}"""
+        );
+        var target = CreateTarget(displayName: "Old", settingsJson: """{"a":0}""", isSystem: true);
+        var promoted = CreatePromotedSettings("""{"a":1}""");
+        var mockDependentSource = MockRepository.Create<IConnectionDependentSource>();
+        mockDependentSource
+            .Setup(x =>
+                x.HasDependentsAsync(MockStoreManager.Object, target, CancellationToken.None)
+            )
+            .ReturnsAsync(true)
+            .Verifiable();
+        SourceDocument.Connections.Add(source);
+        SetupTarget("Corp", target);
+        SetupStrategy(isChangeChecked: true);
+        SetupCompose(source, target, promoted);
+        SetupValidate(context, promoted);
+        MockConnectionStore
+            .Setup(x => x.UpdateAsync(target, CancellationToken.None))
+            .Returns(ValueTask.CompletedTask)
+            .Verifiable();
+        MockConnectionStore
+            .Setup(x => x.UpdateSettingsAsync(target.Settings, CancellationToken.None))
+            .Returns(ValueTask.CompletedTask)
+            .Verifiable();
+
+        await CreateContributor([mockDependentSource.Object])
+            .ApplyAsync(context, CancellationToken.None);
+
+        var auditEvent = Assert.IsType<ConnectionChangedAuditEvent>(
+            Assert.Single(context.AuditEvents)
+        );
+        Assert.Equal(ResourceChangeTypes.Updated, auditEvent.ChangeType);
+        var resourceValues = Assert.NotNull(auditEvent.ResourceValues);
+        var hasDependents = resourceValues.GetProperty("hasDependents");
+        Assert.Equal(JsonValueKind.True, hasDependents.ValueKind);
     }
 
     [Fact]

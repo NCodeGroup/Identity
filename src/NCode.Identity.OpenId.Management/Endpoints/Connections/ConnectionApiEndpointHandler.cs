@@ -1,7 +1,6 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: Apache-2.0
 
-using System.Collections.Immutable;
 using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Builder;
@@ -11,7 +10,6 @@ using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Logging;
 using NCode.Identity.Cryptography;
 using NCode.Identity.Events.Audit;
-using NCode.Identity.OpenId.Connections;
 using NCode.Identity.OpenId.Contexts;
 using NCode.Identity.OpenId.Management.Auditing;
 using NCode.Identity.OpenId.Management.Authorization;
@@ -53,7 +51,7 @@ internal class ConnectionApiEndpointHandler(
     IStoreManagerFactory storeManagerFactory,
     IAuthorizationService authorizationService,
     IConnectionValidator connectionValidator,
-    IEnumerable<IConnectionDependentSource> dependentSources,
+    ConnectionDependentSources dependentSources,
     ISettingSerializer settingSerializer,
     ISettingScopeCollectionProvider settingScopeCollectionProvider,
     IEffectiveSettingsResolver effectiveSettingsResolver,
@@ -73,8 +71,7 @@ internal class ConnectionApiEndpointHandler(
 
     private IStoreManagerFactory StoreManagerFactory { get; } = storeManagerFactory;
     private IConnectionValidator ConnectionValidator { get; } = connectionValidator;
-    private ImmutableArray<IConnectionDependentSource> DependentSources { get; } =
-    [.. dependentSources];
+    private ConnectionDependentSources DependentSources { get; } = dependentSources;
     private ISettingSerializer SettingSerializer { get; } = settingSerializer;
 
     private ISettingScopeCollectionProvider SettingScopeCollectionProvider { get; } =
@@ -180,7 +177,11 @@ internal class ConnectionApiEndpointHandler(
         CancellationToken cancellationToken
     )
     {
-        var hasDependents = await HasDependentsAsync(storeManager, connection, cancellationToken);
+        var hasDependents = await DependentSources.HasDependentsAsync(
+            storeManager,
+            connection,
+            cancellationToken
+        );
         return new ConnectionResource
         {
             TenantId = connection.TenantId,
@@ -219,36 +220,6 @@ internal class ConnectionApiEndpointHandler(
             Options = item.Projection.Options,
             HasDependents = item.HasDependents,
         };
-
-    /// <summary>
-    /// Determines whether a connection holds federated identities or local accounts, as the registered dependent
-    /// sources report.
-    /// </summary>
-    /// <param name="storeManager">The <see cref="IStoreManager"/> that reads the dependents.</param>
-    /// <param name="connection">The <see cref="PersistedConnection"/> to inspect.</param>
-    /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
-    /// <returns><c>true</c> when any dependent source reports dependents; otherwise, <c>false</c>.</returns>
-    private async ValueTask<bool> HasDependentsAsync(
-        IStoreManager storeManager,
-        PersistedConnection connection,
-        CancellationToken cancellationToken
-    )
-    {
-        foreach (var source in DependentSources)
-        {
-            var hasDependents = await source.HasDependentsAsync(
-                storeManager,
-                connection,
-                cancellationToken
-            );
-            if (hasDependents)
-            {
-                return true;
-            }
-        }
-
-        return false;
-    }
 
     /// <summary>
     /// Lists the connections of a tenant.
@@ -298,7 +269,11 @@ internal class ConnectionApiEndpointHandler(
                     );
                     var hasDependents =
                         connection is not null
-                        && await HasDependentsAsync(storeManager, connection, cancellationToken);
+                        && await DependentSources.HasDependentsAsync(
+                            storeManager,
+                            connection,
+                            cancellationToken
+                        );
                     items.Add((projection, hasDependents));
                 }
 
@@ -650,7 +625,11 @@ internal class ConnectionApiEndpointHandler(
             );
         }
 
-        var holdsDependents = await HasDependentsAsync(storeManager, connection, cancellationToken);
+        var holdsDependents = await DependentSources.HasDependentsAsync(
+            storeManager,
+            connection,
+            cancellationToken
+        );
         if (holdsDependents)
         {
             return TypedResults.Problem(

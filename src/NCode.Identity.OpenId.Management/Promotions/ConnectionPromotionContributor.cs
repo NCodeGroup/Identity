@@ -1,7 +1,6 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: Apache-2.0
 
-using System.Collections.Immutable;
 using System.Text.Json;
 using NCode.Identity.Cryptography;
 using NCode.Identity.Events.Audit;
@@ -13,7 +12,6 @@ using NCode.Identity.OpenId.Management.Endpoints.Connections;
 using NCode.Identity.OpenId.Persistence.DataContracts;
 using NCode.Identity.OpenId.Persistence.Stores;
 using NCode.Identity.OpenId.Settings;
-using NCode.Identity.Persistence.Stores;
 using NCode.Identity.Settings;
 
 namespace NCode.Identity.OpenId.Management.Promotions;
@@ -33,34 +31,9 @@ internal class ConnectionPromotionContributor(
     IConnectionStrategyCatalog strategyCatalog,
     IEffectiveSettingsResolver effectiveSettingsResolver,
     ICryptoService cryptoService,
-    IEnumerable<IConnectionDependentSource> dependentSources
+    ConnectionDependentSources dependentSources
 ) : ITenantPromotionContributor
 {
-    /// <summary>
-    /// Determines whether a connection holds federated identities or local accounts, as the registered
-    /// <see cref="IConnectionDependentSource"/>s report.
-    /// </summary>
-    /// <param name="storeManager">The store manager of the connection's tenant.</param>
-    /// <param name="connection">The connection.</param>
-    /// <param name="cancellationToken">The token to monitor for cancellation requests.</param>
-    /// <returns><see langword="true"/> when any source reports a dependent.</returns>
-    private async ValueTask<bool> HasDependentsAsync(
-        IStoreManager storeManager,
-        PersistedConnection connection,
-        CancellationToken cancellationToken
-    )
-    {
-        foreach (var source in DependentSources)
-        {
-            if (await source.HasDependentsAsync(storeManager, connection, cancellationToken))
-            {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
     /// <summary>
     /// Applies a promotion to the target tenant's existing connection and records its audit event.
     /// </summary>
@@ -93,7 +66,7 @@ internal class ConnectionPromotionContributor(
             await store.UpdateSettingsAsync(target.Settings, cancellationToken);
         }
 
-        var hasDependents = await HasDependentsAsync(
+        var hasDependents = await DependentSources.HasDependentsAsync(
             context.StoreManager,
             target,
             cancellationToken
@@ -260,8 +233,7 @@ internal class ConnectionPromotionContributor(
 
     private ICryptoService CryptoService { get; } = cryptoService;
 
-    private ImmutableArray<IConnectionDependentSource> DependentSources { get; } =
-    [.. dependentSources];
+    private ConnectionDependentSources DependentSources { get; } = dependentSources;
 
     /// <inheritdoc />
     public int Order => TenantPromotionOrders.Connections;
@@ -460,7 +432,11 @@ internal class ConnectionPromotionContributor(
             {
                 var hasDependents =
                     target is not null
-                    && await HasDependentsAsync(context.StoreManager, target, cancellationToken);
+                    && await DependentSources.HasDependentsAsync(
+                        context.StoreManager,
+                        target,
+                        cancellationToken
+                    );
                 AddOptionsErrors(
                     source,
                     target,

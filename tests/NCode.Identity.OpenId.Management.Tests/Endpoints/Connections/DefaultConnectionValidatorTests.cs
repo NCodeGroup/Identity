@@ -33,7 +33,7 @@ public sealed class DefaultConnectionValidatorTests : IDisposable
     private Mock<IReadOnlySettingCollection> MockTenantSettings { get; }
     private Mock<IConnectionDependentSource> MockDependentSource { get; }
     private List<IConnectionDependentSource> DependentSources { get; } = [];
-    private DefaultConnectionValidator Validator { get; }
+    private DefaultConnectionValidator Validator => CreateValidator();
 
     public DefaultConnectionValidatorTests()
     {
@@ -45,13 +45,14 @@ public sealed class DefaultConnectionValidatorTests : IDisposable
         MockSettingsEvaluator = MockRepository.Create<IClientSettingsEvaluator>();
         MockTenantSettings = MockRepository.Create<IReadOnlySettingCollection>();
         MockDependentSource = MockRepository.Create<IConnectionDependentSource>();
+    }
 
-        Validator = new DefaultConnectionValidator(
+    private DefaultConnectionValidator CreateValidator() =>
+        new(
             MockCatalog.Object,
             MockSettingsEvaluator.Object,
-            DependentSources
+            new ConnectionDependentSources(DependentSources)
         );
-    }
 
     public void Dispose()
     {

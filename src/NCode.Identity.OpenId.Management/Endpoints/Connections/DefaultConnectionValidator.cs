@@ -20,9 +20,11 @@ namespace NCode.Identity.OpenId.Management.Endpoints.Connections;
 internal sealed class DefaultConnectionValidator(
     IConnectionStrategyCatalog strategyCatalog,
     IClientSettingsEvaluator settingsEvaluator,
-    IEnumerable<IConnectionDependentSource> dependentSources
+    ConnectionDependentSources dependentSources
 ) : IConnectionValidator
 {
+    private ConnectionDependentSources DependentSources { get; } = dependentSources;
+
     private const string StrategyNotRegisteredDetail = "The connection strategy is not registered.";
 
     /// <summary>
@@ -104,19 +106,11 @@ internal sealed class DefaultConnectionValidator(
             return TenantNotFound();
         }
 
-        var hasDependents = false;
-        foreach (var source in dependentSources)
-        {
-            hasDependents = await source.HasDependentsAsync(
-                storeManager,
-                connection,
-                cancellationToken
-            );
-            if (hasDependents)
-            {
-                break;
-            }
-        }
+        var hasDependents = await DependentSources.HasDependentsAsync(
+            storeManager,
+            connection,
+            cancellationToken
+        );
 
         return ValidateUpdate(connection, previousOptions, tenantSettings, hasDependents);
     }

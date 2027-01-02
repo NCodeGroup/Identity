@@ -69,7 +69,7 @@ public sealed class ConnectionApiEndpointHandlerTests : IDisposable
             MockStoreManagerFactory.Object,
             MockAuthorizationService.Object,
             MockValidator.Object,
-            [MockDependentSource.Object],
+            new ConnectionDependentSources([MockDependentSource.Object]),
             MockSettingSerializer.Object,
             MockSettingScopeCollectionProvider.Object,
             MockEffectiveSettingsResolver.Object,

@@ -64,6 +64,33 @@ public interface IAuditStreamStore : IStore
     );
 
     /// <summary>
+    /// Gets a projection of a stream of the ambient tenant, with the metadata of its signing secrets and the progress
+    /// of its deliveries. It reads no protected value.
+    /// </summary>
+    /// <param name="streamId">The identifier of the stream.</param>
+    /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
+    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing the projection, or
+    /// <see langword="null"/> when the tenant has no such stream.</returns>
+    ValueTask<AuditStreamSummaryProjection?> GetSummaryProjectionOrDefaultAsync(
+        string streamId,
+        CancellationToken cancellationToken
+    );
+
+    /// <summary>
+    /// Gets a single page of projections of the ambient tenant's streams, ordered by their surrogate identifier, using
+    /// keyset (cursor) pagination, each with the metadata of its signing secrets and the progress of its deliveries. It
+    /// reads no protected value.
+    /// </summary>
+    /// <param name="page">The <see cref="PageRequest"/> describing the pagination window (cursor and limit).</param>
+    /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
+    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing the page and the
+    /// cursor for the next page.</returns>
+    ValueTask<PagedResult<AuditStreamSummaryProjection>> GetSummaryProjectionPageAsync(
+        PageRequest page,
+        CancellationToken cancellationToken
+    );
+
+    /// <summary>
     /// Counts the ambient tenant's streams.
     /// </summary>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>

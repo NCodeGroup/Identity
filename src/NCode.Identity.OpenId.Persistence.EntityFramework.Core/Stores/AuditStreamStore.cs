@@ -32,6 +32,48 @@ internal sealed class AuditStreamStore(
         "The audit stream has been modified by another process. Please reload and try again.";
 
     /// <summary>
+    /// Gets the columns that a reader that shows a stream reads, with the surrogate key that a page continues from. Of
+    /// each signing secret the query reads the metadata, never the protected value, and it tracks nothing.
+    /// </summary>
+    private static Expression<
+        Func<AuditStreamEntity, ProjectionRow<AuditStreamSummaryProjection>>
+    > SummaryRow { get; } =
+        entity => new ProjectionRow<AuditStreamSummaryProjection>
+        {
+            Id = entity.Id,
+            Projection = new AuditStreamSummaryProjection
+            {
+                TenantId = entity.Tenant.TenantId,
+                StreamId = entity.StreamId,
+                ConcurrencyToken = entity.ConcurrencyToken,
+                DisplayName = entity.DisplayName,
+                Endpoint = entity.Endpoint,
+                IsEnabled = entity.IsEnabled,
+                CreatedTime = entity.CreatedTime,
+                SigningSecrets = entity
+                    .SigningSecrets.OrderBy(secret => secret.Id)
+                    .Select(secret => new AuditStreamSigningSecretProjection
+                    {
+                        SecretId = secret.SecretId,
+                        CreatedTime = secret.CreatedTime,
+                        ExpiryTime = secret.ExpiryTime,
+                    })
+                    .ToList(),
+                Delivery =
+                    entity.State == null
+                        ? null
+                        : new AuditStreamDeliveryProjection
+                        {
+                            NextAttemptTime = entity.State.NextAttemptTime,
+                            ConsecutiveFailures = entity.State.ConsecutiveFailures,
+                            LastDeliveryTime = entity.State.LastDeliveryTime,
+                            LastFailureTime = entity.State.LastFailureTime,
+                            LastError = entity.State.LastError,
+                        },
+            },
+        };
+
+    /// <summary>
     /// Maps the delivery state entity of an audit stream to its persisted model.
     /// </summary>
     /// <param name="entity">The entity to map.</param>
@@ -97,8 +139,7 @@ internal sealed class AuditStreamStore(
             CreatedTime = entity.CreatedTime,
             ConcurrencyToken = entity.ConcurrencyToken,
             SigningSecrets = entity
-                .SigningSecrets.OrderBy(secret => secret.CreatedTime)
-                .ThenBy(secret => secret.SecretId, StringComparer.Ordinal)
+                .SigningSecrets.OrderBy(secret => secret.Id)
                 .Select(secret => new PersistedAuditStreamSigningSecret
                 {
                     SecretId = secret.SecretId,
@@ -178,6 +219,29 @@ internal sealed class AuditStreamStore(
             })
             .SingleOrDefaultAsync(cancellationToken);
         return row is null ? null : MapState(row.State, row.TenantId, row.StreamId);
+    }
+
+    /// <inheritdoc />
+    public async ValueTask<AuditStreamSummaryProjection?> GetSummaryProjectionOrDefaultAsync(
+        string streamId,
+        CancellationToken cancellationToken
+    )
+    {
+        return await DbContext
+            .AuditStreams.Where(entity => entity.StreamId == streamId)
+            .Select(SummaryRow)
+            .Select(row => row.Projection)
+            .SingleOrDefaultAsync(cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public async ValueTask<PagedResult<AuditStreamSummaryProjection>> GetSummaryProjectionPageAsync(
+        PageRequest page,
+        CancellationToken cancellationToken
+    )
+    {
+        var rows = DbContext.AuditStreams.Select(SummaryRow);
+        return await GetProjectionPageAsync(rows, page, cancellationToken);
     }
 
     /// <inheritdoc />

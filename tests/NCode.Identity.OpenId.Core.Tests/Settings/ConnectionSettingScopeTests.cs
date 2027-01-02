@@ -31,6 +31,8 @@ public class ConnectionSettingScopeTests : BaseTests
         OpenIdSettingNames.EmailMfaRequired,
         OpenIdSettingNames.MfaRequired,
         OpenIdSettingNames.TotpEnabled,
+        OpenIdSettingNames.PasskeyEnabled,
+        OpenIdSettingNames.RecoveryCodesEnabled,
         OpenIdSettingNames.LocalAccountIdentifier,
     ];
 

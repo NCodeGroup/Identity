@@ -10,6 +10,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Routing;
 using NCode.Buffers;
 using NCode.Identity.AspNetCore;
+using NCode.Identity.OpenId.Authentication.Auditing;
 using NCode.Identity.OpenId.Authentication.Connections;
 using NCode.Identity.OpenId.Authentication.Consent;
 using NCode.Identity.OpenId.Authentication.Endpoints.Continue;
@@ -39,7 +40,7 @@ namespace NCode.Identity.OpenId.Authentication.Interactive;
 /// antiforgery token, so the server-driven cookie challenge/redirect flow is preserved. The self-service surface serves
 /// the cookie only while the session it names is active.
 /// </summary>
-internal sealed class InteractiveAuthenticationEndpointHandler(
+internal sealed partial class InteractiveAuthenticationEndpointHandler(
     IInteractiveCredentialVerifier credentialVerifier,
     IPrincipalResolver principalResolver,
     IConsentService consentService,
@@ -52,6 +53,8 @@ internal sealed class InteractiveAuthenticationEndpointHandler(
     IInteractiveSecondFactorCatalog secondFactorCatalog,
     InteractiveSecondFactorVerifier secondFactorVerifier,
     IInteractiveSecondFactorManager secondFactorManager,
+    InteractiveSecondFactorEnrollers secondFactorEnrollers,
+    IAuditEventRecorder auditEventRecorder,
     InteractiveSessionProofRecorder sessionProofRecorder,
     IAuthenticationContextReferenceResolver authenticationContextReferenceResolver,
     ISessionService sessionService,
@@ -130,6 +133,12 @@ internal sealed class InteractiveAuthenticationEndpointHandler(
     /// The pending sign-in item that holds the kinds of second factor offered to the end user.
     /// </summary>
     private const string SecondFactorKindsItem = "second_factor_kinds";
+
+    /// <summary>
+    /// The pending sign-in item that holds the binding identifier of the enrollment during the sign-in.
+    /// </summary>
+    // See ADR-1566 decision 8.
+    private const string EnrollmentBindingItem = "enrollment_binding";
 
     /// <summary>
     /// The value of the delivered item when the second factor delivered a code.
@@ -669,6 +678,16 @@ internal sealed class InteractiveAuthenticationEndpointHandler(
     private IInteractiveSecondFactorManager SecondFactorManager { get; } = secondFactorManager;
 
     /// <summary>
+    /// Gets the enrollers of the registered second-factor kinds, which a sign-in enrolls a kind through.
+    /// </summary>
+    private InteractiveSecondFactorEnrollers SecondFactorEnrollers { get; } = secondFactorEnrollers;
+
+    /// <summary>
+    /// Gets the recorder of the audit events of an enrollment that completes a sign-in.
+    /// </summary>
+    private IAuditEventRecorder AuditEventRecorder { get; } = auditEventRecorder;
+
+    /// <summary>
     /// Gets the recorder that starts the recent proof of a signed-in session's end user.
     /// </summary>
     private InteractiveSessionProofRecorder SessionProofRecorder { get; } = sessionProofRecorder;
@@ -754,6 +773,16 @@ internal sealed class InteractiveAuthenticationEndpointHandler(
         surface.MapPost(
             InteractiveAuthenticationDefaults.LoginSecondFactorPath,
             PostSecondFactorChooserAsync
+        );
+        surface.MapGet(InteractiveAuthenticationDefaults.LoginEnrollPath, GetSignInEnrollPageAsync);
+        surface.MapPost(InteractiveAuthenticationDefaults.LoginEnrollPath, PostSignInEnrollAsync);
+        surface.MapGet(
+            InteractiveAuthenticationDefaults.LoginEnrollSetupPath,
+            GetSignInEnrollSetupPageAsync
+        );
+        surface.MapPost(
+            InteractiveAuthenticationDefaults.LoginEnrollSetupPath,
+            PostSignInEnrollSetupAsync
         );
 
         surface.MapGet(InteractiveAuthenticationDefaults.EmailPath, GetEmailPageAsync);
@@ -1066,12 +1095,26 @@ internal sealed class InteractiveAuthenticationEndpointHandler(
         // An account that needs a second factor stays in the pending sign-in cookie with its password verified: no
         // session is created until the second factor is complete.
         // See ADR-1566.
-        var offeredFactors = await SelectSecondFactorsAsync(
+        var secondFactorSelection = await SelectSecondFactorsAsync(
             openIdContext,
             selectedConnection,
             principal,
             httpContext.RequestAborted
         );
+        if (secondFactorSelection.RequiresEnrollment)
+        {
+            return await BeginSignInEnrollmentAsync(
+                httpContext,
+                openIdContext,
+                selectedConnection,
+                principal,
+                safeReturnUrl,
+                languageTag,
+                httpContext.RequestAborted
+            );
+        }
+
+        var offeredFactors = secondFactorSelection.Factors;
         if (offeredFactors is null)
         {
             var accessDenied = openIdContext.ErrorFactory.AccessDenied(
@@ -2738,11 +2781,12 @@ internal sealed class InteractiveAuthenticationEndpointHandler(
     /// <param name="principal">The principal whose password is verified.</param>
     /// <param name="cancellationToken">The token to monitor for cancellation requests.</param>
     /// <returns>
-    /// The factors the end user chooses from, which are empty when the password completes the sign-in, or
-    /// <see langword="null"/> when the connection requires a second factor that the account cannot complete.
+    /// The factors the end user chooses from, which are empty when the password completes the sign-in, or no factors
+    /// when the connection requires a second factor that the account cannot complete, or that the account enrolls
+    /// during the sign-in, as <see cref="InteractiveSecondFactorSelection.RequiresEnrollment"/> tells.
     /// </returns>
     // See ADR-1566.
-    private async ValueTask<IReadOnlyList<IInteractiveSecondFactor>?> SelectSecondFactorsAsync(
+    private async ValueTask<InteractiveSecondFactorSelection> SelectSecondFactorsAsync(
         OpenIdContext openIdContext,
         ResolvedConnection connection,
         ClaimsPrincipal principal,
@@ -2759,14 +2803,16 @@ internal sealed class InteractiveAuthenticationEndpointHandler(
         );
         if (held.HoldsAuthenticator)
         {
-            return held.Completable.Count == 0 ? null : held.Completable;
+            return held.Completable.Count == 0
+                ? new InteractiveSecondFactorSelection(null, RequiresEnrollment: false)
+                : new InteractiveSecondFactorSelection(held.Completable, RequiresEnrollment: false);
         }
 
         var settings = connection.Settings;
         if (settings.GetValue(OpenIdSettingKeys.MfaRequired))
         {
-            // No kind can be enrolled during the sign-in.
-            return null;
+            // The account enrolls a kind during the sign-in. See ADR-1566 decision 8.
+            return new InteractiveSecondFactorSelection(null, RequiresEnrollment: true);
         }
 
         if (settings.GetValue(OpenIdSettingKeys.EmailMfaRequired))
@@ -2791,10 +2837,12 @@ internal sealed class InteractiveAuthenticationEndpointHandler(
                 }
             }
 
-            return mailed.Count == 0 ? null : mailed;
+            return mailed.Count == 0
+                ? new InteractiveSecondFactorSelection(null, RequiresEnrollment: false)
+                : new InteractiveSecondFactorSelection(mailed, RequiresEnrollment: false);
         }
 
-        return [];
+        return new InteractiveSecondFactorSelection([], RequiresEnrollment: false);
     }
 
     /// <summary>
@@ -2976,37 +3024,7 @@ internal sealed class InteractiveAuthenticationEndpointHandler(
             AddAuthenticationMethod(identity, method);
         }
 
-        if (factor.RaisesAuthenticationContext)
-        {
-            var authenticationMethods = new List<string>();
-            foreach (var amrClaim in identity.FindAll(JoseClaimNames.Payload.Amr))
-                authenticationMethods.Add(amrClaim.Value);
-
-            var acrRequest = new AuthenticationContextReferenceRequest
-            {
-                AuthenticationMethods = authenticationMethods,
-                IdentityProvider = identity.FindFirst(JoseClaimNames.Payload.Idp)?.Value,
-                Settings = connection.Settings,
-            };
-            var acr = await AuthenticationContextReferenceResolver.ResolveAsync(
-                acrRequest,
-                httpContext.RequestAborted
-            );
-            var staleAcrClaims = new List<Claim>();
-            foreach (var acrClaim in identity.FindAll(JoseClaimNames.Payload.Acr))
-                staleAcrClaims.Add(acrClaim);
-
-            foreach (var staleClaim in staleAcrClaims)
-            {
-                identity.RemoveClaim(staleClaim);
-            }
-
-            if (!string.IsNullOrEmpty(acr))
-            {
-                var acrClaim = new Claim(JoseClaimNames.Payload.Acr, acr);
-                identity.AddClaim(acrClaim);
-            }
-        }
+        await ApplySecondFactorAsync(identity, factor, connection, httpContext.RequestAborted);
 
         // The end user's standing is validated again, since it may have changed while the code was on its way.
         var standing = await ValidateStandingAsync(
@@ -3038,6 +3056,57 @@ internal sealed class InteractiveAuthenticationEndpointHandler(
         );
         await httpContext.SignOutAsync(InteractiveAuthenticationDefaults.PendingSignInSchemeName);
         return completed;
+    }
+
+    /// <summary>
+    /// Resolves the authentication context class reference again, from the authentication methods the identity holds
+    /// once a second factor that raises the authentication context is complete, and replaces the identity's
+    /// <c>acr</c> claim with it.
+    /// </summary>
+    /// <param name="identity">The identity of the signed-in principal, which holds the methods of the completed
+    /// factor.</param>
+    /// <param name="factor">The second factor that is complete.</param>
+    /// <param name="connection">The connection the end user signed in through, whose settings decide the class.</param>
+    /// <param name="cancellationToken">The token to monitor for cancellation requests.</param>
+    // See ADR-1566.
+    private async ValueTask ApplySecondFactorAsync(
+        ClaimsIdentity identity,
+        IInteractiveSecondFactor factor,
+        ResolvedConnection connection,
+        CancellationToken cancellationToken
+    )
+    {
+        if (!factor.RaisesAuthenticationContext)
+            return;
+
+        var authenticationMethods = new List<string>();
+        foreach (var amrClaim in identity.FindAll(JoseClaimNames.Payload.Amr))
+            authenticationMethods.Add(amrClaim.Value);
+
+        var acrRequest = new AuthenticationContextReferenceRequest
+        {
+            AuthenticationMethods = authenticationMethods,
+            IdentityProvider = identity.FindFirst(JoseClaimNames.Payload.Idp)?.Value,
+            Settings = connection.Settings,
+        };
+        var acr = await AuthenticationContextReferenceResolver.ResolveAsync(
+            acrRequest,
+            cancellationToken
+        );
+        var staleAcrClaims = new List<Claim>();
+        foreach (var acrClaim in identity.FindAll(JoseClaimNames.Payload.Acr))
+            staleAcrClaims.Add(acrClaim);
+
+        foreach (var staleClaim in staleAcrClaims)
+        {
+            identity.RemoveClaim(staleClaim);
+        }
+
+        if (!string.IsNullOrEmpty(acr))
+        {
+            var acrClaim = new Claim(JoseClaimNames.Payload.Acr, acr);
+            identity.AddClaim(acrClaim);
+        }
     }
 
     /// <summary>

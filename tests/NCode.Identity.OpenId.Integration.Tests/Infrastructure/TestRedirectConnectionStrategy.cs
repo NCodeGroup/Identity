@@ -14,13 +14,23 @@ namespace NCode.Identity.OpenId.Integration.Tests.Infrastructure;
 /// sends the browser to <see cref="AuthorizeEndpoint"/> with the state, keeps the state, and completes with the subject
 /// the callback's <c>sub</c> parameter names, or fails when the callback carries <c>error</c>. It asserts a <c>name</c>
 /// and a claim of the server-owned type <see cref="ConnectionClaimTypes.Connection"/>, which the server never copies.
+/// The host registers it twice, as <see cref="StrategyName"/> accepting a form post and as
+/// <see cref="GetOnlyStrategyName"/> accepting none.
 /// </summary>
-public sealed class TestRedirectConnectionStrategy : IRedirectConnectionStrategy
+/// <param name="name">The name the strategy registers under.</param>
+/// <param name="acceptsFormPost">Whether the callback accepts a form post.</param>
+public sealed class TestRedirectConnectionStrategy(string name, bool acceptsFormPost)
+    : IRedirectConnectionStrategy
 {
     /// <summary>
-    /// The name of the strategy.
+    /// The name of the strategy that accepts a form post.
     /// </summary>
     public const string StrategyName = "test-redirect";
+
+    /// <summary>
+    /// The name of the strategy that accepts no form post.
+    /// </summary>
+    public const string GetOnlyStrategyName = "test-redirect-get";
 
     /// <summary>
     /// The address the strategy sends the browser to.
@@ -40,7 +50,7 @@ public sealed class TestRedirectConnectionStrategy : IRedirectConnectionStrategy
     private const string KeptStateMember = "state";
 
     /// <inheritdoc />
-    public string Name => StrategyName;
+    public string Name => name;
 
     /// <inheritdoc />
     public string SignInMethod => ConnectionSignInMethods.Redirect;
@@ -55,7 +65,7 @@ public sealed class TestRedirectConnectionStrategy : IRedirectConnectionStrategy
     public string StateParameterName => "state";
 
     /// <inheritdoc />
-    public bool AcceptsFormPost => true;
+    public bool AcceptsFormPost => acceptsFormPost;
 
     /// <inheritdoc />
     public string? ValidateOptions(

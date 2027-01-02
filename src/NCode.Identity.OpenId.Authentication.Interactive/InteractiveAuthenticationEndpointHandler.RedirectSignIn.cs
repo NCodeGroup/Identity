@@ -365,6 +365,21 @@ internal sealed partial class InteractiveAuthenticationEndpointHandler
                 continue;
             }
 
+            if (value.Count != 1)
+            {
+                Logger.RedirectSignInRefused(
+                    connection.Name,
+                    RedirectSignInFailureReasons.InvalidResponse
+                );
+                var repeatedRedirect = BuildLoginRedirect(
+                    httpContext,
+                    safeReturnUrl,
+                    ConnectionFailedCode,
+                    languageTag
+                );
+                return TypedResults.Redirect(repeatedRedirect);
+            }
+
             parameters[key] = value.ToString();
         }
 

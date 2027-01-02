@@ -34,7 +34,16 @@ public sealed class RedirectConnectionApplicationFactory : HostApplicationFactor
 
         builder.ConfigureTestServices(serviceCollection =>
         {
-            serviceCollection.AddSingleton<IConnectionStrategy, TestRedirectConnectionStrategy>();
+            var formPostStrategy = new TestRedirectConnectionStrategy(
+                TestRedirectConnectionStrategy.StrategyName,
+                acceptsFormPost: true
+            );
+            var getOnlyStrategy = new TestRedirectConnectionStrategy(
+                TestRedirectConnectionStrategy.GetOnlyStrategyName,
+                acceptsFormPost: false
+            );
+            serviceCollection.AddSingleton<IConnectionStrategy>(formPostStrategy);
+            serviceCollection.AddSingleton<IConnectionStrategy>(getOnlyStrategy);
             serviceCollection.AddSingleton<TimeProvider>(Clock);
             serviceCollection.AddSingleton<ILoggerProvider>(new FakeLoggerProvider(Logs));
             serviceCollection.AddLogging(logging =>

@@ -115,6 +115,7 @@ public class RedirectSignInTests
         IReadOnlyDictionary<string, object>? tenantSettings,
         string[] allowedConnections,
         bool isEnabled,
+        string strategyName,
         CancellationToken cancellationToken
     )
     {
@@ -140,7 +141,7 @@ public class RedirectSignInTests
                     TenantId = HostApplicationFactory.TenantId,
                     ConnectionId = connectionId,
                     Name = ConnectionName,
-                    Strategy = TestRedirectConnectionStrategy.StrategyName,
+                    Strategy = strategyName,
                     DisplayName = "Corp",
                     IsEnabled = isEnabled,
                     Options = JsonElement.Parse("{}"),
@@ -160,6 +161,7 @@ public class RedirectSignInTests
             tenantSettings: null,
             ["local", ConnectionName],
             isEnabled: true,
+            TestRedirectConnectionStrategy.StrategyName,
             cancellationToken
         );
 
@@ -441,6 +443,7 @@ public class RedirectSignInTests
             tenantSettings: null,
             ["local", ConnectionName],
             isEnabled: false,
+            TestRedirectConnectionStrategy.StrategyName,
             CancellationToken.None
         );
         var client = CreateClient(factory);
@@ -460,6 +463,7 @@ public class RedirectSignInTests
             tenantSettings: null,
             ["local"],
             isEnabled: true,
+            TestRedirectConnectionStrategy.StrategyName,
             CancellationToken.None
         );
         var client = CreateClient(factory);
@@ -468,6 +472,23 @@ public class RedirectSignInTests
         using var response = await PostStartAsync(client, returnUrl, CancellationToken.None);
 
         AssertReturnedToLogin(response, "connection_unavailable");
+        Assert.Null(ReadCookie(response, RedirectSignInCookieName));
+    }
+
+    [Fact]
+    public async Task Start_WithoutTheAntiforgeryToken_IsRefusedAndBeginsNoSignIn()
+    {
+        await using var factory = new RedirectConnectionApplicationFactory();
+        await SeedAsync(factory, CancellationToken.None);
+        var client = CreateClient(factory);
+        using var request = new HttpRequestMessage(HttpMethod.Post, StartPath);
+        var fields = new Dictionary<string, string> { ["ReturnUrl"] = ReturnUrl };
+        request.Content = new FormUrlEncodedContent(fields);
+
+        using var response = await client.SendAsync(request, CancellationToken.None);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Null(response.Headers.Location);
         Assert.Null(ReadCookie(response, RedirectSignInCookieName));
     }
 
@@ -793,6 +814,7 @@ public class RedirectSignInTests
             new Dictionary<string, object> { [OpenIdSettingNames.EmailMfaRequired] = true },
             ["local", ConnectionName],
             isEnabled: true,
+            TestRedirectConnectionStrategy.StrategyName,
             CancellationToken.None
         );
         await using var host = factory.WithWebHostBuilder(builder =>
@@ -841,6 +863,7 @@ public class RedirectSignInTests
             new Dictionary<string, object> { [settingName] = true },
             ["local", ConnectionName],
             isEnabled: true,
+            TestRedirectConnectionStrategy.StrategyName,
             CancellationToken.None
         );
         var client = CreateClient(factory);
@@ -855,6 +878,25 @@ public class RedirectSignInTests
 
         AssertReturnedToLogin(response, "access_denied");
         Assert.Null(ReadCookie(response, PendingCookieName));
+    }
+
+    [Fact]
+    public async Task Callback_WhenAParameterIsRepeated_IsRefusedWithConnectionFailed()
+    {
+        await using var factory = new RedirectConnectionApplicationFactory();
+        await SeedAsync(factory, CancellationToken.None);
+        var client = CreateClient(factory);
+        var (state, browserSecret) = await StartAsync(client, ReturnUrl, CancellationToken.None);
+        var query = CreateCallbackQuery(state) + "&sub=other";
+
+        using var response = await GetCallbackAsync(
+            client,
+            query,
+            browserSecret,
+            CancellationToken.None
+        );
+
+        AssertReturnedToLogin(response, "connection_failed");
     }
 
     #endregion
@@ -919,6 +961,42 @@ public class RedirectSignInTests
         );
 
         await AssertSignInExpiredAsync(response, CancellationToken.None);
+    }
+
+    [Fact]
+    public async Task PostCallback_WhenTheConnectionAcceptsNoFormPost_IsRefusedWithMethodNotAllowed()
+    {
+        await using var factory = new RedirectConnectionApplicationFactory();
+        await SeedAsync(
+            factory,
+            tenantSettings: null,
+            ["local", ConnectionName],
+            isEnabled: true,
+            TestRedirectConnectionStrategy.GetOnlyStrategyName,
+            CancellationToken.None
+        );
+        var client = CreateClient(factory);
+        var (state, browserSecret) = await StartAsync(client, ReturnUrl, CancellationToken.None);
+        var fields = new Dictionary<string, string> { ["state"] = state, ["sub"] = Subject };
+
+        using var refused = await PostCallbackAsync(
+            client,
+            fields,
+            browserSecret,
+            CancellationToken.None
+        );
+
+        Assert.Equal(HttpStatusCode.MethodNotAllowed, refused.StatusCode);
+        Assert.Null(ReadCookie(refused, InteractiveLogin.SessionCookieName));
+
+        using var response = await GetCallbackAsync(
+            client,
+            CreateCallbackQuery(state),
+            browserSecret,
+            CancellationToken.None
+        );
+
+        AssertSignedIn(response);
     }
 
     [Fact]

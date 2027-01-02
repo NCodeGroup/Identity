@@ -296,6 +296,7 @@ public class OpenIdClientOptionsValidatorTests : BaseTests
     [Theory]
     [InlineData("AttemptTimeout", 9)]
     [InlineData("AttemptTimeout", 300_001)]
+    [InlineData("TotalTimeout", 9)]
     [InlineData("TotalTimeout", 300_001)]
     public void Validate_WhenAnUpstreamTimeoutIsOutsideTheTimerRange_Fails(
         string member,

@@ -27,6 +27,10 @@ internal sealed class ProviderResiliencePipelines(
     ProviderMetrics metrics
 )
 {
+    /// <summary>
+    /// Gets the pipeline of a request that is safe to resend on the host transport: the root options' timeouts and a
+    /// bounded retry.
+    /// </summary>
     private ResiliencePipeline<HttpResponseMessage> HostRetrying { get; } =
         Build(
             options.Value,
@@ -36,6 +40,9 @@ internal sealed class ProviderResiliencePipelines(
             metrics
         );
 
+    /// <summary>
+    /// Gets the pipeline of any other request on the host transport: the root options' timeouts and no retry.
+    /// </summary>
     private ResiliencePipeline<HttpResponseMessage> HostBounded { get; } =
         Build(
             options.Value,
@@ -45,6 +52,10 @@ internal sealed class ProviderResiliencePipelines(
             metrics
         );
 
+    /// <summary>
+    /// Gets the pipeline of a request that is safe to resend on the upstream transport: the timeouts of
+    /// <see cref="OpenIdClientOptions.Upstream"/> and a bounded retry.
+    /// </summary>
     private ResiliencePipeline<HttpResponseMessage> UpstreamRetrying { get; } =
         Build(
             options.Value,
@@ -54,6 +65,10 @@ internal sealed class ProviderResiliencePipelines(
             metrics
         );
 
+    /// <summary>
+    /// Gets the pipeline of any other request on the upstream transport: the timeouts of
+    /// <see cref="OpenIdClientOptions.Upstream"/> and no retry.
+    /// </summary>
     private ResiliencePipeline<HttpResponseMessage> UpstreamBounded { get; } =
         Build(
             options.Value,

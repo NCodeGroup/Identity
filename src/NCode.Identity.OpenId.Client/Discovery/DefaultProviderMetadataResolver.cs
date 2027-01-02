@@ -63,6 +63,13 @@ internal class DefaultProviderMetadataResolver(
         );
     }
 
+    /// <summary>
+    /// Determines whether a value is an endpoint URL the client accepts: an absolute <c>https</c> URL, or also
+    /// <c>http</c> on a loopback host, except that the upstream transport accepts <c>https</c> alone.
+    /// </summary>
+    /// <param name="value">The value to check.</param>
+    /// <param name="isUpstream">Whether the value is read over the upstream transport.</param>
+    /// <returns><see langword="true"/> when the client accepts the value; otherwise, <see langword="false"/>.</returns>
     private static bool IsAcceptable(string? value, bool isUpstream) =>
         ProviderUri.TryParseEndpoint(value, out var uri)
         && (!isUpstream || uri.Scheme == Uri.UriSchemeHttps);

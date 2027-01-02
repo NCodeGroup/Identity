@@ -13,6 +13,13 @@ namespace NCode.Identity.OpenId.Connections.OpenIdConnect.Logging;
 [ExcludeFromCodeCoverage]
 internal static partial class Log
 {
+    /// <summary>
+    /// Logs that a connection's provider could not be used.
+    /// </summary>
+    /// <param name="logger">The <see cref="ILogger"/> to write to.</param>
+    /// <param name="tenantId">The identifier of the tenant that owns the connection.</param>
+    /// <param name="connectionName">The name of the connection.</param>
+    /// <param name="reason">The reason the provider could not be used.</param>
     [LoggerMessage(
         EventId = EventIds.ProviderUnreachable,
         Level = LogLevel.Warning,

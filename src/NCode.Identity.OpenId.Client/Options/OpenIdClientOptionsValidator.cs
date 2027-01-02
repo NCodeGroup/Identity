@@ -98,6 +98,12 @@ internal sealed class OpenIdClientOptionsValidator : IValidateOptions<OpenIdClie
             : ValidateOptionsResult.Fail(failures);
     }
 
+    /// <summary>
+    /// Adds the failures of the options of the upstream transport.
+    /// </summary>
+    /// <param name="upstream">The <see cref="OpenIdClientTransportOptions"/> to check, or
+    /// <see langword="null"/>.</param>
+    /// <param name="failures">The failures to add to.</param>
     private static void AddUpstreamFailures(
         OpenIdClientTransportOptions? upstream,
         List<string> failures
@@ -174,6 +180,12 @@ internal sealed class OpenIdClientOptionsValidator : IValidateOptions<OpenIdClie
         );
     }
 
+    /// <summary>
+    /// Adds a failure when an upstream option's time is not greater than zero.
+    /// </summary>
+    /// <param name="failures">The failures to add to.</param>
+    /// <param name="member">The option's name, as it appears after <c>Upstream:</c> in the message.</param>
+    /// <param name="value">The value to check.</param>
     private static void AddNonPositiveTimeFailure(
         List<string> failures,
         string member,
@@ -188,6 +200,11 @@ internal sealed class OpenIdClientOptionsValidator : IValidateOptions<OpenIdClie
         );
     }
 
+    /// <summary>
+    /// Adds the failures of the host transport's timeouts and retry options.
+    /// </summary>
+    /// <param name="options">The <see cref="OpenIdClientOptions"/> to check.</param>
+    /// <param name="failures">The failures to add to.</param>
     private static void AddHttpFailures(OpenIdClientOptions options, List<string> failures)
     {
         AddTimeoutRangeFailure(

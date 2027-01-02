@@ -33,9 +33,10 @@ namespace NCode.Identity.OpenId.Authentication.Endpoints.Token.JwtBearer;
 /// Provides the default implementation of <see cref="ITokenGrantHandler"/> for the OAuth 2.0 JWT bearer grant
 /// (<see href="https://datatracker.ietf.org/doc/html/rfc7523">RFC 7523</see>). A confidential client presents an
 /// assertion that a connection's upstream provider issued, and receives an access token for the principal the
-/// assertion's subject resolves to. Every refusal is answered with <c>invalid_grant</c> and one description, so a
-/// caller learns nothing of the check that refused the assertion; the reason reaches the log alone. The assertion is
-/// recorded as spent only once every other check has passed.
+/// assertion's subject resolves to. Every refusal of the assertion itself is answered with <c>invalid_grant</c> and one
+/// description, so a caller learns nothing of the check that refused it; a refused subject keeps the description its
+/// validation gives, under the same code. The reason reaches the log alone. The assertion is recorded as spent only
+/// once every other check has passed.
 /// </summary>
 // See ADR-1565.
 internal class DefaultJwtBearerGrantHandler(
@@ -48,7 +49,14 @@ internal class DefaultJwtBearerGrantHandler(
     ILogger<DefaultJwtBearerGrantHandler> logger
 ) : ITokenGrantHandler
 {
+    /// <summary>
+    /// The one description every refusal of the assertion itself carries.
+    /// </summary>
     private const string InvalidAssertionDescription = "The assertion is invalid.";
+
+    /// <summary>
+    /// The purpose that scopes the replay keys of assertion identifiers.
+    /// </summary>
     private const string ReplayKeyPurpose = "jwt-bearer-assertion-jti";
 
     private TimeProvider TimeProvider { get; } = timeProvider;
@@ -230,6 +238,14 @@ internal class DefaultJwtBearerGrantHandler(
         return tokenResponse;
     }
 
+    /// <summary>
+    /// Refuses the assertion with <c>invalid_grant</c> and the one description, and logs why.
+    /// </summary>
+    /// <param name="openIdContext">The context that builds the error.</param>
+    /// <param name="connectionName">The connection the assertion named, or <see langword="null"/> when none was
+    /// resolved.</param>
+    /// <param name="reason">The short reason that reaches the log alone.</param>
+    /// <returns>The error response, with status 400.</returns>
     private IOpenIdResponse Refuse(
         OpenIdContext openIdContext,
         string? connectionName,
@@ -242,8 +258,17 @@ internal class DefaultJwtBearerGrantHandler(
             .WithStatusCode(StatusCodes.Status400BadRequest);
     }
 
-    // The lifetime runs from the earliest of 'iat' and 'nbf' to 'exp'; an assertion that names neither has none to
-    // measure and is refused.
+    /// <summary>
+    /// Determines whether the assertion's lifetime, which runs from the earliest of its issued-at and not-before times
+    /// to its expiry, is within the longest the connection allows.
+    /// </summary>
+    /// <param name="payload">The assertion's payload.</param>
+    /// <param name="expiresAt">The assertion's expiry.</param>
+    /// <param name="maxLifetime">The longest lifetime allowed.</param>
+    /// <returns>
+    /// <see langword="true"/> when the lifetime is within the limit; <see langword="false"/> when it is longer, or when
+    /// the assertion names neither time, so there is no lifetime to measure.
+    /// </returns>
     private static bool IsLifetimeWithin(
         JsonElement payload,
         DateTimeOffset expiresAt,
@@ -267,7 +292,13 @@ internal class DefaultJwtBearerGrantHandler(
         return start is { } lifetimeStart && expiresAt - lifetimeStart <= maxLifetime;
     }
 
-    // The authentication happened no later than the request, and no earlier than the assertion names.
+    /// <summary>
+    /// Reads when the subject authenticated: the assertion's authentication time, else its issued-at time, and never
+    /// later than the request.
+    /// </summary>
+    /// <param name="payload">The assertion's payload.</param>
+    /// <param name="createdWhen">When the request was created.</param>
+    /// <returns>The authentication time.</returns>
     private static DateTimeOffset ReadAuthTime(JsonElement payload, DateTimeOffset createdWhen)
     {
         DateTimeOffset? authTime = null;
@@ -288,8 +319,16 @@ internal class DefaultJwtBearerGrantHandler(
         return authTime is { } value && value < createdWhen ? value : createdWhen;
     }
 
-    // The requested scopes the client is allowed, narrowed by the assertion's own when it names any. A request that
-    // names none takes the assertion's.
+    /// <summary>
+    /// Resolves the scopes of the access token: the requested scopes the client is allowed, narrowed by the assertion's
+    /// own when it names any. A request that names none takes the assertion's.
+    /// </summary>
+    /// <param name="openIdContext">The context that holds the tenant.</param>
+    /// <param name="openIdClient">The authenticated client.</param>
+    /// <param name="tokenRequest">The token request.</param>
+    /// <param name="payload">The assertion's payload.</param>
+    /// <param name="cancellationToken">The token that cancels the work.</param>
+    /// <returns>The scopes to grant, which are empty when none were asked for.</returns>
     private async ValueTask<IReadOnlyList<string>> ResolveScopesAsync(
         OpenIdContext openIdContext,
         OpenIdClient openIdClient,

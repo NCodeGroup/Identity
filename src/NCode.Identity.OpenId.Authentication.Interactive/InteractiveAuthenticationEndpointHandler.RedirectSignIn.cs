@@ -18,10 +18,15 @@ namespace NCode.Identity.OpenId.Authentication.Interactive;
 // See ADR-1562.
 internal sealed partial class InteractiveAuthenticationEndpointHandler
 {
-    // The hidden field a self-posting page adds, so a post that still carries no cookie is refused instead of posted
-    // again.
+    /// <summary>
+    /// The name of the hidden field a self-posting page adds, so a post that still carries no cookie is refused instead
+    /// of posted again.
+    /// </summary>
     private const string RedirectSignInReplayField = "redirect_sign_in_replay";
 
+    /// <summary>
+    /// The value of the hidden replay field that marks a post as the self-post.
+    /// </summary>
     private const string RedirectSignInReplayValue = "1";
 
     /// <summary>
@@ -219,6 +224,14 @@ internal sealed partial class InteractiveAuthenticationEndpointHandler
         [FromRoute] string name
     ) => CompleteRedirectSignInAsync(httpContext, name, isPost: true, httpContext.RequestAborted);
 
+    /// <summary>
+    /// Completes a redirect sign-in from the provider's callback, whether it arrived by redirect or by form post.
+    /// </summary>
+    /// <param name="httpContext">The callback's request.</param>
+    /// <param name="name">The name of the connection the callback belongs to.</param>
+    /// <param name="isPost">Whether the provider delivered the callback by form post.</param>
+    /// <param name="cancellationToken">The token that cancels the work.</param>
+    /// <returns>The page or redirect that answers the browser.</returns>
     private async ValueTask<IResult> CompleteRedirectSignInAsync(
         HttpContext httpContext,
         string name,
@@ -407,6 +420,13 @@ internal sealed partial class InteractiveAuthenticationEndpointHandler
         return finalized;
     }
 
+    /// <summary>
+    /// Determines whether a redirect's address is one of the surface's second-factor pages.
+    /// </summary>
+    /// <param name="httpContext">The request that names the surface's base path.</param>
+    /// <param name="url">The address the sign-in redirects to.</param>
+    /// <returns><see langword="true"/> when the address is a second-factor page, with or without a query or
+    /// fragment.</returns>
     private bool IsSecondFactorPage(HttpContext httpContext, string url)
     {
         foreach (
@@ -430,12 +450,23 @@ internal sealed partial class InteractiveAuthenticationEndpointHandler
         return false;
     }
 
-    // The address the provider redirects back to: the tenant's stored issuer, so it never depends on the request's
-    // Host, then the connection's callback path.
+    /// <summary>
+    /// Builds the address the provider redirects back to: the tenant's stored issuer, so it never depends on the
+    /// request's host, then the connection's callback path.
+    /// </summary>
+    /// <param name="openIdContext">The context that holds the tenant.</param>
+    /// <param name="connectionName">The name of the connection.</param>
+    /// <returns>The absolute callback address.</returns>
     private static string BuildCallbackUri(OpenIdContext openIdContext, string connectionName) =>
         openIdContext.Tenant.Issuer.TrimEnd('/')
         + InteractiveConnectionPaths.GetCallbackPath(connectionName);
 
+    /// <summary>
+    /// Creates the frame of a page that is served outside the single-page shell, with a fresh security policy.
+    /// </summary>
+    /// <param name="httpContext">The request the page answers.</param>
+    /// <param name="security">The security policy and nonce the page must be served with.</param>
+    /// <returns>The frame the renderer writes the page into.</returns>
     private InteractivePageFrame CreateStandalonePageFrame(
         HttpContext httpContext,
         out InteractivePageSecurity security
@@ -448,6 +479,13 @@ internal sealed partial class InteractiveAuthenticationEndpointHandler
         return new InteractivePageFrame(Shell: null, surfaceBase, branding, security.Nonce, locale);
     }
 
+    /// <summary>
+    /// Answers a callback that cannot complete with the sign-in-expired page, and logs why.
+    /// </summary>
+    /// <param name="httpContext">The callback's request.</param>
+    /// <param name="connectionName">The connection name the callback carried.</param>
+    /// <param name="reason">The short reason the callback could not complete.</param>
+    /// <returns>The page, with status 400.</returns>
     private IResult CreateSignInExpiredPage(
         HttpContext httpContext,
         string connectionName,
@@ -468,6 +506,13 @@ internal sealed partial class InteractiveAuthenticationEndpointHandler
         return new InteractiveHtmlResult(html, security.Policy);
     }
 
+    /// <summary>
+    /// Creates a page that sends the browser on to an address by a navigation the surface starts itself, so the browser
+    /// sends its cookies.
+    /// </summary>
+    /// <param name="httpContext">The request the page answers.</param>
+    /// <param name="href">The address to navigate to.</param>
+    /// <returns>The refresh page.</returns>
     private IResult CreateRefreshPage(HttpContext httpContext, string href)
     {
         var frame = CreateStandalonePageFrame(httpContext, out var security);
@@ -476,6 +521,13 @@ internal sealed partial class InteractiveAuthenticationEndpointHandler
         return new InteractiveHtmlResult(html, security.Policy);
     }
 
+    /// <summary>
+    /// Creates a page whose form posts the callback's values back to the same address, so the post carries the
+    /// browser's cookie, and marks the post with the replay field.
+    /// </summary>
+    /// <param name="httpContext">The callback's request.</param>
+    /// <param name="values">The form values the provider posted.</param>
+    /// <returns>The self-posting page, whose security policy allows its one script and any form action.</returns>
     private IResult CreateSelfPostPage(
         HttpContext httpContext,
         List<KeyValuePair<string, StringValues>> values

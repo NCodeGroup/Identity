@@ -43,11 +43,11 @@ to a list naming the client. The provider's `client_id` and `azp` entitle nobody
 Each refusal is answered `invalid_request` with status `400`, and one description covers every reason a presented token
 fails, so a client learns nothing about the tenant's connections:
 
-| Refusal                                                                         | Description                                                               |
-| ------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
-| The token is invalid, expired, revoked, of an issuer no connection accepts, or of several | The presented token is invalid, expired, or revoked.                      |
-| The subject's token does not authorize the actor                                | The subject_token does not authorize the presented actor.                 |
-| A refresh token is requested for a presented token                              | Issuing a refresh token via token exchange is not allowed for a presented token. |
+| Refusal                                                                                   | Description                                                                      |
+| ----------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| The token is invalid, expired, revoked, of an issuer no connection accepts, or of several | The presented token is invalid, expired, or revoked.                             |
+| The subject's token does not authorize the actor                                          | The subject_token does not authorize the presented actor.                        |
+| A refresh token is requested for a presented token                                        | Issuing a refresh token via token exchange is not allowed for a presented token. |
 
 ## Decisions
 

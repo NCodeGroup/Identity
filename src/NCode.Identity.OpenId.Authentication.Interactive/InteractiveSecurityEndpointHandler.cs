@@ -267,7 +267,23 @@ internal sealed class InteractiveSecurityEndpointHandler(
             kinds.Add(option);
         }
 
-        var view = new InteractiveSecurityView { Factors = factors, Kinds = kinds };
+        var holdsOtherFactor = false;
+        var holdsRecoveryCodes = false;
+        foreach (var credential in credentials)
+        {
+            if (credential.Kind == SecondFactorKinds.RecoveryCode)
+                holdsRecoveryCodes = true;
+            else
+                holdsOtherFactor = true;
+        }
+
+        var offersRecoveryCodes = kinds.Exists(option => option.Kind == SecondFactorKinds.RecoveryCode);
+        var view = new InteractiveSecurityView
+        {
+            Factors = factors,
+            Kinds = kinds,
+            IsMissingRecoveryCodes = holdsOtherFactor && !holdsRecoveryCodes && offersRecoveryCodes,
+        };
         var html = InteractiveHtmlResult.CreateBuffer();
         InteractiveAuthenticationPageRenderer.RenderSecurityPage(html, frame, form, view);
         return new InteractiveHtmlResult(html, security.Policy);
@@ -480,6 +496,30 @@ internal sealed class InteractiveSecurityEndpointHandler(
         var locale = SelectLocale(httpContext, languageTag);
         var enrollmentContext = CreateEnrollmentContext(session, locale);
         var begun = await enroller.BeginAsync(enrollmentContext, httpContext.RequestAborted);
+        if (begun.IssuedCodes is { } issuedCodes)
+        {
+            using (issuedCodes)
+            {
+                var codesBranding = ReadBranding(httpContext);
+                var codesSecurity = InteractivePageSecurity.Create(codesBranding);
+                var codesFrame = await CreatePageFrameAsync(
+                    httpContext,
+                    codesBranding,
+                    codesSecurity,
+                    httpContext.RequestAborted
+                );
+                var kindName = enroller.GetDisplayName(codesFrame.Locale);
+                var codesHtml = InteractiveHtmlResult.CreateSensitiveBuffer();
+                InteractiveAuthenticationPageRenderer.RenderRecoveryCodesPage(
+                    codesHtml,
+                    codesFrame,
+                    kindName,
+                    issuedCodes
+                );
+                return new InteractiveHtmlResult(codesHtml, codesSecurity.Policy);
+            }
+        }
+
         return begun.IsAccepted
             ? RedirectToSurfacePage(
                 httpContext,

@@ -5,6 +5,7 @@ using System.Buffers;
 using System.Globalization;
 using System.Text.Encodings.Web;
 using System.Text.Json;
+using NCode.Buffers;
 using NCode.Identity.AspNetCore;
 
 namespace NCode.Identity.OpenId.Authentication.Interactive;
@@ -575,6 +576,13 @@ internal static class InteractiveAuthenticationPageRenderer
             Write(writer, "</ul>");
         }
 
+        if (view.IsMissingRecoveryCodes)
+        {
+            Write(writer, "<p id=\"recovery-codes-missing\">");
+            WriteEncoded(writer, messages.RecoveryCodesMissing);
+            Write(writer, "</p>");
+        }
+
         if (view.Kinds.Count > 0)
         {
             Write(writer, "<h2>");
@@ -586,7 +594,7 @@ internal static class InteractiveAuthenticationPageRenderer
                     + "\">"
             );
             WriteTokenFields(writer, form, locale);
-            WriteKindButtons(writer, view.Kinds);
+            WriteKindButtons(writer, view.Kinds, messages.RecoveryCodesGenerateButton);
             Write(writer, "</form>");
         }
 
@@ -670,6 +678,20 @@ internal static class InteractiveAuthenticationPageRenderer
         WriteEncoded(writer, messages.SecurityRenameButton);
         Write(writer, "</button></form>");
 
+        if (credential.RemainingCodes is { } remainingCodes)
+        {
+            Write(writer, "<br /><span data-remaining-codes=\"");
+            WriteInvariant(writer, remainingCodes, format: default);
+            Write(writer, "\">");
+            var remainingText = string.Format(
+                CultureInfo.InvariantCulture,
+                messages.RecoveryCodesRemainingFormat,
+                remainingCodes
+            );
+            WriteEncoded(writer, remainingText);
+            Write(writer, "</span>");
+        }
+
         if (credential.IsRegisteredElsewhere)
         {
             Write(writer, "<em data-registered-elsewhere>");
@@ -702,9 +724,12 @@ internal static class InteractiveAuthenticationPageRenderer
     /// </summary>
     /// <param name="writer">The buffer the buttons are written to.</param>
     /// <param name="kinds">The kinds, each with its label.</param>
+    /// <param name="recoveryCodesLabel">The label of the recovery codes' button, or <see langword="null"/> to use the
+    /// kind's own label.</param>
     private static void WriteKindButtons(
         IBufferWriter<char> writer,
-        IReadOnlyList<InteractiveSecondFactorOption> kinds
+        IReadOnlyList<InteractiveSecondFactorOption> kinds,
+        string? recoveryCodesLabel = null
     )
     {
         foreach (var kind in kinds)
@@ -717,7 +742,9 @@ internal static class InteractiveAuthenticationPageRenderer
             );
             WriteEncoded(writer, kind.Kind);
             Write(writer, "\">");
-            WriteEncoded(writer, kind.DisplayName);
+            var isRecoveryCodes = kind.Kind == SecondFactorKinds.RecoveryCode;
+            var label = isRecoveryCodes && recoveryCodesLabel is not null ? recoveryCodesLabel : kind.DisplayName;
+            WriteEncoded(writer, label);
             Write(writer, "</button></p>");
         }
     }
@@ -930,6 +957,50 @@ internal static class InteractiveAuthenticationPageRenderer
         }
 
         Write(writer, "</button></form><p><a href=\"" + SecurityPageHref + "\">");
+        WriteEncoded(writer, messages.SecurityTitle);
+        Write(writer, "</a></p></main>");
+        WriteTail(writer, frame);
+    }
+
+    /// <summary>
+    /// Renders the page that shows a new set of recovery codes once: the codes as an ordered list and a link back to
+    /// the security page.
+    /// </summary>
+    /// <param name="writer">The buffer the page is written to, which is sensitive because the page holds the
+    /// codes.</param>
+    /// <param name="frame">The document the page is written into.</param>
+    /// <param name="kindName">The name of the recovery codes' kind.</param>
+    /// <param name="codes">The codes, one per line.</param>
+    // See ADR-1567.
+    public static void RenderRecoveryCodesPage(
+        IBufferWriter<char> writer,
+        InteractivePageFrame frame,
+        string kindName,
+        Secret<char> codes
+    )
+    {
+        var messages = frame.Locale.Messages;
+        WriteHead(writer, frame, kindName);
+        Write(writer, "<main class=\"auth-card\" id=\"recovery-codes-page\"><h1>");
+        WriteEncoded(writer, kindName);
+        Write(writer, "</h1><p>");
+        WriteEncoded(writer, messages.RecoveryCodesPrompt);
+        Write(writer, "</p><ol id=\"recovery-codes\">");
+        var revealed = codes.Reveal();
+        while (!revealed.IsEmpty)
+        {
+            var end = revealed.IndexOfAny('\r', '\n');
+            var line = end < 0 ? revealed : revealed[..end];
+            revealed = end < 0 ? default : revealed[(end + 1)..];
+            if (line.IsEmpty)
+                continue;
+
+            Write(writer, "<li><code>");
+            WriteEncoded(writer, line);
+            Write(writer, "</code></li>");
+        }
+
+        Write(writer, "</ol><p><a href=\"" + SecurityPageHref + "\">");
         WriteEncoded(writer, messages.SecurityTitle);
         Write(writer, "</a></p></main>");
         WriteTail(writer, frame);

@@ -173,6 +173,21 @@ public class WebAuthnCeremoniesTests
         return result.Credential;
     }
 
+    private WebAuthnRegistrationResult VerifyRegistration(WebAuthnTestAuthenticator authenticator)
+    {
+        var challenge = NewChallenge();
+        var options = CreateRegistrationOptions(challenge);
+        var response = authenticator.CreateRegistrationResponse(options, Origin);
+        return Ceremonies.VerifyRegistration(
+            new WebAuthnRegistrationVerificationRequest
+            {
+                RelyingParty = CreateRelyingParty(),
+                Challenge = challenge,
+                Response = response,
+            }
+        );
+    }
+
     private WebAuthnAuthenticationResult Authenticate(
         WebAuthnTestAuthenticator authenticator,
         WebAuthnRegisteredCredential registered,
@@ -307,6 +322,108 @@ public class WebAuthnCeremoniesTests
         Assert.Equal(authenticator.CredentialId.ToArray(), registered.Id.ToArray());
         Assert.Equal(WebAuthnAlgorithms.Es256, registered.Algorithm);
         Assert.Contains("internal", registered.Transports);
+    }
+
+    [Fact]
+    public void VerifyRegistration_WithTheTypeOfASignIn_IsRefusedAsWrongType()
+    {
+        using var authenticator = new WebAuthnTestAuthenticator
+        {
+            ClientDataMutator = json =>
+                json.Replace("webauthn.create", "webauthn.get", StringComparison.Ordinal),
+        };
+
+        var result = VerifyRegistration(authenticator);
+
+        Assert.Equal(WebAuthnErrors.WrongType, result.Error);
+    }
+
+    [Fact]
+    public void VerifyRegistration_WithoutUserPresence_IsRefused()
+    {
+        using var authenticator = new WebAuthnTestAuthenticator { IsUserPresent = false };
+
+        var result = VerifyRegistration(authenticator);
+
+        Assert.Equal(WebAuthnErrors.UserNotPresent, result.Error);
+    }
+
+    [Fact]
+    public void VerifyRegistration_BackedUpWithoutBackupEligibility_IsRefused()
+    {
+        using var authenticator = new WebAuthnTestAuthenticator
+        {
+            IsBackupEligible = false,
+            IsBackedUp = true,
+        };
+
+        var result = VerifyRegistration(authenticator);
+
+        Assert.Equal(WebAuthnErrors.InvalidBackupFlags, result.Error);
+    }
+
+    [Fact]
+    public void VerifyRegistration_WithAnUnregisteredAlgorithm_IsRefused()
+    {
+        using var authenticator = new WebAuthnTestAuthenticator { CoseAlgorithm = -47 };
+
+        var result = VerifyRegistration(authenticator);
+
+        Assert.Equal(WebAuthnErrors.UnsupportedAlgorithm, result.Error);
+    }
+
+    [Fact]
+    public void VerifyRegistration_WithAKeyItsAlgorithmRefuses_IsRefused()
+    {
+        using var authenticator = new WebAuthnTestAuthenticator { CoseAlgorithm = -35 };
+
+        var result = VerifyRegistration(authenticator);
+
+        Assert.Equal(WebAuthnErrors.InvalidPublicKey, result.Error);
+    }
+
+    [Fact]
+    public void VerifyRegistration_WithACredentialIdOf1024Bytes_IsRefused()
+    {
+        using var authenticator = new WebAuthnTestAuthenticator(credentialIdLength: 1024);
+
+        var result = VerifyRegistration(authenticator);
+
+        Assert.Equal(WebAuthnErrors.CredentialIdTooLong, result.Error);
+    }
+
+    [Fact]
+    public void VerifyRegistration_WithACredentialIdOf1023Bytes_Verifies()
+    {
+        using var authenticator = new WebAuthnTestAuthenticator(credentialIdLength: 1023);
+
+        var result = VerifyRegistration(authenticator);
+
+        Assert.True(result.IsVerified, result.Error);
+    }
+
+    [Fact]
+    public void VerifyAuthentication_WithoutUserPresence_IsRefused()
+    {
+        using var authenticator = new WebAuthnTestAuthenticator { UserHandle = UserHandle };
+        var registered = Register(authenticator);
+        authenticator.IsUserPresent = false;
+
+        var result = Authenticate(authenticator, registered, storedSignCount: 0);
+
+        Assert.Equal(WebAuthnErrors.UserNotPresent, result.Error);
+    }
+
+    [Fact]
+    public void VerifyAuthentication_WithAChangedBackupEligibility_IsRefused()
+    {
+        using var authenticator = new WebAuthnTestAuthenticator { UserHandle = UserHandle };
+        var registered = Register(authenticator);
+        authenticator.IsBackupEligible = true;
+
+        var result = Authenticate(authenticator, registered, storedSignCount: 0);
+
+        Assert.Equal(WebAuthnErrors.BackupEligibilityChanged, result.Error);
     }
 
     [Fact]

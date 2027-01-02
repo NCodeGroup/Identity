@@ -24,11 +24,12 @@ public sealed class WebAuthnTestAuthenticator : IDisposable
 
     /// <summary>
     /// Initializes a new instance of the <see cref="WebAuthnTestAuthenticator"/> class with a new P-256 key and a
-    /// random 32-byte credential identifier.
+    /// random credential identifier.
     /// </summary>
-    public WebAuthnTestAuthenticator()
+    /// <param name="credentialIdLength">The number of bytes of the credential identifier.</param>
+    public WebAuthnTestAuthenticator(int credentialIdLength = 32)
     {
-        var credentialId = new byte[32];
+        var credentialId = new byte[credentialIdLength];
         RandomNumberGenerator.Fill(credentialId);
         CredentialId = credentialId;
     }
@@ -39,6 +40,12 @@ public sealed class WebAuthnTestAuthenticator : IDisposable
     /// Gets the credential identifier, the <c>rawId</c> of every response.
     /// </summary>
     public ReadOnlyMemory<byte> CredentialId { get; }
+
+    /// <summary>
+    /// Gets or sets the COSE algorithm identifier the credential public key names, ES256 (-7) unless a test names
+    /// another over the same P-256 key.
+    /// </summary>
+    public int CoseAlgorithm { get; set; } = -7;
 
     /// <summary>
     /// Gets or sets the signature counter written into the authenticator data, big-endian.
@@ -265,7 +272,7 @@ public sealed class WebAuthnTestAuthenticator : IDisposable
         writer.WriteInt32(1);
         writer.WriteInt32(2);
         writer.WriteInt32(3);
-        writer.WriteInt32(-7);
+        writer.WriteInt32(CoseAlgorithm);
         writer.WriteInt32(-1);
         writer.WriteInt32(1);
         writer.WriteInt32(-2);

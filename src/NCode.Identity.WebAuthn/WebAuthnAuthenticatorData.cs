@@ -12,15 +12,49 @@ namespace NCode.Identity.WebAuthn;
 /// </summary>
 internal readonly record struct WebAuthnAuthenticatorData
 {
+    /// <summary>
+    /// The flag bit of user presence.
+    /// </summary>
     private const byte UserPresentFlag = 0x01;
+
+    /// <summary>
+    /// The flag bit of user verification.
+    /// </summary>
     private const byte UserVerifiedFlag = 0x04;
+
+    /// <summary>
+    /// The flag bit of backup eligibility.
+    /// </summary>
     private const byte BackupEligibleFlag = 0x08;
+
+    /// <summary>
+    /// The flag bit that says the credential is backed up.
+    /// </summary>
     private const byte BackedUpFlag = 0x10;
+
+    /// <summary>
+    /// The flag bit that says attested credential data follows.
+    /// </summary>
     private const byte CredentialFlag = 0x40;
+
+    /// <summary>
+    /// The flag bit that says extension data follows.
+    /// </summary>
     private const byte ExtensionsFlag = 0x80;
 
+    /// <summary>
+    /// The length in bytes of the relying party identifier hash.
+    /// </summary>
     private const int RpIdHashLength = 32;
+
+    /// <summary>
+    /// The length in bytes of the hash, the flags and the signature counter.
+    /// </summary>
     private const int FixedLength = RpIdHashLength + 1 + sizeof(uint);
+
+    /// <summary>
+    /// The length in bytes of the authenticator model identifier.
+    /// </summary>
     private const int AaguidLength = 16;
 
     /// <summary>
@@ -168,6 +202,13 @@ internal readonly record struct WebAuthnAuthenticatorData
         return true;
     }
 
+    /// <summary>
+    /// Measures the CBOR item at the start of the data.
+    /// </summary>
+    /// <param name="data">The data that starts with a CBOR item.</param>
+    /// <param name="length">The length in bytes of the item.</param>
+    /// <returns><see langword="true"/> when the data starts with a well formed item; otherwise,
+    /// <see langword="false"/>.</returns>
     private static bool TryMeasureItem(ReadOnlyMemory<byte> data, out int length)
     {
         length = 0;
@@ -185,6 +226,12 @@ internal readonly record struct WebAuthnAuthenticatorData
         }
     }
 
+    /// <summary>
+    /// Checks that the data is exactly one CBOR map of extensions.
+    /// </summary>
+    /// <param name="data">The extension data.</param>
+    /// <returns><see langword="true"/> when the data is one well formed map and nothing else; otherwise,
+    /// <see langword="false"/>.</returns>
     private static bool TryReadExtensions(ReadOnlyMemory<byte> data)
     {
         try

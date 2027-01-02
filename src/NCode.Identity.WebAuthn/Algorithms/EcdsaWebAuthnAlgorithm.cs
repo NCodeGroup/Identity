@@ -43,6 +43,13 @@ internal sealed class EcdsaWebAuthnAlgorithm(
         return key.VerifyData(data, p1363, hash);
     }
 
+    /// <summary>
+    /// Converts a DER encoded ECDSA signature to the fixed-width form that the key verifies.
+    /// </summary>
+    /// <param name="der">The DER encoded signature.</param>
+    /// <param name="p1363">The destination of the fixed-width signature.</param>
+    /// <returns><see langword="true"/> when the signature is well formed and fits the curve; otherwise,
+    /// <see langword="false"/>.</returns>
     private bool TryConvertDerToP1363(ReadOnlySpan<byte> der, Span<byte> p1363)
     {
         try
@@ -66,6 +73,12 @@ internal sealed class EcdsaWebAuthnAlgorithm(
         }
     }
 
+    /// <summary>
+    /// Copies a DER integer right-aligned into a fixed-width field.
+    /// </summary>
+    /// <param name="value">The DER integer.</param>
+    /// <param name="destination">The fixed-width field.</param>
+    /// <returns><see langword="true"/> when the integer fits the field; otherwise, <see langword="false"/>.</returns>
     private static bool TryCopyInteger(ReadOnlySpan<byte> value, Span<byte> destination)
     {
         // a DER integer is signed and gets a leading zero byte when its high bit is set

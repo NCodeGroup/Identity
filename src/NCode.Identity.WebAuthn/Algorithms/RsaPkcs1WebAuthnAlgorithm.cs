@@ -12,6 +12,9 @@ namespace NCode.Identity.WebAuthn.Algorithms;
 // See ADR-1568.
 internal sealed class RsaPkcs1WebAuthnAlgorithm : IWebAuthnSignatureAlgorithm
 {
+    /// <summary>
+    /// The smallest RSA key size in bits that the algorithm accepts.
+    /// </summary>
     private const int MinimumKeySizeBits = 2048;
 
     /// <inheritdoc />

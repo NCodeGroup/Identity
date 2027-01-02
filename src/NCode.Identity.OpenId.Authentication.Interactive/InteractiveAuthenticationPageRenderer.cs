@@ -104,6 +104,17 @@ internal static class InteractiveAuthenticationPageRenderer
     public const string SecondFactorFormAction = "login/second-factor";
 
     /// <summary>
+    /// The path of the enrollment page of a sign-in, relative to the surface the page's base names.
+    /// </summary>
+    public const string LoginEnrollFormAction = "login/enroll";
+
+    /// <summary>
+    /// The path of the page that sets a second factor up during a sign-in, relative to the surface the page's base
+    /// names.
+    /// </summary>
+    public const string LoginEnrollSetupFormAction = "login/enroll/setup";
+
+    /// <summary>
     /// The path of the security page, relative to the surface the page's base names.
     /// </summary>
     public const string SecurityPageHref = "security";
@@ -909,7 +920,9 @@ internal static class InteractiveAuthenticationPageRenderer
             }
         }
 
-        Write(writer, "<form method=\"post\" action=\"" + SecurityEnrollFormAction + "\">");
+        Write(writer, "<form method=\"post\" action=\"");
+        WriteEncoded(writer, view.FormAction);
+        Write(writer, "\">");
         WriteTokenFields(writer, form, locale);
         Write(writer, "<input type=\"hidden\" name=\"" + KindFieldName + "\" value=\"");
         WriteEncoded(writer, view.Kind);
@@ -956,9 +969,54 @@ internal static class InteractiveAuthenticationPageRenderer
             WriteEncoded(writer, messages.SecurityEnrollButton);
         }
 
-        Write(writer, "</button></form><p><a href=\"" + SecurityPageHref + "\">");
-        WriteEncoded(writer, messages.SecurityTitle);
-        Write(writer, "</a></p></main>");
+        Write(writer, "</button></form>");
+        if (view.FormAction == SecurityEnrollFormAction)
+        {
+            Write(writer, "<p><a href=\"" + SecurityPageHref + "\">");
+            WriteEncoded(writer, messages.SecurityTitle);
+            Write(writer, "</a></p>");
+        }
+
+        Write(writer, "</main>");
+        WriteTail(writer, frame);
+    }
+
+    /// <summary>
+    /// Renders the enrollment page of a sign-in: a native form POST to the enrollment endpoint with a button per kind
+    /// the end user can set up, each carrying the kind as the <c>kind</c> field and the antiforgery token.
+    /// </summary>
+    /// <param name="writer">The buffer the page is written to.</param>
+    /// <param name="frame">The document the page is written into.</param>
+    /// <param name="form">The form the page posts.</param>
+    /// <param name="options">The kinds the end user can set up, each with its label.</param>
+    // See ADR-1566.
+    public static void RenderSignInEnrollPage(
+        IBufferWriter<char> writer,
+        InteractivePageFrame frame,
+        InteractivePageForm form,
+        IReadOnlyList<InteractiveSecondFactorOption> options
+    )
+    {
+        var locale = frame.Locale;
+        var messages = locale.Messages;
+        WriteHead(writer, frame, messages.SecurityAddTitle);
+        Write(
+            writer,
+            "<main class=\"auth-card\" id=\"login-enroll\"><form method=\"post\" action=\""
+                + LoginEnrollFormAction
+                + "\"><h1>"
+        );
+        WriteEncoded(writer, messages.SecurityAddTitle);
+        Write(writer, "</h1>");
+        WriteError(writer, form.ErrorMessage);
+        WriteAntiforgeryField(writer, form);
+        Write(writer, "<input type=\"hidden\" name=\"" + UiLocalesFieldName + "\" value=\"");
+        WriteEncoded(writer, locale.LanguageTag);
+        Write(writer, "\" /><p>");
+        WriteEncoded(writer, messages.EnrollRequiredPrompt);
+        Write(writer, "</p>");
+        WriteKindButtons(writer, options);
+        Write(writer, "</form></main>");
         WriteTail(writer, frame);
     }
 

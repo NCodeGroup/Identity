@@ -133,6 +133,17 @@ public static class InteractiveAuthenticationDefaults
     public const string LoginSecondFactorPath = "/account/login/second-factor";
 
     /// <summary>
+    /// The request path of the enrollment page, where an end user whose tenant requires a second factor and who has
+    /// none chooses the kind to set up.
+    /// </summary>
+    public const string LoginEnrollPath = "/account/login/enroll";
+
+    /// <summary>
+    /// The request path of the page that sets the chosen second factor up during a sign-in.
+    /// </summary>
+    public const string LoginEnrollSetupPath = "/account/login/enroll/setup";
+
+    /// <summary>
     /// The request path of the self-service email page, where the end user verifies their email address.
     /// </summary>
     public const string EmailPath = "/account/email";

@@ -1,4 +1,6 @@
 #nullable enable
+const NCode.Identity.OpenId.Authentication.Interactive.InteractiveAuthenticationDefaults.LoginEnrollPath = "/account/login/enroll" -> string!
+const NCode.Identity.OpenId.Authentication.Interactive.InteractiveAuthenticationDefaults.LoginEnrollSetupPath = "/account/login/enroll/setup" -> string!
 const NCode.Identity.OpenId.Authentication.Interactive.InteractiveAuthenticationDefaults.LoginSecondFactorPath = "/account/login/second-factor" -> string!
 const NCode.Identity.OpenId.Authentication.Interactive.InteractiveAuthenticationDefaults.SecurityConfirmPath = "/account/security/confirm" -> string!
 const NCode.Identity.OpenId.Authentication.Interactive.InteractiveAuthenticationDefaults.SecurityEnrollBeginPath = "/account/security/enroll/begin" -> string!

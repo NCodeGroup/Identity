@@ -367,6 +367,51 @@ public sealed class InteractiveSecurityPageRendererTests
         Assert.DoesNotContain("setup-key", html);
     }
 
+    [Fact]
+    public void RenderSignInEnrollPage_Kinds_OffersEachAndPostsToTheEnrollment()
+    {
+        var writer = new ArrayBufferWriter<char>();
+        InteractiveAuthenticationPageRenderer.RenderSignInEnrollPage(writer, Frame, Form, [TotpOption]);
+        var html = writer.WrittenSpan.ToString();
+
+        AssertContains("<main class=\"auth-card\" id=\"login-enroll\">", html);
+        AssertContains("<form method=\"post\" action=\"login/enroll\">", html);
+        AssertContains("Xx security add title", html);
+        AssertContains("Xx EnrollRequiredPrompt", html);
+        AssertContains("name=\"kind\" type=\"submit\" value=\"totp\"", html);
+        AssertContains("Authenticator &lt;app&gt;", html);
+        AssertContains(TokenField, html);
+        AssertContains(LocaleField, html);
+    }
+
+    [Fact]
+    public void RenderSecurityEnrollPage_SignInFormAction_PostsThereWithoutTheSecurityLink()
+    {
+        using var setup = new InteractiveSecondFactorSetup(
+            Secret.Create("ABCD EFGH".AsSpan()),
+            Secret.Create("otpauth://totp/a:b?secret=ABCDEFGH&issuer=a".AsSpan())
+        );
+        var writer = new ArrayBufferWriter<char>();
+        InteractiveAuthenticationPageRenderer.RenderSecurityEnrollPage(
+            writer,
+            Frame,
+            Form,
+            new InteractiveSecurityEnrollView(
+                "totp",
+                "Authenticator app",
+                "flow-1",
+                40,
+                setup,
+                InteractiveAuthenticationPageRenderer.LoginEnrollSetupFormAction
+            )
+        );
+        var html = writer.WrittenSpan.ToString();
+
+        AssertContains("<form method=\"post\" action=\"login/enroll/setup\">", html);
+        AssertLacks("action=\"security/enroll\"", html);
+        AssertLacks("<a href=\"security\">", html);
+    }
+
     #endregion
 
     #region RenderRecoveryCodesPage Tests

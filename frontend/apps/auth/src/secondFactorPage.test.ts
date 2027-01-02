@@ -37,6 +37,7 @@ describe('readSecondFactorPage', () => {
         lastUsedWhen: '2027-01-02T10:00:00Z',
         isSuspended: false,
         isRegisteredElsewhere: false,
+        remainingCodes: null,
       },
       {
         credentialId: 'c2',
@@ -46,6 +47,7 @@ describe('readSecondFactorPage', () => {
         lastUsedWhen: null,
         isSuspended: true,
         isRegisteredElsewhere: false,
+        remainingCodes: null,
       },
     ]);
     expect(page.kinds).toEqual([
@@ -53,6 +55,25 @@ describe('readSecondFactorPage', () => {
       { kind: 'passkey', displayName: 'Passkey' },
     ]);
     expect(page.setup).toBeNull();
+  });
+
+  it('reads the recovery codes, the codes left and the missing notice', () => {
+    const shown = readSecondFactorPage(
+      pageOf(`<main id="recovery-codes-page"><h1>Recovery codes</h1><p>Save them.</p>
+        <ol id="recovery-codes"><li><code>aaaa-1111</code></li><li><code>bbbb-2222</code></li></ol></main>`),
+    );
+    expect(shown.recoveryCodes).toEqual(['aaaa-1111', 'bbbb-2222']);
+    expect(shown.recoveryCodesKindName).toBe('Recovery codes');
+    expect(shown.isMissingRecoveryCodes).toBe(false);
+
+    const listed = readSecondFactorPage(
+      pageOf(`<main><ul id="second-factors"><li data-credential-id="c1"><strong>Codes</strong>
+        <span>Recovery codes</span><br><span data-remaining-codes="7">7 recovery codes left</span></li></ul>
+        <p id="recovery-codes-missing">None.</p></main>`),
+    );
+    expect(listed.recoveryCodes).toEqual([]);
+    expect(listed.factors[0]?.remainingCodes).toBe(7);
+    expect(listed.isMissingRecoveryCodes).toBe(true);
   });
 
   it('reads what the confirmation page asks for and where it returns to', () => {

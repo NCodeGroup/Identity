@@ -16,6 +16,8 @@ export type ServerSecondFactor = {
   readonly isSuspended: boolean;
   /** Whether it is a passkey registered for another address of the service, which this address cannot use. */
   readonly isRegisteredElsewhere: boolean;
+  /** The number of recovery codes it has left, or `null` when it is no set of recovery codes. */
+  readonly remainingCodes: number | null;
 };
 
 /** A kind of second factor the page offers. */
@@ -69,6 +71,12 @@ export type ServerSecondFactorPage = {
   readonly webauthnOptions: string | null;
   /** What sets a second factor up, or `null` on every other page. */
   readonly setup: ServerSecondFactorSetup | null;
+  /** The recovery codes the page shows once, or an empty list on every other page. */
+  readonly recoveryCodes: readonly string[];
+  /** The name of the kind the page of recovery codes shows, or an empty text on every other page. */
+  readonly recoveryCodesKindName: string;
+  /** Whether the security page says that the account holds no recovery codes. */
+  readonly isMissingRecoveryCodes: boolean;
 };
 
 /** The state of a page that is no second-factor page. */
@@ -83,6 +91,9 @@ export const EMPTY_SECOND_FACTOR_PAGE: ServerSecondFactorPage = {
   kind: null,
   webauthnOptions: null,
   setup: null,
+  recoveryCodes: [],
+  recoveryCodesKindName: '',
+  isMissingRecoveryCodes: false,
 };
 
 /** The text of the element the selector finds, or an empty text when it finds none. */
@@ -102,6 +113,12 @@ function momentOf(item: Element, moment: string): string | null {
   return item.querySelector(`time[data-moment="${moment}"]`)?.getAttribute('datetime') ?? null;
 }
 
+/** The number in the item's `data-remaining-codes`, or `null` when the item has none. */
+function remainingCodesOf(item: Element): number | null {
+  const value = item.querySelector('[data-remaining-codes]')?.getAttribute('data-remaining-codes');
+  return value == null ? null : Number(value);
+}
+
 /** Reads the state of a second-factor page the host rendered into the given container. */
 export function readSecondFactorPage(container: HTMLElement): ServerSecondFactorPage {
   const factors = Array.from(container.querySelectorAll('li[data-credential-id]')).map((item) => ({
@@ -113,6 +130,7 @@ export function readSecondFactorPage(container: HTMLElement): ServerSecondFactor
     lastUsedWhen: momentOf(item, 'last-used'),
     isSuspended: item.hasAttribute('data-suspended'),
     isRegisteredElsewhere: item.hasAttribute('data-registered-elsewhere'),
+    remainingCodes: remainingCodesOf(item),
   }));
   const kinds = Array.from(
     container.querySelectorAll<HTMLButtonElement>(`button[name="${KIND_FIELD}"]`),
@@ -123,6 +141,10 @@ export function readSecondFactorPage(container: HTMLElement): ServerSecondFactor
   }));
   const setupUri = container.querySelector('#setup-uri');
   const webauthnOptions = container.querySelector('#webauthn-options');
+  const recoveryCodes = Array.from(container.querySelectorAll('#recovery-codes code')).map(
+    // An element's textContent is never null.
+    (code) => code.textContent!,
+  );
   const factorName = container.querySelector<HTMLInputElement>('#factor-name');
 
   return {
@@ -150,5 +172,8 @@ export function readSecondFactorPage(container: HTMLElement): ServerSecondFactor
             webauthnOptions: webauthnOptions?.getAttribute('data-webauthn-options') ?? null,
           }
         : null,
+    recoveryCodes,
+    recoveryCodesKindName: recoveryCodes.length > 0 ? textOf(container, 'h1') : '',
+    isMissingRecoveryCodes: container.querySelector('#recovery-codes-missing') !== null,
   };
 }

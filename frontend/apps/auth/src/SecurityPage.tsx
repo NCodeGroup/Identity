@@ -27,6 +27,8 @@ export type SecurityPageProps = {
   readonly factors: readonly ServerSecondFactor[];
   /** The kinds the end-user can add a second factor of. */
   readonly kinds: readonly ServerSecondFactorKind[];
+  /** Whether the account holds no recovery codes, so the page points to them. */
+  readonly isMissingRecoveryCodes?: boolean;
   /** The `status` query value, which reports a completed change. */
   readonly status?: string | null;
   /** A human-readable error to show above the list, or `null` when none. */
@@ -44,6 +46,7 @@ export function SecurityPage({
   antiforgeryToken,
   factors,
   kinds,
+  isMissingRecoveryCodes,
   status,
   errorMessage,
   productName,
@@ -83,6 +86,12 @@ export function SecurityPage({
           ))}
         </Stack>
       )}
+
+      {isMissingRecoveryCodes ? (
+        <Typography id="recovery-codes-missing" variant="body2">
+          {text.recoveryCodesMissing}
+        </Typography>
+      ) : null}
 
       {kinds.length > 0 ? (
         <Stack
@@ -130,6 +139,11 @@ function FactorItem({
       <Typography variant="body2" sx={{ color: 'text.secondary' }}>
         {text.lastUsed}: {factor.lastUsedWhen ? format(factor.lastUsedWhen) : text.neverUsed}
       </Typography>
+      {factor.remainingCodes !== null ? (
+        <Typography variant="body2" sx={{ color: 'text.secondary' }}>
+          {text.recoveryCodesRemaining(factor.remainingCodes)}
+        </Typography>
+      ) : null}
       {factor.isSuspended ? <Alert severity="warning">{text.suspended}</Alert> : null}
       {factor.isRegisteredElsewhere ? (
         <Typography variant="body2" sx={{ color: 'text.secondary' }}>

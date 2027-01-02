@@ -233,6 +233,7 @@ describe('resolveRoute', () => {
             lastUsedWhen: null,
             isSuspended: false,
             isRegisteredElsewhere: false,
+            remainingCodes: null,
           },
         ],
       }),

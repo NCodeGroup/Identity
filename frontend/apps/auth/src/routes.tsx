@@ -10,6 +10,7 @@ import { AuthorizedAppsPage } from './AuthorizedAppsPage.js';
 import { EmailPage } from './EmailPage.js';
 import { ForgotPasswordPage } from './ForgotPasswordPage.js';
 import { PasswordPage } from './PasswordPage.js';
+import { RecoveryCodesPage } from './RecoveryCodesPage.js';
 import { ResetPasswordPage } from './ResetPasswordPage.js';
 import { SecondFactorChooserPage } from './SecondFactorChooserPage.js';
 import { SecurityConfirmPage } from './SecurityConfirmPage.js';
@@ -35,6 +36,8 @@ import {
   isSecurityEnrollPath,
   isSecurityPath,
   isSessionsPath,
+  resolveSurfacePath,
+  SECURITY_ENROLL_BEGIN_ACTION,
 } from './params.js';
 import { EMPTY_SERVER_PAGE, type ServerPage } from './serverPage.js';
 import type { Messages } from './i18n/messages.js';
@@ -160,6 +163,20 @@ const ROUTES: readonly Route[] = [
     ),
   },
   {
+    // The host shows a new set of recovery codes in the response to the post that begins the enrollment.
+    match: (pathname) =>
+      pathname.replace(/\/+$/, '') === resolveSurfacePath(SECURITY_ENROLL_BEGIN_ACTION),
+    render: (context) => {
+      const { recoveryCodes, recoveryCodesKindName } = (context.serverPage ?? EMPTY_SERVER_PAGE)
+        .secondFactor;
+      return recoveryCodes.length > 0 ? (
+        <RecoveryCodesPage kindName={recoveryCodesKindName} codes={recoveryCodes} />
+      ) : (
+        renderLogin(context)
+      );
+    },
+  },
+  {
     match: isSecurityEnrollPath,
     render: (context) => {
       const { antiforgeryToken, errorCode, messages, serverPage = EMPTY_SERVER_PAGE } = context;
@@ -194,6 +211,7 @@ const ROUTES: readonly Route[] = [
         antiforgeryToken={antiforgeryToken}
         factors={serverPage.secondFactor.factors}
         kinds={serverPage.secondFactor.kinds}
+        isMissingRecoveryCodes={serverPage.secondFactor.isMissingRecoveryCodes}
         status={status ?? null}
         errorMessage={describeSecurityError(errorCode ?? null, messages)}
         {...productNameOf(branding)}

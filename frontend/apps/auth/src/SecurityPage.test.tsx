@@ -14,6 +14,7 @@ const phone = {
   lastUsedWhen: '2027-01-02T10:00:00Z',
   isSuspended: false,
   isRegisteredElsewhere: false,
+  remainingCodes: null,
 };
 
 function renderPage(props: Partial<SecurityPageProps>) {
@@ -27,6 +28,21 @@ function renderPage(props: Partial<SecurityPageProps>) {
 }
 
 describe('SecurityPage', () => {
+  it('shows the codes left', () => {
+    renderPage({ factors: [{ ...phone, remainingCodes: 7 }] });
+
+    expect(screen.getByText(en.security.recoveryCodesRemaining(7))).toBeInTheDocument();
+  });
+
+  it('points to recovery codes when none are held', () => {
+    const { container } = renderPage({ factors: [phone], isMissingRecoveryCodes: true });
+
+    expect(container.querySelector('#recovery-codes-missing')).toHaveTextContent(
+      en.security.recoveryCodesMissing,
+    );
+    expect(screen.queryByText(en.security.recoveryCodesRemaining(7))).not.toBeInTheDocument();
+  });
+
   it('says that there is no second factor and offers the kinds to add', () => {
     const { container } = renderPage({
       kinds: [{ kind: 'totp', displayName: 'Authenticator app' }],

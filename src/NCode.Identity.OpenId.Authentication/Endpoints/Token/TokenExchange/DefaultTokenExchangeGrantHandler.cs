@@ -155,7 +155,8 @@ internal class DefaultTokenExchangeGrantHandler(
         }
 
         // A token that an upstream provider issued, or that the tenant issued for one, never begins a refresh-token
-        // family, and the token issued for it expires no later than the token it was exchanged for. See ADR-1565.
+        // family. An exchange of a token the tenant issued for one issues a token that expires no later than it, while
+        // the first exchange of an upstream token is bounded by the issued token's own lifetime alone. See ADR-1565.
         var carriesPresentedClaim =
             !isPresentedToken && IsPresentedTokenIssuedByTenant(subjectResult.Payload);
         DateTimeOffset? expiresNoLaterThan = null;

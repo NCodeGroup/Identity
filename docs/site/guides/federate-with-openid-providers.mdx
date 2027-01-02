@@ -165,10 +165,11 @@ grant_type=urn:ietf:params:oauth:grant-type:token-exchange
 &subject_token_type=urn:ietf:params:oauth:token-type:access_token
 ```
 
-The issued token carries `urn:ncode:identity:presented` as `true`, gets no refresh token, and expires no later than the
-subject token. A token the server refuses, because its issuer is unknown, its connection is disabled, lacks the use or
-isn't listed for the client, or its audience, type, signature or lifetime is wrong, is answered `invalid_request` with
-one description that names no reason. A request for a refresh token is refused the same way.
+The issued token carries `urn:ncode:identity:presented` as `true` and gets no refresh token. An exchange of that token
+issues one that expires no later than it. A token the server refuses, because its issuer is unknown, its connection is
+disabled, lacks the use or isn't listed for the client, or its audience, type, signature or lifetime is wrong, is
+answered `invalid_request` with one description that names no reason. A request for a refresh token is refused the same
+way.
 
 ## Use an upstream token as an assertion
 

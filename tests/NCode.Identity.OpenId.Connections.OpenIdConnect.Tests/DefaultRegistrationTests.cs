@@ -89,8 +89,8 @@ public class DefaultRegistrationTests : BaseTests
         var handler = serviceProvider
             .GetRequiredService<IHttpMessageHandlerFactory>()
             .CreateHandler(OpenIdClientDefaults.UpstreamHttpClientName);
-        while (handler is DelegatingHandler delegating)
-            handler = delegating.InnerHandler!;
+        while (handler is DelegatingHandler { InnerHandler: { } inner })
+            handler = inner;
         var socketsHandler = Assert.IsType<SocketsHttpHandler>(handler);
         Assert.NotNull(socketsHandler.ConnectCallback);
 

@@ -57,14 +57,11 @@ public class DefaultConnectionResolverTests : BaseTests
         ) => throw new NotSupportedException();
     }
 
-    private sealed class TestStrategy(
-        string name,
-        string signInMethod = ConnectionSignInMethods.Password
-    ) : IConnectionStrategy
+    private sealed class TestStrategy(string name) : IConnectionStrategy
     {
         public string Name { get; } = name;
 
-        public string SignInMethod { get; } = signInMethod;
+        public string SignInMethod => ConnectionSignInMethods.Password;
 
         public IReadOnlyCollection<string> CredentialOptions => [];
 

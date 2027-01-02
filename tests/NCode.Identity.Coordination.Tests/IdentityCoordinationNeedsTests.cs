@@ -14,7 +14,7 @@ public sealed class IdentityCoordinationNeedsTests
             .GetProperties(BindingFlags.Public | BindingFlags.Static)
             .Where(property => property.PropertyType == typeof(FeatureRequirement))
             .OrderBy(property => property.MetadataToken)
-            .Select(property => (FeatureRequirement)property.GetValue(null)!);
+            .Select(property => Assert.IsType<FeatureRequirement>(property.GetValue(null)));
 
     #region All Property Tests
 

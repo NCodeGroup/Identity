@@ -102,9 +102,9 @@ delivery, which signs, and an update, a rotation or a removal of a stream read t
 `GetOrDefaultAsync`, and the rewrap of a master key's data reads the protected values through
 `GetProtectedSigningSecretPageAsync`.
 
-`IClientStore.GetPageAsync`, `IResourceServerStore.GetPageAsync` and `IConnectionStore.GetAllAsync` answer the full
-DTOs, because the tenant transfer exports the secrets they return. `ITenantStore` and `IAuditStreamStore` have no list
-read that answers a full `PersistedTenant` or `PersistedAuditStream`, since no reader uses one.
+`IClientStore.GetPageAsync`, `IResourceServerStore.GetPageAsync`, `IAuditStreamStore.GetPageAsync` and
+`IConnectionStore.GetAllAsync` answer the full DTOs, because the tenant transfer exports the secrets they return.
+`ITenantStore` has no list read that answers a full `PersistedTenant`, since no reader uses one.
 
 ### Evolving criteria
 

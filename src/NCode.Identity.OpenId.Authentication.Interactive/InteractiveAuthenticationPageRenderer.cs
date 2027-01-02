@@ -276,9 +276,9 @@ internal static class InteractiveAuthenticationPageRenderer
         string displayName
     )
     {
-        var escapedName = Uri.EscapeDataString(name);
         Write(writer, "<form method=\"post\" action=\"");
-        WriteEncoded(writer, frame.SurfaceBase + "connections/" + escapedName + "/start");
+        var startPath = InteractiveConnectionPaths.GetStartPathFromSurface(name);
+        WriteEncoded(writer, frame.SurfaceBase + startPath);
         Write(writer, "\">");
         WriteHiddenFields(writer, form, frame.Locale);
         Write(writer, "<button id=\"connection-");

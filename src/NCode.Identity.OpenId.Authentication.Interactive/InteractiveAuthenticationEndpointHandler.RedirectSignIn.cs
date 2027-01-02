@@ -4,6 +4,7 @@
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Primitives;
 using NCode.Identity.AspNetCore;
 using NCode.Identity.OpenId.Authentication.Connections;
 using NCode.Identity.OpenId.Authentication.Interactive.Logging;
@@ -219,9 +220,21 @@ internal sealed partial class InteractiveAuthenticationEndpointHandler
         );
         var hasCookie = !string.IsNullOrEmpty(browserSecret);
 
-        var values = isPost
-            ? (await httpContext.Request.ReadFormAsync(cancellationToken)).ToList()
-            : httpContext.Request.Query.ToList();
+        List<KeyValuePair<string, StringValues>> values;
+        if (isPost)
+        {
+            var form = await httpContext.Request.TryReadFormAsync(cancellationToken);
+            if (form is null)
+            {
+                return CreateSignInExpiredPage(httpContext, name);
+            }
+
+            values = form.ToList();
+        }
+        else
+        {
+            values = httpContext.Request.Query.ToList();
+        }
 
         // A posted response crosses sites, so the browser sends no Lax cookie with it: the surface posts the same
         // fields once from its own origin.
@@ -388,10 +401,7 @@ internal sealed partial class InteractiveAuthenticationEndpointHandler
     // Host, then the connection's callback path.
     private static string BuildCallbackUri(OpenIdContext openIdContext, string connectionName) =>
         openIdContext.Tenant.Issuer.TrimEnd('/')
-        + InteractiveAuthenticationDefaults.BasePath
-        + "/connections/"
-        + Uri.EscapeDataString(connectionName)
-        + "/callback";
+        + InteractiveConnectionPaths.GetCallbackPath(connectionName);
 
     private InteractivePageFrame CreateStandalonePageFrame(
         HttpContext httpContext,
@@ -431,7 +441,7 @@ internal sealed partial class InteractiveAuthenticationEndpointHandler
 
     private IResult CreateSelfPostPage(
         HttpContext httpContext,
-        List<KeyValuePair<string, Microsoft.Extensions.Primitives.StringValues>> values
+        List<KeyValuePair<string, StringValues>> values
     )
     {
         var fields = new List<KeyValuePair<string, string>>();

@@ -9,6 +9,12 @@ namespace NCode.Identity.AspNetCore.Tests;
 
 public class FormRequestExtensionsTests : BaseTests
 {
+    private const string MultipartContentType = "multipart/form-data; boundary=b";
+
+    // A multipart section whose closing boundary never comes.
+    private const string UnclosedMultipartBody =
+        "--b\r\nContent-Disposition: form-data; name=\"a\"\r\n\r\n1";
+
     private static UTF8Encoding StrictUtf8 { get; } =
         new(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
 
@@ -56,6 +62,27 @@ public class FormRequestExtensionsTests : BaseTests
         var form = await request.TryReadFormAsync(CancellationToken.None);
 
         Assert.Null(form);
+    }
+
+    [Fact]
+    public async Task TryReadFormAsync_WhenAMultipartBodyEndsBeforeItsClosingBoundary_ReturnsNull()
+    {
+        var request = CreateRequest(MultipartContentType, UnclosedMultipartBody);
+
+        var form = await request.TryReadFormAsync(CancellationToken.None);
+
+        Assert.Null(form);
+    }
+
+    [Fact]
+    public async Task TryReadFormAsync_WhenTheClientAbortedTheRequest_ThrowsIOException()
+    {
+        var request = CreateRequest(MultipartContentType, UnclosedMultipartBody);
+        request.HttpContext.RequestAborted = new CancellationToken(canceled: true);
+
+        await Assert.ThrowsAnyAsync<IOException>(async () =>
+            await request.TryReadFormAsync(CancellationToken.None)
+        );
     }
 
     #endregion

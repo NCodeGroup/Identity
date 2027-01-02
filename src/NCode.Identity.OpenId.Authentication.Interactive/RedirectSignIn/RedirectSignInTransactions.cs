@@ -6,6 +6,7 @@ using System.Text.Json;
 using Microsoft.Extensions.Options;
 using NCode.Buffers;
 using NCode.Coordination;
+using NCode.Identity.Coordination;
 
 namespace NCode.Identity.OpenId.Authentication.Interactive.RedirectSignIn;
 
@@ -67,17 +68,6 @@ internal class RedirectSignInTransactions(
     /// <returns>32 random bytes as 43 base64url characters.</returns>
     public static string CreateBrowserSecret() =>
         BinaryTextEncoding.CreateRandomString(RandomByteCount, BinaryTextFormat.Base64UrlStrict);
-
-    /// <summary>
-    /// Gets the keyspace of a tenant: the host's cluster and keyspace segments, then the tenant's identifier.
-    /// </summary>
-    /// <param name="tenantId">The identifier of the tenant.</param>
-    /// <returns>The keyspace.</returns>
-    private Keyspace ForTenant(string tenantId)
-    {
-        var options = HostOptions.Value;
-        return new Keyspace(options.Cluster, [.. options.KeyspaceSegments, tenantId]);
-    }
 
     /// <summary>
     /// Derives the key of a transaction's record from its state.
@@ -267,7 +257,8 @@ internal class RedirectSignInTransactions(
         ArgumentNullException.ThrowIfNull(transaction);
 
         var recordKey = DeriveRecordKey(state);
-        var key = ForTenant(tenantId).CreateKey(KeyPurpose, recordKey);
+        var keyspace = CoordinationKeyspaces.ForTenant(HostOptions.Value, tenantId);
+        var key = CoordinationKeys.Create(keyspace, KeyPurpose, recordKey);
 
         using var lease = Protect(
             recordKey,
@@ -324,7 +315,8 @@ internal class RedirectSignInTransactions(
         }
 
         var recordKey = DeriveRecordKey(state);
-        var key = ForTenant(tenantId).CreateKey(KeyPurpose, recordKey);
+        var keyspace = CoordinationKeyspaces.ForTenant(HostOptions.Value, tenantId);
+        var key = CoordinationKeys.Create(keyspace, KeyPurpose, recordKey);
 
         // The record is taken before it is decrypted, so a wrong browser secret spends it.
         var taken = await RecordService.TakeAsync(key, options: null, cancellationToken);

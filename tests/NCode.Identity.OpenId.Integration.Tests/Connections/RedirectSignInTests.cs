@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 using System.Net;
+using System.Net.Http.Headers;
 using System.Security.Claims;
 using System.Text.Json;
 using System.Web;
@@ -888,6 +889,45 @@ public class RedirectSignInTests
             browserSecret: null,
             CancellationToken.None
         );
+
+        await AssertSignInExpiredAsync(response, CancellationToken.None);
+    }
+
+    [Fact]
+    public async Task PostCallback_WhenTheBodyIsNotAForm_IsRefusedWithSignInExpired()
+    {
+        await using var factory = new RedirectConnectionApplicationFactory();
+        await SeedAsync(factory, CancellationToken.None);
+        var client = CreateClient(factory);
+        var (_, browserSecret) = await StartAsync(client, ReturnUrl, CancellationToken.None);
+
+        using var request = new HttpRequestMessage(HttpMethod.Post, CallbackPath);
+        request.Headers.Add("Cookie", $"{RedirectSignInCookieName}={browserSecret}");
+        request.Content = new StringContent("{}", SecureEncoding.UTF8, "application/json");
+        using var response = await client.SendAsync(request, CancellationToken.None);
+
+        await AssertSignInExpiredAsync(response, CancellationToken.None);
+    }
+
+    [Fact]
+    public async Task PostCallback_WhenTheFormBodyIsMalformed_IsRefusedWithSignInExpired()
+    {
+        await using var factory = new RedirectConnectionApplicationFactory();
+        await SeedAsync(factory, CancellationToken.None);
+        var client = CreateClient(factory);
+        var (_, browserSecret) = await StartAsync(client, ReturnUrl, CancellationToken.None);
+
+        // A multipart section whose closing boundary never comes.
+        using var request = new HttpRequestMessage(HttpMethod.Post, CallbackPath);
+        request.Headers.Add("Cookie", $"{RedirectSignInCookieName}={browserSecret}");
+        request.Content = new StringContent(
+            "--b\r\nContent-Disposition: form-data; name=\"code\"\r\n\r\nx",
+            SecureEncoding.UTF8
+        );
+        request.Content.Headers.ContentType = MediaTypeHeaderValue.Parse(
+            "multipart/form-data; boundary=b"
+        );
+        using var response = await client.SendAsync(request, CancellationToken.None);
 
         await AssertSignInExpiredAsync(response, CancellationToken.None);
     }

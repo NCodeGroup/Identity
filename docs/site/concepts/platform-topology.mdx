@@ -1,8 +1,14 @@
-# Platform topology and access
+---
+title: 'Platform topology and access'
+description: 'The map of a deployment: what each part of a platform is called, how the parts relate and who may manage each.'
+sidebar:
+  label: 'Platform topology'
+  order: 0
+---
 
 This page is the map of an NCode Identity deployment: what each part is called, how the parts relate and who may manage
-them. Start here, then read [Tenants and cells](https://identity.ncode.io/concepts/tenants-and-cells/) for how a request
-finds its tenant and how its data stays there.
+them. Start here, then read [Tenants and cells](/concepts/tenants-and-cells/) for how a request finds its tenant and how
+its data stays there.
 
 ## The model in one picture
 
@@ -11,6 +17,8 @@ one team's tenants can run in several cells, and one cell can hold tenants of ma
 
 ```mermaid
 flowchart LR
+    accTitle: Who owns a tenant and where it runs
+    accDescr: The team acme has the child team acme-web, which owns the tenants acme-test and acme-prod, and the team globex owns globex-prod. The tenant acme-test runs in the cell us-1, and acme-prod and globex-prod run in the cell eu-1.
     subgraph owns["Who owns it"]
         Acme["Team: acme"] --> Web["Child team: acme-web"]
         Globex["Team: globex"]
@@ -67,6 +75,8 @@ customer's tenant.
 
 ```mermaid
 flowchart TB
+    accTitle: The parts of a platform
+    accDescr: Platform administrators reach the control-plane cell, which holds the control-plane tenant and publishes teams, roles and public keys to the global directory, and the two make up the global plane. The directory's change feed reaches the workload cells us-1 and eu-1, each with its management tenant and customers' tenants, which end users and applications reach directly.
     Users["End users and applications"]
     Admins["Platform administrators"]
     subgraph platform["Platform"]
@@ -96,9 +106,9 @@ decides what an outage stops:
 | The control-plane cell | Sign-in to every customer's tenant, and each workload cell's management through its own administrators | Changes to the platform and its teams, and new sign-ins by platform administrators |
 | The global directory | Sign-in and management in every cell | Creating, deleting and moving tenants and teams |
 
-[ADR-1411](decisions/1411-a-platform-is-a-global-directory-over-independent-cells-and-a-cells-tenants-share-one-database.md)
+[ADR-1411](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1411-a-platform-is-a-global-directory-over-independent-cells-and-a-cells-tenants-share-one-database.md)
 decides the directory and its cells, and
-[ADR-1536](decisions/1536-a-platforms-global-plane-is-a-standalone-directory-and-a-dedicated-control-plane-cell-and-every-other-cell-runs-and-is-managed-on-its-own.md)
+[ADR-1536](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1536-a-platforms-global-plane-is-a-standalone-directory-and-a-dedicated-control-plane-cell-and-every-other-cell-runs-and-is-managed-on-its-own.md)
 the isolation of the global plane.
 
 ## Who may manage what
@@ -108,6 +118,8 @@ and at everything beneath it, and never above or beside it.
 
 ```mermaid
 flowchart TB
+    accTitle: Where each role is assigned
+    accDescr: GlobalAdmin is assigned at the platform, above a team with TeamAdmin and a cell with CellAdmin. A child team with TeamAdmin sits beneath the team, a tenant with TenantAdmin beneath both the child team and the cell, and a client and a resource server, each with its Owner, beneath the tenant.
     Platform["Platform<br/>GlobalAdmin"] --> Team["Team<br/>TeamAdmin"]
     Platform --> Cell["Cell<br/>CellAdmin"]
     Team --> Child["Child team<br/>TeamAdmin"]
@@ -136,10 +148,10 @@ In the example above, these people could manage these tenants:
 | `CellAdmin` at `eu-1` | No | Yes | Yes |
 | `TenantAdmin` at `acme-prod` | No | Yes | No |
 
-[ADR-1417](decisions/1417-management-authority-is-a-role-assignment-at-a-node-of-the-platform-team-and-tenant-hierarchy.md)
+[ADR-1417](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1417-management-authority-is-a-role-assignment-at-a-node-of-the-platform-team-and-tenant-hierarchy.md)
 decides the roles and the hierarchy, and
-[ADR-1426](decisions/1426-a-team-can-nest-beneath-a-parent-team-and-its-subtree-is-walked-depth-first.md) how teams
-nest.
+[ADR-1426](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1426-a-team-can-nest-beneath-a-parent-team-and-its-subtree-is-walked-depth-first.md)
+how teams nest.
 
 ## How a management request is checked
 
@@ -148,6 +160,8 @@ audience and grant nothing.
 
 ```mermaid
 flowchart LR
+    accTitle: How a management request is checked
+    accDescr: A management request without a valid token gets 401. With one, the node is taken from the route, and a caller without a role at the node or above it gets 403. For a caller with one, the resource is read, a missing resource gets 404, and otherwise the request is carried out.
     Request["Management<br/>request"] --> Token{"Valid<br/>token?"}
     Token -- No --> Unauthorized["401"]
     Token -- Yes --> Node["Take the node<br/>from the route"]
@@ -163,12 +177,11 @@ flowchart LR
   A token from a customer's tenant is refused.
 - *Why `403` comes first.* A caller without authority gets the same answer whether or not the resource exists, so it
   can't probe for names
-  ([ADR-1424](decisions/1424-a-management-route-authorizes-at-the-node-it-names-before-it-reads-through-replaceable-validators.md)).
+  ([ADR-1424](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1424-a-management-route-authorizes-at-the-node-it-names-before-it-reads-through-replaceable-validators.md)).
 - *How far a token reaches.* On a platform with a directory, every management token is bound to its client's key with
   DPoP, and each proof names one cell, so a cell can't reuse a token it receives at another cell.
 
-[Call the management API](https://identity.ncode.io/guides/call-the-management-api/) shows a request from start to
-finish.
+[Call the management API](/guides/call-the-management-api/) shows a request from start to finish.
 
 ## What keeps the parts apart
 
@@ -180,14 +193,13 @@ finish.
 | Between customers and the platform | The control-plane tenant signs in the platform's administrators. No customer's tenant can issue a token for the management API. |
 
 An end user's access to an application is a separate matter: the tenant signs the user in and issues the token, and the
-management roles on this page play no part in it. [Sign users in](https://identity.ncode.io/guides/sign-in-users/)
-covers it.
+management roles on this page play no part in it. [Sign users in](/guides/sign-in-users/) covers it.
 
 ## Where to go next
 
-- [Tenants and cells](https://identity.ncode.io/concepts/tenants-and-cells/): how a request finds its tenant, and how
-  the data stays there.
-- [Settings](https://identity.ncode.io/concepts/settings/): how a setting passes from the platform through the teams to
-  a tenant and its clients.
-- [Secrets and keys](https://identity.ncode.io/concepts/secrets-and-keys/): the keys that protect each tenant.
-- [Run tenants](https://identity.ncode.io/guides/run-tenants/): create a tenant in a team.
+- [Tenants and cells](/concepts/tenants-and-cells/): how a request finds its tenant, and how the data stays there.
+- [Settings](/concepts/settings/): how a setting passes from the platform through the teams to a tenant and its clients.
+- [Secrets and keys](/concepts/secrets-and-keys/): the keys that protect each tenant.
+- [Run tenants](/guides/run-tenants/): create a tenant in a team.
+
+

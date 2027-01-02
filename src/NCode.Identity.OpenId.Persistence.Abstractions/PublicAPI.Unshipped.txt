@@ -744,6 +744,46 @@ const NCode.Identity.OpenId.Persistence.TeamPaths.MaxDepth = 8 -> int
 NCode.Identity.OpenId.Persistence.TeamPaths
 static NCode.Identity.OpenId.Persistence.TeamPaths.Format(System.Collections.Generic.IEnumerable<string!>! teamIds) -> string!
 static NCode.Identity.OpenId.Persistence.TeamPaths.Parse(string! teamPath) -> System.Collections.Generic.IReadOnlyList<string!>!
+NCode.Identity.OpenId.Persistence.DataContracts.AuditStreamDeliveryProjection
+NCode.Identity.OpenId.Persistence.DataContracts.AuditStreamDeliveryProjection.AuditStreamDeliveryProjection() -> void
+NCode.Identity.OpenId.Persistence.DataContracts.AuditStreamDeliveryProjection.ConsecutiveFailures.get -> int
+NCode.Identity.OpenId.Persistence.DataContracts.AuditStreamDeliveryProjection.ConsecutiveFailures.init -> void
+NCode.Identity.OpenId.Persistence.DataContracts.AuditStreamDeliveryProjection.LastDeliveryTime.get -> System.DateTimeOffset?
+NCode.Identity.OpenId.Persistence.DataContracts.AuditStreamDeliveryProjection.LastDeliveryTime.init -> void
+NCode.Identity.OpenId.Persistence.DataContracts.AuditStreamDeliveryProjection.LastError.get -> string?
+NCode.Identity.OpenId.Persistence.DataContracts.AuditStreamDeliveryProjection.LastError.init -> void
+NCode.Identity.OpenId.Persistence.DataContracts.AuditStreamDeliveryProjection.LastFailureTime.get -> System.DateTimeOffset?
+NCode.Identity.OpenId.Persistence.DataContracts.AuditStreamDeliveryProjection.LastFailureTime.init -> void
+NCode.Identity.OpenId.Persistence.DataContracts.AuditStreamDeliveryProjection.NextAttemptTime.get -> System.DateTimeOffset
+NCode.Identity.OpenId.Persistence.DataContracts.AuditStreamDeliveryProjection.NextAttemptTime.init -> void
+NCode.Identity.OpenId.Persistence.DataContracts.AuditStreamSigningSecretProjection
+NCode.Identity.OpenId.Persistence.DataContracts.AuditStreamSigningSecretProjection.AuditStreamSigningSecretProjection() -> void
+NCode.Identity.OpenId.Persistence.DataContracts.AuditStreamSigningSecretProjection.CreatedTime.get -> System.DateTimeOffset
+NCode.Identity.OpenId.Persistence.DataContracts.AuditStreamSigningSecretProjection.CreatedTime.init -> void
+NCode.Identity.OpenId.Persistence.DataContracts.AuditStreamSigningSecretProjection.ExpiryTime.get -> System.DateTimeOffset?
+NCode.Identity.OpenId.Persistence.DataContracts.AuditStreamSigningSecretProjection.ExpiryTime.init -> void
+NCode.Identity.OpenId.Persistence.DataContracts.AuditStreamSigningSecretProjection.SecretId.get -> string!
+NCode.Identity.OpenId.Persistence.DataContracts.AuditStreamSigningSecretProjection.SecretId.init -> void
+NCode.Identity.OpenId.Persistence.DataContracts.AuditStreamSummaryProjection
+NCode.Identity.OpenId.Persistence.DataContracts.AuditStreamSummaryProjection.AuditStreamSummaryProjection() -> void
+NCode.Identity.OpenId.Persistence.DataContracts.AuditStreamSummaryProjection.ConcurrencyToken.get -> string!
+NCode.Identity.OpenId.Persistence.DataContracts.AuditStreamSummaryProjection.ConcurrencyToken.init -> void
+NCode.Identity.OpenId.Persistence.DataContracts.AuditStreamSummaryProjection.CreatedTime.get -> System.DateTimeOffset
+NCode.Identity.OpenId.Persistence.DataContracts.AuditStreamSummaryProjection.CreatedTime.init -> void
+NCode.Identity.OpenId.Persistence.DataContracts.AuditStreamSummaryProjection.Delivery.get -> NCode.Identity.OpenId.Persistence.DataContracts.AuditStreamDeliveryProjection?
+NCode.Identity.OpenId.Persistence.DataContracts.AuditStreamSummaryProjection.Delivery.init -> void
+NCode.Identity.OpenId.Persistence.DataContracts.AuditStreamSummaryProjection.DisplayName.get -> string!
+NCode.Identity.OpenId.Persistence.DataContracts.AuditStreamSummaryProjection.DisplayName.init -> void
+NCode.Identity.OpenId.Persistence.DataContracts.AuditStreamSummaryProjection.Endpoint.get -> string!
+NCode.Identity.OpenId.Persistence.DataContracts.AuditStreamSummaryProjection.Endpoint.init -> void
+NCode.Identity.OpenId.Persistence.DataContracts.AuditStreamSummaryProjection.IsEnabled.get -> bool
+NCode.Identity.OpenId.Persistence.DataContracts.AuditStreamSummaryProjection.IsEnabled.init -> void
+NCode.Identity.OpenId.Persistence.DataContracts.AuditStreamSummaryProjection.SigningSecrets.get -> System.Collections.Generic.IReadOnlyList<NCode.Identity.OpenId.Persistence.DataContracts.AuditStreamSigningSecretProjection!>!
+NCode.Identity.OpenId.Persistence.DataContracts.AuditStreamSummaryProjection.SigningSecrets.init -> void
+NCode.Identity.OpenId.Persistence.DataContracts.AuditStreamSummaryProjection.StreamId.get -> string!
+NCode.Identity.OpenId.Persistence.DataContracts.AuditStreamSummaryProjection.StreamId.init -> void
+NCode.Identity.OpenId.Persistence.DataContracts.AuditStreamSummaryProjection.TenantId.get -> string!
+NCode.Identity.OpenId.Persistence.DataContracts.AuditStreamSummaryProjection.TenantId.init -> void
 NCode.Identity.OpenId.Persistence.DataContracts.PersistedAuditStream
 NCode.Identity.OpenId.Persistence.DataContracts.PersistedAuditStream.ConcurrencyToken.get -> string!
 NCode.Identity.OpenId.Persistence.DataContracts.PersistedAuditStream.ConcurrencyToken.set -> void

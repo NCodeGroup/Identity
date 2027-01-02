@@ -25,6 +25,7 @@ using NCode.Identity.OpenId.Management.Endpoints;
 using NCode.Identity.OpenId.Persistence.DataContracts;
 using NCode.Identity.OpenId.Persistence.Stores;
 using NCode.Identity.OpenId.Persistence.Tenants;
+using NCode.Identity.Persistence;
 using NCode.Identity.Persistence.Stores;
 using NCode.Identity.Registration.AspNetCore;
 using NCode.Mediator;
@@ -87,7 +88,8 @@ internal class LocalAccountApiEndpointHandler(
     IPostCommitSecurityEffects postCommitSecurityEffects,
     IAmbientTenantAccessor ambientTenantAccessor,
     LocalAccountStoreCatalog localAccountStoreCatalog,
-    ControlPlaneDefaultConnectionReader defaultConnectionReader
+    ControlPlaneDefaultConnectionReader defaultConnectionReader,
+    TimeProvider timeProvider
 ) : ManagementApiEndpointHandler, IEndpointProvider
 {
     private const string PrincipalRoleRemovalReason = "principal role removal";
@@ -250,6 +252,7 @@ internal class LocalAccountApiEndpointHandler(
     private LocalAccountStoreCatalog LocalAccountStoreCatalog { get; } = localAccountStoreCatalog;
     private ControlPlaneDefaultConnectionReader DefaultConnectionReader { get; } =
         defaultConnectionReader;
+    private TimeProvider TimeProvider { get; } = timeProvider;
 
     /// <inheritdoc />
     public void Map(IEndpointRouteBuilder endpoints)
@@ -1697,7 +1700,12 @@ internal class LocalAccountApiEndpointHandler(
             found.Account.Email,
             removedKinds
         );
-        await tenantContext.Mediator.SendAsync(removedCommand, cancellationToken);
+        // The removal is committed, so its notice runs on its own bounded token. See ADR-1351.
+        await PostCommitWork.RunAsync(
+            TimeProvider,
+            static (state, token) => state.Mediator.SendAsync(state.Command, token),
+            (tenantContext.Mediator, Command: removedCommand)
+        );
 
         return TypedResults.NoContent();
     }

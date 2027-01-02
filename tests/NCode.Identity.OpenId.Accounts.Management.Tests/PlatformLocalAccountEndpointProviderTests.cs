@@ -75,7 +75,8 @@ public sealed class PlatformLocalAccountEndpointProviderTests : IDisposable
             postCommitSecurityEffects,
             ambientTenantAccessor,
             localAccountStoreCatalog,
-            defaultConnectionReader
+            defaultConnectionReader,
+            TimeProvider.System
         );
 
         var cellOptions = new CellOptions { IsControlPlane = isControlPlane };

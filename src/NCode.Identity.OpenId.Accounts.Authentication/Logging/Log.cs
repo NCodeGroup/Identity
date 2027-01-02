@@ -109,4 +109,23 @@ internal static partial class Log
         Exception? exception,
         string tenantId
     );
+
+    /// <summary>
+    /// Logs that the mail about removed second factors could not be queued.
+    /// </summary>
+    /// <param name="logger">The logger.</param>
+    /// <param name="exception">The failure.</param>
+    /// <param name="tenantId">The identifier of the tenant.</param>
+    /// <param name="localAccountId">The identifier of the local account.</param>
+    [LoggerMessage(
+        EventId = EventIds.SecondFactorsRemovedNoticeFailed,
+        Level = LogLevel.Error,
+        Message = "The mail about the removed second factors of local account '{LocalAccountId}' in tenant '{TenantId}' could not be queued."
+    )]
+    internal static partial void SecondFactorsRemovedNoticeFailed(
+        this ILogger logger,
+        Exception exception,
+        string tenantId,
+        string localAccountId
+    );
 }

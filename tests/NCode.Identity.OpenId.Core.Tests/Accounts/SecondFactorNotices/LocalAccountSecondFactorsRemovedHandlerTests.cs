@@ -1,6 +1,7 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: Apache-2.0
 
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Testing;
 using Microsoft.Extensions.Time.Testing;
 using Moq;
@@ -10,6 +11,7 @@ using NCode.Identity.OpenId.Authentication.Interactive;
 using NCode.Identity.OpenId.Authentication.SecondFactors;
 using NCode.Identity.OpenId.Core.Tests.Accounts.Totp;
 using NCode.Identity.OpenId.Locales;
+using NCode.Identity.Settings;
 using Xunit;
 
 namespace NCode.Identity.OpenId.Core.Tests.Accounts.SecondFactorNotices;
@@ -21,6 +23,7 @@ public sealed class LocalAccountSecondFactorsRemovedHandlerTests : BaseSignedInA
     private Mock<IMailSender> MockMailSender { get; }
     private Mock<IMailTransport> MockMailTransport { get; }
     private Mock<IUiLocaleCatalog> MockLocaleCatalog { get; }
+    private Mock<ILogger<LocalAccountSecondFactorsRemovedHandler>> MockHandlerLogger { get; }
     private FakeLogger<LocalAccountSecondFactorNotifier> Logger { get; } = new();
     private LocalAccountSecondFactorNotifier Notifier { get; }
 
@@ -29,6 +32,7 @@ public sealed class LocalAccountSecondFactorsRemovedHandlerTests : BaseSignedInA
         MockMailSender = CreateStrictMock<IMailSender>();
         MockMailTransport = CreateStrictMock<IMailTransport>();
         MockLocaleCatalog = CreateStrictMock<IUiLocaleCatalog>();
+        MockHandlerLogger = CreateStrictMock<ILogger<LocalAccountSecondFactorsRemovedHandler>>();
         Notifier = new LocalAccountSecondFactorNotifier(
             MockMailSender.Object,
             MockMailTransport.Object,
@@ -49,17 +53,24 @@ public sealed class LocalAccountSecondFactorsRemovedHandlerTests : BaseSignedInA
         Assert.Empty(Logger.Collector.GetSnapshot());
     }
 
-    private IInteractiveSecondFactorEnroller CreateEnroller(string kind, string displayName)
+    // A handler that returns before it reads an enroller leaves both setups unread, so a test that never reads one
+    // passes isRead: false.
+    private IInteractiveSecondFactorEnroller CreateEnroller(
+        string kind,
+        string displayName,
+        bool isRead = true
+    )
     {
+        var times = isRead ? Times.AtLeastOnce() : Times.AtMostOnce();
         var mockEnroller = CreateStrictMock<IInteractiveSecondFactorEnroller>();
-        mockEnroller.SetupGet(x => x.Kind).Returns(kind);
-        mockEnroller.Setup(x => x.GetDisplayName(Locale)).Returns(displayName);
+        mockEnroller.SetupGet(x => x.Kind).Returns(kind).Verifiable(times);
+        mockEnroller.Setup(x => x.GetDisplayName(Locale)).Returns(displayName).Verifiable(times);
         return mockEnroller.Object;
     }
 
     private LocalAccountSecondFactorsRemovedHandler CreateHandler(
         params IInteractiveSecondFactorEnroller[] enrollers
-    ) => new(Notifier, enrollers);
+    ) => new(Notifier, enrollers, MockHandlerLogger.Object);
 
     private LocalAccountSecondFactorsRemovedCommand CreateCommand(
         string? email,
@@ -105,8 +116,42 @@ public sealed class LocalAccountSecondFactorsRemovedHandlerTests : BaseSignedInA
     [InlineData("")]
     public async Task HandleAsync_AccountWithoutAnAddress_MailsNothing(string? email)
     {
-        var handler = CreateHandler(CreateEnroller("totp", "Authenticator app"));
+        var handler = CreateHandler(CreateEnroller("totp", "Authenticator app", isRead: false));
 
         await handler.HandleAsync(CreateCommand(email, "totp"), CancellationToken.None);
+    }
+
+    [Fact]
+    public async Task HandleAsync_EnrollerThrows_LogsAndReturns()
+    {
+        SetupTenantId();
+        var mockProvider = CreateStrictMock<IReadOnlySettingCollectionProvider>();
+        mockProvider.SetupGet(x => x.Collection).Returns(MockSettings.Object).Verifiable();
+        MockTenant.SetupGet(x => x.SettingsProvider).Returns(mockProvider.Object).Verifiable();
+        MockLocaleCatalog
+            .Setup(x => x.Select(MockSettings.Object, It.IsAny<IEnumerable<string>>()))
+            .Returns(Locale)
+            .Verifiable();
+        var mockEnroller = CreateStrictMock<IInteractiveSecondFactorEnroller>();
+        mockEnroller.SetupGet(x => x.Kind).Returns("totp").Verifiable();
+        mockEnroller
+            .Setup(x => x.GetDisplayName(Locale))
+            .Throws(new InvalidOperationException("The enroller failed."))
+            .Verifiable();
+        MockHandlerLogger.Setup(x => x.IsEnabled(LogLevel.Error)).Returns(true).Verifiable();
+        MockHandlerLogger
+            .Setup(x =>
+                x.Log(
+                    LogLevel.Error,
+                    It.IsAny<EventId>(),
+                    It.IsAny<It.IsAnyType>(),
+                    It.IsAny<InvalidOperationException>(),
+                    It.IsAny<Func<It.IsAnyType, Exception?, string>>()
+                )
+            )
+            .Verifiable(Times.Once());
+        var handler = CreateHandler(mockEnroller.Object);
+
+        await handler.HandleAsync(CreateCommand(Email, "totp"), CancellationToken.None);
     }
 }

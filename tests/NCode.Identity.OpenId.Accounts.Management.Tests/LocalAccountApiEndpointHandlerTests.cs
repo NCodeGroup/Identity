@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Time.Testing;
 using Moq.Protected;
 using NCode.Buffers;
 using NCode.Identity.AspNetCore;
@@ -275,7 +276,8 @@ public sealed class LocalAccountApiEndpointHandlerTests : IDisposable
             new ControlPlaneDefaultConnectionReader(
                 MockTenantResolver.Object,
                 new StoredTenantSettingsReader(MockEffectiveSettingsResolver.Object)
-            )
+            ),
+            new FakeTimeProvider()
         );
     }
 
@@ -482,10 +484,14 @@ public sealed class LocalAccountApiEndpointHandlerTests : IDisposable
             .Verifiable();
     }
 
-    private void SetupTenantContext()
+    // A test whose operation sends no removal notice passes sendsNotice: false, so it never reads the mediator.
+    private void SetupTenantContext(bool sendsNotice = true)
     {
         var openIdContext = MockRepository.Create<OpenIdContext>();
-        openIdContext.SetupGet(x => x.Mediator).Returns(MockMediator.Object);
+        openIdContext
+            .SetupGet(x => x.Mediator)
+            .Returns(MockMediator.Object)
+            .Verifiable(sendsNotice ? Times.AtLeastOnce() : Times.AtMostOnce());
         openIdContext
             .Protected()
             .Setup<ValueTask>("DisposeAsyncCore")
@@ -518,7 +524,8 @@ public sealed class LocalAccountApiEndpointHandlerTests : IDisposable
                 (LocalAccountSecondFactorsRemovedCommand command, CancellationToken _) =>
                     sent.Add(command)
             )
-            .Returns(ValueTask.CompletedTask);
+            .Returns(ValueTask.CompletedTask)
+            .Verifiable(Times.Once());
         return sent;
     }
 
@@ -820,7 +827,7 @@ public sealed class LocalAccountApiEndpointHandlerTests : IDisposable
         var account = CreateAccount();
         SetupAuthorizeUpdate(error: null);
         SetupAccount(account);
-        SetupTenantContext();
+        SetupTenantContext(sendsNotice: false);
         SetupIdentity();
         MockLocalAccountStore
             .Setup(x =>
@@ -1120,7 +1127,7 @@ public sealed class LocalAccountApiEndpointHandlerTests : IDisposable
         SetupAuthorizeUpdate(error: null);
         SetupAccount(CreateAccount());
         SetupPasswordAccepted();
-        SetupTenantContext();
+        SetupTenantContext(sendsNotice: false);
         SetupIdentity();
         MockLocalAccountStore
             .Setup(x =>
@@ -2614,7 +2621,7 @@ public sealed class LocalAccountApiEndpointHandlerTests : IDisposable
         SetupAuthorizeUpdate(error: null);
         SetupAccount(CreateAccount());
         SetupNoIdentity();
-        SetupTenantContext();
+        SetupTenantContext(sendsNotice: false);
         SetupCredentials(CreateCredential("credential-2"));
 
         var result = await Handler.RemoveSecondFactorAsync(

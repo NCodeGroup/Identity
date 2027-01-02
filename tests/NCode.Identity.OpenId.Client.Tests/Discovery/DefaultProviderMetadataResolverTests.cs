@@ -223,6 +223,29 @@ public class DefaultProviderMetadataResolverTests : BaseTests
     }
 
     [Fact]
+    public async Task GetMetadataAsync_WhenAnEndpointIsHttpOffLoopback_ThrowsOfferingLoopback()
+    {
+        var handler = StubHttpMessageHandler.Respond(
+            HttpStatusCode.OK,
+            CreateDocument(revocationEndpoint: "http://evil.test/r")
+        );
+        var resolver = CreateResolver(handler);
+
+        var exception = await Assert.ThrowsAsync<OpenIdProviderException>(async () =>
+            await resolver.GetMetadataAsync(
+                Authority,
+                OpenIdClientTransports.Host,
+                CancellationToken.None
+            )
+        );
+
+        Assert.Equal(
+            "The revocation_endpoint of the discovery document is not an https URL (or http on a loopback host).",
+            exception.Message
+        );
+    }
+
+    [Fact]
     public async Task GetMetadataAsync_WithServerError_Throws()
     {
         var handler = StubHttpMessageHandler.Respond(
@@ -374,6 +397,52 @@ public class DefaultProviderMetadataResolverTests : BaseTests
                 OpenIdClientTransports.Upstream,
                 CancellationToken.None
             )
+        );
+    }
+
+    [Fact]
+    public async Task GetMetadataAsync_WhenUpstreamAndAnEndpointIsLoopbackHttp_ThrowsRequiringHttps()
+    {
+        var handler = StubHttpMessageHandler.Respond(
+            HttpStatusCode.OK,
+            CreateDocument(revocationEndpoint: "http://localhost/r")
+        );
+        var resolver = CreateResolver(handler, OpenIdClientDefaults.UpstreamHttpClientName);
+
+        var exception = await Assert.ThrowsAsync<OpenIdProviderException>(async () =>
+            await resolver.GetMetadataAsync(
+                Authority,
+                OpenIdClientTransports.Upstream,
+                CancellationToken.None
+            )
+        );
+
+        Assert.Equal(
+            "The revocation_endpoint of the discovery document is not an https URL.",
+            exception.Message
+        );
+    }
+
+    [Fact]
+    public async Task GetMetadataAsync_WhenUpstreamAndAnMtlsAliasIsLoopbackHttp_ThrowsRequiringHttps()
+    {
+        var handler = StubHttpMessageHandler.Respond(
+            HttpStatusCode.OK,
+            CreateDocumentWithMtlsAlias("http://localhost/token")
+        );
+        var resolver = CreateResolver(handler, OpenIdClientDefaults.UpstreamHttpClientName);
+
+        var exception = await Assert.ThrowsAsync<OpenIdProviderException>(async () =>
+            await resolver.GetMetadataAsync(
+                Authority,
+                OpenIdClientTransports.Upstream,
+                CancellationToken.None
+            )
+        );
+
+        Assert.Equal(
+            "The mtls_endpoint_aliases entry 'token_endpoint' of the discovery document is not an https URL.",
+            exception.Message
         );
     }
 

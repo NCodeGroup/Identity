@@ -123,6 +123,7 @@ internal class DefaultProviderMetadataResolver(
                 "The discovery document lacks the token_endpoint or the jwks_uri."
             );
 
+        var requirement = isUpstream ? "an https URL" : "an https URL (or http on a loopback host)";
         foreach (
             var (name, value) in new (string, string?)[]
             {
@@ -145,7 +146,7 @@ internal class DefaultProviderMetadataResolver(
             if (value is not null && !ProviderUri.TryParseEndpoint(value, isUpstream, out _))
                 throw Fail(
                     authority,
-                    $"The {name} of the discovery document is not an https URL (or http on a loopback host)."
+                    $"The {name} of the discovery document is not {requirement}."
                 );
         }
 
@@ -156,7 +157,7 @@ internal class DefaultProviderMetadataResolver(
                 if (!ProviderUri.TryParseEndpoint(value, isUpstream, out _))
                     throw Fail(
                         authority,
-                        $"The {OpenIdProtocol.MetadataNames.MtlsEndpointAliases} entry '{name}' of the discovery document is not an https URL (or http on a loopback host)."
+                        $"The {OpenIdProtocol.MetadataNames.MtlsEndpointAliases} entry '{name}' of the discovery document is not {requirement}."
                     );
             }
         }

@@ -36,6 +36,7 @@ describe('readSecondFactorPage', () => {
         addedWhen: '2027-01-01T10:00:00Z',
         lastUsedWhen: '2027-01-02T10:00:00Z',
         isSuspended: false,
+        isRegisteredElsewhere: false,
       },
       {
         credentialId: 'c2',
@@ -44,6 +45,7 @@ describe('readSecondFactorPage', () => {
         addedWhen: null,
         lastUsedWhen: null,
         isSuspended: true,
+        isRegisteredElsewhere: false,
       },
     ]);
     expect(page.kinds).toEqual([
@@ -92,6 +94,29 @@ describe('readSecondFactorPage', () => {
       setupKey: 'ABCD EFGH',
       setupUri: 'otpauth://totp/a:b?secret=ABCDEFGH&issuer=a',
       maxNameLength: 40,
+      webauthnOptions: null,
     });
+  });
+
+  it('reads the registration options of a passkey and the flag of a passkey registered elsewhere', () => {
+    const page = readSecondFactorPage(
+      pageOf(`<h1>Passkey</h1><span id="webauthn-options" data-webauthn-options='{"challenge":"abc"}'></span>
+        <form><input type="hidden" name="kind" value="passkey">
+        <input type="hidden" name="flow" value="flow-1">
+        <input id="factor-name" name="name" maxlength="40" value="Passkey"></form>
+        <ul><li data-credential-id="c1" data-registered-elsewhere><strong>Key</strong><span>Passkey</span></li>
+        <li data-credential-id="c2"><strong>Other</strong><span>Passkey</span></li></ul>`),
+    );
+
+    expect(page.setup).toEqual({
+      kind: 'passkey',
+      flow: 'flow-1',
+      kindName: 'Passkey',
+      setupKey: '',
+      setupUri: '',
+      maxNameLength: 40,
+      webauthnOptions: '{"challenge":"abc"}',
+    });
+    expect(page.factors.map((factor) => factor.isRegisteredElsewhere)).toEqual([true, false]);
   });
 });

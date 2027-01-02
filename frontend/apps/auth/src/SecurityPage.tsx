@@ -2,6 +2,7 @@ import Alert from '@mui/material/Alert';
 import Button from '@mui/material/Button';
 import Divider from '@mui/material/Divider';
 import Stack from '@mui/material/Stack';
+import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import { HostFields } from './HostFields.js';
 import { KindButtons } from './KindButtons.js';
@@ -10,8 +11,11 @@ import { useLocale } from './i18n/LocaleContext.js';
 import {
   ACCOUNT_PATH,
   CREDENTIAL_ID_FIELD,
+  FACTOR_NAME_FIELD,
   SECURITY_ENROLL_BEGIN_ACTION,
+  SECOND_FACTOR_NAME_MAX_LENGTH,
   SECURITY_REMOVE_ACTION,
+  SECURITY_RENAME_PATH,
   resolveSurfacePath,
 } from './params.js';
 import type { ServerSecondFactor, ServerSecondFactorKind } from './secondFactorPage.js';
@@ -49,6 +53,7 @@ export function SecurityPage({
   return (
     <PageCard title={productName ? text.titleFor(productName) : text.title}>
       {status === 'enrolled' ? <Alert severity="success">{text.enrolled}</Alert> : null}
+      {status === 'renamed' ? <Alert severity="success">{text.renamed}</Alert> : null}
       {status === 'removed' ? <Alert severity="success">{text.removed}</Alert> : null}
       {errorMessage ? <Alert severity="error">{errorMessage}</Alert> : null}
 
@@ -126,6 +131,33 @@ function FactorItem({
         {text.lastUsed}: {factor.lastUsedWhen ? format(factor.lastUsedWhen) : text.neverUsed}
       </Typography>
       {factor.isSuspended ? <Alert severity="warning">{text.suspended}</Alert> : null}
+      {factor.isRegisteredElsewhere ? (
+        <Typography variant="body2" sx={{ color: 'text.secondary' }}>
+          {text.otherAddress}
+        </Typography>
+      ) : null}
+      <Stack
+        component="form"
+        method="post"
+        direction="row"
+        spacing={1}
+        action={resolveSurfacePath(SECURITY_RENAME_PATH)}
+      >
+        <HostFields antiforgeryToken={antiforgeryToken} />
+        <input type="hidden" name={CREDENTIAL_ID_FIELD} value={factor.credentialId} />
+        <TextField
+          name={FACTOR_NAME_FIELD}
+          defaultValue={factor.name}
+          size="small"
+          autoComplete="off"
+          slotProps={{
+            htmlInput: { maxLength: SECOND_FACTOR_NAME_MAX_LENGTH, 'aria-label': text.name },
+          }}
+        />
+        <Button type="submit" variant="outlined" size="small">
+          {text.rename}
+        </Button>
+      </Stack>
       <form method="post" action={resolveSurfacePath(SECURITY_REMOVE_ACTION)}>
         <HostFields antiforgeryToken={antiforgeryToken} />
         <input type="hidden" name={CREDENTIAL_ID_FIELD} value={factor.credentialId} />

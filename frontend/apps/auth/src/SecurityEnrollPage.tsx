@@ -6,6 +6,7 @@ import Stack from '@mui/material/Stack';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import { QRCodeSVG } from 'qrcode.react';
+import { useRef, useState } from 'react';
 import { HostFields } from './HostFields.js';
 import { PageCard } from './PageCard.js';
 import { useLocale } from './i18n/LocaleContext.js';
@@ -19,6 +20,7 @@ import {
   resolveSurfacePath,
 } from './params.js';
 import type { ServerSecondFactorSetup } from './secondFactorPage.js';
+import { isWebAuthnAvailable, registrationToJson, toCreationOptions } from './webauthn.js';
 
 export type SecurityEnrollPageProps = {
   /** The antiforgery request token echoed from the host-set cookie. */
@@ -30,15 +32,30 @@ export type SecurityEnrollPageProps = {
 };
 
 /**
- * The page that sets an authenticator app up: a QR code of the setup address, the same secret as a setup key and a
+ * The page that sets a second factor up. For an authenticator app it shows a QR code of the setup address, the same secret as a setup key and a
  * link, and the form that confirms it with a code of the app. The secret never leaves the page, so the QR code is drawn
- * here. It is black on white with its quiet zone whatever the theme is, since many cameras read no inverted code.
+ * here. It is black on white with its quiet zone whatever the theme is, since many cameras read no inverted code. For
+ * a passkey it asks the browser to create one and posts its response.
  */
 export function SecurityEnrollPage({
   antiforgeryToken,
   setup,
   errorMessage,
 }: SecurityEnrollPageProps) {
+  const error = errorMessage ?? null;
+  return setup.webauthnOptions === null ? (
+    <TotpEnrollPage antiforgeryToken={antiforgeryToken} setup={setup} errorMessage={error} />
+  ) : (
+    <PasskeyEnrollPage
+      antiforgeryToken={antiforgeryToken}
+      setup={setup}
+      options={setup.webauthnOptions}
+      errorMessage={error}
+    />
+  );
+}
+
+function TotpEnrollPage({ antiforgeryToken, setup, errorMessage }: SecurityEnrollPageProps) {
   const { messages } = useLocale();
   const text = messages.security;
   return (
@@ -105,6 +122,83 @@ export function SecurityEnrollPage({
         />
         <Button id="enroll" type="submit" variant="contained" fullWidth>
           {text.enroll}
+        </Button>
+      </Stack>
+
+      <Button href={resolveSurfacePath(SECURITY_PATH)} variant="text">
+        {text.title}
+      </Button>
+    </PageCard>
+  );
+}
+
+function PasskeyEnrollPage({
+  antiforgeryToken,
+  setup,
+  options,
+  errorMessage,
+}: SecurityEnrollPageProps & { readonly options: string }) {
+  const { messages } = useLocale();
+  const text = messages.security;
+  const formRef = useRef<HTMLFormElement>(null);
+  const codeRef = useRef<HTMLInputElement>(null);
+  const [failed, setFailed] = useState(false);
+  const isAvailable = isWebAuthnAvailable();
+
+  const create = async () => {
+    setFailed(false);
+    try {
+      const credential = await navigator.credentials.create({
+        publicKey: toCreationOptions(options),
+      });
+      if (!credential || !codeRef.current) {
+        setFailed(true);
+        return;
+      }
+      codeRef.current.value = registrationToJson(credential as PublicKeyCredential);
+      formRef.current?.submit();
+    } catch {
+      setFailed(true);
+    }
+  };
+
+  return (
+    <PageCard title={setup.kindName}>
+      {errorMessage ? <Alert severity="error">{errorMessage}</Alert> : null}
+      {failed ? <Alert severity="error">{text.passkeyFailed}</Alert> : null}
+      {!isAvailable ? <Alert severity="warning">{text.passkeyUnsupported}</Alert> : null}
+
+      <Typography variant="body2">{text.passkeyPrompt}</Typography>
+
+      <Stack
+        ref={formRef}
+        spacing={2}
+        component="form"
+        method="post"
+        action={resolveSurfacePath(SECURITY_ENROLL_PATH)}
+      >
+        <HostFields antiforgeryToken={antiforgeryToken} />
+        <input type="hidden" name={KIND_FIELD} value={setup.kind} />
+        <input type="hidden" name={FLOW_FIELD} value={setup.flow} />
+        <input ref={codeRef} type="hidden" name={CODE_FIELD} />
+        <TextField
+          id="factor-name"
+          name={FACTOR_NAME_FIELD}
+          label={text.name}
+          defaultValue={setup.kindName}
+          autoComplete="off"
+          fullWidth
+          slotProps={{ htmlInput: { maxLength: setup.maxNameLength } }}
+        />
+        <Button
+          id="enroll"
+          type="button"
+          variant="contained"
+          fullWidth
+          disabled={!isAvailable}
+          onClick={() => void create()}
+        >
+          {text.passkeyCreate}
         </Button>
       </Stack>
 

@@ -13,6 +13,7 @@ const phone = {
   addedWhen: '2027-01-01T10:00:00Z',
   lastUsedWhen: '2027-01-02T10:00:00Z',
   isSuspended: false,
+  isRegisteredElsewhere: false,
 };
 
 function renderPage(props: Partial<SecurityPageProps>) {
@@ -53,7 +54,9 @@ describe('SecurityPage', () => {
     const lastUsed = new Date(phone.lastUsedWhen).toLocaleString('en');
     expect(screen.getByText(`${en.security.added}: ${added}`)).toBeInTheDocument();
     expect(screen.getByText(`${en.security.lastUsed}: ${lastUsed}`)).toBeInTheDocument();
-    const form = container.querySelector<HTMLFormElement>('#second-factors form');
+    const form = container.querySelector<HTMLFormElement>(
+      '#second-factors form[action$="/remove"]',
+    );
     expect(form).toHaveAttribute('action', '/account/security/remove');
     expect(form).toHaveAttribute('method', 'post');
     expect(fieldsOf(form!)).toEqual({
@@ -92,5 +95,26 @@ describe('SecurityPage', () => {
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(
       en.security.titleFor('Acme'),
     );
+  });
+
+  it('offers the rename of a factor', () => {
+    const { container } = renderPage({
+      factors: [{ ...phone, isRegisteredElsewhere: true }],
+      status: 'renamed',
+    });
+
+    expect(screen.getByText(en.security.renamed)).toBeInTheDocument();
+    expect(screen.getByText(en.security.otherAddress)).toBeInTheDocument();
+    const form = container
+      .querySelector<HTMLInputElement>('input[name="name"]')!
+      .closest<HTMLFormElement>('form')!;
+    expect(form).toHaveAttribute('action', '/account/security/rename');
+    expect(fieldsOf(form)).toEqual({
+      __RequestVerificationToken: 'tok',
+      ui_locales: 'en',
+      credential_id: 'c1',
+      name: 'Phone',
+    });
+    expect(screen.getByRole('button', { name: en.security.rename })).toBeInTheDocument();
   });
 });

@@ -14,6 +14,8 @@ export type ServerSecondFactor = {
   readonly lastUsedWhen: string | null;
   /** Whether too many wrong codes suspended it. */
   readonly isSuspended: boolean;
+  /** Whether it is a passkey registered for another address of the service, which this address cannot use. */
+  readonly isRegisteredElsewhere: boolean;
 };
 
 /** A kind of second factor the page offers. */
@@ -38,6 +40,8 @@ export type ServerSecondFactorSetup = {
   readonly setupUri: string;
   /** The number of characters the name the end-user gives it has at most. */
   readonly maxNameLength: number;
+  /** The registration options of a passkey, as the JSON the browser's credential API needs, or `null` for a code. */
+  readonly webauthnOptions: string | null;
 };
 
 /**
@@ -102,6 +106,7 @@ export function readSecondFactorPage(container: HTMLElement): ServerSecondFactor
     addedWhen: momentOf(item, 'added'),
     lastUsedWhen: momentOf(item, 'last-used'),
     isSuspended: item.hasAttribute('data-suspended'),
+    isRegisteredElsewhere: item.hasAttribute('data-registered-elsewhere'),
   }));
   const kinds = Array.from(
     container.querySelectorAll<HTMLButtonElement>(`button[name="${KIND_FIELD}"]`),
@@ -111,6 +116,7 @@ export function readSecondFactorPage(container: HTMLElement): ServerSecondFactor
     displayName: button.textContent!,
   }));
   const setupUri = container.querySelector('#setup-uri');
+  const webauthnOptions = container.querySelector('#webauthn-options');
   const factorName = container.querySelector<HTMLInputElement>('#factor-name');
 
   return {
@@ -122,15 +128,15 @@ export function readSecondFactorPage(container: HTMLElement): ServerSecondFactor
     isDelivered: container.querySelector('#resend') !== null,
     otherKindsHref: container.querySelector('#other-kinds')?.getAttribute('href') ?? null,
     setup:
-      setupUri && factorName
+      (setupUri || webauthnOptions) && factorName
         ? {
             kind: hiddenValueOf(container, KIND_FIELD),
             flow: hiddenValueOf(container, FLOW_FIELD),
             kindName: textOf(container, 'h1'),
             setupKey: textOf(container, '#setup-key'),
-            // An element's textContent is never null.
-            setupUri: setupUri.textContent!,
+            setupUri: setupUri?.textContent ?? '',
             maxNameLength: factorName.maxLength,
+            webauthnOptions: webauthnOptions?.getAttribute('data-webauthn-options') ?? null,
           }
         : null,
   };

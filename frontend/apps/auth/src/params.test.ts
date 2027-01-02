@@ -284,6 +284,15 @@ describe('describeEmailCodeError', () => {
   });
 });
 
+describe('describeEmailCodeError for a passkey', () => {
+  it('describes a refused passkey on the sign-in code page', () => {
+    expect(describeEmailCodeError('invalid_passkey', en)).toBe(en.security.passkeyFailed);
+    expect(describeEmailCodeError('signature_counter_not_advanced', en)).toBe(
+      en.security.passkeyFailed,
+    );
+  });
+});
+
 describe('the second-factor paths', () => {
   it.each([
     ['login/second-factor', isLoginSecondFactorPath],
@@ -304,6 +313,9 @@ describe('describeSecurityError', () => {
     ['invalid_password', en.securityErrors.invalidPassword],
     ['invalid_request', en.emailCodeErrors.missingFields],
     ['invalid_code', en.emailCodeErrors.invalidCode],
+    ['invalid_name', en.securityErrors.invalidNameFor(64)],
+    ['invalid_passkey', en.security.passkeyFailed],
+    ['signature_counter_not_advanced', en.security.passkeyFailed],
     ['enrollment_ended', en.securityErrors.enrollmentEnded],
     ['too_many_credentials', en.securityErrors.tooManyFactors],
     ['too_many_attempts', en.securityErrors.tooManyAttempts],

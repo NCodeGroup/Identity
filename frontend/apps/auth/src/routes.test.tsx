@@ -232,6 +232,7 @@ describe('resolveRoute', () => {
             addedWhen: null,
             lastUsedWhen: null,
             isSuspended: false,
+            isRegisteredElsewhere: false,
           },
         ],
       }),
@@ -280,6 +281,7 @@ describe('resolveRoute', () => {
         setupKey: 'ABCD EFGH',
         setupUri: 'otpauth://totp/a:b',
         maxNameLength: 40,
+        webauthnOptions: null,
       },
     });
     const wrongCode = renderRoute({ ...context, serverPage });

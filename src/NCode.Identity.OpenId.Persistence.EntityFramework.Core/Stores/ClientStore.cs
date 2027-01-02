@@ -566,6 +566,51 @@ internal class ClientStore(
     }
 
     /// <inheritdoc />
+    public async ValueTask<ClientSecretsProjection?> GetSecretsProjectionOrDefaultAsync(
+        string clientId,
+        CancellationToken cancellationToken
+    )
+    {
+        var normalizedClientId = Normalize(clientId);
+
+        return await DbContext
+            .Clients.Where(client => client.NormalizedClientId == normalizedClientId)
+            .Select(client => new ClientSecretsProjection
+            {
+                TenantId = client.Tenant.TenantId,
+                ClientId = client.ClientId,
+                ConcurrencyToken = client.SecretsConcurrencyToken,
+                Secrets = client
+                    .Secrets.Select(clientSecret => clientSecret.Secret)
+                    .AsQueryable()
+                    .OrderBy(secret => secret.Id)
+                    .Select(SecretProjections.Metadata)
+                    .ToList(),
+            })
+            .SingleOrDefaultAsync(cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public async ValueTask<SecretMetadataProjection?> GetSecretProjectionOrDefaultAsync(
+        string clientId,
+        string secretId,
+        CancellationToken cancellationToken
+    )
+    {
+        var normalizedClientId = Normalize(clientId);
+        var normalizedSecretId = Normalize(secretId);
+
+        return await DbContext
+            .ClientSecrets.Where(clientSecret =>
+                clientSecret.Client.NormalizedClientId == normalizedClientId
+                && clientSecret.Secret.NormalizedSecretId == normalizedSecretId
+            )
+            .Select(clientSecret => clientSecret.Secret)
+            .Select(SecretProjections.Metadata)
+            .SingleOrDefaultAsync(cancellationToken);
+    }
+
+    /// <inheritdoc />
     public async ValueTask AddSecretAsync(
         string clientId,
         PersistedSecret persistedSecret,

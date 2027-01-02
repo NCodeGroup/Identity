@@ -642,6 +642,50 @@ internal class TenantStore(
     }
 
     /// <inheritdoc />
+    public async ValueTask<TenantSecretsProjection?> GetSecretsProjectionOrDefaultAsync(
+        string tenantId,
+        CancellationToken cancellationToken
+    )
+    {
+        var normalizedTenantId = Normalize(tenantId);
+
+        return await DbContext
+            .Tenants.Where(tenant => tenant.NormalizedTenantId == normalizedTenantId)
+            .Select(tenant => new TenantSecretsProjection
+            {
+                TenantId = tenant.TenantId,
+                ConcurrencyToken = tenant.SecretsConcurrencyToken,
+                Secrets = tenant
+                    .Secrets.Select(tenantSecret => tenantSecret.Secret)
+                    .AsQueryable()
+                    .OrderBy(secret => secret.Id)
+                    .Select(SecretProjections.Metadata)
+                    .ToList(),
+            })
+            .SingleOrDefaultAsync(cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public async ValueTask<SecretMetadataProjection?> GetSecretProjectionOrDefaultAsync(
+        string tenantId,
+        string secretId,
+        CancellationToken cancellationToken
+    )
+    {
+        var normalizedTenantId = Normalize(tenantId);
+        var normalizedSecretId = Normalize(secretId);
+
+        return await DbContext
+            .TenantSecrets.Where(tenantSecret =>
+                tenantSecret.Tenant.NormalizedTenantId == normalizedTenantId
+                && tenantSecret.Secret.NormalizedSecretId == normalizedSecretId
+            )
+            .Select(tenantSecret => tenantSecret.Secret)
+            .Select(SecretProjections.Metadata)
+            .SingleOrDefaultAsync(cancellationToken);
+    }
+
+    /// <inheritdoc />
     public async ValueTask AddSecretAsync(
         string tenantId,
         PersistedSecret persistedSecret,

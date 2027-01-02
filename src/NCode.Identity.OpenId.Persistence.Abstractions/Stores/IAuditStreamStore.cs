@@ -51,19 +51,6 @@ public interface IAuditStreamStore : IStore
     );
 
     /// <summary>
-    /// Gets one page of the ambient tenant's streams, ordered by their surrogate identifier, using keyset (cursor)
-    /// pagination, with each stream's signing secrets and delivery state.
-    /// </summary>
-    /// <param name="page">The <see cref="PageRequest"/> describing the pagination window (cursor and limit).</param>
-    /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
-    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing the page and the
-    /// cursor for the next page.</returns>
-    ValueTask<PagedResult<PersistedAuditStream>> GetPageAsync(
-        PageRequest page,
-        CancellationToken cancellationToken
-    );
-
-    /// <summary>
     /// Gets a projection of a stream of the ambient tenant, with the metadata of its signing secrets and the progress
     /// of its deliveries. It reads no protected value.
     /// </summary>

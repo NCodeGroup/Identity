@@ -29,7 +29,7 @@ using NCode.Secrets.Keys;
 namespace NCode.Identity.OpenId.Management.Endpoints.Tenants;
 
 // See ADR-1536.
-public sealed class TenantTransferKeyCustodyTests
+public sealed class TenantTransferKeyCustodyTests : IDisposable
 {
     private const string TenantId = "tenant-1";
     private const string ControlPlaneTenantId = "platform";
@@ -37,8 +37,9 @@ public sealed class TenantTransferKeyCustodyTests
     private const string CellName = "cell-a";
     private const string TargetCell = "cell-b";
 
+    private MockRepository MockRepository { get; } = new(MockBehavior.Strict);
     private Mock<IStoreManagerFactory> MockStoreManagerFactory { get; } = new();
-    private Mock<IStoreManager> MockStoreManager { get; } = new();
+    private Mock<IStoreManager> MockStoreManager { get; }
     private Mock<ITenantStore> MockTenantStore { get; } = new();
     private Mock<IDispatchJobStore> MockDispatchJobStore { get; } = new();
     private Mock<IAuthorizationService> MockAuthorizationService { get; } = new();
@@ -52,16 +53,10 @@ public sealed class TenantTransferKeyCustodyTests
 
     public TenantTransferKeyCustodyTests()
     {
+        MockStoreManager = MockRepository.Create<IStoreManager>();
         MockStoreManagerFactory
             .Setup(x => x.CreateAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync(MockStoreManager.Object);
-        MockStoreManager.Setup(x => x.GetStore<ITenantStore>()).Returns(MockTenantStore.Object);
-        MockStoreManager
-            .Setup(x => x.GetStore<IDispatchJobStore>())
-            .Returns(MockDispatchJobStore.Object);
-        MockStoreManager
-            .Setup(x => x.SaveChangesAsync(It.IsAny<CancellationToken>()))
-            .Returns(ValueTask.CompletedTask);
 
         MockTenantStore
             .Setup(x => x.GetOrDefaultAsync(TenantId, It.IsAny<CancellationToken>()))
@@ -149,6 +144,8 @@ public sealed class TenantTransferKeyCustodyTests
         );
     }
 
+    public void Dispose() => MockRepository.Verify();
+
     private static PersistedTenant CreateTenant() =>
         new PersistedTenantBuilder
         {
@@ -194,6 +191,38 @@ public sealed class TenantTransferKeyCustodyTests
             ),
         };
 
+    private static void SetupUnitOfWork(
+        Mock<IStoreManager> storeManager,
+        Mock<ITenantStore> tenantStore
+    )
+    {
+        storeManager
+            .Setup(x => x.GetStore<ITenantStore>())
+            .Returns(tenantStore.Object)
+            .Verifiable();
+        storeManager
+            .Setup(x => x.SaveChangesAsync(It.IsAny<CancellationToken>()))
+            .Returns(ValueTask.CompletedTask)
+            .Verifiable();
+        storeManager.Setup(x => x.DisposeAsync()).Returns(ValueTask.CompletedTask).Verifiable();
+    }
+
+    private void SetupExportStoreManager()
+    {
+        SetupUnitOfWork(MockStoreManager, MockTenantStore);
+        MockStoreManager
+            .Setup(x => x.GetStore<IDispatchJobStore>())
+            .Returns(MockDispatchJobStore.Object)
+            .Verifiable();
+    }
+
+    private void SetupUnusedStore<TStore>(Mock<IStoreManager> storeManager)
+        where TStore : class, IStore =>
+        storeManager
+            .Setup(x => x.GetStore<TStore>())
+            .Returns(MockRepository.Create<TStore>().Object)
+            .Verifiable();
+
     private void SetupOffer(Func<MoveOfferResult> result) =>
         MockTenantDirectory
             .Setup(x =>
@@ -208,6 +237,7 @@ public sealed class TenantTransferKeyCustodyTests
     [Fact]
     public async Task ExportTenantAsync_WhenTheOfferIsRefused_FencesBeforeTheOfferAndLiftsTheFence()
     {
+        SetupExportStoreManager();
         SetupOffer(() => MoveOfferResult.Conflict("The cells are in different regions."));
 
         await Handler.ExportTenantAsync(
@@ -223,6 +253,7 @@ public sealed class TenantTransferKeyCustodyTests
     [Fact]
     public async Task ExportTenantAsync_WhenTheDirectoryIsUnavailable_FencesBeforeTheOfferAndLiftsTheFence()
     {
+        SetupExportStoreManager();
         SetupOffer(() => throw new DirectoryUnavailableException("The directory is unreachable."));
 
         await Handler.ExportTenantAsync(
@@ -238,6 +269,7 @@ public sealed class TenantTransferKeyCustodyTests
     [Fact]
     public async Task ExportTenantAsync_WhenTheRequestIsCancelledAndTheDirectoryIsUnavailable_LiftsTheFenceOnItsOwnToken()
     {
+        SetupExportStoreManager();
         using var requestSource = new CancellationTokenSource();
         SetupOffer(() =>
         {
@@ -259,6 +291,7 @@ public sealed class TenantTransferKeyCustodyTests
     [Fact]
     public async Task ExportTenantAsync_WhenTheOfferIsRecorded_KeepsTheFence()
     {
+        SetupExportStoreManager();
         SetupOffer(MoveOfferResult.Offered);
         MockContributor
             .Setup(x => x.ExportAsync(TenantId, It.IsAny<CancellationToken>()))
@@ -285,11 +318,14 @@ public sealed class TenantTransferKeyCustodyTests
             .Setup(x => x.AddAsync(It.IsAny<PersistedTenant>(), It.IsAny<CancellationToken>()))
             .Callback((PersistedTenant tenant, CancellationToken _) => added = tenant)
             .Returns(ValueTask.CompletedTask);
-        var storeManager = new Mock<IStoreManager>();
-        storeManager.Setup(x => x.GetStore<ITenantStore>()).Returns(tenantStore.Object);
-        storeManager
-            .Setup(x => x.SaveChangesAsync(It.IsAny<CancellationToken>()))
-            .Returns(ValueTask.CompletedTask);
+        var storeManager = MockRepository.Create<IStoreManager>();
+        SetupUnitOfWork(storeManager, tenantStore);
+        SetupUnusedStore<IConnectionStore>(storeManager);
+        SetupUnusedStore<IResourceServerStore>(storeManager);
+        SetupUnusedStore<IClientStore>(storeManager);
+        SetupUnusedStore<IClientGrantStore>(storeManager);
+        SetupUnusedStore<IRoleAssignmentStore>(storeManager);
+        SetupUnusedStore<IAuditStreamStore>(storeManager);
         var factory = new Mock<IStoreManagerFactory>();
         factory
             .Setup(x => x.CreateAsync(It.IsAny<CancellationToken>()))

@@ -1982,12 +1982,43 @@ public sealed class ResourceServerApiEndpointHandlerTests : IDisposable
         Assert.Equal("secret-1", Assert.Single(json.Value.Secrets).SecretId);
     }
 
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task GetSecretAsync_WhenAuthorized_ReturnsTheSecretOrNotFound(bool exists)
+    [Fact]
+    public async Task GetSecretAsync_WhenAuthorized_ReturnsTheMetadata()
     {
-        SetupAuthorization(AuthorizationResult.Success());
+        var authorizationResult = AuthorizationResult.Success();
+        SetupAuthorization(authorizationResult);
+        SetupStore();
+        var secret = new PersistedSecretBuilder().BuildMetadataProjection();
+        MockStore
+            .Setup(x =>
+                x.GetSecretProjectionOrDefaultAsync(
+                    ResourceServerId,
+                    "secret-1",
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .ReturnsAsync(secret)
+            .Verifiable();
+
+        var httpContext = CreateHttpContext();
+        var result = await Handler.GetSecretAsync(
+            httpContext,
+            TenantId,
+            ResourceServerId,
+            "secret-1",
+            CancellationToken.None
+        );
+
+        var json = Assert.IsType<JsonHttpResult<SecretResource>>(result);
+        Assert.NotNull(json.Value);
+        Assert.Equal("secret-1", json.Value.SecretId);
+    }
+
+    [Fact]
+    public async Task GetSecretAsync_WhenTheSecretIsMissing_ReturnsNotFound()
+    {
+        var authorizationResult = AuthorizationResult.Success();
+        SetupAuthorization(authorizationResult);
         SetupStore();
         MockStore
             .Setup(x =>
@@ -1997,27 +2028,20 @@ public sealed class ResourceServerApiEndpointHandlerTests : IDisposable
                     It.IsAny<CancellationToken>()
                 )
             )
-            .ReturnsAsync(exists ? new PersistedSecretBuilder().BuildMetadataProjection() : null)
+            .ReturnsAsync((SecretMetadataProjection?)null)
             .Verifiable();
 
+        var httpContext = CreateHttpContext();
         var result = await Handler.GetSecretAsync(
-            CreateHttpContext(),
+            httpContext,
             TenantId,
             ResourceServerId,
             "secret-1",
             CancellationToken.None
         );
 
-        if (exists)
-        {
-            var json = Assert.IsType<JsonHttpResult<SecretResource>>(result);
-            Assert.Equal("secret-1", json.Value?.SecretId);
-        }
-        else
-        {
-            var problem = Assert.IsType<ProblemHttpResult>(result);
-            Assert.Equal(StatusCodes.Status404NotFound, problem.StatusCode);
-        }
+        var problem = Assert.IsType<ProblemHttpResult>(result);
+        Assert.Equal(StatusCodes.Status404NotFound, problem.StatusCode);
     }
 
     [Fact]

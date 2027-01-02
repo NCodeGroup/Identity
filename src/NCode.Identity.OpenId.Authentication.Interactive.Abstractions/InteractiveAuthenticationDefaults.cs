@@ -181,6 +181,11 @@ public static class InteractiveAuthenticationDefaults
     public const string SecurityRemovePath = "/account/security/remove";
 
     /// <summary>
+    /// The request path the security page posts to in order to rename a second factor.
+    /// </summary>
+    public const string SecurityRenamePath = "/account/security/rename";
+
+    /// <summary>
     /// The name of the JavaScript-readable cookie the login/consent pages echo back as the antiforgery request token,
     /// so the single-page surface can submit an antiforgery-protected form without the server rendering the token.
     /// </summary>

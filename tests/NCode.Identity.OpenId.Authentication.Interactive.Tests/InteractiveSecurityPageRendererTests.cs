@@ -126,6 +126,42 @@ public sealed class InteractiveSecurityPageRendererTests
     }
 
     [Fact]
+    public void RenderSecurityPage_Factor_OffersItsRename()
+    {
+        var html = RenderSecurityPage(Form, [CreateFactor(isSuspended: false, null)], []);
+
+        AssertContains("<form method=\"post\" action=\"security/rename\" class=\"rename\">", html);
+        AssertContains(
+            "name=\"name\" type=\"text\" maxlength=\"64\" value=\"&lt;My&gt; phone\"",
+            html
+        );
+        AssertContains("aria-label=\"" + TestLocales.Xx.Messages.FactorNameLabel + "\"", html);
+        AssertContains(TestLocales.Xx.Messages.SecurityRenameButton, html);
+        AssertLacks("data-registered-elsewhere", html);
+    }
+
+    [Fact]
+    public void RenderSecurityPage_PasskeyElsewhere_SaysSo()
+    {
+        var factor = new InteractiveSecurityFactor(
+            new InteractiveSecondFactorCredential
+            {
+                CredentialId = "credential-1",
+                Kind = "passkey",
+                Name = "Key",
+                CreatedWhen = new DateTimeOffset(2027, 1, 1, 0, 0, 0, TimeSpan.Zero),
+                IsRegisteredElsewhere = true,
+            },
+            "Passkey"
+        );
+
+        var html = RenderSecurityPage(Form, [factor], []);
+
+        AssertContains("<em data-registered-elsewhere>", html);
+        AssertContains(TestLocales.Xx.Messages.PasskeyOtherAddress, html);
+    }
+
+    [Fact]
     public void RenderSecurityPage_SuspendedFactorNeverUsed_SaysBoth()
     {
         var html = RenderSecurityPage(Form, [CreateFactor(isSuspended: true, null)], []);

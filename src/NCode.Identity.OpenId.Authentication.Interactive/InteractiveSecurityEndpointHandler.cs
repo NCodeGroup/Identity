@@ -72,6 +72,11 @@ internal sealed class InteractiveSecurityEndpointHandler(
     internal const string RemovedStatus = "removed";
 
     /// <summary>
+    /// The <c>status</c> query value of the security page after a second factor is renamed.
+    /// </summary>
+    internal const string RenamedStatus = "renamed";
+
+    /// <summary>
     /// The name of the query value and the form field that carry the kind of a second factor.
     /// </summary>
     private const string KindQueryName = InteractiveAuthenticationPageRenderer.KindFieldName;
@@ -138,6 +143,7 @@ internal sealed class InteractiveSecurityEndpointHandler(
             PostConfirmEnrollmentAsync
         );
         surface.MapPost(InteractiveAuthenticationDefaults.SecurityRemovePath, PostRemoveAsync);
+        surface.MapPost(InteractiveAuthenticationDefaults.SecurityRenamePath, PostRenameAsync);
     }
 
     /// <summary>
@@ -222,6 +228,7 @@ internal sealed class InteractiveSecurityEndpointHandler(
             {
                 EnrolledStatus => messages.SecurityEnrolledStatus,
                 RemovedStatus => messages.SecurityRemovedStatus,
+                RenamedStatus => messages.SecurityRenamedStatus,
                 _ => null,
             },
         };
@@ -714,6 +721,78 @@ internal sealed class InteractiveSecurityEndpointHandler(
             InteractiveAuthenticationDefaults.SecurityPath,
             languageTag,
             (StatusQueryName, isRemoved ? RemovedStatus : null)
+        );
+    }
+
+    /// <summary>
+    /// Renames one of the end user's second factors, then redirects to the security page with
+    /// <c>?status=renamed</c>. A name that is empty or too long redirects with <c>?error=invalid_name</c>. A second
+    /// factor the end user doesn't hold redirects to the page without a message. No session ends. Without a recent
+    /// proof of the end user it redirects to the confirmation page.
+    /// </summary>
+    /// <param name="httpContext">The current request.</param>
+    /// <param name="credentialId">The identifier of the second factor to rename, or <see langword="null"/>.</param>
+    /// <param name="name">The new name, or <see langword="null"/>.</param>
+    /// <param name="uiLocales">The language tag the form carried, or <see langword="null"/>.</param>
+    /// <returns>The redirect to the next page, or the response that refuses the request.</returns>
+    public async ValueTask<IResult> PostRenameAsync(
+        HttpContext httpContext,
+        [FromForm(Name = InteractiveAuthenticationPageRenderer.CredentialIdFieldName)]
+            string? credentialId,
+        [FromForm(Name = InteractiveAuthenticationPageRenderer.FactorNameFieldName)]
+            string? name,
+        [FromForm(Name = InteractiveAuthenticationPageRenderer.UiLocalesFieldName)]
+            string? uiLocales
+    )
+    {
+        var access = await AuthorizeAsync(httpContext, httpContext.RequestAborted);
+        if (!access.IsGranted)
+            return access.Refusal;
+
+        var session = access.Session;
+        var languageTag = LocaleSelector.GetCarriedLanguageTag(uiLocales);
+        var securityUrl = ResolveReturnUrl(httpContext, requestedReturnUrl: null);
+        var confirm = await GetConfirmRedirectOrDefaultAsync(
+            httpContext,
+            session,
+            securityUrl,
+            languageTag,
+            httpContext.RequestAborted
+        );
+        if (confirm is not null)
+            return confirm;
+
+        var trimmedName = name?.Trim();
+        if (
+            string.IsNullOrEmpty(trimmedName)
+            || trimmedName.Length > InteractiveSecondFactorCredential.MaxNameLength
+        )
+        {
+            return RedirectToSurfacePage(
+                httpContext,
+                InteractiveAuthenticationDefaults.SecurityPath,
+                languageTag,
+                (ErrorQueryName, InteractiveSecondFactorErrors.InvalidName)
+            );
+        }
+
+        var isRenamed = false;
+        if (!string.IsNullOrEmpty(credentialId))
+        {
+            isRenamed = await SecondFactorManager.RenameAsync(
+                session.OpenIdContext,
+                session.Principal,
+                credentialId,
+                trimmedName,
+                httpContext.RequestAborted
+            );
+        }
+
+        return RedirectToSurfacePage(
+            httpContext,
+            InteractiveAuthenticationDefaults.SecurityPath,
+            languageTag,
+            (StatusQueryName, isRenamed ? RenamedStatus : null)
         );
     }
 

@@ -129,6 +129,11 @@ internal static class InteractiveAuthenticationPageRenderer
     public const string SecurityRemoveFormAction = "security/remove";
 
     /// <summary>
+    /// The path that renames a second factor, relative to the surface the page's base names.
+    /// </summary>
+    public const string SecurityRenameFormAction = "security/rename";
+
+    /// <summary>
     /// The name of the form field that carries the identifier of the second factor to remove.
     /// </summary>
     public const string CredentialIdFieldName = "credential_id";
@@ -599,7 +604,38 @@ internal static class InteractiveAuthenticationPageRenderer
         WriteEncoded(writer, credential.CredentialId);
         Write(writer, "\" /><button type=\"submit\">");
         WriteEncoded(writer, messages.SecurityRemoveButton);
-        Write(writer, "</button></form></li>");
+        Write(writer, "</button></form>");
+
+        Write(writer, "<form method=\"post\" action=\"" + SecurityRenameFormAction + "\" class=\"rename\">");
+        WriteTokenFields(writer, form, locale);
+        Write(writer, "<input type=\"hidden\" name=\"" + CredentialIdFieldName + "\" value=\"");
+        WriteEncoded(writer, credential.CredentialId);
+        var maxNameLength = InteractiveSecondFactorCredential.MaxNameLength.ToString(
+            CultureInfo.InvariantCulture
+        );
+        Write(
+            writer,
+            "\" /><input name=\""
+                + FactorNameFieldName
+                + "\" type=\"text\" maxlength=\""
+                + maxNameLength
+                + "\" value=\""
+        );
+        WriteEncoded(writer, credential.Name);
+        Write(writer, "\" aria-label=\"");
+        WriteEncoded(writer, messages.FactorNameLabel);
+        Write(writer, "\" /><button type=\"submit\">");
+        WriteEncoded(writer, messages.SecurityRenameButton);
+        Write(writer, "</button></form>");
+
+        if (credential.IsRegisteredElsewhere)
+        {
+            Write(writer, "<em data-registered-elsewhere>");
+            WriteEncoded(writer, messages.PasskeyOtherAddress);
+            Write(writer, "</em>");
+        }
+
+        Write(writer, "</li>");
     }
 
     /// <summary>

@@ -241,6 +241,20 @@ public sealed class InteractiveSecurityEndpointHandlerTests : IAsyncLifetime
             .ReturnsAsync(isRemoved)
             .Verifiable();
 
+    private void SetupRename(string name, bool isRenamed) =>
+        MockManager
+            .Setup(x =>
+                x.RenameAsync(
+                    MockContext.Object,
+                    Principal,
+                    "credential-1",
+                    name,
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .ReturnsAsync(isRenamed)
+            .Verifiable();
+
     private bool IsEnrollmentContext(InteractiveSecondFactorEnrollmentContext context) =>
         context.OpenIdContext == MockContext.Object
         && context.Connection == Connection
@@ -603,6 +617,14 @@ public sealed class InteractiveSecurityEndpointHandlerTests : IAsyncLifetime
     > PostRemove(string? credentialId) =>
         (handler, httpContext) =>
             handler.PostRemoveAsync(httpContext, credentialId, uiLocales: null);
+
+    private static Func<
+        InteractiveSecurityEndpointHandler,
+        HttpContext,
+        ValueTask<IResult>
+    > PostRename(string? credentialId, string? name) =>
+        (handler, httpContext) =>
+            handler.PostRenameAsync(httpContext, credentialId, name, uiLocales: null);
 
     private static Func<
         InteractiveSecurityEndpointHandler,
@@ -1584,6 +1606,50 @@ public sealed class InteractiveSecurityEndpointHandlerTests : IAsyncLifetime
         SetupCanHold();
 
         AssertRedirects(ConfirmForSecurity, await CallAsync(PostRemove("credential-1")));
+    }
+
+    #endregion
+
+    #region PostRenameAsync Tests
+
+    [Fact]
+    public async Task PostRenameAsync_ValidName_RenamesAndRedirectsWithTheStatus()
+    {
+        SetupReadProof();
+        SetupCanHold();
+        Proof = CreateProof();
+        SetupRename("Work phone", isRenamed: true);
+
+        AssertRedirects(
+            SecurityPath + "?status=renamed",
+            await CallAsync(PostRename("credential-1", "  Work phone "), CreateFactor("totp"))
+        );
+    }
+
+    [Fact]
+    public async Task PostRenameAsync_NameTooLong_RenamesNothing()
+    {
+        SetupReadProof();
+        SetupCanHold();
+        Proof = CreateProof();
+        var name = new string('a', InteractiveSecondFactorCredential.MaxNameLength + 1);
+
+        AssertRedirects(
+            SecurityPath + "?error=invalid_name",
+            await CallAsync(PostRename("credential-1", name), CreateFactor("totp"))
+        );
+    }
+
+    [Fact]
+    public async Task PostRenameAsync_WithoutRecentProof_RedirectsToTheConfirmation()
+    {
+        SetupReadProof();
+        SetupCanHold();
+
+        AssertRedirects(
+            ConfirmForSecurity,
+            await CallAsync(PostRename("credential-1", "Work phone"))
+        );
     }
 
     #endregion

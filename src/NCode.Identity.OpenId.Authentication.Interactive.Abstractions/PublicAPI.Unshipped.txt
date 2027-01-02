@@ -5,6 +5,7 @@ const NCode.Identity.OpenId.Authentication.Interactive.InteractiveAuthentication
 const NCode.Identity.OpenId.Authentication.Interactive.InteractiveAuthenticationDefaults.SecurityEnrollPath = "/account/security/enroll" -> string!
 const NCode.Identity.OpenId.Authentication.Interactive.InteractiveAuthenticationDefaults.SecurityPath = "/account/security" -> string!
 const NCode.Identity.OpenId.Authentication.Interactive.InteractiveAuthenticationDefaults.SecurityRemovePath = "/account/security/remove" -> string!
+const NCode.Identity.OpenId.Authentication.Interactive.InteractiveAuthenticationDefaults.SecurityRenamePath = "/account/security/rename" -> string!
 const NCode.Identity.OpenId.Authentication.Interactive.InteractiveSecondFactorCredential.MaxNameLength = 64 -> int
 const NCode.Identity.OpenId.Authentication.Interactive.InteractiveSecondFactorErrors.EnrollmentEnded = "enrollment_ended" -> string!
 const NCode.Identity.OpenId.Authentication.Interactive.InteractiveSecondFactorErrors.InvalidCode = "invalid_code" -> string!

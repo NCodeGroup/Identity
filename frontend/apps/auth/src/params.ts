@@ -110,6 +110,14 @@ export const LOGIN_CODE_PATH = 'login/code';
 /** The page where an end-user whose password is verified chooses a second factor; its form posts to it. */
 export const LOGIN_SECOND_FACTOR_PATH = 'login/second-factor';
 
+/**
+ * The page where an end-user whose sign-in requires a second factor chooses the kind to enroll; its form posts to it.
+ */
+export const LOGIN_ENROLL_PATH = 'login/enroll';
+
+/** The page that sets a second factor up during a sign-in; its form posts to it. */
+export const LOGIN_ENROLL_SETUP_PATH = 'login/enroll/setup';
+
 /** The self-service security page, where the end-user lists, adds and removes their second factors. */
 export const SECURITY_PATH = 'security';
 
@@ -121,6 +129,9 @@ export const SECURITY_ENROLL_PATH = 'security/enroll';
 
 /** The surface path the security page posts to in order to begin adding a second factor. */
 export const SECURITY_ENROLL_BEGIN_ACTION = 'security/enroll/begin';
+
+/** The surface path the security page posts to in order to rename a second factor. */
+export const SECURITY_RENAME_PATH = 'security/rename';
 
 /** The surface path the security page posts to in order to remove a second factor. */
 export const SECURITY_REMOVE_ACTION = 'security/remove';
@@ -226,6 +237,19 @@ export function isLoginSecondFactorPath(
   return isSurfacePath(pathname, LOGIN_SECOND_FACTOR_PATH, baseUri);
 }
 
+/** True when the given path should render the page that chooses the kind to enroll during a sign-in. */
+export function isLoginEnrollPath(pathname: string, baseUri: string = document.baseURI): boolean {
+  return isSurfacePath(pathname, LOGIN_ENROLL_PATH, baseUri);
+}
+
+/** True when the given path should render the page that sets a second factor up during a sign-in. */
+export function isLoginEnrollSetupPath(
+  pathname: string,
+  baseUri: string = document.baseURI,
+): boolean {
+  return isSurfacePath(pathname, LOGIN_ENROLL_SETUP_PATH, baseUri);
+}
+
 /** True when the given path should render the security page. */
 export function isSecurityPath(pathname: string, baseUri: string = document.baseURI): boolean {
   return isSurfacePath(pathname, SECURITY_PATH, baseUri);
@@ -328,6 +352,9 @@ export function describeEmailCodeError(error: string | null, messages: Messages)
       return messages.loginErrors.connectionRequired;
     case 'connection_unavailable':
       return messages.loginErrors.connectionUnavailable;
+    case 'invalid_passkey':
+    case 'signature_counter_not_advanced':
+      return messages.security.passkeyFailed;
     case 'password_too_short':
     case 'password_too_long':
     case 'password_blocklisted':
@@ -348,6 +375,9 @@ export function describeSecurityError(error: string | null, messages: Messages):
       return messages.emailCodeErrors.missingFields;
     case 'invalid_code':
       return messages.emailCodeErrors.invalidCode;
+    case 'invalid_passkey':
+    case 'signature_counter_not_advanced':
+      return messages.security.passkeyFailed;
     case 'enrollment_ended':
       return messages.securityErrors.enrollmentEnded;
     case 'too_many_credentials':

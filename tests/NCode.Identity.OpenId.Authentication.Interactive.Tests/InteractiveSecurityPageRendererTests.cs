@@ -126,6 +126,42 @@ public sealed class InteractiveSecurityPageRendererTests
     }
 
     [Fact]
+    public void RenderSecurityPage_Factor_OffersItsRename()
+    {
+        var html = RenderSecurityPage(Form, [CreateFactor(isSuspended: false, null)], []);
+
+        AssertContains("<form method=\"post\" action=\"security/rename\" class=\"rename\">", html);
+        AssertContains(
+            "name=\"name\" type=\"text\" maxlength=\"64\" value=\"&lt;My&gt; phone\"",
+            html
+        );
+        AssertContains("aria-label=\"" + TestLocales.Xx.Messages.FactorNameLabel + "\"", html);
+        AssertContains(TestLocales.Xx.Messages.SecurityRenameButton, html);
+        AssertLacks("data-registered-elsewhere", html);
+    }
+
+    [Fact]
+    public void RenderSecurityPage_PasskeyElsewhere_SaysSo()
+    {
+        var factor = new InteractiveSecurityFactor(
+            new InteractiveSecondFactorCredential
+            {
+                CredentialId = "credential-1",
+                Kind = "passkey",
+                Name = "Key",
+                CreatedWhen = new DateTimeOffset(2027, 1, 1, 0, 0, 0, TimeSpan.Zero),
+                IsRegisteredElsewhere = true,
+            },
+            "Passkey"
+        );
+
+        var html = RenderSecurityPage(Form, [factor], []);
+
+        AssertContains("<em data-registered-elsewhere>", html);
+        AssertContains(TestLocales.Xx.Messages.PasskeyOtherAddress, html);
+    }
+
+    [Fact]
     public void RenderSecurityPage_SuspendedFactorNeverUsed_SaysBoth()
     {
         var html = RenderSecurityPage(Form, [CreateFactor(isSuspended: true, null)], []);
@@ -207,6 +243,89 @@ public sealed class InteractiveSecurityPageRendererTests
         AssertLacks("id=\"password\"", html);
     }
 
+    [Fact]
+    public void RenderSecurityConfirmPage_ScriptOptions_WritesThemAndThePasskeyButton()
+    {
+        var html = RenderSecurityConfirmPage(
+            new InteractiveSecurityConfirmView
+            {
+                AsksForPassword = false,
+                AsksForCode = true,
+                Kinds = [],
+                ScriptOptions = "{\"challenge\":\"a<b\"}",
+            }
+        );
+
+        AssertContains(
+            "data-webauthn-options=\"{&quot;challenge&quot;:&quot;a&lt;b&quot;}\"",
+            html
+        );
+        AssertContains("id=\"passkey-requires-script\"", html);
+        AssertContains("id=\"code\" name=\"code\" type=\"hidden\"", html);
+        AssertContains("<button id=\"confirm-code\" type=\"submit\" disabled>", html);
+        AssertContains(TestLocales.Xx.Messages.PasskeyUseButton, html);
+        AssertLacks("type=\"text\"", html);
+    }
+
+    [Fact]
+    public void RenderSecurityPage_RecoveryCodes_ShowsTheCodesLeft()
+    {
+        var factor = new InteractiveSecurityFactor(
+            new InteractiveSecondFactorCredential
+            {
+                CredentialId = "credential-2",
+                Kind = "recovery_code",
+                Name = "Recovery codes",
+                CreatedWhen = new DateTimeOffset(2027, 1, 1, 1, 30, 0, TimeSpan.Zero),
+                RemainingCodes = 7,
+            },
+            "Recovery codes"
+        );
+        var recoveryOption = new InteractiveSecondFactorOption
+        {
+            Kind = "recovery_code",
+            DisplayName = "Recovery codes",
+        };
+
+        var html = RenderSecurityPage(Form, [factor], [recoveryOption]);
+
+        AssertContains(
+            "<span data-remaining-codes=\"7\">Xx RecoveryCodesRemainingFormat 7</span>",
+            html
+        );
+        AssertContains(
+            ">" + TestLocales.Xx.Messages.RecoveryCodesGenerateButton + "</button>",
+            html
+        );
+        AssertLacks("id=\"recovery-codes-missing\"", html);
+    }
+
+    [Fact]
+    public void RenderSecurityPage_AuthenticatorWithoutCodes_PointsToThem()
+    {
+        var writer = new ArrayBufferWriter<char>();
+        InteractiveAuthenticationPageRenderer.RenderSecurityPage(
+            writer,
+            Frame,
+            Form,
+            new InteractiveSecurityView
+            {
+                Factors = [CreateFactor(isSuspended: false, lastUsedWhen: null)],
+                Kinds = [TotpOption],
+                IsMissingRecoveryCodes = true,
+            }
+        );
+        var html = writer.WrittenSpan.ToString();
+
+        AssertContains(
+            "<p id=\"recovery-codes-missing\">"
+                + TestLocales.Xx.Messages.RecoveryCodesMissing
+                + "</p>",
+            html
+        );
+        AssertLacks("data-remaining-codes", html);
+    }
+
     #endregion
 
     #region RenderSecurityEnrollPage Tests
@@ -244,6 +363,108 @@ public sealed class InteractiveSecurityPageRendererTests
         AssertContains(TokenField, html);
         AssertContains(LocaleField, html);
         AssertContains("An error", html);
+    }
+
+    [Fact]
+    public void RenderSecurityEnrollPage_ScriptOptions_WritesThemAndNoSetupKey()
+    {
+        using var setup = new InteractiveSecondFactorSetup("{\"challenge\":\"a<b\"}");
+        var writer = new ArrayBufferWriter<char>();
+        InteractiveAuthenticationPageRenderer.RenderSecurityEnrollPage(
+            writer,
+            Frame,
+            Form,
+            new InteractiveSecurityEnrollView("passkey", "Passkey", "flow-1", 40, setup)
+        );
+        var html = writer.WrittenSpan.ToString();
+
+        AssertContains("id=\"webauthn-options\"", html);
+        AssertContains(
+            "data-webauthn-options=\"{&quot;challenge&quot;:&quot;a&lt;b&quot;}\"",
+            html
+        );
+        AssertContains("id=\"passkey-requires-script\"", html);
+        AssertContains("id=\"code\" name=\"code\" type=\"hidden\"", html);
+        Assert.DoesNotContain("setup-key", html);
+    }
+
+    [Fact]
+    public void RenderSignInEnrollPage_Kinds_OffersEachAndPostsToTheEnrollment()
+    {
+        var writer = new ArrayBufferWriter<char>();
+        InteractiveAuthenticationPageRenderer.RenderSignInEnrollPage(
+            writer,
+            Frame,
+            Form,
+            [TotpOption]
+        );
+        var html = writer.WrittenSpan.ToString();
+
+        AssertContains("<main class=\"auth-card\" id=\"login-enroll\">", html);
+        AssertContains("<form method=\"post\" action=\"login/enroll\">", html);
+        AssertContains("Xx security add title", html);
+        AssertContains("Xx EnrollRequiredPrompt", html);
+        AssertContains("name=\"kind\" type=\"submit\" value=\"totp\"", html);
+        AssertContains("Authenticator &lt;app&gt;", html);
+        AssertContains(TokenField, html);
+        AssertContains(LocaleField, html);
+    }
+
+    [Fact]
+    public void RenderSecurityEnrollPage_SignInFormAction_PostsThereWithoutTheSecurityLink()
+    {
+        using var setup = new InteractiveSecondFactorSetup(
+            Secret.Create("ABCD EFGH".AsSpan()),
+            Secret.Create("otpauth://totp/a:b?secret=ABCDEFGH&issuer=a".AsSpan())
+        );
+        var writer = new ArrayBufferWriter<char>();
+        InteractiveAuthenticationPageRenderer.RenderSecurityEnrollPage(
+            writer,
+            Frame,
+            Form,
+            new InteractiveSecurityEnrollView(
+                "totp",
+                "Authenticator app",
+                "flow-1",
+                40,
+                setup,
+                InteractiveAuthenticationPageRenderer.LoginEnrollSetupFormAction
+            )
+        );
+        var html = writer.WrittenSpan.ToString();
+
+        AssertContains("<form method=\"post\" action=\"login/enroll/setup\">", html);
+        AssertLacks("action=\"security/enroll\"", html);
+        AssertLacks("<a href=\"security\">", html);
+    }
+
+    #endregion
+
+    #region RenderRecoveryCodesPage Tests
+
+    [Fact]
+    public void RenderRecoveryCodesPage_Always_ListsEachCode()
+    {
+        using var codes = Secret.Create("AAAA-1111\nBBBB-2222\r\nCCCC-<3>\n".AsSpan());
+        var writer = new ArrayBufferWriter<char>();
+        InteractiveAuthenticationPageRenderer.RenderRecoveryCodesPage(
+            writer,
+            Frame,
+            "Recovery <codes>",
+            codes
+        );
+        var html = writer.WrittenSpan.ToString();
+
+        AssertContains(
+            "<main class=\"auth-card\" id=\"recovery-codes-page\"><h1>Recovery &lt;codes&gt;</h1>",
+            html
+        );
+        AssertContains(TestLocales.Xx.Messages.RecoveryCodesPrompt, html);
+        AssertContains("<ol id=\"recovery-codes\">", html);
+        AssertContains("<li><code>AAAA-1111</code></li>", html);
+        AssertContains("<li><code>BBBB-2222</code></li>", html);
+        AssertContains("<li><code>CCCC-&lt;3&gt;</code></li>", html);
+        AssertContains("<a href=\"security\">", html);
     }
 
     #endregion

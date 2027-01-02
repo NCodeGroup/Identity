@@ -100,6 +100,12 @@ public static partial class OpenIdProtocol
         public const string ProofOfPossessionSoftwareSecuredKey = "swk";
 
         /// <summary>
+        /// Proof of possession of a key, without a claim of whether hardware or software secures it, as the IANA
+        /// registry lists it from OpenID Connect EAP ACR Values 1.0.
+        /// </summary>
+        public const string ProofOfPossession = "pop";
+
+        /// <summary>
         /// Confirmation by telephone call to the user at a registered number. This authentication technique is
         /// sometimes also referred to as "call back" [RFC4949].
         /// </summary>

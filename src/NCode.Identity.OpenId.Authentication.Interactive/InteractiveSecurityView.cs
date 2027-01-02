@@ -17,4 +17,9 @@ internal sealed record InteractiveSecurityView
     /// Gets the kinds the end user can add a second factor of.
     /// </summary>
     public required IReadOnlyList<InteractiveSecondFactorOption> Kinds { get; init; }
+
+    /// <summary>
+    /// Gets a value indicating whether the end user holds a second factor but no recovery codes, and can generate them.
+    /// </summary>
+    public bool IsMissingRecoveryCodes { get; init; }
 }

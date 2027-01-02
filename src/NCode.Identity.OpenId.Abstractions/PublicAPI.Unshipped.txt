@@ -1391,3 +1391,7 @@ static NCode.Identity.OpenId.Connections.PresentedTokenStrategyResult.Success(NC
 NCode.Identity.OpenId.Connections.PresentedTokenUses
 const NCode.Identity.OpenId.Connections.PresentedTokenUses.Assertion = "assertion" -> string!
 const NCode.Identity.OpenId.Connections.PresentedTokenUses.SubjectToken = "subject_token" -> string!
+const NCode.Identity.OpenId.Settings.OpenIdSettingNames.PasskeyEnabled = "passkey_enabled" -> string!
+const NCode.Identity.OpenId.Settings.OpenIdSettingNames.RecoveryCodesEnabled = "recovery_codes_enabled" -> string!
+static NCode.Identity.OpenId.Settings.OpenIdSettingKeys.PasskeyEnabled.get -> NCode.Identity.Settings.SettingKey<bool>
+static NCode.Identity.OpenId.Settings.OpenIdSettingKeys.RecoveryCodesEnabled.get -> NCode.Identity.Settings.SettingKey<bool>

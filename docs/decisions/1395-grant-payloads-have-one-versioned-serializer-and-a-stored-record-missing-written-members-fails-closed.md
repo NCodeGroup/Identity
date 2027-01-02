@@ -57,8 +57,9 @@ serving code never gives it:
    are registered as an enumerable and chained on read over the `JsonNode` DOM. A missing step throws, two upcasters for
    one step throw `InvalidOperationException` at construction, and a stored version newer than the current one is read
    forward-compatibly.
-6. **Long-lived payloads keep unknown members.** `SessionGrant`, `CibaGrant` and `DeviceCodeGrant`, the payloads changed
-   in place, carry `[JsonExtensionData]`, so a read-modify-write keeps members it does not know.
+6. **Long-lived payloads keep unknown members.** `SessionGrant`, `CibaGrant` and `DeviceCodeGrant`, and the data of a
+   passkey and of a set of recovery codes, the payloads changed in place, carry `[JsonExtensionData]`, so a
+   read-modify-write keeps members it does not know.
 7. **A session always carries its bounds.** A session payload without `IdleTimeout` or `AbsoluteExpiresWhen` does not
    deserialize, and a session grant stored without an expiration throws `InvalidOperationException` when a request reads
    it ([ADR-1220](1220-an-end-user-session-is-a-grant-keyed-by-its-sid-bounded-by-idle-and-absolute-lifetimes.md)).

@@ -240,6 +240,13 @@ and emits them only when `clientId` is set.
 
 ## 5. Sign in and register the management console
 
+Setup requires a second factor in the tenant it creates the administrator in, so the first sign-in enrolls one: an
+authenticator app, or a passkey in a browser with script. The done page of the wizard links the security page, where the
+administrator adds more, such as recovery codes. The headless command's response carries the same address as
+`securityUrl`. A second factor is a registered kind that a sign-in asks for through one seam, as
+[ADR-1566](https://github.com/NCodeGroup/Identity/blob/main/docs/decisions/1566-a-second-factor-is-a-registered-kind-that-a-sign-in-asks-for-through-one-seam.md)
+decides.
+
 Sign in as the root administrator at the control-plane tenant's issuer. The management console is a confidential client
 of the control-plane tenant, and its client has to exist before the console can sign anyone in.
 

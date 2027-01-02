@@ -10,12 +10,14 @@ import { AuthorizedAppsPage } from './AuthorizedAppsPage.js';
 import { EmailPage } from './EmailPage.js';
 import { ForgotPasswordPage } from './ForgotPasswordPage.js';
 import { PasswordPage } from './PasswordPage.js';
+import { RecoveryCodesPage } from './RecoveryCodesPage.js';
 import { ResetPasswordPage } from './ResetPasswordPage.js';
 import { SecondFactorChooserPage } from './SecondFactorChooserPage.js';
 import { SecurityConfirmPage } from './SecurityConfirmPage.js';
 import { SecurityPage } from './SecurityPage.js';
 import { SessionsPage } from './SessionsPage.js';
 import { SignInCodePage } from './SignInCodePage.js';
+import { SignInEnrollPage } from './SignInEnrollPage.js';
 import {
   describeEmailCodeError,
   describeEnrollError,
@@ -26,6 +28,8 @@ import {
   isConsentPath,
   isEmailPath,
   isLoginCodePath,
+  isLoginEnrollPath,
+  isLoginEnrollSetupPath,
   isLoginSecondFactorPath,
   isLogoutConfirmPath,
   isPasswordForgotPath,
@@ -35,6 +39,9 @@ import {
   isSecurityEnrollPath,
   isSecurityPath,
   isSessionsPath,
+  LOGIN_ENROLL_SETUP_PATH,
+  resolveSurfacePath,
+  SECURITY_ENROLL_BEGIN_ACTION,
 } from './params.js';
 import { EMPTY_SERVER_PAGE, type ServerPage } from './serverPage.js';
 import type { Messages } from './i18n/messages.js';
@@ -75,6 +82,27 @@ type Route = {
  */
 function productNameOf(branding: BrandingConfig | undefined): { productName?: string } {
   return branding?.displayName ? { productName: branding.displayName } : {};
+}
+
+/**
+ * The page that sets a second factor up, which posts to the given address, or to the security page's when none is
+ * given. The host writes the setup into every page it serves here, so a page without one is no enrollment.
+ */
+function renderEnroll(context: RouteContext, action?: string): ReactElement {
+  const { antiforgeryToken, errorCode, messages, serverPage = EMPTY_SERVER_PAGE } = context;
+  const { setup } = serverPage.secondFactor;
+  return setup ? (
+    <Suspense fallback={<Waiting testId="security-loading">{messages.security.loading}</Waiting>}>
+      <SecurityEnrollPage
+        antiforgeryToken={antiforgeryToken}
+        setup={setup}
+        errorMessage={describeEnrollError(errorCode ?? null, messages, setup.maxNameLength)}
+        action={action}
+      />
+    </Suspense>
+  ) : (
+    renderLogin(context)
+  );
 }
 
 /**
@@ -130,6 +158,8 @@ const ROUTES: readonly Route[] = [
         sent={status === 'sent'}
         isDelivered={serverPage.secondFactor.isDelivered}
         otherKindsHref={serverPage.secondFactor.otherKindsHref}
+        kind={serverPage.secondFactor.kind}
+        webauthnOptions={serverPage.secondFactor.webauthnOptions}
       />
     ),
   },
@@ -151,31 +181,39 @@ const ROUTES: readonly Route[] = [
         asksForPassword={serverPage.secondFactor.asksForPassword}
         asksForCode={serverPage.secondFactor.asksForCode}
         kinds={serverPage.secondFactor.kinds}
+        webauthnOptions={serverPage.secondFactor.webauthnOptions}
         errorMessage={describeSecurityError(errorCode ?? null, messages)}
         carriedPassword={serverPage.fieldValues.password}
       />
     ),
   },
   {
-    match: isSecurityEnrollPath,
+    // The host shows a new set of recovery codes in the response to the post that begins the enrollment.
+    match: (pathname) =>
+      pathname.replace(/\/+$/, '') === resolveSurfacePath(SECURITY_ENROLL_BEGIN_ACTION),
     render: (context) => {
-      const { antiforgeryToken, errorCode, messages, serverPage = EMPTY_SERVER_PAGE } = context;
-      const { setup } = serverPage.secondFactor;
-      // The host writes the setup into every page it serves here, so a page without one is no enrollment.
-      return setup ? (
-        <Suspense
-          fallback={<Waiting testId="security-loading">{messages.security.loading}</Waiting>}
-        >
-          <SecurityEnrollPage
-            antiforgeryToken={antiforgeryToken}
-            setup={setup}
-            errorMessage={describeEnrollError(errorCode ?? null, messages, setup.maxNameLength)}
-          />
-        </Suspense>
+      const { recoveryCodes, recoveryCodesKindName } = (context.serverPage ?? EMPTY_SERVER_PAGE)
+        .secondFactor;
+      return recoveryCodes.length > 0 ? (
+        <RecoveryCodesPage kindName={recoveryCodesKindName} codes={recoveryCodes} />
       ) : (
         renderLogin(context)
       );
     },
+  },
+  {
+    match: isLoginEnrollPath,
+    render: ({ antiforgeryToken, serverPage = EMPTY_SERVER_PAGE }) => (
+      <SignInEnrollPage antiforgeryToken={antiforgeryToken} kinds={serverPage.secondFactor.kinds} />
+    ),
+  },
+  {
+    match: isLoginEnrollSetupPath,
+    render: (context) => renderEnroll(context, resolveSurfacePath(LOGIN_ENROLL_SETUP_PATH)),
+  },
+  {
+    match: isSecurityEnrollPath,
+    render: (context) => renderEnroll(context),
   },
   {
     match: isSecurityPath,
@@ -191,8 +229,14 @@ const ROUTES: readonly Route[] = [
         antiforgeryToken={antiforgeryToken}
         factors={serverPage.secondFactor.factors}
         kinds={serverPage.secondFactor.kinds}
+        maxNameLength={serverPage.secondFactor.renameMaxNameLength}
+        isMissingRecoveryCodes={serverPage.secondFactor.isMissingRecoveryCodes}
         status={status ?? null}
-        errorMessage={describeSecurityError(errorCode ?? null, messages)}
+        errorMessage={describeEnrollError(
+          errorCode ?? null,
+          messages,
+          serverPage.secondFactor.renameMaxNameLength,
+        )}
         {...productNameOf(branding)}
       />
     ),

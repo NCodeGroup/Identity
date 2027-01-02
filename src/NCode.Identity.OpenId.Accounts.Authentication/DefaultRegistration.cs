@@ -9,13 +9,18 @@ using NCode.Identity.Json;
 using NCode.Identity.Mail;
 using NCode.Identity.OpenId.Accounts.Authentication.EmailCodes;
 using NCode.Identity.OpenId.Accounts.Authentication.Enrollments;
+using NCode.Identity.OpenId.Accounts.Authentication.Passkeys;
+using NCode.Identity.OpenId.Accounts.Authentication.RecoveryCodes;
 using NCode.Identity.OpenId.Accounts.Authentication.SecondFactorNotices;
 using NCode.Identity.OpenId.Accounts.Authentication.Totp;
+using NCode.Identity.OpenId.Accounts.DataContracts;
 using NCode.Identity.OpenId.Authentication;
 using NCode.Identity.OpenId.Authentication.Endpoints.Token.Commands;
 using NCode.Identity.OpenId.Authentication.Endpoints.UserInfo.Commands;
 using NCode.Identity.OpenId.Authentication.Interactive;
+using NCode.Identity.OpenId.Authentication.SecondFactors;
 using NCode.Identity.OpenId.Authentication.Subject;
+using NCode.Identity.WebAuthn;
 using NCode.Mediator;
 using NCode.Registration;
 
@@ -120,14 +125,18 @@ public static class DefaultRegistration
         /// <c>ILocalAccountStore</c> is registered, so this capability cannot be added without one.</param>
         /// <param name="mailLibrary">The mail library builder — the compile-time proof that the codes this capability
         /// sends have a sender.</param>
+        /// <param name="webAuthnLibrary">The WebAuthn library builder — the compile-time proof that the ceremonies of a
+        /// passkey are registered.</param>
         /// <returns>The same <see cref="IServiceBuilder{T}"/> for method chaining.</returns>
         public IServiceBuilder<OpenIdAuthenticationLibrary> AddLocalAccountInteractiveAuthentication(
             IServiceBuilder<LocalAccountLibrary> localAccountStore,
-            IServiceBuilder<MailLibrary> mailLibrary
+            IServiceBuilder<MailLibrary> mailLibrary,
+            IServiceBuilder<WebAuthnLibrary> webAuthnLibrary
         )
         {
             ArgumentNullException.ThrowIfNull(localAccountStore);
             ArgumentNullException.ThrowIfNull(mailLibrary);
+            ArgumentNullException.ThrowIfNull(webAuthnLibrary);
 
             var serviceCollection = builder.ServiceCollection;
 
@@ -150,6 +159,17 @@ public static class DefaultRegistration
                 LocalAccountNoticeMailComposer
             >();
             serviceCollection.TryAddSingleton<LocalAccountSecondFactorNotifier>();
+
+            // The credentials that only stand in for an authenticator go with the last one. See ADR-1566.
+            serviceCollection.TryAddEnumerableSingleton<
+                ILocalAccountStandInKindProvider,
+                InteractiveStandInKindProvider
+            >();
+            serviceCollection.TryAddSingleton<LocalAccountCredentialStandIns>();
+            serviceCollection.TryAddEnumerableSingleton<
+                ICommandHandler<LocalAccountSecondFactorsRemovedCommand>,
+                LocalAccountSecondFactorsRemovedHandler
+            >();
             serviceCollection.TryAddSingleton<IPendingEnrollments, DefaultPendingEnrollments>();
 
             // Replace (not TryAdd) so this capability wins over the surface's default changer, which reports that no
@@ -195,8 +215,32 @@ public static class DefaultRegistration
                 LocalAccountTotpSecondFactor
             >();
             serviceCollection.TryAddEnumerableSingleton<
+                IInteractiveSecondFactor,
+                LocalAccountPasskeySecondFactor
+            >();
+            serviceCollection.TryAddEnumerableSingleton<
+                IInteractiveSecondFactor,
+                LocalAccountRecoveryCodeSecondFactor
+            >();
+            serviceCollection.TryAddEnumerableSingleton<
                 IInteractiveSecondFactorEnroller,
                 LocalAccountTotpEnroller
+            >();
+            serviceCollection.TryAddEnumerableSingleton<
+                IInteractiveSecondFactorEnroller,
+                LocalAccountPasskeyEnroller
+            >();
+            serviceCollection.TryAddEnumerableSingleton<
+                IInteractiveSecondFactorEnroller,
+                LocalAccountRecoveryCodeEnroller
+            >();
+            serviceCollection.TryAddEnumerableSingleton<
+                ILocalAccountCredentialDescriber,
+                PasskeyCredentialDescriber
+            >();
+            serviceCollection.TryAddEnumerableSingleton<
+                ILocalAccountCredentialDescriber,
+                RecoveryCodeCredentialDescriber
             >();
             var secondFactorManagerDescriptor = ServiceDescriptor.Singleton<
                 IInteractiveSecondFactorManager,

@@ -130,6 +130,9 @@ export const fr: Messages = {
     codePrompt: 'Saisissez le code de votre authentificateur pour terminer la connexion.',
     chooserPrompt: 'Choisissez comment confirmer votre identité.',
     tooManyAttempts: 'Trop de tentatives. Reconnectez-vous plus tard.',
+    passkeyPrompt: 'Utilisez votre clé d’accès pour terminer la connexion.',
+    usePasskey: 'Utiliser ma clé d’accès',
+    recoveryCodePrompt: 'Saisissez l’un de vos codes de récupération pour terminer la connexion.',
   },
   emailCodeErrors: {
     invalidCode: 'Le code est incorrect ou a expiré.',
@@ -183,6 +186,25 @@ export const fr: Messages = {
     loading: 'Chargement…',
     scan: 'Scannez ce QR code avec votre application d’authentification.',
     qrCode: 'QR code de l’adresse de configuration',
+    passkeyPrompt:
+      'Créez une clé d’accès avec votre appareil ou votre clé de sécurité. Donnez-lui ensuite un nom.',
+    passkeyCreate: 'Créer une clé d’accès',
+    passkeyRequiresScript:
+      'Une clé d’accès nécessite JavaScript. Activez-le dans votre navigateur ou utilisez un autre second facteur.',
+    passkeyUnsupported:
+      'Ce navigateur ne peut pas utiliser de clés d’accès. Utilisez un autre navigateur ou un autre second facteur.',
+    passkeyFailed: 'La clé d’accès n’a pas été créée ni utilisée. Réessayez.',
+    otherAddress: 'Enregistrée pour une autre adresse de ce service',
+    rename: 'Renommer',
+    renamed: 'Le second facteur a été renommé.',
+    recoveryCodesPrompt:
+      'Conservez ces codes en lieu sûr. Chacun vous connecte une fois lorsque vos autres seconds facteurs ne sont pas disponibles. Ils ne sont plus affichés.',
+    recoveryCodesRemaining: (count: number) => `${count} codes de récupération restants`,
+    recoveryCodesMissing:
+      'Votre compte n’a pas de codes de récupération. Générez-en une série pour pouvoir vous connecter si vous perdez votre authentificateur.',
+    recoveryCodesGenerate: 'Générer de nouveaux codes de récupération',
+    enrollRequiredPrompt:
+      'Votre compte a besoin d’un second facteur avant que vous puissiez vous connecter. Choisissez-en un à ajouter.',
   },
   securityErrors: {
     invalidPassword: 'Le mot de passe est incorrect.',

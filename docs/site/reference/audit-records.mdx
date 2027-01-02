@@ -178,7 +178,7 @@ The recorder states the actor explicitly for each event, so the actor does not d
 
 | `actor.type`    | `actor.id`                                 | Used by                                                                                                                                                                                   |
 | --------------- | ------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `end_user`      | The subject id                             | `authorization.granted`, `authorization.denied`, `session.created`, and `subject.authentication` on success; `password.change`, `email.verification`, `subject.second_factor`, `subject.reauthentication`, `second_factor.enrollment` and `second_factor.removal`, and `password.reset_request` and `password.reset` when the request names a subject. With no subject these events use `anonymous`. |
+| `end_user`      | The subject id                             | `authorization.granted`, `authorization.denied`, `session.created`, and `subject.authentication` on success; `password.change`, `email.verification`, `subject.second_factor`, `subject.reauthentication`, `second_factor.enrollment`, `second_factor.removal` and `second_factor.rename`, and `password.reset_request` and `password.reset` when the request names a subject. With no subject these events use `anonymous`. |
 | `client`        | The client id                              | `token.issued`, `token.revoked`, `token.refresh.replay`, `token.refresh.retry`, `client.authentication` and `userinfo.accessed`. `userinfo.accessed` with no client uses `anonymous`. Also every management event a client makes acting for itself (its token's subject is the client's own principal). |
 | `administrator` | The administrator's subject id, when known | Every management event an end user makes (a rekey through the management API (`master_key.rotated`) and a tenant's root key set, removed or validated through it (`root_key.*`) included). The subject id is read with the server-default claim types, not the request tenant's setting. |
 | `system`        | None                                       | `session.terminated`, whose `details.termination_reason` says why, and the `tenant.key.*`, background `master_key.*`, background `root_key.*` and `remote_key.*` events, whose `details.reason` says why. No caller acted.         |
@@ -254,14 +254,16 @@ One row for each event the library publishes. In a cell, `none` means the member
   only: `invalid_code`; *`details`:* none
 - `subject.second_factor`: *Category:* `authentication`; *Source:* `openid`; *Outcomes:* `success`, `failure`;
   *Severity:* `info` on success, `warning` on failure; *Actor:* `end_user`; *Resources:* `local_account`, when known;
-  *`error.code`:* Failure only: `invalid_code`, `no_email`, `too_many_codes` or `second_factor_unavailable`;
-  *`details`:* `factor`
+  *`error.code`:* Failure only: `invalid_code`, `invalid_passkey`, `signature_counter_not_advanced`, `no_email`,
+  `too_many_codes` or `second_factor_unavailable`; *`details`:* `factor`
 - `subject.reauthentication`: *Category:* `authentication`; *Source:* `openid`; *Outcomes:* `success`, `failure`;
   *Severity:* `info` on success, `warning` on failure; *Actor:* `end_user`; *Resources:* `local_account`;
   *`error.code`:* Failure only: `invalid_credentials`; *`details`:* none
 - `second_factor.enrollment`: *Category:* `authentication`; *Source:* `openid`; *Outcomes:* `success`; *Severity:*
   `info`; *Actor:* `end_user`; *Resources:* `local_account`; *`error.code`:* none; *`details`:* `kind`, `credential_id`
 - `second_factor.removal`: *Category:* `authentication`; *Source:* `openid`; *Outcomes:* `success`; *Severity:* `info`;
+  *Actor:* `end_user`; *Resources:* `local_account`; *`error.code`:* none; *`details`:* `kind`, `credential_id`
+- `second_factor.rename`: *Category:* `authentication`; *Source:* `openid`; *Outcomes:* `success`; *Severity:* `info`;
   *Actor:* `end_user`; *Resources:* `local_account`; *`error.code`:* none; *`details`:* `kind`, `credential_id`
 - `openid.error`: *Category:* `protocol`; *Source:* `openid`; *Outcomes:* `failure`, `denied`; *Severity:* `warning` on
   failure, `info` on denied; *Actor:* `anonymous`; *Resources:* none; *`error.code`:* The OAuth error code; `message` is
@@ -293,19 +295,20 @@ Notes on the protocol events:
   user name, such as a refused password grant or a refused sign-in, writes it as `details.attempted_username` and leaves
   `subject_id` absent, so `subject_id` only ever holds a verified subject id.
 - The self-service events, `password.change`, `password.reset_request`, `password.reset`, `email.verification`,
-  `subject.second_factor`, `subject.reauthentication`, `second_factor.enrollment` and `second_factor.removal`, come from
-  the local-account capability's implementations of the interactive seams; none writes a password or a code, and the
-  only email address one can write is the identifier a refused reset request named. A reset request is refused when its
-  identifier names no account that can be sent a code, or an account past its limit of codes, and is recorded as a
-  failure with that identifier as `details.attempted_username` and no subject, as a refused password grant is, while the
-  page the end user sees is the same. A second factor completed at sign-in also shows as `otp` and `mfa` in the
-  session's `amr`.
+  `subject.second_factor`, `subject.reauthentication`, `second_factor.enrollment`, `second_factor.removal` and
+  `second_factor.rename`, come from the local-account capability's implementations of the interactive seams; none writes
+  a password or a code, and the only email address one can write is the identifier a refused reset request named. A
+  reset request is refused when its identifier names no account that can be sent a code, or an account past its limit of
+  codes, and is recorded as a failure with that identifier as `details.attempted_username` and no subject, as a refused
+  password grant is, while the page the end user sees is the same. A second factor completed at sign-in also shows in
+  the session's `amr`: `otp` and `mfa` for a code, and `pop`, `user` and `mfa` for a passkey.
 - `subject.reauthentication` is the password an end user confirms before a change of their second factors, and the
   second factor the same page asks for is another `subject.second_factor`. `second_factor.enrollment` is written once a
-  code confirms the second factor, and `second_factor.removal` when the end user removes one, or when their confirmation
-  of an authenticator app removes one past the limit that another confirmation stored; an administrator's removal is a
-  change of the local account. `details.credential_id` is the server's identifier of the second factor, never its name
-  or its secret.
+  code or a passkey's response confirms the second factor, or once a new set of recovery codes is stored,
+  `second_factor.removal` when the end user removes one, or when their confirmation of an authenticator app removes one
+  past the limit that another confirmation stored, and `second_factor.rename` when the end user renames one; an
+  administrator's removal is a change of the local account. `details.credential_id` is the server's identifier of the
+  second factor, never its name or its secret.
 - `session.terminated` has no `session` resource for a subject-wide termination. `details.termination_reason` is a
   session termination reason or an extension's own name.
 - `userinfo.accessed` is published only when the `audit_userinfo_access` setting is on, for the tenant or for the client

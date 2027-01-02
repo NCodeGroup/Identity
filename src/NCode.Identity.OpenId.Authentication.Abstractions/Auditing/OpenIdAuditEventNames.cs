@@ -121,4 +121,10 @@ public static class OpenIdAuditEventNames
     /// </summary>
     // See ADR-1566.
     public const string SecondFactorRemoval = "second_factor.removal";
+
+    /// <summary>
+    /// An end user renamed one of their second-factor credentials.
+    /// </summary>
+    // See ADR-1566.
+    public const string SecondFactorRename = "second_factor.rename";
 }

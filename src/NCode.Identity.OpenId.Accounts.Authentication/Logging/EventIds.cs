@@ -41,4 +41,9 @@ internal static class EventIds
     /// Identifies the warning that the record of a mailed code could not be read.
     /// </summary>
     public const int EmailCodeNotRead = Base + 5;
+
+    /// <summary>
+    /// Identifies the error that the mail about removed second factors could not be queued.
+    /// </summary>
+    public const int SecondFactorsRemovedNoticeFailed = Base + 6;
 }

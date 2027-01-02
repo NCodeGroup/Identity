@@ -73,6 +73,9 @@ public sealed class InteractiveSecurityEndpointHandlerTests : IAsyncLifetime
     // Whether the session of the cookie is still active.
     private bool IsSessionActive { get; set; } = true;
 
+    // The kind the enroller reports.
+    private string EnrollerKind { get; set; } = "totp";
+
     public InteractiveSecurityEndpointHandlerTests()
     {
         Principal = new ClaimsPrincipal(
@@ -137,7 +140,8 @@ public sealed class InteractiveSecurityEndpointHandlerTests : IAsyncLifetime
         bool readsState = true,
         bool isOrdered = false,
         bool isNamed = false,
-        bool isOffered = false
+        bool isOffered = false,
+        bool? requiresScript = null
     )
     {
         var mockFactor = MockRepository.Create<IInteractiveSecondFactor>();
@@ -158,6 +162,8 @@ public sealed class InteractiveSecurityEndpointHandlerTests : IAsyncLifetime
 
         if (isOffered)
             mockFactor.SetupGet(x => x.RequiresScript).Returns(false).Verifiable();
+        else if (requiresScript is { } needsScript)
+            mockFactor.SetupGet(x => x.RequiresScript).Returns(needsScript).Verifiable();
 
         if (readsState)
         {
@@ -239,6 +245,20 @@ public sealed class InteractiveSecurityEndpointHandlerTests : IAsyncLifetime
                 )
             )
             .ReturnsAsync(isRemoved)
+            .Verifiable();
+
+    private void SetupRename(string name, bool isRenamed) =>
+        MockManager
+            .Setup(x =>
+                x.RenameAsync(
+                    MockContext.Object,
+                    Principal,
+                    "credential-1",
+                    name,
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .ReturnsAsync(isRenamed)
             .Verifiable();
 
     private bool IsEnrollmentContext(InteractiveSecondFactorEnrollmentContext context) =>
@@ -412,7 +432,7 @@ public sealed class InteractiveSecurityEndpointHandlerTests : IAsyncLifetime
     )
     {
         SetupCookie(isSignedIn);
-        MockEnroller.SetupGet(x => x.Kind).Returns("totp").Verifiable();
+        MockEnroller.SetupGet(x => x.Kind).Returns(EnrollerKind).Verifiable();
         MockLocales.SetupGet(x => x.Locales).Returns([TestLocales.Xx]).Verifiable();
         var mockSessionService = MockRepository.Create<ISessionService>();
         var mockFeature = MockRepository.Create<IOpenIdContextFeature>();
@@ -608,6 +628,14 @@ public sealed class InteractiveSecurityEndpointHandlerTests : IAsyncLifetime
         InteractiveSecurityEndpointHandler,
         HttpContext,
         ValueTask<IResult>
+    > PostRename(string? credentialId, string? name) =>
+        (handler, httpContext) =>
+            handler.PostRenameAsync(httpContext, credentialId, name, uiLocales: null);
+
+    private static Func<
+        InteractiveSecurityEndpointHandler,
+        HttpContext,
+        ValueTask<IResult>
     > GetEnroll { get; } = (handler, httpContext) => handler.GetEnrollPageAsync(httpContext);
 
     #endregion
@@ -627,6 +655,9 @@ public sealed class InteractiveSecurityEndpointHandlerTests : IAsyncLifetime
             ["enrollment_ended"] = messages.EnrollmentEndedError,
             ["too_many_credentials"] = messages.TooManyFactorsError,
             ["too_many_attempts"] = messages.ConfirmTooManyAttemptsError,
+            ["invalid_name"] = "Xx invalid name error 64",
+            ["invalid_passkey"] = messages.InvalidPasskeyError,
+            ["signature_counter_not_advanced"] = messages.InvalidPasskeyError,
             ["another"] = messages.SecondFactorUnavailableError,
         };
 
@@ -839,6 +870,43 @@ public sealed class InteractiveSecurityEndpointHandlerTests : IAsyncLifetime
         );
     }
 
+    [Fact]
+    public async Task GetSecurityPageAsync_AuthenticatorWithoutCodes_PointsToThem()
+    {
+        EnrollerKind = "recovery_code";
+        SetupPage();
+        SetupEnrollerName();
+        MockEnroller.SetupGet(x => x.RequiresScript).Returns(false).Verifiable();
+        SetupCredentials([CreateCredential()]);
+        MockEnroller
+            .Setup(x =>
+                x.CanEnrollAsync(
+                    It.Is<InteractiveSecondFactorEnrollmentContext>(context =>
+                        IsEnrollmentContext(context)
+                    ),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .ReturnsAsync(true)
+            .Verifiable();
+
+        var result = await CallAsync(
+            (handler, httpContext) => handler.GetSecurityPageAsync(httpContext),
+            [
+                CreateFactor("totp", readsState: false, isOrdered: true, isNamed: true),
+                CreateFactor("recovery_code", readsState: false, isOrdered: true),
+            ],
+            query: "",
+            isSignedIn: true,
+            resolvesConnection: true,
+            buildsPaths: true,
+            CancellationToken.None
+        );
+
+        var html = await ReadHtmlAsync(result, CancellationToken.None);
+        Assert.Contains("id=\"recovery-codes-missing\"", html, StringComparison.Ordinal);
+    }
+
     #endregion
 
     #region GetConfirmPageAsync Tests
@@ -933,7 +1001,13 @@ public sealed class InteractiveSecurityEndpointHandlerTests : IAsyncLifetime
         var result = await CallAsync(
             (handler, httpContext) => handler.GetConfirmPageAsync(httpContext),
             [
-                CreateFactor("totp", holdsCredential: true, canComplete: true, isOrdered: true),
+                CreateFactor(
+                    "totp",
+                    holdsCredential: true,
+                    canComplete: true,
+                    isOrdered: true,
+                    requiresScript: false
+                ),
                 CreateFactor(
                     "test",
                     holdsCredential: true,
@@ -956,6 +1030,80 @@ public sealed class InteractiveSecurityEndpointHandlerTests : IAsyncLifetime
         Assert.DoesNotContain("value=\"totp\"", html, StringComparison.Ordinal);
         Assert.DoesNotContain("id=\"confirm-password\"", html, StringComparison.Ordinal);
     }
+
+    [Fact]
+    public async Task GetConfirmPageAsync_PendingPasskey_RendersItsOptions()
+    {
+        SetupPage();
+        SetupReadProof();
+        SetupCanHold();
+        Proof = CreateProof(pendingKind: "totp");
+        var passkey = CreateFactor(
+            "totp",
+            holdsCredential: true,
+            canComplete: true,
+            requiresScript: true
+        );
+        SetupScriptOptions(passkey, "{\"challenge\":\"abc\"}");
+
+        var result = await CallAsync(
+            (handler, httpContext) => handler.GetConfirmPageAsync(httpContext),
+            passkey
+        );
+
+        var html = await ReadHtmlAsync(result, CancellationToken.None);
+        Assert.Contains(
+            "data-webauthn-options=\"{&quot;challenge&quot;:&quot;abc&quot;}\"",
+            html,
+            StringComparison.Ordinal
+        );
+        Assert.Contains(
+            "id=\"confirm-code\" type=\"submit\" disabled",
+            html,
+            StringComparison.Ordinal
+        );
+    }
+
+    [Fact]
+    public async Task GetConfirmPageAsync_PendingPasskeyWhoseChallengeEnded_OffersItAgain()
+    {
+        SetupPage();
+        SetupReadProof();
+        SetupCanHold();
+        Proof = CreateProof(pendingKind: "totp");
+        var passkey = CreateFactor(
+            "totp",
+            holdsCredential: true,
+            canComplete: true,
+            isNamed: true,
+            requiresScript: true
+        );
+        SetupScriptOptions(passkey, null);
+
+        var result = await CallAsync(
+            (handler, httpContext) => handler.GetConfirmPageAsync(httpContext),
+            passkey
+        );
+
+        var html = await ReadHtmlAsync(result, CancellationToken.None);
+        Assert.DoesNotContain("id=\"confirm-code\"", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("webauthn-options", html, StringComparison.Ordinal);
+        Assert.Contains("value=\"totp\"", html, StringComparison.Ordinal);
+    }
+
+    private void SetupScriptOptions(Mock<IInteractiveSecondFactor> factor, string? scriptOptions) =>
+        factor
+            .Setup(x =>
+                x.GetScriptOptionsOrDefaultAsync(
+                    MockContext.Object,
+                    Connection,
+                    Principal,
+                    "flow-1",
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .ReturnsAsync(scriptOptions)
+            .Verifiable();
 
     #endregion
 
@@ -1247,6 +1395,39 @@ public sealed class InteractiveSecurityEndpointHandlerTests : IAsyncLifetime
         SetupBeginEnrollment(InteractiveSecondFactorEnrollmentResult.Pending("flow-1"));
 
         AssertRedirects(EnrollFlow, await CallAsync(PostBegin("totp"), CreateFactor("totp")));
+    }
+
+    [Fact]
+    public async Task PostBeginEnrollmentAsync_RecoveryCodes_ShowsTheCodesOnceUncached()
+    {
+        SetupReadProof();
+        SetupLocale();
+        SetupCanHold();
+        SetupEnrollerName();
+        MockSettings
+            .Setup(x => x.GetValue(It.IsAny<SettingKey<string>>()))
+            .Returns(string.Empty)
+            .Verifiable();
+        var mockEnvironmentType = MockRepository.Create<ITenantEnvironmentType>();
+        mockEnvironmentType.SetupGet(x => x.IsProduction).Returns(true).Verifiable();
+        MockEnvironments
+            .Setup(x => x.GetEffectiveType(It.IsAny<IReadOnlySettingCollection>()))
+            .Returns(mockEnvironmentType.Object)
+            .Verifiable();
+        Proof = CreateProof();
+        SetupBeginEnrollment(
+            InteractiveSecondFactorEnrollmentResult.Issued(
+                "credential-1",
+                Secret.Create("AAAA-1111\nBBBB-2222".AsSpan())
+            )
+        );
+
+        var result = await CallAsync(PostBegin("totp"), CreateFactor("totp"));
+
+        var html = await ReadHtmlAsync(result, CancellationToken.None);
+        Assert.Contains("id=\"recovery-codes-page\"", html, StringComparison.Ordinal);
+        Assert.Contains("<li><code>AAAA-1111</code></li>", html, StringComparison.Ordinal);
+        Assert.Contains("<li><code>BBBB-2222</code></li>", html, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -1584,6 +1765,50 @@ public sealed class InteractiveSecurityEndpointHandlerTests : IAsyncLifetime
         SetupCanHold();
 
         AssertRedirects(ConfirmForSecurity, await CallAsync(PostRemove("credential-1")));
+    }
+
+    #endregion
+
+    #region PostRenameAsync Tests
+
+    [Fact]
+    public async Task PostRenameAsync_ValidName_RenamesAndRedirectsWithTheStatus()
+    {
+        SetupReadProof();
+        SetupCanHold();
+        Proof = CreateProof();
+        SetupRename("Work phone", isRenamed: true);
+
+        AssertRedirects(
+            SecurityPath + "?status=renamed",
+            await CallAsync(PostRename("credential-1", "  Work phone "), CreateFactor("totp"))
+        );
+    }
+
+    [Fact]
+    public async Task PostRenameAsync_NameTooLong_RenamesNothing()
+    {
+        SetupReadProof();
+        SetupCanHold();
+        Proof = CreateProof();
+        var name = new string('a', InteractiveSecondFactorCredential.MaxNameLength + 1);
+
+        AssertRedirects(
+            SecurityPath + "?error=invalid_name",
+            await CallAsync(PostRename("credential-1", name), CreateFactor("totp"))
+        );
+    }
+
+    [Fact]
+    public async Task PostRenameAsync_WithoutRecentProof_RedirectsToTheConfirmation()
+    {
+        SetupReadProof();
+        SetupCanHold();
+
+        AssertRedirects(
+            ConfirmForSecurity,
+            await CallAsync(PostRename("credential-1", "Work phone"))
+        );
     }
 
     #endregion

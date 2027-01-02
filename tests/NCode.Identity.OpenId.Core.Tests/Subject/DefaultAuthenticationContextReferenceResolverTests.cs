@@ -48,6 +48,24 @@ public class DefaultAuthenticationContextReferenceResolverTests : BaseTests
     }
 
     [Fact]
+    public async Task ResolveAsync_PasswordAndProofOfPossession_ReturnsTheMultiFactorContext()
+    {
+        // Only the possession factor makes the context multi-factor; settings are not consulted.
+        var settings = CreateStrictMock<IReadOnlySettingCollection>();
+        var request = CreateRequest(
+            [
+                OpenIdProtocol.AuthenticationMethods.Password,
+                OpenIdProtocol.AuthenticationMethods.ProofOfPossession,
+            ],
+            settings.Object
+        );
+
+        var acr = await Resolver.ResolveAsync(request, CancellationToken.None);
+
+        Assert.Equal(OpenIdProtocol.AuthenticationContextClassReferences.MultiFactor, acr);
+    }
+
+    [Fact]
     public async Task ResolveAsync_WhenExplicitMfaMethod_ReturnsMultiFactorAcr()
     {
         var settings = CreateStrictMock<IReadOnlySettingCollection>();

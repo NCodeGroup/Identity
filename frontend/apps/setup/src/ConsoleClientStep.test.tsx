@@ -76,6 +76,7 @@ const CREATED_ROOT = {
   userName: 'root',
   issuer: 'https://id.example.test/',
   discoveryUrl: 'https://id.example.test/.well-known/openid-configuration',
+  securityUrl: 'https://id.example.test/account/security',
   managementApiUrl: 'https://id.example.test/api',
 };
 const CREATED: CreateRootResult = { kind: 'created', root: CREATED_ROOT };

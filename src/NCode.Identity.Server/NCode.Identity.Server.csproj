@@ -26,6 +26,7 @@
         <ProjectReference Include="..\NCode.Identity.Secrets.RemoteKeys\NCode.Identity.Secrets.RemoteKeys.csproj" />
         <PackageReference Include="NCode.Secrets" />
         <ProjectReference Include="..\NCode.Identity.Settings\NCode.Identity.Settings.csproj" />
+        <ProjectReference Include="..\NCode.Identity.WebAuthn\NCode.Identity.WebAuthn.csproj" />
         <ProjectReference Include="..\NCode.Identity.Claims\NCode.Identity.Claims.csproj" />
         <ProjectReference Include="..\NCode.Identity.Cryptography\NCode.Identity.Cryptography.csproj" />
     </ItemGroup>

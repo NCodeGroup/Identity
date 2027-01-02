@@ -21,9 +21,11 @@ using NCode.Identity.OpenId.Persistence;
 using NCode.Identity.OpenId.Persistence.DataContracts;
 using NCode.Identity.OpenId.Persistence.Stores;
 using NCode.Identity.OpenId.Persistence.Tenants;
+using NCode.Identity.OpenId.Settings;
 using NCode.Identity.OpenId.Setup.Logging;
 using NCode.Identity.OpenId.Tenants;
 using NCode.Identity.Persistence.Stores;
+using NCode.Mediator;
 
 namespace NCode.Identity.OpenId.Setup;
 
@@ -41,6 +43,11 @@ public sealed class DefaultInstanceSetupServiceTests : IDisposable
     private const string AutomationClientId = "automation";
     private const string AutomationPrincipalId = "automation-principal";
     private const string ConsoleJwks = """{"keys":[{"kty":"EC","crv":"P-256","x":"x","y":"y"}]}""";
+
+    // A test that fails or stops before the tenant's settings are read or announced never reaches those calls, so the
+    // setups expect them zero or more times unless the test names how often.
+    private static Times AnyNumberOfTimes { get; } =
+        Times.Between(0, int.MaxValue, Moq.Range.Inclusive);
 
     private MockRepository MockRepository { get; }
     private Mock<IStoreManagerFactory> MockStoreManagerFactory { get; }
@@ -62,10 +69,17 @@ public sealed class DefaultInstanceSetupServiceTests : IDisposable
     private Mock<ILogger<DefaultInstanceSetupService>> MockLogger { get; }
     private FakeTimeProvider TimeProvider { get; }
     private List<string> CallLog { get; } = [];
+    private Mock<ITenantStore> MockTenantStore { get; }
+    private Mock<IMediator> MockMediator { get; }
+    private List<TenantChangedCommand> Announced { get; } = [];
+    private List<CancellationToken> AnnouncedTokens { get; } = [];
+    private PersistedTenantSettings TenantSettings { get; set; } = CreateTenantSettings("{}");
 
     public DefaultInstanceSetupServiceTests()
     {
         MockRepository = new MockRepository(MockBehavior.Strict);
+        MockTenantStore = MockRepository.Create<ITenantStore>();
+        MockMediator = MockRepository.Create<IMediator>();
         MockStoreManagerFactory = MockRepository.Create<IStoreManagerFactory>();
         MockStoreManager = MockRepository.Create<IStoreManager>();
         MockInstanceSetupStore = MockRepository.Create<IInstanceSetupStore>();
@@ -121,6 +135,14 @@ public sealed class DefaultInstanceSetupServiceTests : IDisposable
             TimeProvider,
             MockLogger.Object
         );
+
+    private static PersistedTenantSettings CreateTenantSettings(string json) =>
+        new()
+        {
+            TenantId = TenantId,
+            ConcurrencyToken = string.Empty,
+            Value = JsonSerializer.Deserialize<JsonElement>(json),
+        };
 
     private static SetupRootOptions CreateRoot(
         string? userName = UserName,
@@ -295,17 +317,58 @@ public sealed class DefaultInstanceSetupServiceTests : IDisposable
             .Verifiable(Times.Once());
     }
 
-    private void SetupTenantScope(string issuer = Issuer)
+    private void SetupTenantScope(
+        string issuer = Issuer,
+        Times? reached = null,
+        Times? updateSettings = null
+    )
     {
+        // The tenant is resolved in one scope, and a committed setup announces the tenant's change in another.
         MockServiceScopeFactory
             .Setup(x => x.CreateScope())
             .Returns(MockServiceScope.Object)
-            .Verifiable(Times.Once());
+            .Verifiable(Times.AtLeastOnce());
         MockServiceScope
             .Setup(x => x.ServiceProvider)
             .Returns(MockServiceProvider.Object)
-            .Verifiable(Times.Once());
-        MockServiceScope.Setup(x => x.Dispose()).Verifiable(Times.Once());
+            .Verifiable(Times.AtLeastOnce());
+        MockServiceScope.Setup(x => x.Dispose()).Verifiable(Times.AtLeastOnce());
+
+        MockServiceProvider
+            .Setup(x => x.GetService(typeof(IMediator)))
+            .Returns(MockMediator.Object)
+            .Verifiable(reached ?? AnyNumberOfTimes);
+        MockMediator
+            .Setup(x =>
+                x.SendAsync(It.IsAny<TenantChangedCommand>(), It.IsAny<CancellationToken>())
+            )
+            .Callback<TenantChangedCommand, CancellationToken>(
+                (command, token) =>
+                {
+                    Announced.Add(command);
+                    AnnouncedTokens.Add(token);
+                }
+            )
+            .Returns(ValueTask.CompletedTask)
+            .Verifiable(reached ?? AnyNumberOfTimes);
+
+        MockStoreManager
+            .Setup(x => x.GetStore<ITenantStore>())
+            .Returns(MockTenantStore.Object)
+            .Verifiable(reached ?? AnyNumberOfTimes);
+        MockTenantStore
+            .Setup(x => x.GetSettingsAsync(TenantId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(() => TenantSettings)
+            .Verifiable(reached ?? AnyNumberOfTimes);
+        MockTenantStore
+            .Setup(x =>
+                x.UpdateSettingsAsync(
+                    It.IsAny<PersistedTenantSettings>(),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .Returns(ValueTask.CompletedTask)
+            .Verifiable(updateSettings ?? reached ?? AnyNumberOfTimes);
 
         MockTenantResolver
             .Setup(x =>
@@ -728,6 +791,96 @@ public sealed class DefaultInstanceSetupServiceTests : IDisposable
         Assert.NotNull(staged);
         Assert.Null(staged.DisplayName);
         Assert.Equal(UserName, result.Root.DisplayName);
+    }
+
+    [Fact]
+    public async Task SetUpAsync_TenantWithoutTheSetting_RequiresASecondFactor()
+    {
+        var row = CreateRow();
+        var state = new Dictionary<string, object?>();
+        TenantSettings = CreateTenantSettings("""{"other":"kept"}""");
+
+        SetupTenantScope(reached: Times.AtLeastOnce(), updateSettings: Times.Once());
+        SetupStoreManagers(1);
+        SetupInstanceSetupStore(1);
+        SetupRead(row);
+        SetupCreator(CreateCreation());
+        SetupAssignment(_ => { });
+        SetupUpdate(row);
+        SetupSave();
+        SetupLogged(LogLevel.Information, EventIds.RootAdministratorCreated, state);
+
+        var result = await CreateService().SetUpAsync(CreateRequest(), CancellationToken.None);
+
+        Assert.True(result.Succeeded);
+        Assert.True(TenantSettings.Value.GetProperty(OpenIdSettingNames.MfaRequired).GetBoolean());
+        Assert.Equal("kept", TenantSettings.Value.GetProperty("other").GetString());
+        MockTenantStore.Verify(
+            x => x.UpdateSettingsAsync(TenantSettings, It.IsAny<CancellationToken>()),
+            Times.Once()
+        );
+        var announced = Assert.Single(Announced);
+        Assert.Equal(TenantId, announced.TenantId);
+        Assert.True(announced.SettingsChanged);
+    }
+
+    [Fact]
+    public async Task SetUpAsync_TenantChanged_IsAnnouncedOnATokenOfItsOwn()
+    {
+        var row = CreateRow();
+        TenantSettings = CreateTenantSettings("""{"other":"kept"}""");
+        using var requestSource = new CancellationTokenSource();
+
+        SetupTenantScope();
+        SetupStoreManagers(1);
+        SetupInstanceSetupStore(1);
+        SetupRead(row);
+        SetupCreator(CreateCreation());
+        SetupAssignment(_ => { });
+        SetupUpdate(row);
+        SetupSave();
+        SetupLogged(
+            LogLevel.Information,
+            EventIds.RootAdministratorCreated,
+            new Dictionary<string, object?>()
+        );
+
+        var result = await CreateService().SetUpAsync(CreateRequest(), requestSource.Token);
+
+        Assert.True(result.Succeeded);
+        var announcedWith = Assert.Single(AnnouncedTokens);
+        Assert.NotEqual(requestSource.Token, announcedWith);
+    }
+
+    [Fact]
+    public async Task SetUpAsync_TenantWithItsOwnValue_KeepsIt()
+    {
+        var row = CreateRow();
+        var state = new Dictionary<string, object?>();
+        TenantSettings = CreateTenantSettings("""{"mfa_required":false}""");
+
+        SetupTenantScope(reached: Times.AtLeastOnce(), updateSettings: Times.Never());
+        SetupStoreManagers(1);
+        SetupInstanceSetupStore(1);
+        SetupRead(row);
+        SetupCreator(CreateCreation());
+        SetupAssignment(_ => { });
+        SetupUpdate(row);
+        SetupSave();
+        SetupLogged(LogLevel.Information, EventIds.RootAdministratorCreated, state);
+
+        var result = await CreateService().SetUpAsync(CreateRequest(), CancellationToken.None);
+
+        Assert.True(result.Succeeded);
+        Assert.False(TenantSettings.Value.GetProperty(OpenIdSettingNames.MfaRequired).GetBoolean());
+        MockTenantStore.Verify(
+            x =>
+                x.UpdateSettingsAsync(
+                    It.IsAny<PersistedTenantSettings>(),
+                    It.IsAny<CancellationToken>()
+                ),
+            Times.Never()
+        );
     }
 
     [Theory]
@@ -1183,6 +1336,28 @@ public sealed class DefaultInstanceSetupServiceTests : IDisposable
         Assert.Equal("https://id.example.test/api", result.Root.ManagementApiUrl);
         Assert.Null(result.Root.ApiReferenceUrl);
         Assert.Null(result.Root.ManagementConsoleBaseUrl);
+    }
+
+    [Fact]
+    public async Task SetUpAsync_ComputesTheSecurityPageFromTheTenantIssuer()
+    {
+        var result = await SetUpWithIssuer(Issuer, null, CancellationToken.None);
+
+        Assert.True(result.Succeeded);
+        Assert.Equal("https://id.example.test/account/security", result.Root.SecurityUrl);
+    }
+
+    [Fact]
+    public async Task SetUpAsync_WhenTheIssuerHasAPath_KeepsThePathInTheSecurityPage()
+    {
+        var result = await SetUpWithIssuer(
+            "https://id.example.test/t/acme/",
+            null,
+            CancellationToken.None
+        );
+
+        Assert.True(result.Succeeded);
+        Assert.Equal("https://id.example.test/t/acme/account/security", result.Root.SecurityUrl);
     }
 
     [Fact]

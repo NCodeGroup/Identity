@@ -30,7 +30,7 @@ public sealed class DefaultEmailCodeSettingDescriptorDataSourceTests : BaseTests
 
         var descriptors = dataSource.Collection.ToList();
 
-        Assert.Equal(7, descriptors.Count);
+        Assert.Equal(9, descriptors.Count);
         Assert.Equal(
             [
                 OpenIdSettingNames.EmailCodeLifetime,
@@ -38,7 +38,9 @@ public sealed class DefaultEmailCodeSettingDescriptorDataSourceTests : BaseTests
                 OpenIdSettingNames.EmailMfaRequired,
                 OpenIdSettingNames.EmailVerificationEnabled,
                 OpenIdSettingNames.MfaRequired,
+                OpenIdSettingNames.PasskeyEnabled,
                 OpenIdSettingNames.PasswordResetEnabled,
+                OpenIdSettingNames.RecoveryCodesEnabled,
                 OpenIdSettingNames.TotpEnabled,
             ],
             descriptors.Select(descriptor => descriptor.Name).Order(StringComparer.Ordinal)

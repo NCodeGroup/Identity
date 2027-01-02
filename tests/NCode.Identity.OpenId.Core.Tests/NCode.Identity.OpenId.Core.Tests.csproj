@@ -46,5 +46,8 @@
         <ProjectReference Include="..\NCode.Identity.OpenId.Management.TestSupport\NCode.Identity.OpenId.Management.TestSupport.csproj" />
         <ProjectReference Include="..\NCode.Identity.OpenId.Persistence.TestSupport\NCode.Identity.OpenId.Persistence.TestSupport.csproj" />
         <ProjectReference Include="..\NCode.Identity.Secrets.Persistence.TestSupport\NCode.Identity.Secrets.Persistence.TestSupport.csproj" />
+        <!-- A passkey enroller's test runs the real WebAuthn ceremonies against a test authenticator. -->
+        <ProjectReference Include="..\..\src\NCode.Identity.WebAuthn\NCode.Identity.WebAuthn.csproj" />
+        <ProjectReference Include="..\NCode.Identity.WebAuthn.TestSupport\NCode.Identity.WebAuthn.TestSupport.csproj" />
     </ItemGroup>
 </Project>

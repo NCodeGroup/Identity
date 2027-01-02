@@ -128,6 +128,9 @@ export const en: Messages = {
     codePrompt: 'Enter the code from your authenticator to finish signing in.',
     chooserPrompt: 'Choose how to confirm your identity.',
     tooManyAttempts: 'Too many attempts. Sign in again later.',
+    passkeyPrompt: 'Use your passkey to finish signing in.',
+    usePasskey: 'Use my passkey',
+    recoveryCodePrompt: 'Enter one of your recovery codes to finish signing in.',
   },
   emailCodeErrors: {
     invalidCode: 'The code is incorrect or has expired.',
@@ -181,6 +184,24 @@ export const en: Messages = {
     loading: 'Loading…',
     scan: 'Scan this QR code with your authenticator app.',
     qrCode: 'QR code of the setup address',
+    passkeyPrompt: 'Create a passkey with your device or security key. Then give it a name.',
+    passkeyCreate: 'Create a passkey',
+    passkeyRequiresScript:
+      'A passkey needs JavaScript. Turn it on in your browser, or use another second factor.',
+    passkeyUnsupported:
+      "This browser can't use passkeys. Use another browser or another second factor.",
+    passkeyFailed: 'The passkey was not created or used. Try again.',
+    otherAddress: 'Registered for another address of this service',
+    rename: 'Rename',
+    renamed: 'The second factor was renamed.',
+    recoveryCodesPrompt:
+      'Save these codes somewhere safe. Each one signs you in once when your other second factors are unavailable. They are not shown again.',
+    recoveryCodesRemaining: (count: number) => `${count} recovery codes left`,
+    recoveryCodesMissing:
+      'Your account has no recovery codes. Generate a set, so you can sign in when you lose your authenticator.',
+    recoveryCodesGenerate: 'Generate new recovery codes',
+    enrollRequiredPrompt:
+      'Your account needs a second factor before you can sign in. Choose one to add.',
   },
   securityErrors: {
     invalidPassword: 'The password is incorrect.',

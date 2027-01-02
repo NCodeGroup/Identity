@@ -12,6 +12,7 @@ using NCode.Identity.OpenId.Client;
 using NCode.Identity.OpenId.Management;
 using NCode.Identity.Secrets.Persistence;
 using NCode.Identity.Settings;
+using NCode.Identity.WebAuthn;
 using NCode.Jose;
 using NCode.Jwt;
 using NCode.Registration;
@@ -50,6 +51,11 @@ public interface IIdentityServerBuilder : IServiceBuilder<IdentityServer>
     /// Gets the builder for configuring the JOSE library.
     /// </summary>
     IServiceBuilder<JoseLibrary> JoseLibraryBuilder { get; }
+
+    /// <summary>
+    /// Gets the builder for configuring the WebAuthn library, which verifies the ceremonies of a passkey.
+    /// </summary>
+    IServiceBuilder<WebAuthnLibrary> WebAuthnLibraryBuilder { get; }
 
     /// <summary>
     /// Gets the builder for configuring the JSON Web Tokens library.

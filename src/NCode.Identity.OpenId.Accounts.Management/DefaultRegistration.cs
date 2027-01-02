@@ -4,6 +4,7 @@
 using JetBrains.Annotations;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using NCode.Identity.OpenId.Accounts.DataContracts;
 using NCode.Identity.OpenId.Accounts.Management.Transfers;
 using NCode.Identity.OpenId.Connections;
 using NCode.Identity.OpenId.Management;
@@ -57,6 +58,7 @@ public static class DefaultRegistration
             // The platform routes name no tenant, so the root group serves them; the handler is shared with the tenant
             // routes.
             serviceCollection.TryAddSingleton<LocalAccountApiEndpointHandler>();
+            serviceCollection.TryAddSingleton<LocalAccountCredentialStandIns>();
             serviceCollection.TryAddEnumerableKeyedSingleton<
                 IEndpointProvider,
                 PlatformLocalAccountEndpointProvider

@@ -12,8 +12,8 @@ and take the `IServiceBuilder<LocalAccountLibrary>` a store returns, so neither 
 
 - `AddLocalAccountAuthentication(localAccountStore)` enables the password grant, which is otherwise answered as
   unsupported, and the account-sourced UserInfo claims.
-- `AddLocalAccountInteractiveAuthentication(localAccountStore, mailLibrary)` implements the interactive surface's seams
-  over local accounts; it also takes the `IServiceBuilder<MailLibrary>` that sends the email codes.
+- `AddLocalAccountInteractiveAuthentication(localAccountStore, mailLibrary, webAuthnLibrary)` implements the interactive
+  surface's seams over local accounts; it also takes the `IServiceBuilder<MailLibrary>` that sends the email codes.
 
 ## Related Packages
 

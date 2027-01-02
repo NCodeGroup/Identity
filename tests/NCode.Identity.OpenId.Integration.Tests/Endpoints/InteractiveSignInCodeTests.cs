@@ -91,13 +91,6 @@ public class InteractiveSignInCodeTests
         return cookies;
     }
 
-    // Reads the raw value of a cookie a response sets, or null when it sets none or clears it.
-    private static string? ReadCookie(HttpResponseMessage response, string name) =>
-        ReadCookies(response)
-            .Where(cookie => string.Equals(cookie.Name, name, StringComparison.Ordinal))
-            .Select(cookie => cookie.Value)
-            .FirstOrDefault(value => value.Length > 0);
-
     // Posts the password form, and returns where it redirects with the pending sign-in and session cookies it sets.
     private static async ValueTask<(
         Uri Location,
@@ -114,8 +107,8 @@ public class InteractiveSignInCodeTests
         );
         return (
             ReadLocation(response),
-            ReadCookie(response, PendingCookieName),
-            ReadCookie(response, InteractiveLogin.SessionCookieName)
+            InteractiveLogin.ReadCookie(response, PendingCookieName),
+            InteractiveLogin.ReadCookie(response, InteractiveLogin.SessionCookieName)
         );
     }
 
@@ -400,7 +393,10 @@ public class InteractiveSignInCodeTests
 
         var location = ReadLocation(response);
         Assert.Equal(ReturnUrl, location.AbsolutePath);
-        var sessionCookie = ReadCookie(response, InteractiveLogin.SessionCookieName);
+        var sessionCookie = InteractiveLogin.ReadCookie(
+            response,
+            InteractiveLogin.SessionCookieName
+        );
         Assert.NotNull(sessionCookie);
         var me = await GetMeAsync(client, sessionCookie, CancellationToken.None);
         var amr = me.GetProperty("amr").EnumerateArray().Select(item => item.GetString()).ToList();
@@ -435,7 +431,7 @@ public class InteractiveSignInCodeTests
             CancellationToken.None
         );
 
-        Assert.NotNull(ReadCookie(response, InteractiveLogin.SessionCookieName));
+        Assert.NotNull(InteractiveLogin.ReadCookie(response, InteractiveLogin.SessionCookieName));
         Assert.True(await IsEmailVerifiedAsync(factory, localAccountId, CancellationToken.None));
     }
 
@@ -468,7 +464,7 @@ public class InteractiveSignInCodeTests
         var location = ReadLocation(response);
         Assert.Equal(LoginCodePath, location.AbsolutePath);
         Assert.Equal("invalid_code", HttpUtility.ParseQueryString(location.Query)["error"]);
-        Assert.Null(ReadCookie(response, InteractiveLogin.SessionCookieName));
+        Assert.Null(InteractiveLogin.ReadCookie(response, InteractiveLogin.SessionCookieName));
     }
 
     [Fact]
@@ -497,7 +493,7 @@ public class InteractiveSignInCodeTests
         using var response = await client.SendAsync(request, CancellationToken.None);
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-        Assert.Null(ReadCookie(response, InteractiveLogin.SessionCookieName));
+        Assert.Null(InteractiveLogin.ReadCookie(response, InteractiveLogin.SessionCookieName));
     }
 
     [Fact]
@@ -518,7 +514,7 @@ public class InteractiveSignInCodeTests
 
         var location = ReadLocation(response);
         Assert.Equal(LoginPath, location.AbsolutePath);
-        Assert.Null(ReadCookie(response, InteractiveLogin.SessionCookieName));
+        Assert.Null(InteractiveLogin.ReadCookie(response, InteractiveLogin.SessionCookieName));
     }
 
     [Fact]
@@ -549,7 +545,7 @@ public class InteractiveSignInCodeTests
         var location = ReadLocation(resendResponse);
         Assert.Equal(LoginCodePath, location.AbsolutePath);
         Assert.Equal("sent", HttpUtility.ParseQueryString(location.Query)["status"]);
-        var renewedPendingCookie = ReadCookie(resendResponse, PendingCookieName);
+        var renewedPendingCookie = InteractiveLogin.ReadCookie(resendResponse, PendingCookieName);
         Assert.NotNull(renewedPendingCookie);
 
         // The renewed pending sign-in carries the new flow, so only the new code completes it.
@@ -560,7 +556,9 @@ public class InteractiveSignInCodeTests
             newCode,
             CancellationToken.None
         );
-        Assert.NotNull(ReadCookie(verifyResponse, InteractiveLogin.SessionCookieName));
+        Assert.NotNull(
+            InteractiveLogin.ReadCookie(verifyResponse, InteractiveLogin.SessionCookieName)
+        );
     }
 
     // Waits until the transport has delivered the given number of messages to the account, and reads the code of the

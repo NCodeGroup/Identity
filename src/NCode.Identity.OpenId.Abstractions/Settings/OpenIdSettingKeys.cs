@@ -1213,6 +1213,17 @@ public static class OpenIdSettingKeys
     public static SettingKey<bool> TotpEnabled => new(OpenIdSettingNames.TotpEnabled);
 
     /// <summary>
+    /// Gets the <see cref="SettingKey{TValue}"/> for the 'passkey_enabled' setting.
+    /// </summary>
+    public static SettingKey<bool> PasskeyEnabled => new(OpenIdSettingNames.PasskeyEnabled);
+
+    /// <summary>
+    /// Gets the <see cref="SettingKey{TValue}"/> for the 'recovery_codes_enabled' setting.
+    /// </summary>
+    public static SettingKey<bool> RecoveryCodesEnabled =>
+        new(OpenIdSettingNames.RecoveryCodesEnabled);
+
+    /// <summary>
     /// Gets the <see cref="SettingKey{TValue}"/> for the 'email_verification_enabled' setting.
     /// </summary>
     public static SettingKey<bool> EmailVerificationEnabled =>

@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fieldsOf } from '@ncodegroup/identity-test-support';
 import { AppThemeProvider } from '@ncodegroup/identity-ui';
 import { SignInCodePage, type SignInCodePageProps } from './SignInCodePage.js';
 import { en } from './i18n/en.js';
@@ -106,5 +107,95 @@ describe('SignInCodePage', () => {
 
     renderPage({ otherKindsHref: null });
     expect(container.querySelector('#other-kinds')).toBeNull();
+  });
+
+  it('asks for a recovery code with a text field that is not numeric', () => {
+    renderPage({ isDelivered: false, kind: 'recovery_code' });
+
+    expect(screen.getByText(en.secondFactor.recoveryCodePrompt)).toBeInTheDocument();
+    const code = screen.getByLabelText(/^Code/);
+    expect(code).not.toHaveAttribute('inputmode');
+    expect(code).toHaveAttribute('autocomplete', 'off');
+  });
+
+  describe('with the options of a passkey', () => {
+    const options = JSON.stringify({ challenge: 'AQID', rpId: 'example.com' });
+    const credential = {
+      rawId: new Uint8Array([1, 2, 3]).buffer,
+      type: 'public-key',
+      authenticatorAttachment: null,
+      response: {
+        clientDataJSON: new Uint8Array([4]).buffer,
+        authenticatorData: new Uint8Array([5]).buffer,
+        signature: new Uint8Array([6]).buffer,
+        userHandle: null,
+      },
+      getClientExtensionResults: () => ({}),
+    };
+
+    afterEach(() => {
+      vi.unstubAllGlobals();
+    });
+
+    function stubBrowser(get: () => Promise<unknown>) {
+      vi.stubGlobal('PublicKeyCredential', class {});
+      Object.defineProperty(navigator, 'credentials', {
+        value: { get, create: vi.fn() },
+        configurable: true,
+      });
+    }
+
+    it('signs in with a passkey', async () => {
+      const get = vi.fn().mockResolvedValue(credential);
+      stubBrowser(get);
+      const submit = vi.spyOn(HTMLFormElement.prototype, 'submit').mockImplementation(() => {});
+      const { container } = renderPage({ kind: 'passkey', webauthnOptions: options });
+
+      expect(screen.getByText(en.secondFactor.passkeyPrompt)).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: en.secondFactor.usePasskey }));
+
+      await waitFor(() => expect(submit).toHaveBeenCalledOnce());
+      expect(get).toHaveBeenCalledOnce();
+      const posted = JSON.parse(fieldsOf(container).code as string) as { id: string };
+      expect(posted).toMatchObject({ id: 'AQID', type: 'public-key' });
+      submit.mockRestore();
+    });
+
+    it('shows the failure when the browser refuses', async () => {
+      stubBrowser(() => Promise.reject(new Error('refused')));
+      const submit = vi.spyOn(HTMLFormElement.prototype, 'submit').mockImplementation(() => {});
+      renderPage({ kind: 'passkey', webauthnOptions: options });
+
+      fireEvent.click(screen.getByRole('button', { name: en.secondFactor.usePasskey }));
+
+      expect(await screen.findByText(en.security.passkeyFailed)).toBeInTheDocument();
+      expect(submit).not.toHaveBeenCalled();
+      submit.mockRestore();
+    });
+
+    it('shows the failure when the browser answers no credential', async () => {
+      stubBrowser(() => Promise.resolve(null));
+      const submit = vi.spyOn(HTMLFormElement.prototype, 'submit').mockImplementation(() => {});
+      renderPage({ kind: 'passkey', webauthnOptions: options });
+
+      fireEvent.click(screen.getByRole('button', { name: en.secondFactor.usePasskey }));
+
+      expect(await screen.findByText(en.security.passkeyFailed)).toBeInTheDocument();
+      expect(submit).not.toHaveBeenCalled();
+      submit.mockRestore();
+    });
+
+    it('disables the button when the browser has no passkeys', () => {
+      vi.stubGlobal('PublicKeyCredential', undefined);
+      renderPage({
+        kind: 'passkey',
+        webauthnOptions: options,
+        otherKindsHref: 'login/second-factor',
+      });
+
+      expect(screen.getByText(en.security.passkeyUnsupported)).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: en.secondFactor.usePasskey })).toBeDisabled();
+      expect(screen.getByRole('link', { name: en.secondFactor.chooserPrompt })).toBeInTheDocument();
+    });
   });
 });

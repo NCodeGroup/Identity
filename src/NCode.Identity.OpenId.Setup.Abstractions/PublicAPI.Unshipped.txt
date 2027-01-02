@@ -68,6 +68,8 @@ NCode.Identity.OpenId.Setup.Contracts.CreateRootResponse.ManagementConsoleClient
 NCode.Identity.OpenId.Setup.Contracts.CreateRootResponse.ManagementConsoleClientId.init -> void
 NCode.Identity.OpenId.Setup.Contracts.CreateRootResponse.PrincipalId.get -> string!
 NCode.Identity.OpenId.Setup.Contracts.CreateRootResponse.PrincipalId.init -> void
+NCode.Identity.OpenId.Setup.Contracts.CreateRootResponse.SecurityUrl.get -> string!
+NCode.Identity.OpenId.Setup.Contracts.CreateRootResponse.SecurityUrl.init -> void
 NCode.Identity.OpenId.Setup.Contracts.CreateRootResponse.TenantId.get -> string!
 NCode.Identity.OpenId.Setup.Contracts.CreateRootResponse.TenantId.init -> void
 NCode.Identity.OpenId.Setup.Contracts.CreateRootResponse.UserName.get -> string!

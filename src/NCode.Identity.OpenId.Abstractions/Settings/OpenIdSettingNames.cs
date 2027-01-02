@@ -1229,6 +1229,18 @@ public static class OpenIdSettingNames
     public const string TotpEnabled = "totp_enabled";
 
     /// <summary>
+    /// Contains the name of the <c>passkey_enabled</c> setting: whether a local account's end user can register a
+    /// passkey and sign in with it as a second factor. Defaults to <see langword="true"/>.
+    /// </summary>
+    public const string PasskeyEnabled = "passkey_enabled";
+
+    /// <summary>
+    /// Contains the name of the <c>recovery_codes_enabled</c> setting: whether a local account's end user can generate
+    /// recovery codes and sign in with one as a second factor. Defaults to <see langword="true"/>.
+    /// </summary>
+    public const string RecoveryCodesEnabled = "recovery_codes_enabled";
+
+    /// <summary>
     /// Contains the name of the <c>email_verification_enabled</c> setting: whether a local account may verify its email
     /// address with a one-time code. Defaults to <see langword="false"/>.
     /// </summary>

@@ -1,0 +1,4 @@
+#nullable enable
+NCode.Identity.WebAuthn.DefaultRegistration
+NCode.Identity.WebAuthn.DefaultRegistration.extension(NCode.Registration.IServiceBuilder<NCode.Jose.JoseLibrary>!)
+NCode.Identity.WebAuthn.DefaultRegistration.extension(NCode.Registration.IServiceBuilder<NCode.Jose.JoseLibrary>!).AddWebAuthnLibrary() -> NCode.Registration.IServiceBuilder<NCode.Identity.WebAuthn.WebAuthnLibrary>!

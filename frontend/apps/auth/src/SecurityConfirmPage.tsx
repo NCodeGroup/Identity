@@ -1,3 +1,4 @@
+import { useRef, useState } from 'react';
 import Alert from '@mui/material/Alert';
 import Button from '@mui/material/Button';
 import Stack from '@mui/material/Stack';
@@ -17,6 +18,12 @@ import {
 } from './params.js';
 import { writeCarriedValue } from './serverPage.js';
 import type { ServerSecondFactorKind } from './secondFactorPage.js';
+import {
+  assertionToJson,
+  isWebAuthnAvailable,
+  submitPasskeyResponse,
+  toRequestOptions,
+} from './webauthn.js';
 
 export type SecurityConfirmPageProps = {
   /** The antiforgery request token echoed from the host-set cookie. */
@@ -29,6 +36,8 @@ export type SecurityConfirmPageProps = {
   readonly asksForCode: boolean;
   /** The second factors the end-user can choose from. */
   readonly kinds: readonly ServerSecondFactorKind[];
+  /** The assertion options of the passkey the page asks for, as the JSON the browser needs, or `null` for a code. */
+  readonly webauthnOptions?: string | null;
   /** A human-readable error to show above the form, or `null` when none. */
   readonly errorMessage?: string | null;
   /** The password the end-user typed or the browser autofilled before the bundle loaded. */
@@ -45,12 +54,29 @@ export function SecurityConfirmPage({
   asksForPassword,
   asksForCode,
   kinds,
+  webauthnOptions,
   errorMessage,
   carriedPassword,
 }: SecurityConfirmPageProps) {
   const { messages } = useLocale();
   const text = messages.security;
   const action = resolveSurfacePath(SECURITY_CONFIRM_PATH);
+  const formRef = useRef<HTMLFormElement>(null);
+  const codeRef = useRef<HTMLInputElement>(null);
+  const [failed, setFailed] = useState(false);
+  const isPasskey = webauthnOptions != null;
+  const isAvailable = isWebAuthnAvailable();
+  const confirmWithPasskey = async (options: string) => {
+    setFailed(false);
+    setFailed(
+      !(await submitPasskeyResponse(
+        () => navigator.credentials.get({ publicKey: toRequestOptions(options) }),
+        assertionToJson,
+        codeRef.current,
+        formRef.current,
+      )),
+    );
+  };
   const fields = (
     <>
       <HostFields antiforgeryToken={antiforgeryToken} />
@@ -83,21 +109,44 @@ export function SecurityConfirmPage({
       ) : null}
 
       {asksForCode ? (
-        <Stack spacing={2} component="form" method="post" action={action}>
+        <Stack ref={formRef} spacing={2} component="form" method="post" action={action}>
           {fields}
-          <Typography variant="body2">{text.confirmCodePrompt}</Typography>
-          <TextField
-            id="code"
-            name={CODE_FIELD}
-            label={messages.signInCode.code}
-            autoComplete="one-time-code"
-            autoFocus
-            required
-            fullWidth
-          />
-          <Button id="confirm-code" type="submit" variant="contained" fullWidth>
-            {messages.signInCode.verify}
-          </Button>
+          {failed ? <Alert severity="error">{text.passkeyFailed}</Alert> : null}
+          {isPasskey && !isAvailable ? (
+            <Alert severity="warning">{text.passkeyUnsupported}</Alert>
+          ) : null}
+          {isPasskey ? (
+            <>
+              <Typography variant="body2">{messages.secondFactor.passkeyPrompt}</Typography>
+              <input ref={codeRef} type="hidden" name={CODE_FIELD} />
+              <Button
+                id="confirm-code"
+                type="button"
+                variant="contained"
+                fullWidth
+                disabled={!isAvailable}
+                onClick={() => void confirmWithPasskey(webauthnOptions)}
+              >
+                {messages.secondFactor.usePasskey}
+              </Button>
+            </>
+          ) : (
+            <>
+              <Typography variant="body2">{text.confirmCodePrompt}</Typography>
+              <TextField
+                id="code"
+                name={CODE_FIELD}
+                label={messages.signInCode.code}
+                autoComplete="one-time-code"
+                autoFocus
+                required
+                fullWidth
+              />
+              <Button id="confirm-code" type="submit" variant="contained" fullWidth>
+                {messages.signInCode.verify}
+              </Button>
+            </>
+          )}
         </Stack>
       ) : null}
 

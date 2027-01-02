@@ -131,6 +131,10 @@ export const de: Messages = {
     codePrompt: 'Geben Sie den Code aus Ihrem Authentifikator ein, um die Anmeldung abzuschließen.',
     chooserPrompt: 'Wählen Sie, wie Sie Ihre Identität bestätigen möchten.',
     tooManyAttempts: 'Zu viele Versuche. Melden Sie sich später erneut an.',
+    passkeyPrompt: 'Verwenden Sie Ihren Passkey, um die Anmeldung abzuschließen.',
+    usePasskey: 'Meinen Passkey verwenden',
+    recoveryCodePrompt:
+      'Geben Sie einen Ihrer Wiederherstellungscodes ein, um die Anmeldung abzuschließen.',
   },
   emailCodeErrors: {
     invalidCode: 'Der Code ist falsch oder abgelaufen.',
@@ -185,6 +189,25 @@ export const de: Messages = {
     loading: 'Wird geladen…',
     scan: 'Scannen Sie diesen QR-Code mit Ihrer Authentifizierungs-App.',
     qrCode: 'QR-Code der Einrichtungsadresse',
+    passkeyPrompt:
+      'Erstellen Sie mit Ihrem Gerät oder Sicherheitsschlüssel einen Passkey. Geben Sie ihm dann einen Namen.',
+    passkeyCreate: 'Passkey erstellen',
+    passkeyRequiresScript:
+      'Ein Passkey benötigt JavaScript. Aktivieren Sie es in Ihrem Browser oder verwenden Sie einen anderen zweiten Faktor.',
+    passkeyUnsupported:
+      'Dieser Browser kann keine Passkeys verwenden. Verwenden Sie einen anderen Browser oder einen anderen zweiten Faktor.',
+    passkeyFailed: 'Der Passkey wurde nicht erstellt oder verwendet. Versuchen Sie es erneut.',
+    otherAddress: 'Für eine andere Adresse dieses Dienstes registriert',
+    rename: 'Umbenennen',
+    renamed: 'Der zweite Faktor wurde umbenannt.',
+    recoveryCodesPrompt:
+      'Bewahren Sie diese Codes sicher auf. Jeder meldet Sie einmal an, wenn Ihre anderen zweiten Faktoren nicht verfügbar sind. Sie werden nicht erneut angezeigt.',
+    recoveryCodesRemaining: (count: number) => `${count} Wiederherstellungscodes übrig`,
+    recoveryCodesMissing:
+      'Ihr Konto hat keine Wiederherstellungscodes. Erstellen Sie einen Satz, damit Sie sich anmelden können, wenn Sie Ihren Authenticator verlieren.',
+    recoveryCodesGenerate: 'Neue Wiederherstellungscodes erstellen',
+    enrollRequiredPrompt:
+      'Ihr Konto benötigt einen zweiten Faktor, bevor Sie sich anmelden können. Wählen Sie einen aus, den Sie hinzufügen möchten.',
   },
   securityErrors: {
     invalidPassword: 'Das Passwort ist falsch.',

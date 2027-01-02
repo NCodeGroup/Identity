@@ -35,5 +35,6 @@
         <ProjectReference Include="..\..\hosts\NCode.Identity.OpenId.Host\NCode.Identity.OpenId.Host.csproj" />
         <ProjectReference Include="..\NCode.Identity.OpenId.Persistence.TestSupport\NCode.Identity.OpenId.Persistence.TestSupport.csproj" />
         <ProjectReference Include="..\NCode.Identity.Secrets.Persistence.TestSupport\NCode.Identity.Secrets.Persistence.TestSupport.csproj" />
+        <ProjectReference Include="..\NCode.Identity.WebAuthn.TestSupport\NCode.Identity.WebAuthn.TestSupport.csproj" />
     </ItemGroup>
 </Project>

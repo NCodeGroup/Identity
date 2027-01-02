@@ -3,7 +3,9 @@
 
 using System.Collections.Frozen;
 using System.Net;
+using System.Text.Json;
 using System.Web;
+using NCode.Buffers;
 using Xunit;
 
 namespace NCode.Identity.OpenId.Integration.Tests.Infrastructure;
@@ -24,6 +26,14 @@ public static class InteractiveLogin
     private const string AntiforgeryRequestCookieName = "__Host-XSRF-TOKEN";
     private const string AntiforgeryFieldName = "__RequestVerificationToken";
     private const string AntiforgeryCookiePrefix = "__Host-NCode.Identity.Antiforgery";
+    private const string EnrollPath = "/account/login/enroll";
+    private const string EnrollSetupPath = "/account/login/enroll/setup";
+
+    /// <summary>
+    /// The name of the cookie that holds a sign-in whose password is verified while it completes or enrolls a second
+    /// factor.
+    /// </summary>
+    public const string PendingSignInCookieName = "__Host-NCode.Identity.Interactive.PendingSignIn";
 
     /// <summary>
     /// The path of the interactive surface's logout confirmation page, which an end-session request that needs the
@@ -59,6 +69,90 @@ public static class InteractiveLogin
         var sessionCookie = ReadSessionCookie(login);
         Assert.NotNull(sessionCookie);
         return sessionCookie;
+    }
+
+    /// <summary>
+    /// Signs <paramref name="userName"/> in as <see cref="SignInAsync"/> does and, when the login sends the account to
+    /// the enrollment because its tenant requires a second factor it doesn't hold, enrolls an authenticator app during
+    /// the sign-in, as the first sign-in of setup's administrator does, with a code of the system clock. The client
+    /// must not handle cookies itself.
+    /// </summary>
+    /// <param name="client">The <see cref="HttpClient"/> of the host, with automatic redirects and cookies off.</param>
+    /// <param name="userName">The user name of a local account.</param>
+    /// <param name="password">The password of the account.</param>
+    /// <param name="cancellationToken">The token to monitor for cancellation requests.</param>
+    /// <returns>The value of the <see cref="SessionCookieName"/> cookie.</returns>
+    public static async ValueTask<string> SignInEnrollingAsync(
+        HttpClient client,
+        string userName,
+        string password,
+        CancellationToken cancellationToken
+    )
+    {
+        using var login = await SubmitLoginAsync(
+            client,
+            userName,
+            password,
+            ReturnUrl,
+            cancellationToken
+        );
+        Assert.Equal(HttpStatusCode.Found, login.StatusCode);
+        var location = ReadLocation(login);
+        if (location.AbsolutePath != EnrollPath)
+        {
+            var sessionCookie = ReadSessionCookie(login);
+            Assert.NotNull(sessionCookie);
+            return sessionCookie;
+        }
+
+        var pendingCookie = ReadCookie(login, PendingSignInCookieName);
+        Assert.NotNull(pendingCookie);
+        var pendingHeaders = new Dictionary<string, string>
+        {
+            ["Cookie"] = $"{PendingSignInCookieName}={pendingCookie}",
+        };
+        using var chosen = await PostFormAsync(
+            client,
+            EnrollPath,
+            EnrollPath,
+            sessionCookie: null,
+            new Dictionary<string, string> { ["kind"] = "totp" },
+            pendingHeaders,
+            cancellationToken
+        );
+        var setupLocation = ReadLocation(chosen);
+        Assert.Equal(EnrollSetupPath, setupLocation.AbsolutePath);
+        var flow = HttpUtility.ParseQueryString(setupLocation.Query)["flow"];
+        Assert.NotNull(flow);
+
+        using var setupRequest = new HttpRequestMessage(HttpMethod.Get, setupLocation.PathAndQuery);
+        setupRequest.Headers.Add("Cookie", pendingHeaders["Cookie"]);
+        using var setupPage = await client.SendAsync(setupRequest, cancellationToken);
+        var page = await setupPage.Content.ReadAsStringAsync(cancellationToken);
+        var setupKey = TotpTestCodes.ReadSetupKey(page);
+        var code = TotpTestCodes.Compute(TimeProvider.System, setupKey);
+
+        using var enrolled = await PostFormAsync(
+            client,
+            setupLocation.PathAndQuery,
+            EnrollSetupPath,
+            sessionCookie: null,
+            new Dictionary<string, string>
+            {
+                ["kind"] = "totp",
+                ["flow"] = flow,
+                ["code"] = code,
+                ["name"] = "Authenticator app",
+            },
+            pendingHeaders,
+            cancellationToken
+        );
+        var enrolledCookie = ReadSessionCookie(enrolled);
+        Assert.True(
+            enrolledCookie is not null,
+            $"{(int)enrolled.StatusCode} {enrolled.Headers.Location}"
+        );
+        return enrolledCookie;
     }
 
     /// <summary>
@@ -99,7 +193,7 @@ public static class InteractiveLogin
     /// <returns>The value of the <see cref="SessionCookieName"/> cookie, or <see langword="null"/> when the response
     /// does not set it.</returns>
     public static string? ReadSessionCookie(HttpResponseMessage response) =>
-        ReadSetCookieValue(response, SessionCookieName);
+        ReadCookie(response, SessionCookieName);
 
     /// <summary>
     /// Posts a form of the interactive surface the way a browser does: it loads the page to obtain the antiforgery
@@ -162,7 +256,7 @@ public static class InteractiveLogin
             pageRequest.Headers.Add("Cookie", $"{SessionCookieName}={sessionCookie}");
 
         using var page = await client.SendAsync(pageRequest, cancellationToken);
-        var requestToken = ReadSetCookieValue(page, AntiforgeryRequestCookieName);
+        var requestToken = ReadCookie(page, AntiforgeryRequestCookieName);
         var cookieToken = ReadSetCookieRaw(page, AntiforgeryCookiePrefix);
 
         using var request = new HttpRequestMessage(HttpMethod.Post, actionPath);
@@ -271,6 +365,63 @@ public static class InteractiveLogin
         );
     }
 
+    /// <summary>
+    /// Reads the claims of the ID token of a session: it sends an authorization request with <c>prompt=none</c> and the
+    /// test PKCE challenge, redeems the code it answers and decodes the ID token's payload.
+    /// </summary>
+    /// <param name="client">The <see cref="HttpClient"/> of the host, with automatic redirects and cookies off.</param>
+    /// <param name="sessionCookie">The value of the session cookie to send.</param>
+    /// <param name="clientId">The identifier of a public client that allows <paramref name="redirectUri"/>.</param>
+    /// <param name="redirectUri">The redirect URI the client registered.</param>
+    /// <param name="cancellationToken">The token to monitor for cancellation requests.</param>
+    /// <returns>The payload of the ID token.</returns>
+    public static async ValueTask<JsonElement> ReadIdTokenPayloadAsync(
+        HttpClient client,
+        string sessionCookie,
+        string clientId,
+        string redirectUri,
+        CancellationToken cancellationToken
+    )
+    {
+        var query =
+            $"?client_id={Uri.EscapeDataString(clientId)}"
+            + $"&redirect_uri={Uri.EscapeDataString(redirectUri)}"
+            + "&response_type=code&scope=openid&state=abc123&prompt=none"
+            + TestPkce.QueryParameters;
+        using var authorize = new HttpRequestMessage(HttpMethod.Get, "/oauth2/authorize" + query);
+        authorize.Headers.Add("Cookie", $"{SessionCookieName}={sessionCookie}");
+        using var authorizeResponse = await client.SendAsync(authorize, cancellationToken);
+        Assert.NotNull(authorizeResponse.Headers.Location);
+        var parameters = HttpUtility.ParseQueryString(authorizeResponse.Headers.Location.Query);
+        var code = parameters["code"];
+        Assert.True(!string.IsNullOrEmpty(code), $"error='{parameters["error"]}'");
+
+        using var tokenRequest = new HttpRequestMessage(HttpMethod.Post, "/oauth2/token");
+        tokenRequest.Content = new FormUrlEncodedContent(
+            new Dictionary<string, string>
+            {
+                ["grant_type"] = "authorization_code",
+                ["code"] = code,
+                ["redirect_uri"] = redirectUri,
+                ["client_id"] = clientId,
+                ["code_verifier"] = TestPkce.CodeVerifier,
+            }
+        );
+        using var tokenResponse = await client.SendAsync(tokenRequest, cancellationToken);
+        var tokenBody = await tokenResponse.Content.ReadAsStringAsync(cancellationToken);
+        Assert.True(tokenResponse.StatusCode == HttpStatusCode.OK, tokenBody);
+
+        var tokens = JsonElement.Parse(tokenBody);
+        var idToken = tokens.GetProperty("id_token").GetString();
+        Assert.NotNull(idToken);
+        var payloadSegment = idToken.Split('.')[1];
+        var payload = BinaryTextEncoding.DecodeToArray(
+            payloadSegment,
+            BinaryTextFormat.Base64UrlStrict
+        );
+        return JsonElement.Parse(payload);
+    }
+
     private static void AddHeaders(
         HttpRequestMessage request,
         IReadOnlyDictionary<string, string> headers
@@ -292,14 +443,30 @@ public static class InteractiveLogin
         return await client.SendAsync(request, cancellationToken);
     }
 
-    private static string? ReadSetCookieValue(HttpResponseMessage response, string name)
+    // Reads the location a response redirects to, against a base for a relative one.
+    private static Uri ReadLocation(HttpResponseMessage response)
     {
-        var raw = ReadSetCookieRaw(response, name);
+        var location = response.Headers.Location;
+        Assert.NotNull(location);
+        return location.IsAbsoluteUri ? location : new Uri(new Uri("http://localhost"), location);
+    }
+
+    /// <summary>
+    /// Reads the value of the cookie of exactly this name that a response sets, so the session cookie is never confused
+    /// with the pending sign-in cookie, whose name starts with it.
+    /// </summary>
+    /// <param name="response">The response of a sign-in or a form post.</param>
+    /// <param name="name">The exact name of the cookie.</param>
+    /// <returns>The unescaped value of the cookie, or <see langword="null"/> when the response sets none or clears
+    /// it.</returns>
+    public static string? ReadCookie(HttpResponseMessage response, string name)
+    {
+        var raw = ReadSetCookieRaw(response, name + "=");
         if (raw is null)
             return null;
 
         var value = raw[(raw.IndexOf('=') + 1)..];
-        return Uri.UnescapeDataString(value);
+        return value.Length == 0 ? null : Uri.UnescapeDataString(value);
     }
 
     private static string? ReadSetCookieRaw(HttpResponseMessage response, string namePrefix)

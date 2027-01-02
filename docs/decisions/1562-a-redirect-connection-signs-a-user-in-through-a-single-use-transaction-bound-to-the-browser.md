@@ -165,9 +165,9 @@ session cookie and the redirect to the return address, which must still be local
   and under `email_mfa_required` where the registered challenge cannot reach the identity.
 - A provider's redirect reaches the callback as a navigation from the provider's site, and a browser sends no
   `SameSite=Strict` cookie to an address that such a navigation is redirected to. Where the sign-in is held for a second
-  factor, the callback of a `GET` response therefore answers with a page of its own that refreshes to the code page,
-  with a link for a browser that does not refresh, so the surface itself starts that navigation and the pending
-  sign-in's cookie travels with it.
+  factor, or for the enrollment of one (ADR-1566 decision 8), the callback of a `GET` response therefore answers with a
+  page of its own that refreshes to the code page, the chooser or the enrollment page, with a link for a browser that
+  does not refresh, so the surface itself starts that navigation and the pending sign-in's cookie travels with it.
 - `auth_time` is the time the provider asserts, never later than the callback, and otherwise the callback's time. The
   provider is asked to authenticate afresh when the parked request asks for it, and a response older than `max_age`
   fails.

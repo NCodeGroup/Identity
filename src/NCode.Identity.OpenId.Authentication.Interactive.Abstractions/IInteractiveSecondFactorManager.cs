@@ -68,4 +68,25 @@ public interface IInteractiveSecondFactorManager
         InteractiveLocale locale,
         CancellationToken cancellationToken
     );
+
+    /// <summary>
+    /// Renames a credential of the signed-in end user. It ends no session. The surface asks for a recent proof of the
+    /// end user before it calls this method, and trims the name.
+    /// </summary>
+    /// <param name="openIdContext">The resolved <see cref="OpenIdContext"/> whose tenant scopes the account
+    /// lookup.</param>
+    /// <param name="principal">The <see cref="ClaimsPrincipal"/> of the signed-in end user.</param>
+    /// <param name="credentialId">The identifier of the credential.</param>
+    /// <param name="name">The new name of the credential.</param>
+    /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous
+    /// operation.</param>
+    /// <returns><see langword="true"/> when the credential is renamed, or <see langword="false"/> when the end user
+    /// holds no such credential.</returns>
+    ValueTask<bool> RenameAsync(
+        OpenIdContext openIdContext,
+        ClaimsPrincipal principal,
+        string credentialId,
+        string name,
+        CancellationToken cancellationToken
+    );
 }

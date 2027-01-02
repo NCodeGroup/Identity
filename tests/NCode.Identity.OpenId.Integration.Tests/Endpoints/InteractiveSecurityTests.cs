@@ -1,19 +1,14 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: Apache-2.0
 
-using System.Diagnostics.CodeAnalysis;
-using System.Globalization;
 using System.Net;
-using System.Security.Cryptography;
 using System.Text.Json;
-using System.Text.RegularExpressions;
 using System.Web;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
-using NCode.Buffers;
 using NCode.Identity.Events;
 using NCode.Identity.Events.Audit;
 using NCode.Identity.Mail;
@@ -44,6 +39,7 @@ public partial class InteractiveSecurityTests
     private const string EnrollPath = "/account/security/enroll";
     private const string EnrollBeginPath = "/account/security/enroll/begin";
     private const string RemovePath = "/account/security/remove";
+    private const string RenamePath = "/account/security/rename";
     private const string PendingCookieName = "__Host-NCode.Identity.Interactive.PendingSignIn";
 
     private static TimeSpan MailTimeout { get; } = TimeSpan.FromSeconds(15);
@@ -75,41 +71,6 @@ public partial class InteractiveSecurityTests
         Assert.Equal(HttpStatusCode.Found, response.StatusCode);
         Assert.NotNull(response.Headers.Location);
         return new Uri(new Uri("http://localhost"), response.Headers.Location.OriginalString);
-    }
-
-    // Reads the raw value of the cookie of exactly this name, or null when the response sets none or clears it.
-    private static string? ReadCookie(HttpResponseMessage response, string name) =>
-        response.Headers.TryGetValues("Set-Cookie", out var cookies)
-            ? cookies
-                .Select(cookie => cookie.Split(';')[0].Split('=', 2))
-                .Where(pair => pair[0] == name && pair[1].Length > 0)
-                .Select(pair => pair[1])
-                .FirstOrDefault()
-            : null;
-
-    // Computes the code of RFC 6238 on its own from the key the page shows, as an authenticator app does.
-    [SuppressMessage(
-        "Security",
-        "CA5350:Do Not Use Weak Cryptographic Algorithms",
-        Justification = "RFC 6238 computes a code with HMAC-SHA-1, which every authenticator app supports."
-    )]
-    private static string ComputeCode(TimeProvider clock, string setupKey, int stepOffset)
-    {
-        var base32 = setupKey.Replace(" ", string.Empty, StringComparison.Ordinal);
-        var secret = BinaryTextEncoding.DecodeToArray(base32, BinaryTextFormat.Base32);
-        var step = clock.GetUtcNow().ToUnixTimeSeconds() / 30 + stepOffset;
-        var counter = BitConverter.GetBytes(step);
-        if (BitConverter.IsLittleEndian)
-            Array.Reverse(counter);
-
-        var hash = HMACSHA1.HashData(secret, counter);
-        var offset = hash[^1] & 0x0F;
-        var number =
-            (hash[offset] & 0x7F) << 24
-            | hash[offset + 1] << 16
-            | hash[offset + 2] << 8
-            | hash[offset + 3];
-        return (number % 1_000_000).ToString("D6", CultureInfo.InvariantCulture);
     }
 
     private static async ValueTask<string> GetPageAsync(
@@ -168,13 +129,8 @@ public partial class InteractiveSecurityTests
             sessionCookie,
             cancellationToken
         );
-        var match = SetupKeyRegex().Match(page);
-        Assert.True(match.Success, page);
-        return (location, match.Groups[1].Value);
+        return (location, TotpTestCodes.ReadSetupKey(page));
     }
-
-    [GeneratedRegex("<code id=\"setup-key\">([A-Z2-7 ]+)</code>")]
-    private static partial Regex SetupKeyRegex();
 
     private static ValueTask<Uri> ConfirmEnrollmentAsync(
         HttpClient client,
@@ -219,7 +175,7 @@ public partial class InteractiveSecurityTests
             client,
             location,
             sessionCookie,
-            ComputeCode(clock, setupKey, stepOffset: -1),
+            TotpTestCodes.Compute(clock, setupKey, stepOffset: -1),
             cancellationToken
         );
         Assert.Equal(SecurityPath + "?status=enrolled", enrolled.PathAndQuery);
@@ -257,8 +213,8 @@ public partial class InteractiveSecurityTests
             cancellationToken
         );
         Assert.Equal(LoginCodePath, ReadLocation(response).AbsolutePath);
-        Assert.Null(ReadCookie(response, InteractiveLogin.SessionCookieName));
-        var pending = ReadCookie(response, PendingCookieName);
+        Assert.Null(InteractiveLogin.ReadCookie(response, InteractiveLogin.SessionCookieName));
+        var pending = InteractiveLogin.ReadCookie(response, PendingCookieName);
         Assert.NotNull(pending);
         return pending;
     }
@@ -279,7 +235,10 @@ public partial class InteractiveSecurityTests
             new Dictionary<string, string> { ["Cookie"] = $"{PendingCookieName}={pendingCookie}" },
             cancellationToken
         );
-        return (ReadLocation(response), ReadCookie(response, InteractiveLogin.SessionCookieName));
+        return (
+            ReadLocation(response),
+            InteractiveLogin.ReadCookie(response, InteractiveLogin.SessionCookieName)
+        );
     }
 
     // Signs in to an account that holds an authenticator, and returns the session cookie.
@@ -395,51 +354,6 @@ public partial class InteractiveSecurityTests
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var body = await response.Content.ReadAsStringAsync(cancellationToken);
         return JsonElement.Parse(body);
-    }
-
-    private static async ValueTask<JsonElement> ReadIdTokenPayloadAsync(
-        HttpClient client,
-        string sessionCookie,
-        CancellationToken cancellationToken
-    )
-    {
-        var query =
-            $"?client_id={Uri.EscapeDataString(ClientId)}"
-            + $"&redirect_uri={Uri.EscapeDataString(RedirectUri)}"
-            + "&response_type=code&scope=openid&state=abc123&prompt=none"
-            + TestPkce.QueryParameters;
-        using var authorize = new HttpRequestMessage(HttpMethod.Get, "/oauth2/authorize" + query);
-        authorize.Headers.Add("Cookie", $"{InteractiveLogin.SessionCookieName}={sessionCookie}");
-        using var authorizeResponse = await client.SendAsync(authorize, cancellationToken);
-        Assert.NotNull(authorizeResponse.Headers.Location);
-        var parameters = HttpUtility.ParseQueryString(authorizeResponse.Headers.Location.Query);
-        var code = parameters["code"];
-        Assert.True(!string.IsNullOrEmpty(code), $"error='{parameters["error"]}'");
-
-        using var tokenRequest = new HttpRequestMessage(HttpMethod.Post, "/oauth2/token");
-        tokenRequest.Content = new FormUrlEncodedContent(
-            new Dictionary<string, string>
-            {
-                ["grant_type"] = "authorization_code",
-                ["code"] = code,
-                ["redirect_uri"] = RedirectUri,
-                ["client_id"] = ClientId,
-                ["code_verifier"] = TestPkce.CodeVerifier,
-            }
-        );
-        using var tokenResponse = await client.SendAsync(tokenRequest, cancellationToken);
-        var tokenBody = await tokenResponse.Content.ReadAsStringAsync(cancellationToken);
-        Assert.True(tokenResponse.StatusCode == HttpStatusCode.OK, tokenBody);
-
-        var tokens = JsonElement.Parse(tokenBody);
-        var idToken = tokens.GetProperty("id_token").GetString();
-        Assert.NotNull(idToken);
-        var payloadSegment = idToken.Split('.')[1];
-        var payload = BinaryTextEncoding.DecodeToArray(
-            payloadSegment,
-            BinaryTextFormat.Base64UrlStrict
-        );
-        return JsonElement.Parse(payload);
     }
 
     #endregion
@@ -568,7 +482,7 @@ public partial class InteractiveSecurityTests
             client,
             location,
             sessionCookie,
-            ComputeCode(factory.Clock, setupKey, stepOffset: 0),
+            TotpTestCodes.Compute(factory.Clock, setupKey, stepOffset: 0),
             CancellationToken.None
         );
 
@@ -602,7 +516,11 @@ public partial class InteractiveSecurityTests
     {
         await using var factory = new StandingClockApplicationFactory();
         await factory.SeedTenantSettingsAsync(
-            new Dictionary<string, object> { [OpenIdSettingNames.TotpEnabled] = false },
+            new Dictionary<string, object>
+            {
+                [OpenIdSettingNames.TotpEnabled] = false,
+                [OpenIdSettingNames.PasskeyEnabled] = false,
+            },
             CancellationToken.None
         );
         await factory.SeedLocalAccountAsync(UserName, Password, CancellationToken.None);
@@ -627,6 +545,7 @@ public partial class InteractiveSecurityTests
     [InlineData(EnrollBeginPath)]
     [InlineData(EnrollPath)]
     [InlineData(RemovePath)]
+    [InlineData(RenamePath)]
     public async Task Post_WithoutTheAntiforgeryToken_IsRefusedAndChangesNothing(string path)
     {
         await using var factory = new StandingClockApplicationFactory();
@@ -654,7 +573,7 @@ public partial class InteractiveSecurityTests
             ["kind"] = "totp",
             ["password"] = Password,
             ["flow"] = flow,
-            ["code"] = ComputeCode(factory.Clock, pendingKey, stepOffset: 0),
+            ["code"] = TotpTestCodes.Compute(factory.Clock, pendingKey, stepOffset: 0),
             ["name"] = "My other phone",
             ["credential_id"] = credential.CredentialId,
         };
@@ -665,7 +584,9 @@ public partial class InteractiveSecurityTests
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         var kept = await GetCredentialsAsync(factory, localAccountId, CancellationToken.None);
-        Assert.Equal(credential.CredentialId, Assert.Single(kept).CredentialId);
+        var keptCredential = Assert.Single(kept);
+        Assert.Equal(credential.CredentialId, keptCredential.CredentialId);
+        Assert.Equal(credential.Name, keptCredential.Name);
     }
 
     #endregion
@@ -721,7 +642,7 @@ public partial class InteractiveSecurityTests
         var credential = Assert.Single(
             await GetCredentialsAsync(factory, localAccountId, CancellationToken.None)
         );
-        var code = ComputeCode(factory.Clock, setupKey, stepOffset: 0);
+        var code = TotpTestCodes.Compute(factory.Clock, setupKey, stepOffset: 0);
         await ConfirmAsync(client, otherCookie, code, CancellationToken.None);
 
         var removed = await RemoveAsync(
@@ -767,7 +688,7 @@ public partial class InteractiveSecurityTests
         var credential = Assert.Single(
             await GetCredentialsAsync(factory, localAccountId, CancellationToken.None)
         );
-        var code = ComputeCode(factory.Clock, setupKey, stepOffset: 0);
+        var code = TotpTestCodes.Compute(factory.Clock, setupKey, stepOffset: 0);
         await ConfirmAsync(client, otherCookie, code, CancellationToken.None);
 
         await RemoveAsync(client, otherCookie, credential.CredentialId, CancellationToken.None);
@@ -843,7 +764,7 @@ public partial class InteractiveSecurityTests
         var (location, sessionCookie) = await PostSignInCodeAsync(
             client,
             pendingCookie,
-            ComputeCode(factory.Clock, setupKey, stepOffset: -3),
+            TotpTestCodes.Compute(factory.Clock, setupKey, stepOffset: -3),
             CancellationToken.None
         );
 
@@ -857,7 +778,7 @@ public partial class InteractiveSecurityTests
         await using var factory = new StandingClockApplicationFactory();
         var client = CreateClient(factory);
         var setupKey = await SeedEnrolledAccountAsync(factory, client, CancellationToken.None);
-        var code = ComputeCode(factory.Clock, setupKey, stepOffset: 0);
+        var code = TotpTestCodes.Compute(factory.Clock, setupKey, stepOffset: 0);
         await SignInWithCodeAsync(client, code, CancellationToken.None);
         var pendingCookie = await SubmitPasswordAsync(client, CancellationToken.None);
 
@@ -878,7 +799,7 @@ public partial class InteractiveSecurityTests
         await using var factory = new StandingClockApplicationFactory();
         var client = CreateClient(factory);
         var setupKey = await SeedEnrolledAccountAsync(factory, client, CancellationToken.None);
-        var code = ComputeCode(factory.Clock, setupKey, stepOffset: 0);
+        var code = TotpTestCodes.Compute(factory.Clock, setupKey, stepOffset: 0);
 
         var sessionCookie = await SignInWithCodeAsync(client, code, CancellationToken.None);
 
@@ -893,11 +814,17 @@ public partial class InteractiveSecurityTests
         await factory.SeedPublicClientAsync(ClientId, [RedirectUri], CancellationToken.None);
         var client = CreateClient(factory);
         var setupKey = await SeedEnrolledAccountAsync(factory, client, CancellationToken.None);
-        var code = ComputeCode(factory.Clock, setupKey, stepOffset: 0);
+        var code = TotpTestCodes.Compute(factory.Clock, setupKey, stepOffset: 0);
 
         var sessionCookie = await SignInWithCodeAsync(client, code, CancellationToken.None);
 
-        var payload = await ReadIdTokenPayloadAsync(client, sessionCookie, CancellationToken.None);
+        var payload = await InteractiveLogin.ReadIdTokenPayloadAsync(
+            client,
+            sessionCookie,
+            ClientId,
+            RedirectUri,
+            CancellationToken.None
+        );
         var amr = payload
             .GetProperty("amr")
             .EnumerateArray()
@@ -921,7 +848,7 @@ public partial class InteractiveSecurityTests
         await using var host = factory.WithWebHostBuilder(UseServices(recorder, transport));
         var client = CreateClient(host);
         var setupKey = await SeedEnrolledAccountAsync(factory, client, CancellationToken.None);
-        var code = ComputeCode(factory.Clock, setupKey, stepOffset: 0);
+        var code = TotpTestCodes.Compute(factory.Clock, setupKey, stepOffset: 0);
 
         await SignInWithCodeAsync(client, code, CancellationToken.None);
 
@@ -965,7 +892,7 @@ public partial class InteractiveSecurityTests
         var (location, sessionCookie) = await PostSignInCodeAsync(
             client,
             pendingCookie,
-            ComputeCode(factory.Clock, setupKey, stepOffset: 0),
+            TotpTestCodes.Compute(factory.Clock, setupKey, stepOffset: 0),
             CancellationToken.None
         );
 

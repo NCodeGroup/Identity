@@ -12,6 +12,7 @@ using NCode.Identity.Events.Audit;
 using NCode.Identity.OpenId.Accounts.DataContracts;
 using NCode.Identity.OpenId.Accounts.Management.Contracts;
 using NCode.Identity.OpenId.Accounts.Stores;
+using NCode.Identity.OpenId.Authentication.SecondFactors;
 using NCode.Identity.OpenId.Authentication.Sessions;
 using NCode.Identity.OpenId.Authentication.Subject;
 using NCode.Identity.OpenId.Connections;
@@ -24,6 +25,7 @@ using NCode.Identity.OpenId.Management.Endpoints;
 using NCode.Identity.OpenId.Persistence.DataContracts;
 using NCode.Identity.OpenId.Persistence.Stores;
 using NCode.Identity.OpenId.Persistence.Tenants;
+using NCode.Identity.Persistence;
 using NCode.Identity.Persistence.Stores;
 using NCode.Identity.Registration.AspNetCore;
 using NCode.Mediator;
@@ -86,7 +88,9 @@ internal class LocalAccountApiEndpointHandler(
     IPostCommitSecurityEffects postCommitSecurityEffects,
     IAmbientTenantAccessor ambientTenantAccessor,
     LocalAccountStoreCatalog localAccountStoreCatalog,
-    ControlPlaneDefaultConnectionReader defaultConnectionReader
+    ControlPlaneDefaultConnectionReader defaultConnectionReader,
+    TimeProvider timeProvider,
+    LocalAccountCredentialStandIns standIns
 ) : ManagementApiEndpointHandler, IEndpointProvider
 {
     private const string PrincipalRoleRemovalReason = "principal role removal";
@@ -249,6 +253,8 @@ internal class LocalAccountApiEndpointHandler(
     private LocalAccountStoreCatalog LocalAccountStoreCatalog { get; } = localAccountStoreCatalog;
     private ControlPlaneDefaultConnectionReader DefaultConnectionReader { get; } =
         defaultConnectionReader;
+    private TimeProvider TimeProvider { get; } = timeProvider;
+    private LocalAccountCredentialStandIns StandIns { get; } = standIns;
 
     /// <inheritdoc />
     public void Map(IEndpointRouteBuilder endpoints)
@@ -1588,8 +1594,8 @@ internal class LocalAccountApiEndpointHandler(
             return ManagementProblems.ResourceNotFound();
         }
 
-        // An account with an identity has its principal's sessions ended, so the tenant's context is created before
-        // anything is written: a tenant that is not served refuses the request here.
+        // The tenant's context is created before anything is written: a tenant that is not served refuses the request
+        // here. It ends the sessions of an account with an identity, and the notice of the removal needs the tenant.
         var principalId = await FindPrincipalIdAsync(
             storeManager,
             found.Connection.ConnectionId,
@@ -1597,9 +1603,11 @@ internal class LocalAccountApiEndpointHandler(
             cancellationToken
         );
 
-        await using var tenantContext = principalId is null
-            ? null
-            : await CreateTenantContextAsync(httpContext, tenantId, cancellationToken);
+        await using var tenantContext = await CreateTenantContextAsync(
+            httpContext,
+            tenantId,
+            cancellationToken
+        );
 
         IReadOnlyList<PersistedLocalAccountCredential> removed;
         if (credentialId is null)
@@ -1632,12 +1640,28 @@ internal class LocalAccountApiEndpointHandler(
             }
 
             await credentialStore.RemoveAsync(target, cancellationToken);
-            removed = [target];
+            var removedWithTarget = new List<PersistedLocalAccountCredential> { target };
+
+            // A credential that only stands in for an authenticator goes with the last one. See ADR-1566 decision 14.
+            var others = new List<PersistedLocalAccountCredential>(existing.Count);
+            foreach (var credential in existing)
+            {
+                if (!ReferenceEquals(credential, target))
+                    others.Add(credential);
+            }
+
+            foreach (var orphan in StandIns.FindOrphaned(others))
+            {
+                await credentialStore.RemoveAsync(orphan, cancellationToken);
+                removedWithTarget.Add(orphan);
+            }
+
+            removed = removedWithTarget;
         }
 
         await storeManager.SaveChangesAsync(cancellationToken);
 
-        if (tenantContext is not null && principalId is not null)
+        if (principalId is not null)
         {
             // The change is committed, so the termination runs on its own bounded token and a failure is logged. See
             // ADR-1566 and ADR-1351.
@@ -1663,6 +1687,26 @@ internal class LocalAccountApiEndpointHandler(
             localAccountId,
             ResourceChangeTypes.Updated,
             resourceValues
+        );
+
+        // The removal is committed, so the account's holder is told of it. See ADR-1566.
+        var removedKinds = new List<string>(removed.Count);
+        foreach (var credential in removed)
+        {
+            removedKinds.Add(credential.Kind);
+        }
+
+        var removedCommand = new LocalAccountSecondFactorsRemovedCommand(
+            tenantContext,
+            localAccountId,
+            found.Account.Email,
+            removedKinds
+        );
+        // The removal is committed, so its notice runs on its own bounded token. See ADR-1351.
+        await PostCommitWork.RunAsync(
+            TimeProvider,
+            static (state, token) => state.Mediator.SendAsync(state.Command, token),
+            (tenantContext.Mediator, Command: removedCommand)
         );
 
         return TypedResults.NoContent();

@@ -117,6 +117,30 @@ internal class DefaultEmailCodeSettingDescriptorDataSource
                 IsDiscoverable = false,
                 OnMerge = SettingMerge.And,
             };
+
+            // passkey_enabled: whether an end user can register a passkey and sign in with it. Default true. And: a
+            // narrower scope may turn it off, never back on.
+            // See ADR-1566 decision 6 and ADR-1568.
+            yield return new SettingDescriptor<bool>
+            {
+                Name = OpenIdSettingNames.PasskeyEnabled,
+                AppliesTo = TenantsAndConnections,
+                Default = true,
+                IsDiscoverable = false,
+                OnMerge = SettingMerge.And,
+            };
+
+            // recovery_codes_enabled: whether an end user can generate recovery codes and sign in with one. Default
+            // true. And: a narrower scope may turn it off, never back on.
+            // See ADR-1566 decision 6 and ADR-1567.
+            yield return new SettingDescriptor<bool>
+            {
+                Name = OpenIdSettingNames.RecoveryCodesEnabled,
+                AppliesTo = TenantsAndConnections,
+                Default = true,
+                IsDiscoverable = false,
+                OnMerge = SettingMerge.And,
+            };
         }
     }
 }

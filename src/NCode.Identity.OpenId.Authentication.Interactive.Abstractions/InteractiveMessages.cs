@@ -502,4 +502,110 @@ public sealed record InteractiveMessages
     /// placeholder stands for the name of its kind.
     /// </summary>
     public required string SecondFactorRemovedMailBodyFormat { get; init; }
+
+    /// <summary>
+    /// Gets the name of the passkey kind on the security page.
+    /// </summary>
+    public required string PasskeyName { get; init; }
+
+    /// <summary>
+    /// Gets the name of the recovery code kind on the security page.
+    /// </summary>
+    public required string RecoveryCodesName { get; init; }
+
+    /// <summary>
+    /// Gets the text a page without script shows where a passkey would be offered.
+    /// </summary>
+    public required string PasskeyRequiresScript { get; init; }
+
+    /// <summary>
+    /// Gets the prompt of the page that registers a passkey.
+    /// </summary>
+    public required string PasskeyEnrollPrompt { get; init; }
+
+    /// <summary>
+    /// Gets the label of the button that creates a passkey.
+    /// </summary>
+    public required string PasskeyCreateButton { get; init; }
+
+    /// <summary>
+    /// Gets the prompt of the page that signs in with a passkey.
+    /// </summary>
+    public required string PasskeySignInPrompt { get; init; }
+
+    /// <summary>
+    /// Gets the label of the button that signs in with a passkey.
+    /// </summary>
+    public required string PasskeyUseButton { get; init; }
+
+    /// <summary>
+    /// Gets the message shown when a passkey's response is refused.
+    /// </summary>
+    public required string InvalidPasskeyError { get; init; }
+
+    /// <summary>
+    /// Gets the label of a passkey registered for another address of the tenant.
+    /// </summary>
+    public required string PasskeyOtherAddress { get; init; }
+
+    /// <summary>
+    /// Gets the label of the button that renames a second factor.
+    /// </summary>
+    public required string SecurityRenameButton { get; init; }
+
+    /// <summary>
+    /// Gets the status shown after a second factor is renamed.
+    /// </summary>
+    public required string SecurityRenamedStatus { get; init; }
+
+    /// <summary>
+    /// Gets the prompt of the page that shows a new set of recovery codes.
+    /// </summary>
+    public required string RecoveryCodesPrompt { get; init; }
+
+    /// <summary>
+    /// Gets the count of recovery codes left, in which the <c>{0}</c> placeholder stands for the count.
+    /// </summary>
+    public required string RecoveryCodesRemainingFormat { get; init; }
+
+    /// <summary>
+    /// Gets the note of the security page for an account that holds an authenticator and no recovery codes.
+    /// </summary>
+    public required string RecoveryCodesMissing { get; init; }
+
+    /// <summary>
+    /// Gets the label of the button that generates a set of recovery codes.
+    /// </summary>
+    public required string RecoveryCodesGenerateButton { get; init; }
+
+    /// <summary>
+    /// Gets the prompt of the page that signs in with a recovery code.
+    /// </summary>
+    public required string RecoveryCodePrompt { get; init; }
+
+    /// <summary>
+    /// Gets the subject of the mail that tells the end user a new set of recovery codes was generated.
+    /// </summary>
+    public required string RecoveryCodesMailSubject { get; init; }
+
+    /// <summary>
+    /// Gets the body of the mail that tells the end user a new set of recovery codes was generated.
+    /// </summary>
+    public required string RecoveryCodesMailBody { get; init; }
+
+    /// <summary>
+    /// Gets the subject of the mail that tells the end user a recovery code signed in.
+    /// </summary>
+    public required string RecoveryCodeUsedMailSubject { get; init; }
+
+    /// <summary>
+    /// Gets the body of the mail that tells the end user a recovery code signed in, in which the <c>{0}</c> placeholder
+    /// stands for the count of codes left.
+    /// </summary>
+    public required string RecoveryCodeUsedMailBodyFormat { get; init; }
+
+    /// <summary>
+    /// Gets the prompt of the page that enrolls a second factor during a sign-in.
+    /// </summary>
+    public required string EnrollRequiredPrompt { get; init; }
 }

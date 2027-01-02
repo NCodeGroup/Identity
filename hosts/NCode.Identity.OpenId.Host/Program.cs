@@ -162,7 +162,11 @@ serviceCollection.AddDefaultPasswordHasher();
 identityServer
     .OpenIdAuthenticationLibraryBuilder.AddLocalAccountAuthentication(localAccountStore)
     .AddInteractiveAuthentication(configuration, hostEnvironment)
-    .AddLocalAccountInteractiveAuthentication(localAccountStore, identityServer.MailLibraryBuilder);
+    .AddLocalAccountInteractiveAuthentication(
+        localAccountStore,
+        identityServer.MailLibraryBuilder,
+        identityServer.WebAuthnLibraryBuilder
+    );
 
 // Enable the opt-in oidc connection strategy: a tenant's connection that signs users in through one upstream OpenID
 // provider, reached over the upstream transport through the outbound forgery guard (ADR-1562, ADR-1563).

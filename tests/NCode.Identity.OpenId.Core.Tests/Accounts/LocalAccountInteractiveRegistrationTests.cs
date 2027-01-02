@@ -5,9 +5,13 @@ using Microsoft.Extensions.DependencyInjection;
 using NCode.Identity.Mail;
 using NCode.Identity.OpenId.Accounts;
 using NCode.Identity.OpenId.Accounts.Authentication;
+using NCode.Identity.OpenId.Accounts.Authentication.Passkeys;
+using NCode.Identity.OpenId.Accounts.Authentication.RecoveryCodes;
 using NCode.Identity.OpenId.Accounts.Authentication.Totp;
+using NCode.Identity.OpenId.Accounts.DataContracts;
 using NCode.Identity.OpenId.Authentication;
 using NCode.Identity.OpenId.Authentication.Interactive;
+using NCode.Identity.WebAuthn;
 using NCode.Registration;
 using Xunit;
 
@@ -27,7 +31,8 @@ public sealed class LocalAccountInteractiveRegistrationTests : BaseTests
         mockBuilder.SetupGet(x => x.ServiceCollection).Returns(serviceCollection).Verifiable();
         mockBuilder.Object.AddLocalAccountInteractiveAuthentication(
             CreateStrictMock<IServiceBuilder<LocalAccountLibrary>>().Object,
-            CreateStrictMock<IServiceBuilder<MailLibrary>>().Object
+            CreateStrictMock<IServiceBuilder<MailLibrary>>().Object,
+            CreateStrictMock<IServiceBuilder<WebAuthnLibrary>>().Object
         );
         return serviceCollection;
     }
@@ -35,21 +40,72 @@ public sealed class LocalAccountInteractiveRegistrationTests : BaseTests
     #region AddLocalAccountInteractiveAuthentication Tests
 
     [Fact]
-    public void AddLocalAccountInteractiveAuthentication_Always_RegistersTheAuthenticatorAppKind()
+    public void AddLocalAccountInteractiveAuthentication_Always_RegistersItsSecondFactorKinds()
     {
         var serviceCollection = AddLocalAccountInteractiveAuthentication();
 
         Assert.Equal(
-            [typeof(LocalAccountEmailCodeSecondFactor), typeof(LocalAccountTotpSecondFactor)],
+            [
+                typeof(LocalAccountEmailCodeSecondFactor),
+                typeof(LocalAccountTotpSecondFactor),
+                typeof(LocalAccountPasskeySecondFactor),
+                typeof(LocalAccountRecoveryCodeSecondFactor),
+            ],
             serviceCollection
                 .Where(descriptor => descriptor.ServiceType == typeof(IInteractiveSecondFactor))
                 .Select(descriptor => descriptor.ImplementationType)
         );
-        var enroller = Assert.Single(
+        Assert.Contains(
             serviceCollection,
-            descriptor => descriptor.ServiceType == typeof(IInteractiveSecondFactorEnroller)
+            descriptor =>
+                descriptor.ServiceType == typeof(IInteractiveSecondFactorEnroller)
+                && descriptor.ImplementationType == typeof(LocalAccountTotpEnroller)
         );
-        Assert.Equal(typeof(LocalAccountTotpEnroller), enroller.ImplementationType);
+    }
+
+    [Fact]
+    public void AddLocalAccountInteractiveAuthentication_Always_RegistersTheCredentialDescribers()
+    {
+        var serviceCollection = AddLocalAccountInteractiveAuthentication();
+
+        Assert.Equal(
+            [typeof(PasskeyCredentialDescriber), typeof(RecoveryCodeCredentialDescriber)],
+            serviceCollection
+                .Where(descriptor =>
+                    descriptor.ServiceType == typeof(ILocalAccountCredentialDescriber)
+                )
+                .Select(descriptor => descriptor.ImplementationType)
+        );
+    }
+
+    [Fact]
+    public void AddLocalAccountInteractiveAuthentication_Always_RegistersTheStandInKinds()
+    {
+        var serviceCollection = AddLocalAccountInteractiveAuthentication();
+
+        Assert.Contains(
+            serviceCollection,
+            descriptor =>
+                descriptor.ServiceType == typeof(ILocalAccountStandInKindProvider)
+                && descriptor.ImplementationType == typeof(InteractiveStandInKindProvider)
+        );
+        Assert.Contains(
+            serviceCollection,
+            descriptor => descriptor.ServiceType == typeof(LocalAccountCredentialStandIns)
+        );
+    }
+
+    [Fact]
+    public void AddLocalAccountInteractiveAuthentication_Always_RegistersThePasskeyEnroller()
+    {
+        var serviceCollection = AddLocalAccountInteractiveAuthentication();
+
+        Assert.Contains(
+            serviceCollection,
+            descriptor =>
+                descriptor.ServiceType == typeof(IInteractiveSecondFactorEnroller)
+                && descriptor.ImplementationType == typeof(LocalAccountPasskeyEnroller)
+        );
     }
 
     [Fact]

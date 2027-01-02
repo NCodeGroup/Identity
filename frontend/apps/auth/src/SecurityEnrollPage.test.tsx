@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { fieldsOf } from '@ncodegroup/identity-test-support';
 import { AppThemeProvider } from '@ncodegroup/identity-ui';
 import { SecurityEnrollPage, type SecurityEnrollPageProps } from './SecurityEnrollPage.js';
@@ -13,6 +13,7 @@ const setup = {
   setupKey: 'ABCD EFGH',
   setupUri: 'otpauth://totp/Acme:alice?secret=ABCDEFGH&issuer=Acme',
   maxNameLength: 40,
+  webauthnOptions: null,
 };
 
 function renderPage(props: Partial<SecurityEnrollPageProps>) {
@@ -68,5 +69,113 @@ describe('SecurityEnrollPage', () => {
     expect(code).toHaveAttribute('inputmode', 'numeric');
     expect(code).toHaveFocus();
     expect(screen.getByLabelText(en.security.name)).toHaveAttribute('maxlength', '40');
+  });
+
+  describe('with the options of a passkey', () => {
+    const passkey = {
+      ...setup,
+      kind: 'passkey',
+      kindName: 'Passkey',
+      setupUri: '',
+      setupKey: '',
+      webauthnOptions: JSON.stringify({
+        challenge: 'AQID',
+        rp: { name: 'Acme' },
+        user: { id: 'BAUG', name: 'alice', displayName: 'alice' },
+        pubKeyCredParams: [{ type: 'public-key', alg: -7 }],
+      }),
+    };
+
+    afterEach(() => {
+      vi.unstubAllGlobals();
+    });
+
+    function stubBrowser(create: () => Promise<unknown>) {
+      vi.stubGlobal('PublicKeyCredential', class {});
+      Object.defineProperty(navigator, 'credentials', { value: { create }, configurable: true });
+    }
+
+    const credential = {
+      rawId: new Uint8Array([1, 2, 3]).buffer,
+      type: 'public-key',
+      authenticatorAttachment: null,
+      response: {
+        clientDataJSON: new Uint8Array([4]).buffer,
+        attestationObject: new Uint8Array([5]).buffer,
+      },
+      getClientExtensionResults: () => ({}),
+    };
+
+    it('creates a passkey and posts its response', async () => {
+      const create = vi.fn().mockResolvedValue(credential);
+      stubBrowser(create);
+      const submit = vi.spyOn(HTMLFormElement.prototype, 'submit').mockImplementation(() => {});
+      const { container } = renderPage({ setup: passkey });
+
+      fireEvent.click(screen.getByRole('button', { name: en.security.passkeyCreate }));
+
+      await waitFor(() => expect(submit).toHaveBeenCalledOnce());
+      expect(create).toHaveBeenCalledOnce();
+      const posted = JSON.parse(fieldsOf(container).code as string) as { id: string; type: string };
+      expect(posted).toMatchObject({ id: 'AQID', type: 'public-key' });
+      expect(fieldsOf(container)).toMatchObject({
+        kind: 'passkey',
+        flow: 'flow-1',
+        name: 'Passkey',
+      });
+      expect(container.querySelector('#setup-key')).not.toBeInTheDocument();
+      submit.mockRestore();
+    });
+
+    it('shows the failure when the browser refuses', async () => {
+      stubBrowser(() => Promise.reject(new Error('refused')));
+      const submit = vi.spyOn(HTMLFormElement.prototype, 'submit').mockImplementation(() => {});
+      renderPage({ setup: passkey });
+
+      fireEvent.click(screen.getByRole('button', { name: en.security.passkeyCreate }));
+
+      expect(await screen.findByText(en.security.passkeyFailed)).toBeInTheDocument();
+      expect(submit).not.toHaveBeenCalled();
+      submit.mockRestore();
+    });
+
+    it('shows the failure when the browser answers no credential', async () => {
+      stubBrowser(() => Promise.resolve(null));
+      const submit = vi.spyOn(HTMLFormElement.prototype, 'submit').mockImplementation(() => {});
+      renderPage({ setup: passkey });
+
+      fireEvent.click(screen.getByRole('button', { name: en.security.passkeyCreate }));
+
+      expect(await screen.findByText(en.security.passkeyFailed)).toBeInTheDocument();
+      expect(submit).not.toHaveBeenCalled();
+      submit.mockRestore();
+    });
+
+    it('shows the error the host sent above the passkey', () => {
+      stubBrowser(() => Promise.resolve(credential));
+      renderPage({ setup: passkey, errorMessage: 'An error' });
+
+      expect(screen.getByRole('alert')).toHaveTextContent('An error');
+    });
+
+    it('posts to the action it is given and offers no link back', () => {
+      stubBrowser(() => Promise.resolve(credential));
+      const { container } = renderPage({ setup: passkey, action: '/account/login/enroll/setup' });
+
+      expect(container.querySelector('form')).toHaveAttribute(
+        'action',
+        '/account/login/enroll/setup',
+      );
+      expect(screen.queryByRole('link', { name: en.security.title })).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: en.security.title })).not.toBeInTheDocument();
+    });
+
+    it('disables the button when the browser has no passkeys', () => {
+      vi.stubGlobal('PublicKeyCredential', undefined);
+      renderPage({ setup: passkey });
+
+      expect(screen.getByText(en.security.passkeyUnsupported)).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: en.security.passkeyCreate })).toBeDisabled();
+    });
   });
 });

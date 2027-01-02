@@ -277,6 +277,14 @@
     {
       "id": "ncode-identity-time",
       "title": "NCode.Identity.Time"
+    },
+    {
+      "id": "ncode-identity-webauthn",
+      "title": "NCode.Identity.WebAuthn"
+    },
+    {
+      "id": "ncode-identity-webauthn-abstractions",
+      "title": "NCode.Identity.WebAuthn.Abstractions"
     }
   ],
   "entries": [
@@ -5585,6 +5593,18 @@
       "package": "NCode.Identity.OpenId.Accounts.Abstractions"
     },
     {
+      "id": "ncode-identity-openid-accounts-datacontracts-ilocalaccountstandinkindprovider",
+      "group": "ncode-identity-openid-accounts-abstractions",
+      "type": "ILocalAccountStandInKindProvider",
+      "member": null,
+      "signatures": [
+        "public interface ILocalAccountStandInKindProvider"
+      ],
+      "summary": "Names the kinds of stored credentials that only stand in for an authenticator and go with the last one.",
+      "page": "/packages/accounts/",
+      "package": "NCode.Identity.OpenId.Accounts.Abstractions"
+    },
+    {
       "id": "ncode-identity-openid-accounts-datacontracts-localaccountcredentiallimits",
       "group": "ncode-identity-openid-accounts-abstractions",
       "type": "LocalAccountCredentialLimits",
@@ -5593,6 +5613,18 @@
         "public static class LocalAccountCredentialLimits"
       ],
       "summary": "Contains the limits of a local account's second-factor credentials.",
+      "page": "/packages/accounts/",
+      "package": "NCode.Identity.OpenId.Accounts.Abstractions"
+    },
+    {
+      "id": "ncode-identity-openid-accounts-datacontracts-localaccountcredentialstandins",
+      "group": "ncode-identity-openid-accounts-abstractions",
+      "type": "LocalAccountCredentialStandIns",
+      "member": null,
+      "signatures": [
+        "public sealed class LocalAccountCredentialStandIns"
+      ],
+      "summary": "Finds the credentials of a local account that stand in for an authenticator and are useless without one, from the kinds that each `ILocalAccountStandInKindProvider` names.",
       "page": "/packages/accounts/",
       "package": "NCode.Identity.OpenId.Accounts.Abstractions"
     },
@@ -5917,6 +5949,30 @@
         "public static class DefaultRegistration"
       ],
       "summary": "Provides extension methods to register the local-account authentication capability: the resource-owner password grant handlers that consume the configured `ILocalAccountStore`.",
+      "page": "/packages/accounts/",
+      "package": "NCode.Identity.OpenId.Accounts.Authentication"
+    },
+    {
+      "id": "ncode-identity-openid-accounts-authentication-ilocalaccountcredentialdescriber",
+      "group": "ncode-identity-openid-accounts-authentication",
+      "type": "ILocalAccountCredentialDescriber",
+      "member": null,
+      "signatures": [
+        "public interface ILocalAccountCredentialDescriber"
+      ],
+      "summary": "Describes a stored credential of one kind to the security page, from its data. A kind whose stored credential shows more than its metadata registers one, and the local accounts' manager lists each credential through the describer of its kind.",
+      "page": "/packages/accounts/",
+      "package": "NCode.Identity.OpenId.Accounts.Authentication"
+    },
+    {
+      "id": "ncode-identity-openid-accounts-authentication-localaccountcredentialstate",
+      "group": "ncode-identity-openid-accounts-authentication",
+      "type": "LocalAccountCredentialState",
+      "member": null,
+      "signatures": [
+        "public sealed record LocalAccountCredentialState"
+      ],
+      "summary": "Represents what a stored credential's data shows to the security page, beyond its metadata.",
       "page": "/packages/accounts/",
       "package": "NCode.Identity.OpenId.Accounts.Authentication"
     },
@@ -6757,6 +6813,18 @@
         "public sealed record SecondFactorRemovalAuditEvent"
       ],
       "summary": "An audit event raised when an end user removes one of their second-factor credentials, or when their confirmation of an enrollment removes one past the limit that another confirmation stored. An administrator's removal is the management event of a changed local account instead.",
+      "page": "/packages/openid/",
+      "package": "NCode.Identity.OpenId.Authentication.Abstractions"
+    },
+    {
+      "id": "ncode-identity-openid-authentication-auditing-secondfactorrenameauditevent",
+      "group": "ncode-identity-openid-authentication-abstractions",
+      "type": "SecondFactorRenameAuditEvent",
+      "member": null,
+      "signatures": [
+        "public sealed record SecondFactorRenameAuditEvent"
+      ],
+      "summary": "An audit event raised when an end user renames one of their second-factor credentials.",
       "page": "/packages/openid/",
       "package": "NCode.Identity.OpenId.Authentication.Abstractions"
     },
@@ -8933,6 +9001,18 @@
       "package": "NCode.Identity.OpenId.Authentication.Abstractions"
     },
     {
+      "id": "ncode-identity-openid-authentication-secondfactors-localaccountsecondfactorsremovedcommand",
+      "group": "ncode-identity-openid-authentication-abstractions",
+      "type": "LocalAccountSecondFactorsRemovedCommand",
+      "member": null,
+      "signatures": [
+        "public readonly record struct LocalAccountSecondFactorsRemovedCommand"
+      ],
+      "summary": "Represents a mediator command that announces a committed removal of second factors of a local account by an administrator, so the account's holder can be told. The removal is announced through the mediator, which every registered handler receives, so a package that references no mail or interactive package announces it and any package can act on it. Send it after the removal commits.",
+      "page": "/packages/openid/",
+      "package": "NCode.Identity.OpenId.Authentication.Abstractions"
+    },
+    {
       "id": "ncode-identity-openid-authentication-sessions-createsessionrequest",
       "group": "ncode-identity-openid-authentication-abstractions",
       "type": "CreateSessionRequest",
@@ -9804,7 +9884,7 @@
       "signatures": [
         "public sealed class InteractiveSecondFactorSetup"
       ],
-      "summary": "Contains what an end user sets a pending second factor up with. It is secret: the surface writes it only into the body of an uncacheable page, and disposing it clears it.",
+      "summary": "Contains what an end user sets a pending second factor up with: either a setup key and a setup URI, or the options a page's script passes to the browser. The key and the URI are secret: the surface writes them only into the body of an uncacheable page, and disposing the setup clears them.",
       "page": "/packages/interactive-sign-in/",
       "package": "NCode.Identity.OpenId.Authentication.Interactive.Abstractions"
     },
@@ -19647,6 +19727,210 @@
       "summary": "Provides the range of periods that a timer accepts: a `PeriodicTimer` refuses a period shorter than one millisecond, and `CreateTimer`, `PeriodicTimer` and a `CancellationTokenSource` delay refuse one longer than 4,294,967,294 milliseconds, about 49.7 days.",
       "page": "/packages/foundation/",
       "package": "NCode.Identity.Time"
+    },
+    {
+      "id": "ncode-identity-webauthn-defaultregistration",
+      "group": "ncode-identity-webauthn",
+      "type": "DefaultRegistration",
+      "member": null,
+      "signatures": [
+        "public static class DefaultRegistration"
+      ],
+      "summary": "Provides extension methods for `IServiceBuilder` to register the WebAuthn library.",
+      "page": "/packages/infrastructure-ports/",
+      "package": "NCode.Identity.WebAuthn"
+    },
+    {
+      "id": "ncode-identity-webauthn-iwebauthnceremonies",
+      "group": "ncode-identity-webauthn-abstractions",
+      "type": "IWebAuthnCeremonies",
+      "member": null,
+      "signatures": [
+        "public interface IWebAuthnCeremonies"
+      ],
+      "summary": "Provides the two WebAuthn ceremonies: each creates the options that the browser passes to the authenticator and verifies the response that the browser gives back. It knows no tenant, account or OpenID type.",
+      "page": "/packages/infrastructure-ports/",
+      "package": "NCode.Identity.WebAuthn.Abstractions"
+    },
+    {
+      "id": "ncode-identity-webauthn-iwebauthnsignaturealgorithm",
+      "group": "ncode-identity-webauthn-abstractions",
+      "type": "IWebAuthnSignatureAlgorithm",
+      "member": null,
+      "signatures": [
+        "public interface IWebAuthnSignatureAlgorithm"
+      ],
+      "summary": "Provides a signature algorithm that a WebAuthn credential may use, which is registered by its COSE identifier.",
+      "page": "/packages/infrastructure-ports/",
+      "package": "NCode.Identity.WebAuthn.Abstractions"
+    },
+    {
+      "id": "ncode-identity-webauthn-webauthnassertedcredential",
+      "group": "ncode-identity-webauthn-abstractions",
+      "type": "WebAuthnAssertedCredential",
+      "member": null,
+      "signatures": [
+        "public sealed class WebAuthnAssertedCredential"
+      ],
+      "summary": "Describes a credential that a sign-in verified.",
+      "page": "/packages/infrastructure-ports/",
+      "package": "NCode.Identity.WebAuthn.Abstractions"
+    },
+    {
+      "id": "ncode-identity-webauthn-webauthnauthenticationoptionsrequest",
+      "group": "ncode-identity-webauthn-abstractions",
+      "type": "WebAuthnAuthenticationOptionsRequest",
+      "member": null,
+      "signatures": [
+        "public sealed class WebAuthnAuthenticationOptionsRequest"
+      ],
+      "summary": "Describes the request to create the options of a passkey's sign-in.",
+      "page": "/packages/infrastructure-ports/",
+      "package": "NCode.Identity.WebAuthn.Abstractions"
+    },
+    {
+      "id": "ncode-identity-webauthn-webauthnauthenticationresult",
+      "group": "ncode-identity-webauthn-abstractions",
+      "type": "WebAuthnAuthenticationResult",
+      "member": null,
+      "signatures": [
+        "public sealed class WebAuthnAuthenticationResult"
+      ],
+      "summary": "Describes the outcome of the verification of a passkey's sign-in: the credential is verified, or it is refused with an error code.",
+      "page": "/packages/infrastructure-ports/",
+      "package": "NCode.Identity.WebAuthn.Abstractions"
+    },
+    {
+      "id": "ncode-identity-webauthn-webauthnauthenticationverificationrequest",
+      "group": "ncode-identity-webauthn-abstractions",
+      "type": "WebAuthnAuthenticationVerificationRequest",
+      "member": null,
+      "signatures": [
+        "public sealed class WebAuthnAuthenticationVerificationRequest"
+      ],
+      "summary": "Describes the request to verify the response of a passkey's sign-in.",
+      "page": "/packages/infrastructure-ports/",
+      "package": "NCode.Identity.WebAuthn.Abstractions"
+    },
+    {
+      "id": "ncode-identity-webauthn-webauthncredentialdescriptor",
+      "group": "ncode-identity-webauthn-abstractions",
+      "type": "WebAuthnCredentialDescriptor",
+      "member": null,
+      "signatures": [
+        "public sealed class WebAuthnCredentialDescriptor"
+      ],
+      "summary": "Describes a credential that the options of a ceremony name.",
+      "page": "/packages/infrastructure-ports/",
+      "package": "NCode.Identity.WebAuthn.Abstractions"
+    },
+    {
+      "id": "ncode-identity-webauthn-webauthnerrors",
+      "group": "ncode-identity-webauthn-abstractions",
+      "type": "WebAuthnErrors",
+      "member": null,
+      "signatures": [
+        "public static class WebAuthnErrors"
+      ],
+      "summary": "Defines the error codes that a refused WebAuthn ceremony names. The vocabulary is open: a verifier may name a code of its own.",
+      "page": "/packages/infrastructure-ports/",
+      "package": "NCode.Identity.WebAuthn.Abstractions"
+    },
+    {
+      "id": "ncode-identity-webauthn-webauthnlibrary",
+      "group": "ncode-identity-webauthn-abstractions",
+      "type": "WebAuthnLibrary",
+      "member": null,
+      "signatures": [
+        "public readonly struct WebAuthnLibrary"
+      ],
+      "summary": "The marker of the WebAuthn library's builder, which the registered signature algorithms require.",
+      "page": "/packages/infrastructure-ports/",
+      "package": "NCode.Identity.WebAuthn.Abstractions"
+    },
+    {
+      "id": "ncode-identity-webauthn-webauthnregisteredcredential",
+      "group": "ncode-identity-webauthn-abstractions",
+      "type": "WebAuthnRegisteredCredential",
+      "member": null,
+      "signatures": [
+        "public sealed class WebAuthnRegisteredCredential"
+      ],
+      "summary": "Describes a credential that a registration verified.",
+      "page": "/packages/infrastructure-ports/",
+      "package": "NCode.Identity.WebAuthn.Abstractions"
+    },
+    {
+      "id": "ncode-identity-webauthn-webauthnregistrationoptionsrequest",
+      "group": "ncode-identity-webauthn-abstractions",
+      "type": "WebAuthnRegistrationOptionsRequest",
+      "member": null,
+      "signatures": [
+        "public sealed class WebAuthnRegistrationOptionsRequest"
+      ],
+      "summary": "Describes the request to create the options of a passkey's registration.",
+      "page": "/packages/infrastructure-ports/",
+      "package": "NCode.Identity.WebAuthn.Abstractions"
+    },
+    {
+      "id": "ncode-identity-webauthn-webauthnregistrationresult",
+      "group": "ncode-identity-webauthn-abstractions",
+      "type": "WebAuthnRegistrationResult",
+      "member": null,
+      "signatures": [
+        "public sealed class WebAuthnRegistrationResult"
+      ],
+      "summary": "Describes the outcome of the verification of a passkey's registration: the credential is verified, or it is refused with an error code.",
+      "page": "/packages/infrastructure-ports/",
+      "package": "NCode.Identity.WebAuthn.Abstractions"
+    },
+    {
+      "id": "ncode-identity-webauthn-webauthnregistrationverificationrequest",
+      "group": "ncode-identity-webauthn-abstractions",
+      "type": "WebAuthnRegistrationVerificationRequest",
+      "member": null,
+      "signatures": [
+        "public sealed class WebAuthnRegistrationVerificationRequest"
+      ],
+      "summary": "Describes the request to verify the response of a passkey's registration.",
+      "page": "/packages/infrastructure-ports/",
+      "package": "NCode.Identity.WebAuthn.Abstractions"
+    },
+    {
+      "id": "ncode-identity-webauthn-webauthnrelyingparty",
+      "group": "ncode-identity-webauthn-abstractions",
+      "type": "WebAuthnRelyingParty",
+      "member": null,
+      "signatures": [
+        "public sealed class WebAuthnRelyingParty"
+      ],
+      "summary": "Describes the relying party of a WebAuthn ceremony.",
+      "page": "/packages/infrastructure-ports/",
+      "package": "NCode.Identity.WebAuthn.Abstractions"
+    },
+    {
+      "id": "ncode-identity-webauthn-webauthnstoredcredential",
+      "group": "ncode-identity-webauthn-abstractions",
+      "type": "WebAuthnStoredCredential",
+      "member": null,
+      "signatures": [
+        "public sealed class WebAuthnStoredCredential"
+      ],
+      "summary": "Describes a registered credential as it is stored, which a sign-in is verified against.",
+      "page": "/packages/infrastructure-ports/",
+      "package": "NCode.Identity.WebAuthn.Abstractions"
+    },
+    {
+      "id": "ncode-identity-webauthn-webauthnuser",
+      "group": "ncode-identity-webauthn-abstractions",
+      "type": "WebAuthnUser",
+      "member": null,
+      "signatures": [
+        "public sealed class WebAuthnUser"
+      ],
+      "summary": "Describes the user that a passkey is registered for.",
+      "page": "/packages/infrastructure-ports/",
+      "package": "NCode.Identity.WebAuthn.Abstractions"
     }
   ]
 }

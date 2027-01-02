@@ -30,8 +30,8 @@ Identity, the sign-in against local accounts and the management endpoints that c
 - [`NCode.Identity.OpenId.Accounts.Authentication`](https://www.nuget.org/packages/NCode.Identity.OpenId.Accounts.Authentication):
   the sign-in against local accounts: the resource-owner password grant, the account-sourced UserInfo claims, the
   refusal of a subject whose account is disabled or gone, and the interactive surface's credential verification,
-  password change and reset, email verification, email sign-in codes and authenticator apps, with failed attempts
-  limited per account.
+  password change and reset, email verification, email sign-in codes, authenticator apps, passkeys and recovery codes,
+  with failed attempts limited per account.
 - [`NCode.Identity.OpenId.Accounts.Management`](https://www.nuget.org/packages/NCode.Identity.OpenId.Accounts.Management):
   the local-account endpoints of the management API: each connection's accounts under
   `/api/tenants/{tenantId}/connections/{connectionId}/local-accounts`, the platform's accounts under
@@ -56,8 +56,9 @@ Identity, the sign-in against local accounts and the management endpoints that c
   in `OnModelCreating`, after `base.OnModelCreating`; that package registers no service.
 - `AddLocalAccountAuthentication(localAccountStore)` from `NCode.Identity.OpenId.Accounts.Authentication` enables the
   password grant, which is otherwise answered as unsupported, and the account-sourced UserInfo claims.
-  `AddLocalAccountInteractiveAuthentication(localAccountStore, mailLibrary)` implements the interactive surface's seams
-  over local accounts and takes the `IServiceBuilder<MailLibrary>` that sends the email codes. Both extend the
+  `AddLocalAccountInteractiveAuthentication(localAccountStore, mailLibrary, webAuthnLibrary)` implements the interactive
+  surface's seams over local accounts and takes the `IServiceBuilder<MailLibrary>` that sends the email codes and the
+  `IServiceBuilder<WebAuthnLibrary>` that verifies passkeys. Both extend the
   `IServiceBuilder<OpenIdAuthenticationLibrary>` that `AddOpenIdAuthenticationLibrary(…)` returns, and neither compiles
   without a store.
 - `builder.AddLocalAccountManagement(localAccountStore)` from `NCode.Identity.OpenId.Accounts.Management` extends the

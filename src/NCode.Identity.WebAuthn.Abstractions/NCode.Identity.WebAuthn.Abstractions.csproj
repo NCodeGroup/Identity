@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <PropertyGroup>
+        <TargetFramework>net10.0</TargetFramework>
+        <ImplicitUsings>enable</ImplicitUsings>
+        <Nullable>enable</Nullable>
+        <LangVersion>latest</LangVersion>
+        <RootNamespace>NCode.Identity.WebAuthn</RootNamespace>
+        <Description>The contracts of NCode.Identity's Web Authentication (WebAuthn) verification: the ceremonies that create the options of a passkey's registration and sign-in and verify their responses (IWebAuthnCeremonies), the registered signature algorithms (IWebAuthnSignatureAlgorithm), their requests, results and error codes, and the WebAuthnLibrary marker.</Description>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <PackageReference Include="JetBrains.Annotations" PrivateAssets="All" />
+        <PackageReference Include="NCode.Registration" />
+        <PackageReference Include="NCode.Secrets.Abstractions" />
+    </ItemGroup>
+</Project>

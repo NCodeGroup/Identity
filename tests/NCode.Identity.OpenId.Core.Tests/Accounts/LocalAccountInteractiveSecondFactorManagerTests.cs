@@ -10,6 +10,7 @@ using NCode.Identity.OpenId.Accounts.Authentication.SecondFactorNotices;
 using NCode.Identity.OpenId.Accounts.DataContracts;
 using NCode.Identity.OpenId.Authentication.Interactive;
 using NCode.Identity.OpenId.Core.Tests.Accounts.Totp;
+using NCode.Identity.OpenId.Locales;
 using NCode.Identity.Persistence.Stores;
 using Xunit;
 
@@ -45,7 +46,8 @@ public sealed class LocalAccountInteractiveSecondFactorManagerTests : BaseSigned
     }
 
     private LocalAccountInteractiveSecondFactorManager CreateManager(
-        LocalAccountSignedInAccountFinder accountFinder
+        LocalAccountSignedInAccountFinder accountFinder,
+        params ILocalAccountCredentialDescriber[] describers
     ) =>
         new(
             MockStoreManagerFactory.Object,
@@ -54,11 +56,19 @@ public sealed class LocalAccountInteractiveSecondFactorManagerTests : BaseSigned
             new LocalAccountSecondFactorNotifier(
                 MockMailSender.Object,
                 MockMailTransport.Object,
+                CreateStrictMock<IUiLocaleCatalog>().Object,
                 new FakeTimeProvider(TotpTestData.Now),
                 NoticeLogger
             ),
-            MockAuditEventRecorder.Object
+            MockAuditEventRecorder.Object,
+            describers,
+            new LocalAccountCredentialStandIns([new StubStandInKindProvider()])
         );
+
+    private sealed class StubStandInKindProvider : ILocalAccountStandInKindProvider
+    {
+        public IEnumerable<string> GetStandInKinds() => ["recovery_code"];
+    }
 
     private ValueTask<bool> RemoveAsync(string credentialId, CancellationToken cancellationToken) =>
         Manager.RemoveAsync(MockContext.Object, Principal, credentialId, Locale, cancellationToken);
@@ -111,6 +121,60 @@ public sealed class LocalAccountInteractiveSecondFactorManagerTests : BaseSigned
         Assert.True(
             await Manager.CanHoldAsync(MockContext.Object, Principal, CancellationToken.None)
         );
+    }
+
+    [Fact]
+    public async Task ListOrDefaultAsync_KindWithADescriber_ShowsItsState()
+    {
+        SetupAccount(CreateAccount());
+        var mockDescriber = CreateStrictMock<ILocalAccountCredentialDescriber>();
+        mockDescriber.SetupGet(x => x.Kind).Returns("custom");
+        var described = TotpTestData.CreateCredential("credential-1", kind: "custom");
+        var plain = TotpTestData.CreateCredential("credential-2");
+        mockDescriber
+            .Setup(x => x.Describe(MockContext.Object, described))
+            .Returns(
+                new LocalAccountCredentialState { IsRegisteredElsewhere = true, RemainingCodes = 4 }
+            )
+            .Verifiable();
+        MockCredentialStore.SetupCredentials(() => [described, plain]);
+        var manager = CreateManager(AccountFinder, mockDescriber.Object);
+
+        var credentials = await manager.ListOrDefaultAsync(
+            MockContext.Object,
+            Principal,
+            CancellationToken.None
+        );
+
+        Assert.NotNull(credentials);
+        Assert.Collection(
+            credentials,
+            credential =>
+            {
+                Assert.True(credential.IsRegisteredElsewhere);
+                Assert.Equal(4, credential.RemainingCodes);
+            },
+            credential =>
+            {
+                Assert.False(credential.IsRegisteredElsewhere);
+                Assert.Null(credential.RemainingCodes);
+            }
+        );
+    }
+
+    [Fact]
+    public void Constructor_TwoDescribersOfOneKind_Throws()
+    {
+        var first = CreateStrictMock<ILocalAccountCredentialDescriber>();
+        first.SetupGet(x => x.Kind).Returns("custom");
+        var second = CreateStrictMock<ILocalAccountCredentialDescriber>();
+        second.SetupGet(x => x.Kind).Returns("custom");
+
+        var exception = Assert.Throws<InvalidOperationException>(() =>
+            CreateManager(AccountFinder, first.Object, second.Object)
+        );
+
+        Assert.Contains("'custom'", exception.Message);
     }
 
     [Theory]
@@ -205,6 +269,63 @@ public sealed class LocalAccountInteractiveSecondFactorManagerTests : BaseSigned
 
     #endregion
 
+    #region RenameAsync Tests
+
+    [Fact]
+    public async Task RenameAsync_OwnCredential_SavesTheNameAndAudits()
+    {
+        SetupAccount(CreateAccount());
+        var credential = TotpTestData.CreateCredential();
+        MockCredentialStore.SetupCredentials(() => [credential]);
+        MockCredentialStore
+            .Setup(x => x.UpdateAsync(credential, It.IsAny<CancellationToken>()))
+            .Returns(ValueTask.CompletedTask)
+            .Verifiable();
+        SetupSaveChanges();
+        MockAuditEventRecorder
+            .Setup(x =>
+                x.RecordSecondFactorRenamedAsync(
+                    MockContext.Object,
+                    PrincipalId,
+                    LocalAccountId,
+                    "totp",
+                    "credential-1"
+                )
+            )
+            .Returns(ValueTask.CompletedTask)
+            .Verifiable();
+
+        Assert.True(
+            await Manager.RenameAsync(
+                MockContext.Object,
+                Principal,
+                "credential-1",
+                "Work phone",
+                CancellationToken.None
+            )
+        );
+        Assert.Equal("Work phone", credential.Name);
+    }
+
+    [Fact]
+    public async Task RenameAsync_UnknownCredential_ReturnsFalseAndAuditsNothing()
+    {
+        SetupAccount(CreateAccount());
+        MockCredentialStore.SetupCredentials(() => []);
+
+        Assert.False(
+            await Manager.RenameAsync(
+                MockContext.Object,
+                Principal,
+                "credential-1",
+                "Work phone",
+                CancellationToken.None
+            )
+        );
+    }
+
+    #endregion
+
     #region RemoveAsync Tests
 
     [Fact]
@@ -220,6 +341,62 @@ public sealed class LocalAccountInteractiveSecondFactorManagerTests : BaseSigned
         SetupNotice("Removed Authenticator app");
 
         Assert.True(await RemoveAsync("credential-1", CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task RemoveAsync_LastAuthenticator_RemovesTheRecoveryCodes()
+    {
+        SetupAccount(CreateAccount());
+        var credential = TotpTestData.CreateCredential();
+        var codes = TotpTestData.CreateCredential("credential-2", kind: "recovery_code");
+        MockCredentialStore.SetupCredentials(() => [credential, codes]);
+        SetupRemove(credential);
+        SetupRemove(codes);
+        SetupSaveChanges();
+        SetupRemovalRecorded("totp");
+        MockAuditEventRecorder
+            .Setup(x =>
+                x.RecordSecondFactorRemovedAsync(
+                    MockContext.Object,
+                    PrincipalId,
+                    LocalAccountId,
+                    "recovery_code",
+                    "credential-2"
+                )
+            )
+            .Returns(ValueTask.CompletedTask)
+            .Verifiable();
+        SetupEnrollerName();
+        SetupNotice("Removed Authenticator app");
+
+        Assert.True(await RemoveAsync("credential-1", CancellationToken.None));
+
+        MockCredentialStore.Verify(
+            x => x.RemoveAsync(codes, It.IsAny<CancellationToken>()),
+            Times.Once
+        );
+    }
+
+    [Fact]
+    public async Task RemoveAsync_OtherAuthenticatorLeft_KeepsTheRecoveryCodes()
+    {
+        SetupAccount(CreateAccount());
+        var credential = TotpTestData.CreateCredential();
+        var other = TotpTestData.CreateCredential("credential-2");
+        var codes = TotpTestData.CreateCredential("credential-3", kind: "recovery_code");
+        MockCredentialStore.SetupCredentials(() => [credential, other, codes]);
+        SetupRemove(credential);
+        SetupSaveChanges();
+        SetupRemovalRecorded("totp");
+        SetupEnrollerName();
+        SetupNotice("Removed Authenticator app");
+
+        Assert.True(await RemoveAsync("credential-1", CancellationToken.None));
+
+        MockCredentialStore.Verify(
+            x => x.RemoveAsync(codes, It.IsAny<CancellationToken>()),
+            Times.Never
+        );
     }
 
     [Fact]

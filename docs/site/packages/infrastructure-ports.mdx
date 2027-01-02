@@ -1,6 +1,6 @@
 ---
 title: Infrastructure ports
-description: The packages for coordination, background jobs, events and outbound mail, each a port with a provider.
+description: The packages for coordination, background jobs, events, outbound mail and WebAuthn verification, each a port with a provider.
 sidebar:
   label: Infrastructure ports
   order: 13
@@ -8,8 +8,8 @@ sidebar:
 
 The infrastructure ports are the seams where NCode Identity's packages reach what a deployment supplies: a coordination
 provider that keeps a cluster's nodes in step, a dispatcher that runs deferred work, a publisher that delivers events to
-their subscribers, and a transport that sends mail. Each port is a package of contracts beside a package that implements
-it, and a host replaces an implementation by registering its own.
+their subscribers, a transport that sends mail, and the ceremonies that verify a passkey. Each port is a package of
+contracts beside a package that implements it, and a host replaces an implementation by registering its own.
 
 ## Packages
 
@@ -48,6 +48,13 @@ it, and a host replaces an implementation by registering its own.
   transport, such as SMTP or Amazon SES, sends it.
 - [`NCode.Identity.Mail.Smtp`](https://www.nuget.org/packages/NCode.Identity.Mail.Smtp) is the opt-in SMTP transport,
   which sends each message's MIME form to an SMTP server, over TLS as `SmtpMailTransportOptions` configures.
+- [`NCode.Identity.WebAuthn`](https://www.nuget.org/packages/NCode.Identity.WebAuthn) holds the Web Authentication
+  (WebAuthn) ceremonies of a passkey: it creates the options of its registration and sign-in and verifies the browser's
+  responses as WebAuthn §7.1 and §7.2 check them, without attestation, over the platform's cryptography and the COSE
+  keys NCode.Cose reads.
+- [`NCode.Identity.WebAuthn.Abstractions`](https://www.nuget.org/packages/NCode.Identity.WebAuthn.Abstractions) holds
+  the contracts of WebAuthn verification: the ceremonies (`IWebAuthnCeremonies`), their requests and results, and the
+  `WebAuthnErrors`. They know no tenant, account or OpenID type.
 
 ## Which package a host references
 
@@ -68,6 +75,9 @@ job references the contracts alone.
   every message. The job dispatcher delivers the queued messages, so a host also registers `AddDispatchServices()` and a
   dispatcher. `AddSmtpMailTransport(configuration)` or `AddAmazonSesMailTransport(configuration)` registers a transport
   when its `Mail:Smtp` or `Mail:AmazonSes` section exists, and throws when another transport is already registered.
+- *WebAuthn:* `AddWebAuthnLibrary()` from `NCode.Identity.WebAuthn` extends the JOSE library's builder, registers the
+  ceremonies and the signature algorithms, and returns `IServiceBuilder<WebAuthnLibrary>`, which `AddIdentityServer()`
+  exposes as `WebAuthnLibraryBuilder` and `AddLocalAccountInteractiveAuthentication` takes for passkeys.
 
 ## Read more
 

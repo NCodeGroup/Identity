@@ -82,7 +82,7 @@ NCode.Identity.OpenId.Accounts.DataContracts.PersistedLocalAccountCredential.Las
 NCode.Identity.OpenId.Accounts.DataContracts.PersistedLocalAccountCredential.LocalAccountId.get -> string!
 NCode.Identity.OpenId.Accounts.DataContracts.PersistedLocalAccountCredential.LocalAccountId.init -> void
 NCode.Identity.OpenId.Accounts.DataContracts.PersistedLocalAccountCredential.Name.get -> string!
-NCode.Identity.OpenId.Accounts.DataContracts.PersistedLocalAccountCredential.Name.init -> void
+NCode.Identity.OpenId.Accounts.DataContracts.PersistedLocalAccountCredential.Name.set -> void
 NCode.Identity.OpenId.Accounts.DataContracts.PersistedLocalAccountCredential.PersistedLocalAccountCredential() -> void
 NCode.Identity.OpenId.Accounts.DataContracts.PersistedLocalAccountCredential.TenantId.get -> string!
 NCode.Identity.OpenId.Accounts.DataContracts.PersistedLocalAccountCredential.TenantId.init -> void
@@ -241,3 +241,9 @@ static NCode.Identity.OpenId.Accounts.DataContracts.LocalAccountCredentialLimits
 NCode.Identity.OpenId.Accounts.Stores.LocalAccountAttemptKeys
 static NCode.Identity.OpenId.Accounts.Stores.LocalAccountAttemptKeys.ForAccount(string! localAccountId) -> string!
 static NCode.Identity.OpenId.Accounts.Stores.LocalAccountAttemptKeys.ForIdentifier(string! submitted) -> string!
+NCode.Identity.OpenId.Accounts.DataContracts.ILocalAccountStandInKindProvider
+NCode.Identity.OpenId.Accounts.DataContracts.ILocalAccountStandInKindProvider.GetStandInKinds() -> System.Collections.Generic.IEnumerable<string!>!
+NCode.Identity.OpenId.Accounts.DataContracts.LocalAccountCredentialStandIns
+NCode.Identity.OpenId.Accounts.DataContracts.LocalAccountCredentialStandIns.FindOrphaned(System.Collections.Generic.IReadOnlyCollection<NCode.Identity.OpenId.Accounts.DataContracts.PersistedLocalAccountCredential!>! remaining) -> System.Collections.Generic.IReadOnlyList<NCode.Identity.OpenId.Accounts.DataContracts.PersistedLocalAccountCredential!>!
+NCode.Identity.OpenId.Accounts.DataContracts.LocalAccountCredentialStandIns.IsStandIn(string! kind) -> bool
+NCode.Identity.OpenId.Accounts.DataContracts.LocalAccountCredentialStandIns.LocalAccountCredentialStandIns(System.Collections.Generic.IEnumerable<NCode.Identity.OpenId.Accounts.DataContracts.ILocalAccountStandInKindProvider!>! providers) -> void

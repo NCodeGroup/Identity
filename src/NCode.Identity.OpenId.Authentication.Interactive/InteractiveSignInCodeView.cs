@@ -19,4 +19,15 @@ internal sealed record InteractiveSignInCodeView
     /// the chooser for.
     /// </summary>
     public required bool OffersOtherKinds { get; init; }
+
+    /// <summary>
+    /// Gets the name of the second-factor kind in use, or <see langword="null"/> when the page does not know it.
+    /// </summary>
+    public string? Kind { get; init; }
+
+    /// <summary>
+    /// Gets the JSON that the script of the page passes to the browser for a kind that needs a script, or
+    /// <see langword="null"/> for a kind that asks for a typed code.
+    /// </summary>
+    public string? ScriptOptions { get; init; }
 }

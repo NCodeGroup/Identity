@@ -141,14 +141,16 @@ its first cell administrator.**
 11. **The done page lists the instance's addresses.**
     - `CreateRootResponse` carries the addresses, computed from the control-plane tenant and never from the request or
       the browser's location. The issuer is the tenant's issuer. The discovery document is the issuer, without its
-      trailing `/`, plus `/.well-known/openid-configuration`. The management API is the issuer's origin plus `/api`. The
-      API reference is the issuer's origin plus the configured page path, or absent when the host does not serve it. The
-      registered console's base URL is included when setup registered one.
+      trailing `/`, plus `/.well-known/openid-configuration`. The security page is the issuer, without its trailing `/`,
+      plus `/account/security`, where the administrator enrolls a second factor. The management API is the issuer's
+      origin plus `/api`. The API reference is the issuer's origin plus the configured page path, or absent when the
+      host does not serve it. The registered console's base URL is included when setup registered one.
     - `SetupInstanceLinksOptions` (`ApiReferencePath`) is the seam through which the server's composition tells setup
       where the API reference is served, because `NCode.Identity.OpenId.Setup` cannot reference `NCode.Identity.Server`.
       It is not bound from configuration.
-    - The page lists the console, the issuer, the discovery document, the management API and the API reference, each as
-      a link with a copy button, beside the root user and the tenant.
+    - The page lists the security page, the console, the issuer, the discovery document, the management API and the API
+      reference, each as a link with a copy button, beside the root user and the tenant. "What remains" starts with the
+      enrollment.
     - The page names the setup token Secret to remove only when the token was configured (`tokenSource` is
       `configured`). A generated token is spent with the setup and names no Secret.
 12. **Setup belongs to the control-plane cell and to a workload cell with a management tenant.**

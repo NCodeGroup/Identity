@@ -658,7 +658,9 @@ public sealed class PlatformHarness : IAsyncDisposable
 
     /// <summary>
     /// Signs an end-user in to a cell and gets a DPoP-bound management token for the user, through the authorization
-    /// code flow with PKCE as a public client that is registered in the user's tenant.
+    /// code flow with PKCE as a public client that is registered in the user's tenant. A user whose tenant requires a
+    /// second factor the account doesn't hold, such as setup's administrator, enrolls an authenticator app at the
+    /// sign-in.
     /// </summary>
     /// <param name="cellName">The name of the cell.</param>
     /// <param name="client">The credentials of a client that <see cref="RegisterUserClientAsync"/> registered in the
@@ -681,7 +683,7 @@ public sealed class PlatformHarness : IAsyncDisposable
             DPoPKey ?? throw new InvalidOperationException("The platform is not started.");
 
         using var browser = CreateBrowser(cellName);
-        var sessionCookie = await InteractiveLogin.SignInAsync(
+        var sessionCookie = await InteractiveLogin.SignInEnrollingAsync(
             browser,
             userName,
             password,

@@ -181,6 +181,35 @@ public interface IConnectionStore : IStore<PersistedConnection>
     );
 
     /// <summary>
+    /// Attempts to get a projection of the secrets of a connection, with their metadata, the oldest first. The result
+    /// carries no secret's value, and it reads the database, so it omits a secret added earlier in the same unit of
+    /// work.
+    /// </summary>
+    /// <param name="connectionId">The opaque identifier of the connection.</param>
+    /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
+    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing the
+    /// <see cref="ConnectionSecretsProjection"/> if the connection was found; otherwise <c>null</c>.</returns>
+    ValueTask<ConnectionSecretsProjection?> GetSecretsProjectionOrDefaultAsync(
+        string connectionId,
+        CancellationToken cancellationToken
+    );
+
+    /// <summary>
+    /// Attempts to get a projection of one secret of a connection, with its metadata. The result carries no value of
+    /// the secret, and it reads the database, so it omits a secret added earlier in the same unit of work.
+    /// </summary>
+    /// <param name="connectionId">The opaque identifier of the connection.</param>
+    /// <param name="secretId">The identifier of the secret.</param>
+    /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
+    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing the
+    /// <see cref="SecretMetadataProjection"/> if found; otherwise <c>null</c>.</returns>
+    ValueTask<SecretMetadataProjection?> GetSecretProjectionOrDefaultAsync(
+        string connectionId,
+        string secretId,
+        CancellationToken cancellationToken
+    );
+
+    /// <summary>
     /// Adds a secret to a connection and bumps the connection's secrets concurrency token.
     /// </summary>
     /// <param name="connectionId">The opaque identifier of the connection.</param>

@@ -562,6 +562,53 @@ internal sealed class ConnectionStore(
     }
 
     /// <inheritdoc />
+    public async ValueTask<ConnectionSecretsProjection?> GetSecretsProjectionOrDefaultAsync(
+        string connectionId,
+        CancellationToken cancellationToken
+    )
+    {
+        var normalizedConnectionId = Normalize(connectionId);
+
+        return await DbContext
+            .Connections.Where(connection =>
+                connection.NormalizedConnectionId == normalizedConnectionId
+            )
+            .Select(connection => new ConnectionSecretsProjection
+            {
+                TenantId = connection.Tenant.TenantId,
+                ConnectionId = connection.ConnectionId,
+                ConcurrencyToken = connection.SecretsConcurrencyToken,
+                Secrets = connection
+                    .Secrets.Select(connectionSecret => connectionSecret.Secret)
+                    .AsQueryable()
+                    .OrderBy(secret => secret.Id)
+                    .Select(SecretProjections.Metadata)
+                    .ToList(),
+            })
+            .SingleOrDefaultAsync(cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public async ValueTask<SecretMetadataProjection?> GetSecretProjectionOrDefaultAsync(
+        string connectionId,
+        string secretId,
+        CancellationToken cancellationToken
+    )
+    {
+        var normalizedConnectionId = Normalize(connectionId);
+        var normalizedSecretId = Normalize(secretId);
+
+        return await DbContext
+            .ConnectionSecrets.Where(connectionSecret =>
+                connectionSecret.Connection.NormalizedConnectionId == normalizedConnectionId
+                && connectionSecret.Secret.NormalizedSecretId == normalizedSecretId
+            )
+            .Select(connectionSecret => connectionSecret.Secret)
+            .Select(SecretProjections.Metadata)
+            .SingleOrDefaultAsync(cancellationToken);
+    }
+
+    /// <inheritdoc />
     public async ValueTask AddSecretAsync(
         string connectionId,
         PersistedSecret persistedSecret,

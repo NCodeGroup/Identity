@@ -3797,6 +3797,18 @@
       "package": "NCode.Identity.OpenId.Abstractions"
     },
     {
+      "id": "ncode-identity-openid-connections-presentedtokenstrategyresult",
+      "group": "ncode-identity-openid-abstractions",
+      "type": "PresentedTokenStrategyResult",
+      "member": null,
+      "signatures": [
+        "public sealed class PresentedTokenStrategyResult"
+      ],
+      "summary": "Contains the outcome of validating a token an upstream provider issued: what the provider asserted and the token's verified header and payload, or why the token was refused.",
+      "page": "/packages/openid/",
+      "package": "NCode.Identity.OpenId.Abstractions"
+    },
+    {
       "id": "ncode-identity-openid-connections-presentedtokenuses",
       "group": "ncode-identity-openid-abstractions",
       "type": "PresentedTokenUses",
@@ -3805,18 +3817,6 @@
         "public static class PresentedTokenUses"
       ],
       "summary": "Names the uses a token an upstream provider issued can be presented for, which a connection lists in its `presented_tokens` option. The vocabulary is open: a grant that accepts a presented token names its own use.",
-      "page": "/packages/openid/",
-      "package": "NCode.Identity.OpenId.Abstractions"
-    },
-    {
-      "id": "ncode-identity-openid-connections-presentedtokenvalidation",
-      "group": "ncode-identity-openid-abstractions",
-      "type": "PresentedTokenValidation",
-      "member": null,
-      "signatures": [
-        "public sealed class PresentedTokenValidation"
-      ],
-      "summary": "Contains the outcome of validating a token an upstream provider issued: what the provider asserted and the token's verified header and payload, or why the token was refused.",
       "page": "/packages/openid/",
       "package": "NCode.Identity.OpenId.Abstractions"
     },

@@ -62,6 +62,44 @@ public class ProviderTransportsTests : BaseTests
 
     #endregion
 
+    #region IsUpstreamHttpClient Tests
+
+    [Fact]
+    public void IsUpstreamHttpClient_WhenTheNameIsTheUpstreamClient_ReturnsTrue()
+    {
+        var result = ProviderTransports.IsUpstreamHttpClient(
+            OpenIdClientDefaults.UpstreamHttpClientName
+        );
+
+        Assert.True(result);
+    }
+
+    [Theory]
+    [InlineData(OpenIdClientDefaults.HttpClientName)]
+    [InlineData("custom")]
+    public void IsUpstreamHttpClient_WhenTheNameIsAnotherClient_ReturnsFalse(string httpClientName)
+    {
+        var result = ProviderTransports.IsUpstreamHttpClient(httpClientName);
+
+        Assert.False(result);
+    }
+
+    [Theory]
+    [InlineData(OpenIdClientTransports.Host)]
+    [InlineData(OpenIdClientTransports.Upstream)]
+    public void IsUpstreamHttpClient_WhenGivenTheClientOfATransport_AgreesWithIsUpstream(
+        string transport
+    )
+    {
+        var httpClientName = ProviderTransports.GetHttpClientName(transport);
+
+        var result = ProviderTransports.IsUpstreamHttpClient(httpClientName);
+
+        Assert.Equal(ProviderTransports.IsUpstream(transport), result);
+    }
+
+    #endregion
+
     #region CreateCacheKey Tests
 
     [Fact]

@@ -33,6 +33,16 @@ internal static class ProviderTransports
             : OpenIdClientDefaults.HttpClientName;
 
     /// <summary>
+    /// Determines whether the HTTP client of the name carries the upstream transport's calls.
+    /// </summary>
+    public static bool IsUpstreamHttpClient(string httpClientName) =>
+        string.Equals(
+            httpClientName,
+            OpenIdClientDefaults.UpstreamHttpClientName,
+            StringComparison.Ordinal
+        );
+
+    /// <summary>
     /// Creates the cache key of a document that is fetched over the transport from the address.
     /// </summary>
     public static string CreateCacheKey(string transport, string address) =>

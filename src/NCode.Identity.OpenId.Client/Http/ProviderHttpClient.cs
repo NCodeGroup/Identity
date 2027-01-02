@@ -38,11 +38,7 @@ internal class ProviderHttpClient(
     {
         cancellationToken.ThrowIfCancellationRequested();
 
-        var isUpstream = string.Equals(
-            httpClientName,
-            OpenIdClientDefaults.UpstreamHttpClientName,
-            StringComparison.Ordinal
-        );
+        var isUpstream = ProviderTransports.IsUpstreamHttpClient(httpClientName);
         var totalTimeout = isUpstream ? Options.Upstream.TotalTimeout : Options.TotalTimeout;
         var address = Describe(request.RequestUri);
         var maxResponseSizeBytes = isUpstream

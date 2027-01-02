@@ -8,12 +8,12 @@ using NCode.Buffers;
 using NCode.Identity.OpenId.Accounts.DataContracts;
 using NCode.Identity.OpenId.Accounts.Stores;
 using NCode.Identity.OpenId.Connections;
-using NCode.Identity.OpenId.Persistence.DataContracts;
 using NCode.Identity.OpenId.Persistence.Stores;
 using NCode.Identity.OpenId.Persistence.Tenants;
 using NCode.Identity.OpenId.Settings;
-using NCode.Identity.OpenId.Teams;
+using NCode.Identity.OpenId.Tenants;
 using NCode.Identity.Persistence.Stores;
+using NCode.Mediator;
 
 namespace NCode.Identity.Frontend.EndToEnd.Tests.Infrastructure;
 
@@ -31,22 +31,14 @@ public static class EndToEndAccounts
     /// single tenant.
     /// </summary>
     /// <param name="host">The OpenID Provider's reference host.</param>
-    /// <param name="requiresSecondFactor">
-    /// Whether the tenant requires a second factor, which it reads when it is first served, so it must be the first
-    /// call on a host.
-    /// </param>
     /// <param name="cancellationToken">The token to monitor for cancellation requests.</param>
     /// <returns>The user name and the password of the account.</returns>
     public static async ValueTask<(string UserName, string Password)> CreateAsync(
         OpenIdHostApplication host,
-        bool requiresSecondFactor,
         CancellationToken cancellationToken
     )
     {
         ArgumentNullException.ThrowIfNull(host);
-
-        if (requiresSecondFactor)
-            await SeedTenantSettingsAsync(host, cancellationToken);
 
         await EnsureTenantPersistedAsync(host, cancellationToken);
 
@@ -107,55 +99,45 @@ public static class EndToEndAccounts
         using var _ = await client.GetAsync("/oauth2/jwks", cancellationToken);
     }
 
-    // Persists the tenant with the setting, as the tenant reads its settings when it is first served.
-    private static async ValueTask SeedTenantSettingsAsync(
+    /// <summary>
+    /// Sets whether every sign-in to the host's static tenant must complete a second factor. A test that sets it sets it
+    /// back before it ends, because the tests of the collection share the host.
+    /// </summary>
+    /// <param name="host">The OpenID Provider's reference host.</param>
+    /// <param name="isRequired">Whether every sign-in must complete a second factor.</param>
+    /// <param name="cancellationToken">The token to monitor for cancellation requests.</param>
+    public static async ValueTask RequireSecondFactorAsync(
         OpenIdHostApplication host,
+        bool isRequired,
         CancellationToken cancellationToken
     )
     {
-        using var scope = host.Services.CreateScope();
-        var serviceProvider = scope.ServiceProvider;
-        var storeManagerFactory = serviceProvider.GetRequiredService<IStoreManagerFactory>();
-        await using var storeManager = await storeManagerFactory.CreateAsync(cancellationToken);
-        var tenantStore = storeManager.GetStore<ITenantStore>();
-        if (await tenantStore.GetOrDefaultAsync(TenantId, cancellationToken) is not null)
+        ArgumentNullException.ThrowIfNull(host);
+
+        await EnsureTenantPersistedAsync(host, cancellationToken);
+
+        using (var scope = CreateTenantScope(host))
         {
-            throw new InvalidOperationException(
-                "The tenant is already persisted, so it may already be served with its earlier settings."
-            );
+            var storeManagerFactory = scope.ServiceProvider.GetRequiredService<IStoreManagerFactory>();
+            await using var storeManager = await storeManagerFactory.CreateAsync(cancellationToken);
+            var store = storeManager.GetStore<ITenantStore>();
+            var tenantSettings = await store.GetSettingsAsync(TenantId, cancellationToken);
+
+            var settings =
+                tenantSettings.Value.ValueKind == JsonValueKind.Object
+                    ? JsonSerializer.Deserialize<Dictionary<string, JsonElement>>(tenantSettings.Value) ?? []
+                    : [];
+            settings[OpenIdSettingNames.MfaRequired] = JsonSerializer.SerializeToElement(isRequired);
+
+            tenantSettings.Value = JsonSerializer.SerializeToElement(settings);
+            await store.UpdateSettingsAsync(tenantSettings, cancellationToken);
+            await storeManager.SaveChangesAsync(cancellationToken);
         }
 
-        const string teamId = "default";
-        await serviceProvider
-            .GetRequiredService<ITeamProvisioner>()
-            .EnsureCreatedAsync(teamId, teamId, cancellationToken);
-
-        var tenant = new PersistedTenant
-        {
-            TenantId = TenantId,
-            ConcurrencyToken = string.Empty,
-            TeamId = teamId,
-            Issuer = host.Origin,
-            MtlsEndpointAliasAuthority = null,
-            IsDisabled = false,
-            DisplayName = TenantId,
-            Settings = new PersistedTenantSettings
-            {
-                TenantId = TenantId,
-                ConcurrencyToken = string.Empty,
-                Value = JsonSerializer.SerializeToElement(
-                    new Dictionary<string, object> { [OpenIdSettingNames.MfaRequired] = true }
-                ),
-            },
-            Secrets = new PersistedTenantSecrets
-            {
-                TenantId = TenantId,
-                ConcurrencyToken = string.Empty,
-                Value = [],
-            },
-        };
-        await tenantStore.AddAsync(tenant, cancellationToken);
-        await storeManager.SaveChangesAsync(cancellationToken);
+        // The announcement evicts the cached tenant, so the next request reads the setting.
+        await using var announceScope = host.Services.CreateAsyncScope();
+        var mediator = announceScope.ServiceProvider.GetRequiredService<IMediator>();
+        await mediator.SendAsync(new TenantChangedCommand(TenantId, SettingsChanged: true), cancellationToken);
     }
 
     private sealed class ServiceScopeWithTenant : IServiceScope

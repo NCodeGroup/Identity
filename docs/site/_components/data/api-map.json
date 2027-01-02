@@ -14197,6 +14197,42 @@
       "package": "NCode.Identity.OpenId.Messages.Abstractions"
     },
     {
+      "id": "ncode-identity-openid-persistence-datacontracts-auditstreamdeliveryprojection",
+      "group": "ncode-identity-openid-persistence-abstractions",
+      "type": "AuditStreamDeliveryProjection",
+      "member": null,
+      "signatures": [
+        "public sealed class AuditStreamDeliveryProjection"
+      ],
+      "summary": "Contains a read projection of an audit stream's delivery state for a reader that shows how the stream's deliveries fare. It has no member for the stream's position or lease, which only the delivery uses.",
+      "page": "/packages/openid/",
+      "package": "NCode.Identity.OpenId.Persistence.Abstractions"
+    },
+    {
+      "id": "ncode-identity-openid-persistence-datacontracts-auditstreamsigningsecretprojection",
+      "group": "ncode-identity-openid-persistence-abstractions",
+      "type": "AuditStreamSigningSecretProjection",
+      "member": null,
+      "signatures": [
+        "public sealed class AuditStreamSigningSecretProjection"
+      ],
+      "summary": "Contains a read projection of an audit stream's signing secret for a reader that shows the secret's metadata. It has no member for the secret's protected value, so its query reads none.",
+      "page": "/packages/openid/",
+      "package": "NCode.Identity.OpenId.Persistence.Abstractions"
+    },
+    {
+      "id": "ncode-identity-openid-persistence-datacontracts-auditstreamsummaryprojection",
+      "group": "ncode-identity-openid-persistence-abstractions",
+      "type": "AuditStreamSummaryProjection",
+      "member": null,
+      "signatures": [
+        "public sealed class AuditStreamSummaryProjection"
+      ],
+      "summary": "Contains a read projection of an audit stream for a reader that shows the stream, with the metadata of its signing secrets and the progress of its deliveries. It has no member for a signing secret's protected value, so its query reads none.",
+      "page": "/packages/openid/",
+      "package": "NCode.Identity.OpenId.Persistence.Abstractions"
+    },
+    {
       "id": "ncode-identity-openid-persistence-datacontracts-basepersistedclientresource",
       "group": "ncode-identity-openid-persistence-abstractions",
       "type": "BasePersistedClientResource",

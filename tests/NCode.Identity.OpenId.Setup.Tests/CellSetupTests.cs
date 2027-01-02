@@ -19,8 +19,10 @@ using NCode.Identity.OpenId.Persistence;
 using NCode.Identity.OpenId.Persistence.DataContracts;
 using NCode.Identity.OpenId.Persistence.Stores;
 using NCode.Identity.OpenId.Persistence.Tenants;
+using NCode.Identity.OpenId.Settings;
 using NCode.Identity.OpenId.Tenants;
 using NCode.Identity.Persistence.Stores;
+using NCode.Mediator;
 
 namespace NCode.Identity.OpenId.Setup;
 
@@ -49,6 +51,15 @@ public sealed class CellSetupTests
     private Mock<ICryptoService> MockCryptoService { get; } = new();
     private List<PersistedRoleAssignment> Assignments { get; } = [];
     private List<ClientCreationRequest> ClientRequests { get; } = [];
+    private Mock<ITenantStore> MockTenantStore { get; } = new();
+    private Mock<IMediator> MockMediator { get; } = new();
+    private PersistedTenantSettings TenantSettings { get; } =
+        new()
+        {
+            TenantId = TenantId,
+            ConcurrencyToken = string.Empty,
+            Value = JsonSerializer.Deserialize<JsonElement>("{}"),
+        };
 
     private DefaultInstanceSetupService CreateService(bool isControlPlane, bool hasManagementTenant)
     {
@@ -208,6 +219,17 @@ public sealed class CellSetupTests
                 )
             );
 
+        MockStoreManager.Setup(x => x.GetStore<ITenantStore>()).Returns(MockTenantStore.Object);
+        MockTenantStore
+            .Setup(x => x.GetSettingsAsync(TenantId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(TenantSettings);
+        MockServiceProvider.Setup(x => x.GetService(typeof(IMediator))).Returns(MockMediator.Object);
+        MockMediator
+            .Setup(x =>
+                x.SendAsync(It.IsAny<TenantChangedCommand>(), It.IsAny<CancellationToken>())
+            )
+            .Returns(ValueTask.CompletedTask);
+
         return new DefaultInstanceSetupService(
             MockStoreManagerFactory.Object,
             MockTenantResolver.Object,
@@ -250,6 +272,22 @@ public sealed class CellSetupTests
         Assert.Equal(CellName, assignment.ResourceId);
         Assert.Equal(PrincipalId, assignment.PrincipalId);
         Assert.DoesNotContain(Assignments, item => item.RoleName == BuiltInRoles.GlobalAdmin);
+    }
+
+    [Fact]
+    public async Task SetUpAsync_InACellWithAManagementTenant_RequiresASecondFactorThere()
+    {
+        var service = CreateService(isControlPlane: false, hasManagementTenant: true);
+
+        var result = await service.SetUpAsync(CreateRequest(), CancellationToken.None);
+
+        Assert.True(result.Succeeded);
+        var required = TenantSettings.Value.GetProperty(OpenIdSettingNames.MfaRequired);
+        Assert.True(required.GetBoolean());
+        MockTenantStore.Verify(
+            x => x.UpdateSettingsAsync(TenantSettings, It.IsAny<CancellationToken>()),
+            Times.Once()
+        );
     }
 
     [Fact]

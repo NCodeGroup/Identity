@@ -22,6 +22,7 @@ using NCode.Identity.OpenId.Setup.Contracts;
 using NCode.Identity.OpenId.Setup.Logging;
 using NCode.Identity.OpenId.Tenants;
 using NCode.Identity.Persistence.Stores;
+using NCode.Mediator;
 
 namespace NCode.Identity.OpenId.Setup;
 
@@ -34,9 +35,10 @@ namespace NCode.Identity.OpenId.Setup;
 /// them, and the initialized mark are staged on one store manager and saved once, so the instance is initialized
 /// exactly when its root administrator exists. The automation client is a platform-owned machine client that holds
 /// <see cref="BuiltInRoles.GlobalAdmin"/> at the platform node. Both clients are staged through
-/// <see cref="IClientCreator"/>, so each passes the same validation as a client that the management API creates. Setup
-/// updates the singleton row that a host replica may have written for its generated token, and runs again, up to
-/// <see cref="MaxSetUpAttempts"/> times, when a replica changes that row while it runs.
+/// <see cref="IClientCreator"/>, so each passes the same validation as a client that the management API creates. The
+/// tenant requires a second factor unless its settings already hold a value for it, so the administrator enrolls one at
+/// the first sign-in. Setup updates the singleton row that a host replica may have written for its generated token,
+/// and runs again, up to <see cref="MaxSetUpAttempts"/> times, when a replica changes that row while it runs.
 /// </summary>
 internal sealed class DefaultInstanceSetupService(
     IStoreManagerFactory storeManagerFactory,
@@ -222,6 +224,48 @@ internal sealed class DefaultInstanceSetupService(
             ConcurrencyToken = string.Empty,
         };
         await store.AddAsync(assignment, cancellationToken);
+    }
+
+    // The administrator enrolls a second factor at the first sign-in, so the tenant requires one unless its settings
+    // already decide it (ADR-1566 decision 13).
+    private static async ValueTask StageSecondFactorRequirementAsync(
+        IStoreManager storeManager,
+        string tenantId,
+        CancellationToken cancellationToken
+    )
+    {
+        var store = storeManager.GetStore<ITenantStore>();
+        var tenantSettings = await store.GetSettingsAsync(tenantId, cancellationToken);
+
+        var value = tenantSettings.Value;
+        if (value.ValueKind != JsonValueKind.Object)
+        {
+            throw new InvalidOperationException(
+                $"The settings of the tenant '{tenantId}' are not a JSON object."
+            );
+        }
+
+        if (value.TryGetProperty(OpenIdSettingNames.MfaRequired, out _))
+            return;
+
+        var settings =
+            JsonSerializer.Deserialize<Dictionary<string, JsonElement>>(value) ?? new();
+        settings[OpenIdSettingNames.MfaRequired] = JsonSerializer.SerializeToElement(true);
+
+        tenantSettings.Value = JsonSerializer.SerializeToElement(settings);
+        await store.UpdateSettingsAsync(tenantSettings, cancellationToken);
+    }
+
+    // The tenant's cached copy reads the requirement once the commit announces the change.
+    private async ValueTask AnnounceTenantChangedAsync(
+        string tenantId,
+        CancellationToken cancellationToken
+    )
+    {
+        await using var scope = ServiceScopeFactory.CreateAsyncScope();
+        var mediator = scope.ServiceProvider.GetRequiredService<IMediator>();
+        var command = new TenantChangedCommand(tenantId, SettingsChanged: true);
+        await mediator.SendAsync(command, cancellationToken);
     }
 
     /// <inheritdoc />
@@ -495,6 +539,8 @@ internal sealed class DefaultInstanceSetupService(
 
                 automationClientId = machineCreation.Client.ClientId;
             }
+
+            await StageSecondFactorRequirementAsync(storeManager, tenantId, cancellationToken);
         }
 
         // The update carries the concurrency token of the row read or added above.
@@ -520,6 +566,8 @@ internal sealed class DefaultInstanceSetupService(
             );
             return concurrent is { IsInitialized: true } ? CreateAlreadySetUpResult() : null;
         }
+
+        await AnnounceTenantChangedAsync(tenantId, cancellationToken);
 
         Logger.RootAdministratorCreated(tenantId, principalId);
 

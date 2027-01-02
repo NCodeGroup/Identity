@@ -43,4 +43,15 @@ public static class InteractiveSecondFactorErrors
     /// The account holds as many credentials of the kind as it can.
     /// </summary>
     public const string TooManyCredentials = "too_many_credentials";
+
+    /// <summary>
+    /// The passkey's response was refused: it didn't verify, or it answered another challenge, origin or relying party.
+    /// </summary>
+    public const string InvalidPasskey = "invalid_passkey";
+
+    /// <summary>
+    /// The passkey's signature counter didn't advance, which can be the sign of a cloned key.
+    /// </summary>
+    // See ADR-1568 decision 12.
+    public const string SignatureCounterNotAdvanced = "signature_counter_not_advanced";
 }

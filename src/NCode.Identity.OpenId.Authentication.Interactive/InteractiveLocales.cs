@@ -142,6 +142,34 @@ public static class InteractiveLocales
                 SecondFactorRemovedMailSubject = "A second factor was removed from your account",
                 SecondFactorRemovedMailBodyFormat =
                     "This second factor was removed from your account: {0}.\n\nIf you did not remove it, change your password and contact your administrator.",
+                PasskeyName = "Passkey",
+                RecoveryCodesName = "Recovery codes",
+                PasskeyRequiresScript =
+                    "A passkey needs JavaScript. Turn it on in your browser, or use another second factor.",
+                PasskeyEnrollPrompt =
+                    "Create a passkey with your device or security key. Then give it a name.",
+                PasskeyCreateButton = "Create a passkey",
+                PasskeySignInPrompt = "Use your passkey to finish signing in.",
+                PasskeyUseButton = "Use my passkey",
+                InvalidPasskeyError = "The passkey was not accepted. Try again.",
+                PasskeyOtherAddress = "Registered for another address of this service",
+                SecurityRenameButton = "Rename",
+                SecurityRenamedStatus = "The second factor was renamed.",
+                RecoveryCodesPrompt =
+                    "Save these codes somewhere safe. Each one signs you in once when your other second factors are unavailable. They are not shown again.",
+                RecoveryCodesRemainingFormat = "{0} recovery codes left",
+                RecoveryCodesMissing =
+                    "Your account has no recovery codes. Generate a set, so you can sign in when you lose your authenticator.",
+                RecoveryCodesGenerateButton = "Generate new recovery codes",
+                RecoveryCodePrompt = "Enter one of your recovery codes to finish signing in.",
+                RecoveryCodesMailSubject = "New recovery codes for your account",
+                RecoveryCodesMailBody =
+                    "A new set of recovery codes was generated for your account, and the set before it was deleted.\n\nIf you did not generate it, change your password and contact your administrator.",
+                RecoveryCodeUsedMailSubject = "A recovery code was used to sign in to your account",
+                RecoveryCodeUsedMailBodyFormat =
+                    "A recovery code was used to sign in to your account. {0} codes are left.\n\nIf you did not sign in, change your password and contact your administrator.",
+                EnrollRequiredPrompt =
+                    "Your account needs a second factor before you can sign in. Choose one to add.",
             }
         );
 
@@ -272,6 +300,38 @@ public static class InteractiveLocales
                     "Ein zweiter Faktor wurde aus Ihrem Konto entfernt",
                 SecondFactorRemovedMailBodyFormat =
                     "Dieser zweite Faktor wurde aus Ihrem Konto entfernt: {0}.\n\nWenn Sie ihn nicht entfernt haben, ändern Sie Ihr Passwort und wenden Sie sich an Ihren Administrator.",
+                PasskeyName = "Passkey",
+                RecoveryCodesName = "Wiederherstellungscodes",
+                PasskeyRequiresScript =
+                    "Ein Passkey benötigt JavaScript. Aktivieren Sie es in Ihrem Browser oder verwenden Sie einen anderen zweiten Faktor.",
+                PasskeyEnrollPrompt =
+                    "Erstellen Sie mit Ihrem Gerät oder Sicherheitsschlüssel einen Passkey. Geben Sie ihm dann einen Namen.",
+                PasskeyCreateButton = "Passkey erstellen",
+                PasskeySignInPrompt =
+                    "Verwenden Sie Ihren Passkey, um die Anmeldung abzuschließen.",
+                PasskeyUseButton = "Meinen Passkey verwenden",
+                InvalidPasskeyError =
+                    "Der Passkey wurde nicht akzeptiert. Versuchen Sie es erneut.",
+                PasskeyOtherAddress = "Für eine andere Adresse dieses Dienstes registriert",
+                SecurityRenameButton = "Umbenennen",
+                SecurityRenamedStatus = "Der zweite Faktor wurde umbenannt.",
+                RecoveryCodesPrompt =
+                    "Bewahren Sie diese Codes sicher auf. Jeder meldet Sie einmal an, wenn Ihre anderen zweiten Faktoren nicht verfügbar sind. Sie werden nicht erneut angezeigt.",
+                RecoveryCodesRemainingFormat = "{0} Wiederherstellungscodes übrig",
+                RecoveryCodesMissing =
+                    "Ihr Konto hat keine Wiederherstellungscodes. Erstellen Sie einen Satz, damit Sie sich anmelden können, wenn Sie Ihren Authenticator verlieren.",
+                RecoveryCodesGenerateButton = "Neue Wiederherstellungscodes erstellen",
+                RecoveryCodePrompt =
+                    "Geben Sie einen Ihrer Wiederherstellungscodes ein, um die Anmeldung abzuschließen.",
+                RecoveryCodesMailSubject = "Neue Wiederherstellungscodes für Ihr Konto",
+                RecoveryCodesMailBody =
+                    "Für Ihr Konto wurde ein neuer Satz Wiederherstellungscodes erstellt, und der Satz davor wurde gelöscht.\n\nWenn Sie ihn nicht erstellt haben, ändern Sie Ihr Passwort und wenden Sie sich an Ihren Administrator.",
+                RecoveryCodeUsedMailSubject =
+                    "Mit einem Wiederherstellungscode wurde sich bei Ihrem Konto angemeldet",
+                RecoveryCodeUsedMailBodyFormat =
+                    "Mit einem Wiederherstellungscode wurde sich bei Ihrem Konto angemeldet. {0} Codes sind übrig.\n\nWenn Sie sich nicht angemeldet haben, ändern Sie Ihr Passwort und wenden Sie sich an Ihren Administrator.",
+                EnrollRequiredPrompt =
+                    "Ihr Konto benötigt einen zweiten Faktor, bevor Sie sich anmelden können. Wählen Sie einen aus, den Sie hinzufügen möchten.",
             }
         );
 
@@ -394,6 +454,36 @@ public static class InteractiveLocales
                 SecondFactorRemovedMailSubject = "Se quitó un segundo factor de su cuenta",
                 SecondFactorRemovedMailBodyFormat =
                     "Se quitó este segundo factor de su cuenta: {0}.\n\nSi no lo quitó usted, cambie su contraseña y póngase en contacto con su administrador.",
+                PasskeyName = "Llave de acceso",
+                RecoveryCodesName = "Códigos de recuperación",
+                PasskeyRequiresScript =
+                    "Una llave de acceso necesita JavaScript. Actívelo en su navegador o use otro segundo factor.",
+                PasskeyEnrollPrompt =
+                    "Cree una llave de acceso con su dispositivo o llave de seguridad. Después, póngale un nombre.",
+                PasskeyCreateButton = "Crear una llave de acceso",
+                PasskeySignInPrompt = "Use su llave de acceso para terminar de iniciar sesión.",
+                PasskeyUseButton = "Usar mi llave de acceso",
+                InvalidPasskeyError = "No se aceptó la llave de acceso. Vuelva a intentarlo.",
+                PasskeyOtherAddress = "Registrada para otra dirección de este servicio",
+                SecurityRenameButton = "Cambiar nombre",
+                SecurityRenamedStatus = "Se cambió el nombre del segundo factor.",
+                RecoveryCodesPrompt =
+                    "Guarde estos códigos en un lugar seguro. Cada uno inicia sesión una vez cuando sus otros segundos factores no están disponibles. No se vuelven a mostrar.",
+                RecoveryCodesRemainingFormat = "Quedan {0} códigos de recuperación",
+                RecoveryCodesMissing =
+                    "Su cuenta no tiene códigos de recuperación. Genere un conjunto para poder iniciar sesión si pierde su autenticador.",
+                RecoveryCodesGenerateButton = "Generar nuevos códigos de recuperación",
+                RecoveryCodePrompt =
+                    "Introduzca uno de sus códigos de recuperación para terminar de iniciar sesión.",
+                RecoveryCodesMailSubject = "Nuevos códigos de recuperación para su cuenta",
+                RecoveryCodesMailBody =
+                    "Se generó un nuevo conjunto de códigos de recuperación para su cuenta y se eliminó el anterior.\n\nSi no lo generó usted, cambie su contraseña y póngase en contacto con su administrador.",
+                RecoveryCodeUsedMailSubject =
+                    "Se inició sesión en su cuenta con un código de recuperación",
+                RecoveryCodeUsedMailBodyFormat =
+                    "Se usó un código de recuperación para iniciar sesión en su cuenta. Quedan {0} códigos.\n\nSi no inició sesión usted, cambie su contraseña y póngase en contacto con su administrador.",
+                EnrollRequiredPrompt =
+                    "Su cuenta necesita un segundo factor antes de que pueda iniciar sesión. Elija uno para añadir.",
             }
         );
 
@@ -518,6 +608,36 @@ public static class InteractiveLocales
                 SecondFactorRemovedMailSubject = "Un second facteur a été supprimé de votre compte",
                 SecondFactorRemovedMailBodyFormat =
                     "Ce second facteur a été supprimé de votre compte : {0}.\n\nSi vous ne l’avez pas supprimé, changez votre mot de passe et contactez votre administrateur.",
+                PasskeyName = "Clé d’accès",
+                RecoveryCodesName = "Codes de récupération",
+                PasskeyRequiresScript =
+                    "Une clé d’accès nécessite JavaScript. Activez-le dans votre navigateur ou utilisez un autre second facteur.",
+                PasskeyEnrollPrompt =
+                    "Créez une clé d’accès avec votre appareil ou votre clé de sécurité. Donnez-lui ensuite un nom.",
+                PasskeyCreateButton = "Créer une clé d’accès",
+                PasskeySignInPrompt = "Utilisez votre clé d’accès pour terminer la connexion.",
+                PasskeyUseButton = "Utiliser ma clé d’accès",
+                InvalidPasskeyError = "La clé d’accès n’a pas été acceptée. Réessayez.",
+                PasskeyOtherAddress = "Enregistrée pour une autre adresse de ce service",
+                SecurityRenameButton = "Renommer",
+                SecurityRenamedStatus = "Le second facteur a été renommé.",
+                RecoveryCodesPrompt =
+                    "Conservez ces codes en lieu sûr. Chacun vous connecte une fois lorsque vos autres seconds facteurs ne sont pas disponibles. Ils ne sont plus affichés.",
+                RecoveryCodesRemainingFormat = "{0} codes de récupération restants",
+                RecoveryCodesMissing =
+                    "Votre compte n’a pas de codes de récupération. Générez-en une série pour pouvoir vous connecter si vous perdez votre authentificateur.",
+                RecoveryCodesGenerateButton = "Générer de nouveaux codes de récupération",
+                RecoveryCodePrompt =
+                    "Saisissez l’un de vos codes de récupération pour terminer la connexion.",
+                RecoveryCodesMailSubject = "Nouveaux codes de récupération pour votre compte",
+                RecoveryCodesMailBody =
+                    "Une nouvelle série de codes de récupération a été générée pour votre compte, et la série précédente a été supprimée.\n\nSi vous ne l’avez pas générée, changez votre mot de passe et contactez votre administrateur.",
+                RecoveryCodeUsedMailSubject =
+                    "Un code de récupération a servi à vous connecter à votre compte",
+                RecoveryCodeUsedMailBodyFormat =
+                    "Un code de récupération a servi à vous connecter à votre compte. Il reste {0} codes.\n\nSi vous ne vous êtes pas connecté, changez votre mot de passe et contactez votre administrateur.",
+                EnrollRequiredPrompt =
+                    "Votre compte a besoin d’un second facteur avant que vous puissiez vous connecter. Choisissez-en un à ajouter.",
             }
         );
 

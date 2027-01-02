@@ -1632,7 +1632,23 @@ internal class LocalAccountApiEndpointHandler(
             }
 
             await credentialStore.RemoveAsync(target, cancellationToken);
-            removed = [target];
+            var removedWithTarget = new List<PersistedLocalAccountCredential> { target };
+
+            // The recovery codes stand in for an authenticator, so the last one's removal takes them along.
+            var others = new List<PersistedLocalAccountCredential>(existing.Count);
+            foreach (var credential in existing)
+            {
+                if (!ReferenceEquals(credential, target))
+                    others.Add(credential);
+            }
+
+            foreach (var orphan in LocalAccountCredentialStandIns.FindOrphaned(others))
+            {
+                await credentialStore.RemoveAsync(orphan, cancellationToken);
+                removedWithTarget.Add(orphan);
+            }
+
+            removed = removedWithTarget;
         }
 
         await storeManager.SaveChangesAsync(cancellationToken);

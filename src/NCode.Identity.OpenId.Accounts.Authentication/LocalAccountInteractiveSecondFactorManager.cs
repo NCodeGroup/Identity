@@ -178,12 +178,13 @@ internal sealed class LocalAccountInteractiveSecondFactorManager(
     /// <param name="principal">The principal of the end user.</param>
     /// <param name="credentialId">The identifier of the credential.</param>
     /// <param name="cancellationToken">The token to monitor for cancellation requests.</param>
-    /// <returns>The account, the identifier of its subject and the removed credential, or <see langword="null"/> when
-    /// the end user holds no such credential.</returns>
+    /// <returns>The account, the identifier of its subject, the removed credential and the sets of recovery codes that
+    /// went with it, or <see langword="null"/> when the end user holds no such credential.</returns>
     private async ValueTask<(
         PersistedLocalAccount Account,
         string SubjectId,
-        PersistedLocalAccountCredential Credential
+        PersistedLocalAccountCredential Credential,
+        IReadOnlyList<PersistedLocalAccountCredential> Orphaned
     )?> RemoveOnceOrDefaultAsync(
         OpenIdContext openIdContext,
         ClaimsPrincipal principal,
@@ -215,8 +216,23 @@ internal sealed class LocalAccountInteractiveSecondFactorManager(
         }
 
         await store.RemoveAsync(target, cancellationToken);
+
+        // The recovery codes stand in for an authenticator, so the last one's removal takes them along.
+        var others = new List<PersistedLocalAccountCredential>(credentials.Count);
+        foreach (var credential in credentials)
+        {
+            if (!ReferenceEquals(credential, target))
+                others.Add(credential);
+        }
+
+        var orphaned = LocalAccountCredentialStandIns.FindOrphaned(others);
+        foreach (var credential in orphaned)
+        {
+            await store.RemoveAsync(credential, cancellationToken);
+        }
+
         await storeManager.SaveChangesAsync(cancellationToken);
-        return (account, subjectId, target);
+        return (account, subjectId, target, orphaned);
     }
 
     /// <summary>
@@ -331,7 +347,13 @@ internal sealed class LocalAccountInteractiveSecondFactorManager(
         );
         if (
             removed
-            is not { Account: var account, SubjectId: var subjectId, Credential: var credential }
+            is not
+            {
+                Account: var account,
+                SubjectId: var subjectId,
+                Credential: var credential,
+                Orphaned: var orphaned,
+            }
         )
         {
             return false;
@@ -344,6 +366,17 @@ internal sealed class LocalAccountInteractiveSecondFactorManager(
             credential.Kind,
             credential.CredentialId
         );
+        foreach (var codes in orphaned)
+        {
+            await AuditEventRecorder.RecordSecondFactorRemovedAsync(
+                openIdContext,
+                subjectId,
+                account.LocalAccountId,
+                codes.Kind,
+                codes.CredentialId
+            );
+        }
+
         var kindName = GetKindName(credential.Kind, locale);
         await Notifier.NotifyRemovedAsync(openIdContext, account, locale, kindName);
         return true;

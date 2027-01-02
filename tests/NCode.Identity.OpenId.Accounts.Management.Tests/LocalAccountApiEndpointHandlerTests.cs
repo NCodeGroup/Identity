@@ -2483,6 +2483,55 @@ public sealed class LocalAccountApiEndpointHandlerTests : IDisposable
     }
 
     [Fact]
+    public async Task RemoveSecondFactorAsync_LastAuthenticator_RemovesTheRecoveryCodesToo()
+    {
+        SetupAuthorizeUpdate(error: null);
+        SetupAccount(CreateAccount());
+        SetupNoIdentity();
+        SetupCredentials(
+            CreateCredential("credential-1"),
+            CreateCredential("credential-2", kind: "recovery_code")
+        );
+        MockCredentialStore
+            .Setup(x => x.RemoveAsync(It.IsAny<PersistedLocalAccountCredential>(), It.IsAny<CancellationToken>()))
+            .Returns(ValueTask.CompletedTask)
+            .Verifiable();
+        SetupSaved();
+        MockManagementAuditRecorder
+            .Setup(x =>
+                x.RecordResourceChangeAsync(
+                    It.IsAny<HttpContext>(),
+                    It.Is<ResourceChangeAuditEvent>(e =>
+                        e.ResourceId == LocalAccountId
+                        && e.ResourceValues != null
+                        && e.ResourceValues.Value.GetProperty("removedSecondFactors").GetArrayLength() == 2
+                    )
+                )
+            )
+            .Returns(ValueTask.CompletedTask)
+            .Verifiable();
+
+        var result = await Handler.RemoveSecondFactorAsync(
+            CreateHttpContext(),
+            TenantId,
+            ConnectionId,
+            LocalAccountId,
+            "credential-1",
+            CancellationToken.None
+        );
+
+        Assert.IsType<NoContent>(result);
+        MockCredentialStore.Verify(
+            x =>
+                x.RemoveAsync(
+                    It.Is<PersistedLocalAccountCredential>(c => c.CredentialId == "credential-2"),
+                    It.IsAny<CancellationToken>()
+                ),
+            Times.Once
+        );
+    }
+
+    [Fact]
     public async Task RemoveSecondFactorAsync_UnknownCredential_ReturnsNotFound()
     {
         SetupAuthorizeUpdate(error: null);

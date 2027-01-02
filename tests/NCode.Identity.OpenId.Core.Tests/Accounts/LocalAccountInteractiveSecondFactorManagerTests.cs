@@ -356,6 +356,62 @@ public sealed class LocalAccountInteractiveSecondFactorManagerTests : BaseSigned
     }
 
     [Fact]
+    public async Task RemoveAsync_LastAuthenticator_RemovesTheRecoveryCodes()
+    {
+        SetupAccount(CreateAccount());
+        var credential = TotpTestData.CreateCredential();
+        var codes = TotpTestData.CreateCredential("credential-2", kind: "recovery_code");
+        MockCredentialStore.SetupCredentials(() => [credential, codes]);
+        SetupRemove(credential);
+        SetupRemove(codes);
+        SetupSaveChanges();
+        SetupRemovalRecorded("totp");
+        MockAuditEventRecorder
+            .Setup(x =>
+                x.RecordSecondFactorRemovedAsync(
+                    MockContext.Object,
+                    PrincipalId,
+                    LocalAccountId,
+                    "recovery_code",
+                    "credential-2"
+                )
+            )
+            .Returns(ValueTask.CompletedTask)
+            .Verifiable();
+        SetupEnrollerName();
+        SetupNotice("Removed Authenticator app");
+
+        Assert.True(await RemoveAsync("credential-1", CancellationToken.None));
+
+        MockCredentialStore.Verify(
+            x => x.RemoveAsync(codes, It.IsAny<CancellationToken>()),
+            Times.Once
+        );
+    }
+
+    [Fact]
+    public async Task RemoveAsync_OtherAuthenticatorLeft_KeepsTheRecoveryCodes()
+    {
+        SetupAccount(CreateAccount());
+        var credential = TotpTestData.CreateCredential();
+        var other = TotpTestData.CreateCredential("credential-2");
+        var codes = TotpTestData.CreateCredential("credential-3", kind: "recovery_code");
+        MockCredentialStore.SetupCredentials(() => [credential, other, codes]);
+        SetupRemove(credential);
+        SetupSaveChanges();
+        SetupRemovalRecorded("totp");
+        SetupEnrollerName();
+        SetupNotice("Removed Authenticator app");
+
+        Assert.True(await RemoveAsync("credential-1", CancellationToken.None));
+
+        MockCredentialStore.Verify(
+            x => x.RemoveAsync(codes, It.IsAny<CancellationToken>()),
+            Times.Never
+        );
+    }
+
+    [Fact]
     public async Task RemoveAsync_KindWithoutAnEnroller_NamesTheKindItself()
     {
         SetupAccount(CreateAccount());

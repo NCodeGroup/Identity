@@ -311,6 +311,27 @@ internal sealed class InteractiveSecurityEndpointHandler(
                 otherFactors.Add(factor);
         }
 
+        string? scriptOptions = null;
+        if (pendingFactor is { RequiresScript: true })
+        {
+            if (proof?.PendingFlowId is { } pendingFlowId)
+            {
+                scriptOptions = await pendingFactor.GetScriptOptionsOrDefaultAsync(
+                    session.OpenIdContext,
+                    session.Connection,
+                    session.Principal,
+                    pendingFlowId,
+                    httpContext.RequestAborted
+                );
+            }
+
+            if (scriptOptions is null)
+            {
+                otherFactors.Add(pendingFactor);
+                pendingFactor = null;
+            }
+        }
+
         var errorQueryValue = query[ErrorQueryName].ToString();
         var tokens = IssueAntiforgeryTokens(httpContext);
         var branding = ReadBranding(httpContext);
@@ -344,6 +365,7 @@ internal sealed class InteractiveSecurityEndpointHandler(
             AsksForPassword = proof is null,
             AsksForCode = pendingFactor is not null,
             Kinds = kinds,
+            ScriptOptions = scriptOptions,
         };
         var html = InteractiveHtmlResult.CreateBuffer();
         InteractiveAuthenticationPageRenderer.RenderSecurityConfirmPage(html, frame, form, view);

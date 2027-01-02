@@ -137,7 +137,8 @@ public sealed class InteractiveSecurityEndpointHandlerTests : IAsyncLifetime
         bool readsState = true,
         bool isOrdered = false,
         bool isNamed = false,
-        bool isOffered = false
+        bool isOffered = false,
+        bool? requiresScript = null
     )
     {
         var mockFactor = MockRepository.Create<IInteractiveSecondFactor>();
@@ -158,6 +159,8 @@ public sealed class InteractiveSecurityEndpointHandlerTests : IAsyncLifetime
 
         if (isOffered)
             mockFactor.SetupGet(x => x.RequiresScript).Returns(false).Verifiable();
+        else if (requiresScript is { } needsScript)
+            mockFactor.SetupGet(x => x.RequiresScript).Returns(needsScript).Verifiable();
 
         if (readsState)
         {
@@ -958,7 +961,13 @@ public sealed class InteractiveSecurityEndpointHandlerTests : IAsyncLifetime
         var result = await CallAsync(
             (handler, httpContext) => handler.GetConfirmPageAsync(httpContext),
             [
-                CreateFactor("totp", holdsCredential: true, canComplete: true, isOrdered: true),
+                CreateFactor(
+                    "totp",
+                    holdsCredential: true,
+                    canComplete: true,
+                    isOrdered: true,
+                    requiresScript: false
+                ),
                 CreateFactor(
                     "test",
                     holdsCredential: true,
@@ -981,6 +990,76 @@ public sealed class InteractiveSecurityEndpointHandlerTests : IAsyncLifetime
         Assert.DoesNotContain("value=\"totp\"", html, StringComparison.Ordinal);
         Assert.DoesNotContain("id=\"confirm-password\"", html, StringComparison.Ordinal);
     }
+
+    [Fact]
+    public async Task GetConfirmPageAsync_PendingPasskey_RendersItsOptions()
+    {
+        SetupPage();
+        SetupReadProof();
+        SetupCanHold();
+        Proof = CreateProof(pendingKind: "totp");
+        var passkey = CreateFactor(
+            "totp",
+            holdsCredential: true,
+            canComplete: true,
+            requiresScript: true
+        );
+        SetupScriptOptions(passkey, "{\"challenge\":\"abc\"}");
+
+        var result = await CallAsync(
+            (handler, httpContext) => handler.GetConfirmPageAsync(httpContext),
+            passkey
+        );
+
+        var html = await ReadHtmlAsync(result, CancellationToken.None);
+        Assert.Contains(
+            "data-webauthn-options=\"{&quot;challenge&quot;:&quot;abc&quot;}\"",
+            html,
+            StringComparison.Ordinal
+        );
+        Assert.Contains("id=\"confirm-code\" type=\"submit\" disabled", html, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task GetConfirmPageAsync_PendingPasskeyWhoseChallengeEnded_OffersItAgain()
+    {
+        SetupPage();
+        SetupReadProof();
+        SetupCanHold();
+        Proof = CreateProof(pendingKind: "totp");
+        var passkey = CreateFactor(
+            "totp",
+            holdsCredential: true,
+            canComplete: true,
+            isNamed: true,
+            requiresScript: true
+        );
+        SetupScriptOptions(passkey, null);
+
+        var result = await CallAsync(
+            (handler, httpContext) => handler.GetConfirmPageAsync(httpContext),
+            passkey
+        );
+
+        var html = await ReadHtmlAsync(result, CancellationToken.None);
+        Assert.DoesNotContain("id=\"confirm-code\"", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("webauthn-options", html, StringComparison.Ordinal);
+        Assert.Contains("value=\"totp\"", html, StringComparison.Ordinal);
+    }
+
+    private void SetupScriptOptions(Mock<IInteractiveSecondFactor> factor, string? scriptOptions) =>
+        factor
+            .Setup(x =>
+                x.GetScriptOptionsOrDefaultAsync(
+                    MockContext.Object,
+                    Connection,
+                    Principal,
+                    "flow-1",
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .ReturnsAsync(scriptOptions)
+            .Verifiable();
 
     #endregion
 

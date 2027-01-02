@@ -243,6 +243,27 @@ public sealed class InteractiveSecurityPageRendererTests
         AssertLacks("id=\"password\"", html);
     }
 
+    [Fact]
+    public void RenderSecurityConfirmPage_ScriptOptions_WritesThemAndThePasskeyButton()
+    {
+        var html = RenderSecurityConfirmPage(
+            new InteractiveSecurityConfirmView
+            {
+                AsksForPassword = false,
+                AsksForCode = true,
+                Kinds = [],
+                ScriptOptions = "{\"challenge\":\"a<b\"}",
+            }
+        );
+
+        AssertContains("data-webauthn-options=\"{&quot;challenge&quot;:&quot;a&lt;b&quot;}\"", html);
+        AssertContains("id=\"passkey-requires-script\"", html);
+        AssertContains("id=\"code\" name=\"code\" type=\"hidden\"", html);
+        AssertContains("<button id=\"confirm-code\" type=\"submit\" disabled>", html);
+        AssertContains(TestLocales.Xx.Messages.PasskeyUseButton, html);
+        AssertLacks("type=\"text\"", html);
+    }
+
     #endregion
 
     #region RenderSecurityEnrollPage Tests

@@ -770,19 +770,39 @@ internal static class InteractiveAuthenticationPageRenderer
         {
             Write(writer, formStart);
             WriteHiddenFields(writer, form, locale);
-            Write(writer, "<p>");
-            WriteEncoded(writer, messages.SecurityConfirmCodePrompt);
-            Write(writer, "</p><p><label for=\"code\">");
-            WriteEncoded(writer, messages.CodeLabel);
-            Write(
-                writer,
-                "</label><br /><input id=\"code\" name=\""
-                    + CodeFieldName
-                    + "\" type=\"text\" autocomplete=\"one-time-code\" autofocus required /></p>"
-                    + "<button id=\"confirm-code\" type=\"submit\">"
-            );
-            WriteEncoded(writer, messages.VerifyCodeButton);
-            Write(writer, "</button></form>");
+            if (view.ScriptOptions is { } scriptOptions)
+            {
+                Write(writer, "<p id=\"passkey-prompt\">");
+                WriteEncoded(writer, messages.PasskeySignInPrompt);
+                Write(writer, "</p><p id=\"passkey-requires-script\">");
+                WriteEncoded(writer, messages.PasskeyRequiresScript);
+                Write(writer, "</p><div id=\"webauthn-options\" data-webauthn-options=\"");
+                WriteEncoded(writer, scriptOptions);
+                Write(
+                    writer,
+                    "\" hidden></div><input id=\"code\" name=\""
+                        + CodeFieldName
+                        + "\" type=\"hidden\" /><button id=\"confirm-code\" type=\"submit\" disabled>"
+                );
+                WriteEncoded(writer, messages.PasskeyUseButton);
+                Write(writer, "</button></form>");
+            }
+            else
+            {
+                Write(writer, "<p>");
+                WriteEncoded(writer, messages.SecurityConfirmCodePrompt);
+                Write(writer, "</p><p><label for=\"code\">");
+                WriteEncoded(writer, messages.CodeLabel);
+                Write(
+                    writer,
+                    "</label><br /><input id=\"code\" name=\""
+                        + CodeFieldName
+                        + "\" type=\"text\" autocomplete=\"one-time-code\" autofocus required /></p>"
+                        + "<button id=\"confirm-code\" type=\"submit\">"
+                );
+                WriteEncoded(writer, messages.VerifyCodeButton);
+                Write(writer, "</button></form>");
+            }
         }
 
         if (view.Kinds.Count > 0)

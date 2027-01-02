@@ -1,6 +1,8 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: Apache-2.0
 
+using System.Text.Json;
+using System.Text.Json.Nodes;
 using Microsoft.Extensions.Logging.Testing;
 using Microsoft.Extensions.Time.Testing;
 using Moq;
@@ -187,6 +189,24 @@ public sealed class LocalAccountRecoveryCodeSecondFactorTests : BaseSignedInAcco
         Assert.Equal(RecoveryCodeSets.CodeCount - 1, CountHashes(set));
         Assert.Equal(TotpTestData.Now, set.LastUsedWhen);
         Assert.Equal(0, set.FailureCount);
+    }
+
+    [Fact]
+    public async Task CompleteAsync_SetWithAnUnknownMember_KeepsIt()
+    {
+        var codes = GenerateCodes();
+        var set = CreateSet(codes);
+        var stored = JsonNode.Parse(set.Data.GetRawText())!.AsObject();
+        stored["$payload"]!.AsObject()["future_member"] = 1;
+        set.Data = JsonSerializer.Deserialize<JsonElement>(stored.ToJsonString());
+        SetupSet(set);
+        SetupSuccessRecorded();
+
+        var result = await CompleteAsync(codes[2], CancellationToken.None);
+
+        Assert.True(result.IsAccepted);
+        var rewritten = JsonNode.Parse(set.Data.GetRawText())!.AsObject();
+        Assert.Equal(1, (int)rewritten["$payload"]!["future_member"]!);
     }
 
     [Fact]

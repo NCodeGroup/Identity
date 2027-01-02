@@ -360,9 +360,18 @@ internal sealed class LocalAccountRecoveryCodeSecondFactor(
     /// <param name="set">The set of recovery codes.</param>
     /// <returns>The hashes.</returns>
     private IReadOnlyList<string> ReadHashes(PersistedLocalAccountCredential set) =>
-        PayloadSerializer
-            .Deserialize<RecoveryCodeData>(set.Data, RecoveryCodeJsonContext.Default.Options)
-            .Hashes;
+        ReadData(set).Hashes;
+
+    /// <summary>
+    /// Reads the data of a set, which holds the hashes of its unused codes and the members this version doesn't know.
+    /// </summary>
+    /// <param name="set">The set of recovery codes.</param>
+    /// <returns>The data.</returns>
+    private RecoveryCodeData ReadData(PersistedLocalAccountCredential set) =>
+        PayloadSerializer.Deserialize<RecoveryCodeData>(
+            set.Data,
+            RecoveryCodeJsonContext.Default.Options
+        );
 
     /// <summary>
     /// Judges a code against the set and stages what it changes: the spent code, the last use of the set and the
@@ -381,7 +390,8 @@ internal sealed class LocalAccountRecoveryCodeSecondFactor(
         CancellationToken cancellationToken
     )
     {
-        var hashes = ReadHashes(set);
+        var data = ReadData(set);
+        var hashes = data.Hashes;
         var presented = response.Reveal();
         var index = RecoveryCodeSets.IndexOf(hashes, presented);
         if (index < 0)
@@ -394,7 +404,7 @@ internal sealed class LocalAccountRecoveryCodeSecondFactor(
 
         var remaining = new List<string>(hashes);
         remaining.RemoveAt(index);
-        var spent = new RecoveryCodeData(remaining);
+        var spent = data with { Hashes = remaining };
         set.Data = PayloadSerializer.Serialize(spent, RecoveryCodeJsonContext.Default.Options);
         set.LastUsedWhen = TimeProvider.GetUtcNow();
         set.FailureCount = 0;

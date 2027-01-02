@@ -1,6 +1,9 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: Apache-2.0
 
+using System.Text.Json;
+using System.Text.Json.Serialization;
+
 namespace NCode.Identity.OpenId.Accounts.Authentication.Passkeys;
 
 /// <summary>
@@ -54,4 +57,10 @@ internal sealed record PasskeyCredentialData
     /// Gets the authenticator attestation GUID.
     /// </summary>
     public required Guid Aaguid { get; init; }
+
+    /// <summary>
+    /// Gets the members of the stored data this version doesn't know, which are written back unchanged.
+    /// </summary>
+    [JsonExtensionData]
+    public Dictionary<string, JsonElement>? ExtensionData { get; set; }
 }

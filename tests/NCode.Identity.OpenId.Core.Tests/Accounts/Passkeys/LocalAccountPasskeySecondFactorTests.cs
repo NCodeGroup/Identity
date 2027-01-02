@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: Apache-2.0
 
 using System.Buffers;
+using System.Text.Json;
+using System.Text.Json.Nodes;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Testing;
 using Microsoft.Extensions.Time.Testing;
@@ -116,11 +118,13 @@ public sealed class LocalAccountPasskeySecondFactorTests : BaseSignedInAccountTe
 
     private void SetupTake(params bool[] results)
     {
-        var setup = MockPendingEnrollments.SetupSequence(x =>
-            x.TakeAsync(MockContext.Object, Owner, FlowId, It.IsAny<CancellationToken>())
-        );
-        foreach (var result in results)
-            setup.ReturnsAsync(result);
+        var next = 0;
+        MockPendingEnrollments
+            .Setup(x =>
+                x.TakeAsync(MockContext.Object, Owner, FlowId, It.IsAny<CancellationToken>())
+            )
+            .ReturnsAsync(() => results[next++])
+            .Verifiable(Times.Exactly(results.Length));
     }
 
     private void SetupUpdate(PersistedLocalAccountCredential credential) =>
@@ -374,6 +378,31 @@ public sealed class LocalAccountPasskeySecondFactorTests : BaseSignedInAccountTe
         Assert.True(data.IsUserVerified);
         Assert.Equal(TotpTestData.Now, passkey.LastUsedWhen);
         Assert.Equal(0, passkey.FailureCount);
+    }
+
+    [Fact]
+    public async Task CompleteAsync_PasskeyDataWithAnUnknownMember_KeepsIt()
+    {
+        var passkey = CreateStoredPasskey(Authenticator);
+        var stored = JsonNode.Parse(passkey.Data.GetRawText())!.AsObject();
+        stored["$payload"]!.AsObject()["future_member"] = 1;
+        passkey.Data = JsonSerializer.Deserialize<JsonElement>(stored.ToJsonString());
+        SetupStored(passkey);
+        SetupReveal(Challenge);
+        SetupTake(true);
+        SetupUpdate(passkey);
+        SetupSaveChanges();
+        SetupSuccessRecorded();
+        Authenticator.SignCount = 7;
+
+        var result = await CompleteAsync(
+            CreateResponse(Authenticator, Challenge),
+            CancellationToken.None
+        );
+
+        Assert.True(result.IsAccepted);
+        var rewritten = JsonNode.Parse(passkey.Data.GetRawText())!.AsObject();
+        Assert.Equal(1, (int)rewritten["$payload"]!["future_member"]!);
     }
 
     [Fact]

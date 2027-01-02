@@ -160,7 +160,9 @@ with errors such as a client aborting its request after 10 s, which the code und
   before it. A coordinator that delegates to several subagents lets only one of them build or test at a time. Reviewers
   that only read code run beside it, so instruct them to run no build, test or package-manager command.
 - **Keep each build narrow.** Build with `-m:2`, run only the affected test projects (filtered where it helps), and
-  leave the full Definition of Done to the push protocol's gate.
+  leave the full Definition of Done to the push protocol's gate. Run `./build/dod.ps1` and `./build/e2e.ps1` with
+  `-MaxCpuCount 2`, which caps their builds, and the test assemblies `./build/dod.ps1` runs at once, the same way; the
+  Landing section's `gate` passes it. A run that has its machine to itself, such as a CI job's, leaves the cap out.
 - **Leave no idle build servers, and stop none that another session uses.** Set `MSBUILDDISABLENODEREUSE=1` for agent
   builds, which keeps them from leaving idle MSBuild nodes. Once the work is done, run `dotnet build-server shutdown`
   only when no other session is building on the machine: it shuts down the build servers that every session of the user
@@ -211,14 +213,14 @@ Run these gates **before** pushing:
    issue (naming each issue the change completes as `Closes #<number>` in the pull request description).
 3. **Drain volatile memory.** No durable knowledge may remain only in agent memory (`/memories/…`) or chat history:
    migrate anything durable into the repository and clear the memory so nothing survives solely as a volatile note.
-4. **Pass the local pre-push gate.** Run `./build/dod.ps1 -Fast -Affected` — the local-development pre-push gate, which
-   builds the whole solution and runs the test projects the change reaches since its merge base with `origin/main`
-   (fetch `origin` first) — and confirm its final line is `Definition of Done: PASSED`. Its `brand kit` stage runs
-   Node.js: dot-source the Landing section's prelude, `. ./.template/Use-Node.ps1`, first, which puts the release
-   `.node-version` names on `PATH`, as the workflow commands do before they run the gate. For a plan, `/ship-plan` runs
-   it as the Landing section's `gate` and stops when it exits non-zero. CI owns the full `./build/dod.ps1` (all tests,
-   coverage, packing, and NuGet advisories as errors): the merge queue runs it on the merged result before anything
-   reaches `main`
+4. **Pass the local pre-push gate.** Run `./build/dod.ps1 -Fast -Affected -MaxCpuCount 2` — the local-development
+   pre-push gate, which builds the whole solution and runs the test projects the change reaches since its merge base
+   with `origin/main` (fetch `origin` first), at the cap that Shared machine resources gives — and confirm its final
+   line is `Definition of Done: PASSED`. Its `brand kit` stage runs Node.js: dot-source the Landing section's prelude,
+   `. ./.template/Use-Node.ps1`, first, which puts the release `.node-version` names on `PATH`, as the workflow commands
+   do before they run the gate. For a plan, `/ship-plan` runs it as the Landing section's `gate` and stops when it exits
+   non-zero. CI owns the full `./build/dod.ps1` (all tests, coverage, packing, and NuGet advisories as errors): the
+   merge queue runs it on the merged result before anything reaches `main`
    ([ADR-1263](../../docs/decisions/1263-branches-and-pull-requests-run-an-affected-gate-and-the-merge-queue-runs-the-full-gate.md)),
    so it does **not** run before a local push. Neither gate builds the host image: when a change adds a file that a root
    build file imports, re-admit it in [`.dockerignore`](../../.dockerignore) too, or only the `Container image` check on

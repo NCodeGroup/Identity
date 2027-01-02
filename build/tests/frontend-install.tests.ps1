@@ -23,11 +23,7 @@ $testCount = 0
 # Writes a stub command, a <name>.ps1 that holds the given lines, into a folder.
 function New-StubCommand([string]$Folder, [string]$Name, [string[]]$Lines) {
     $null = [System.IO.Directory]::CreateDirectory($Folder)
-    $stub = Join-Path $Folder "$Name.ps1"
-    Set-Content -LiteralPath $stub -Value $Lines
-    if (-not $IsWindows) {
-        & chmod +x $stub
-    }
+    Set-Content -LiteralPath (Join-Path $Folder "$Name.ps1") -Value $Lines
 }
 
 # Builds a repository whose build folder holds a copy of the script and a stub Use-PinnedNode.ps1 and whose frontend

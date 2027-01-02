@@ -23,10 +23,13 @@
     build of main does, and a stable package with a prerelease dependency fails the pack (NU5104) in a pull request and
     in the merge queue, before it reaches main (ADR-1263).
 
+    The dod runner stage runs the fixture tests of this script against a stub dotnet, so they are build-free, and they
+    check that the cap given by -MaxCpuCount reaches the restore, build and test commands.
+
     The instruction topics stage runs the fixture tests of ./build/instruction-topics.ps1, which end with the
-    repository's own files: AGENTS.md links each instruction file, or its core file's index names it for a C# topic; each
-    has a .claude/rules/ file with the same paths, unless its applyTo names only itself; and each names only globs that
-    match a file (ADR-1170).
+    repository's own files: AGENTS.md links each instruction file, or its core file's index names it for a C# topic;
+    each has a .claude/rules/ file with the same paths, unless its applyTo names only itself; each names only globs that
+    match a file; and a testing topic's globs cover each test type it names in a code span (ADR-1170).
 
     The openapi version stage runs the fixture tests of ./build/openapi-version.ps1, which stamps a release's version
     into the OpenAPI document, and a full run's openapi document stage generates the host's OpenAPI document at
@@ -78,10 +81,10 @@
     Build only; skip the test + coverage stage.
 
 .PARAMETER Fast
-    Local inner-loop accelerator (NOT a CI-parity gate; the local pre-push gate is -Fast -Affected): parallelizes
-    project builds and skips the non-correctness stages (coverage collection, NuGet packing and the OpenAPI document).
-    Test assemblies run in parallel in every mode, so -Fast does not change that. Compile warnings-as-errors and
-    analyzers stay on, but NuGet vulnerability advisories (NU1901-1904) are warnings instead of errors. The plain
+    Local inner-loop accelerator (NOT a CI-parity gate; the local pre-push gate is -Fast -Affected): skips the
+    non-correctness stages (coverage collection, NuGet packing and the OpenAPI document). Projects build and test
+    assemblies run in parallel in every mode, so -Fast does not change that. Compile warnings-as-errors and analyzers
+    stay on, but NuGet vulnerability advisories (NU1901-1904) are warnings instead of errors. The plain
     ./build/dod.ps1 (no -Fast) is the full gate that the merge queue, main and the release lines run (ADR-1263).
 
 .PARAMETER Filter
@@ -101,6 +104,11 @@
     machine. Every selected project runs, also after one that fails, and the test stage then fails, naming each project
     that did. Composes with -Fast, -Filter and -Affected.
 
+.PARAMETER MaxCpuCount
+    The most projects that restore and build at once and the most test assemblies that run at once, so the gate leaves
+    cores to the other work on a shared machine. 0, the default, sets no cap. The Landing section of AGENTS.md passes 2,
+    the cap .github/instructions/repository.instructions.md gives every agent build. Composes with every other switch.
+
 .EXAMPLE
     ./build/dod.ps1
 
@@ -112,6 +120,9 @@
 
 .EXAMPLE
     ./build/dod.ps1 -Fast -Affected
+
+.EXAMPLE
+    ./build/dod.ps1 -Fast -Affected -MaxCpuCount 2
 #>
 [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSReviewUnusedParameter', 'Serial', Justification = 'The test stage, a nested script block, reads it.')]
 [CmdletBinding()]
@@ -122,12 +133,17 @@ param(
     [string]$Filter,
     [switch]$Affected,
     [string]$Base = 'origin/main',
-    [switch]$Serial
+    [switch]$Serial,
+    [ValidateRange(0, [int]::MaxValue)]
+    [int]$MaxCpuCount = 0
 )
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
+. (Join-Path $PSScriptRoot 'script-helpers.ps1')
+
+$maxCpuCountArgument = Get-MaxCpuCountArgument $MaxCpuCount
 $repoRoot = Split-Path -Parent $PSScriptRoot
 $solution = Join-Path $repoRoot 'NCode.Identity.slnx'
 $testResults = Join-Path $repoRoot 'artifacts/test-results'
@@ -229,9 +245,9 @@ try {
         & (Join-Path $PSScriptRoot 'tests\agent-customizations.tests.ps1')
         $global:LASTEXITCODE = 0
     }
-    # Instruction files gate: one that neither AGENTS.md nor a core file's index names, or whose .claude/rules/ file is
-    # missing or has other paths, silently stops loading for the work it governs (ADR-1170). Its fixture tests end with
-    # the repository's own files.
+    # Instruction files gate: one that neither AGENTS.md nor a core file's index names, whose .claude/rules/ file is
+    # missing or has other paths, or whose globs leave out a project its rules govern, silently doesn't load for that
+    # work (ADR-1170). Its fixture tests end with the repository's own files.
     Invoke-Step 'instruction topics' {
         & (Join-Path $PSScriptRoot 'tests\instruction-topics.tests.ps1')
         $global:LASTEXITCODE = 0
@@ -246,6 +262,10 @@ try {
     }
     Invoke-Step 'e2e runner' {
         & (Join-Path $PSScriptRoot 'tests\e2e.tests.ps1')
+        $global:LASTEXITCODE = 0
+    }
+    Invoke-Step 'dod runner' {
+        & (Join-Path $PSScriptRoot 'tests\dod.tests.ps1')
         $global:LASTEXITCODE = 0
     }
     Invoke-Step 'build script help' {
@@ -406,17 +426,17 @@ try {
         $global:LASTEXITCODE = 0
     }
 
-    Invoke-Step 'restore' { dotnet restore $solution }
+    Invoke-Step 'restore' { dotnet restore $solution $maxCpuCountArgument }
     # Build also PACKS: GeneratePackageOnBuild (Directory.Build.targets) emits each shippable .nupkg + .snupkg to
-    # artifacts/packages as part of the build, so there is no separate pack step. -Fast builds projects in parallel
-    # (-maxcpucount) and skips packing, which is a publishing artifact rather than a correctness gate. A build that
-    # packs is a public release on every branch (PublicRelease=true), as the header says (ADR-1263).
+    # artifacts/packages as part of the build, so there is no separate pack step. -Fast skips packing, which is a
+    # publishing artifact rather than a correctness gate. A build that packs is a public release on every branch
+    # (PublicRelease=true), as the header says (ADR-1263). Projects build in parallel, at most -MaxCpuCount at once.
     Invoke-Step 'build' {
         if ($Fast) {
-            dotnet build $solution --configuration $Configuration --no-restore -maxcpucount -p:GeneratePackageOnBuild=false
+            dotnet build $solution --configuration $Configuration --no-restore $maxCpuCountArgument -p:GeneratePackageOnBuild=false
         }
         else {
-            dotnet build $solution --configuration $Configuration --no-restore -p:PublicRelease=true
+            dotnet build $solution --configuration $Configuration --no-restore $maxCpuCountArgument -p:PublicRelease=true
         }
     }
 
@@ -502,6 +522,7 @@ try {
                 $testTarget,
                 '--configuration', $Configuration,
                 '--no-build',
+                $maxCpuCountArgument,
                 '--results-directory', $testResults,
                 "--logger:$junitLogger"
             )
@@ -515,9 +536,10 @@ try {
             if ($Filter) {
                 $testArguments += '--filter', $Filter
             }
-            # Test assemblies run in parallel across cores in every mode (RunConfiguration.MaxCpuCount=0); xUnit already
-            # parallelizes collections within each assembly.
-            $testArguments += '--', 'RunConfiguration.MaxCpuCount=0'
+            # Test assemblies run in parallel in every mode, at most -MaxCpuCount at once, where 0 is one for each core:
+            # MSBuild runs each project's tests on a node of its own, and RunConfiguration.MaxCpuCount caps the
+            # assemblies of one test run. xUnit already parallelizes collections within each assembly.
+            $testArguments += '--', "RunConfiguration.MaxCpuCount=$MaxCpuCount"
             if ($Serial) {
                 $failedProjects = @()
                 $projectArguments = $testArguments[1..($testArguments.Count - 1)]

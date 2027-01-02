@@ -1,11 +1,11 @@
 ---
-description: "NCode.Identity C# conventions for tests over a served host."
-applyTo: "tests/NCode.Identity.OpenId.Integration.Tests/**/*.cs,tests/*GlobalDirectory*/**/*.cs,tests/NCode.Identity.Server.Tests/**/*.cs,tests/NCode.Identity.ManagementConsole.Tests/**/*.cs"
+description: "NCode.Identity C# conventions for tests over a served host or a built frontend bundle."
+applyTo: "tests/NCode.Identity.OpenId.Integration.Tests/**/*.cs,tests/*GlobalDirectory*/**/*.cs,tests/NCode.Identity.Server.Tests/**/*.cs,tests/NCode.Identity.ManagementConsole.Tests/**/*.cs,tests/NCode.Identity.OpenId.Authentication.Interactive.Tests/**/*.cs,tests/NCode.Identity.OpenId.Setup.Tests/**/*.cs,tests/NCode.Identity.Frontend.*/**/*.cs"
 ---
 
 # C# conventions: testing host
 
-NCode.Identity's rules for tests over a served host. They add to
+NCode.Identity's rules for tests over a served host or a built frontend bundle. They add to
 [`csharp-testing.instructions.md`](csharp-testing.instructions.md), whose legend and precedence they share.
 
 - 👁 **Data-protection integration tests are not hermetic under a shared host** — template

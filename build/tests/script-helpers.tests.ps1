@@ -41,4 +41,7 @@ Assert-Equal 'a null value has no property' (Get-Field $null 'a') $null
 Assert-Equal 'a string has no property' (Get-Field 'text' 'Length') $null
 Assert-Equal 'a hashtable has no property' (Get-Field @{ a = 1 } 'a') $null
 
+Assert-Equal 'a cap names the most MSBuild nodes' (Get-MaxCpuCountArgument 2) '-maxcpucount:2'
+Assert-Equal 'no cap lets MSBuild use every core' (Get-MaxCpuCountArgument 0) '-maxcpucount'
+
 Write-Host "$testCount script-helpers checks passed."

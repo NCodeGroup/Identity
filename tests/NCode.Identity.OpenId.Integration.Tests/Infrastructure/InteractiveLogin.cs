@@ -2,8 +2,13 @@
 // SPDX-License-Identifier: Apache-2.0
 
 using System.Collections.Frozen;
+using System.Diagnostics.CodeAnalysis;
+using System.Globalization;
 using System.Net;
+using System.Security.Cryptography;
+using System.Text.RegularExpressions;
 using System.Web;
+using NCode.Buffers;
 using Xunit;
 
 namespace NCode.Identity.OpenId.Integration.Tests.Infrastructure;
@@ -12,7 +17,7 @@ namespace NCode.Identity.OpenId.Integration.Tests.Infrastructure;
 /// Signs an end-user in through the interactive login page and returns the OP session cookie, so a test can drive the
 /// authorization endpoint as an authenticated user agent.
 /// </summary>
-public static class InteractiveLogin
+public static partial class InteractiveLogin
 {
     /// <summary>
     /// The name of the OP session cookie the interactive login issues.
@@ -24,6 +29,14 @@ public static class InteractiveLogin
     private const string AntiforgeryRequestCookieName = "__Host-XSRF-TOKEN";
     private const string AntiforgeryFieldName = "__RequestVerificationToken";
     private const string AntiforgeryCookiePrefix = "__Host-NCode.Identity.Antiforgery";
+    private const string EnrollPath = "/account/login/enroll";
+    private const string EnrollSetupPath = "/account/login/enroll/setup";
+
+    /// <summary>
+    /// The name of the cookie that holds a sign-in whose password is verified while it completes or enrolls a second
+    /// factor.
+    /// </summary>
+    public const string PendingSignInCookieName = "__Host-NCode.Identity.Interactive.PendingSignIn";
 
     /// <summary>
     /// The path of the interactive surface's logout confirmation page, which an end-session request that needs the
@@ -59,6 +72,91 @@ public static class InteractiveLogin
         var sessionCookie = ReadSessionCookie(login);
         Assert.NotNull(sessionCookie);
         return sessionCookie;
+    }
+
+    /// <summary>
+    /// Signs <paramref name="userName"/> in as <see cref="SignInAsync"/> does and, when the login sends the account to
+    /// the enrollment because its tenant requires a second factor it doesn't hold, enrolls an authenticator app during
+    /// the sign-in, as the first sign-in of setup's administrator does, with a code of the system clock. The client
+    /// must not handle cookies itself.
+    /// </summary>
+    /// <param name="client">The <see cref="HttpClient"/> of the host, with automatic redirects and cookies off.</param>
+    /// <param name="userName">The user name of a local account.</param>
+    /// <param name="password">The password of the account.</param>
+    /// <param name="cancellationToken">The token to monitor for cancellation requests.</param>
+    /// <returns>The value of the <see cref="SessionCookieName"/> cookie.</returns>
+    public static async ValueTask<string> SignInEnrollingAsync(
+        HttpClient client,
+        string userName,
+        string password,
+        CancellationToken cancellationToken
+    )
+    {
+        using var login = await SubmitLoginAsync(
+            client,
+            userName,
+            password,
+            ReturnUrl,
+            cancellationToken
+        );
+        Assert.Equal(HttpStatusCode.Found, login.StatusCode);
+        var location = ReadLocation(login);
+        if (location.AbsolutePath != EnrollPath)
+        {
+            var sessionCookie = ReadSessionCookie(login);
+            Assert.NotNull(sessionCookie);
+            return sessionCookie;
+        }
+
+        var pendingCookie = ReadSetCookieValue(login, PendingSignInCookieName);
+        Assert.NotNull(pendingCookie);
+        var pendingHeaders = new Dictionary<string, string>
+        {
+            ["Cookie"] = $"{PendingSignInCookieName}={pendingCookie}",
+        };
+        using var chosen = await PostFormAsync(
+            client,
+            EnrollPath,
+            EnrollPath,
+            sessionCookie: null,
+            new Dictionary<string, string> { ["kind"] = "totp" },
+            pendingHeaders,
+            cancellationToken
+        );
+        var setupLocation = ReadLocation(chosen);
+        Assert.Equal(EnrollSetupPath, setupLocation.AbsolutePath);
+        var flow = HttpUtility.ParseQueryString(setupLocation.Query)["flow"];
+        Assert.NotNull(flow);
+
+        using var setupRequest = new HttpRequestMessage(HttpMethod.Get, setupLocation.PathAndQuery);
+        setupRequest.Headers.Add("Cookie", pendingHeaders["Cookie"]);
+        using var setupPage = await client.SendAsync(setupRequest, cancellationToken);
+        var page = await setupPage.Content.ReadAsStringAsync(cancellationToken);
+        var match = SetupKeyRegex().Match(page);
+        Assert.True(match.Success, page);
+        var code = ComputeTotpCode(match.Groups[1].Value, TimeProvider.System.GetUtcNow());
+
+        using var enrolled = await PostFormAsync(
+            client,
+            setupLocation.PathAndQuery,
+            EnrollSetupPath,
+            sessionCookie: null,
+            new Dictionary<string, string>
+            {
+                ["kind"] = "totp",
+                ["flow"] = flow,
+                ["code"] = code,
+                ["name"] = "Authenticator app",
+            },
+            pendingHeaders,
+            cancellationToken
+        );
+        var enrolledCookie = ReadSessionCookie(enrolled);
+        Assert.True(
+            enrolledCookie is not null,
+            $"{(int)enrolled.StatusCode} {enrolled.Headers.Location}"
+        );
+        return enrolledCookie;
     }
 
     /// <summary>
@@ -292,9 +390,46 @@ public static class InteractiveLogin
         return await client.SendAsync(request, cancellationToken);
     }
 
+    // Reads the location a response redirects to, against a base for a relative one.
+    private static Uri ReadLocation(HttpResponseMessage response)
+    {
+        var location = response.Headers.Location;
+        Assert.NotNull(location);
+        return location.IsAbsoluteUri ? location : new Uri(new Uri("http://localhost"), location);
+    }
+
+    // Computes the code of RFC 6238 from the key the setup page shows, as an authenticator app does.
+    [SuppressMessage(
+        "Security",
+        "CA5350:Do Not Use Weak Cryptographic Algorithms",
+        Justification = "RFC 6238 computes a code with HMAC-SHA-1, which every authenticator app supports."
+    )]
+    private static string ComputeTotpCode(string setupKey, DateTimeOffset now)
+    {
+        var base32 = setupKey.Replace(" ", string.Empty, StringComparison.Ordinal);
+        var secret = BinaryTextEncoding.DecodeToArray(base32, BinaryTextFormat.Base32);
+        var counter = BitConverter.GetBytes(now.ToUnixTimeSeconds() / 30);
+        if (BitConverter.IsLittleEndian)
+            Array.Reverse(counter);
+
+        var hash = HMACSHA1.HashData(secret, counter);
+        var offset = hash[^1] & 0x0F;
+        var number =
+            (hash[offset] & 0x7F) << 24
+            | hash[offset + 1] << 16
+            | hash[offset + 2] << 8
+            | hash[offset + 3];
+        return (number % 1_000_000).ToString("D6", CultureInfo.InvariantCulture);
+    }
+
+    [GeneratedRegex("<code id=\"setup-key\">([A-Z2-7 ]+)</code>")]
+    private static partial Regex SetupKeyRegex();
+
+    // Reads the value of the cookie of exactly this name, so the session cookie is never confused with the pending
+    // sign-in cookie, whose name starts with it.
     private static string? ReadSetCookieValue(HttpResponseMessage response, string name)
     {
-        var raw = ReadSetCookieRaw(response, name);
+        var raw = ReadSetCookieRaw(response, name + "=");
         if (raw is null)
             return null;
 

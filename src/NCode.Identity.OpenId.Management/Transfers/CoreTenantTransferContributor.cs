@@ -41,6 +41,10 @@ internal class CoreTenantTransferContributor(
     private const string ClientsProperty = "clients";
     private const string ClientGrantsProperty = "clientGrants";
     private const string RoleAssignmentsProperty = "roleAssignments";
+
+    /// <summary>
+    /// The name of the section's property that holds the audit streams.
+    /// </summary>
     private const string AuditStreamsProperty = "auditStreams";
 
     private static JsonSerializerOptions JsonOptions { get; } = new(JsonSerializerDefaults.Web);
@@ -49,6 +53,9 @@ internal class CoreTenantTransferContributor(
 
     private IAmbientTenantAccessor AmbientTenantAccessor { get; } = ambientTenantAccessor;
 
+    /// <summary>
+    /// Gets the clock whose time at the import is where each imported audit stream starts.
+    /// </summary>
     private TimeProvider TimeProvider { get; } = timeProvider;
 
     /// <inheritdoc />
@@ -302,7 +309,12 @@ internal class CoreTenantTransferContributor(
         return items;
     }
 
-    // Copies a stream with the given delivery state in place of its own.
+    /// <summary>
+    /// Copies an audit stream with the given delivery state in place of its own.
+    /// </summary>
+    /// <param name="stream">The audit stream to copy, which stays as it is.</param>
+    /// <param name="state">The delivery state of the copy, or <c>null</c> for a copy without one.</param>
+    /// <returns>The copy of the audit stream.</returns>
     private static PersistedAuditStream WithState(
         PersistedAuditStream stream,
         PersistedAuditStreamState? state

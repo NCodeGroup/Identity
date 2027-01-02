@@ -72,6 +72,11 @@ Run at `<source>`: `PATCH <source-api>/api/tenants/<tenant>` with the JSON Patch
 `true`. The tenant stops serving requests, and nothing about it changes while it moves. The export refuses a tenant that
 is enabled with `409`.
 
+The tenant's audit streams deliver what `<source>` recorded until the release removes them. Before you go on, wait for
+`OpenId:AuditRecords:StreamSettleDelay` (one minute by default) and one poll, so that each stream whose endpoint accepts
+its deliveries sends what the tenant recorded before the move. What a stream has not delivered at the release is not
+streamed, and stays in `<source>`'s audit store.
+
 **Verify:** `GET <source-api>/api/tenants/<tenant>` shows `isDisabled` `true`. The console enables its Move action for
 the tenant at this point.
 
@@ -176,6 +181,7 @@ token with its secret.
 | The tenant record and its settings; the issuer is unchanged                                                              | The tenant keeps its identifier and its issuer.                                                  |
 | Its connections and clients with their secrets, its client grants, its resource servers with their scopes and secrets   | Secret values travel as protected envelopes.                                                     |
 | The tenant's own secrets and its tenant-level role assignments                                                          | The same.                                                                                        |
+| Its audit streams with their signing secrets                                                                             | The same. Each starts at the import and reads only `<target>`'s records, and its receiver verifies them with the secret it holds. |
 | Its local accounts, with their claims, password hashes and security stamps                                              | The section is sensitive and travels only inside the encrypted package.                          |
 | Its master keys                                                                                                          | Sealed to the transfer key, then stored under `<target>`'s nearest root key (the tenant's own when it carries one). |
 | Its remote keys in a key management service                                                                              | They stay where they are, in the location that `<target>`'s provider uses, and carry `<target>`'s tag, so `<source>`'s key sweep skips them. |
@@ -184,6 +190,7 @@ token with its secret.
 | -------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
 | Authorization grants, consents and sessions, federated principals and identities | They end. Each person signs in again, and refresh tokens and authorization codes do not survive the move. |
 | Audit records and usage records                                            | They stay in `<source>`, in its region, until their retention ends. `<target>` starts its own. |
+| The position and the delivery status of each audit stream                  | They belong to `<source>`'s audit store. `<target>` starts its own.                           |
 
 The directory keeps the tenant's identifier and issuer reserved throughout, so no other tenant takes them. Its placement
 changes from `<source>` to `<target>` at the import. The audit records of the move are `tenant.exported` and

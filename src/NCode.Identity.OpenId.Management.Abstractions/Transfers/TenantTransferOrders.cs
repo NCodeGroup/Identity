@@ -14,8 +14,8 @@ namespace NCode.Identity.OpenId.Management.Transfers;
 public static class TenantTransferOrders
 {
     /// <summary>
-    /// The position of the contributor that carries the tenant row, its settings, clients, grants, resource servers and
-    /// secrets, which every later section's rows name.
+    /// The position of the contributor that carries the tenant row, its settings, connections, clients, client grants,
+    /// resource servers, secrets, role assignments and audit streams, which every later section's rows name.
     /// </summary>
     public const int Core = 0;
 

@@ -386,13 +386,13 @@ public class OpenIdConnectPresentedTokenTests : BaseTests, IAsyncLifetime
             ["e"] = encodedExponent,
         };
         var headers = new Dictionary<string, object> { ["jwk"] = jwk };
-        var token = await IssueAsync(OtherKey, TimeSpan.Zero, extraHeaders: headers);
+        var token = await IssueAsync(ForgedKey, TimeSpan.Zero, extraHeaders: headers);
         SetupKeys(CreateKeys(RsaKey));
-        SetupRefresh(CreateKeys(RsaKey));
 
         var result = await ValidateAsync(token);
 
         Assert.False(result.IsValid);
+        Assert.Equal("invalid_signature", result.FailureReason);
     }
 
     [Fact]

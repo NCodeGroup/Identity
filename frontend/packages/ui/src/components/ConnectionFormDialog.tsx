@@ -54,6 +54,9 @@ const OPTIONS_MEMBERS: readonly string[] = [
 const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
+/** The scopes an oidc connection asks for when its options name none. */
+const DEFAULT_SCOPES = 'openid profile email';
+
 /**
  * The options object the management API takes for an `oidc` connection. Every member of `current` that the form does
  * not edit is kept as it is, and `claim_mapping.claims` is written only while a row exists.
@@ -111,7 +114,7 @@ export function fromOidcOptions(
     clientId: typeof options['client_id'] === 'string' ? options['client_id'] : '',
     clientAuthenticationMethod:
       CLIENT_AUTHENTICATION_METHODS.find((m) => m === method) ?? 'client_secret_basic',
-    scopes: Array.isArray(scopes) ? scopes.join(' ') : 'openid profile email',
+    scopes: Array.isArray(scopes) ? scopes.join(' ') : DEFAULT_SCOPES,
     claimMappings: Object.entries(claims).map(([target, sources]) => ({
       target,
       sources: Array.isArray(sources) ? sources.join(', ') : '',
@@ -158,7 +161,7 @@ export const emptyConnectionFormValues: ConnectionFormValues = {
   issuer: '',
   clientId: '',
   clientAuthenticationMethod: 'client_secret_basic',
-  scopes: 'openid profile email',
+  scopes: DEFAULT_SCOPES,
   claimMappings: [],
 };
 

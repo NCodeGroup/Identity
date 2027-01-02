@@ -29,6 +29,15 @@ import {
 import { useTenantCell } from '../tenantCell.js';
 import { SettingsManager } from './SettingsManager.js';
 
+/** The RSA key for PS256 `private_key_jwt`, which every OpenID provider accepts; the panel offers no other. */
+const GENERATED_KEY_PAIR = {
+  secretType: 'rsa',
+  keySizeBits: 2048,
+  curve: null,
+  use: 'sig',
+  algorithm: 'PS256',
+} as const;
+
 export type ConnectionDetailPageProps = {
   readonly tenantId: string;
   readonly connection: ConnectionResource;
@@ -262,14 +271,7 @@ function ConnectionCredentialsTab({
         void run(() =>
           createKeyPair({
             ...args,
-            body: {
-              secretType: 'rsa',
-              keySizeBits: 2048,
-              curve: null,
-              use: 'sig',
-              algorithm: 'PS256',
-              expiresWhen,
-            },
+            body: { ...GENERATED_KEY_PAIR, expiresWhen },
           }).unwrap(),
         )
       }

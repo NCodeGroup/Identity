@@ -20,6 +20,7 @@ import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import { ConfirmDialog } from './ConfirmDialog.js';
 import { ExportPublicKeyDialog } from './ExportPublicKeyDialog.js';
+import { formatInstant } from './formatInstant.js';
 import { getSecretLifecycleState } from './SecretTable.js';
 
 export type ConnectionCredentialsPanelProps = {
@@ -41,12 +42,6 @@ export type ConnectionCredentialsPanelProps = {
 
 /** The symmetric secret type, a shared secret; every other credential is a key pair. */
 const sharedSecretType = 'symmetric';
-
-/** Formats an ISO-8601 instant for display, falling back to the raw value if it is unparseable. */
-function formatInstant(value: string): string {
-  const parsed = Date.parse(value);
-  return Number.isNaN(parsed) ? value : new Date(parsed).toLocaleString();
-}
 
 /**
  * Converts the value of a `datetime-local` field to an ISO-8601 instant, or `undefined` while it is empty or invalid.

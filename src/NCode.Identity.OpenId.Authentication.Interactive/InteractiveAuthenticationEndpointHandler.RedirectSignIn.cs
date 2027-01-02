@@ -464,11 +464,12 @@ internal sealed partial class InteractiveAuthenticationEndpointHandler
     }
 
     /// <summary>
-    /// Determines whether a redirect's address is one of the surface's second-factor pages.
+    /// Determines whether a redirect's address is one of the pages of the surface that hold a sign-in for its second
+    /// factor: the code page, the chooser and the enrollment page.
     /// </summary>
     /// <param name="httpContext">The request that names the surface's base path.</param>
     /// <param name="url">The address the sign-in redirects to.</param>
-    /// <returns><see langword="true"/> when the address is a second-factor page, with or without a query or
+    /// <returns><see langword="true"/> when the address is one of those pages, with or without a query or
     /// fragment.</returns>
     private bool IsSecondFactorPage(HttpContext httpContext, string url)
     {
@@ -477,6 +478,7 @@ internal sealed partial class InteractiveAuthenticationEndpointHandler
             {
                 InteractiveAuthenticationDefaults.LoginCodePath,
                 InteractiveAuthenticationDefaults.LoginSecondFactorPath,
+                InteractiveAuthenticationDefaults.LoginEnrollPath,
             }
         )
         {

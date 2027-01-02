@@ -37,6 +37,8 @@ public class RedirectSignInTests
     private const string Subject = "upstream-subject-1";
     private const string LoginPath = "/account/login";
     private const string LoginCodePath = "/account/login/code";
+    private const string LoginEnrollPath = "/account/login/enroll";
+    private const string EnrollKind = "test-enroll";
     private const string StartPath = "/account/connections/corp/start";
     private const string CallbackPath = "/account/connections/corp/callback";
     private const string RedirectSignInCookieName =
@@ -53,17 +55,18 @@ public class RedirectSignInTests
 
     // A registered challenge that reaches every identity: a kind that is neither standalone nor raises the
     // authentication context, which is what email_mfa_required asks for (ADR-1566).
-    private sealed class ReachingSecondFactor : IInteractiveSecondFactor
+    private sealed class ReachingSecondFactor(string kind = TestKind, bool isStandalone = false)
+        : IInteractiveSecondFactor
     {
-        public string Kind => TestKind;
+        public string Kind => kind;
 
         public int Order => 1;
 
         public bool RequiresScript => false;
 
-        public bool IsStandalone => false;
+        public bool IsStandalone => isStandalone;
 
-        public bool RaisesAuthenticationContext => false;
+        public bool RaisesAuthenticationContext => isStandalone;
 
         public IReadOnlyList<string> AuthenticationMethods { get; } = ["otp"];
 
@@ -116,6 +119,43 @@ public class RedirectSignInTests
                     : InteractiveSecondFactorCompleteResult.Refused("invalid_code")
             );
         }
+    }
+
+    // An enroller that can enroll any principal, which the shipped enrollers cannot for an upstream one; the enrollment
+    // itself is never reached.
+    private sealed class EnrollingEnroller : IInteractiveSecondFactorEnroller
+    {
+        public string Kind => EnrollKind;
+
+        public bool RequiresScript => false;
+
+        public int MaxNameLength => 64;
+
+        public string GetDisplayName(InteractiveLocale locale) => "Test enrollment";
+
+        public ValueTask<bool> CanEnrollAsync(
+            InteractiveSecondFactorEnrollmentContext context,
+            CancellationToken cancellationToken
+        ) => ValueTask.FromResult(true);
+
+        public ValueTask<InteractiveSecondFactorEnrollmentResult> BeginAsync(
+            InteractiveSecondFactorEnrollmentContext context,
+            CancellationToken cancellationToken
+        ) => throw new NotSupportedException();
+
+        public ValueTask<InteractiveSecondFactorSetup?> GetSetupOrDefaultAsync(
+            InteractiveSecondFactorEnrollmentContext context,
+            string enrollmentId,
+            CancellationToken cancellationToken
+        ) => throw new NotSupportedException();
+
+        public ValueTask<InteractiveSecondFactorEnrollmentResult> ConfirmAsync(
+            InteractiveSecondFactorEnrollmentContext context,
+            string enrollmentId,
+            Secret<char> response,
+            string name,
+            CancellationToken cancellationToken
+        ) => throw new NotSupportedException();
     }
 
     // Seeds the tenant settings first, because the tenant reads them when it is first served, then the client the tests
@@ -935,6 +975,47 @@ public class RedirectSignInTests
         );
 
         AssertSignedIn(codeResponse);
+    }
+
+    [Fact]
+    public async Task Callback_WhenAFactorIsRequiredAndAnEnrollerCanEnroll_HoldsTheSignInBehindARefreshingPage()
+    {
+        await using var factory = new RedirectConnectionApplicationFactory();
+        await SeedAsync(
+            factory,
+            new Dictionary<string, object> { [OpenIdSettingNames.MfaRequired] = true },
+            ["local", ConnectionName],
+            isEnabled: true,
+            TestRedirectConnectionStrategy.StrategyName,
+            CancellationToken.None
+        );
+        await using var host = factory.WithWebHostBuilder(builder =>
+            builder.ConfigureTestServices(serviceCollection =>
+            {
+                serviceCollection.AddSingleton<IInteractiveSecondFactor>(
+                    new ReachingSecondFactor(EnrollKind, isStandalone: true)
+                );
+                serviceCollection.AddSingleton<IInteractiveSecondFactorEnroller>(
+                    new EnrollingEnroller()
+                );
+            })
+        );
+        var client = CreateClient(host);
+        var (state, browserSecret) = await StartAsync(client, ReturnUrl, CancellationToken.None);
+
+        using var response = await GetCallbackAsync(
+            client,
+            CreateCallbackQuery(state),
+            browserSecret,
+            CancellationToken.None
+        );
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var body = await response.Content.ReadAsStringAsync(CancellationToken.None);
+        Assert.Contains($"<meta http-equiv=\"refresh\" content=\"0;url={LoginEnrollPath}", body);
+        Assert.Contains($"<a id=\"redirect-sign-in-continue\" href=\"{LoginEnrollPath}", body);
+        Assert.Null(ReadCookie(response, InteractiveLogin.SessionCookieName));
+        Assert.NotNull(ReadCookie(response, PendingCookieName));
     }
 
     [Theory]

@@ -225,12 +225,12 @@ public sealed class ResourceServerStoreTrackedResourceServerTests : IAsyncLifeti
         DbContext.ChangeTracker.Clear();
 
         Assert.True(removed);
-        var secrets = await Store.GetSecretsOrDefaultAsync(
+        var secrets = await Store.GetSecretsProjectionOrDefaultAsync(
             ResourceServerId,
             CancellationToken.None
         );
         Assert.NotNull(secrets);
-        Assert.Empty(secrets.Value);
+        Assert.Empty(secrets.Secrets);
     }
 
     #endregion

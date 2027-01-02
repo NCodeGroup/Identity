@@ -233,18 +233,6 @@ public interface IResourceServerStore : IStore<PersistedResourceServer>
     );
 
     /// <summary>
-    /// Attempts to get the collection of secrets owned by a resource server.
-    /// </summary>
-    /// <param name="resourceServerId">The opaque identifier of the resource server.</param>
-    /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
-    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing the
-    /// <see cref="PersistedResourceServerSecrets"/> if the resource server was found; otherwise <c>null</c>.</returns>
-    ValueTask<PersistedResourceServerSecrets?> GetSecretsOrDefaultAsync(
-        string resourceServerId,
-        CancellationToken cancellationToken
-    );
-
-    /// <summary>
     /// Attempts to get a single secret owned by a resource server.
     /// </summary>
     /// <param name="resourceServerId">The opaque identifier of the resource server.</param>

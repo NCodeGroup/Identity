@@ -729,24 +729,6 @@ internal class ResourceServerStore(
     }
 
     /// <inheritdoc />
-    public async ValueTask<PersistedResourceServerSecrets?> GetSecretsOrDefaultAsync(
-        string resourceServerId,
-        CancellationToken cancellationToken
-    )
-    {
-        var resourceServerEntity = await GetEntityOrDefaultAsync(
-            resourceServerId,
-            cancellationToken
-        );
-        if (resourceServerEntity is null)
-        {
-            return null;
-        }
-
-        return MapSecrets(resourceServerEntity);
-    }
-
-    /// <inheritdoc />
     public async ValueTask<PersistedResourceServerSecret?> GetSecretOrDefaultAsync(
         string resourceServerId,
         string secretId,

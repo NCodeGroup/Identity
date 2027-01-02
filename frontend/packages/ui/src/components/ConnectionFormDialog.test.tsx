@@ -78,7 +78,7 @@ describe('toOidcOptions, fromOidcOptions and parseOptionsFieldError', () => {
     ]);
   });
 
-  it('keeps the members of current the form does not edit', () => {
+  it('keeps the members of the current options that the form does not edit', () => {
     const options = toOidcOptions(oidcValues, {
       presented_tokens: { enabled: true },
       claim_mapping: { claims: { old: ['x'] }, trust_unmarked_email: true },

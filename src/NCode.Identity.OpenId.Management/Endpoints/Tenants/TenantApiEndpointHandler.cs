@@ -459,23 +459,55 @@ internal class TenantApiEndpointHandler(
     }
 
     /// <summary>
+    /// Maps a <see cref="PersistedTenant"/> to the <see cref="TenantSummaryProjection"/> that every representation of a
+    /// tenant is mapped from, whether a list or a single read produced it.
+    /// </summary>
+    /// <param name="tenant">The <see cref="PersistedTenant"/> to map.</param>
+    /// <returns>The mapped <see cref="TenantSummaryProjection"/>.</returns>
+    private static TenantSummaryProjection ToTenantSummaryProjection(PersistedTenant tenant) =>
+        new()
+        {
+            TenantId = tenant.TenantId,
+            TeamId = tenant.TeamId,
+            ConcurrencyToken = tenant.ConcurrencyToken,
+            Issuer = tenant.Issuer,
+            MtlsEndpointAliasAuthority = tenant.MtlsEndpointAliasAuthority,
+            IsDisabled = tenant.IsDisabled,
+            DisplayName = tenant.DisplayName,
+            Settings = tenant.Settings.Value,
+        };
+
+    /// <summary>
     /// Maps a <see cref="PersistedTenant"/> to its <see cref="TenantResource"/> representation, without its
     /// environment: the tenant's own state, as an audit record carries it.
     /// </summary>
     /// <param name="tenant">The <see cref="PersistedTenant"/> to map.</param>
     /// <returns>The mapped <see cref="TenantResource"/>.</returns>
-    internal static TenantResource ToTenantResource(PersistedTenant tenant) =>
+    internal static TenantResource ToTenantResource(PersistedTenant tenant)
+    {
+        var projection = ToTenantSummaryProjection(tenant);
+        return ToTenantResource(projection);
+    }
+
+    /// <summary>
+    /// Maps a <see cref="TenantSummaryProjection"/> to its <see cref="TenantResource"/> representation, without its
+    /// environment.
+    /// </summary>
+    /// <param name="tenant">The <see cref="TenantSummaryProjection"/> to map.</param>
+    /// <returns>The mapped <see cref="TenantResource"/>.</returns>
+    internal static TenantResource ToTenantResource(TenantSummaryProjection tenant) =>
         ToTenantResource(tenant, environment: null);
 
     /// <summary>
-    /// Maps a <see cref="PersistedTenant"/> to its <see cref="TenantResource"/> representation with its environment.
+    /// Maps a <see cref="TenantSummaryProjection"/> to its <see cref="TenantResource"/> representation with its
+    /// environment.
     /// </summary>
-    /// <param name="tenant">The <see cref="PersistedTenant"/> to map.</param>
+    /// <param name="tenant">The <see cref="TenantSummaryProjection"/> to map.</param>
     /// <param name="environment">The tenant's effective environment, or <see langword="null"/> when it cannot be
     /// determined.</param>
     /// <returns>The mapped <see cref="TenantResource"/>.</returns>
     internal static TenantResource ToTenantResource(
-        PersistedTenant tenant,
+        TenantSummaryProjection tenant,
         TenantEnvironmentResource? environment
     ) =>
         new()
@@ -491,8 +523,8 @@ internal class TenantApiEndpointHandler(
         };
 
     /// <summary>
-    /// Creates a mapper from a <see cref="PersistedTenant"/> to its <see cref="TenantResource"/> that resolves each
-    /// tenant's effective environment under its team's effective settings, which it reads once for each team the
+    /// Creates a mapper from a <see cref="TenantSummaryProjection"/> to its <see cref="TenantResource"/> that resolves
+    /// each tenant's effective environment under its team's effective settings, which it reads once for each team the
     /// tenants belong to. When a team's stored settings cannot be honored, the mapper leaves the environment of that
     /// team's tenants unset rather than failing the request.
     /// </summary>
@@ -501,9 +533,9 @@ internal class TenantApiEndpointHandler(
     /// <returns>The mapper.</returns>
     // See ADR-1289.
     internal virtual async ValueTask<
-        Func<PersistedTenant, TenantResource>
+        Func<TenantSummaryProjection, TenantResource>
     > CreateTenantResourceMapperAsync(
-        IEnumerable<PersistedTenant> tenants,
+        IEnumerable<TenantSummaryProjection> tenants,
         CancellationToken cancellationToken
     )
     {
@@ -553,7 +585,7 @@ internal class TenantApiEndpointHandler(
     // A tenant whose settings need repair is still listed, so its environment is best-effort (ADR-1245, ADR-1289).
     internal virtual TenantEnvironmentResource? ResolveEnvironment(
         IReadOnlySettingCollection teamSettings,
-        PersistedTenant tenant
+        TenantSummaryProjection tenant
     )
     {
         IReadOnlySettingCollection tenantSettings;
@@ -563,7 +595,7 @@ internal class TenantApiEndpointHandler(
                 teamSettings,
                 OpenIdSettingScopes.Tenant,
                 tenant.TenantId,
-                tenant.Settings.Value
+                tenant.Settings
             );
         }
         catch (UnreadableSettingsException exception)
@@ -671,7 +703,7 @@ internal class TenantApiEndpointHandler(
 
         // The page is fetched only after authorization, so the teams' settings are read with it, never for a caller who
         // may not list tenants.
-        Func<PersistedTenant, TenantResource> toTenantResource = ToTenantResource;
+        Func<TenantSummaryProjection, TenantResource> toTenantResource = ToTenantResource;
 
         // Listing tenants across teams is platform authority: a global admin or an assignment at the platform node
         // lists them, and nothing beneath the platform does.
@@ -686,7 +718,10 @@ internal class TenantApiEndpointHandler(
                 );
                 var store = storeManager.GetStore<ITenantStore>();
                 var pageRequest = new PageRequest { Cursor = cursor, Limit = effectiveLimit };
-                var page = await store.GetPageAsync(pageRequest, cancellationToken);
+                var page = await store.GetSummaryProjectionPageAsync(
+                    pageRequest,
+                    cancellationToken
+                );
                 toTenantResource = await CreateTenantResourceMapperAsync(
                     page.Items,
                     cancellationToken
@@ -718,7 +753,7 @@ internal class TenantApiEndpointHandler(
     )
     {
         var effectiveLimit = NormalizeLimit(limit);
-        Func<PersistedTenant, TenantResource> toTenantResource = ToTenantResource;
+        Func<TenantSummaryProjection, TenantResource> toTenantResource = ToTenantResource;
 
         var teamNode = GetTeamNode(httpContext, teamId);
         return await ProcessListAsync(
@@ -731,7 +766,11 @@ internal class TenantApiEndpointHandler(
                 );
                 var store = storeManager.GetStore<ITenantStore>();
                 var pageRequest = new PageRequest { Cursor = cursor, Limit = effectiveLimit };
-                var page = await store.GetPageAsync(teamId, pageRequest, cancellationToken);
+                var page = await store.GetSummaryProjectionPageAsync(
+                    teamId,
+                    pageRequest,
+                    cancellationToken
+                );
                 toTenantResource = await CreateTenantResourceMapperAsync(
                     page.Items,
                     cancellationToken
@@ -772,11 +811,9 @@ internal class TenantApiEndpointHandler(
             },
             async (persistedTenant, token) =>
             {
-                var toTenantResource = await CreateTenantResourceMapperAsync(
-                    [persistedTenant],
-                    token
-                );
-                return toTenantResource(persistedTenant);
+                var projection = ToTenantSummaryProjection(persistedTenant);
+                var toTenantResource = await CreateTenantResourceMapperAsync([projection], token);
+                return toTenantResource(projection);
             },
             cancellationToken
         );
@@ -982,8 +1019,12 @@ internal class TenantApiEndpointHandler(
             );
         }
 
-        var toTenantResource = await CreateTenantResourceMapperAsync([tenant], cancellationToken);
-        var resource = toTenantResource(tenant);
+        var projection = ToTenantSummaryProjection(tenant);
+        var toTenantResource = await CreateTenantResourceMapperAsync(
+            [projection],
+            cancellationToken
+        );
+        var resource = toTenantResource(projection);
 
         httpContext.Response.Headers.ETag = ManagementEntityTags.Format(tenant.ConcurrencyToken);
         return TypedResults.Created($"/tenants/{tenant.TenantId}", resource);

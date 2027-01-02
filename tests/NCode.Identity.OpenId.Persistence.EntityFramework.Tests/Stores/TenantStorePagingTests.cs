@@ -7,6 +7,7 @@ using Microsoft.Extensions.DependencyInjection;
 using NCode.Identity.OpenId.Persistence.DataContracts;
 using NCode.Identity.Persistence;
 using NCode.Identity.Persistence.Stores;
+using NCode.Identity.Secrets.Persistence.DataContracts;
 
 namespace NCode.Identity.OpenId.Persistence.EntityFramework.Stores;
 
@@ -54,6 +55,7 @@ public sealed class TenantStorePagingTests : IAsyncLifetime
             Settings = JsonSerializer.SerializeToElement(
                 new Dictionary<string, object> { ["index"] = index }
             ),
+            Secrets = [new PersistedSecretBuilder { SecretId = $"secret-of-{tenantId}" }.Build()],
         }.Build();
 
     private async ValueTask SeedAsync(int count, CancellationToken cancellationToken)
@@ -108,32 +110,37 @@ public sealed class TenantStorePagingTests : IAsyncLifetime
 
     #endregion
 
-    #region Team Tests
+    #region GetPageAsync Tests
 
     [Fact]
-    public async Task GetPageAsync_WithATeam_ReturnsOnlyItsTenants()
+    public async Task GetPageAsync_WhenTheListSpansPages_ReturnsEveryTenantWithItsSecrets()
     {
-        await SeedTwoTeamsAsync(CancellationToken.None);
+        await SeedAsync(3, CancellationToken.None);
 
         var seen = new List<string>();
         string? cursor = null;
         do
         {
             var page = await Store.GetPageAsync(
-                "TEAM-A",
                 new PageRequest { Cursor = cursor, Limit = 2 },
                 CancellationToken.None
             );
             foreach (var tenant in page.Items)
             {
-                Assert.Equal("team-a", tenant.TeamId);
+                Assert.Equal("platform", tenant.TeamId);
+                var secret = Assert.Single(tenant.Secrets.Value);
+                Assert.Equal($"secret-of-{tenant.TenantId}", secret.SecretId);
                 seen.Add(tenant.TenantId);
             }
             cursor = page.NextCursor;
         } while (cursor is not null);
 
-        Assert.Equal(["a-tenant-1", "a-tenant-2", "a-tenant-3"], seen);
+        Assert.Equal(["tenant-1", "tenant-2", "tenant-3"], seen);
     }
+
+    #endregion
+
+    #region Team Tests
 
     [Fact]
     public async Task GetSettingsPageAsync_WithATeam_TraversesOnlyItsTenants()

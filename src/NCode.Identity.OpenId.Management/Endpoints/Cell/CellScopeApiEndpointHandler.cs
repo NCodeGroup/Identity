@@ -153,7 +153,7 @@ internal class CellScopeApiEndpointHandler(
         await using var storeManager = await StoreManagerFactory.CreateAsync(cancellationToken);
         var store = storeManager.GetStore<ITenantStore>();
         var pageRequest = new PageRequest { Cursor = cursor, Limit = effectiveLimit };
-        var page = await store.GetPageAsync(pageRequest, cancellationToken);
+        var page = await store.GetSummaryProjectionPageAsync(pageRequest, cancellationToken);
         var items = page.Items.Select(TenantApiEndpointHandler.ToTenantResource).ToList();
         var collection = new CollectionResource<TenantResource>
         {

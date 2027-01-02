@@ -13,7 +13,8 @@ namespace NCode.Identity.OpenId.Persistence.DataContracts;
 /// the most common fixture value; <see cref="Build"/> copies the tenant and client identifiers into the nested settings
 /// and secrets documents, whose concurrency tokens come from <see cref="SettingsConcurrencyToken"/> and
 /// <see cref="SecretsConcurrencyToken"/>. <see cref="BuildSettings"/> and <see cref="BuildSecrets"/> build those
-/// documents alone.
+/// documents alone, and <see cref="BuildSummaryProjection"/> and <see cref="BuildConfigurationProjection"/> build the
+/// projections that a list and a configuration export read.
 /// </summary>
 [ExcludeFromCodeCoverage]
 public sealed record PersistedClientBuilder
@@ -108,6 +109,43 @@ public sealed record PersistedClientBuilder
             ClientId = ClientId,
             ConcurrencyToken = SecretsConcurrencyToken,
             Value = [.. Secrets],
+        };
+
+    /// <summary>
+    /// Builds the client's <see cref="ClientSummaryProjection"/> alone.
+    /// </summary>
+    /// <returns>
+    /// A new <see cref="ClientSummaryProjection"/> that carries the members a list of clients reads and neither the
+    /// client's <see cref="Settings"/> nor its <see cref="Secrets"/>.
+    /// </returns>
+    public ClientSummaryProjection BuildSummaryProjection() =>
+        new()
+        {
+            TenantId = TenantId,
+            ClientId = ClientId,
+            ConcurrencyToken = ConcurrencyToken,
+            IsDisabled = IsDisabled,
+            PrincipalId = PrincipalId,
+            OwningNodeType = OwningNodeType,
+            OwningNodeId = OwningNodeId,
+            ResourceServerId = ResourceServerId,
+        };
+
+    /// <summary>
+    /// Builds the client's <see cref="ClientConfigurationProjection"/> alone.
+    /// </summary>
+    /// <returns>
+    /// A new <see cref="ClientConfigurationProjection"/> that carries the client's <see cref="Settings"/> and none of
+    /// its <see cref="Secrets"/>.
+    /// </returns>
+    public ClientConfigurationProjection BuildConfigurationProjection() =>
+        new()
+        {
+            ClientId = ClientId,
+            IsDisabled = IsDisabled,
+            OwningNodeType = OwningNodeType,
+            ResourceServerId = ResourceServerId,
+            Settings = Settings,
         };
 
     /// <summary>

@@ -13,7 +13,7 @@ namespace NCode.Identity.OpenId.Persistence.DataContracts;
 /// the most common fixture value; <see cref="Build"/> copies the tenant identifier into the nested settings and secrets
 /// documents, whose concurrency tokens come from <see cref="SettingsConcurrencyToken"/> and
 /// <see cref="SecretsConcurrencyToken"/>. <see cref="BuildSettings"/> and <see cref="BuildSecrets"/> build those
-/// documents alone.
+/// documents alone, and <see cref="BuildSummaryProjection"/> builds the projection that a list of tenants reads.
 /// </summary>
 [ExcludeFromCodeCoverage]
 public sealed record PersistedTenantBuilder
@@ -101,6 +101,26 @@ public sealed record PersistedTenantBuilder
             TenantId = TenantId,
             ConcurrencyToken = SecretsConcurrencyToken,
             Value = [.. Secrets],
+        };
+
+    /// <summary>
+    /// Builds the tenant's <see cref="TenantSummaryProjection"/> alone.
+    /// </summary>
+    /// <returns>
+    /// A new <see cref="TenantSummaryProjection"/> that carries the members a list of tenants reads and none of the
+    /// tenant's <see cref="Secrets"/>.
+    /// </returns>
+    public TenantSummaryProjection BuildSummaryProjection() =>
+        new()
+        {
+            TenantId = TenantId,
+            TeamId = TeamId,
+            ConcurrencyToken = ConcurrencyToken,
+            Issuer = Issuer,
+            MtlsEndpointAliasAuthority = MtlsEndpointAliasAuthority,
+            IsDisabled = IsDisabled,
+            DisplayName = DisplayName ?? TenantId,
+            Settings = Settings,
         };
 
     /// <summary>

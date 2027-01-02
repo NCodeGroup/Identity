@@ -40,14 +40,16 @@ namespace NCode.Identity.OpenId.Accounts.AspNetIdentity;
 /// its writes commit immediately (they do not enlist in the OpenID unit of work). The user manager stores every user
 /// with a user name, a normalized user name and a security stamp, so a stored user without its user name or security
 /// stamp is malformed and reading it as a local account throws; an export also throws for a user without its normalized
-/// user name.
+/// user name. A page's cursor is the last account's identifier, which <see cref="IPageCursorProtector"/> protects, so a
+/// cursor that it did not issue for this store starts the list.
 /// </remarks>
 /// <typeparam name="TUser">The ASP.NET Core Identity user type.</typeparam>
 internal sealed class AspNetIdentityLocalAccountStore<TUser>(
     IServiceScopeFactory serviceScopeFactory,
     IStoreProvider storeProvider,
     AspNetIdentityDummyPasswordHash<TUser> dummyPasswordHash,
-    IAmbientTenantAccessor ambientTenantAccessor
+    IAmbientTenantAccessor ambientTenantAccessor,
+    IPageCursorProtector cursorProtector
 ) : ILocalAccountStore, ILocalAccountTransferStore
     where TUser : IdentityUser, ITenantBoundUser, new()
 {
@@ -57,6 +59,11 @@ internal sealed class AspNetIdentityLocalAccountStore<TUser>(
     /// </summary>
     private const string LockoutUnsupportedMessage =
         "The configured ASP.NET Core Identity store does not support lockout, which is required to disable a local account.";
+
+    /// <summary>
+    /// The name of the collection that a page's cursor is bound to.
+    /// </summary>
+    private const string CursorCollection = nameof(AspNetIdentityLocalAccountStore<>);
 
     /// <summary>
     /// Maps an ASP.NET Core Identity user to a <see cref="PersistedLocalAccount"/>. The account is enabled unless the
@@ -467,6 +474,11 @@ internal sealed class AspNetIdentityLocalAccountStore<TUser>(
     /// </summary>
     private IAmbientTenantAccessor AmbientTenantAccessor { get; } = ambientTenantAccessor;
 
+    /// <summary>
+    /// Gets the protector of the cursors that continue a page.
+    /// </summary>
+    private IPageCursorProtector CursorProtector { get; } = cursorProtector;
+
     /// <inheritdoc />
     public object? GetService(Type serviceType) => StoreProvider.GetService(serviceType);
 
@@ -798,13 +810,13 @@ internal sealed class AspNetIdentityLocalAccountStore<TUser>(
 
         var query = GetConnectionUsers(userManager, connectionId);
 
-        if (!string.IsNullOrEmpty(page.Cursor))
+        // A malformed cursor is treated as the start of the collection rather than a hard error.
+        if (CursorProtector.UnprotectText(CursorCollection, page.Cursor) is { } afterId)
         {
-            var cursor = page.Cursor;
             // Keyset by id; the untyped comparison is translated to a SQL range predicate by the provider (the database
             // collation, not an in-memory ordinal comparison, orders the page), so CA1309 does not apply here.
 #pragma warning disable CA1309
-            query = query.Where(user => string.Compare(user.Id, cursor) > 0);
+            query = query.Where(user => string.Compare(user.Id, afterId) > 0);
 #pragma warning restore CA1309
         }
 
@@ -823,7 +835,9 @@ internal sealed class AspNetIdentityLocalAccountStore<TUser>(
             items.Add(account);
         }
 
-        var nextCursor = hasMore ? items[^1].LocalAccountId : null;
+        var nextCursor = hasMore
+            ? CursorProtector.ProtectText(CursorCollection, items[^1].LocalAccountId)
+            : null;
         return new PagedResult<PersistedLocalAccount> { Items = items, NextCursor = nextCursor };
     }
 

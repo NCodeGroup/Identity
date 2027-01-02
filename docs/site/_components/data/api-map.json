@@ -14513,6 +14513,18 @@
       "package": "NCode.Identity.OpenId.Persistence.Abstractions"
     },
     {
+      "id": "ncode-identity-openid-persistence-datacontracts-clientconfigurationprojection",
+      "group": "ncode-identity-openid-persistence-abstractions",
+      "type": "ClientConfigurationProjection",
+      "member": null,
+      "signatures": [
+        "public sealed class ClientConfigurationProjection"
+      ],
+      "summary": "Contains a read projection of a client's configuration for a reader that copies clients without their credentials. It has no member for the client's secrets, so a holder can't mistake it for a client that owns none.",
+      "page": "/packages/openid/",
+      "package": "NCode.Identity.OpenId.Persistence.Abstractions"
+    },
+    {
       "id": "ncode-identity-openid-persistence-datacontracts-clientnameprojection",
       "group": "ncode-identity-openid-persistence-abstractions",
       "type": "ClientNameProjection",
@@ -14521,6 +14533,30 @@
         "public sealed class ClientNameProjection"
       ],
       "summary": "Contains a lightweight read projection of a client's principal and client identifier, without its settings, secrets or resource server, for a reader that names the client's principal.",
+      "page": "/packages/openid/",
+      "package": "NCode.Identity.OpenId.Persistence.Abstractions"
+    },
+    {
+      "id": "ncode-identity-openid-persistence-datacontracts-clientsummaryprojection",
+      "group": "ncode-identity-openid-persistence-abstractions",
+      "type": "ClientSummaryProjection",
+      "member": null,
+      "signatures": [
+        "public sealed class ClientSummaryProjection"
+      ],
+      "summary": "Contains a read projection of a client for a reader that lists clients. It has no member for the client's settings or secrets, so a holder can't mistake it for a client that owns none.",
+      "page": "/packages/openid/",
+      "package": "NCode.Identity.OpenId.Persistence.Abstractions"
+    },
+    {
+      "id": "ncode-identity-openid-persistence-datacontracts-connectionconfigurationprojection",
+      "group": "ncode-identity-openid-persistence-abstractions",
+      "type": "ConnectionConfigurationProjection",
+      "member": null,
+      "signatures": [
+        "public sealed class ConnectionConfigurationProjection"
+      ],
+      "summary": "Contains a read projection of a connection's configuration for a reader that copies connections without their credentials. It has no member for the connection's secrets, so a holder can't mistake it for a connection that owns none.",
       "page": "/packages/openid/",
       "package": "NCode.Identity.OpenId.Persistence.Abstractions"
     },
@@ -15173,6 +15209,18 @@
       "package": "NCode.Identity.OpenId.Persistence.Abstractions"
     },
     {
+      "id": "ncode-identity-openid-persistence-datacontracts-resourceserverconfigurationprojection",
+      "group": "ncode-identity-openid-persistence-abstractions",
+      "type": "ResourceServerConfigurationProjection",
+      "member": null,
+      "signatures": [
+        "public sealed class ResourceServerConfigurationProjection"
+      ],
+      "summary": "Contains a read projection of a resource server's configuration for a reader that copies resource servers without their credentials. It has no member for the resource server's secrets, so a holder can't mistake it for a resource server that owns none.",
+      "page": "/packages/openid/",
+      "package": "NCode.Identity.OpenId.Persistence.Abstractions"
+    },
+    {
       "id": "ncode-identity-openid-persistence-datacontracts-resourceserverscopeprojection",
       "group": "ncode-identity-openid-persistence-abstractions",
       "type": "ResourceServerScopeProjection",
@@ -15185,6 +15233,18 @@
       "package": "NCode.Identity.OpenId.Persistence.Abstractions"
     },
     {
+      "id": "ncode-identity-openid-persistence-datacontracts-resourceserversummaryprojection",
+      "group": "ncode-identity-openid-persistence-abstractions",
+      "type": "ResourceServerSummaryProjection",
+      "member": null,
+      "signatures": [
+        "public sealed class ResourceServerSummaryProjection"
+      ],
+      "summary": "Contains a read projection of a resource server for a reader that lists resource servers. It has no member for the resource server's settings or secrets, so a holder can't mistake it for a resource server that owns none.",
+      "page": "/packages/openid/",
+      "package": "NCode.Identity.OpenId.Persistence.Abstractions"
+    },
+    {
       "id": "ncode-identity-openid-persistence-datacontracts-tenantkeycustody",
       "group": "ncode-identity-openid-persistence-abstractions",
       "type": "TenantKeyCustody",
@@ -15193,6 +15253,18 @@
         "public static class TenantKeyCustody"
       ],
       "summary": "Contains the values of a tenant's key-custody fence, which says whether this cell may use the tenant's keys while a move to or from another cell is in flight. The set is closed: a move has two sides, and the cell holding the keys is the third state.",
+      "page": "/packages/openid/",
+      "package": "NCode.Identity.OpenId.Persistence.Abstractions"
+    },
+    {
+      "id": "ncode-identity-openid-persistence-datacontracts-tenantsummaryprojection",
+      "group": "ncode-identity-openid-persistence-abstractions",
+      "type": "TenantSummaryProjection",
+      "member": null,
+      "signatures": [
+        "public sealed class TenantSummaryProjection"
+      ],
+      "summary": "Contains a read projection of a tenant for a reader that lists tenants. It has no member for the tenant's secrets, so a holder can't mistake it for a tenant that owns none.",
       "page": "/packages/openid/",
       "package": "NCode.Identity.OpenId.Persistence.Abstractions"
     },
@@ -17208,7 +17280,7 @@
       "signatures": [
         "public static class PageCursorProtectorExtensions"
       ],
-      "summary": "Provides extension methods for `IPageCursorProtector`. The extensions are the form rule of a surrogate key's cursor position: the key as 16 big-endian bytes, and no key for anything else.",
+      "summary": "Provides extension methods for `IPageCursorProtector`. The extensions are the form rules of a cursor position: a surrogate key is its 16 big-endian bytes, a text key is its UTF-8 bytes, and anything else holds no key.",
       "page": "/packages/persistence/",
       "package": "NCode.Identity.Persistence.Abstractions"
     },
@@ -17220,7 +17292,7 @@
       "signatures": [
         "public readonly record struct PageRequest"
       ],
-      "summary": "Describes the pagination window for a keyset-paginated store query: the continuation cursor and the maximum number of items to return. It pairs with `PagedResult` on every `GetPageAsync` store method.",
+      "summary": "Describes the pagination window for a keyset-paginated store query: the continuation cursor and the maximum number of items to return. It pairs with `PagedResult` on every store's paged read.",
       "page": "/packages/persistence/",
       "package": "NCode.Identity.Persistence.Abstractions"
     },

@@ -52,11 +52,20 @@ resource identifier is never a `Guid`.
 A collection `GET` answers `CollectionResource<TResource>`, `{ items, continuationToken }`, and takes `?cursor=` and
 `?limit=`. `ManagementApiEndpointHandler` clamps the limit: `DefaultPageSize` is 50 and `MaxPageSize` is 100.
 
-Stores page through `GetPageAsync(PageRequest { Cursor, Limit }, ...)`, which returns `PagedResult<T>` (`Items`,
-`NextCursor`). `BaseStore` owns the keyset mechanics: it orders by the surrogate `Id`, fetches `limit + 1` rows,
-protects the last key into the cursor through `IPageCursorProtector`, which encrypts and authenticates it under the
-host's Data Protection key ring and binds it to the collection, and treats a cursor that is malformed, tampered with,
-from another collection or undecryptable as the start of the list. Each store supplies only its ordered query.
+Stores page through a method that takes a `PageRequest { Cursor, Limit }` and returns `PagedResult<T>` (`Items`,
+`NextCursor`), such as `GetPageAsync` or `GetSummaryProjectionPageAsync`. A store built on `BaseStore` orders a page by
+the surrogate `Id`, fetches `limit + 1` rows and protects the last key into the cursor through `IPageCursorProtector`,
+which encrypts and authenticates it under the host's Data Protection key ring and binds it to the collection, and treats
+a cursor that is malformed, tampered with, from another collection or undecryptable as the start of the list.
+`BaseStore.GetPageAsync` and `BuildPageAsync` page the entities such a store fetches, and
+`CoreBaseStore.GetProjectionPageAsync` the projections it selects. The audit record store lists newest first, and its
+protected cursor holds the event time and `Id` of the last record
+([ADR-1303](1303-audit-records-are-kept-in-an-indexed-store-that-each-replica-writes-in-batches.md)). The local account
+store over ASP.NET Core Identity orders by the user's identifier, its only key, and its protected cursor holds that
+identifier ([ADR-1051](1051-a-local-account-belongs-to-one-local-connection-behind-a-named-pluggable-store-seam.md)). A
+listing of the global directory takes a continuation and a limit: it orders by the normalized tenant or team identifier,
+which is its continuation, and the management API protects that continuation into the cursor
+([ADR-1537](1537-the-platform-console-reads-the-global-directorys-placements-moves-retired-names-and-feed-reads-through-the-control-plane-cell.md)).
 
 A list is authorized once per request, at its node or tenant scope, with `Operations.List`, never per item. Tenant-bound
 lists are confined by the persistence query filter under the route's tenant. The authority itself is the caller's role
@@ -98,7 +107,8 @@ no general query protocol.
 - A caller who needs a specific subset needs an explicit filter and store method added for it; the absence of a general
   query protocol is deliberate.
 - Smell: a create request that accepts an identifier outside the exceptions above, a list that authorizes per item, or a
-  store that orders by anything but the surrogate `Id` has drifted from this record.
+  paged list, other than those that Pages names, that orders by anything but the surrogate `Id` has drifted from this
+  record.
 
 ## References
 

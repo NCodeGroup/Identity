@@ -18,9 +18,9 @@ namespace NCode.Identity.OpenId.Persistence.Stores;
 public interface ISecretEnvelopeStore : IStore
 {
     /// <summary>
-    /// Gets a single page of the protected values of the secrets that an owner holds, ordered by their identifier,
-    /// using keyset (cursor) pagination. A tenant owner holds the secrets of the tenant, of its clients, of its
-    /// resource servers and of its connections; any other owner type, the platform included, holds none.
+    /// Gets a single page of the protected values of the secrets that an owner holds, ordered by their surrogate
+    /// identifier, using keyset (cursor) pagination. A tenant owner holds the secrets of the tenant, of its clients, of
+    /// its resource servers and of its connections; any other owner type, the platform included, holds none.
     /// </summary>
     /// <param name="owner">The <see cref="SecretOwner"/> whose secrets are read.</param>
     /// <param name="valuePrefixes">The texts that a protected value must start with to be returned, so that only the

@@ -105,6 +105,7 @@ public sealed class GrantStoreTests : IAsyncLifetime
         string? refreshTokenLineageId = null,
         string grantType = GrantType,
         string tenantId = TenantId,
+        string? clientId = null,
         string payload = "protected-payload"
     ) =>
         new()
@@ -114,7 +115,7 @@ public sealed class GrantStoreTests : IAsyncLifetime
             GrantId = grantId,
             ConcurrencyToken = string.Empty,
             TenantId = tenantId,
-            ClientId = null,
+            ClientId = clientId,
             SubjectId = subjectId,
             SessionId = sessionId,
             RefreshTokenLineageId = refreshTokenLineageId,
@@ -162,6 +163,45 @@ public sealed class GrantStoreTests : IAsyncLifetime
         var result = await Store.GetOrDefaultAsync("no-such-grant", CancellationToken.None);
 
         Assert.Null(result);
+    }
+
+    // A revocation tracks the grants it revokes without their tenant and client, which a read in the same unit of work
+    // maps.
+    [Fact]
+    public async Task GetOrDefaultAsync_WhenARevocationTrackedTheGrant_ReadsItWhole()
+    {
+        var clientStore = new ClientStore(
+            Mock.Of<IStoreProvider>(),
+            Provider.GetRequiredService<ISurrogateKeyGenerator>(),
+            TestPageCursorProtector.Instance,
+            DbContext,
+            TestCryptoServices.CreateResourceIdGenerator()
+        );
+        var client = new PersistedClientBuilder
+        {
+            TenantId = TenantId,
+            ClientId = "client-1",
+        }.Build();
+        await clientStore.AddAsync(client, CancellationToken.None);
+        await DbContext.SaveChangesAsync();
+
+        var grant = CreateGrant(refreshTokenLineageId: "lineage-1", clientId: "client-1");
+        await Store.AddAsync(grant, CancellationToken.None);
+        await DbContext.SaveChangesAsync();
+        DbContext.ChangeTracker.Clear();
+
+        var revokedWhen = DateTimeOffset.UnixEpoch.AddMinutes(1);
+        await Store.RevokeByRefreshTokenLineageAsync(
+            "lineage-1",
+            revokedWhen,
+            CancellationToken.None
+        );
+        var reloaded = await Store.GetOrDefaultAsync(GrantType, HashedKey, CancellationToken.None);
+
+        Assert.NotNull(reloaded);
+        Assert.Equal(TenantId, reloaded.TenantId);
+        Assert.Equal("client-1", reloaded.ClientId);
+        Assert.Equal(revokedWhen, reloaded.RevokedWhen);
     }
 
     #endregion

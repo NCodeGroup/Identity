@@ -675,6 +675,14 @@ public sealed class ClientApiEndpointHandlerTests : IAsyncLifetime
             Value = CreatePersistedSecret(secretId),
         };
 
+    private static ClientSummaryProjection CreateClientProjection() =>
+        new PersistedClientBuilder
+        {
+            TenantId = TenantId,
+            ClientId = ClientId,
+            ConcurrencyToken = "client-ct",
+        }.BuildSummaryProjection();
+
     private static PersistedClient CreateClient(string concurrencyToken) =>
         CreateClient(concurrencyToken, EmptyObject());
 
@@ -1688,11 +1696,16 @@ public sealed class ClientApiEndpointHandlerTests : IAsyncLifetime
         SetupAuthorization(AuthorizationResult.Success());
         SetupStore();
         MockClientStore
-            .Setup(x => x.GetPageAsync(It.IsAny<PageRequest>(), It.IsAny<CancellationToken>()))
+            .Setup(x =>
+                x.GetSummaryProjectionPageAsync(
+                    It.IsAny<PageRequest>(),
+                    It.IsAny<CancellationToken>()
+                )
+            )
             .ReturnsAsync(
-                new PagedResult<PersistedClient>
+                new PagedResult<ClientSummaryProjection>
                 {
-                    Items = [CreateClient("client-ct")],
+                    Items = [CreateClientProjection()],
                     NextCursor = "next",
                 }
             )
@@ -1721,16 +1734,16 @@ public sealed class ClientApiEndpointHandlerTests : IAsyncLifetime
         SetupStore();
         MockClientStore
             .Setup(x =>
-                x.GetPageByResourceServerAsync(
+                x.GetSummaryProjectionPageByResourceServerAsync(
                     "rs-1",
                     It.IsAny<PageRequest>(),
                     It.IsAny<CancellationToken>()
                 )
             )
             .ReturnsAsync(
-                new PagedResult<PersistedClient>
+                new PagedResult<ClientSummaryProjection>
                 {
-                    Items = [CreateClient("client-ct")],
+                    Items = [CreateClientProjection()],
                     NextCursor = null,
                 }
             )
@@ -1784,7 +1797,7 @@ public sealed class ClientApiEndpointHandlerTests : IAsyncLifetime
         SetupStore();
         MockClientStore
             .Setup(x =>
-                x.GetPageByOwningNodeAsync(
+                x.GetSummaryProjectionPageByOwningNodeAsync(
                     ResourceNodeTypes.Team,
                     "team-1",
                     It.IsAny<PageRequest>(),
@@ -1792,9 +1805,9 @@ public sealed class ClientApiEndpointHandlerTests : IAsyncLifetime
                 )
             )
             .ReturnsAsync(
-                new PagedResult<PersistedClient>
+                new PagedResult<ClientSummaryProjection>
                 {
-                    Items = [CreateClient("client-ct")],
+                    Items = [CreateClientProjection()],
                     NextCursor = "next",
                 }
             )

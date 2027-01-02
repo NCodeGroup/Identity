@@ -24,6 +24,70 @@ internal class ClientStore(
     ICryptoService cryptoService
 ) : CoreBaseStoreWithResourceId<PersistedClient, ClientEntity>, IClientStore
 {
+    /// <summary>
+    /// Gets the settings document of a client, with the surrogate key that a page continues from. The query neither
+    /// joins nor tracks the secrets.
+    /// </summary>
+    private static Expression<
+        Func<ClientEntity, ProjectionRow<PersistedClientSettings>>
+    > SettingsRow { get; } =
+        client => new ProjectionRow<PersistedClientSettings>
+        {
+            Id = client.Id,
+            Projection = new PersistedClientSettings
+            {
+                TenantId = client.Tenant.TenantId,
+                ClientId = client.ClientId,
+                ConcurrencyToken = client.SettingsConcurrencyToken,
+                Value = client.SettingsJson,
+            },
+        };
+
+    /// <summary>
+    /// Gets the columns that a list of clients reads, with the surrogate key that a page continues from. The query
+    /// neither joins nor tracks the secrets.
+    /// </summary>
+    private static Expression<
+        Func<ClientEntity, ProjectionRow<ClientSummaryProjection>>
+    > SummaryRow { get; } =
+        client => new ProjectionRow<ClientSummaryProjection>
+        {
+            Id = client.Id,
+            Projection = new ClientSummaryProjection
+            {
+                TenantId = client.Tenant.TenantId,
+                ClientId = client.ClientId,
+                ConcurrencyToken = client.ConcurrencyToken,
+                IsDisabled = client.IsDisabled,
+                PrincipalId = client.PrincipalId,
+                OwningNodeType = client.OwningNodeType,
+                OwningNodeId = client.OwningNodeId,
+                ResourceServerId =
+                    client.ResourceServer == null ? null : client.ResourceServer.ResourceServerId,
+            },
+        };
+
+    /// <summary>
+    /// Gets the columns that a copy of a client's configuration reads, with the surrogate key that a page continues
+    /// from. The query neither joins nor tracks the secrets.
+    /// </summary>
+    private static Expression<
+        Func<ClientEntity, ProjectionRow<ClientConfigurationProjection>>
+    > ConfigurationRow { get; } =
+        client => new ProjectionRow<ClientConfigurationProjection>
+        {
+            Id = client.Id,
+            Projection = new ClientConfigurationProjection
+            {
+                ClientId = client.ClientId,
+                IsDisabled = client.IsDisabled,
+                OwningNodeType = client.OwningNodeType,
+                ResourceServerId =
+                    client.ResourceServer == null ? null : client.ResourceServer.ResourceServerId,
+                Settings = client.SettingsJson,
+            },
+        };
+
     /// <inheritdoc />
     protected override IStoreProvider StoreProvider { get; } = storeProvider;
 
@@ -117,8 +181,17 @@ internal class ClientStore(
         CancellationToken cancellationToken
     )
     {
-        return GetLocalOrDefault(predicate)
-            ?? await QueryClients().FirstOrDefaultAsync(predicate, cancellationToken);
+        var tracked = GetLocalOrDefault(predicate);
+        if (tracked is null)
+        {
+            return await QueryClients().FirstOrDefaultAsync(predicate, cancellationToken);
+        }
+
+        // A client that another store tracked, such as the client of a grant, lacks what QueryClients includes.
+        await LoadReferenceAsync(tracked, client => client.Tenant, cancellationToken);
+        await LoadReferenceAsync(tracked, client => client.ResourceServer, cancellationToken);
+        await LoadSecretsAsync(tracked, client => client.Secrets, cancellationToken);
+        return tracked;
     }
 
     /// <inheritdoc />
@@ -142,16 +215,7 @@ internal class ClientStore(
     )
     {
         var query = QueryClients();
-        return await GetEntityPageAsync(query, afterId, take, cancellationToken);
-    }
 
-    private static async ValueTask<IReadOnlyList<ClientEntity>> GetEntityPageAsync(
-        IQueryable<ClientEntity> query,
-        Guid? afterId,
-        int take,
-        CancellationToken cancellationToken
-    )
-    {
         if (afterId is { } id)
         {
             query = query.Where(client => client.Id > id);
@@ -166,72 +230,43 @@ internal class ClientStore(
         CancellationToken cancellationToken
     )
     {
-        var query = DbContext.Clients.AsNoTracking();
-
-        if (DecodeCursor(page.Cursor) is { } afterId)
-        {
-            query = query.Where(client => client.Id > afterId);
-        }
-
-        // Fetch one extra row so a full page signals that another page exists.
-        var rows = await query
-            .OrderBy(client => client.Id)
-            .Take(page.Limit + 1)
-            .Select(client => new
-            {
-                client.Id,
-                TenantId = client.Tenant.TenantId,
-                client.ClientId,
-                client.SettingsConcurrencyToken,
-                client.SettingsJson,
-            })
-            .ToListAsync(cancellationToken);
-
-        var hasMore = rows.Count > page.Limit;
-        var count = hasMore ? page.Limit : rows.Count;
-
-        var items = new List<PersistedClientSettings>(count);
-        for (var index = 0; index < count; index++)
-        {
-            var row = rows[index];
-            var persistedClientSettings = new PersistedClientSettings
-            {
-                TenantId = row.TenantId,
-                ClientId = row.ClientId,
-                ConcurrencyToken = row.SettingsConcurrencyToken,
-                Value = row.SettingsJson,
-            };
-            items.Add(persistedClientSettings);
-        }
-
-        var nextCursor = hasMore ? EncodeCursor(rows[count - 1].Id) : null;
-
-        return new PagedResult<PersistedClientSettings> { Items = items, NextCursor = nextCursor };
+        var rows = DbContext.Clients.Select(SettingsRow);
+        return await GetProjectionPageAsync(rows, page, cancellationToken);
     }
 
     /// <inheritdoc />
-    public async ValueTask<PagedResult<PersistedClient>> GetPageByResourceServerAsync(
+    public async ValueTask<PagedResult<ClientSummaryProjection>> GetSummaryProjectionPageAsync(
+        PageRequest page,
+        CancellationToken cancellationToken
+    )
+    {
+        var rows = DbContext.Clients.Select(SummaryRow);
+        return await GetProjectionPageAsync(rows, page, cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public async ValueTask<
+        PagedResult<ClientSummaryProjection>
+    > GetSummaryProjectionPageByResourceServerAsync(
         string resourceServerId,
         PageRequest page,
         CancellationToken cancellationToken
     )
     {
         var normalizedResourceServerId = Normalize(resourceServerId);
-        var query = QueryClients()
-            .Where(client =>
+        var rows = DbContext
+            .Clients.Where(client =>
                 client.ResourceServer != null
                 && client.ResourceServer.NormalizedResourceServerId == normalizedResourceServerId
-            );
-
-        // Fetch one extra row so a full page signals that another page exists.
-        var afterId = DecodeCursor(page.Cursor);
-        var entities = await GetEntityPageAsync(query, afterId, page.Limit + 1, cancellationToken);
-
-        return await BuildPageAsync(entities, page.Limit, cancellationToken);
+            )
+            .Select(SummaryRow);
+        return await GetProjectionPageAsync(rows, page, cancellationToken);
     }
 
     /// <inheritdoc />
-    public async ValueTask<PagedResult<PersistedClient>> GetPageByOwningNodeAsync(
+    public async ValueTask<
+        PagedResult<ClientSummaryProjection>
+    > GetSummaryProjectionPageByOwningNodeAsync(
         string owningNodeType,
         string owningNodeId,
         PageRequest page,
@@ -239,17 +274,22 @@ internal class ClientStore(
     )
     {
         var normalizedOwningNodeId = Normalize(owningNodeId);
-        var query = QueryClients()
-            .Where(client =>
+        var rows = DbContext
+            .Clients.Where(client =>
                 client.OwningNodeType == owningNodeType
                 && client.NormalizedOwningNodeId == normalizedOwningNodeId
-            );
+            )
+            .Select(SummaryRow);
+        return await GetProjectionPageAsync(rows, page, cancellationToken);
+    }
 
-        // Fetch one extra row so a full page signals that another page exists.
-        var afterId = DecodeCursor(page.Cursor);
-        var entities = await GetEntityPageAsync(query, afterId, page.Limit + 1, cancellationToken);
-
-        return await BuildPageAsync(entities, page.Limit, cancellationToken);
+    /// <inheritdoc />
+    public async ValueTask<
+        PagedResult<ClientConfigurationProjection>
+    > GetConfigurationProjectionPageAsync(PageRequest page, CancellationToken cancellationToken)
+    {
+        var rows = DbContext.Clients.Select(ConfigurationRow);
+        return await GetProjectionPageAsync(rows, page, cancellationToken);
     }
 
     /// <inheritdoc />

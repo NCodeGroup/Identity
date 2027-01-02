@@ -7,6 +7,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using NCode.Identity.OpenId.Accounts.DataContracts;
 using NCode.Identity.OpenId.Accounts.Stores;
+using NCode.Identity.OpenId.Persistence;
 using NCode.Identity.OpenId.Persistence.Tenants;
 using NCode.Identity.Persistence;
 using NCode.Identity.Persistence.Stores;
@@ -50,6 +51,7 @@ public sealed class AspNetIdentityLocalAccountStoreTransferTests : IAsyncLifetim
 
         var serviceCollection = new ServiceCollection();
         serviceCollection.AddSingleton<IAmbientTenantAccessor>(Accessor);
+        serviceCollection.AddSingleton<IPageCursorProtector>(TestPageCursorProtector.Instance);
         var databaseName = Guid.NewGuid().ToString("N");
         serviceCollection.AddDbContext<IdentityDbContext<TestTenantUser>>(options =>
             options.UseInMemoryDatabase(databaseName).AddInterceptors(SaveCounter)

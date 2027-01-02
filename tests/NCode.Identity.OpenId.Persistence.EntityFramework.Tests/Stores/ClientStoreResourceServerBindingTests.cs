@@ -148,37 +148,6 @@ public sealed class ClientStoreResourceServerBindingTests : IAsyncLifetime
         );
     }
 
-    [Fact]
-    public async Task GetPageByResourceServerAsync_ReturnsOnlyTheClientsThatActForIt()
-    {
-        await SeedTenantAndResourceServersAsync(CancellationToken.None);
-        await AddClientsAsync(
-            [
-                CreateClient("bound-1", ResourceServerId),
-                CreateClient("other", OtherResourceServerId),
-                CreateClient("ordinary", resourceServerId: null),
-                CreateClient("bound-2", ResourceServerId),
-                CreateClient("bound-3", ResourceServerId),
-            ],
-            CancellationToken.None
-        );
-
-        var seen = new List<string>();
-        string? cursor = null;
-        do
-        {
-            var page = await Store.GetPageByResourceServerAsync(
-                ResourceServerId,
-                new PageRequest { Cursor = cursor, Limit = 2 },
-                CancellationToken.None
-            );
-            seen.AddRange(page.Items.Select(client => client.ClientId));
-            cursor = page.NextCursor;
-        } while (cursor is not null);
-
-        Assert.Equal(["bound-1", "bound-2", "bound-3"], seen);
-    }
-
     #endregion
 
     #region ResourceServerStore Tests

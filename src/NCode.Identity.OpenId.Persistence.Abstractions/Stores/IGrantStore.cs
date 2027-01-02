@@ -14,8 +14,8 @@ namespace NCode.Identity.OpenId.Persistence.Stores;
 public interface IGrantStore : IStore<PersistedGrant>
 {
     /// <summary>
-    /// Gets a single page of <see cref="PersistedGrant"/> instances ordered by their identifier, using keyset (cursor)
-    /// pagination, selected by the supplied <see cref="GrantFilter"/>.
+    /// Gets a single page of <see cref="PersistedGrant"/> instances ordered by their surrogate identifier, using keyset
+    /// (cursor) pagination, selected by the supplied <see cref="GrantFilter"/>.
     /// </summary>
     /// <param name="filter">The criteria selecting which grants are returned; an empty filter returns all
     /// grants.</param>
@@ -31,8 +31,9 @@ public interface IGrantStore : IStore<PersistedGrant>
 
     /// <summary>
     /// Gets a single page of the <see cref="PersistedGrant"/> instances of the specified grant type that are not
-    /// revoked and whose expiration is at or before <paramref name="expiredAt"/>, ordered by their identifier using
-    /// keyset (cursor) pagination. A grant without an expiration and the grants of a disabled tenant are not returned.
+    /// revoked and whose expiration is at or before <paramref name="expiredAt"/>, ordered by their surrogate identifier
+    /// using keyset (cursor) pagination. A grant without an expiration and the grants of a disabled tenant are not
+    /// returned.
     /// </summary>
     /// <param name="grantType">The grant type of the grants that are returned.</param>
     /// <param name="expiredAt">The time at or before which the expiration of a grant selects it.</param>
@@ -146,8 +147,8 @@ public interface IGrantStore : IStore<PersistedGrant>
     );
 
     /// <summary>
-    /// Gets a single page of the protected payloads of the grants of a tenant, ordered by their identifier, using
-    /// keyset (cursor) pagination. It reads in the ambient tenant scope, which the caller opens for the tenant.
+    /// Gets a single page of the protected payloads of the grants of a tenant, ordered by their surrogate identifier,
+    /// using keyset (cursor) pagination. It reads in the ambient tenant scope, which the caller opens for the tenant.
     /// </summary>
     /// <param name="tenantId">The identifier of the tenant whose grants are read. An unknown tenant has none.</param>
     /// <param name="payloadPrefixes">The texts that a protected payload must start with to be returned, so that only

@@ -7,6 +7,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using NCode.Identity.OpenId.Accounts.DataContracts;
 using NCode.Identity.OpenId.Accounts.Stores;
+using NCode.Identity.OpenId.Persistence;
 using NCode.Identity.Persistence.Stores;
 
 namespace NCode.Identity.OpenId.Accounts.AspNetIdentity;
@@ -113,7 +114,8 @@ public sealed class AspNetIdentityLocalAccountStoreTests : IDisposable
                 scopeFactory.Object,
                 storeProvider.Object,
                 new AspNetIdentityDummyPasswordHash<TestTenantUser>(),
-                TenantAccessor
+                TenantAccessor,
+                TestPageCursorProtector.Instance
             ),
             userManager
         );
@@ -128,7 +130,8 @@ public sealed class AspNetIdentityLocalAccountStoreTests : IDisposable
             scopeFactory.Object,
             storeProvider.Object,
             new AspNetIdentityDummyPasswordHash<TestTenantUser>(),
-            TenantAccessor
+            TenantAccessor,
+            TestPageCursorProtector.Instance
         );
     }
 
@@ -1063,7 +1066,8 @@ public sealed class AspNetIdentityLocalAccountStoreTests : IDisposable
             scopeFactory.Object,
             storeProvider.Object,
             dummyPasswordHash,
-            TenantAccessor
+            TenantAccessor,
+            TestPageCursorProtector.Instance
         );
         var query = Array.Empty<string>();
 
@@ -1202,7 +1206,8 @@ public sealed class AspNetIdentityLocalAccountStoreTests : IDisposable
             scopeFactory.Object,
             storeProvider.Object,
             dummyPasswordHash,
-            TenantAccessor
+            TenantAccessor,
+            TestPageCursorProtector.Instance
         );
         var query = Array.Empty<string>();
 

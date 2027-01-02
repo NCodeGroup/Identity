@@ -17,7 +17,10 @@ public interface IPageCursorProtector
     /// </summary>
     /// <param name="collection">The name of the collection that the cursor pages. The cursor is bound to it.</param>
     /// <param name="position">The position where the page ends.</param>
-    /// <returns>The opaque cursor, which is safe to hand to a caller.</returns>
+    /// <returns>
+    /// The opaque cursor, which is safe to hand to a caller and has at least as many characters as
+    /// <paramref name="position"/> has bytes.
+    /// </returns>
     string Protect(string collection, ReadOnlySpan<byte> position);
 
     /// <summary>

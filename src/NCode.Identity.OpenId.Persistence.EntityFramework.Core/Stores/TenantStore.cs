@@ -49,6 +49,47 @@ internal class TenantStore(
             $"The '{nameof(RemoveOptionalTenantRowsOfTypeAsync)}' method could not be found."
         );
 
+    /// <summary>
+    /// Gets the settings document of a tenant, with the surrogate key that a page continues from. The query neither
+    /// joins nor tracks the secrets.
+    /// </summary>
+    private static Expression<
+        Func<TenantEntity, ProjectionRow<PersistedTenantSettings>>
+    > SettingsRow { get; } =
+        tenant => new ProjectionRow<PersistedTenantSettings>
+        {
+            Id = tenant.Id,
+            Projection = new PersistedTenantSettings
+            {
+                TenantId = tenant.TenantId,
+                ConcurrencyToken = tenant.SettingsConcurrencyToken,
+                Value = tenant.SettingsJson,
+            },
+        };
+
+    /// <summary>
+    /// Gets the columns that a list of tenants reads, with the surrogate key that a page continues from. The query
+    /// neither joins nor tracks the secrets.
+    /// </summary>
+    private static Expression<
+        Func<TenantEntity, ProjectionRow<TenantSummaryProjection>>
+    > SummaryRow { get; } =
+        tenant => new ProjectionRow<TenantSummaryProjection>
+        {
+            Id = tenant.Id,
+            Projection = new TenantSummaryProjection
+            {
+                TenantId = tenant.TenantId,
+                TeamId = tenant.Team.TeamId,
+                ConcurrencyToken = tenant.ConcurrencyToken,
+                Issuer = tenant.Issuer,
+                MtlsEndpointAliasAuthority = tenant.MtlsEndpointAliasAuthority,
+                IsDisabled = tenant.IsDisabled,
+                DisplayName = tenant.DisplayName,
+                Settings = tenant.SettingsJson,
+            },
+        };
+
     /// <inheritdoc />
     protected override IStoreProvider StoreProvider { get; } = storeProvider;
 
@@ -125,42 +166,32 @@ internal class TenantStore(
         };
     }
 
+    /// <summary>
+    /// Queries the tenants with the rows that their mapping needs: the owning team and the secrets.
+    /// </summary>
+    /// <returns>The query.</returns>
+    private IQueryable<TenantEntity> QueryTenants() =>
+        DbContext
+            .Tenants.Include(tenant => tenant.Team)
+            .Include(tenant => tenant.Secrets)
+                .ThenInclude(tenantSecret => tenantSecret.Secret);
+
     /// <inheritdoc />
     protected override async ValueTask<TenantEntity?> GetEntityOrDefaultAsync(
         Expression<Func<TenantEntity, bool>> predicate,
         CancellationToken cancellationToken
     )
     {
-        var local = GetLocalOrDefault(predicate);
-        if (local is not null)
+        var tracked = GetLocalOrDefault(predicate);
+        if (tracked is null)
         {
-            // A tenant another store tracked for scoping carries neither its team nor its secrets; the mapping needs
-            // both.
-            var entry = DbContext.Entry(local);
-            var teamReference = entry.Reference(tenant => tenant.Team);
-            if (!teamReference.IsLoaded)
-            {
-                await teamReference.LoadAsync(cancellationToken);
-            }
-
-            var secretsCollection = entry.Collection(tenant => tenant.Secrets);
-            if (!secretsCollection.IsLoaded)
-            {
-                await secretsCollection
-                    .Query()
-                    .Include(tenantSecret => tenantSecret.Secret)
-                    .LoadAsync(cancellationToken);
-                secretsCollection.IsLoaded = true;
-            }
-
-            return local;
+            return await QueryTenants().SingleOrDefaultAsync(predicate, cancellationToken);
         }
 
-        return await DbContext
-            .Tenants.Include(tenant => tenant.Team)
-            .Include(tenant => tenant.Secrets)
-                .ThenInclude(tenantSecret => tenantSecret.Secret)
-            .SingleOrDefaultAsync(predicate, cancellationToken);
+        // A tenant that another store tracked for scoping lacks what QueryTenants includes.
+        await LoadReferenceAsync(tracked, tenant => tenant.Team, cancellationToken);
+        await LoadSecretsAsync(tracked, tenant => tenant.Secrets, cancellationToken);
+        return tracked;
     }
 
     /// <inheritdoc />
@@ -183,11 +214,7 @@ internal class TenantStore(
         CancellationToken cancellationToken
     )
     {
-        var query = DbContext
-            .Tenants.Include(tenant => tenant.Team)
-            .Include(tenant => tenant.Secrets)
-                .ThenInclude(tenantSecret => tenantSecret.Secret)
-            .AsQueryable();
+        var query = QueryTenants();
 
         if (afterId is { } id)
         {
@@ -206,74 +233,8 @@ internal class TenantStore(
         CancellationToken cancellationToken
     )
     {
-        var query = DbContext.Tenants.AsNoTracking();
-
-        if (DecodeCursor(page.Cursor) is { } afterId)
-        {
-            query = query.Where(tenant => tenant.Id > afterId);
-        }
-
-        // Fetch one extra row so a full page signals that another page exists.
-        var rows = await query
-            .OrderBy(tenant => tenant.Id)
-            .Take(page.Limit + 1)
-            .Select(tenant => new
-            {
-                tenant.Id,
-                tenant.TenantId,
-                tenant.SettingsConcurrencyToken,
-                tenant.SettingsJson,
-            })
-            .ToListAsync(cancellationToken);
-
-        var hasMore = rows.Count > page.Limit;
-        var count = hasMore ? page.Limit : rows.Count;
-
-        var items = new List<PersistedTenantSettings>(count);
-        for (var index = 0; index < count; index++)
-        {
-            var row = rows[index];
-            var persistedTenantSettings = new PersistedTenantSettings
-            {
-                TenantId = row.TenantId,
-                ConcurrencyToken = row.SettingsConcurrencyToken,
-                Value = row.SettingsJson,
-            };
-            items.Add(persistedTenantSettings);
-        }
-
-        var nextCursor = hasMore ? EncodeCursor(rows[count - 1].Id) : null;
-
-        return new PagedResult<PersistedTenantSettings> { Items = items, NextCursor = nextCursor };
-    }
-
-    /// <inheritdoc />
-    // See ADR-1411.
-    public async ValueTask<PagedResult<PersistedTenant>> GetPageAsync(
-        string teamId,
-        PageRequest page,
-        CancellationToken cancellationToken
-    )
-    {
-        var normalizedTeamId = Normalize(teamId);
-        var query = DbContext
-            .Tenants.Include(tenant => tenant.Team)
-            .Include(tenant => tenant.Secrets)
-                .ThenInclude(tenantSecret => tenantSecret.Secret)
-            .Where(tenant => tenant.Team.NormalizedTeamId == normalizedTeamId);
-
-        if (DecodeCursor(page.Cursor) is { } afterId)
-        {
-            query = query.Where(tenant => tenant.Id > afterId);
-        }
-
-        // Fetch one extra row so a full page signals that another page exists.
-        var entities = await query
-            .OrderBy(tenant => tenant.Id)
-            .Take(page.Limit + 1)
-            .ToListAsync(cancellationToken);
-
-        return await BuildPageAsync(entities, page.Limit, cancellationToken);
+        var rows = DbContext.Tenants.Select(SettingsRow);
+        return await GetProjectionPageAsync(rows, page, cancellationToken);
     }
 
     /// <inheritdoc />
@@ -285,47 +246,68 @@ internal class TenantStore(
     )
     {
         var normalizedTeamId = Normalize(teamId);
-        var query = DbContext
-            .Tenants.AsNoTracking()
-            .Where(tenant => tenant.Team.NormalizedTeamId == normalizedTeamId);
+        var rows = DbContext
+            .Tenants.Where(tenant => tenant.Team.NormalizedTeamId == normalizedTeamId)
+            .Select(SettingsRow);
+        return await GetProjectionPageAsync(rows, page, cancellationToken);
+    }
 
-        if (DecodeCursor(page.Cursor) is { } afterId)
+    /// <inheritdoc />
+    public async ValueTask<PagedResult<TenantSummaryProjection>> GetSummaryProjectionPageAsync(
+        PageRequest page,
+        CancellationToken cancellationToken
+    )
+    {
+        var rows = DbContext.Tenants.Select(SummaryRow);
+        return await GetProjectionPageAsync(rows, page, cancellationToken);
+    }
+
+    /// <inheritdoc />
+    // See ADR-1411.
+    public async ValueTask<PagedResult<TenantSummaryProjection>> GetSummaryProjectionPageAsync(
+        string teamId,
+        PageRequest page,
+        CancellationToken cancellationToken
+    )
+    {
+        var normalizedTeamId = Normalize(teamId);
+        var rows = DbContext
+            .Tenants.Where(tenant => tenant.Team.NormalizedTeamId == normalizedTeamId)
+            .Select(SummaryRow);
+        return await GetProjectionPageAsync(rows, page, cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public async ValueTask<IReadOnlyList<TenantSummaryProjection>> GetSummaryProjectionsAsync(
+        IReadOnlyCollection<string> tenantIds,
+        CancellationToken cancellationToken
+    )
+    {
+        if (tenantIds.Count == 0)
         {
-            query = query.Where(tenant => tenant.Id > afterId);
+            return [];
         }
 
-        // Fetch one extra row so a full page signals that another page exists.
-        var rows = await query
+        var normalizedTenantIds = new List<string?>(tenantIds.Count);
+        foreach (var tenantId in tenantIds)
+        {
+            var normalizedTenantId = Normalize(tenantId);
+            normalizedTenantIds.Add(normalizedTenantId);
+        }
+
+        var rows = await DbContext
+            .Tenants.Where(tenant => normalizedTenantIds.Contains(tenant.NormalizedTenantId))
             .OrderBy(tenant => tenant.Id)
-            .Take(page.Limit + 1)
-            .Select(tenant => new
-            {
-                tenant.Id,
-                tenant.TenantId,
-                tenant.SettingsConcurrencyToken,
-                tenant.SettingsJson,
-            })
+            .Select(SummaryRow)
             .ToListAsync(cancellationToken);
 
-        var hasMore = rows.Count > page.Limit;
-        var count = hasMore ? page.Limit : rows.Count;
-
-        var items = new List<PersistedTenantSettings>(count);
-        for (var index = 0; index < count; index++)
+        var projections = new List<TenantSummaryProjection>(rows.Count);
+        foreach (var row in rows)
         {
-            var row = rows[index];
-            var persistedTenantSettings = new PersistedTenantSettings
-            {
-                TenantId = row.TenantId,
-                ConcurrencyToken = row.SettingsConcurrencyToken,
-                Value = row.SettingsJson,
-            };
-            items.Add(persistedTenantSettings);
+            projections.Add(row.Projection);
         }
 
-        var nextCursor = hasMore ? EncodeCursor(rows[count - 1].Id) : null;
-
-        return new PagedResult<PersistedTenantSettings> { Items = items, NextCursor = nextCursor };
+        return projections;
     }
 
     /// <inheritdoc />
@@ -345,32 +327,6 @@ internal class TenantStore(
         return await DbContext
             .Tenants.Where(tenant => tenant.Team.Path.StartsWith(teamPath))
             .LongCountAsync(cancellationToken);
-    }
-
-    /// <inheritdoc />
-    public async ValueTask<IReadOnlyList<PersistedTenant>> GetManyAsync(
-        IReadOnlyCollection<string> tenantIds,
-        CancellationToken cancellationToken
-    )
-    {
-        List<string?> normalizedTenantIds = [.. tenantIds.Select(Normalize)];
-        var entities = await DbContext
-            .Tenants.AsNoTracking()
-            .Include(tenant => tenant.Team)
-            .Include(tenant => tenant.Secrets)
-                .ThenInclude(tenantSecret => tenantSecret.Secret)
-            .Where(tenant => normalizedTenantIds.Contains(tenant.NormalizedTenantId))
-            .OrderBy(tenant => tenant.Id)
-            .ToListAsync(cancellationToken);
-
-        var tenants = new List<PersistedTenant>(entities.Count);
-        foreach (var entity in entities)
-        {
-            var mapped = await MapFromEntityAsync(entity, cancellationToken);
-            tenants.Add(mapped);
-        }
-
-        return tenants;
     }
 
     /// <inheritdoc />

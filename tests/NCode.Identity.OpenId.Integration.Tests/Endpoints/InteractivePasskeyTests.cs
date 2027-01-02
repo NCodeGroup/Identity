@@ -121,7 +121,12 @@ public partial class InteractivePasskeyTests
             cancellationToken
         );
         Assert.Equal(EnrollPath, location.AbsolutePath);
-        var page = await GetPageAsync(client, location.PathAndQuery, sessionCookie, cancellationToken);
+        var page = await GetPageAsync(
+            client,
+            location.PathAndQuery,
+            sessionCookie,
+            cancellationToken
+        );
         var match = OptionsRegex().Match(page);
         Assert.True(match.Success, page);
         return (location, HttpUtility.HtmlDecode(match.Groups[1].Value));
@@ -165,7 +170,11 @@ public partial class InteractivePasskeyTests
         CancellationToken cancellationToken
     )
     {
-        var (location, options) = await BeginEnrollmentAsync(client, sessionCookie, cancellationToken);
+        var (location, options) = await BeginEnrollmentAsync(
+            client,
+            sessionCookie,
+            cancellationToken
+        );
         var response = authenticator.CreateRegistrationResponse(options, Origin);
         return await PostRegistrationAsync(
             client,
@@ -177,7 +186,9 @@ public partial class InteractivePasskeyTests
         );
     }
 
-    private static async ValueTask<IReadOnlyList<PersistedLocalAccountCredential>> GetCredentialsAsync(
+    private static async ValueTask<
+        IReadOnlyList<PersistedLocalAccountCredential>
+    > GetCredentialsAsync(
         HostApplicationFactory factory,
         string localAccountId,
         CancellationToken cancellationToken
@@ -375,7 +386,11 @@ public partial class InteractivePasskeyTests
         CancellationToken cancellationToken
     )
     {
-        var localAccountId = await factory.SeedLocalAccountAsync(UserName, Password, cancellationToken);
+        var localAccountId = await factory.SeedLocalAccountAsync(
+            UserName,
+            Password,
+            cancellationToken
+        );
         var sessionCookie = await SignInAsync(client, cancellationToken);
         await RegisterAsync(client, authenticator, sessionCookie, "My passkey", cancellationToken);
         return localAccountId;
@@ -443,7 +458,11 @@ public partial class InteractivePasskeyTests
     {
         using var authenticator = new WebAuthnTestAuthenticator();
 
-        await AssertRefusedAsync(authenticator, rpIdOverride: "other.example", CancellationToken.None);
+        await AssertRefusedAsync(
+            authenticator,
+            rpIdOverride: "other.example",
+            CancellationToken.None
+        );
     }
 
     [Fact]
@@ -457,7 +476,13 @@ public partial class InteractivePasskeyTests
         var client = CreateClient(host);
         var sessionCookie = await SignInAsync(client, CancellationToken.None);
 
-        await RegisterAsync(client, authenticator, sessionCookie, "My passkey", CancellationToken.None);
+        await RegisterAsync(
+            client,
+            authenticator,
+            sessionCookie,
+            "My passkey",
+            CancellationToken.None
+        );
 
         var audited = Assert.Single(
             recorder.Events,
@@ -538,7 +563,13 @@ public partial class InteractivePasskeyTests
         );
         var client = CreateClient(factory);
         var sessionCookie = await SignInAsync(client, CancellationToken.None);
-        await RegisterAsync(client, authenticator, sessionCookie, "My passkey", CancellationToken.None);
+        await RegisterAsync(
+            client,
+            authenticator,
+            sessionCookie,
+            "My passkey",
+            CancellationToken.None
+        );
         var credential = Assert.Single(
             await GetCredentialsAsync(factory, localAccountId, CancellationToken.None)
         );
@@ -574,7 +605,13 @@ public partial class InteractivePasskeyTests
         );
         var client = CreateClient(factory);
         var sessionCookie = await SignInAsync(client, CancellationToken.None);
-        await RegisterAsync(client, authenticator, sessionCookie, "My passkey", CancellationToken.None);
+        await RegisterAsync(
+            client,
+            authenticator,
+            sessionCookie,
+            "My passkey",
+            CancellationToken.None
+        );
         var credential = Assert.Single(
             await GetCredentialsAsync(factory, localAccountId, CancellationToken.None)
         );
@@ -618,7 +655,13 @@ public partial class InteractivePasskeyTests
         );
         var client = CreateClient(factory);
         var sessionCookie = await SignInAsync(client, CancellationToken.None);
-        await RegisterAsync(client, authenticator, sessionCookie, "My passkey", CancellationToken.None);
+        await RegisterAsync(
+            client,
+            authenticator,
+            sessionCookie,
+            "My passkey",
+            CancellationToken.None
+        );
         var credential = Assert.Single(
             await GetCredentialsAsync(factory, localAccountId, CancellationToken.None)
         );
@@ -648,7 +691,13 @@ public partial class InteractivePasskeyTests
         );
         var otherCookie = await SignInAsync(client, CancellationToken.None);
         var sessionCookie = await SignInAsync(client, CancellationToken.None);
-        await RegisterAsync(client, authenticator, sessionCookie, "My passkey", CancellationToken.None);
+        await RegisterAsync(
+            client,
+            authenticator,
+            sessionCookie,
+            "My passkey",
+            CancellationToken.None
+        );
         var credential = Assert.Single(
             await GetCredentialsAsync(factory, localAccountId, CancellationToken.None)
         );
@@ -667,7 +716,11 @@ public partial class InteractivePasskeyTests
             client,
             ConfirmPath,
             otherCookie,
-            new Dictionary<string, string> { ["password"] = Password, ["ReturnUrl"] = SecurityPath },
+            new Dictionary<string, string>
+            {
+                ["password"] = Password,
+                ["ReturnUrl"] = SecurityPath,
+            },
             CancellationToken.None
         );
         var codePage = await GetPageAsync(client, confirmPage, otherCookie, CancellationToken.None);
@@ -678,7 +731,10 @@ public partial class InteractivePasskeyTests
             otherCookie,
             new Dictionary<string, string>
             {
-                ["code"] = authenticator.CreateAuthenticationResponse(ReadOptions(codePage), Origin),
+                ["code"] = authenticator.CreateAuthenticationResponse(
+                    ReadOptions(codePage),
+                    Origin
+                ),
                 ["ReturnUrl"] = SecurityPath,
             },
             CancellationToken.None
@@ -708,7 +764,11 @@ public partial class InteractivePasskeyTests
         await SeedRegisteredAccountAsync(factory, client, authenticator, CancellationToken.None);
         authenticator.SignCount = 1;
 
-        var sessionCookie = await SignInWithPasskeyAsync(client, authenticator, CancellationToken.None);
+        var sessionCookie = await SignInWithPasskeyAsync(
+            client,
+            authenticator,
+            CancellationToken.None
+        );
 
         var payload = await ReadIdTokenPayloadAsync(client, sessionCookie, CancellationToken.None);
         var amr = payload
@@ -816,7 +876,11 @@ public partial class InteractivePasskeyTests
         await SeedRegisteredAccountAsync(factory, client, authenticator, CancellationToken.None);
         authenticator.SignCount = 1;
 
-        var sessionCookie = await SignInWithPasskeyAsync(client, authenticator, CancellationToken.None);
+        var sessionCookie = await SignInWithPasskeyAsync(
+            client,
+            authenticator,
+            CancellationToken.None
+        );
 
         var page = await GetPageAsync(client, SecurityPath, sessionCookie, CancellationToken.None);
         Assert.Contains("data-moment=\"last-used\"", page, StringComparison.Ordinal);

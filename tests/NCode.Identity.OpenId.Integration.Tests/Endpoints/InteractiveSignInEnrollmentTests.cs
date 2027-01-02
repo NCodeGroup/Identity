@@ -39,7 +39,8 @@ public partial class InteractiveSignInEnrollmentTests
     private const string EnrollPath = "/account/login/enroll";
     private const string EnrollSetupPath = "/account/login/enroll/setup";
     private const string SecurityPath = "/account/security";
-    private const string MultiFactorAcr = "http://schemas.openid.net/pape/policies/2007/06/multi-factor";
+    private const string MultiFactorAcr =
+        "http://schemas.openid.net/pape/policies/2007/06/multi-factor";
     private const string PendingCookieName = "__Host-NCode.Identity.Interactive.PendingSignIn";
 
     #region Scaffolding
@@ -146,13 +147,7 @@ public partial class InteractiveSignInEnrollmentTests
         HttpClient client,
         CancellationToken cancellationToken
     ) =>
-        InteractiveLogin.SubmitLoginAsync(
-            client,
-            UserName,
-            Password,
-            ReturnUrl,
-            cancellationToken
-        );
+        InteractiveLogin.SubmitLoginAsync(client, UserName, Password, ReturnUrl, cancellationToken);
 
     // Posts the password form and returns the pending sign-in cookie of the enrollment it redirects to.
     private static async ValueTask<string> BeginSignInAsync(
@@ -226,7 +221,12 @@ public partial class InteractiveSignInEnrollmentTests
     )
     {
         var pendingCookie = await BeginSignInAsync(client, cancellationToken);
-        var chooser = await GetPendingPageAsync(client, EnrollPath, pendingCookie, cancellationToken);
+        var chooser = await GetPendingPageAsync(
+            client,
+            EnrollPath,
+            pendingCookie,
+            cancellationToken
+        );
         Assert.Contains("totp", chooser, StringComparison.Ordinal);
         var setupLocation = await ChooseKindAsync(client, pendingCookie, "totp", cancellationToken);
         var page = await GetPendingPageAsync(
@@ -360,7 +360,12 @@ public partial class InteractiveSignInEnrollmentTests
         await factory.SeedLocalAccountAsync(UserName, Password, CancellationToken.None);
         var client = CreateClient(factory);
         var pendingCookie = await BeginSignInAsync(client, CancellationToken.None);
-        var setupLocation = await ChooseKindAsync(client, pendingCookie, "passkey", CancellationToken.None);
+        var setupLocation = await ChooseKindAsync(
+            client,
+            pendingCookie,
+            "passkey",
+            CancellationToken.None
+        );
         var page = await GetPendingPageAsync(
             client,
             setupLocation.PathAndQuery,

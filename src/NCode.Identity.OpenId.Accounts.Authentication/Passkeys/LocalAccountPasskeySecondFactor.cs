@@ -467,9 +467,10 @@ internal sealed class LocalAccountPasskeySecondFactor(
         }
 
         var allowed = new List<WebAuthnStoredCredential>(passkeys.Count);
-        var candidates = new List<(PersistedLocalAccountCredential Credential, PasskeyCredentialData Data)>(
-            passkeys.Count
-        );
+        var candidates = new List<(
+            PersistedLocalAccountCredential Credential,
+            PasskeyCredentialData Data
+        )>(passkeys.Count);
         foreach (var passkey in passkeys)
         {
             if (LocalAccountCredentialLimits.IsSuspended(passkey.Credential))

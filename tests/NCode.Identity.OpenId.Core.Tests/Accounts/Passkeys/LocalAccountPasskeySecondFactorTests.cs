@@ -116,10 +116,9 @@ public sealed class LocalAccountPasskeySecondFactorTests : BaseSignedInAccountTe
 
     private void SetupTake(params bool[] results)
     {
-        var setup = MockPendingEnrollments
-            .SetupSequence(x =>
-                x.TakeAsync(MockContext.Object, Owner, FlowId, It.IsAny<CancellationToken>())
-            );
+        var setup = MockPendingEnrollments.SetupSequence(x =>
+            x.TakeAsync(MockContext.Object, Owner, FlowId, It.IsAny<CancellationToken>())
+        );
         foreach (var result in results)
             setup.ReturnsAsync(result);
     }
@@ -226,7 +225,10 @@ public sealed class LocalAccountPasskeySecondFactorTests : BaseSignedInAccountTe
     private static PasskeyCredentialData ReadData(PersistedLocalAccountCredential credential) =>
         TotpTestData
             .CreateSerializer()
-            .Deserialize<PasskeyCredentialData>(credential.Data, PasskeyJsonContext.Default.Options);
+            .Deserialize<PasskeyCredentialData>(
+                credential.Data,
+                PasskeyJsonContext.Default.Options
+            );
 
     // The response the authenticator gives to the options of an assertion that carry the challenge.
     private string CreateResponse(WebAuthnTestAuthenticator authenticator, byte[] challenge)
@@ -249,7 +251,10 @@ public sealed class LocalAccountPasskeySecondFactorTests : BaseSignedInAccountTe
         MockCredentialStore.SetupCredentials(() => credentials);
     }
 
-    private async ValueTask<InteractiveSecondFactorCompleteResult> CompleteAsync(string response, CancellationToken cancellationToken)
+    private async ValueTask<InteractiveSecondFactorCompleteResult> CompleteAsync(
+        string response,
+        CancellationToken cancellationToken
+    )
     {
         using var secret = Secret.Create(response.AsSpan());
         return await Factor.CompleteAsync(
@@ -356,7 +361,10 @@ public sealed class LocalAccountPasskeySecondFactorTests : BaseSignedInAccountTe
         SetupSuccessRecorded();
         Authenticator.SignCount = 7;
 
-        var result = await CompleteAsync(CreateResponse(Authenticator, Challenge), CancellationToken.None);
+        var result = await CompleteAsync(
+            CreateResponse(Authenticator, Challenge),
+            CancellationToken.None
+        );
 
         Assert.True(result.IsAccepted);
         Assert.Equal(["pop", "user", "mfa"], result.AuthenticationMethods);
@@ -399,7 +407,10 @@ public sealed class LocalAccountPasskeySecondFactorTests : BaseSignedInAccountTe
         SetupSaveChanges();
         SetupFailureRecorded(InteractiveSecondFactorErrors.SignatureCounterNotAdvanced);
 
-        var result = await CompleteAsync(CreateResponse(Authenticator, Challenge), CancellationToken.None);
+        var result = await CompleteAsync(
+            CreateResponse(Authenticator, Challenge),
+            CancellationToken.None
+        );
 
         Assert.Equal(InteractiveSecondFactorErrors.SignatureCounterNotAdvanced, result.Error);
         Assert.Equal(1, passkey.FailureCount);

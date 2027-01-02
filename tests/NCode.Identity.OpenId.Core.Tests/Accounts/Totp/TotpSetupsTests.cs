@@ -19,7 +19,10 @@ public sealed class TotpSetupsTests
     {
         using var setup = TotpSetups.Create(Secret, "Acme", "user");
 
-        Assert.Equal("GEZD GNBV GY3T QOJQ GEZD GNBV GY3T QOJQ", setup.SetupKey!.Reveal().ToString());
+        Assert.Equal(
+            "GEZD GNBV GY3T QOJQ GEZD GNBV GY3T QOJQ",
+            setup.SetupKey!.Reveal().ToString()
+        );
     }
 
     [Theory]

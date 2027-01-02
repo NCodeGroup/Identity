@@ -146,10 +146,16 @@ public sealed class LocalAccountInteractiveSecondFactorManagerTests : BaseSigned
     public async Task ListOrDefaultAsync_RecoveryCodes_CountsTheCodesLeft()
     {
         SetupAccount(CreateAccount());
-        var codes = TotpTestData.CreateCredential("credential-1", kind: SecondFactorKinds.RecoveryCode);
+        var codes = TotpTestData.CreateCredential(
+            "credential-1",
+            kind: SecondFactorKinds.RecoveryCode
+        );
         codes.Data = TotpTestData
             .CreateSerializer()
-            .Serialize(new RecoveryCodeData(["hash-1", "hash-2", "hash-3"]), RecoveryCodeJsonContext.Default.Options);
+            .Serialize(
+                new RecoveryCodeData(["hash-1", "hash-2", "hash-3"]),
+                RecoveryCodeJsonContext.Default.Options
+            );
         var totp = TotpTestData.CreateCredential("credential-2");
         MockCredentialStore.SetupCredentials(() => [codes, totp]);
 

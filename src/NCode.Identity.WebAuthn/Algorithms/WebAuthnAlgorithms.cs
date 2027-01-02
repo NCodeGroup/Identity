@@ -36,10 +36,10 @@ internal static class WebAuthnAlgorithms
     /// </summary>
     /// <returns>The four algorithms.</returns>
     public static IReadOnlyList<IWebAuthnSignatureAlgorithm> CreateDefaults() =>
-    [
-        new EcdsaWebAuthnAlgorithm(Es256, "P-256", HashAlgorithmName.SHA256, 32),
-        new EcdsaWebAuthnAlgorithm(Es384, "P-384", HashAlgorithmName.SHA384, 48),
-        new EcdsaWebAuthnAlgorithm(Es512, "P-521", HashAlgorithmName.SHA512, 66),
-        new RsaPkcs1WebAuthnAlgorithm(),
-    ];
+        [
+            new EcdsaWebAuthnAlgorithm(Es256, "P-256", HashAlgorithmName.SHA256, 32),
+            new EcdsaWebAuthnAlgorithm(Es384, "P-384", HashAlgorithmName.SHA384, 48),
+            new EcdsaWebAuthnAlgorithm(Es512, "P-521", HashAlgorithmName.SHA512, 66),
+            new RsaPkcs1WebAuthnAlgorithm(),
+        ];
 }

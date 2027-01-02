@@ -20,7 +20,10 @@ internal static class WebAuthnAttestationObject
     /// <see langword="false"/> when the object is not a map of a text <c>fmt</c>, a map <c>attStmt</c> and a byte string
     /// <c>authData</c>.
     /// </returns>
-    public static bool TryReadAuthenticatorData(ReadOnlyMemory<byte> cbor, out ReadOnlyMemory<byte> authData)
+    public static bool TryReadAuthenticatorData(
+        ReadOnlyMemory<byte> cbor,
+        out ReadOnlyMemory<byte> authData
+    )
     {
         authData = ReadOnlyMemory<byte>.Empty;
 
@@ -64,7 +67,8 @@ internal static class WebAuthnAttestationObject
             if (reader.BytesRemaining != 0)
                 return false;
         }
-        catch (Exception exception) when (exception is CborContentException or InvalidOperationException)
+        catch (Exception exception)
+            when (exception is CborContentException or InvalidOperationException)
         {
             return false;
         }

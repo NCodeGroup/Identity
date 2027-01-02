@@ -7,7 +7,6 @@ using Microsoft.Extensions.Time.Testing;
 using Moq;
 using NCode.Buffers;
 using NCode.Identity.Cryptography;
-using NCode.Jose;
 using NCode.Identity.Mail;
 using NCode.Identity.OpenId.Accounts.Authentication.Enrollments;
 using NCode.Identity.OpenId.Accounts.Authentication.Passkeys;
@@ -18,9 +17,10 @@ using NCode.Identity.OpenId.Contexts;
 using NCode.Identity.OpenId.Core.Tests.Accounts.Totp;
 using NCode.Identity.OpenId.Locales;
 using NCode.Identity.OpenId.Settings;
-using NCode.Secrets;
 using NCode.Identity.WebAuthn;
 using NCode.Identity.WebAuthn.TestSupport;
+using NCode.Jose;
+using NCode.Secrets;
 using Xunit;
 
 namespace NCode.Identity.OpenId.Core.Tests.Accounts.Passkeys;
@@ -263,7 +263,11 @@ public sealed class LocalAccountPasskeyEnrollerTests : BaseSignedInAccountTests
         var externalId = PasskeyRelyingParties.CreateExternalId(Authenticator.CredentialId.Span);
         MockCredentialStore
             .Setup(x =>
-                x.GetByExternalIdOrDefaultAsync("passkey", externalId, It.IsAny<CancellationToken>())
+                x.GetByExternalIdOrDefaultAsync(
+                    "passkey",
+                    externalId,
+                    It.IsAny<CancellationToken>()
+                )
             )
             .ReturnsAsync((PersistedLocalAccountCredential?)null)
             .Verifiable();

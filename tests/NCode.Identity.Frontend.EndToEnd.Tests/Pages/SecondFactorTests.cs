@@ -191,21 +191,31 @@ public sealed class SecondFactorTests(FrontendEnvironment environment)
 
         try
         {
-            await EndToEndAccounts.RequireSecondFactorAsync(host, isRequired: true, CancellationToken.None);
+            await EndToEndAccounts.RequireSecondFactorAsync(
+                host,
+                isRequired: true,
+                CancellationToken.None
+            );
 
             await SignInWithPasswordAsync(page, origin, userName, password, CancellationToken.None);
             await page.WaitForURLAsync(new Regex("/account/login/enroll"));
 
-            await page.GetByRole(AriaRole.Button, new() { Name = "Authenticator app" }).ClickAsync();
+            await page.GetByRole(AriaRole.Button, new() { Name = "Authenticator app" })
+                .ClickAsync();
             var setupKey = await ReadSetupKeyAsync(page, CancellationToken.None);
-            await page.Locator("#code").FillAsync(TotpCodes.Compute(setupKey, DateTimeOffset.UtcNow));
+            await page.Locator("#code")
+                .FillAsync(TotpCodes.Compute(setupKey, DateTimeOffset.UtcNow));
             await page.Locator("#enroll").ClickAsync();
 
             await AssertSignedInAsync(page, origin, CancellationToken.None);
         }
         finally
         {
-            await EndToEndAccounts.RequireSecondFactorAsync(host, isRequired: false, CancellationToken.None);
+            await EndToEndAccounts.RequireSecondFactorAsync(
+                host,
+                isRequired: false,
+                CancellationToken.None
+            );
         }
     }
 

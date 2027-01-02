@@ -68,17 +68,15 @@ public sealed class LocalAccountRecoveryCodeSecondFactorTests : BaseSignedInAcco
             Data = TotpTestData
                 .CreateSerializer()
                 .Serialize(
-                    new RecoveryCodeData(
-                        [
-                            .. codes.Select(code =>
-                                RecoveryCodeSets.Hash(
-                                    RecoveryCodeSets.TryNormalize(code, out var normalized)
-                                        ? normalized
-                                        : code
-                                )
-                            ),
-                        ]
-                    ),
+                    new RecoveryCodeData([
+                        .. codes.Select(code =>
+                            RecoveryCodeSets.Hash(
+                                RecoveryCodeSets.TryNormalize(code, out var normalized)
+                                    ? normalized
+                                    : code
+                            )
+                        ),
+                    ]),
                     RecoveryCodeJsonContext.Default.Options
                 ),
             ConcurrencyToken = "token-1",

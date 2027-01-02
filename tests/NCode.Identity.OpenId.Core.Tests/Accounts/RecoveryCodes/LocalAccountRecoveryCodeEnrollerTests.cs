@@ -91,7 +91,10 @@ public sealed class LocalAccountRecoveryCodeEnrollerTests : BaseSignedInAccountT
         MockCredentialStore.SetupCredentials(() => held);
         MockCredentialStore
             .Setup(x =>
-                x.RemoveAsync(It.IsAny<PersistedLocalAccountCredential>(), It.IsAny<CancellationToken>())
+                x.RemoveAsync(
+                    It.IsAny<PersistedLocalAccountCredential>(),
+                    It.IsAny<CancellationToken>()
+                )
             )
             .Callback(
                 (PersistedLocalAccountCredential credential, CancellationToken _) =>
@@ -197,10 +200,7 @@ public sealed class LocalAccountRecoveryCodeEnrollerTests : BaseSignedInAccountT
         SetupAccount(CreateAccount());
         var heldSet = CreateCredential("recovery_code", "credential-old");
         var added = new List<PersistedLocalAccountCredential>();
-        var removed = SetupAdded(
-            added,
-            [CreateCredential("totp", "credential-0"), heldSet]
-        );
+        var removed = SetupAdded(added, [CreateCredential("totp", "credential-0"), heldSet]);
 
         var result = await Enroller.BeginAsync(Context, CancellationToken.None);
 
@@ -208,10 +208,7 @@ public sealed class LocalAccountRecoveryCodeEnrollerTests : BaseSignedInAccountT
         using var issued = result.IssuedCodes;
         Assert.Same(heldSet, Assert.Single(removed));
         Assert.Single(added);
-        MockStoreManager.Verify(
-            x => x.SaveChangesAsync(It.IsAny<CancellationToken>()),
-            Times.Once
-        );
+        MockStoreManager.Verify(x => x.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Fact]
@@ -219,7 +216,9 @@ public sealed class LocalAccountRecoveryCodeEnrollerTests : BaseSignedInAccountT
     {
         SetupEnabled();
         SetupAccount(CreateAccount());
-        MockCredentialStore.SetupCredentials(() => [CreateCredential("recovery_code", "credential-old")]);
+        MockCredentialStore.SetupCredentials(() =>
+            [CreateCredential("recovery_code", "credential-old")]
+        );
 
         var result = await Enroller.CanEnrollAsync(Context, CancellationToken.None);
 

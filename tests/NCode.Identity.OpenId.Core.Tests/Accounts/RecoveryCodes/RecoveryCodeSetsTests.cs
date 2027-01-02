@@ -18,18 +18,21 @@ public sealed class RecoveryCodeSetsTests
         Assert.Equal(codes.Length, codes.Distinct().Count());
         foreach (var code in codes)
         {
-            Assert.Matches(
-                new Regex("^[0-9A-HJKMNP-TV-Z]{5}(-[0-9A-HJKMNP-TV-Z]{5}){4}$"),
-                code
+            Assert.Matches(new Regex("^[0-9A-HJKMNP-TV-Z]{5}(-[0-9A-HJKMNP-TV-Z]{5}){4}$"), code);
+            Assert.All(
+                code.Replace("-", string.Empty),
+                character => Assert.Contains(character, RecoveryCodeSets.Alphabet)
             );
-            Assert.All(code.Replace("-", string.Empty), character => Assert.Contains(character, RecoveryCodeSets.Alphabet));
         }
     }
 
     [Fact]
     public void TryNormalize_SpacesHyphensAndLowerCase_ReturnsCanonicalCode()
     {
-        var result = RecoveryCodeSets.TryNormalize("7k2qd 0xwab-m4t9r hzc31 vpe6n", out var normalized);
+        var result = RecoveryCodeSets.TryNormalize(
+            "7k2qd 0xwab-m4t9r hzc31 vpe6n",
+            out var normalized
+        );
 
         Assert.True(result);
         Assert.Equal("7K2QD0XWABM4T9RHZC31VPE6N", normalized);

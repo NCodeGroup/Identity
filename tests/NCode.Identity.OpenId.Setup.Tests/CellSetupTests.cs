@@ -223,7 +223,9 @@ public sealed class CellSetupTests
         MockTenantStore
             .Setup(x => x.GetSettingsAsync(TenantId, It.IsAny<CancellationToken>()))
             .ReturnsAsync(TenantSettings);
-        MockServiceProvider.Setup(x => x.GetService(typeof(IMediator))).Returns(MockMediator.Object);
+        MockServiceProvider
+            .Setup(x => x.GetService(typeof(IMediator)))
+            .Returns(MockMediator.Object);
         MockMediator
             .Setup(x =>
                 x.SendAsync(It.IsAny<TenantChangedCommand>(), It.IsAny<CancellationToken>())

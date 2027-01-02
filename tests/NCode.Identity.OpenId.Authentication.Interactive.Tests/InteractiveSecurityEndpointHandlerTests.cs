@@ -1054,7 +1054,11 @@ public sealed class InteractiveSecurityEndpointHandlerTests : IAsyncLifetime
             html,
             StringComparison.Ordinal
         );
-        Assert.Contains("id=\"confirm-code\" type=\"submit\" disabled", html, StringComparison.Ordinal);
+        Assert.Contains(
+            "id=\"confirm-code\" type=\"submit\" disabled",
+            html,
+            StringComparison.Ordinal
+        );
     }
 
     [Fact]

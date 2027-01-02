@@ -53,9 +53,14 @@ public static class TotpCodes
         var bits = 0;
         foreach (var character in text)
         {
-            var index = Base32Alphabet.IndexOf(char.ToUpperInvariant(character), StringComparison.Ordinal);
+            var index = Base32Alphabet.IndexOf(
+                char.ToUpperInvariant(character),
+                StringComparison.Ordinal
+            );
             if (index < 0)
-                throw new FormatException($"The setup key holds the character '{character}', which is not Base32.");
+                throw new FormatException(
+                    $"The setup key holds the character '{character}', which is not Base32."
+                );
 
             buffer = buffer << 5 | index;
             bits += 5;

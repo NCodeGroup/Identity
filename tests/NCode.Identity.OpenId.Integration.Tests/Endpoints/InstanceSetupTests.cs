@@ -12,9 +12,9 @@ using NCode.Identity.OpenId.Management;
 using NCode.Identity.OpenId.Persistence;
 using NCode.Identity.OpenId.Persistence.Stores;
 using NCode.Identity.OpenId.Persistence.Tenants;
+using NCode.Identity.OpenId.Settings;
 using NCode.Identity.OpenId.Setup;
 using NCode.Identity.OpenId.Setup.Contracts;
-using NCode.Identity.OpenId.Settings;
 using NCode.Identity.Persistence.Stores;
 using Xunit;
 
@@ -399,7 +399,10 @@ public class InstanceSetupTests
         Assert.NotNull(signIn.Headers.Location);
         Assert.Equal(
             "/account/login/enroll",
-            new Uri(new Uri("https://localhost"), signIn.Headers.Location.OriginalString).AbsolutePath
+            new Uri(
+                new Uri("https://localhost"),
+                signIn.Headers.Location.OriginalString
+            ).AbsolutePath
         );
     }
 

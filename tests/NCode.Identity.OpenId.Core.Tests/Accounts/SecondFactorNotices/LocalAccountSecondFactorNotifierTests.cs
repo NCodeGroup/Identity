@@ -171,11 +171,7 @@ public sealed class LocalAccountSecondFactorNotifierTests : BaseSignedInAccountT
             )
         );
 
-        await Notifier.NotifyRecoveryCodesIssuedAsync(
-            MockContext.Object,
-            CreateAccount(),
-            Locale
-        );
+        await Notifier.NotifyRecoveryCodesIssuedAsync(MockContext.Object, CreateAccount(), Locale);
     }
 
     [Fact]

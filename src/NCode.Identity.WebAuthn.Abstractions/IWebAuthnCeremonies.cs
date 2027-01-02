@@ -39,5 +39,7 @@ public interface IWebAuthnCeremonies
     /// </summary>
     /// <param name="request">The request.</param>
     /// <returns>The credential when the response is verified; otherwise, the error code that refuses it.</returns>
-    WebAuthnAuthenticationResult VerifyAuthentication(WebAuthnAuthenticationVerificationRequest request);
+    WebAuthnAuthenticationResult VerifyAuthentication(
+        WebAuthnAuthenticationVerificationRequest request
+    );
 }

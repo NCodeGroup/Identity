@@ -168,7 +168,8 @@ internal sealed class InteractiveSecurityEndpointHandler(
                 InteractiveSecondFactorCredential.MaxNameLength
             ),
             InteractiveSecondFactorErrors.InvalidPasskey
-            or InteractiveSecondFactorErrors.SignatureCounterNotAdvanced => messages.InvalidPasskeyError,
+            or InteractiveSecondFactorErrors.SignatureCounterNotAdvanced =>
+                messages.InvalidPasskeyError,
             _ => messages.SecondFactorUnavailableError,
         };
 
@@ -277,7 +278,9 @@ internal sealed class InteractiveSecurityEndpointHandler(
                 holdsOtherFactor = true;
         }
 
-        var offersRecoveryCodes = kinds.Exists(option => option.Kind == SecondFactorKinds.RecoveryCode);
+        var offersRecoveryCodes = kinds.Exists(option =>
+            option.Kind == SecondFactorKinds.RecoveryCode
+        );
         var view = new InteractiveSecurityView
         {
             Factors = factors,
@@ -808,8 +811,7 @@ internal sealed class InteractiveSecurityEndpointHandler(
         HttpContext httpContext,
         [FromForm(Name = InteractiveAuthenticationPageRenderer.CredentialIdFieldName)]
             string? credentialId,
-        [FromForm(Name = InteractiveAuthenticationPageRenderer.FactorNameFieldName)]
-            string? name,
+        [FromForm(Name = InteractiveAuthenticationPageRenderer.FactorNameFieldName)] string? name,
         [FromForm(Name = InteractiveAuthenticationPageRenderer.UiLocalesFieldName)]
             string? uiLocales
     )

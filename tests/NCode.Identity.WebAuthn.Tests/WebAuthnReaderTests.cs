@@ -9,7 +9,8 @@ namespace NCode.Identity.WebAuthn.Tests;
 
 public class WebAuthnReaderTests
 {
-    private static byte[] Decode(string hex) => BinaryTextEncoding.DecodeToArray(hex, BinaryTextFormat.HexLower);
+    private static byte[] Decode(string hex) =>
+        BinaryTextEncoding.DecodeToArray(hex, BinaryTextFormat.HexLower);
 
     #region Attestation Object Tests
 
@@ -19,8 +20,15 @@ public class WebAuthnReaderTests
         var vector = WebAuthnTestVectors.NoneEs256;
         var attestationObject = Decode(vector.AttestationObject);
 
-        var readObject = WebAuthnAttestationObject.TryReadAuthenticatorData(attestationObject, out var authData);
-        var readData = WebAuthnAuthenticatorData.TryRead(authData, expectsCredential: true, out var data);
+        var readObject = WebAuthnAttestationObject.TryReadAuthenticatorData(
+            attestationObject,
+            out var authData
+        );
+        var readData = WebAuthnAuthenticatorData.TryRead(
+            authData,
+            expectsCredential: true,
+            out var data
+        );
 
         Assert.True(readObject);
         Assert.True(readData);
@@ -35,7 +43,9 @@ public class WebAuthnReaderTests
     {
         var vector = WebAuthnTestVectors.NoneEs256;
         var attestationObject = Decode(vector.AttestationObject);
-        var expected = SHA256.HashData(SecureEncoding.ASCII.GetBytes(WebAuthnTestVectors.RelyingPartyId));
+        var expected = SHA256.HashData(
+            SecureEncoding.ASCII.GetBytes(WebAuthnTestVectors.RelyingPartyId)
+        );
 
         _ = WebAuthnAttestationObject.TryReadAuthenticatorData(attestationObject, out var authData);
         _ = WebAuthnAuthenticatorData.TryRead(authData, expectsCredential: true, out var data);
@@ -49,8 +59,15 @@ public class WebAuthnReaderTests
         var vector = WebAuthnTestVectors.PackedEs384;
         var attestationObject = Decode(vector.AttestationObject);
 
-        var readObject = WebAuthnAttestationObject.TryReadAuthenticatorData(attestationObject, out var authData);
-        var readData = WebAuthnAuthenticatorData.TryRead(authData, expectsCredential: true, out var data);
+        var readObject = WebAuthnAttestationObject.TryReadAuthenticatorData(
+            attestationObject,
+            out var authData
+        );
+        var readData = WebAuthnAuthenticatorData.TryRead(
+            authData,
+            expectsCredential: true,
+            out var data
+        );
 
         Assert.True(readObject);
         Assert.True(readData);
@@ -62,7 +79,10 @@ public class WebAuthnReaderTests
     {
         var attestationObject = Decode(WebAuthnTestVectors.NoneEs256.AttestationObject);
 
-        var read = WebAuthnAttestationObject.TryReadAuthenticatorData(attestationObject.AsMemory(0, 40), out _);
+        var read = WebAuthnAttestationObject.TryReadAuthenticatorData(
+            attestationObject.AsMemory(0, 40),
+            out _
+        );
 
         Assert.False(read);
     }
@@ -76,7 +96,11 @@ public class WebAuthnReaderTests
     {
         var authData = Decode(WebAuthnTestVectors.NoneEs256.AuthenticatorData);
 
-        var read = WebAuthnAuthenticatorData.TryRead(authData, expectsCredential: false, out var data);
+        var read = WebAuthnAuthenticatorData.TryRead(
+            authData,
+            expectsCredential: false,
+            out var data
+        );
 
         Assert.True(read);
         Assert.True(data.IsUserPresent);
@@ -89,7 +113,11 @@ public class WebAuthnReaderTests
     {
         var authData = Decode(WebAuthnTestVectors.NoneEs256.AuthenticatorData);
 
-        var read = WebAuthnAuthenticatorData.TryRead(authData.AsMemory(0, 36), expectsCredential: false, out _);
+        var read = WebAuthnAuthenticatorData.TryRead(
+            authData.AsMemory(0, 36),
+            expectsCredential: false,
+            out _
+        );
 
         Assert.False(read);
     }
@@ -160,7 +188,9 @@ public class WebAuthnReaderTests
     [Fact]
     public void TryRead_WithAWrongJsonType_ReturnsFalse()
     {
-        var json = SecureEncoding.UTF8.GetBytes("""{"type":1,"challenge":"abc","origin":"https://example.org"}""");
+        var json = SecureEncoding.UTF8.GetBytes(
+            """{"type":1,"challenge":"abc","origin":"https://example.org"}"""
+        );
 
         var read = WebAuthnClientData.TryRead(json, out _);
 
@@ -170,7 +200,9 @@ public class WebAuthnReaderTests
     [Fact]
     public void TryRead_WithAMissingMember_ReturnsFalse()
     {
-        var json = SecureEncoding.UTF8.GetBytes("""{"type":"webauthn.get","origin":"https://example.org"}""");
+        var json = SecureEncoding.UTF8.GetBytes(
+            """{"type":"webauthn.get","origin":"https://example.org"}"""
+        );
 
         var read = WebAuthnClientData.TryRead(json, out _);
 

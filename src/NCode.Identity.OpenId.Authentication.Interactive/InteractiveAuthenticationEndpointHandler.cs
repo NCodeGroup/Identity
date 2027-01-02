@@ -601,7 +601,8 @@ internal sealed partial class InteractiveAuthenticationEndpointHandler(
             InteractivePasswordChangeErrors.InvalidRequest => messages.MissingFieldsError,
             InteractiveEmailCodeErrors.NoEmail => messages.NoEmailError,
             InteractiveSecondFactorErrors.InvalidPasskey
-            or InteractiveSecondFactorErrors.SignatureCounterNotAdvanced => messages.InvalidPasskeyError,
+            or InteractiveSecondFactorErrors.SignatureCounterNotAdvanced =>
+                messages.InvalidPasskeyError,
             _ => messages.EmailCodeFailedError,
         };
 

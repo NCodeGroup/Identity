@@ -248,8 +248,7 @@ internal sealed class DefaultInstanceSetupService(
         if (value.TryGetProperty(OpenIdSettingNames.MfaRequired, out _))
             return;
 
-        var settings =
-            JsonSerializer.Deserialize<Dictionary<string, JsonElement>>(value) ?? new();
+        var settings = JsonSerializer.Deserialize<Dictionary<string, JsonElement>>(value) ?? new();
         settings[OpenIdSettingNames.MfaRequired] = JsonSerializer.SerializeToElement(true);
 
         tenantSettings.Value = JsonSerializer.SerializeToElement(settings);

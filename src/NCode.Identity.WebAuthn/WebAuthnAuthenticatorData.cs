@@ -94,7 +94,11 @@ internal readonly record struct WebAuthnAuthenticatorData
     /// <paramref name="expectsCredential"/> does not expect or the reverse, or anything but one map of extensions
     /// follows when the extensions flag is set.
     /// </returns>
-    public static bool TryRead(ReadOnlyMemory<byte> data, bool expectsCredential, out WebAuthnAuthenticatorData value)
+    public static bool TryRead(
+        ReadOnlyMemory<byte> data,
+        bool expectsCredential,
+        out WebAuthnAuthenticatorData value
+    )
     {
         value = default;
 
@@ -173,7 +177,8 @@ internal readonly record struct WebAuthnAuthenticatorData
             length = data.Length - reader.BytesRemaining;
             return length > 0;
         }
-        catch (Exception exception) when (exception is CborContentException or InvalidOperationException)
+        catch (Exception exception)
+            when (exception is CborContentException or InvalidOperationException)
         {
             return false;
         }
@@ -190,7 +195,8 @@ internal readonly record struct WebAuthnAuthenticatorData
             reader.SkipValue();
             return reader.BytesRemaining == 0;
         }
-        catch (Exception exception) when (exception is CborContentException or InvalidOperationException)
+        catch (Exception exception)
+            when (exception is CborContentException or InvalidOperationException)
         {
             return false;
         }

@@ -154,12 +154,7 @@ public partial class LocalAccountSecondFactorNoticeTests
             cancellationToken
         );
         Assert.Equal(EnrollPath, begun.AbsolutePath);
-        var page = await GetPageAsync(
-            client,
-            begun.PathAndQuery,
-            sessionCookie,
-            cancellationToken
-        );
+        var page = await GetPageAsync(client, begun.PathAndQuery, sessionCookie, cancellationToken);
         var match = SetupKeyRegex().Match(page);
         Assert.True(match.Success, page);
         var setupKey = match.Groups[1].Value;

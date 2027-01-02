@@ -324,12 +324,16 @@ public sealed class DefaultInstanceSetupServiceTests : IDisposable
             .Verifiable(Times.AtLeastOnce());
         MockServiceScope.Setup(x => x.Dispose()).Verifiable(Times.AtLeastOnce());
 
-        MockServiceProvider.Setup(x => x.GetService(typeof(IMediator))).Returns(MockMediator.Object);
+        MockServiceProvider
+            .Setup(x => x.GetService(typeof(IMediator)))
+            .Returns(MockMediator.Object);
         MockMediator
             .Setup(x =>
                 x.SendAsync(It.IsAny<TenantChangedCommand>(), It.IsAny<CancellationToken>())
             )
-            .Callback<TenantChangedCommand, CancellationToken>((command, _) => Announced.Add(command))
+            .Callback<TenantChangedCommand, CancellationToken>(
+                (command, _) => Announced.Add(command)
+            )
             .Returns(ValueTask.CompletedTask);
 
         MockStoreManager.Setup(x => x.GetStore<ITenantStore>()).Returns(MockTenantStore.Object);

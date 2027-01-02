@@ -27,7 +27,8 @@ internal sealed class EcdsaWebAuthnAlgorithm(
 
     /// <inheritdoc />
     public bool IsKeyCompatible(SecretKey publicKey) =>
-        publicKey is EccSecretKey key && string.Equals(key.CurveName, curveName, StringComparison.Ordinal);
+        publicKey is EccSecretKey key
+        && string.Equals(key.CurveName, curveName, StringComparison.Ordinal);
 
     /// <inheritdoc />
     public bool Verify(SecretKey publicKey, ReadOnlySpan<byte> data, ReadOnlySpan<byte> signature)
@@ -56,7 +57,8 @@ internal sealed class EcdsaWebAuthnAlgorithm(
             sequence.ThrowIfNotEmpty();
 
             p1363.Clear();
-            return TryCopyInteger(r, p1363[..fieldSizeBytes]) && TryCopyInteger(s, p1363[fieldSizeBytes..]);
+            return TryCopyInteger(r, p1363[..fieldSizeBytes])
+                && TryCopyInteger(s, p1363[fieldSizeBytes..]);
         }
         catch (AsnContentException)
         {

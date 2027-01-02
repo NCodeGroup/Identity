@@ -256,7 +256,10 @@ public sealed class InteractiveSecurityPageRendererTests
             }
         );
 
-        AssertContains("data-webauthn-options=\"{&quot;challenge&quot;:&quot;a&lt;b&quot;}\"", html);
+        AssertContains(
+            "data-webauthn-options=\"{&quot;challenge&quot;:&quot;a&lt;b&quot;}\"",
+            html
+        );
         AssertContains("id=\"passkey-requires-script\"", html);
         AssertContains("id=\"code\" name=\"code\" type=\"hidden\"", html);
         AssertContains("<button id=\"confirm-code\" type=\"submit\" disabled>", html);
@@ -278,12 +281,22 @@ public sealed class InteractiveSecurityPageRendererTests
             },
             "Recovery codes"
         );
-        var recoveryOption = new InteractiveSecondFactorOption { Kind = "recovery_code", DisplayName = "Recovery codes" };
+        var recoveryOption = new InteractiveSecondFactorOption
+        {
+            Kind = "recovery_code",
+            DisplayName = "Recovery codes",
+        };
 
         var html = RenderSecurityPage(Form, [factor], [recoveryOption]);
 
-        AssertContains("<span data-remaining-codes=\"7\">Xx RecoveryCodesRemainingFormat 7</span>", html);
-        AssertContains(">" + TestLocales.Xx.Messages.RecoveryCodesGenerateButton + "</button>", html);
+        AssertContains(
+            "<span data-remaining-codes=\"7\">Xx RecoveryCodesRemainingFormat 7</span>",
+            html
+        );
+        AssertContains(
+            ">" + TestLocales.Xx.Messages.RecoveryCodesGenerateButton + "</button>",
+            html
+        );
         AssertLacks("id=\"recovery-codes-missing\"", html);
     }
 
@@ -304,7 +317,12 @@ public sealed class InteractiveSecurityPageRendererTests
         );
         var html = writer.WrittenSpan.ToString();
 
-        AssertContains("<p id=\"recovery-codes-missing\">" + TestLocales.Xx.Messages.RecoveryCodesMissing + "</p>", html);
+        AssertContains(
+            "<p id=\"recovery-codes-missing\">"
+                + TestLocales.Xx.Messages.RecoveryCodesMissing
+                + "</p>",
+            html
+        );
         AssertLacks("data-remaining-codes", html);
     }
 
@@ -361,7 +379,10 @@ public sealed class InteractiveSecurityPageRendererTests
         var html = writer.WrittenSpan.ToString();
 
         AssertContains("id=\"webauthn-options\"", html);
-        AssertContains("data-webauthn-options=\"{&quot;challenge&quot;:&quot;a&lt;b&quot;}\"", html);
+        AssertContains(
+            "data-webauthn-options=\"{&quot;challenge&quot;:&quot;a&lt;b&quot;}\"",
+            html
+        );
         AssertContains("id=\"passkey-requires-script\"", html);
         AssertContains("id=\"code\" name=\"code\" type=\"hidden\"", html);
         Assert.DoesNotContain("setup-key", html);
@@ -371,7 +392,12 @@ public sealed class InteractiveSecurityPageRendererTests
     public void RenderSignInEnrollPage_Kinds_OffersEachAndPostsToTheEnrollment()
     {
         var writer = new ArrayBufferWriter<char>();
-        InteractiveAuthenticationPageRenderer.RenderSignInEnrollPage(writer, Frame, Form, [TotpOption]);
+        InteractiveAuthenticationPageRenderer.RenderSignInEnrollPage(
+            writer,
+            Frame,
+            Form,
+            [TotpOption]
+        );
         var html = writer.WrittenSpan.ToString();
 
         AssertContains("<main class=\"auth-card\" id=\"login-enroll\">", html);
@@ -421,10 +447,18 @@ public sealed class InteractiveSecurityPageRendererTests
     {
         using var codes = Secret.Create("AAAA-1111\nBBBB-2222\r\nCCCC-<3>\n".AsSpan());
         var writer = new ArrayBufferWriter<char>();
-        InteractiveAuthenticationPageRenderer.RenderRecoveryCodesPage(writer, Frame, "Recovery <codes>", codes);
+        InteractiveAuthenticationPageRenderer.RenderRecoveryCodesPage(
+            writer,
+            Frame,
+            "Recovery <codes>",
+            codes
+        );
         var html = writer.WrittenSpan.ToString();
 
-        AssertContains("<main class=\"auth-card\" id=\"recovery-codes-page\"><h1>Recovery &lt;codes&gt;</h1>", html);
+        AssertContains(
+            "<main class=\"auth-card\" id=\"recovery-codes-page\"><h1>Recovery &lt;codes&gt;</h1>",
+            html
+        );
         AssertContains(TestLocales.Xx.Messages.RecoveryCodesPrompt, html);
         AssertContains("<ol id=\"recovery-codes\">", html);
         AssertContains("<li><code>AAAA-1111</code></li>", html);

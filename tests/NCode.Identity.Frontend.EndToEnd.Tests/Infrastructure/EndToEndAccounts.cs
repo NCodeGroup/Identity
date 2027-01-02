@@ -43,7 +43,8 @@ public static class EndToEndAccounts
         await EnsureTenantPersistedAsync(host, cancellationToken);
 
         var userName = $"e2e-{Guid.NewGuid():N}";
-        var password = $"Pw-{BinaryTextEncoding.EncodeToString(RandomNumberGenerator.GetBytes(12), BinaryTextFormat.Base64UrlStrict)}-aA1!";
+        var password =
+            $"Pw-{BinaryTextEncoding.EncodeToString(RandomNumberGenerator.GetBytes(12), BinaryTextFormat.Base64UrlStrict)}-aA1!";
 
         using var scope = CreateTenantScope(host);
         var serviceProvider = scope.ServiceProvider;
@@ -81,7 +82,8 @@ public static class EndToEndAccounts
         return (userName, password);
     }
 
-    private static ServiceScopeWithTenant CreateTenantScope(OpenIdHostApplication host) => new(host.Services);
+    private static ServiceScopeWithTenant CreateTenantScope(OpenIdHostApplication host) =>
+        new(host.Services);
 
     // Sends a first request to the tenant, which forces the static tenant provider to persist the tenant entity that
     // the stores require as a foreign key.
@@ -93,7 +95,8 @@ public static class EndToEndAccounts
         // The suite's certificate is self-signed and only this loopback request trusts it.
         using var handler = new HttpClientHandler
         {
-            ServerCertificateCustomValidationCallback = HttpClientHandler.DangerousAcceptAnyServerCertificateValidator,
+            ServerCertificateCustomValidationCallback =
+                HttpClientHandler.DangerousAcceptAnyServerCertificateValidator,
         };
         using var client = new HttpClient(handler) { BaseAddress = new Uri(host.Origin) };
         using var _ = await client.GetAsync("/oauth2/jwks", cancellationToken);
@@ -118,16 +121,21 @@ public static class EndToEndAccounts
 
         using (var scope = CreateTenantScope(host))
         {
-            var storeManagerFactory = scope.ServiceProvider.GetRequiredService<IStoreManagerFactory>();
+            var storeManagerFactory =
+                scope.ServiceProvider.GetRequiredService<IStoreManagerFactory>();
             await using var storeManager = await storeManagerFactory.CreateAsync(cancellationToken);
             var store = storeManager.GetStore<ITenantStore>();
             var tenantSettings = await store.GetSettingsAsync(TenantId, cancellationToken);
 
             var settings =
                 tenantSettings.Value.ValueKind == JsonValueKind.Object
-                    ? JsonSerializer.Deserialize<Dictionary<string, JsonElement>>(tenantSettings.Value) ?? []
+                    ? JsonSerializer.Deserialize<Dictionary<string, JsonElement>>(
+                        tenantSettings.Value
+                    ) ?? []
                     : [];
-            settings[OpenIdSettingNames.MfaRequired] = JsonSerializer.SerializeToElement(isRequired);
+            settings[OpenIdSettingNames.MfaRequired] = JsonSerializer.SerializeToElement(
+                isRequired
+            );
 
             tenantSettings.Value = JsonSerializer.SerializeToElement(settings);
             await store.UpdateSettingsAsync(tenantSettings, cancellationToken);
@@ -137,7 +145,10 @@ public static class EndToEndAccounts
         // The announcement evicts the cached tenant, so the next request reads the setting.
         await using var announceScope = host.Services.CreateAsyncScope();
         var mediator = announceScope.ServiceProvider.GetRequiredService<IMediator>();
-        await mediator.SendAsync(new TenantChangedCommand(TenantId, SettingsChanged: true), cancellationToken);
+        await mediator.SendAsync(
+            new TenantChangedCommand(TenantId, SettingsChanged: true),
+            cancellationToken
+        );
     }
 
     private sealed class ServiceScopeWithTenant : IServiceScope

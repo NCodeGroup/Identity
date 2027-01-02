@@ -514,7 +514,10 @@ public sealed class LocalAccountApiEndpointHandlerTests : IDisposable
                     It.IsAny<CancellationToken>()
                 )
             )
-            .Callback((LocalAccountSecondFactorsRemovedCommand command, CancellationToken _) => sent.Add(command))
+            .Callback(
+                (LocalAccountSecondFactorsRemovedCommand command, CancellationToken _) =>
+                    sent.Add(command)
+            )
             .Returns(ValueTask.CompletedTask);
         return sent;
     }
@@ -2561,7 +2564,12 @@ public sealed class LocalAccountApiEndpointHandlerTests : IDisposable
             CreateCredential("credential-2", kind: "recovery_code")
         );
         MockCredentialStore
-            .Setup(x => x.RemoveAsync(It.IsAny<PersistedLocalAccountCredential>(), It.IsAny<CancellationToken>()))
+            .Setup(x =>
+                x.RemoveAsync(
+                    It.IsAny<PersistedLocalAccountCredential>(),
+                    It.IsAny<CancellationToken>()
+                )
+            )
             .Returns(ValueTask.CompletedTask)
             .Verifiable();
         SetupSaved();
@@ -2572,7 +2580,8 @@ public sealed class LocalAccountApiEndpointHandlerTests : IDisposable
                     It.Is<ResourceChangeAuditEvent>(e =>
                         e.ResourceId == LocalAccountId
                         && e.ResourceValues != null
-                        && e.ResourceValues.Value.GetProperty("removedSecondFactors").GetArrayLength() == 2
+                        && e.ResourceValues.Value.GetProperty("removedSecondFactors")
+                            .GetArrayLength() == 2
                     )
                 )
             )

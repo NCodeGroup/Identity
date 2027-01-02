@@ -513,7 +513,11 @@ internal sealed class LocalAccountPasskeyEnroller(
             HasSecret = false,
             ConcurrencyToken = string.Empty,
         };
-        var isAdded = await store.AddAsync(credential, ReadOnlyMemory<byte>.Empty, cancellationToken);
+        var isAdded = await store.AddAsync(
+            credential,
+            ReadOnlyMemory<byte>.Empty,
+            cancellationToken
+        );
         if (!isAdded)
         {
             return (InteractiveSecondFactorErrors.InvalidPasskey, null);

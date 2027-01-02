@@ -134,7 +134,10 @@ internal sealed class LocalAccountInteractiveSecondFactorManager(
                 if (!isRelyingPartyRead)
                 {
                     isRelyingPartyRead = true;
-                    relyingPartyId = PasskeyRelyingParties.TryCreate(openIdContext, out var relyingParty)
+                    relyingPartyId = PasskeyRelyingParties.TryCreate(
+                        openIdContext,
+                        out var relyingParty
+                    )
                         ? relyingParty.Id
                         : null;
                 }
@@ -145,7 +148,13 @@ internal sealed class LocalAccountInteractiveSecondFactorManager(
                     StringComparison.Ordinal
                 );
             }
-            else if (string.Equals(credential.Kind, SecondFactorKinds.RecoveryCode, StringComparison.Ordinal))
+            else if (
+                string.Equals(
+                    credential.Kind,
+                    SecondFactorKinds.RecoveryCode,
+                    StringComparison.Ordinal
+                )
+            )
             {
                 var data = PayloadSerializer.Deserialize<RecoveryCodeData>(
                     credential.Data,
@@ -347,8 +356,7 @@ internal sealed class LocalAccountInteractiveSecondFactorManager(
         );
         if (
             removed
-            is not
-            {
+            is not {
                 Account: var account,
                 SubjectId: var subjectId,
                 Credential: var credential,

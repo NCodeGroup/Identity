@@ -89,8 +89,13 @@ public class WebAuthnAlgorithmTests
     public void Verify_WithAChangedSignatureByte_ReturnsFalse()
     {
         using var ecdsa = ECDsa.Create(ECCurve.NamedCurves.nistP256);
-        var signature = ecdsa.SignData(Data, HashAlgorithmName.SHA256, DSASignatureFormat.Rfc3279DerSequence);
-        var publicKey = CreateConverter().ReadPublicKey(CreateEcCoseKey(ecdsa, WebAuthnAlgorithms.Es256, 1));
+        var signature = ecdsa.SignData(
+            Data,
+            HashAlgorithmName.SHA256,
+            DSASignatureFormat.Rfc3279DerSequence
+        );
+        var publicKey = CreateConverter()
+            .ReadPublicKey(CreateEcCoseKey(ecdsa, WebAuthnAlgorithms.Es256, 1));
         signature[^1] ^= 1;
 
         Assert.False(GetAlgorithm(WebAuthnAlgorithms.Es256).Verify(publicKey, Data, signature));
@@ -100,7 +105,8 @@ public class WebAuthnAlgorithmTests
     public void Verify_WithAMalformedDer_ReturnsFalse()
     {
         using var ecdsa = ECDsa.Create(ECCurve.NamedCurves.nistP256);
-        var publicKey = CreateConverter().ReadPublicKey(CreateEcCoseKey(ecdsa, WebAuthnAlgorithms.Es256, 1));
+        var publicKey = CreateConverter()
+            .ReadPublicKey(CreateEcCoseKey(ecdsa, WebAuthnAlgorithms.Es256, 1));
         var algorithm = GetAlgorithm(WebAuthnAlgorithms.Es256);
 
         Assert.False(algorithm.Verify(publicKey, Data, [0x30, 0x02, 0x02]));
@@ -111,7 +117,8 @@ public class WebAuthnAlgorithmTests
     public void Verify_WithAnIntegerLongerThanTheField_ReturnsFalse()
     {
         using var ecdsa = ECDsa.Create(ECCurve.NamedCurves.nistP256);
-        var publicKey = CreateConverter().ReadPublicKey(CreateEcCoseKey(ecdsa, WebAuthnAlgorithms.Es256, 1));
+        var publicKey = CreateConverter()
+            .ReadPublicKey(CreateEcCoseKey(ecdsa, WebAuthnAlgorithms.Es256, 1));
         var oversized = new byte[34];
         oversized.AsSpan().Fill(0x7f);
         var signature = new byte[] { 0x30, 0x26, 0x02, 0x22 }
@@ -126,7 +133,8 @@ public class WebAuthnAlgorithmTests
     public void IsKeyCompatible_WithAP384KeyForEs256_ReturnsFalse()
     {
         using var ecdsa = ECDsa.Create(ECCurve.NamedCurves.nistP384);
-        var publicKey = CreateConverter().ReadPublicKey(CreateEcCoseKey(ecdsa, WebAuthnAlgorithms.Es384, 2));
+        var publicKey = CreateConverter()
+            .ReadPublicKey(CreateEcCoseKey(ecdsa, WebAuthnAlgorithms.Es384, 2));
 
         Assert.False(GetAlgorithm(WebAuthnAlgorithms.Es256).IsKeyCompatible(publicKey));
         Assert.False(GetAlgorithm(WebAuthnAlgorithms.Es256).Verify(publicKey, Data, new byte[8]));
@@ -160,7 +168,9 @@ public class WebAuthnAlgorithmTests
     [Fact]
     public void CreateDefaults_Always_ReturnsTheFourAlgorithmsInOrder()
     {
-        var identifiers = WebAuthnAlgorithms.CreateDefaults().Select(algorithm => algorithm.Identifier);
+        var identifiers = WebAuthnAlgorithms
+            .CreateDefaults()
+            .Select(algorithm => algorithm.Identifier);
 
         Assert.Equal([-7, -35, -36, -257], identifiers);
     }

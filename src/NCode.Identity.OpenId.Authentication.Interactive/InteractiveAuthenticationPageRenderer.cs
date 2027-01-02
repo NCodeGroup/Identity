@@ -444,9 +444,7 @@ internal static class InteractiveAuthenticationPageRenderer
             WriteEncoded(writer, prompt);
             Write(writer, "</p><p><label for=\"code\">");
             WriteEncoded(writer, messages.CodeLabel);
-            var pattern = view.IsDelivered
-                ? " pattern=\"[0-9]{6}\" maxlength=\"6\""
-                : string.Empty;
+            var pattern = view.IsDelivered ? " pattern=\"[0-9]{6}\" maxlength=\"6\"" : string.Empty;
             var inputTraits = isRecoveryCode
                 ? " autocomplete=\"off\""
                 : " inputmode=\"numeric\" autocomplete=\"one-time-code\"" + pattern;
@@ -667,7 +665,10 @@ internal static class InteractiveAuthenticationPageRenderer
         WriteEncoded(writer, messages.SecurityRemoveButton);
         Write(writer, "</button></form>");
 
-        Write(writer, "<form method=\"post\" action=\"" + SecurityRenameFormAction + "\" class=\"rename\">");
+        Write(
+            writer,
+            "<form method=\"post\" action=\"" + SecurityRenameFormAction + "\" class=\"rename\">"
+        );
         WriteTokenFields(writer, form, locale);
         Write(writer, "<input type=\"hidden\" name=\"" + CredentialIdFieldName + "\" value=\"");
         WriteEncoded(writer, credential.CredentialId);
@@ -754,7 +755,10 @@ internal static class InteractiveAuthenticationPageRenderer
             WriteEncoded(writer, kind.Kind);
             Write(writer, "\">");
             var isRecoveryCodes = kind.Kind == SecondFactorKinds.RecoveryCode;
-            var label = isRecoveryCodes && recoveryCodesLabel is not null ? recoveryCodesLabel : kind.DisplayName;
+            var label =
+                isRecoveryCodes && recoveryCodesLabel is not null
+                    ? recoveryCodesLabel
+                    : kind.DisplayName;
             WriteEncoded(writer, label);
             Write(writer, "</button></p>");
         }
@@ -932,7 +936,9 @@ internal static class InteractiveAuthenticationPageRenderer
         {
             Write(
                 writer,
-                "\" /><input id=\"code\" name=\"" + CodeFieldName + "\" type=\"hidden\" /><p><label for=\"factor-name\">"
+                "\" /><input id=\"code\" name=\""
+                    + CodeFieldName
+                    + "\" type=\"hidden\" /><p><label for=\"factor-name\">"
             );
         }
         else

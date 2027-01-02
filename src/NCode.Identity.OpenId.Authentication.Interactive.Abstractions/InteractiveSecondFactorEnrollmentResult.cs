@@ -45,7 +45,10 @@ public sealed class InteractiveSecondFactorEnrollmentResult
     /// <returns>
     /// The <see cref="InteractiveSecondFactorEnrollmentResult"/> that carries the identifier and the codes.
     /// </returns>
-    public static InteractiveSecondFactorEnrollmentResult Issued(string credentialId, Secret<char> codes)
+    public static InteractiveSecondFactorEnrollmentResult Issued(
+        string credentialId,
+        Secret<char> codes
+    )
     {
         ArgumentException.ThrowIfNullOrEmpty(credentialId);
         ArgumentNullException.ThrowIfNull(codes);

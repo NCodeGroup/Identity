@@ -54,10 +54,7 @@ internal sealed partial class InteractiveAuthenticationEndpointHandler
         CancellationToken cancellationToken
     )
     {
-        var bindingId = BinaryTextEncoding.CreateRandomString(
-            32,
-            BinaryTextFormat.Base64UrlStrict
-        );
+        var bindingId = BinaryTextEncoding.CreateRandomString(32, BinaryTextFormat.Base64UrlStrict);
         InteractiveLocale? locale = null;
         var kinds = new List<string>();
         foreach (var enroller in SecondFactorEnrollers.All)
@@ -206,7 +203,11 @@ internal sealed partial class InteractiveAuthenticationEndpointHandler
         [FromForm(Name = InteractiveAuthenticationPageRenderer.KindFieldName)] string? kind
     )
     {
-        var context = await ReadSignInEnrollmentAsync(httpContext, kind, httpContext.RequestAborted);
+        var context = await ReadSignInEnrollmentAsync(
+            httpContext,
+            kind,
+            httpContext.RequestAborted
+        );
         if (!context.IsPending)
             return context.Refusal;
 
@@ -246,7 +247,11 @@ internal sealed partial class InteractiveAuthenticationEndpointHandler
         var query = httpContext.Request.Query;
         var kind = query[InteractiveAuthenticationPageRenderer.KindFieldName].ToString();
         var flowId = query[FlowQueryName].ToString();
-        var context = await ReadSignInEnrollmentAsync(httpContext, kind, httpContext.RequestAborted);
+        var context = await ReadSignInEnrollmentAsync(
+            httpContext,
+            kind,
+            httpContext.RequestAborted
+        );
         if (!context.IsPending)
             return context.Refusal;
 
@@ -322,7 +327,11 @@ internal sealed partial class InteractiveAuthenticationEndpointHandler
         [FromForm(Name = InteractiveAuthenticationPageRenderer.FactorNameFieldName)] string? name
     )
     {
-        var context = await ReadSignInEnrollmentAsync(httpContext, kind, httpContext.RequestAborted);
+        var context = await ReadSignInEnrollmentAsync(
+            httpContext,
+            kind,
+            httpContext.RequestAborted
+        );
         if (!context.IsPending)
             return context.Refusal;
 
@@ -481,11 +490,7 @@ internal sealed partial class InteractiveAuthenticationEndpointHandler
         );
 
         // The end user's standing is validated again, since it may have changed while the enrollment was under way.
-        var standing = await ValidateStandingAsync(
-            openIdContext,
-            principal,
-            cancellationToken
-        );
+        var standing = await ValidateStandingAsync(openIdContext, principal, cancellationToken);
         if (standing.HasError)
         {
             await httpContext.SignOutAsync(
@@ -558,11 +563,7 @@ internal sealed partial class InteractiveAuthenticationEndpointHandler
         }
 
         var openIdContext = httpContext.GetOpenIdContext();
-        var connection = await ResolveConnectionAsync(
-            openIdContext,
-            principal,
-            cancellationToken
-        );
+        var connection = await ResolveConnectionAsync(openIdContext, principal, cancellationToken);
         var offeredKinds = ReadOfferedKinds(properties);
         if (
             string.IsNullOrEmpty(kind)

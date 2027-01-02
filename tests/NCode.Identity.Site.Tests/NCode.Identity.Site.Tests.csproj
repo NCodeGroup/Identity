@@ -92,5 +92,7 @@
         <ProjectReference Include="..\..\src\NCode.Identity.Settings\NCode.Identity.Settings.csproj" />
         <ProjectReference Include="..\..\src\NCode.Identity.Settings.Abstractions\NCode.Identity.Settings.Abstractions.csproj" />
         <ProjectReference Include="..\..\src\NCode.Identity.Time\NCode.Identity.Time.csproj" />
+        <ProjectReference Include="..\..\src\NCode.Identity.WebAuthn\NCode.Identity.WebAuthn.csproj" />
+        <ProjectReference Include="..\..\src\NCode.Identity.WebAuthn.Abstractions\NCode.Identity.WebAuthn.Abstractions.csproj" />
     </ItemGroup>
 </Project>

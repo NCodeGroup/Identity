@@ -147,6 +147,8 @@ public static class PackageFamilies
                 "NCode.Identity.Mail.AmazonSes",
                 "NCode.Identity.Mail.Mime",
                 "NCode.Identity.Mail.Smtp",
+                "NCode.Identity.WebAuthn",
+                "NCode.Identity.WebAuthn.Abstractions",
             ]
         ),
         new(

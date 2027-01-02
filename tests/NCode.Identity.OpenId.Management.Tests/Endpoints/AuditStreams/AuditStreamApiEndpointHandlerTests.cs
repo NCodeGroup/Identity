@@ -366,7 +366,8 @@ public sealed class AuditStreamApiEndpointHandlerTests : IDisposable
     private static PersistedAuditStream CreateStream(
         string concurrencyToken = StreamConcurrencyToken,
         string displayName = "Warehouse",
-        IReadOnlyList<PersistedAuditStreamSigningSecret>? signingSecrets = null
+        IReadOnlyList<PersistedAuditStreamSigningSecret>? signingSecrets = null,
+        PersistedAuditStreamState? state = null
     ) =>
         new()
         {
@@ -378,6 +379,22 @@ public sealed class AuditStreamApiEndpointHandlerTests : IDisposable
             CreatedTime = Start.AddDays(-1),
             ConcurrencyToken = concurrencyToken,
             SigningSecrets = signingSecrets ?? [CreateSecret("secret-1")],
+            State = state,
+        };
+
+    private static PersistedAuditStreamState CreateState() =>
+        new()
+        {
+            TenantId = TenantId,
+            StreamId = StreamId,
+            PositionStoredTime = Start.AddMinutes(-3),
+            PositionEventId = Guid.Empty,
+            NextAttemptTime = Start.AddMinutes(1),
+            ConsecutiveFailures = 2,
+            LastDeliveryTime = Start.AddMinutes(-3),
+            LastFailureTime = Start.AddMinutes(-2),
+            LastError = "http_500",
+            ConcurrencyToken = "state-ct",
         };
 
     private static AuditStreamSummaryProjection CreateProjection() =>
@@ -881,6 +898,12 @@ public sealed class AuditStreamApiEndpointHandlerTests : IDisposable
             storedSecret.ProtectedValue
         );
         Assert.Null(storedSecret.ExpiryTime);
+        var delivery = created.Value.AuditStream.Delivery;
+        Assert.Equal(stored.CreatedTime, delivery.NextAttemptTime);
+        Assert.Equal(0, delivery.ConsecutiveFailures);
+        Assert.Null(delivery.LastDeliveryTime);
+        Assert.Null(delivery.LastFailureTime);
+        Assert.Null(delivery.LastError);
         Assert.Equal(
             [SecretProtectionContext.ForAuditStreamSigningSecret(NewSecretId)],
             Protector.Contexts
@@ -1157,7 +1180,11 @@ public sealed class AuditStreamApiEndpointHandlerTests : IDisposable
         SetupStore();
         SetupSave();
         var stream = CreateStream();
-        var saved = CreateStream(concurrencyToken: "updated-ct", displayName: "Renamed");
+        var saved = CreateStream(
+            concurrencyToken: "updated-ct",
+            displayName: "Renamed",
+            state: CreateState()
+        );
         MockAuditStreamStore
             .SetupSequence(x => x.GetOrDefaultAsync(StreamId, It.IsAny<CancellationToken>()))
             .ReturnsAsync(stream)
@@ -1194,6 +1221,11 @@ public sealed class AuditStreamApiEndpointHandlerTests : IDisposable
         var json = Assert.IsType<JsonHttpResult<AuditStreamResource>>(result);
         Assert.NotNull(json.Value);
         Assert.Equal("Renamed", json.Value.DisplayName);
+        Assert.Equal(Start.AddMinutes(1), json.Value.Delivery.NextAttemptTime);
+        Assert.Equal(2, json.Value.Delivery.ConsecutiveFailures);
+        Assert.Equal(Start.AddMinutes(-3), json.Value.Delivery.LastDeliveryTime);
+        Assert.Equal(Start.AddMinutes(-2), json.Value.Delivery.LastFailureTime);
+        Assert.Equal("http_500", json.Value.Delivery.LastError);
         Assert.Equal(
             ManagementEntityTags.Format("updated-ct"),
             httpContext.Response.Headers.ETag.ToString()

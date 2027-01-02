@@ -99,15 +99,16 @@ internal class DefaultSubjectTokenValidator(
     /// with.</param>
     /// <param name="token">The subject token, whose issuer is read without verifying it.</param>
     /// <returns><see langword="true"/> to send the token to the presented-token validator, or <see langword="false"/>
-    /// to validate it as one the tenant issued.</returns>
+    /// to validate it under the issued-token policy.</returns>
     private bool TryReadForeignIssuer(OpenIdContext openIdContext, string token) =>
         PresentedSubjects.TryReadUnverifiedIssuer(StrategyCatalog.Strategies, token, out var issuer)
         && !string.Equals(issuer, openIdContext.Tenant.Issuer, StringComparison.Ordinal);
 
     /// <summary>
-    /// Validates a token that the tenant issued.
+    /// Validates a token under the issued-token policy, which accepts a token of the tenant's issuer and refuses any
+    /// other, including a token whose issuer cannot be read.
     /// </summary>
-    /// <param name="openIdContext">The <see cref="OpenIdContext"/> whose tenant issued the token.</param>
+    /// <param name="openIdContext">The <see cref="OpenIdContext"/> whose tenant's issuer the policy requires.</param>
     /// <param name="token">The token to validate.</param>
     /// <param name="tokenTypeIdentifier">The RFC 8693 token type identifier that the token claims.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> to observe.</param>

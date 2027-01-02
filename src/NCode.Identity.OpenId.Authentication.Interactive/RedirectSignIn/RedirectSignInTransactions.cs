@@ -107,6 +107,9 @@ internal class RedirectSignInTransactions(
     /// <summary>
     /// Derives the key that encrypts a transaction from the browser's secret and the state.
     /// </summary>
+    /// <param name="browserSecret">The secret the browser's cookie carries, which is the key material.</param>
+    /// <param name="state">The <c>state</c> of the redirect sign-in, which salts the derivation.</param>
+    /// <param name="destination">The span that the derived key is written to.</param>
     private static void DeriveContentKey(string browserSecret, string state, Span<byte> destination)
     {
         using var secretLease = SecureEncoding.UTF8.RentBytes(
@@ -132,6 +135,16 @@ internal class RedirectSignInTransactions(
     /// <summary>
     /// Encrypts a transaction into pooled memory as the nonce, the ciphertext and the tag.
     /// </summary>
+    /// <param name="recordKey">The key of the transaction's record, which is bound as associated data.</param>
+    /// <param name="state">The <c>state</c> of the redirect sign-in.</param>
+    /// <param name="browserSecret">The secret the browser's cookie carries.</param>
+    /// <param name="transaction">The transaction to encrypt.</param>
+    /// <param name="protectedTransaction">The encrypted transaction, valid until the returned lease is
+    /// disposed.</param>
+    /// <returns>
+    /// The lease of the pooled buffer that holds <paramref name="protectedTransaction"/>, which the caller disposes
+    /// once it has stored the value, to clear and return the buffer.
+    /// </returns>
     private static IDisposable Protect(
         string recordKey,
         string state,
@@ -192,6 +205,11 @@ internal class RedirectSignInTransactions(
     /// <summary>
     /// Decrypts a transaction, returning <see langword="null"/> when it does not authenticate or is malformed.
     /// </summary>
+    /// <param name="recordKey">The key of the transaction's record, which is bound as associated data.</param>
+    /// <param name="state">The <c>state</c> the callback returned.</param>
+    /// <param name="browserSecret">The secret the browser's cookie carried.</param>
+    /// <param name="protectedTransaction">The nonce, the ciphertext and the tag.</param>
+    /// <returns>The transaction, or <see langword="null"/> when it does not authenticate or is malformed.</returns>
     private static RedirectSignInTransaction? Unprotect(
         string recordKey,
         string state,

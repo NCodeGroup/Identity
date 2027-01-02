@@ -160,6 +160,14 @@ internal sealed partial class InteractiveAuthenticationEndpointHandler
     /// <summary>
     /// Begins a sign-in through the redirect connection the route names.
     /// </summary>
+    /// <param name="httpContext">The request that begins the sign-in.</param>
+    /// <param name="name">The name of the redirect connection, from the route.</param>
+    /// <param name="returnUrl">The address to return to once the sign-in completes, when it is local.</param>
+    /// <param name="uiLocales">The language tags the page carried, which the provider's page is asked to use.</param>
+    /// <returns>
+    /// The redirect to the provider, or the redirect back to the login page when the connection is unavailable or
+    /// cannot begin.
+    /// </returns>
     public async ValueTask<IResult> PostConnectionStartAsync(
         HttpContext httpContext,
         [FromRoute] string name,
@@ -209,6 +217,9 @@ internal sealed partial class InteractiveAuthenticationEndpointHandler
     /// <summary>
     /// Completes a sign-in from the provider's redirect.
     /// </summary>
+    /// <param name="httpContext">The callback's request.</param>
+    /// <param name="name">The name of the connection the callback belongs to, from the route.</param>
+    /// <returns>The page or redirect that answers the browser.</returns>
     public ValueTask<IResult> GetConnectionCallbackAsync(
         HttpContext httpContext,
         [FromRoute] string name
@@ -217,6 +228,9 @@ internal sealed partial class InteractiveAuthenticationEndpointHandler
     /// <summary>
     /// Completes a sign-in from the provider's form post, for a strategy that accepts one.
     /// </summary>
+    /// <param name="httpContext">The callback's request.</param>
+    /// <param name="name">The name of the connection the callback belongs to, from the route.</param>
+    /// <returns>The page or redirect that answers the browser.</returns>
     public ValueTask<IResult> PostConnectionCallbackAsync(
         HttpContext httpContext,
         [FromRoute] string name

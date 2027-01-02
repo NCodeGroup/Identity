@@ -1292,14 +1292,26 @@ internal static class InteractiveAuthenticationPageRenderer
         Write(writer, "\" />");
     }
 
-    // Writes the bundle's head, which ends inside its #root, so the SPA enhances the form on mount; without the bundle,
-    // a minimal standalone document keeps the form working. Either way the document's base is the surface beneath the
-    // request's tenant, so the bundle's relative asset URLs, its API calls, and the forms' relative actions resolve
-    // there whatever path the page itself was served at (ADR-1193). The tenant's branding follows the base, so the
-    // bundle finds it in the page it mounts over. The bundle's own markup carries the nonce and the language tag in
-    // place of their placeholders; no rendered value does. A tenant's tab icon is the page's only icon, written before
-    // the bundle's head, which is then written without the family's icon links (ADR-1253). See ADR-1256 and ADR-1402. A
-    // standalone page that only forwards the browser carries a refresh to its next address.
+    /// <summary>
+    /// Writes the bundle's head, which ends inside its <c>#root</c>, so the SPA enhances the form on mount; without the
+    /// bundle, a minimal standalone document keeps the form working.
+    /// </summary>
+    /// <remarks>
+    /// Either way the document's base is the surface beneath the request's tenant, so the bundle's relative asset URLs,
+    /// its API calls, and the forms' relative actions resolve there whatever path the page itself was served at. The
+    /// tenant's branding follows the base, so the bundle finds it in the page it mounts over. The bundle's own markup
+    /// carries the nonce and the language tag in place of their placeholders; no rendered value does. A tenant's tab
+    /// icon is the page's only icon, written before the bundle's head, which is then written without the family's icon
+    /// links. A standalone page that only forwards the browser carries a refresh to its next address.
+    /// </remarks>
+    /// <param name="writer">The buffer the head is written to.</param>
+    /// <param name="frame">The document the page is written into.</param>
+    /// <param name="title">The title of the standalone document; the bundle's head carries its own.</param>
+    /// <param name="refreshHref">
+    /// When not null, the address that the standalone page refreshes to through a meta refresh; the bundle's head
+    /// ignores it.
+    /// </param>
+    // See ADR-1193, ADR-1253, ADR-1256 and ADR-1402.
     private static void WriteHead(
         IBufferWriter<char> writer,
         InteractivePageFrame frame,

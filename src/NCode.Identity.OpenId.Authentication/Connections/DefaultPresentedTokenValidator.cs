@@ -225,6 +225,11 @@ internal class DefaultPresentedTokenValidator(
     /// <summary>
     /// Gets the connections of the strategies' sign-in methods that the client is allowed to use.
     /// </summary>
+    /// <param name="openIdContext">The context whose tenant's connections are read.</param>
+    /// <param name="openIdClient">The client whose settings decide which connections it may use.</param>
+    /// <param name="strategies">The strategies whose sign-in methods name the connections to read.</param>
+    /// <param name="cancellationToken">The token that cancels the work.</param>
+    /// <returns>The allowed connections of every sign-in method, or an empty list when there are none.</returns>
     private async ValueTask<List<ResolvedConnection>> GetAllowedAsync(
         OpenIdContext openIdContext,
         OpenIdClient openIdClient,
@@ -252,6 +257,10 @@ internal class DefaultPresentedTokenValidator(
     /// <summary>
     /// Gets the enabled connections of the strategies' sign-in methods, whatever the client may use.
     /// </summary>
+    /// <param name="openIdContext">The context whose tenant's connections are read.</param>
+    /// <param name="strategies">The strategies whose sign-in methods name the connections to read.</param>
+    /// <param name="cancellationToken">The token that cancels the work.</param>
+    /// <returns>The enabled connections of every sign-in method, or an empty list when there are none.</returns>
     private async ValueTask<List<ResolvedConnection>> GetEnabledAsync(
         OpenIdContext openIdContext,
         List<IPresentedTokenStrategy> strategies,
@@ -295,6 +304,12 @@ internal class DefaultPresentedTokenValidator(
     /// Gets the allowed connections that name the issuer, accept the use, require no second factor and match the
     /// requested connection name when one is given.
     /// </summary>
+    /// <param name="allowed">The connections the client is allowed to use.</param>
+    /// <param name="issuer">The issuer the token names.</param>
+    /// <param name="use">The use the token is presented for.</param>
+    /// <param name="connectionName">The name of the connection the request asks for, or <see langword="null"/> for
+    /// any.</param>
+    /// <returns>Each matching connection with its strategy and presented-token options, or an empty list.</returns>
     private static List<(
         ResolvedConnection Connection,
         IPresentedTokenStrategy Strategy,
@@ -353,6 +368,11 @@ internal class DefaultPresentedTokenValidator(
     /// <summary>
     /// Narrows the candidates to those whose options entitle the client to the token's unverified audience.
     /// </summary>
+    /// <param name="openIdContext">The context whose tenant's issuer the audience may name.</param>
+    /// <param name="openIdClient">The client the options entitle.</param>
+    /// <param name="token">The presented token, whose payload is read without verification.</param>
+    /// <param name="candidates">The candidates to narrow.</param>
+    /// <returns>The entitled candidates, or an empty list when the token's audiences cannot be read.</returns>
     private static List<(
         ResolvedConnection Connection,
         IPresentedTokenStrategy Strategy,
@@ -397,6 +417,9 @@ internal class DefaultPresentedTokenValidator(
     /// <summary>
     /// Determines whether an enabled connection of the issuer lists the assertion use.
     /// </summary>
+    /// <param name="enabled">The tenant's enabled connections.</param>
+    /// <param name="issuer">The issuer the token names.</param>
+    /// <returns><see langword="true"/> when a connection names the issuer and allows the assertion use.</returns>
     private static bool IsAssertionListed(List<ResolvedConnection> enabled, string issuer)
     {
         foreach (var connection in enabled)
@@ -530,6 +553,11 @@ internal class DefaultPresentedTokenValidator(
     /// Determines whether a confidential client may present a token of these audiences, which holds when one is the
     /// tenant's issuer or one the options list for the client.
     /// </summary>
+    /// <param name="openIdContext">The context whose tenant's issuer an audience may name.</param>
+    /// <param name="openIdClient">The client that presents the token.</param>
+    /// <param name="options">The presented-token options whose audiences list the clients they entitle.</param>
+    /// <param name="audiences">The audiences of the token.</param>
+    /// <returns><see langword="true"/> when the client is confidential and an audience entitles it.</returns>
     private static bool IsEntitled(
         OpenIdContext openIdContext,
         OpenIdClient openIdClient,
@@ -559,6 +587,9 @@ internal class DefaultPresentedTokenValidator(
     /// <summary>
     /// Determines whether every audience is the tenant's issuer or one of its published URIs.
     /// </summary>
+    /// <param name="openIdContext">The context whose tenant's issuer and published URIs the audiences may name.</param>
+    /// <param name="audiences">The audiences of the token.</param>
+    /// <returns><see langword="true"/> when no audience names anything else; an empty list holds.</returns>
     private static bool NamesOnlyTenant(OpenIdContext openIdContext, List<string> audiences)
     {
         var tenantIssuer = openIdContext.Tenant.Issuer;

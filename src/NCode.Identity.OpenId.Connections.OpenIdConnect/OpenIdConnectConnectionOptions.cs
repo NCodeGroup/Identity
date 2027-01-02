@@ -135,12 +135,17 @@ internal sealed class OpenIdConnectConnectionOptions
     /// <summary>
     /// Determines whether a value is a scope token.
     /// </summary>
+    /// <param name="value">The scope to test.</param>
+    /// <returns><see langword="true"/> when the value is not empty and holds only scope-token characters.</returns>
     private static bool IsScopeToken(string value) =>
         value.Length > 0 && value.All(c => c is '!' or (>= '#' and <= '[') or (>= ']' and <= '~'));
 
     /// <summary>
     /// Reads a member that is a string, or <see langword="null"/> when it is absent or another kind.
     /// </summary>
+    /// <param name="options">The options document.</param>
+    /// <param name="member">The name of the member to read.</param>
+    /// <returns>The string, or <see langword="null"/> when the member is absent or is not a string.</returns>
     internal static string? ReadString(JsonElement options, string member) =>
         options.TryGetProperty(member, out var element) && element.ValueKind == JsonValueKind.String
             ? element.GetString()
@@ -149,6 +154,10 @@ internal sealed class OpenIdConnectConnectionOptions
     /// <summary>
     /// Reads and validates the issuer member.
     /// </summary>
+    /// <param name="options">The options document.</param>
+    /// <param name="error">The reason the issuer is invalid, or <see langword="null"/> when it is valid.</param>
+    /// <param name="issuer">The issuer as written, or an empty string when the member is absent or empty.</param>
+    /// <returns><see langword="true"/> when the issuer is present and valid.</returns>
     private static bool TryParseIssuer(
         JsonElement options,
         [NotNullWhen(false)] out string? error,

@@ -242,14 +242,11 @@ public class OpenIdConnectPresentedTokenTests : BaseTests, IAsyncLifetime
             cancellationToken
         );
 
-    private void AssertAlgorithmRefused()
+    private void AssertJwtRefused(string failureCode)
     {
         var exception = Validator.LastResult?.Exception;
         var validationException = Assert.IsAssignableFrom<JwtValidationException>(exception);
-        Assert.Equal(
-            JwtValidationFailureCodes.AlgorithmNotPermitted,
-            validationException.FailureCode
-        );
+        Assert.Equal(failureCode, validationException.FailureCode);
     }
 
     private sealed class RecordingJwtValidator(IJwtValidator inner) : IJwtValidator
@@ -314,7 +311,7 @@ public class OpenIdConnectPresentedTokenTests : BaseTests, IAsyncLifetime
         var result = await ValidateAsync(token);
 
         Assert.False(result.IsValid);
-        AssertAlgorithmRefused();
+        AssertJwtRefused(JwtValidationFailureCodes.AlgorithmNotPermitted);
     }
 
     [Fact]
@@ -326,7 +323,7 @@ public class OpenIdConnectPresentedTokenTests : BaseTests, IAsyncLifetime
         var result = await ValidateAsync(token);
 
         Assert.False(result.IsValid);
-        AssertAlgorithmRefused();
+        AssertJwtRefused(JwtValidationFailureCodes.AlgorithmNotPermitted);
     }
 
     [Fact]
@@ -352,6 +349,7 @@ public class OpenIdConnectPresentedTokenTests : BaseTests, IAsyncLifetime
 
         Assert.False(result.IsValid);
         Assert.Equal("invalid_token", result.FailureReason);
+        AssertJwtRefused(JwtValidationFailureCodes.Expired);
     }
 
     [Fact]
@@ -364,6 +362,7 @@ public class OpenIdConnectPresentedTokenTests : BaseTests, IAsyncLifetime
 
         Assert.False(result.IsValid);
         Assert.Equal("invalid_token", result.FailureReason);
+        AssertJwtRefused(JwtValidationFailureCodes.InvalidIssuer);
     }
 
     [Fact]

@@ -47,6 +47,8 @@ its own access log and its own permissions.
 
 ```mermaid
 sequenceDiagram
+    accTitle: Signing a token with a remote key
+    accDescr: A relying party requests a token. The server reads the selected active signing key's public key and key reference from the tenant's stored keys, hashes the signing input and has the key management service sign the digest with the referenced key. It converts a DER ECDSA signature to r and s, verifies it with the stored public key and returns the signed token.
     autonumber
     participant Client as Relying party
     participant Server as NCode.Identity

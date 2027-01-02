@@ -43,6 +43,12 @@ public interface IInteractiveSecondFactor
     bool RaisesAuthenticationContext { get; }
 
     /// <summary>
+    /// Gets the <c>amr</c> values that a completed factor of the kind adds to the sign-in.
+    /// </summary>
+    // See ADR-1566.
+    IReadOnlyList<string> AuthenticationMethods { get; }
+
+    /// <summary>
     /// Gets whether the connection's settings leave the kind on. The credentials of a kind that is off are kept and
     /// count as not held.
     /// </summary>
@@ -95,6 +101,31 @@ public interface IInteractiveSecondFactor
         ResolvedConnection connection,
         ClaimsPrincipal principal,
         InteractiveLocale locale,
+        CancellationToken cancellationToken
+    );
+
+    /// <summary>
+    /// Gets the JSON that the script of a page passes to the browser for the flow that <see cref="BeginAsync"/>
+    /// started.
+    /// </summary>
+    /// <param name="openIdContext">The resolved <see cref="OpenIdContext"/> whose tenant scopes the account
+    /// lookup.</param>
+    /// <param name="connection">The <see cref="ResolvedConnection"/> that signs the end user in.</param>
+    /// <param name="principal">The <see cref="ClaimsPrincipal"/> of the end user whose first factor is
+    /// verified.</param>
+    /// <param name="flowId">The handle that <see cref="BeginAsync"/> reported.</param>
+    /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous
+    /// operation.</param>
+    /// <returns>
+    /// The JSON options for the browser, or <see langword="null"/> for a kind that needs no script or a flow that
+    /// ended.
+    /// </returns>
+    // See ADR-1566.
+    ValueTask<string?> GetScriptOptionsOrDefaultAsync(
+        OpenIdContext openIdContext,
+        ResolvedConnection connection,
+        ClaimsPrincipal principal,
+        string flowId,
         CancellationToken cancellationToken
     );
 

@@ -59,6 +59,16 @@ public class InteractiveSecondFactorTests
 
         public bool RaisesAuthenticationContext => true;
 
+        public IReadOnlyList<string> AuthenticationMethods { get; } = ["otp", "mfa"];
+
+        public ValueTask<string?> GetScriptOptionsOrDefaultAsync(
+            OpenIdContext openIdContext,
+            ResolvedConnection connection,
+            ClaimsPrincipal principal,
+            string flowId,
+            CancellationToken cancellationToken
+        ) => ValueTask.FromResult<string?>(null);
+
         public bool IsEnabled(ResolvedConnection connection) => true;
 
         public string GetDisplayName(InteractiveLocale locale) => "Test factor";

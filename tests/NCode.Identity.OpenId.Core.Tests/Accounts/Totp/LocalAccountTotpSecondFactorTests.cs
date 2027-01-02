@@ -158,6 +158,40 @@ public sealed class LocalAccountTotpSecondFactorTests : BaseSignedInAccountTests
 
     #endregion
 
+    #region AuthenticationMethods Property Tests
+
+    [Fact]
+    public void AuthenticationMethods_Always_AreOtpAndMfa()
+    {
+        Assert.Equal(
+            [
+                OpenIdProtocol.AuthenticationMethods.OneTimePassword,
+                OpenIdProtocol.AuthenticationMethods.MultiFactorAuthentication,
+            ],
+            Factor.AuthenticationMethods
+        );
+    }
+
+    #endregion
+
+    #region GetScriptOptionsOrDefaultAsync Tests
+
+    [Fact]
+    public async Task GetScriptOptionsOrDefaultAsync_Always_ReturnsNull()
+    {
+        var options = await Factor.GetScriptOptionsOrDefaultAsync(
+            MockContext.Object,
+            Connection,
+            Principal,
+            "flow",
+            CancellationToken.None
+        );
+
+        Assert.Null(options);
+    }
+
+    #endregion
+
     #region GetDisplayName Tests
 
     [Fact]

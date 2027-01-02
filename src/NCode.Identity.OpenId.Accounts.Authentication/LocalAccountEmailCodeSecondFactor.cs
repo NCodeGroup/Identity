@@ -53,6 +53,24 @@ internal sealed class LocalAccountEmailCodeSecondFactor(
     /// <inheritdoc />
     public bool RaisesAuthenticationContext => false;
 
+    private static string[] OtpAuthenticationMethods { get; } =
+    [
+        OpenIdProtocol.AuthenticationMethods.OneTimePassword,
+        OpenIdProtocol.AuthenticationMethods.MultiFactorAuthentication,
+    ];
+
+    /// <inheritdoc />
+    public IReadOnlyList<string> AuthenticationMethods => OtpAuthenticationMethods;
+
+    /// <inheritdoc />
+    public ValueTask<string?> GetScriptOptionsOrDefaultAsync(
+        OpenIdContext openIdContext,
+        ResolvedConnection connection,
+        ClaimsPrincipal principal,
+        string flowId,
+        CancellationToken cancellationToken
+    ) => ValueTask.FromResult<string?>(null);
+
     /// <inheritdoc />
     public bool IsEnabled(ResolvedConnection connection) => true;
 
@@ -243,9 +261,6 @@ internal sealed class LocalAccountEmailCodeSecondFactor(
             AuditCredentialFactors.EmailCode
         );
 
-        return InteractiveSecondFactorCompleteResult.Accepted([
-            OpenIdProtocol.AuthenticationMethods.OneTimePassword,
-            OpenIdProtocol.AuthenticationMethods.MultiFactorAuthentication,
-        ]);
+        return InteractiveSecondFactorCompleteResult.Accepted(OtpAuthenticationMethods);
     }
 }

@@ -83,6 +83,24 @@ internal sealed class LocalAccountTotpSecondFactor(
     /// <inheritdoc />
     public bool RaisesAuthenticationContext => true;
 
+    private static string[] OtpAuthenticationMethods { get; } =
+    [
+        OpenIdProtocol.AuthenticationMethods.OneTimePassword,
+        OpenIdProtocol.AuthenticationMethods.MultiFactorAuthentication,
+    ];
+
+    /// <inheritdoc />
+    public IReadOnlyList<string> AuthenticationMethods => OtpAuthenticationMethods;
+
+    /// <inheritdoc />
+    public ValueTask<string?> GetScriptOptionsOrDefaultAsync(
+        OpenIdContext openIdContext,
+        ResolvedConnection connection,
+        ClaimsPrincipal principal,
+        string flowId,
+        CancellationToken cancellationToken
+    ) => ValueTask.FromResult<string?>(null);
+
     /// <inheritdoc />
     public bool IsEnabled(ResolvedConnection connection) =>
         connection.Settings.GetValue(OpenIdSettingKeys.TotpEnabled);
@@ -188,10 +206,7 @@ internal sealed class LocalAccountTotpSecondFactor(
             account.LocalAccountId,
             AuditCredentialFactors.Totp
         );
-        return InteractiveSecondFactorCompleteResult.Accepted([
-            OpenIdProtocol.AuthenticationMethods.OneTimePassword,
-            OpenIdProtocol.AuthenticationMethods.MultiFactorAuthentication,
-        ]);
+        return InteractiveSecondFactorCompleteResult.Accepted(OtpAuthenticationMethods);
     }
 
     /// <summary>

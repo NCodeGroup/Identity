@@ -12,6 +12,7 @@ using NCode.Identity.OpenId.Accounts.Authentication.SecondFactorNotices;
 using NCode.Identity.OpenId.Accounts.DataContracts;
 using NCode.Identity.OpenId.Authentication.Interactive;
 using NCode.Identity.OpenId.Core.Tests.Accounts.Totp;
+using NCode.Identity.OpenId.Locales;
 using NCode.Identity.Persistence.Stores;
 using Xunit;
 
@@ -56,6 +57,7 @@ public sealed class LocalAccountInteractiveSecondFactorManagerTests : BaseSigned
             new LocalAccountSecondFactorNotifier(
                 MockMailSender.Object,
                 MockMailTransport.Object,
+                CreateStrictMock<IUiLocaleCatalog>().Object,
                 new FakeTimeProvider(TotpTestData.Now),
                 NoticeLogger
             ),

@@ -7,6 +7,7 @@ using Microsoft.Extensions.Logging;
 using NCode.Buffers;
 using NCode.Identity.Json;
 using NCode.Identity.OpenId.Accounts.Authentication.Logging;
+using NCode.Identity.OpenId.Accounts.Authentication.SecondFactorNotices;
 using NCode.Identity.OpenId.Accounts.DataContracts;
 using NCode.Identity.OpenId.Accounts.Stores;
 using NCode.Identity.OpenId.Authentication.Auditing;
@@ -33,6 +34,7 @@ internal sealed class LocalAccountRecoveryCodeSecondFactor(
     LocalAccountSignedInAccountFinder signedInAccountFinder,
     IPersistedPayloadSerializer payloadSerializer,
     IAuditEventRecorder auditEventRecorder,
+    LocalAccountSecondFactorNotifier notifier,
     TimeProvider timeProvider,
     ILogger<LocalAccountRecoveryCodeSecondFactor> logger
 ) : IInteractiveSecondFactor
@@ -57,6 +59,11 @@ internal sealed class LocalAccountRecoveryCodeSecondFactor(
     /// Gets the recorder of the audit events.
     /// </summary>
     private IAuditEventRecorder AuditEventRecorder { get; } = auditEventRecorder;
+
+    /// <summary>
+    /// Gets the notifier that mails the account when a code of its set is spent.
+    /// </summary>
+    private LocalAccountSecondFactorNotifier Notifier { get; } = notifier;
 
     /// <summary>
     /// Gets the clock that dates the use of a code.
@@ -179,7 +186,15 @@ internal sealed class LocalAccountRecoveryCodeSecondFactor(
             (Factor: this, openIdContext, principal, response),
             cancellationToken
         );
-        if (judged is not { Account: var account, SubjectId: var subjectId, Error: var error })
+        if (
+            judged
+            is not {
+                Account: var account,
+                SubjectId: var subjectId,
+                Error: var error,
+                RemainingCodes: var remainingCodes,
+            }
+        )
         {
             return InteractiveSecondFactorCompleteResult.Refused(
                 InteractiveSecondFactorErrors.Unavailable
@@ -197,6 +212,7 @@ internal sealed class LocalAccountRecoveryCodeSecondFactor(
             account.LocalAccountId,
             Kind
         );
+        await Notifier.NotifyRecoveryCodeUsedAsync(openIdContext, account, remainingCodes);
         return InteractiveSecondFactorCompleteResult.Accepted(RecoveryCodeAuthenticationMethods);
     }
 
@@ -208,13 +224,15 @@ internal sealed class LocalAccountRecoveryCodeSecondFactor(
     /// <param name="response">The code the end user presents.</param>
     /// <param name="isLastAttempt">Whether no other attempt follows a save that loses to another request.</param>
     /// <param name="cancellationToken">The token to monitor for cancellation requests.</param>
-    /// <returns>The account, the identifier of its subject and the error code of a refused code, which is <see
-    /// langword="null"/> when the code is accepted, or <see langword="null"/> when there is nothing to audit: the end
-    /// user has no account that holds credentials, or the save of the last attempt lost to another request.</returns>
+    /// <returns>The account, the identifier of its subject, the error code of a refused code, which is <see
+    /// langword="null"/> when the code is accepted, and the count of codes the set holds after a spent code, or <see
+    /// langword="null"/> when there is nothing to audit: the end user has no account that holds credentials, or the
+    /// save of the last attempt lost to another request.</returns>
     private async ValueTask<(
         PersistedLocalAccount Account,
         string SubjectId,
-        string? Error
+        string? Error,
+        int RemainingCodes
     )?> JudgeOnceOrDefaultAsync(
         OpenIdContext openIdContext,
         ClaimsPrincipal principal,
@@ -235,10 +253,11 @@ internal sealed class LocalAccountRecoveryCodeSecondFactor(
 
         if (located.Set is not { } set || LocalAccountCredentialLimits.IsSuspended(set))
         {
-            return (account, subjectId, InteractiveSecondFactorErrors.Unavailable);
+            return (account, subjectId, InteractiveSecondFactorErrors.Unavailable, 0);
         }
 
-        var isAccepted = await JudgeAsync(store, set, response, cancellationToken);
+        var remainingCodes = await JudgeAsync(store, set, response, cancellationToken);
+        var isAccepted = remainingCodes >= 0;
 
         try
         {
@@ -258,7 +277,12 @@ internal sealed class LocalAccountRecoveryCodeSecondFactor(
             return null;
         }
 
-        return (account, subjectId, isAccepted ? null : InteractiveSecondFactorErrors.InvalidCode);
+        return (
+            account,
+            subjectId,
+            isAccepted ? null : InteractiveSecondFactorErrors.InvalidCode,
+            Math.Max(remainingCodes, 0)
+        );
     }
 
     /// <summary>
@@ -346,8 +370,9 @@ internal sealed class LocalAccountRecoveryCodeSecondFactor(
     /// <param name="set">The set of recovery codes, which isn't suspended.</param>
     /// <param name="response">The code the end user presented.</param>
     /// <param name="cancellationToken">The token to monitor for cancellation requests.</param>
-    /// <returns><see langword="true"/> when the set held the code and it is spent.</returns>
-    private async ValueTask<bool> JudgeAsync(
+    /// <returns>The count of codes the set holds after the presented code is spent, or -1 when the set did not hold
+    /// the code.</returns>
+    private async ValueTask<int> JudgeAsync(
         ILocalAccountCredentialStore store,
         PersistedLocalAccountCredential set,
         Secret<char> response,
@@ -364,7 +389,7 @@ internal sealed class LocalAccountRecoveryCodeSecondFactor(
             // A failure is counted even when the client disconnects.
             set.FailureCount++;
             await store.UpdateAsync(set, CancellationToken.None);
-            return false;
+            return -1;
         }
 
         var remaining = new List<string>(hashes);
@@ -374,6 +399,6 @@ internal sealed class LocalAccountRecoveryCodeSecondFactor(
         set.LastUsedWhen = TimeProvider.GetUtcNow();
         set.FailureCount = 0;
         await store.UpdateAsync(set, cancellationToken);
-        return true;
+        return remaining.Count;
     }
 }

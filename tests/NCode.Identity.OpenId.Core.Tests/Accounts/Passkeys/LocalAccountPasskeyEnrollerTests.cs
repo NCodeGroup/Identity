@@ -16,6 +16,7 @@ using NCode.Identity.OpenId.Accounts.DataContracts;
 using NCode.Identity.OpenId.Authentication.Interactive;
 using NCode.Identity.OpenId.Contexts;
 using NCode.Identity.OpenId.Core.Tests.Accounts.Totp;
+using NCode.Identity.OpenId.Locales;
 using NCode.Identity.OpenId.Settings;
 using NCode.Secrets;
 using NCode.Identity.WebAuthn;
@@ -66,6 +67,7 @@ public sealed class LocalAccountPasskeyEnrollerTests : BaseSignedInAccountTests
             new LocalAccountSecondFactorNotifier(
                 CreateStrictMock<IMailSender>().Object,
                 MockMailTransport.Object,
+                CreateStrictMock<IUiLocaleCatalog>().Object,
                 new FakeTimeProvider(TotpTestData.Now),
                 new Microsoft.Extensions.Logging.Testing.FakeLogger<LocalAccountSecondFactorNotifier>()
             ),

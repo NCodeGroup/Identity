@@ -6,10 +6,13 @@ using Microsoft.Extensions.Time.Testing;
 using Moq;
 using NCode.Buffers;
 using NCode.Identity.Cryptography;
+using NCode.Identity.Mail;
 using NCode.Identity.OpenId.Accounts.Authentication.RecoveryCodes;
+using NCode.Identity.OpenId.Accounts.Authentication.SecondFactorNotices;
 using NCode.Identity.OpenId.Accounts.DataContracts;
 using NCode.Identity.OpenId.Authentication.Interactive;
 using NCode.Identity.OpenId.Core.Tests.Accounts.Totp;
+using NCode.Identity.OpenId.Locales;
 using NCode.Identity.OpenId.Settings;
 using Xunit;
 
@@ -22,18 +25,32 @@ public sealed class LocalAccountRecoveryCodeEnrollerTests : BaseSignedInAccountT
     private static InteractiveLocale Locale { get; } = LocalAccountMailComposerTests.CreateLocale();
 
     private Mock<ICryptoService> MockCryptoService { get; }
+    private Mock<IMailSender> MockMailSender { get; }
+    private Mock<IMailTransport> MockMailTransport { get; }
     private LocalAccountRecoveryCodeEnroller Enroller { get; }
     private InteractiveSecondFactorEnrollmentContext Context { get; }
 
     public LocalAccountRecoveryCodeEnrollerTests()
     {
         MockCryptoService = CreateStrictMock<ICryptoService>();
+        MockMailSender = CreateStrictMock<IMailSender>();
+        MockMailTransport = CreateStrictMock<IMailTransport>();
+
+        // A test that expects a notice sets the transport up again, which replaces this default.
+        MockMailTransport.SetupGet(x => x.IsConfigured).Returns(false);
         Enroller = new LocalAccountRecoveryCodeEnroller(
             MockStoreManagerFactory.Object,
             AccountFinder,
             MockCryptoService.Object,
             TotpTestData.CreateSerializer(),
             MockAuditEventRecorder.Object,
+            new LocalAccountSecondFactorNotifier(
+                MockMailSender.Object,
+                MockMailTransport.Object,
+                CreateStrictMock<IUiLocaleCatalog>().Object,
+                new FakeTimeProvider(TotpTestData.Now),
+                new Microsoft.Extensions.Logging.Testing.FakeLogger<LocalAccountSecondFactorNotifier>()
+            ),
             new FakeTimeProvider(TotpTestData.Now)
         );
         Context = new InteractiveSecondFactorEnrollmentContext
@@ -146,6 +163,31 @@ public sealed class LocalAccountRecoveryCodeEnrollerTests : BaseSignedInAccountT
             Assert.DoesNotContain(code, storedText, StringComparison.Ordinal);
             Assert.DoesNotContain(bare, storedText, StringComparison.Ordinal);
         }
+    }
+
+    [Fact]
+    public async Task BeginAsync_Generated_MailsTheAccount()
+    {
+        SetupEnabled();
+        SetupAccount(CreateAccount());
+        SetupAdded([], [CreateCredential("totp", "credential-0")]);
+        MockMailTransport.SetupGet(x => x.IsConfigured).Returns(true).Verifiable();
+        SetupBranding("Acme");
+        var expected = new LocalAccountNoticeMail(
+            Email,
+            "Acme",
+            "RecoveryCodesMailSubject",
+            "RecoveryCodesMailBody"
+        );
+        MockMailSender
+            .Setup(x => x.SendAsync(expected, It.IsAny<CancellationToken>()))
+            .Returns(ValueTask.CompletedTask)
+            .Verifiable();
+
+        var result = await Enroller.BeginAsync(Context, CancellationToken.None);
+
+        Assert.True(result.IsAccepted);
+        using var issued = result.IssuedCodes;
     }
 
     [Fact]

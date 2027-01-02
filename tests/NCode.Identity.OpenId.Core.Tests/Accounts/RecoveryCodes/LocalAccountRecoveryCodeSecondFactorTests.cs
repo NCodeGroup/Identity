@@ -5,10 +5,13 @@ using Microsoft.Extensions.Logging.Testing;
 using Microsoft.Extensions.Time.Testing;
 using Moq;
 using NCode.Buffers;
+using NCode.Identity.Mail;
 using NCode.Identity.OpenId.Accounts.Authentication.RecoveryCodes;
+using NCode.Identity.OpenId.Accounts.Authentication.SecondFactorNotices;
 using NCode.Identity.OpenId.Accounts.DataContracts;
 using NCode.Identity.OpenId.Authentication.Interactive;
 using NCode.Identity.OpenId.Core.Tests.Accounts.Totp;
+using NCode.Identity.OpenId.Locales;
 using NCode.Identity.OpenId.Settings;
 using Xunit;
 
@@ -18,16 +21,32 @@ public sealed class LocalAccountRecoveryCodeSecondFactorTests : BaseSignedInAcco
 {
     private static InteractiveLocale Locale { get; } = LocalAccountMailComposerTests.CreateLocale();
 
+    private Mock<IMailSender> MockMailSender { get; }
+    private Mock<IMailTransport> MockMailTransport { get; }
+    private Mock<IUiLocaleCatalog> MockLocaleCatalog { get; }
     private FakeLogger<LocalAccountRecoveryCodeSecondFactor> Logger { get; } = new();
     private LocalAccountRecoveryCodeSecondFactor Factor { get; }
 
     public LocalAccountRecoveryCodeSecondFactorTests()
     {
+        MockMailSender = CreateStrictMock<IMailSender>();
+        MockMailTransport = CreateStrictMock<IMailTransport>();
+        MockLocaleCatalog = CreateStrictMock<IUiLocaleCatalog>();
+
+        // A test that expects a notice sets the transport up again, which replaces this default.
+        MockMailTransport.SetupGet(x => x.IsConfigured).Returns(false);
         Factor = new LocalAccountRecoveryCodeSecondFactor(
             MockStoreManagerFactory.Object,
             AccountFinder,
             TotpTestData.CreateSerializer(),
             MockAuditEventRecorder.Object,
+            new LocalAccountSecondFactorNotifier(
+                MockMailSender.Object,
+                MockMailTransport.Object,
+                MockLocaleCatalog.Object,
+                new FakeTimeProvider(TotpTestData.Now),
+                new FakeLogger<LocalAccountSecondFactorNotifier>()
+            ),
             new FakeTimeProvider(TotpTestData.Now),
             Logger
         );
@@ -158,6 +177,34 @@ public sealed class LocalAccountRecoveryCodeSecondFactorTests : BaseSignedInAcco
         Assert.Equal(RecoveryCodeSets.CodeCount - 1, CountHashes(set));
         Assert.Equal(TotpTestData.Now, set.LastUsedWhen);
         Assert.Equal(0, set.FailureCount);
+    }
+
+    [Fact]
+    public async Task CompleteAsync_CodeOfTheSet_MailsTheAccount()
+    {
+        var codes = RecoveryCodeSets.Generate();
+        SetupSet(CreateSet(codes));
+        SetupSuccessRecorded();
+        MockMailTransport.SetupGet(x => x.IsConfigured).Returns(true).Verifiable();
+        SetupBranding("Acme");
+        MockLocaleCatalog
+            .Setup(x => x.Select(MockSettings.Object, It.IsAny<IEnumerable<string>>()))
+            .Returns(Locale)
+            .Verifiable();
+        var expected = new LocalAccountNoticeMail(
+            Email,
+            "Acme",
+            "RecoveryCodeUsedMailSubject",
+            $"RecoveryCodeUsedMailBodyFormat {RecoveryCodeSets.CodeCount - 1}"
+        );
+        MockMailSender
+            .Setup(x => x.SendAsync(expected, It.IsAny<CancellationToken>()))
+            .Returns(ValueTask.CompletedTask)
+            .Verifiable();
+
+        var result = await CompleteAsync(codes[0], CancellationToken.None);
+
+        Assert.True(result.IsAccepted);
     }
 
     [Fact]

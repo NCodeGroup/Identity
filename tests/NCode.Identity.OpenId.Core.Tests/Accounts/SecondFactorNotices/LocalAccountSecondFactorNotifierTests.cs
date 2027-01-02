@@ -9,6 +9,7 @@ using NCode.Identity.Mail;
 using NCode.Identity.OpenId.Accounts.Authentication.SecondFactorNotices;
 using NCode.Identity.OpenId.Authentication.Interactive;
 using NCode.Identity.OpenId.Core.Tests.Accounts.Totp;
+using NCode.Identity.OpenId.Locales;
 using Xunit;
 
 namespace NCode.Identity.OpenId.Core.Tests.Accounts.SecondFactorNotices;
@@ -21,6 +22,7 @@ public sealed class LocalAccountSecondFactorNotifierTests : BaseSignedInAccountT
 
     private Mock<IMailSender> MockMailSender { get; }
     private Mock<IMailTransport> MockMailTransport { get; }
+    private Mock<IUiLocaleCatalog> MockLocaleCatalog { get; }
     private FakeLogger<LocalAccountSecondFactorNotifier> Logger { get; } = new();
     private LocalAccountSecondFactorNotifier Notifier { get; }
 
@@ -28,9 +30,11 @@ public sealed class LocalAccountSecondFactorNotifierTests : BaseSignedInAccountT
     {
         MockMailSender = CreateStrictMock<IMailSender>();
         MockMailTransport = CreateStrictMock<IMailTransport>();
+        MockLocaleCatalog = CreateStrictMock<IUiLocaleCatalog>();
         Notifier = new LocalAccountSecondFactorNotifier(
             MockMailSender.Object,
             MockMailTransport.Object,
+            MockLocaleCatalog.Object,
             new FakeTimeProvider(TotpTestData.Now),
             Logger
         );
@@ -147,6 +151,52 @@ public sealed class LocalAccountSecondFactorNotifierTests : BaseSignedInAccountT
         );
 
         await Notifier.NotifyRemovedAsync(MockContext.Object, CreateAccount(), Locale, KindName);
+    }
+
+    #endregion
+
+    #region Recovery code notice Tests
+
+    [Fact]
+    public async Task NotifyRecoveryCodesIssuedAsync_ConfiguredTransport_QueuesTheNotice()
+    {
+        SetupTransport(isConfigured: true);
+        SetupBranding("Acme");
+        SetupSend(
+            new LocalAccountNoticeMail(
+                Email,
+                "Acme",
+                "RecoveryCodesMailSubject",
+                "RecoveryCodesMailBody"
+            )
+        );
+
+        await Notifier.NotifyRecoveryCodesIssuedAsync(
+            MockContext.Object,
+            CreateAccount(),
+            Locale
+        );
+    }
+
+    [Fact]
+    public async Task NotifyRecoveryCodeUsedAsync_ConfiguredTransport_SaysTheCodesLeft()
+    {
+        SetupTransport(isConfigured: true);
+        SetupBranding("Acme");
+        MockLocaleCatalog
+            .Setup(x => x.Select(MockSettings.Object, It.IsAny<IEnumerable<string>>()))
+            .Returns(Locale)
+            .Verifiable();
+        SetupSend(
+            new LocalAccountNoticeMail(
+                Email,
+                "Acme",
+                "RecoveryCodeUsedMailSubject",
+                "RecoveryCodeUsedMailBodyFormat 7"
+            )
+        );
+
+        await Notifier.NotifyRecoveryCodeUsedAsync(MockContext.Object, CreateAccount(), 7);
     }
 
     #endregion

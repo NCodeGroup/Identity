@@ -4,6 +4,7 @@
 using NCode.Buffers;
 using NCode.Identity.Cryptography;
 using NCode.Identity.Json;
+using NCode.Identity.OpenId.Accounts.Authentication.SecondFactorNotices;
 using NCode.Identity.OpenId.Accounts.DataContracts;
 using NCode.Identity.OpenId.Accounts.Stores;
 using NCode.Identity.OpenId.Authentication.Auditing;
@@ -26,6 +27,7 @@ internal sealed class LocalAccountRecoveryCodeEnroller(
     ICryptoService cryptoService,
     IPersistedPayloadSerializer payloadSerializer,
     IAuditEventRecorder auditEventRecorder,
+    LocalAccountSecondFactorNotifier notifier,
     TimeProvider timeProvider
 ) : IInteractiveSecondFactorEnroller
 {
@@ -54,6 +56,11 @@ internal sealed class LocalAccountRecoveryCodeEnroller(
     /// Gets the recorder of the audit events.
     /// </summary>
     private IAuditEventRecorder AuditEventRecorder { get; } = auditEventRecorder;
+
+    /// <summary>
+    /// Gets the notifier that mails the account about a new set.
+    /// </summary>
+    private LocalAccountSecondFactorNotifier Notifier { get; } = notifier;
 
     /// <summary>
     /// Gets the clock that dates a stored set.
@@ -183,6 +190,7 @@ internal sealed class LocalAccountRecoveryCodeEnroller(
             Kind,
             credentialId
         );
+        await Notifier.NotifyRecoveryCodesIssuedAsync(openIdContext, account, context.Locale);
 
         var issued = CreateIssued(codes);
         return InteractiveSecondFactorEnrollmentResult.Issued(credentialId, issued);

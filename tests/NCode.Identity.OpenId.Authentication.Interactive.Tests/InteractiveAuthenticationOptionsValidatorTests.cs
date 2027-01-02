@@ -77,7 +77,7 @@ public sealed class InteractiveAuthenticationOptionsValidatorTests : IDisposable
     [Theory]
     [InlineData(0)]
     [InlineData(59)]
-    [InlineData(1860)]
+    [InlineData(1801)]
     public void Validate_WhenTheRedirectSignInLifetimeIsOutOfBounds_Fails(int seconds)
     {
         var validator = CreateValidator(TestLocales.Xx);

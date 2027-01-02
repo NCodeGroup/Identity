@@ -9,7 +9,7 @@ using NCode.Coordination;
 using NCode.Identity.OpenId.Authentication.Interactive.RedirectSignIn;
 using Xunit;
 
-namespace NCode.Identity.OpenId.Authentication.Interactive.Tests;
+namespace NCode.Identity.OpenId.Authentication.Interactive.Tests.RedirectSignIn;
 
 public class RedirectSignInTransactionsTests : IAsyncDisposable
 {

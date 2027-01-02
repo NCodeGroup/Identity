@@ -3,6 +3,7 @@
 
 using System.Net;
 using System.Net.Http.Json;
+using System.Text.Json;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
 using NCode.Buffers;
@@ -13,6 +14,7 @@ using NCode.Identity.OpenId.Persistence.Stores;
 using NCode.Identity.OpenId.Persistence.Tenants;
 using NCode.Identity.OpenId.Setup;
 using NCode.Identity.OpenId.Setup.Contracts;
+using NCode.Identity.OpenId.Settings;
 using NCode.Identity.Persistence.Stores;
 using Xunit;
 
@@ -369,6 +371,63 @@ public class InstanceSetupTests
         );
         Assert.StartsWith(root.Issuer.TrimEnd('/'), root.DiscoveryUrl, StringComparison.Ordinal);
         Assert.Equal($"{issuerOrigin}/api", root.ManagementApiUrl);
+    }
+
+    [Fact]
+    public async Task SetUp_ThenFirstSignIn_EnrollsASecondFactor()
+    {
+        await using var factory = CreateFactory();
+        using var client = CreateClient(factory);
+
+        using var response = await PostRootAsync(client, SetupToken, null, CancellationToken.None);
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        var root = await response.Content.ReadFromJsonAsync<CreateRootResponse>();
+        Assert.NotNull(root);
+        var securityUrl = new Uri(root.SecurityUrl);
+        Assert.Equal("/account/security", securityUrl.AbsolutePath);
+
+        using var signIn = await InteractiveLogin.SubmitLoginAsync(
+            client,
+            RootUserName,
+            RootPassword,
+            securityUrl.AbsolutePath,
+            CancellationToken.None
+        );
+
+        Assert.Equal(HttpStatusCode.Found, signIn.StatusCode);
+        Assert.NotNull(signIn.Headers.Location);
+        Assert.Equal(
+            "/account/login/enroll",
+            new Uri(new Uri("https://localhost"), signIn.Headers.Location.OriginalString).AbsolutePath
+        );
+    }
+
+    [Fact]
+    public async Task SetUp_Always_RequiresASecondFactorInTheTenant()
+    {
+        await using var factory = CreateFactory();
+        using var client = CreateClient(factory);
+
+        using var response = await PostRootAsync(client, SetupToken, null, CancellationToken.None);
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        var root = await response.Content.ReadFromJsonAsync<CreateRootResponse>();
+        Assert.NotNull(root);
+
+        using var scope = factory.Services.CreateScope();
+        using var tenantScope = scope
+            .ServiceProvider.GetRequiredService<IAmbientTenantAccessor>()
+            .BeginScope(root.TenantId);
+        await using var storeManager = await scope
+            .ServiceProvider.GetRequiredService<IStoreManagerFactory>()
+            .CreateAsync(CancellationToken.None);
+        var tenantSettings = await storeManager
+            .GetStore<ITenantStore>()
+            .GetSettingsAsync(root.TenantId, CancellationToken.None);
+
+        var mfaRequired = tenantSettings.Value.GetProperty(OpenIdSettingNames.MfaRequired);
+        Assert.Equal(JsonValueKind.True, mfaRequired.ValueKind);
     }
 
     [Fact]

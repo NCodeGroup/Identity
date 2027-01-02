@@ -25,8 +25,8 @@ NCode.Identity's rules for Entity Framework Core models, stores, migrations and 
   from it, a non-additive change bumps `[PersistedPayloadVersion(N)]` on the payload and ships one
   `FromVersion → FromVersion + 1` `IPersistedPayloadUpcaster`.
 - 👁 **An evolving set of optional selection criteria is a DTO, not positional parameters** — template
-  [Public API](csharp.instructions.md#public-api): `GrantFilter`, and the shared `PageRequest` that every store
-  `GetPageAsync` takes
+  [Public API](csharp.instructions.md#public-api): `GrantFilter`, and the shared `PageRequest` that every store's paged
+  read takes
   ([ADR-1080](../../docs/decisions/1080-filtered-reads-are-intent-named-store-methods-and-growing-criteria-are-init-only-dtos.md)).
 - 👁 **A store reports a lost optimistic-concurrency race as `StoreConcurrencyException`, never an Entity Framework
   type.** `IStoreManager.SaveChangesAsync` and a store's own concurrency-token check throw it, so no caller references
@@ -49,9 +49,10 @@ NCode.Identity's rules for Entity Framework Core models, stores, migrations and 
   database-generated key. A store mints a key with `BaseStore.NextId()`, a store outside `BaseStore` with its injected
   `ISurrogateKeyGenerator`, and the `[SurrogateKey]` convention mints one for an entity added without it. A keyset
   cursor carries a key only through `IPageCursorProtector` (`EncodeCursor` and `DecodeCursor` in `BaseStore`,
-  `ProtectKey` and `UnprotectKey` outside it). `NCID0005`, from `analyzers/NCode.Identity.Analyzers`, fails the build on
-  a `Guid` member of a public type in a `Contracts` or `DataContracts` namespace; a `Guid` that is a public identifier
-  by design carries a `[SuppressMessage("Design", "NCID0005", Justification = "...")]` that says so
+  `ProtectKey` and `UnprotectKey` outside it), and a store or a listing that a text identifier orders carries it through
+  `ProtectText` and `UnprotectText`, never in clear. `NCID0005`, from `analyzers/NCode.Identity.Analyzers`, fails the
+  build on a `Guid` member of a public type in a `Contracts` or `DataContracts` namespace; a `Guid` that is a public
+  identifier by design carries a `[SuppressMessage("Design", "NCID0005", Justification = "...")]` that says so
   ([ADR-1517](../../docs/decisions/1517-internal-surrogate-keys-are-uuidv7-minted-in-process-behind-one-seam-and-never-reach-a-caller.md)).
 - 👁 **A write that a background loop retries is idempotent** — template
   [Concurrency and Shared State](csharp.instructions.md#concurrency-and-shared-state): the usage ledger's per-replica
@@ -120,3 +121,14 @@ NCode.Identity's rules for Entity Framework Core models, stores, migrations and 
   [ADR-1080](../../docs/decisions/1080-filtered-reads-are-intent-named-store-methods-and-growing-criteria-are-init-only-dtos.md):
   an intent-named store method (`FindEnabledByScopesAsync`, `GetEnabledIdentifiersAsync`), with `GetPageAsync` kept for
   genuine unfiltered pagination.
+- 👁 **A list read whose caller uses no secret answers a projection without one.** The projection, such as
+  `ClientSummaryProjection` or `ClientConfigurationProjection`, has no member for the secrets, and its query selects
+  none. A paged read selects `ProjectionRow<TProjection>` rows and pages them with
+  `CoreBaseStore.GetProjectionPageAsync`. A store that owns secrets answers the full DTO from a list read only for a
+  reader that uses them, such as the tenant transfer. See
+  [ADR-1080](../../docs/decisions/1080-filtered-reads-are-intent-named-store-methods-and-growing-criteria-are-init-only-dtos.md).
+- 👁 **A store that takes an entity from the change tracker loads what it lacks.** The stores of one unit of work share
+  one `OpenIdDbContext`, so `GetLocalOrDefault` can answer an entity that another store, or a write that selects its
+  rows itself, tracked without the navigations the store maps. `GetEntityOrDefaultAsync` loads each one with
+  `LoadReferenceAsync`, `LoadCollectionAsync` or `LoadSecretsAsync` of `CoreBaseStore` before it returns the entity, and
+  its test reads the entity after another store tracked it (`ClientStoreTrackedClientTests`).

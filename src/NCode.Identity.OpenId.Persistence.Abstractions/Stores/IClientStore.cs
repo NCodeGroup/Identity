@@ -15,8 +15,9 @@ namespace NCode.Identity.OpenId.Persistence.Stores;
 public interface IClientStore : IStore<PersistedClient>
 {
     /// <summary>
-    /// Gets a single page of <see cref="PersistedClient"/> instances ordered by their identifier, using keyset (cursor)
-    /// pagination.
+    /// Gets a single page of <see cref="PersistedClient"/> instances ordered by their surrogate identifier, using
+    /// keyset (cursor) pagination. Each client carries its secrets, so a reader that uses none reads a page of
+    /// projections instead.
     /// </summary>
     /// <param name="page">The <see cref="PageRequest"/> describing the pagination window (cursor and limit).</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
@@ -29,7 +30,8 @@ public interface IClientStore : IStore<PersistedClient>
 
     /// <summary>
     /// Gets a single page of the <see cref="PersistedClientSettings"/> documents of the clients of the ambient tenant
-    /// (the tenant query filter applies), ordered by the client's identifier, using keyset (cursor) pagination.
+    /// (the tenant query filter applies), ordered by the client's surrogate identifier, using keyset (cursor)
+    /// pagination.
     /// </summary>
     /// <remarks>
     /// The settings are read without the clients' secrets and without change tracking, for a pass over every client's
@@ -45,33 +47,64 @@ public interface IClientStore : IStore<PersistedClient>
     );
 
     /// <summary>
-    /// Gets a single page of the <see cref="PersistedClient"/> instances bound to the specified resource server,
-    /// ordered by their identifier, using keyset (cursor) pagination.
+    /// Gets a single page of the summary projections of the clients of the ambient tenant, ordered by the client's
+    /// surrogate identifier, using keyset (cursor) pagination. The result reads no settings document and no secret, and
+    /// it reads the database, so it omits a client added earlier in the same unit of work.
+    /// </summary>
+    /// <param name="page">The <see cref="PageRequest"/> describing the pagination window (cursor and limit).</param>
+    /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
+    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing the page and the
+    /// cursor for the next page.</returns>
+    ValueTask<PagedResult<ClientSummaryProjection>> GetSummaryProjectionPageAsync(
+        PageRequest page,
+        CancellationToken cancellationToken
+    );
+
+    /// <summary>
+    /// Gets a single page of the summary projections of the clients bound to the specified resource server, ordered by
+    /// the client's surrogate identifier, using keyset (cursor) pagination. The result reads no settings document and
+    /// no secret, and it reads the database, so it omits a client added earlier in the same unit of work.
     /// </summary>
     /// <param name="resourceServerId">The identifier of the resource server whose clients are returned.</param>
     /// <param name="page">The <see cref="PageRequest"/> describing the pagination window (cursor and limit).</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
-    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing the page of
-    /// <see cref="PersistedClient"/> instances and the cursor for the next page.</returns>
-    ValueTask<PagedResult<PersistedClient>> GetPageByResourceServerAsync(
+    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing the page and the
+    /// cursor for the next page.</returns>
+    ValueTask<PagedResult<ClientSummaryProjection>> GetSummaryProjectionPageByResourceServerAsync(
         string resourceServerId,
         PageRequest page,
         CancellationToken cancellationToken
     );
 
     /// <summary>
-    /// Gets a single page of the machine clients that the specified node owns in the ambient tenant, ordered by their
-    /// identifier, using keyset (cursor) pagination.
+    /// Gets a single page of the summary projections of the machine clients that the specified node owns in the ambient
+    /// tenant, ordered by the client's surrogate identifier, using keyset (cursor) pagination. The result reads no
+    /// settings document and no secret, and it reads the database, so it omits a client added earlier in the same unit
+    /// of work.
     /// </summary>
     /// <param name="owningNodeType">The type of the owning node: <c>platform</c> or <c>team</c>.</param>
     /// <param name="owningNodeId">The identifier of the owning node: the team's identifier, or <c>platform</c>.</param>
     /// <param name="page">The <see cref="PageRequest"/> describing the pagination window (cursor and limit).</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
-    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing the page of
-    /// <see cref="PersistedClient"/> instances and the cursor for the next page.</returns>
-    ValueTask<PagedResult<PersistedClient>> GetPageByOwningNodeAsync(
+    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing the page and the
+    /// cursor for the next page.</returns>
+    ValueTask<PagedResult<ClientSummaryProjection>> GetSummaryProjectionPageByOwningNodeAsync(
         string owningNodeType,
         string owningNodeId,
+        PageRequest page,
+        CancellationToken cancellationToken
+    );
+
+    /// <summary>
+    /// Gets a single page of the configuration projections of the clients of the ambient tenant, ordered by the
+    /// client's surrogate identifier, using keyset (cursor) pagination. The result reads no secret, and it reads the
+    /// database, so it omits a client added earlier in the same unit of work.
+    /// </summary>
+    /// <param name="page">The <see cref="PageRequest"/> describing the pagination window (cursor and limit).</param>
+    /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
+    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing the page and the
+    /// cursor for the next page.</returns>
+    ValueTask<PagedResult<ClientConfigurationProjection>> GetConfigurationProjectionPageAsync(
         PageRequest page,
         CancellationToken cancellationToken
     );

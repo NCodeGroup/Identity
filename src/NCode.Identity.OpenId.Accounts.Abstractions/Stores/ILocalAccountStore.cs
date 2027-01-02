@@ -169,7 +169,7 @@ public interface ILocalAccountStore : IStore
     );
 
     /// <summary>
-    /// Gets a single page of a connection's local accounts ordered by their identifier, using keyset (cursor)
+    /// Gets a single page of a connection's local accounts ordered by the store's own key, using keyset (cursor)
     /// pagination.
     /// </summary>
     /// <param name="connectionId">The identifier of the local connection that holds the accounts.</param>

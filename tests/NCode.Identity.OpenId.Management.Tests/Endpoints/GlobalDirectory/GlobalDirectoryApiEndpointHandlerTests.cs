@@ -15,6 +15,7 @@ using NCode.Identity.OpenId.Management.Contracts;
 using NCode.Identity.OpenId.Management.Contracts.GlobalDirectory;
 using NCode.Identity.OpenId.Persistence;
 using NCode.Identity.OpenId.Tenants;
+using NCode.Identity.Persistence.Stores;
 
 namespace NCode.Identity.OpenId.Management.Endpoints.GlobalDirectory;
 
@@ -267,8 +268,7 @@ public sealed class GlobalDirectoryApiEndpointHandlerTests : IDisposable
         Assert.Equal(["tenant-1", "tenant-2"], tenantIds);
         var token = Assert.IsType<string>(collection.ContinuationToken);
         Assert.NotEqual("tenant-2", token);
-        var continuation = DirectoryPageCursor.UnprotectOrDefault(
-            TestPageCursorProtector.Instance,
+        var continuation = TestPageCursorProtector.Instance.UnprotectText(
             MoveOffersCollection,
             token
         );
@@ -302,11 +302,7 @@ public sealed class GlobalDirectoryApiEndpointHandlerTests : IDisposable
     {
         SetupAuthorization(succeeds: true);
         SetupListMoveOffers(continuation: "tenant-1", limit: 50, page: EmptyMoveOfferPage);
-        var cursor = DirectoryPageCursor.Protect(
-            TestPageCursorProtector.Instance,
-            MoveOffersCollection,
-            "tenant-1"
-        );
+        var cursor = TestPageCursorProtector.Instance.ProtectText(MoveOffersCollection, "tenant-1");
         var httpContext = CreateHttpContext(authenticated: true);
 
         var result = await Handler.ListTenantMoveOffersAsync(
@@ -341,8 +337,7 @@ public sealed class GlobalDirectoryApiEndpointHandlerTests : IDisposable
     {
         SetupAuthorization(succeeds: true);
         SetupListMoveOffers(continuation: null, limit: 50, page: EmptyMoveOfferPage);
-        var cursor = DirectoryPageCursor.Protect(
-            TestPageCursorProtector.Instance,
+        var cursor = TestPageCursorProtector.Instance.ProtectText(
             RetiredTenantIdsCollection,
             "tenant-1"
         );
@@ -505,8 +500,7 @@ public sealed class GlobalDirectoryApiEndpointHandlerTests : IDisposable
         Assert.Equal(["tenant-1", "tenant-2"], tenantIds);
         var token = Assert.IsType<string>(collection.ContinuationToken);
         Assert.NotEqual("tenant-2", token);
-        var continuation = DirectoryPageCursor.UnprotectOrDefault(
-            TestPageCursorProtector.Instance,
+        var continuation = TestPageCursorProtector.Instance.UnprotectText(
             RetiredTenantIdsCollection,
             token
         );
@@ -616,8 +610,7 @@ public sealed class GlobalDirectoryApiEndpointHandlerTests : IDisposable
         Assert.Equal(["team-1", "team-2"], teamIds);
         var token = Assert.IsType<string>(collection.ContinuationToken);
         Assert.NotEqual("team-2", token);
-        var continuation = DirectoryPageCursor.UnprotectOrDefault(
-            TestPageCursorProtector.Instance,
+        var continuation = TestPageCursorProtector.Instance.UnprotectText(
             RetiredTeamIdsCollection,
             token
         );

@@ -17,8 +17,8 @@ public interface IConnectionStore : IStore<PersistedConnection>
 {
     /// <summary>
     /// Gets a single page of the summary projections of the tenant's connections, enabled or not, ordered by their
-    /// identifier, using keyset (cursor) pagination. The result reads no settings document and no secret, and it reads
-    /// the database, so it omits a connection added earlier in the same unit of work.
+    /// surrogate identifier, using keyset (cursor) pagination. The result reads no settings document and no secret, and
+    /// it reads the database, so it omits a connection added earlier in the same unit of work.
     /// </summary>
     /// <param name="page">The <see cref="PageRequest"/> describing the pagination window (cursor and limit).</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
@@ -31,12 +31,25 @@ public interface IConnectionStore : IStore<PersistedConnection>
 
     /// <summary>
     /// Gets every connection of the tenant, enabled or not, ordered by <see cref="PersistedConnection.Name"/>
-    /// ordinally. The result includes a connection added earlier in the same unit of work.
+    /// ordinally. The result includes a connection added earlier in the same unit of work. Each connection carries its
+    /// secrets, so a reader that uses none reads projections instead.
     /// </summary>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
     /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing the
     /// connections.</returns>
     ValueTask<IReadOnlyList<PersistedConnection>> GetAllAsync(CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Gets the configuration projections of every connection of the tenant, enabled or not, ordered by
+    /// <see cref="ConnectionConfigurationProjection.Name"/> ordinally. The result reads no secret, and it reads the
+    /// database, so it omits a connection added earlier in the same unit of work.
+    /// </summary>
+    /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
+    /// <returns>The <see cref="ValueTask"/> that represents the asynchronous operation, containing the
+    /// projections.</returns>
+    ValueTask<IReadOnlyList<ConnectionConfigurationProjection>> GetConfigurationProjectionsAsync(
+        CancellationToken cancellationToken
+    );
 
     /// <summary>
     /// Gets the sign-in projections of the tenant's enabled connections, optionally limited to a set of names, ordered

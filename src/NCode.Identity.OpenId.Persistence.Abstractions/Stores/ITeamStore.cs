@@ -15,8 +15,8 @@ namespace NCode.Identity.OpenId.Persistence.Stores;
 public interface ITeamStore : IStore<PersistedTeam>
 {
     /// <summary>
-    /// Gets a single page of <see cref="PersistedTeam"/> instances ordered by their identifier, using keyset (cursor)
-    /// pagination.
+    /// Gets a single page of <see cref="PersistedTeam"/> instances ordered by their surrogate identifier, using keyset
+    /// (cursor) pagination.
     /// </summary>
     /// <param name="page">The <see cref="PageRequest"/> describing the pagination window (cursor and limit).</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>
@@ -92,7 +92,7 @@ public interface ITeamStore : IStore<PersistedTeam>
 
     /// <summary>
     /// Gets the <see cref="PersistedTeam"/> instances with the specified identifiers in one read, ordered by their
-    /// identifier; an identifier that has no team is skipped.
+    /// surrogate identifier; an identifier that has no team is skipped.
     /// </summary>
     /// <param name="teamIds">The identifiers of the teams to get.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> that may be used to cancel the asynchronous operation.</param>

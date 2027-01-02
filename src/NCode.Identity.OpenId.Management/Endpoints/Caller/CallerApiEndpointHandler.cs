@@ -184,7 +184,18 @@ internal class CallerApiEndpointHandler(
             async (storeManager, teamIds, ct) =>
             {
                 var teams = await storeManager.GetStore<ITeamStore>().GetManyAsync(teamIds, ct);
-                return teams.Select(TeamApiEndpointHandler.ToTeamResource).ToList();
+                var resources = new List<TeamResource>(teams.Count);
+                for (var index = 0; index < teams.Count; index++)
+                {
+                    var resource = TeamApiEndpointHandler.ToTeamResource(teams[index]);
+                    resources.Add(resource);
+                }
+
+                // The store answers in the order of its own keys.
+                resources.Sort(
+                    static (left, right) => string.CompareOrdinal(left.TeamId, right.TeamId)
+                );
+                return resources;
             },
             cancellationToken
         );
@@ -209,10 +220,19 @@ internal class CallerApiEndpointHandler(
             {
                 var tenants = await storeManager
                     .GetStore<ITenantStore>()
-                    .GetManyAsync(tenantIds, ct);
-                return tenants
-                    .Select(tenant => TenantApiEndpointHandler.ToTenantResource(tenant))
-                    .ToList();
+                    .GetSummaryProjectionsAsync(tenantIds, ct);
+                var resources = new List<TenantResource>(tenants.Count);
+                for (var index = 0; index < tenants.Count; index++)
+                {
+                    var resource = TenantApiEndpointHandler.ToTenantResource(tenants[index]);
+                    resources.Add(resource);
+                }
+
+                // The store answers in the order of its own keys.
+                resources.Sort(
+                    static (left, right) => string.CompareOrdinal(left.TenantId, right.TenantId)
+                );
+                return resources;
             },
             cancellationToken
         );

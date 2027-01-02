@@ -30,5 +30,6 @@
 
     <ItemGroup>
         <ProjectReference Include="..\..\src\NCode.Identity.OpenId.Accounts.AspNetIdentity\NCode.Identity.OpenId.Accounts.AspNetIdentity.csproj" />
+        <ProjectReference Include="..\NCode.Identity.OpenId.Persistence.TestSupport\NCode.Identity.OpenId.Persistence.TestSupport.csproj" />
     </ItemGroup>
 </Project>

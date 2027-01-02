@@ -101,8 +101,8 @@ names the cell or the cell answers.**
    only after authorization. A directory it cannot reach answers `503` with `Retry-After`.
 
    Paging is the management API's (ADR-1014): `cursor` and `limit`, 50 by default and 100 at most, and
-   `continuationToken`. The directory's continuation is protected into the cursor through `IPageCursorProtector`, bound
-   to its collection, and a cursor that does not read starts the list.
+   `continuationToken`. The directory's continuation is protected into the cursor through `ProtectText` of
+   `IPageCursorProtector`, bound to its collection, and a cursor that does not read starts the list.
 
    The contracts live in `NCode.Identity.OpenId.Management.Contracts` and carry no `Guid` (`NCID0005`). The routes only
    read: starting, finishing or cancelling a move (ADR-1514) and reissuing a name (ADR-1160) have no route here.

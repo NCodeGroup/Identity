@@ -263,6 +263,41 @@ public sealed class AuditStreamStoreTests : IAsyncLifetime
         Assert.Null(stream);
     }
 
+    // A rewrap tracks the stream it changes without its tenant and delivery state, which a read in the same unit of
+    // work maps.
+    [Fact]
+    public async Task GetOrDefaultAsync_WhenARewrapTrackedTheStream_ReadsItWhole()
+    {
+        await AddAsync(
+            CreateStream("stream-1", secrets: CreateSecret("secret-1", "key-1:aaa")),
+            CancellationToken.None
+        );
+        AmbientTenantAccessor.UseTenant(TenantA);
+        var before = await GetAsync("stream-1", CancellationToken.None);
+        var value = new PersistedProtectedValue
+        {
+            RecordId = "stream-1",
+            ItemId = "secret-1",
+            ProtectedValue = "key-2:rewrapped",
+            ConcurrencyToken = before.ConcurrencyToken,
+        };
+
+        var stream = await ReadAsync(
+            async store =>
+            {
+                await store.UpdateProtectedSigningSecretAsync(value, CancellationToken.None);
+                return await store.GetOrDefaultAsync("stream-1", CancellationToken.None);
+            },
+            CancellationToken.None
+        );
+
+        Assert.NotNull(stream);
+        Assert.Equal(TenantA, stream.TenantId);
+        Assert.NotNull(stream.State);
+        var secret = Assert.Single(stream.SigningSecrets);
+        Assert.Equal("key-2:rewrapped", secret.ProtectedValue);
+    }
+
     #endregion
 
     #region GetStateOrDefaultAsync Tests

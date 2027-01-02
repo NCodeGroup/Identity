@@ -194,6 +194,23 @@ public sealed class ClientStoreTenantScopingTests : IAsyncLifetime
         Assert.DoesNotContain(page.Items, client => client.ClientId == ClientB);
     }
 
+    [Fact]
+    public async Task GetSummaryProjectionPageAsync_WhenScopedToTenant_ReturnsOnlyThatTenant()
+    {
+        await SeedAsync(CancellationToken.None);
+
+        AmbientTenantAccessor.TenantId = TenantA;
+
+        var page = await Store.GetSummaryProjectionPageAsync(
+            new PageRequest { Limit = 10 },
+            CancellationToken.None
+        );
+
+        var projection = Assert.Single(page.Items);
+        Assert.Equal(TenantA, projection.TenantId);
+        Assert.Equal(ClientA, projection.ClientId);
+    }
+
     private sealed class TestAmbientTenantAccessor : IAmbientTenantAccessor
     {
         public string? TenantId { get; set; }

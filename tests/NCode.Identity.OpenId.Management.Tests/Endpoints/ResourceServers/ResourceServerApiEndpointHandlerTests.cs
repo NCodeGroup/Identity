@@ -399,14 +399,24 @@ public sealed class ResourceServerApiEndpointHandlerTests : IDisposable
     [Fact]
     public async Task ListAsync_WhenAuthorized_ReturnsPage()
     {
+        var projection = new PersistedResourceServerBuilder
+        {
+            TenantId = TenantId,
+            ResourceServerId = ResourceServerId,
+        }.BuildSummaryProjection();
         SetupAuthorization(AuthorizationResult.Success());
         SetupStore();
         MockStore
-            .Setup(x => x.GetPageAsync(It.IsAny<PageRequest>(), It.IsAny<CancellationToken>()))
+            .Setup(x =>
+                x.GetSummaryProjectionPageAsync(
+                    It.IsAny<PageRequest>(),
+                    It.IsAny<CancellationToken>()
+                )
+            )
             .ReturnsAsync(
-                new PagedResult<PersistedResourceServer>
+                new PagedResult<ResourceServerSummaryProjection>
                 {
-                    Items = [CreateResourceServer()],
+                    Items = [projection],
                     NextCursor = null,
                 }
             )
@@ -423,7 +433,8 @@ public sealed class ResourceServerApiEndpointHandlerTests : IDisposable
         var json = Assert.IsType<JsonHttpResult<CollectionResource<ResourceServerResource>>>(
             result
         );
-        Assert.Single(json.Value!.Items);
+        var resource = Assert.Single(json.Value!.Items);
+        Assert.Equal(ResourceServerId, resource.ResourceServerId);
     }
 
     [Fact]

@@ -398,6 +398,27 @@ internal class ClientApiEndpointHandler(
     /// <returns>The mapped <see cref="ClientResource"/>.</returns>
     internal virtual ClientResource ToClientResource(PersistedClient client)
     {
+        var projection = new ClientSummaryProjection
+        {
+            TenantId = client.TenantId,
+            ClientId = client.ClientId,
+            ConcurrencyToken = client.ConcurrencyToken,
+            IsDisabled = client.IsDisabled,
+            PrincipalId = client.PrincipalId,
+            OwningNodeType = client.OwningNodeType,
+            OwningNodeId = client.OwningNodeId,
+            ResourceServerId = client.ResourceServerId,
+        };
+        return ToClientResource(projection);
+    }
+
+    /// <summary>
+    /// Maps a <see cref="ClientSummaryProjection"/> to its <see cref="ClientResource"/> representation.
+    /// </summary>
+    /// <param name="client">The <see cref="ClientSummaryProjection"/> to map.</param>
+    /// <returns>The mapped <see cref="ClientResource"/>.</returns>
+    internal virtual ClientResource ToClientResource(ClientSummaryProjection client)
+    {
         return new ClientResource
         {
             TenantId = client.TenantId,
@@ -539,8 +560,8 @@ internal class ClientApiEndpointHandler(
                 var store = storeManager.GetStore<IClientStore>();
                 var page = new PageRequest { Cursor = cursor, Limit = effectiveLimit };
                 return string.IsNullOrEmpty(resourceServerId)
-                    ? await store.GetPageAsync(page, cancellationToken)
-                    : await store.GetPageByResourceServerAsync(
+                    ? await store.GetSummaryProjectionPageAsync(page, cancellationToken)
+                    : await store.GetSummaryProjectionPageByResourceServerAsync(
                         resourceServerId,
                         page,
                         cancellationToken
@@ -643,7 +664,7 @@ internal class ClientApiEndpointHandler(
                 );
                 var store = storeManager.GetStore<IClientStore>();
                 var page = new PageRequest { Cursor = cursor, Limit = effectiveLimit };
-                return await store.GetPageByOwningNodeAsync(
+                return await store.GetSummaryProjectionPageByOwningNodeAsync(
                     owningNode.ResourceType,
                     owningNode.ResourceId,
                     page,

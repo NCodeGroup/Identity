@@ -23,6 +23,67 @@ internal class ResourceServerStore(
     OpenIdDbContext openIdDbContext
 ) : CoreBaseStoreWithResourceId<PersistedResourceServer, ResourceServerEntity>, IResourceServerStore
 {
+    /// <summary>
+    /// Gets the columns that a list of resource servers reads, with the surrogate key that a page continues from. The
+    /// query neither joins nor tracks the secrets.
+    /// </summary>
+    private static Expression<
+        Func<ResourceServerEntity, ProjectionRow<ResourceServerSummaryProjection>>
+    > SummaryRow { get; } =
+        entity => new ProjectionRow<ResourceServerSummaryProjection>
+        {
+            Id = entity.Id,
+            Projection = new ResourceServerSummaryProjection
+            {
+                TenantId = entity.Tenant.TenantId,
+                ResourceServerId = entity.ResourceServerId,
+                ConcurrencyToken = entity.ConcurrencyToken,
+                Identifier = entity.Identifier,
+                Name = entity.Name,
+                IsSystem = entity.IsSystem,
+                IsDisabled = entity.IsDisabled,
+                Scopes = entity
+                    .Scopes.OrderBy(scope => scope.Id)
+                    .Select(scope => new PersistedScope
+                    {
+                        Value = scope.Value,
+                        Description = scope.Description,
+                        IsSystem = scope.IsSystem,
+                    })
+                    .ToList(),
+            },
+        };
+
+    /// <summary>
+    /// Gets the columns that a copy of a resource server's configuration reads, with the surrogate key that a page
+    /// continues from. The query neither joins nor tracks the secrets.
+    /// </summary>
+    private static Expression<
+        Func<ResourceServerEntity, ProjectionRow<ResourceServerConfigurationProjection>>
+    > ConfigurationRow { get; } =
+        entity => new ProjectionRow<ResourceServerConfigurationProjection>
+        {
+            Id = entity.Id,
+            Projection = new ResourceServerConfigurationProjection
+            {
+                ResourceServerId = entity.ResourceServerId,
+                Identifier = entity.Identifier,
+                Name = entity.Name,
+                IsSystem = entity.IsSystem,
+                IsDisabled = entity.IsDisabled,
+                Settings = entity.SettingsJson,
+                Scopes = entity
+                    .Scopes.OrderBy(scope => scope.Id)
+                    .Select(scope => new PersistedScope
+                    {
+                        Value = scope.Value,
+                        Description = scope.Description,
+                        IsSystem = scope.IsSystem,
+                    })
+                    .ToList(),
+            },
+        };
+
     /// <inheritdoc />
     protected override IStoreProvider StoreProvider { get; } = storeProvider;
 
@@ -93,19 +154,36 @@ internal class ResourceServerStore(
         return ValueTask.FromResult(persistedResourceServer);
     }
 
+    /// <summary>
+    /// Queries the resource servers of the ambient tenant with the rows that their mapping needs: the owning tenant,
+    /// the scopes and the secrets.
+    /// </summary>
+    /// <returns>The query.</returns>
+    private IQueryable<ResourceServerEntity> QueryResourceServers() =>
+        DbContext
+            .ResourceServers.Include(entity => entity.Tenant)
+            .Include(entity => entity.Scopes)
+            .Include(entity => entity.Secrets)
+                .ThenInclude(resourceServerSecret => resourceServerSecret.Secret);
+
     /// <inheritdoc />
     protected override async ValueTask<ResourceServerEntity?> GetEntityOrDefaultAsync(
         Expression<Func<ResourceServerEntity, bool>> predicate,
         CancellationToken cancellationToken
     )
     {
-        return GetLocalOrDefault(predicate)
-            ?? await DbContext
-                .ResourceServers.Include(entity => entity.Tenant)
-                .Include(entity => entity.Scopes)
-                .Include(entity => entity.Secrets)
-                    .ThenInclude(resourceServerSecret => resourceServerSecret.Secret)
-                .FirstOrDefaultAsync(predicate, cancellationToken);
+        var tracked = GetLocalOrDefault(predicate);
+        if (tracked is null)
+        {
+            return await QueryResourceServers().FirstOrDefaultAsync(predicate, cancellationToken);
+        }
+
+        // A resource server that another store tracked, such as the one a client acts for, lacks what
+        // QueryResourceServers includes.
+        await LoadReferenceAsync(tracked, entity => entity.Tenant, cancellationToken);
+        await LoadCollectionAsync(tracked, entity => entity.Scopes, cancellationToken);
+        await LoadSecretsAsync(tracked, entity => entity.Secrets, cancellationToken);
+        return tracked;
     }
 
     /// <inheritdoc />
@@ -143,12 +221,7 @@ internal class ResourceServerStore(
         CancellationToken cancellationToken
     )
     {
-        var query = DbContext
-            .ResourceServers.Include(entity => entity.Tenant)
-            .Include(entity => entity.Scopes)
-            .Include(entity => entity.Secrets)
-                .ThenInclude(resourceServerSecret => resourceServerSecret.Secret)
-            .AsQueryable();
+        var query = QueryResourceServers();
 
         if (afterId is { } id)
         {
@@ -160,6 +233,24 @@ internal class ResourceServerStore(
 
     /// <inheritdoc />
     protected override Guid GetSortKey(ResourceServerEntity entity) => entity.Id;
+
+    /// <inheritdoc />
+    public async ValueTask<
+        PagedResult<ResourceServerSummaryProjection>
+    > GetSummaryProjectionPageAsync(PageRequest page, CancellationToken cancellationToken)
+    {
+        var rows = DbContext.ResourceServers.Select(SummaryRow);
+        return await GetProjectionPageAsync(rows, page, cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public async ValueTask<
+        PagedResult<ResourceServerConfigurationProjection>
+    > GetConfigurationProjectionPageAsync(PageRequest page, CancellationToken cancellationToken)
+    {
+        var rows = DbContext.ResourceServers.Select(ConfigurationRow);
+        return await GetProjectionPageAsync(rows, page, cancellationToken);
+    }
 
     /// <inheritdoc />
     public async ValueTask<IReadOnlyCollection<PersistedScope>> GetEnabledScopesAsync(
@@ -271,11 +362,7 @@ internal class ResourceServerStore(
     {
         var normalizedValues = scopeValues.Select(Normalize).ToList();
 
-        var query = DbContext
-            .ResourceServers.Include(entity => entity.Tenant)
-            .Include(entity => entity.Scopes)
-            .Include(entity => entity.Secrets)
-                .ThenInclude(resourceServerSecret => resourceServerSecret.Secret)
+        var query = QueryResourceServers()
             .Where(resourceServer =>
                 !resourceServer.IsDisabled
                 && resourceServer.Scopes.Any(scope =>
@@ -831,26 +918,11 @@ internal class ResourceServerStore(
                 )
             );
 
-        var afterId = CursorProtector.UnprotectKey(nameof(ResourceServerEntity), page.Cursor);
-        if (afterId is { } id)
-            query = query.Where(resourceServer => resourceServer.Id > id);
-
-        // Fetch one extra row so a full page signals that another page exists.
-        var entities = await query
-            .OrderBy(resourceServer => resourceServer.Id)
-            .Take(page.Limit + 1)
-            .Select(resourceServer => new { resourceServer.Id, resourceServer.ResourceServerId })
-            .ToListAsync(cancellationToken);
-
-        var hasMore = entities.Count > page.Limit;
-        var count = hasMore ? page.Limit : entities.Count;
-
-        return new PagedResult<string>
+        var rows = query.Select(resourceServer => new ProjectionRow<string>
         {
-            Items = entities.Take(count).Select(entity => entity.ResourceServerId).ToList(),
-            NextCursor = hasMore
-                ? CursorProtector.ProtectKey(nameof(ResourceServerEntity), entities[count - 1].Id)
-                : null,
-        };
+            Id = resourceServer.Id,
+            Projection = resourceServer.ResourceServerId,
+        });
+        return await GetProjectionPageAsync(rows, page, cancellationToken);
     }
 }

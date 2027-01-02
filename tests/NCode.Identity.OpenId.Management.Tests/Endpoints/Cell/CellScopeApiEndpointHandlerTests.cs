@@ -133,7 +133,7 @@ public sealed class CellScopeApiEndpointHandlerTests : IDisposable
             .Verifiable();
     }
 
-    private void SetupTenantPage(PagedResult<PersistedTenant> page)
+    private void SetupTenantPage(PagedResult<TenantSummaryProjection> page)
     {
         MockStoreManagerFactory
             .Setup(x => x.CreateAsync(It.IsAny<CancellationToken>()))
@@ -142,20 +142,23 @@ public sealed class CellScopeApiEndpointHandlerTests : IDisposable
         MockStoreManager.Setup(x => x.GetStore<ITenantStore>()).Returns(MockTenantStore.Object);
         MockStoreManager.Setup(x => x.DisposeAsync()).Returns(ValueTask.CompletedTask);
         MockTenantStore
-            .Setup(x => x.GetPageAsync(It.IsAny<PageRequest>(), It.IsAny<CancellationToken>()))
+            .Setup(x =>
+                x.GetSummaryProjectionPageAsync(
+                    It.IsAny<PageRequest>(),
+                    It.IsAny<CancellationToken>()
+                )
+            )
             .ReturnsAsync(page)
             .Verifiable();
     }
 
-    private static PersistedTenant CreateTenant(string tenantId) =>
+    private static TenantSummaryProjection CreateTenant(string tenantId) =>
         new PersistedTenantBuilder
         {
             TenantId = tenantId,
             ConcurrencyToken = "ct",
             DisplayName = tenantId,
-            SettingsConcurrencyToken = "settings-ct",
-            SecretsConcurrencyToken = "secrets-ct",
-        }.Build();
+        }.BuildSummaryProjection();
 
     private static string[] MapRoutes(CellScopeApiEndpointHandler handler)
     {
@@ -215,7 +218,7 @@ public sealed class CellScopeApiEndpointHandlerTests : IDisposable
         var authorized = new List<ResourceNode>();
         SetupCellAuthority(holdsAuthorityAtTheCell: true, authorized);
         SetupTenantPage(
-            new PagedResult<PersistedTenant>
+            new PagedResult<TenantSummaryProjection>
             {
                 Items = [CreateTenant("tenant-one"), CreateTenant("tenant-two")],
                 NextCursor = "next",
@@ -282,12 +285,14 @@ public sealed class CellScopeApiEndpointHandlerTests : IDisposable
         MockStoreManager.Setup(x => x.DisposeAsync()).Returns(ValueTask.CompletedTask);
         MockTenantStore
             .Setup(x =>
-                x.GetPageAsync(
+                x.GetSummaryProjectionPageAsync(
                     It.Is<PageRequest>(page => page.Cursor == "c1" && page.Limit == 7),
                     It.IsAny<CancellationToken>()
                 )
             )
-            .ReturnsAsync(new PagedResult<PersistedTenant> { Items = [], NextCursor = null })
+            .ReturnsAsync(
+                new PagedResult<TenantSummaryProjection> { Items = [], NextCursor = null }
+            )
             .Verifiable();
 
         var result = await Handler.ListCellTenantsAsync(

@@ -425,8 +425,10 @@ public sealed class SecretMetadataProjectionTests : IAsyncLifetime
     }
 
     [Theory]
-    [MemberData(nameof(Owners))]
-    public async Task GetSecretsProjectionOrDefaultAsync_WhenScopedToAnotherTenant_ReturnsNoSecret(
+    [InlineData("client")]
+    [InlineData("resource-server")]
+    [InlineData("connection")]
+    public async Task GetSecretsProjectionOrDefaultAsync_WhenAnotherTenantHoldsTheOwner_ReturnsNull(
         string owner
     )
     {
@@ -434,7 +436,20 @@ public sealed class SecretMetadataProjectionTests : IAsyncLifetime
 
         var answer = await GetSecretsAsync(owner, $"{owner}-1", CancellationToken.None);
 
-        Assert.Empty(answer?.Secrets ?? []);
+        Assert.Null(answer);
+    }
+
+    // The tenant's own row is read in any scope, since no tenant owns it, and its secrets only in the tenant's.
+    [Fact]
+    public async Task GetSecretsProjectionOrDefaultAsync_ForATenantOutsideTheScope_ReturnsItWithoutSecrets()
+    {
+        AmbientTenantAccessor.TenantId = OtherTenantId;
+
+        var answer = await GetSecretsAsync("tenant", TenantId, CancellationToken.None);
+
+        Assert.NotNull(answer);
+        Assert.Equal(TenantId, answer.TenantId);
+        Assert.Empty(answer.Secrets);
     }
 
     #endregion

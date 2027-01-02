@@ -19,6 +19,7 @@ type Address = { readonly label: string; readonly url: string };
 
 function addressesOf(root: CreatedRoot): readonly Address[] {
   return [
+    { label: 'Security page', url: root.securityUrl },
     ...(root.managementConsoleBaseUrl
       ? [{ label: 'Management console', url: root.managementConsoleBaseUrl }]
       : []),
@@ -115,6 +116,7 @@ export function DonePage({ root, administratorRole, tokenSource }: DonePageProps
         What remains
       </Typography>
       <Stack component="ol" aria-label="What remains" spacing={1} sx={{ m: 0, pl: 3 }}>
+        <li>Enroll a second factor for the {title} on the security page.</li>
         <li>Sign in to the management console as the {title}.</li>
         {managementConsoleClientId ? null : <li>Register the management console client.</li>}
         <li>Configure the tenants and their grants.</li>

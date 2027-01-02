@@ -39,6 +39,8 @@ export interface CreatedRoot {
   readonly issuer: string;
   /** The URL of the issuer's OpenID Connect discovery document. */
   readonly discoveryUrl: string;
+  /** The URL of the account's security page, where the administrator enrolls a second factor. */
+  readonly securityUrl: string;
   /** The URL of the management API. */
   readonly managementApiUrl: string;
   /** The URL of the API reference page, when the instance serves one. */

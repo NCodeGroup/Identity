@@ -11,6 +11,7 @@ const ROOT: CreatedRoot = {
   userName: 'root',
   issuer: 'https://id.example.test/',
   discoveryUrl: 'https://id.example.test/.well-known/openid-configuration',
+  securityUrl: 'https://id.example.test/account/security',
   managementApiUrl: 'https://id.example.test/api',
 };
 
@@ -44,7 +45,7 @@ describe('DonePage', () => {
     renderPage(ROOT, 'configured', 'CellAdmin');
 
     expect(screen.getByText(/^The cell administrator/)).toBeInTheDocument();
-    expect(remaining()[0]).toBe('Sign in to the management console as the cell administrator.');
+    expect(remaining()[1]).toBe('Sign in to the management console as the cell administrator.');
   });
 
   afterEach(() => {
@@ -60,6 +61,7 @@ describe('DonePage', () => {
     expect(screen.getByText('root')).toBeInTheDocument();
     expect(screen.getByText('tenant-1')).toBeInTheDocument();
     expect(remaining()).toEqual([
+      'Enroll a second factor for the root administrator on the security page.',
       'Sign in to the management console as the root administrator.',
       'Register the management console client.',
       'Configure the tenants and their grants.',
@@ -74,6 +76,7 @@ describe('DonePage', () => {
       'The management console’s client mgmt-console is registered.',
     );
     expect(remaining()).toEqual([
+      'Enroll a second factor for the root administrator on the security page.',
       'Sign in to the management console as the root administrator.',
       'Configure the tenants and their grants.',
       'Remove the setup token Secret.',
@@ -93,6 +96,7 @@ describe('DonePage', () => {
     expect(screen.getByText('The generated setup token is spent.')).toBeInTheDocument();
     expect(screen.queryByText(/Secret/)).not.toBeInTheDocument();
     expect(remaining()).toEqual([
+      'Enroll a second factor for the root administrator on the security page.',
       'Sign in to the management console as the root administrator.',
       'Register the management console client.',
       'Configure the tenants and their grants.',
@@ -105,6 +109,7 @@ describe('DonePage', () => {
     const addresses = within(screen.getByRole('list', { name: 'Addresses' }));
     const links = addresses.getAllByRole('link');
     expect(links.map((link) => link.getAttribute('href'))).toEqual([
+      'https://id.example.test/account/security',
       'https://console.example.test',
       'https://id.example.test/',
       'https://id.example.test/.well-known/openid-configuration',
@@ -118,6 +123,7 @@ describe('DonePage', () => {
     expect(
       addresses.getAllByRole('listitem').map((item) => item.querySelector('span')?.textContent),
     ).toEqual([
+      'Security page',
       'Management console',
       'Issuer',
       'Discovery document',
@@ -126,11 +132,41 @@ describe('DonePage', () => {
     ]);
   });
 
+  it.each([['GlobalAdmin'], ['CellAdmin']])(
+    'links the security page with a copy button for %s',
+    async (role) => {
+      const writeText = vi.fn().mockResolvedValue(undefined);
+      vi.stubGlobal('navigator', { clipboard: { writeText } });
+      renderPage(ROOT, 'configured', role);
+
+      const addresses = within(screen.getByRole('list', { name: 'Addresses' }));
+      expect(addresses.getAllByRole('link')[0]).toHaveAttribute(
+        'href',
+        'https://id.example.test/account/security',
+      );
+      const button = screen.getByRole('button', { name: 'Copy Security page' });
+      fireEvent.click(button);
+      expect(writeText).toHaveBeenCalledExactlyOnceWith('https://id.example.test/account/security');
+      await waitFor(() => {
+        expect(button).toHaveTextContent('Copied');
+      });
+    },
+  );
+
+  it.each([
+    ['GlobalAdmin', 'root administrator'],
+    ['CellAdmin', 'cell administrator'],
+  ])('lists the enrollment first among what remains for %s', (role, title) => {
+    renderPage(ROOT, 'configured', role);
+
+    expect(remaining()[0]).toBe(`Enroll a second factor for the ${title} on the security page.`);
+  });
+
   it('omits the addresses the instance does not report', () => {
     renderPage(ROOT);
 
     const addresses = within(screen.getByRole('list', { name: 'Addresses' }));
-    expect(addresses.getAllByRole('link')).toHaveLength(3);
+    expect(addresses.getAllByRole('link')).toHaveLength(4);
     expect(screen.queryByText('Management console')).not.toBeInTheDocument();
     expect(screen.queryByText('API reference')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Copy Management console' })).toBeNull();

@@ -6,6 +6,7 @@ using Microsoft.Extensions.Time.Testing;
 using Moq;
 using NCode.Identity.Mail;
 using NCode.Identity.OpenId.Accounts.Authentication;
+using NCode.Identity.OpenId.Accounts.Authentication.Passkeys;
 using NCode.Identity.OpenId.Accounts.Authentication.SecondFactorNotices;
 using NCode.Identity.OpenId.Accounts.DataContracts;
 using NCode.Identity.OpenId.Authentication.Interactive;
@@ -57,7 +58,8 @@ public sealed class LocalAccountInteractiveSecondFactorManagerTests : BaseSigned
                 new FakeTimeProvider(TotpTestData.Now),
                 NoticeLogger
             ),
-            MockAuditEventRecorder.Object
+            MockAuditEventRecorder.Object,
+            TotpTestData.CreateSerializer()
         );
 
     private ValueTask<bool> RemoveAsync(string credentialId, CancellationToken cancellationToken) =>
@@ -111,6 +113,54 @@ public sealed class LocalAccountInteractiveSecondFactorManagerTests : BaseSigned
         Assert.True(
             await Manager.CanHoldAsync(MockContext.Object, Principal, CancellationToken.None)
         );
+    }
+
+    [Fact]
+    public async Task ListOrDefaultAsync_PasskeyOfAnotherHost_IsRegisteredElsewhere()
+    {
+        SetupAccount(CreateAccount());
+        MockTenant.SetupGet(x => x.Issuer).Returns("https://op.example/acme").Verifiable();
+        SetupBranding("Acme");
+        var here = CreatePasskey("credential-1", "op.example");
+        var elsewhere = CreatePasskey("credential-2", "other.example");
+        MockCredentialStore.SetupCredentials(() => [here, elsewhere]);
+
+        var credentials = await Manager.ListOrDefaultAsync(
+            MockContext.Object,
+            Principal,
+            CancellationToken.None
+        );
+
+        Assert.NotNull(credentials);
+        Assert.Collection(
+            credentials,
+            credential => Assert.False(credential.IsRegisteredElsewhere),
+            credential => Assert.True(credential.IsRegisteredElsewhere)
+        );
+    }
+
+    private static PersistedLocalAccountCredential CreatePasskey(
+        string credentialId,
+        string relyingPartyId
+    )
+    {
+        var data = new PasskeyCredentialData
+        {
+            CredentialId = "AQID",
+            PublicKey = "AQID",
+            RelyingPartyId = relyingPartyId,
+            SignCount = 0,
+            Transports = ["internal"],
+            IsUserVerified = true,
+            IsBackupEligible = false,
+            IsBackedUp = false,
+            Aaguid = Guid.Empty,
+        };
+        var credential = TotpTestData.CreateCredential(credentialId, kind: "passkey");
+        credential.Data = TotpTestData
+            .CreateSerializer()
+            .Serialize(data, PasskeyJsonContext.Default.Options);
+        return credential;
     }
 
     [Theory]

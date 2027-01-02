@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: Apache-2.0
 
 using System.Security.Claims;
+using NCode.Identity.Json;
+using NCode.Identity.OpenId.Accounts.Authentication.Passkeys;
 using NCode.Identity.OpenId.Accounts.Authentication.SecondFactorNotices;
 using NCode.Identity.OpenId.Accounts.DataContracts;
 using NCode.Identity.OpenId.Accounts.Stores;
@@ -24,7 +26,8 @@ internal sealed class LocalAccountInteractiveSecondFactorManager(
     LocalAccountSignedInAccountFinder signedInAccountFinder,
     IEnumerable<IInteractiveSecondFactorEnroller> enrollers,
     LocalAccountSecondFactorNotifier notifier,
-    IAuditEventRecorder auditEventRecorder
+    IAuditEventRecorder auditEventRecorder,
+    IPersistedPayloadSerializer payloadSerializer
 ) : IInteractiveSecondFactorManager
 {
     /// <summary>
@@ -52,6 +55,11 @@ internal sealed class LocalAccountInteractiveSecondFactorManager(
     /// Gets the recorder of the audit events.
     /// </summary>
     private IAuditEventRecorder AuditEventRecorder { get; } = auditEventRecorder;
+
+    /// <summary>
+    /// Gets the serializer of the data a credential stores.
+    /// </summary>
+    private IPersistedPayloadSerializer PayloadSerializer { get; } = payloadSerializer;
 
     /// <summary>
     /// Gets the name of a kind in the language of a locale.
@@ -109,9 +117,33 @@ internal sealed class LocalAccountInteractiveSecondFactorManager(
 
         var credentials = await store.GetByAccountAsync(account.LocalAccountId, cancellationToken);
         var listed = new List<InteractiveSecondFactorCredential>(credentials.Count);
+        string? relyingPartyId = null;
+        var isRelyingPartyRead = false;
         foreach (var credential in credentials)
         {
             var isSuspended = LocalAccountCredentialLimits.IsSuspended(credential);
+            var isRegisteredElsewhere = false;
+            if (string.Equals(credential.Kind, SecondFactorKinds.Passkey, StringComparison.Ordinal))
+            {
+                var data = PayloadSerializer.Deserialize<PasskeyCredentialData>(
+                    credential.Data,
+                    PasskeyJsonContext.Default.Options
+                );
+                if (!isRelyingPartyRead)
+                {
+                    isRelyingPartyRead = true;
+                    relyingPartyId = PasskeyRelyingParties.TryCreate(openIdContext, out var relyingParty)
+                        ? relyingParty.Id
+                        : null;
+                }
+
+                isRegisteredElsewhere = !string.Equals(
+                    data.RelyingPartyId,
+                    relyingPartyId,
+                    StringComparison.Ordinal
+                );
+            }
+
             var item = new InteractiveSecondFactorCredential
             {
                 CredentialId = credential.CredentialId,
@@ -120,6 +152,7 @@ internal sealed class LocalAccountInteractiveSecondFactorManager(
                 CreatedWhen = credential.CreatedWhen,
                 LastUsedWhen = credential.LastUsedWhen,
                 IsSuspended = isSuspended,
+                IsRegisteredElsewhere = isRegisteredElsewhere,
             };
             listed.Add(item);
         }

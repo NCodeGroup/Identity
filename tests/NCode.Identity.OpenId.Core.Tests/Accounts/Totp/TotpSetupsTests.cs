@@ -19,7 +19,7 @@ public sealed class TotpSetupsTests
     {
         using var setup = TotpSetups.Create(Secret, "Acme", "user");
 
-        Assert.Equal("GEZD GNBV GY3T QOJQ GEZD GNBV GY3T QOJQ", setup.SetupKey.Reveal().ToString());
+        Assert.Equal("GEZD GNBV GY3T QOJQ GEZD GNBV GY3T QOJQ", setup.SetupKey!.Reveal().ToString());
     }
 
     [Theory]
@@ -38,7 +38,7 @@ public sealed class TotpSetupsTests
         Assert.Equal(
             $"otpauth://totp/{expectedIssuer}:{expectedAccount}?secret={Base32}"
                 + $"&issuer={expectedIssuer}&algorithm=SHA1&digits=6&period=30",
-            setup.SetupUri.Reveal().ToString()
+            setup.SetupUri!.Reveal().ToString()
         );
     }
 

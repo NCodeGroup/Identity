@@ -747,36 +747,69 @@ internal static class InteractiveAuthenticationPageRenderer
         WriteEncoded(writer, view.KindName);
         Write(writer, "</h1>");
         WriteError(writer, form.ErrorMessage);
-        Write(writer, "<p>");
-        WriteEncoded(writer, messages.SecurityEnrollPrompt);
-        Write(writer, "</p><p>");
-        WriteEncoded(writer, messages.SetupKeyLabel);
-        Write(writer, "<br /><code id=\"setup-key\">");
-        var setupKey = view.Setup.SetupKey.Reveal();
-        WriteEncoded(writer, setupKey);
-        Write(writer, "</code></p><p>");
-        WriteEncoded(writer, messages.SetupUriLabel);
-        Write(writer, "<br /><code id=\"setup-uri\">");
-        var setupUri = view.Setup.SetupUri.Reveal();
-        WriteEncoded(writer, setupUri);
-        Write(
-            writer,
-            "</code></p><form method=\"post\" action=\"" + SecurityEnrollFormAction + "\">"
-        );
+        var scriptOptions = view.Setup.ScriptOptions;
+        if (scriptOptions is not null)
+        {
+            Write(writer, "<p id=\"passkey-prompt\">");
+            WriteEncoded(writer, messages.PasskeyEnrollPrompt);
+            Write(writer, "</p><p id=\"passkey-requires-script\">");
+            WriteEncoded(writer, messages.PasskeyRequiresScript);
+            Write(writer, "</p><div id=\"webauthn-options\" data-webauthn-options=\"");
+            WriteEncoded(writer, scriptOptions);
+            Write(writer, "\" hidden></div>");
+        }
+        else
+        {
+            Write(writer, "<p>");
+            WriteEncoded(writer, messages.SecurityEnrollPrompt);
+            Write(writer, "</p>");
+            if (view.Setup.SetupKey is { } key)
+            {
+                Write(writer, "<p>");
+                WriteEncoded(writer, messages.SetupKeyLabel);
+                Write(writer, "<br /><code id=\"setup-key\">");
+                var setupKey = key.Reveal();
+                WriteEncoded(writer, setupKey);
+                Write(writer, "</code></p>");
+            }
+
+            if (view.Setup.SetupUri is { } uri)
+            {
+                Write(writer, "<p>");
+                WriteEncoded(writer, messages.SetupUriLabel);
+                Write(writer, "<br /><code id=\"setup-uri\">");
+                var setupUri = uri.Reveal();
+                WriteEncoded(writer, setupUri);
+                Write(writer, "</code></p>");
+            }
+        }
+
+        Write(writer, "<form method=\"post\" action=\"" + SecurityEnrollFormAction + "\">");
         WriteTokenFields(writer, form, locale);
         Write(writer, "<input type=\"hidden\" name=\"" + KindFieldName + "\" value=\"");
         WriteEncoded(writer, view.Kind);
         Write(writer, "\" /><input type=\"hidden\" name=\"" + FlowFieldName + "\" value=\"");
         WriteEncoded(writer, view.FlowId);
-        Write(writer, "\" /><p><label for=\"code\">");
-        WriteEncoded(writer, messages.CodeLabel);
-        Write(
-            writer,
-            "</label><br /><input id=\"code\" name=\""
-                + CodeFieldName
-                + "\" type=\"text\" inputmode=\"numeric\" autocomplete=\"one-time-code\" autofocus required /></p>"
-                + "<p><label for=\"factor-name\">"
-        );
+        if (scriptOptions is not null)
+        {
+            Write(
+                writer,
+                "\" /><input id=\"code\" name=\"" + CodeFieldName + "\" type=\"hidden\" /><p><label for=\"factor-name\">"
+            );
+        }
+        else
+        {
+            Write(writer, "\" /><p><label for=\"code\">");
+            WriteEncoded(writer, messages.CodeLabel);
+            Write(
+                writer,
+                "</label><br /><input id=\"code\" name=\""
+                    + CodeFieldName
+                    + "\" type=\"text\" inputmode=\"numeric\" autocomplete=\"one-time-code\" autofocus required /></p>"
+                    + "<p><label for=\"factor-name\">"
+            );
+        }
+
         WriteEncoded(writer, messages.FactorNameLabel);
         Write(
             writer,
@@ -787,8 +820,17 @@ internal static class InteractiveAuthenticationPageRenderer
         WriteInvariant(writer, view.MaxNameLength, format: default);
         Write(writer, "\" value=\"");
         WriteEncoded(writer, view.KindName);
-        Write(writer, "\" /></p><button id=\"enroll\" type=\"submit\">");
-        WriteEncoded(writer, messages.SecurityEnrollButton);
+        if (scriptOptions is not null)
+        {
+            Write(writer, "\" /></p><button id=\"enroll\" type=\"submit\" disabled>");
+            WriteEncoded(writer, messages.PasskeyCreateButton);
+        }
+        else
+        {
+            Write(writer, "\" /></p><button id=\"enroll\" type=\"submit\">");
+            WriteEncoded(writer, messages.SecurityEnrollButton);
+        }
+
         Write(writer, "</button></form><p><a href=\"" + SecurityPageHref + "\">");
         WriteEncoded(writer, messages.SecurityTitle);
         Write(writer, "</a></p></main>");

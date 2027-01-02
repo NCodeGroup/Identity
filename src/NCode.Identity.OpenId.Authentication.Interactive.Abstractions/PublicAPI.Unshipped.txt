@@ -29,9 +29,11 @@ NCode.Identity.OpenId.Authentication.Interactive.IInteractivePasswordResetter
 NCode.Identity.OpenId.Authentication.Interactive.IInteractivePasswordResetter.ResetPasswordAsync(NCode.Identity.OpenId.Contexts.OpenIdContext! openIdContext, string! flowId, NCode.Buffers.Secret<char>! code, NCode.Buffers.Secret<char>! newPassword, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<NCode.Identity.OpenId.Authentication.Interactive.InteractivePasswordChangeResult!>
 NCode.Identity.OpenId.Authentication.Interactive.IInteractivePasswordResetter.SendResetCodeAsync(NCode.Identity.OpenId.Contexts.OpenIdContext! openIdContext, NCode.Identity.OpenId.Connections.ResolvedConnection! connection, string! identifier, NCode.Identity.OpenId.Authentication.Interactive.InteractiveLocale! locale, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<string!>
 NCode.Identity.OpenId.Authentication.Interactive.IInteractiveSecondFactor
+NCode.Identity.OpenId.Authentication.Interactive.IInteractiveSecondFactor.AuthenticationMethods.get -> System.Collections.Generic.IReadOnlyList<string!>!
 NCode.Identity.OpenId.Authentication.Interactive.IInteractiveSecondFactor.BeginAsync(NCode.Identity.OpenId.Contexts.OpenIdContext! openIdContext, NCode.Identity.OpenId.Connections.ResolvedConnection! connection, System.Security.Claims.ClaimsPrincipal! principal, NCode.Identity.OpenId.Authentication.Interactive.InteractiveLocale! locale, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<NCode.Identity.OpenId.Authentication.Interactive.InteractiveSecondFactorBeginResult!>
 NCode.Identity.OpenId.Authentication.Interactive.IInteractiveSecondFactor.CompleteAsync(NCode.Identity.OpenId.Contexts.OpenIdContext! openIdContext, NCode.Identity.OpenId.Connections.ResolvedConnection! connection, System.Security.Claims.ClaimsPrincipal! principal, string! flowId, NCode.Buffers.Secret<char>! response, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<NCode.Identity.OpenId.Authentication.Interactive.InteractiveSecondFactorCompleteResult!>
 NCode.Identity.OpenId.Authentication.Interactive.IInteractiveSecondFactor.GetDisplayName(NCode.Identity.OpenId.Authentication.Interactive.InteractiveLocale! locale) -> string!
+NCode.Identity.OpenId.Authentication.Interactive.IInteractiveSecondFactor.GetScriptOptionsOrDefaultAsync(NCode.Identity.OpenId.Contexts.OpenIdContext! openIdContext, NCode.Identity.OpenId.Connections.ResolvedConnection! connection, System.Security.Claims.ClaimsPrincipal! principal, string! flowId, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<string?>
 NCode.Identity.OpenId.Authentication.Interactive.IInteractiveSecondFactor.GetStateAsync(NCode.Identity.OpenId.Contexts.OpenIdContext! openIdContext, NCode.Identity.OpenId.Connections.ResolvedConnection! connection, System.Security.Claims.ClaimsPrincipal! principal, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<NCode.Identity.OpenId.Authentication.Interactive.InteractiveSecondFactorState!>
 NCode.Identity.OpenId.Authentication.Interactive.IInteractiveSecondFactor.IsEnabled(NCode.Identity.OpenId.Connections.ResolvedConnection! connection) -> bool
 NCode.Identity.OpenId.Authentication.Interactive.IInteractiveSecondFactor.IsStandalone.get -> bool
@@ -218,8 +220,10 @@ NCode.Identity.OpenId.Authentication.Interactive.InteractiveSecondFactorErrors
 NCode.Identity.OpenId.Authentication.Interactive.InteractiveSecondFactorSetup
 NCode.Identity.OpenId.Authentication.Interactive.InteractiveSecondFactorSetup.Dispose() -> void
 NCode.Identity.OpenId.Authentication.Interactive.InteractiveSecondFactorSetup.InteractiveSecondFactorSetup(NCode.Buffers.Secret<char>! setupKey, NCode.Buffers.Secret<char>! setupUri) -> void
-NCode.Identity.OpenId.Authentication.Interactive.InteractiveSecondFactorSetup.SetupKey.get -> NCode.Buffers.Secret<char>!
-NCode.Identity.OpenId.Authentication.Interactive.InteractiveSecondFactorSetup.SetupUri.get -> NCode.Buffers.Secret<char>!
+NCode.Identity.OpenId.Authentication.Interactive.InteractiveSecondFactorSetup.SetupKey.get -> NCode.Buffers.Secret<char>?
+NCode.Identity.OpenId.Authentication.Interactive.InteractiveSecondFactorSetup.SetupUri.get -> NCode.Buffers.Secret<char>?
+NCode.Identity.OpenId.Authentication.Interactive.InteractiveSecondFactorSetup.ScriptOptions.get -> string?
+NCode.Identity.OpenId.Authentication.Interactive.InteractiveSecondFactorSetup.InteractiveSecondFactorSetup(string! scriptOptions) -> void
 NCode.Identity.OpenId.Authentication.Interactive.InteractiveSecondFactorState
 NCode.Identity.OpenId.Authentication.Interactive.InteractiveSecondFactorState.CanComplete.get -> bool
 NCode.Identity.OpenId.Authentication.Interactive.InteractiveSecondFactorState.HoldsCredential.get -> bool

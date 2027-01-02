@@ -246,5 +246,25 @@ public sealed class InteractiveSecurityPageRendererTests
         AssertContains("An error", html);
     }
 
+    [Fact]
+    public void RenderSecurityEnrollPage_ScriptOptions_WritesThemAndNoSetupKey()
+    {
+        using var setup = new InteractiveSecondFactorSetup("{\"challenge\":\"a<b\"}");
+        var writer = new ArrayBufferWriter<char>();
+        InteractiveAuthenticationPageRenderer.RenderSecurityEnrollPage(
+            writer,
+            Frame,
+            Form,
+            new InteractiveSecurityEnrollView("passkey", "Passkey", "flow-1", 40, setup)
+        );
+        var html = writer.WrittenSpan.ToString();
+
+        AssertContains("id=\"webauthn-options\"", html);
+        AssertContains("data-webauthn-options=\"{&quot;challenge&quot;:&quot;a&lt;b&quot;}\"", html);
+        AssertContains("id=\"passkey-requires-script\"", html);
+        AssertContains("id=\"code\" name=\"code\" type=\"hidden\"", html);
+        Assert.DoesNotContain("setup-key", html);
+    }
+
     #endregion
 }

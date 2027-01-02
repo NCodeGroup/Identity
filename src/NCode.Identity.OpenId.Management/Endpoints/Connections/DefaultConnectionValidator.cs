@@ -23,9 +23,9 @@ internal sealed class DefaultConnectionValidator(
     ConnectionDependentSources dependentSources
 ) : IConnectionValidator
 {
-    private ConnectionDependentSources DependentSources { get; } = dependentSources;
-
     private const string StrategyNotRegisteredDetail = "The connection strategy is not registered.";
+
+    private ConnectionDependentSources DependentSources { get; } = dependentSources;
 
     /// <summary>
     /// Creates the <c>400 Bad Request</c> error with the specified detail.

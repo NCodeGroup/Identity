@@ -9,8 +9,14 @@ namespace NCode.Identity.OpenId.Authentication.Interactive;
 // See ADR-1562.
 internal static class InteractiveConnectionPaths
 {
+    /// <summary>
+    /// The placeholder that a route constant holds in place of the connection's name.
+    /// </summary>
     private const string NamePlaceholder = "{name}";
 
+    /// <summary>
+    /// Gets the base path of the surface with its trailing slash, the prefix of the start route constant.
+    /// </summary>
     private static string BasePrefix { get; } = InteractiveAuthenticationDefaults.BasePath + "/";
 
     /// <summary>

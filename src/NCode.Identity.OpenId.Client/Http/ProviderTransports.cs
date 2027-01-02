@@ -3,11 +3,10 @@
 
 namespace NCode.Identity.OpenId.Client.Http;
 
-// See ADR-1563.
-
 /// <summary>
 /// Decides how a call to a provider travels for each transport.
 /// </summary>
+// See ADR-1563.
 internal static class ProviderTransports
 {
     /// <summary>

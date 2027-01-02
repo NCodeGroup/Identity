@@ -8,13 +8,16 @@ using NCode.Identity.Persistence.Stores;
 
 namespace NCode.Identity.OpenId.Management.Endpoints.Connections;
 
-// See ADR-1535.
 /// <summary>
 /// Asks the registered <see cref="IConnectionDependentSource"/>s whether a connection holds federated identities or
 /// local accounts.
 /// </summary>
+// See ADR-1535.
 internal sealed class ConnectionDependentSources(IEnumerable<IConnectionDependentSource> sources)
 {
+    /// <summary>
+    /// Gets the sources, copied once from the injected collection.
+    /// </summary>
     private ImmutableArray<IConnectionDependentSource> Sources { get; } = [.. sources];
 
     /// <summary>

@@ -421,7 +421,7 @@ internal sealed class OpenIdConnectConnectionStrategy(
         );
         if (keys is null)
         {
-            return PresentedTokenValidation.Fail("provider_unavailable");
+            return PresentedTokenValidation.Fail(PresentedTokenFailureReasons.ProviderUnavailable);
         }
 
         var algorithms = AlgorithmCollectionProvider.Collection.GetAsymmetricSignatureAlgorithms();
@@ -449,8 +449,8 @@ internal sealed class OpenIdConnectConnectionStrategy(
             }
 
             return exception is JwtDecodeException or JwtSecretKeyNotFoundException
-                ? PresentedTokenValidation.Fail("invalid_signature")
-                : PresentedTokenValidation.Fail("invalid_token");
+                ? PresentedTokenValidation.Fail(PresentedTokenFailureReasons.InvalidSignature)
+                : PresentedTokenValidation.Fail(PresentedTokenFailureReasons.InvalidToken);
         }
 
         var header = result.DecodedJwt.Header;
@@ -458,7 +458,7 @@ internal sealed class OpenIdConnectConnectionStrategy(
         var authenticationTime = ReadPresentedAuthenticationTime(payload);
         var identity = CreateIdentity(options, payload, authenticationTime);
         return identity is null
-            ? PresentedTokenValidation.Fail("invalid_token")
+            ? PresentedTokenValidation.Fail(PresentedTokenFailureReasons.InvalidToken)
             : PresentedTokenValidation.Success(identity, header, payload);
     }
 

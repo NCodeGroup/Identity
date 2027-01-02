@@ -42,11 +42,6 @@ internal class DefaultPresentedTokenValidator(
     private const string AmbiguousIssuer = "ambiguous_issuer";
 
     /// <summary>
-    /// The refusal reason when the selected connection's strategy rejects the token without a reason.
-    /// </summary>
-    private const string InvalidToken = "invalid_token";
-
-    /// <summary>
     /// The refusal reason when the token's <c>typ</c> header is malformed or not accepted.
     /// </summary>
     private const string InvalidType = "invalid_type";
@@ -156,7 +151,9 @@ internal class DefaultPresentedTokenValidator(
         if (!validation.IsValid)
         {
             var strategyReason = validation.FailureReason;
-            var reason = string.IsNullOrEmpty(strategyReason) ? InvalidToken : strategyReason;
+            var reason = string.IsNullOrEmpty(strategyReason)
+                ? PresentedTokenFailureReasons.InvalidToken
+                : strategyReason;
             return Refuse(reason, connection);
         }
 

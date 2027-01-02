@@ -36,8 +36,11 @@ public sealed class LocalAccountRecoveryCodeEnrollerTests : BaseSignedInAccountT
         MockMailSender = CreateStrictMock<IMailSender>();
         MockMailTransport = CreateStrictMock<IMailTransport>();
 
-        // A test that expects a notice sets the transport up again, which replaces this default.
-        MockMailTransport.SetupGet(x => x.IsConfigured).Returns(false);
+        // A test that mails replaces this default.
+        MockMailTransport
+            .SetupGet(x => x.IsConfigured)
+            .Returns(false)
+            .Verifiable(Times.Between(0, int.MaxValue, Moq.Range.Inclusive));
         Enroller = new LocalAccountRecoveryCodeEnroller(
             MockStoreManagerFactory.Object,
             AccountFinder,

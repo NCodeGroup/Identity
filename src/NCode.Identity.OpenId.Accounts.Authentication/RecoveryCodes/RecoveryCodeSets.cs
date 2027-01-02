@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: Apache-2.0
 
 using System.Security.Cryptography;
-using System.Text;
 using NCode.Buffers;
 
 namespace NCode.Identity.OpenId.Accounts.Authentication.RecoveryCodes;
@@ -34,28 +33,56 @@ internal static class RecoveryCodeSets
     private const int GroupLength = 5;
 
     /// <summary>
+    /// The number of characters of a code with its hyphens.
+    /// </summary>
+    private const int GroupedLength = CodeLength + (CodeLength / GroupLength) - 1;
+
+    /// <summary>
+    /// The number of characters of a set of codes, one per line.
+    /// </summary>
+    public const int IssuedLength = (CodeCount * GroupedLength) + CodeCount - 1;
+
+    /// <summary>
     /// Generates a set of codes, each as five groups of five characters joined by hyphens.
     /// </summary>
-    /// <returns>The codes.</returns>
-    public static string[] Generate()
+    /// <param name="hashes">Receives the hash of each code.</param>
+    /// <returns>The secret that holds the codes, one per line.</returns>
+    /// <exception cref="ArgumentException">The length of <paramref name="hashes"/> isn't <see cref="CodeCount"/>.
+    /// </exception>
+    public static Secret<char> Generate(Span<string> hashes)
     {
-        var codes = new string[CodeCount];
-        for (var index = 0; index < codes.Length; index++)
+        if (hashes.Length != CodeCount)
+            throw new ArgumentException(
+                "The hashes must hold one entry for each code.",
+                nameof(hashes)
+            );
+
+        Span<char> issued = stackalloc char[IssuedLength];
+        using var issuedLifetime = issued.GetSecureLifetime();
+        Span<char> code = stackalloc char[CodeLength];
+        using var codeLifetime = code.GetSecureLifetime();
+
+        var alphabet = Alphabet.AsSpan();
+        var offset = 0;
+        for (var index = 0; index < CodeCount; index++)
         {
-            var characters = RandomNumberGenerator.GetItems<char>(Alphabet, CodeLength);
-            var builder = new StringBuilder(CodeLength + (CodeLength / GroupLength) - 1);
-            for (var position = 0; position < characters.Length; position++)
+            RandomNumberGenerator.GetItems(alphabet, code);
+
+            if (index > 0)
+                issued[offset++] = '\n';
+
+            for (var position = 0; position < CodeLength; position++)
             {
                 if (position > 0 && position % GroupLength == 0)
-                    builder.Append('-');
+                    issued[offset++] = '-';
 
-                builder.Append(characters[position]);
+                issued[offset++] = code[position];
             }
 
-            codes[index] = builder.ToString();
+            hashes[index] = Hash(code);
         }
 
-        return codes;
+        return Secret.Create<char>(issued);
     }
 
     /// <summary>
@@ -63,12 +90,18 @@ internal static class RecoveryCodeSets
     /// read as <c>1</c> and <c>O</c> read as <c>0</c>.
     /// </summary>
     /// <param name="entry">The text the end user typed.</param>
-    /// <param name="normalized">The code in its canonical form, when the text is a code.</param>
+    /// <param name="normalized">Receives the code in its canonical form, when the text is a code.</param>
     /// <returns><see langword="true"/> when exactly the characters of a code remain.</returns>
-    public static bool TryNormalize(ReadOnlySpan<char> entry, out string normalized)
+    /// <exception cref="ArgumentException">The length of <paramref name="normalized"/> isn't <see cref="CodeLength"/>.
+    /// </exception>
+    public static bool TryNormalize(ReadOnlySpan<char> entry, Span<char> normalized)
     {
-        normalized = string.Empty;
-        Span<char> buffer = stackalloc char[CodeLength];
+        if (normalized.Length != CodeLength)
+            throw new ArgumentException(
+                "The buffer must hold exactly one code.",
+                nameof(normalized)
+            );
+
         var count = 0;
         foreach (var character in entry)
         {
@@ -86,14 +119,10 @@ internal static class RecoveryCodeSets
             if (count == CodeLength || !Alphabet.Contains(upper))
                 return false;
 
-            buffer[count++] = upper;
+            normalized[count++] = upper;
         }
 
-        if (count != CodeLength)
-            return false;
-
-        normalized = new string(buffer);
-        return true;
+        return count == CodeLength;
     }
 
     /// <summary>
@@ -101,10 +130,14 @@ internal static class RecoveryCodeSets
     /// </summary>
     /// <param name="normalized">The code in its canonical form.</param>
     /// <returns>The base64url encoding of the SHA-256 digest of the code.</returns>
-    public static string Hash(string normalized)
+    public static string Hash(ReadOnlySpan<char> normalized)
     {
-        var bytes = SecureEncoding.ASCII.GetBytes(normalized);
-        var digest = SHA256.HashData(bytes);
+        Span<byte> bytes = stackalloc byte[CodeLength];
+        using var bytesLifetime = bytes.GetSecureLifetime();
+        SecureEncoding.ASCII.GetBytes(normalized, bytes);
+
+        Span<byte> digest = stackalloc byte[SHA256.HashSizeInBytes];
+        SHA256.HashData(bytes, digest);
         return BinaryTextEncoding.EncodeToString(digest, BinaryTextFormat.Base64UrlStrict);
     }
 
@@ -112,10 +145,15 @@ internal static class RecoveryCodeSets
     /// Finds the hash of a code among the hashes of a set. Every hash is compared, and each in constant time.
     /// </summary>
     /// <param name="hashes">The hashes of the codes that are unused.</param>
-    /// <param name="normalized">The code in its canonical form.</param>
-    /// <returns>The index of the matching hash, or -1 when none matches.</returns>
-    public static int IndexOf(IReadOnlyList<string> hashes, string normalized)
+    /// <param name="entry">The text the end user typed.</param>
+    /// <returns>The index of the matching hash, or -1 when none matches or the entry isn't a code.</returns>
+    public static int IndexOf(IReadOnlyList<string> hashes, ReadOnlySpan<char> entry)
     {
+        Span<char> normalized = stackalloc char[CodeLength];
+        using var normalizedLifetime = normalized.GetSecureLifetime();
+        if (!TryNormalize(entry, normalized))
+            return -1;
+
         var presentedHash = Hash(normalized);
         var presented = SecureEncoding.ASCII.GetBytes(presentedHash);
         var found = -1;

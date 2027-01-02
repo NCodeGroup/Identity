@@ -33,8 +33,11 @@ public sealed class LocalAccountRecoveryCodeSecondFactorTests : BaseSignedInAcco
         MockMailTransport = CreateStrictMock<IMailTransport>();
         MockLocaleCatalog = CreateStrictMock<IUiLocaleCatalog>();
 
-        // A test that expects a notice sets the transport up again, which replaces this default.
-        MockMailTransport.SetupGet(x => x.IsConfigured).Returns(false);
+        // A test that mails replaces this default.
+        MockMailTransport
+            .SetupGet(x => x.IsConfigured)
+            .Returns(false)
+            .Verifiable(Times.Between(0, int.MaxValue, Moq.Range.Inclusive));
         Factor = new LocalAccountRecoveryCodeSecondFactor(
             MockStoreManagerFactory.Object,
             AccountFinder,
@@ -68,19 +71,28 @@ public sealed class LocalAccountRecoveryCodeSecondFactorTests : BaseSignedInAcco
             Data = TotpTestData
                 .CreateSerializer()
                 .Serialize(
-                    new RecoveryCodeData([
-                        .. codes.Select(code =>
-                            RecoveryCodeSets.Hash(
-                                RecoveryCodeSets.TryNormalize(code, out var normalized)
-                                    ? normalized
-                                    : code
-                            )
-                        ),
-                    ]),
+                    new RecoveryCodeData([.. codes.Select(HashOf)]),
                     RecoveryCodeJsonContext.Default.Options
                 ),
             ConcurrencyToken = "token-1",
         };
+
+    private static string HashOf(string code)
+    {
+        Span<char> normalized = stackalloc char[RecoveryCodeSets.CodeLength];
+        return RecoveryCodeSets.TryNormalize(code, normalized)
+            ? RecoveryCodeSets.Hash(normalized)
+            : RecoveryCodeSets.Hash(
+                code.PadRight(RecoveryCodeSets.CodeLength).AsSpan(0, RecoveryCodeSets.CodeLength)
+            );
+    }
+
+    private static string[] GenerateCodes()
+    {
+        var hashes = new string[RecoveryCodeSets.CodeCount];
+        using var issued = RecoveryCodeSets.Generate(hashes);
+        return issued.Reveal().ToString().Split('\n');
+    }
 
     private static int CountHashes(PersistedLocalAccountCredential set) =>
         TotpTestData
@@ -163,7 +175,7 @@ public sealed class LocalAccountRecoveryCodeSecondFactorTests : BaseSignedInAcco
     [Fact]
     public async Task CompleteAsync_CodeOfTheSet_AcceptsAndSpendsIt()
     {
-        var codes = RecoveryCodeSets.Generate();
+        var codes = GenerateCodes();
         var set = CreateSet(codes, failureCount: 3);
         SetupSet(set);
         SetupSuccessRecorded();
@@ -180,7 +192,7 @@ public sealed class LocalAccountRecoveryCodeSecondFactorTests : BaseSignedInAcco
     [Fact]
     public async Task CompleteAsync_CodeOfTheSet_MailsTheAccount()
     {
-        var codes = RecoveryCodeSets.Generate();
+        var codes = GenerateCodes();
         SetupSet(CreateSet(codes));
         SetupSuccessRecorded();
         MockMailTransport.SetupGet(x => x.IsConfigured).Returns(true).Verifiable();
@@ -208,7 +220,7 @@ public sealed class LocalAccountRecoveryCodeSecondFactorTests : BaseSignedInAcco
     [Fact]
     public async Task CompleteAsync_SameCodeTwice_RefusesTheSecond()
     {
-        var codes = RecoveryCodeSets.Generate();
+        var codes = GenerateCodes();
         var set = CreateSet(codes);
         SetupSet(set);
         SetupSuccessRecorded();
@@ -225,7 +237,7 @@ public sealed class LocalAccountRecoveryCodeSecondFactorTests : BaseSignedInAcco
     [Fact]
     public async Task CompleteAsync_CodeWithSpacesAndLowerCase_Accepts()
     {
-        var codes = RecoveryCodeSets.Generate();
+        var codes = GenerateCodes();
         var set = CreateSet(codes);
         SetupSet(set);
         SetupSuccessRecorded();
@@ -241,7 +253,7 @@ public sealed class LocalAccountRecoveryCodeSecondFactorTests : BaseSignedInAcco
     [Fact]
     public async Task CompleteAsync_WrongCode_CountsAFailure()
     {
-        var set = CreateSet(RecoveryCodeSets.Generate(), failureCount: 4);
+        var set = CreateSet(GenerateCodes(), failureCount: 4);
         SetupSet(set);
         SetupFailureRecorded();
 

@@ -166,76 +166,42 @@ internal sealed class LocalAccountRecoveryCodeEnroller(
         var subjectId = openIdContext.GetSubjectId(context.Principal);
         ArgumentException.ThrowIfNullOrEmpty(subjectId);
 
-        var codes = RecoveryCodeSets.Generate();
-        var hashes = new List<string>(codes.Length);
-        foreach (var code in codes)
-        {
-            var isNormalized = RecoveryCodeSets.TryNormalize(code, out var normalized);
-            if (!isNormalized)
-            {
-                throw new InvalidOperationException("A generated recovery code doesn't normalize.");
-            }
-
-            var hash = RecoveryCodeSets.Hash(normalized);
-            hashes.Add(hash);
-        }
+        var hashes = new string[RecoveryCodeSets.CodeCount];
+        var issued = RecoveryCodeSets.Generate(hashes);
 
         var data = new RecoveryCodeData(hashes);
         var name = GetDisplayName(context.Locale);
-        var (error, credentialId) = await LocalAccountCredentialSaves.RunAsync(
-            static (state, _, token) =>
-                state.Enroller.StoreOnceAsync(state.context, state.name, state.data, token),
-            (Enroller: this, context, name, data),
-            cancellationToken
-        );
-        if (error is not null)
+        try
         {
-            return InteractiveSecondFactorEnrollmentResult.Refused(error);
-        }
-
-        ArgumentException.ThrowIfNullOrEmpty(credentialId);
-        await AuditEventRecorder.RecordSecondFactorEnrolledAsync(
-            openIdContext,
-            subjectId,
-            account.LocalAccountId,
-            Kind,
-            credentialId
-        );
-        await Notifier.NotifyRecoveryCodesIssuedAsync(openIdContext, account, context.Locale);
-
-        var issued = CreateIssued(codes);
-        return InteractiveSecondFactorEnrollmentResult.Issued(credentialId, issued);
-    }
-
-    /// <summary>
-    /// Joins the codes into one secret, one code per line.
-    /// </summary>
-    /// <param name="codes">The codes.</param>
-    /// <returns>The secret that holds the codes.</returns>
-    private static Secret<char> CreateIssued(string[] codes)
-    {
-        var length = codes.Length - 1;
-        foreach (var code in codes)
-        {
-            length += code.Length;
-        }
-
-        Span<char> joined = stackalloc char[length];
-        var offset = 0;
-        for (var index = 0; index < codes.Length; index++)
-        {
-            if (index > 0)
+            var (error, credentialId) = await LocalAccountCredentialSaves.RunAsync(
+                static (state, _, token) =>
+                    state.Enroller.StoreOnceAsync(state.context, state.name, state.data, token),
+                (Enroller: this, context, name, data),
+                cancellationToken
+            );
+            if (error is not null)
             {
-                joined[offset++] = '\n';
+                issued.Dispose();
+                return InteractiveSecondFactorEnrollmentResult.Refused(error);
             }
 
-            codes[index].CopyTo(joined[offset..]);
-            offset += codes[index].Length;
-        }
+            ArgumentException.ThrowIfNullOrEmpty(credentialId);
+            await AuditEventRecorder.RecordSecondFactorEnrolledAsync(
+                openIdContext,
+                subjectId,
+                account.LocalAccountId,
+                Kind,
+                credentialId
+            );
+            await Notifier.NotifyRecoveryCodesIssuedAsync(openIdContext, account, context.Locale);
 
-        var issued = Secret.Create<char>(joined);
-        joined.Clear();
-        return issued;
+            return InteractiveSecondFactorEnrollmentResult.Issued(credentialId, issued);
+        }
+        catch
+        {
+            issued.Dispose();
+            throw;
+        }
     }
 
     /// <summary>

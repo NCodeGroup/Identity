@@ -90,6 +90,9 @@ internal sealed class LocalAccountRecoveryCodeSecondFactor(
     /// <inheritdoc />
     public bool RaisesAuthenticationContext => true;
 
+    /// <summary>
+    /// Gets the authentication methods a recovery code proves, shared by every result and never mutated.
+    /// </summary>
     private static string[] RecoveryCodeAuthenticationMethods { get; } =
     [
         OpenIdProtocol.AuthenticationMethods.OneTimePassword,
@@ -380,9 +383,7 @@ internal sealed class LocalAccountRecoveryCodeSecondFactor(
     {
         var hashes = ReadHashes(set);
         var presented = response.Reveal();
-        var index = RecoveryCodeSets.TryNormalize(presented, out var normalized)
-            ? RecoveryCodeSets.IndexOf(hashes, normalized)
-            : -1;
+        var index = RecoveryCodeSets.IndexOf(hashes, presented);
         if (index < 0)
         {
             // A failure is counted even when the client disconnects.

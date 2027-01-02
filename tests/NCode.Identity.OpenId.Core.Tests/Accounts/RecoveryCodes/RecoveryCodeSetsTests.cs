@@ -9,10 +9,26 @@ namespace NCode.Identity.OpenId.Core.Tests.Accounts.RecoveryCodes;
 
 public sealed class RecoveryCodeSetsTests
 {
+    private static string[] GenerateCodes(Span<string> hashes)
+    {
+        using var issued = RecoveryCodeSets.Generate(hashes);
+        return issued.Reveal().ToString().Split('\n');
+    }
+
+    private static string Normalize(string entry)
+    {
+        Span<char> normalized = stackalloc char[RecoveryCodeSets.CodeLength];
+        return RecoveryCodeSets.TryNormalize(entry, normalized)
+            ? normalized.ToString()
+            : string.Empty;
+    }
+
+    private static string HashOf(string code) => RecoveryCodeSets.Hash(code);
+
     [Fact]
     public void Generate_Always_ReturnsTenDistinctCodesInTheGroupedShape()
     {
-        var codes = RecoveryCodeSets.Generate();
+        var codes = GenerateCodes(new string[RecoveryCodeSets.CodeCount]);
 
         Assert.Equal(RecoveryCodeSets.CodeCount, codes.Length);
         Assert.Equal(codes.Length, codes.Distinct().Count());
@@ -27,14 +43,30 @@ public sealed class RecoveryCodeSetsTests
     }
 
     [Fact]
+    public void Generate_Always_HashesEachIssuedCode()
+    {
+        var hashes = new string[RecoveryCodeSets.CodeCount];
+
+        var codes = GenerateCodes(hashes);
+
+        Assert.Equal(RecoveryCodeSets.CodeCount, codes.Length);
+        for (var index = 0; index < codes.Length; index++)
+        {
+            Assert.Equal(HashOf(codes[index].Replace("-", string.Empty)), hashes[index]);
+        }
+    }
+
+    [Fact]
+    public void Generate_WrongNumberOfHashes_Throws()
+    {
+        Assert.Throws<ArgumentException>(() => RecoveryCodeSets.Generate(new string[1]));
+    }
+
+    [Fact]
     public void TryNormalize_SpacesHyphensAndLowerCase_ReturnsCanonicalCode()
     {
-        var result = RecoveryCodeSets.TryNormalize(
-            "7k2qd 0xwab-m4t9r hzc31 vpe6n",
-            out var normalized
-        );
+        var normalized = Normalize("7k2qd 0xwab-m4t9r hzc31 vpe6n");
 
-        Assert.True(result);
         Assert.Equal("7K2QD0XWABM4T9RHZC31VPE6N", normalized);
     }
 
@@ -44,9 +76,8 @@ public sealed class RecoveryCodeSetsTests
     [InlineData("O7K2QD0XWABM4T9RHZC31VPE6", "07K2QD0XWABM4T9RHZC31VPE6")]
     public void TryNormalize_ConfusableLetter_ReadsItAsADigit(string entry, string expected)
     {
-        var result = RecoveryCodeSets.TryNormalize(entry, out var normalized);
+        var normalized = Normalize(entry);
 
-        Assert.True(result);
         Assert.Equal(expected, normalized);
     }
 
@@ -56,10 +87,9 @@ public sealed class RecoveryCodeSetsTests
     [InlineData("7K2QD0XWABM4T9RHZC31VPE6NN")]
     public void TryNormalize_NotACode_ReturnsFalse(string entry)
     {
-        var result = RecoveryCodeSets.TryNormalize(entry, out var normalized);
+        var result = RecoveryCodeSets.TryNormalize(entry, new char[RecoveryCodeSets.CodeLength]);
 
         Assert.False(result);
-        Assert.Equal(string.Empty, normalized);
     }
 
     [Fact]
@@ -87,6 +117,16 @@ public sealed class RecoveryCodeSetsTests
         };
 
         var index = RecoveryCodeSets.IndexOf(hashes, "00000111112222233333VVVVV");
+
+        Assert.Equal(-1, index);
+    }
+
+    [Fact]
+    public void IndexOf_EntryThatIsNotACode_ReturnsMinusOne()
+    {
+        var hashes = new[] { HashOf("7K2QD0XWABM4T9RHZC31VPE6N") };
+
+        var index = RecoveryCodeSets.IndexOf(hashes, "not a code");
 
         Assert.Equal(-1, index);
     }

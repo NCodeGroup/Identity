@@ -165,6 +165,15 @@ internal class ProviderHttpClient(
                 exception
             );
         }
+        // A body in a content encoding that the handler decompresses fails with an InvalidDataException while it is
+        // read when its compressed data is corrupt.
+        catch (InvalidDataException exception)
+        {
+            throw new OpenIdProviderException(
+                $"The response from '{address}' could not be decompressed.",
+                exception
+            );
+        }
         catch (JsonException exception)
         {
             throw new OpenIdProviderException(

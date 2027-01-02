@@ -62,8 +62,8 @@ public interface IPresentedTokenStrategy : IConnectionStrategy
     /// <param name="clockSkew">The leeway allowed when the token's times are compared with the current time: the
     /// effective <c>clock_skew</c> of the client that presents the token.</param>
     /// <param name="cancellationToken">The <see cref="CancellationToken"/> to observe.</param>
-    /// <returns>The <see cref="PresentedTokenValidation"/> of the token.</returns>
-    ValueTask<PresentedTokenValidation> ValidateAsync(
+    /// <returns>The <see cref="PresentedTokenStrategyResult"/> of the token.</returns>
+    ValueTask<PresentedTokenStrategyResult> ValidateAsync(
         OpenIdContext openIdContext,
         ResolvedConnection connection,
         string token,

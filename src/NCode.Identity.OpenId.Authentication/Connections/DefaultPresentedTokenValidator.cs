@@ -428,7 +428,7 @@ internal class DefaultPresentedTokenValidator(
         PresentedTokenOptions options,
         string issuer,
         List<IPresentedTokenStrategy> strategies,
-        PresentedTokenValidation validation,
+        PresentedTokenStrategyResult validation,
         CancellationToken cancellationToken
     )
     {
@@ -485,7 +485,7 @@ internal class DefaultPresentedTokenValidator(
     private static string? CheckAssertion(
         OpenIdContext openIdContext,
         OpenIdClient openIdClient,
-        PresentedTokenValidation validation
+        PresentedTokenStrategyResult validation
     )
     {
         var header = validation.Header;

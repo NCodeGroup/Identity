@@ -404,7 +404,7 @@ internal sealed class OpenIdConnectConnectionStrategy(
             : PresentedTokenOptions.Empty;
 
     /// <inheritdoc />
-    public async ValueTask<PresentedTokenValidation> ValidateAsync(
+    public async ValueTask<PresentedTokenStrategyResult> ValidateAsync(
         OpenIdContext openIdContext,
         ResolvedConnection connection,
         string token,
@@ -424,7 +424,9 @@ internal sealed class OpenIdConnectConnectionStrategy(
         );
         if (keys is null)
         {
-            return PresentedTokenValidation.Fail(PresentedTokenFailureReasons.ProviderUnavailable);
+            return PresentedTokenStrategyResult.Fail(
+                PresentedTokenFailureReasons.ProviderUnavailable
+            );
         }
 
         var algorithms = AlgorithmCollectionProvider.Collection.GetAsymmetricSignatureAlgorithms();
@@ -452,8 +454,8 @@ internal sealed class OpenIdConnectConnectionStrategy(
             }
 
             return exception is JwtDecodeException or JwtSecretKeyNotFoundException
-                ? PresentedTokenValidation.Fail(PresentedTokenFailureReasons.InvalidSignature)
-                : PresentedTokenValidation.Fail(PresentedTokenFailureReasons.InvalidToken);
+                ? PresentedTokenStrategyResult.Fail(PresentedTokenFailureReasons.InvalidSignature)
+                : PresentedTokenStrategyResult.Fail(PresentedTokenFailureReasons.InvalidToken);
         }
 
         var header = result.DecodedJwt.Header;
@@ -461,8 +463,8 @@ internal sealed class OpenIdConnectConnectionStrategy(
         var authenticationTime = ReadPresentedAuthenticationTime(payload);
         var identity = CreateIdentity(options, payload, authenticationTime);
         return identity is null
-            ? PresentedTokenValidation.Fail(PresentedTokenFailureReasons.InvalidToken)
-            : PresentedTokenValidation.Success(identity, header, payload);
+            ? PresentedTokenStrategyResult.Fail(PresentedTokenFailureReasons.InvalidToken)
+            : PresentedTokenStrategyResult.Success(identity, header, payload);
     }
 
     /// <summary>

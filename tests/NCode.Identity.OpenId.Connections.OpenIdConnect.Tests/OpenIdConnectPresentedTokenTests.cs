@@ -229,7 +229,7 @@ public class OpenIdConnectPresentedTokenTests : BaseTests, IAsyncLifetime
         return $"{signingInput}.{encodedSignature}";
     }
 
-    private ValueTask<PresentedTokenValidation> ValidateAsync(
+    private ValueTask<PresentedTokenStrategyResult> ValidateAsync(
         string token,
         TimeSpan? clockSkew = null,
         CancellationToken cancellationToken = default

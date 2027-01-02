@@ -104,7 +104,7 @@ public class DefaultPresentedTokenValidatorTests : BaseTests
         return Options([PresentedTokenUses.SubjectToken], audiences);
     }
 
-    private static PresentedTokenValidation Valid(string header, string payload)
+    private static PresentedTokenStrategyResult Valid(string header, string payload)
     {
         var headerElement = JsonElement.Parse(header);
         var payloadElement = JsonElement.Parse(payload);
@@ -116,7 +116,7 @@ public class DefaultPresentedTokenValidatorTests : BaseTests
             ClaimMapping = new ConnectionClaimMapping(),
             DefaultClaims = new Dictionary<string, ImmutableArray<string>>(),
         };
-        return PresentedTokenValidation.Success(identity, headerElement, payloadElement);
+        return PresentedTokenStrategyResult.Success(identity, headerElement, payloadElement);
     }
 
     private static string CompactTokenOf(string payload)
@@ -129,7 +129,7 @@ public class DefaultPresentedTokenValidatorTests : BaseTests
     private ResolvedConnection AddConnection(
         string name,
         PresentedTokenOptions options,
-        PresentedTokenValidation? validation = null,
+        PresentedTokenStrategyResult? validation = null,
         string use = PresentedTokenUses.SubjectToken,
         bool readsIssuer = true,
         bool namesIssuer = true,
@@ -515,7 +515,7 @@ public class DefaultPresentedTokenValidatorTests : BaseTests
     [Fact]
     public async Task ValidateAsync_WhenTheStrategyRefusesTheToken_RefusesWithItsReason()
     {
-        var validation = PresentedTokenValidation.Fail("signature");
+        var validation = PresentedTokenStrategyResult.Fail("signature");
         var connection = AddConnection("corp", SubjectOnly, validation);
 
         var result = await ValidateAsync();

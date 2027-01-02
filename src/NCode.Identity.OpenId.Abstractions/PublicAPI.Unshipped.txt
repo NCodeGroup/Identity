@@ -1364,7 +1364,7 @@ NCode.Identity.OpenId.Connections.IPresentedTokenStrategy.GetPresentedTokenOptio
 NCode.Identity.OpenId.Connections.IPresentedTokenStrategy.NamesIssuer(System.Text.Json.JsonElement options, string! issuer) -> bool
 NCode.Identity.OpenId.Connections.IPresentedTokenStrategy.TokenTypeIdentifiers.get -> System.Collections.Generic.IReadOnlyCollection<string!>!
 NCode.Identity.OpenId.Connections.IPresentedTokenStrategy.TryReadIssuer(string! token, out string? issuer) -> bool
-NCode.Identity.OpenId.Connections.IPresentedTokenStrategy.ValidateAsync(NCode.Identity.OpenId.Contexts.OpenIdContext! openIdContext, NCode.Identity.OpenId.Connections.ResolvedConnection! connection, string! token, System.TimeSpan clockSkew, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<NCode.Identity.OpenId.Connections.PresentedTokenValidation!>
+NCode.Identity.OpenId.Connections.IPresentedTokenStrategy.ValidateAsync(NCode.Identity.OpenId.Contexts.OpenIdContext! openIdContext, NCode.Identity.OpenId.Connections.ResolvedConnection! connection, string! token, System.TimeSpan clockSkew, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<NCode.Identity.OpenId.Connections.PresentedTokenStrategyResult!>
 NCode.Identity.OpenId.Connections.PresentedTokenFailureReasons
 const NCode.Identity.OpenId.Connections.PresentedTokenFailureReasons.InvalidSignature = "invalid_signature" -> string!
 const NCode.Identity.OpenId.Connections.PresentedTokenFailureReasons.InvalidToken = "invalid_token" -> string!
@@ -1380,14 +1380,14 @@ static NCode.Identity.OpenId.Connections.PresentedTokenOptions.Empty.get -> NCod
 static NCode.Identity.OpenId.Connections.PresentedTokenOptions.TryParse(System.Text.Json.JsonElement element, out NCode.Identity.OpenId.Connections.PresentedTokenOptions? options, out string? error) -> bool
 NCode.Identity.OpenId.Connections.PresentedTokenPayloads
 static NCode.Identity.OpenId.Connections.PresentedTokenPayloads.TryReadUnverifiedPayload(string! token, out System.Text.Json.JsonElement payload) -> bool
+NCode.Identity.OpenId.Connections.PresentedTokenStrategyResult
+NCode.Identity.OpenId.Connections.PresentedTokenStrategyResult.FailureReason.get -> string?
+NCode.Identity.OpenId.Connections.PresentedTokenStrategyResult.Header.get -> System.Text.Json.JsonElement
+NCode.Identity.OpenId.Connections.PresentedTokenStrategyResult.Identity.get -> NCode.Identity.OpenId.Connections.UpstreamIdentity?
+NCode.Identity.OpenId.Connections.PresentedTokenStrategyResult.IsValid.get -> bool
+NCode.Identity.OpenId.Connections.PresentedTokenStrategyResult.Payload.get -> System.Text.Json.JsonElement
+static NCode.Identity.OpenId.Connections.PresentedTokenStrategyResult.Fail(string! reason) -> NCode.Identity.OpenId.Connections.PresentedTokenStrategyResult!
+static NCode.Identity.OpenId.Connections.PresentedTokenStrategyResult.Success(NCode.Identity.OpenId.Connections.UpstreamIdentity! identity, System.Text.Json.JsonElement header, System.Text.Json.JsonElement payload) -> NCode.Identity.OpenId.Connections.PresentedTokenStrategyResult!
 NCode.Identity.OpenId.Connections.PresentedTokenUses
 const NCode.Identity.OpenId.Connections.PresentedTokenUses.Assertion = "assertion" -> string!
 const NCode.Identity.OpenId.Connections.PresentedTokenUses.SubjectToken = "subject_token" -> string!
-NCode.Identity.OpenId.Connections.PresentedTokenValidation
-NCode.Identity.OpenId.Connections.PresentedTokenValidation.FailureReason.get -> string?
-NCode.Identity.OpenId.Connections.PresentedTokenValidation.Header.get -> System.Text.Json.JsonElement
-NCode.Identity.OpenId.Connections.PresentedTokenValidation.Identity.get -> NCode.Identity.OpenId.Connections.UpstreamIdentity?
-NCode.Identity.OpenId.Connections.PresentedTokenValidation.IsValid.get -> bool
-NCode.Identity.OpenId.Connections.PresentedTokenValidation.Payload.get -> System.Text.Json.JsonElement
-static NCode.Identity.OpenId.Connections.PresentedTokenValidation.Fail(string! reason) -> NCode.Identity.OpenId.Connections.PresentedTokenValidation!
-static NCode.Identity.OpenId.Connections.PresentedTokenValidation.Success(NCode.Identity.OpenId.Connections.UpstreamIdentity! identity, System.Text.Json.JsonElement header, System.Text.Json.JsonElement payload) -> NCode.Identity.OpenId.Connections.PresentedTokenValidation!

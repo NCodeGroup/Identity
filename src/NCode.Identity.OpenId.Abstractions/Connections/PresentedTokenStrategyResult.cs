@@ -13,9 +13,9 @@ namespace NCode.Identity.OpenId.Connections;
 /// </summary>
 // See ADR-1565.
 [PublicAPI]
-public sealed class PresentedTokenValidation
+public sealed class PresentedTokenStrategyResult
 {
-    private PresentedTokenValidation() { }
+    private PresentedTokenStrategyResult() { }
 
     /// <summary>
     /// Creates a result for a token that is valid.
@@ -23,15 +23,15 @@ public sealed class PresentedTokenValidation
     /// <param name="identity">The <see cref="UpstreamIdentity"/> the token asserts.</param>
     /// <param name="header">The verified JOSE header of the token.</param>
     /// <param name="payload">The verified payload of the token.</param>
-    /// <returns>The successful <see cref="PresentedTokenValidation"/>.</returns>
-    public static PresentedTokenValidation Success(
+    /// <returns>The successful <see cref="PresentedTokenStrategyResult"/>.</returns>
+    public static PresentedTokenStrategyResult Success(
         UpstreamIdentity identity,
         JsonElement header,
         JsonElement payload
     )
     {
         ArgumentNullException.ThrowIfNull(identity);
-        return new PresentedTokenValidation
+        return new PresentedTokenStrategyResult
         {
             Identity = identity,
             Header = header,
@@ -43,12 +43,12 @@ public sealed class PresentedTokenValidation
     /// Creates a result for a token that is refused.
     /// </summary>
     /// <param name="reason">Why the token was refused. It is for the audit trail and never reaches a caller.</param>
-    /// <returns>The failed <see cref="PresentedTokenValidation"/>.</returns>
+    /// <returns>The failed <see cref="PresentedTokenStrategyResult"/>.</returns>
     /// <exception cref="ArgumentException"><paramref name="reason"/> is <see langword="null"/> or empty.</exception>
-    public static PresentedTokenValidation Fail(string reason)
+    public static PresentedTokenStrategyResult Fail(string reason)
     {
         ArgumentException.ThrowIfNullOrEmpty(reason);
-        return new PresentedTokenValidation { FailureReason = reason };
+        return new PresentedTokenStrategyResult { FailureReason = reason };
     }
 
     /// <summary>

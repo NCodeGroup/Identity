@@ -151,5 +151,7 @@
         <Project Path="tests/NCode.Identity.Persistence.TestSupport.Tests/NCode.Identity.Persistence.TestSupport.Tests.csproj" />
         <Project Path="tests/NCode.Identity.Persistence.TestSupport/NCode.Identity.Persistence.TestSupport.csproj" />
         <Project Path="tests/NCode.Identity.Time.Tests/NCode.Identity.Time.Tests.csproj" />
+        <Project Path="tests/NCode.Identity.WebAuthn.TestSupport/NCode.Identity.WebAuthn.TestSupport.csproj" />
+        <Project Path="tests/NCode.Identity.WebAuthn.TestSupport.Tests/NCode.Identity.WebAuthn.TestSupport.Tests.csproj" />
     </Folder>
 </Solution>

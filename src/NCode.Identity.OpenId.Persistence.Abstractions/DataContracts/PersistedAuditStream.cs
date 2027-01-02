@@ -61,8 +61,8 @@ public sealed class PersistedAuditStream
     public required IReadOnlyList<PersistedAuditStreamSigningSecret> SigningSecrets { get; set; }
 
     /// <summary>
-    /// Gets the stream's delivery state, read with the stream; <see langword="null"/> on a stream that is not yet
-    /// stored.
+    /// Gets the stream's delivery state, read with the stream. On a stream that is not yet stored it is the state to
+    /// store, or <see langword="null"/> for a stream whose deliveries start at its creation.
     /// </summary>
     public PersistedAuditStreamState? State { get; init; }
 }

@@ -101,6 +101,24 @@ internal sealed class AuditStreamStore(
             ConcurrencyToken = entity.ConcurrencyToken,
         };
 
+    /// <summary>
+    /// Creates the delivery state of a stream that starts at its creation: the first delivery is due at once and reads
+    /// the records stored since then.
+    /// </summary>
+    /// <param name="stream">The stream to create the state for.</param>
+    /// <returns>The persisted delivery state.</returns>
+    private static PersistedAuditStreamState CreateInitialState(PersistedAuditStream stream) =>
+        new()
+        {
+            TenantId = stream.TenantId,
+            StreamId = stream.StreamId,
+            PositionStoredTime = stream.CreatedTime,
+            PositionEventId = Guid.Empty,
+            NextAttemptTime = stream.CreatedTime,
+            ConsecutiveFailures = 0,
+            ConcurrencyToken = string.Empty,
+        };
+
     /// <inheritdoc />
     protected override IStoreProvider StoreProvider { get; } = storeProvider;
 
@@ -286,18 +304,24 @@ internal sealed class AuditStreamStore(
             await DbContext.AuditStreamSigningSecrets.AddAsync(secretEntity, cancellationToken);
         }
 
-        // The stream's first delivery is due at once and reads the records stored since its creation.
+        var state = stream.State ?? CreateInitialState(stream);
+        state.ConcurrencyToken = NextConcurrencyToken();
         var stateEntity = new AuditStreamStateEntity
         {
             Id = NextId(),
             TenantId = tenantEntity.Id,
             NormalizedTenantId = tenantEntity.NormalizedTenantId,
             AuditStreamId = streamEntity.Id,
-            PositionStoredTime = createdTime,
-            PositionEventId = Guid.Empty,
-            NextAttemptTime = createdTime,
-            ConsecutiveFailures = 0,
-            ConcurrencyToken = NextConcurrencyToken(),
+            PositionStoredTime = state.PositionStoredTime.ToUniversalTime(),
+            PositionEventId = state.PositionEventId,
+            NextAttemptTime = state.NextAttemptTime.ToUniversalTime(),
+            ConsecutiveFailures = state.ConsecutiveFailures,
+            LastDeliveryTime = state.LastDeliveryTime?.ToUniversalTime(),
+            LastFailureTime = state.LastFailureTime?.ToUniversalTime(),
+            LastError = state.LastError,
+            LeaseHolder = state.LeaseHolder,
+            LeaseExpiryTime = state.LeaseExpiryTime?.ToUniversalTime(),
+            ConcurrencyToken = state.ConcurrencyToken,
             Tenant = tenantEntity,
             AuditStream = streamEntity,
         };

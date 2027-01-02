@@ -245,6 +245,55 @@ public sealed class AuditStreamStoreTests : IAsyncLifetime
         Assert.NotEmpty(state.ConcurrencyToken);
     }
 
+    [Fact]
+    public async Task AddAsync_WhenTheStreamCarriesAState_StoresTheStateWithAFreshToken()
+    {
+        var positionEventId = Guid.CreateVersion7();
+        var carried = CreateStream("stream-1", createdTime: Now.AddDays(-30));
+        var stream = new PersistedAuditStream
+        {
+            TenantId = carried.TenantId,
+            StreamId = carried.StreamId,
+            DisplayName = carried.DisplayName,
+            Endpoint = carried.Endpoint,
+            IsEnabled = carried.IsEnabled,
+            CreatedTime = carried.CreatedTime,
+            ConcurrencyToken = carried.ConcurrencyToken,
+            SigningSecrets = carried.SigningSecrets,
+            State = new PersistedAuditStreamState
+            {
+                TenantId = TenantA,
+                StreamId = "stream-1",
+                PositionStoredTime = Now,
+                PositionEventId = positionEventId,
+                NextAttemptTime = Now.AddMinutes(1),
+                ConsecutiveFailures = 2,
+                LastDeliveryTime = Now.AddMinutes(-3),
+                LastFailureTime = Now.AddMinutes(-2),
+                LastError = "http_500",
+                LeaseHolder = "replica-1",
+                LeaseExpiryTime = Now.AddMinutes(2),
+                ConcurrencyToken = "carried-token",
+            },
+        };
+
+        await AddAsync(stream, CancellationToken.None);
+
+        var stored = await GetAsync("stream-1", CancellationToken.None);
+        Assert.Equal(Now.AddDays(-30), stored.CreatedTime);
+        var state = Assert.IsType<PersistedAuditStreamState>(stored.State);
+        Assert.Equal(Now, state.PositionStoredTime);
+        Assert.Equal(positionEventId, state.PositionEventId);
+        Assert.Equal(Now.AddMinutes(1), state.NextAttemptTime);
+        Assert.Equal(2, state.ConsecutiveFailures);
+        Assert.Equal(Now.AddMinutes(-3), state.LastDeliveryTime);
+        Assert.Equal(Now.AddMinutes(-2), state.LastFailureTime);
+        Assert.Equal("http_500", state.LastError);
+        Assert.Equal("replica-1", state.LeaseHolder);
+        Assert.Equal(Now.AddMinutes(2), state.LeaseExpiryTime);
+        Assert.NotEqual("carried-token", state.ConcurrencyToken);
+    }
+
     #endregion
 
     #region GetOrDefaultAsync Tests
@@ -351,6 +400,46 @@ public sealed class AuditStreamStoreTests : IAsyncLifetime
         );
 
         Assert.Null(state);
+    }
+
+    #endregion
+
+    #region GetPageAsync Tests
+
+    [Fact]
+    public async Task GetPageAsync_Always_PagesTheTenantsStreamsWithTheirProtectedValues()
+    {
+        await AddAsync(
+            CreateStream("stream-b", secrets: CreateSecret("secret-1", "value-1")),
+            CancellationToken.None
+        );
+        await AddAsync(CreateStream("stream-c", TenantB), CancellationToken.None);
+        await AddAsync(
+            CreateStream("stream-a", secrets: CreateSecret("secret-2", "value-2")),
+            CancellationToken.None
+        );
+        AmbientTenantAccessor.UseTenant(TenantA);
+
+        var first = await ReadAsync(
+            store => store.GetPageAsync(new PageRequest { Limit = 1 }, CancellationToken.None),
+            CancellationToken.None
+        );
+        var second = await ReadAsync(
+            store =>
+                store.GetPageAsync(
+                    new PageRequest { Limit = 1, Cursor = first.NextCursor },
+                    CancellationToken.None
+                ),
+            CancellationToken.None
+        );
+
+        var streams = first.Items.Concat(second.Items).ToList();
+        Assert.Equal(["stream-b", "stream-a"], streams.Select(stream => stream.StreamId));
+        Assert.Equal(
+            ["value-1", "value-2"],
+            streams.SelectMany(stream => stream.SigningSecrets).Select(x => x.ProtectedValue)
+        );
+        Assert.Null(second.NextCursor);
     }
 
     #endregion

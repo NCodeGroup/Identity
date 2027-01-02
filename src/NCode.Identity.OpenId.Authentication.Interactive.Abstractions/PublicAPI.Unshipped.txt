@@ -5,6 +5,7 @@ const NCode.Identity.OpenId.Authentication.Interactive.InteractiveAuthentication
 const NCode.Identity.OpenId.Authentication.Interactive.InteractiveAuthenticationDefaults.SecurityEnrollPath = "/account/security/enroll" -> string!
 const NCode.Identity.OpenId.Authentication.Interactive.InteractiveAuthenticationDefaults.SecurityPath = "/account/security" -> string!
 const NCode.Identity.OpenId.Authentication.Interactive.InteractiveAuthenticationDefaults.SecurityRemovePath = "/account/security/remove" -> string!
+const NCode.Identity.OpenId.Authentication.Interactive.InteractiveSecondFactorCredential.MaxNameLength = 64 -> int
 const NCode.Identity.OpenId.Authentication.Interactive.InteractiveSecondFactorErrors.EnrollmentEnded = "enrollment_ended" -> string!
 const NCode.Identity.OpenId.Authentication.Interactive.InteractiveSecondFactorErrors.InvalidCode = "invalid_code" -> string!
 const NCode.Identity.OpenId.Authentication.Interactive.InteractiveSecondFactorErrors.InvalidName = "invalid_name" -> string!
@@ -56,6 +57,7 @@ NCode.Identity.OpenId.Authentication.Interactive.IInteractiveSecondFactorEnrolle
 NCode.Identity.OpenId.Authentication.Interactive.IInteractiveSecondFactorManager
 NCode.Identity.OpenId.Authentication.Interactive.IInteractiveSecondFactorManager.CanHoldAsync(NCode.Identity.OpenId.Contexts.OpenIdContext! openIdContext, System.Security.Claims.ClaimsPrincipal! principal, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<bool>
 NCode.Identity.OpenId.Authentication.Interactive.IInteractiveSecondFactorManager.ListOrDefaultAsync(NCode.Identity.OpenId.Contexts.OpenIdContext! openIdContext, System.Security.Claims.ClaimsPrincipal! principal, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<System.Collections.Generic.IReadOnlyList<NCode.Identity.OpenId.Authentication.Interactive.InteractiveSecondFactorCredential!>?>
+NCode.Identity.OpenId.Authentication.Interactive.IInteractiveSecondFactorManager.RenameAsync(NCode.Identity.OpenId.Contexts.OpenIdContext! openIdContext, System.Security.Claims.ClaimsPrincipal! principal, string! credentialId, string! name, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<bool>
 NCode.Identity.OpenId.Authentication.Interactive.IInteractiveSecondFactorManager.RemoveAsync(NCode.Identity.OpenId.Contexts.OpenIdContext! openIdContext, System.Security.Claims.ClaimsPrincipal! principal, string! credentialId, NCode.Identity.OpenId.Authentication.Interactive.InteractiveLocale! locale, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<bool>
 NCode.Identity.OpenId.Authentication.Interactive.InteractiveEmailCodeErrors
 NCode.Identity.OpenId.Authentication.Interactive.InteractiveEmailCodeResult
@@ -191,6 +193,8 @@ NCode.Identity.OpenId.Authentication.Interactive.InteractiveSecondFactorCredenti
 NCode.Identity.OpenId.Authentication.Interactive.InteractiveSecondFactorCredential.CredentialId.get -> string!
 NCode.Identity.OpenId.Authentication.Interactive.InteractiveSecondFactorCredential.CredentialId.init -> void
 NCode.Identity.OpenId.Authentication.Interactive.InteractiveSecondFactorCredential.InteractiveSecondFactorCredential() -> void
+NCode.Identity.OpenId.Authentication.Interactive.InteractiveSecondFactorCredential.IsRegisteredElsewhere.get -> bool
+NCode.Identity.OpenId.Authentication.Interactive.InteractiveSecondFactorCredential.IsRegisteredElsewhere.init -> void
 NCode.Identity.OpenId.Authentication.Interactive.InteractiveSecondFactorCredential.IsSuspended.get -> bool
 NCode.Identity.OpenId.Authentication.Interactive.InteractiveSecondFactorCredential.IsSuspended.init -> void
 NCode.Identity.OpenId.Authentication.Interactive.InteractiveSecondFactorCredential.Kind.get -> string!

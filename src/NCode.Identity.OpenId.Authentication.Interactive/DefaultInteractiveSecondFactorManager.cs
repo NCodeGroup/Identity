@@ -35,4 +35,13 @@ internal sealed class DefaultInteractiveSecondFactorManager : IInteractiveSecond
         InteractiveLocale locale,
         CancellationToken cancellationToken
     ) => ValueTask.FromResult(false);
+
+    /// <inheritdoc />
+    public ValueTask<bool> RenameAsync(
+        OpenIdContext openIdContext,
+        ClaimsPrincipal principal,
+        string credentialId,
+        string name,
+        CancellationToken cancellationToken
+    ) => ValueTask.FromResult(false);
 }

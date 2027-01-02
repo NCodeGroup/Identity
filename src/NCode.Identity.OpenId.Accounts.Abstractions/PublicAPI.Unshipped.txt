@@ -82,7 +82,7 @@ NCode.Identity.OpenId.Accounts.DataContracts.PersistedLocalAccountCredential.Las
 NCode.Identity.OpenId.Accounts.DataContracts.PersistedLocalAccountCredential.LocalAccountId.get -> string!
 NCode.Identity.OpenId.Accounts.DataContracts.PersistedLocalAccountCredential.LocalAccountId.init -> void
 NCode.Identity.OpenId.Accounts.DataContracts.PersistedLocalAccountCredential.Name.get -> string!
-NCode.Identity.OpenId.Accounts.DataContracts.PersistedLocalAccountCredential.Name.init -> void
+NCode.Identity.OpenId.Accounts.DataContracts.PersistedLocalAccountCredential.Name.set -> void
 NCode.Identity.OpenId.Accounts.DataContracts.PersistedLocalAccountCredential.PersistedLocalAccountCredential() -> void
 NCode.Identity.OpenId.Accounts.DataContracts.PersistedLocalAccountCredential.TenantId.get -> string!
 NCode.Identity.OpenId.Accounts.DataContracts.PersistedLocalAccountCredential.TenantId.init -> void

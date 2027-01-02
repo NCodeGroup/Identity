@@ -205,6 +205,63 @@ public sealed class LocalAccountInteractiveSecondFactorManagerTests : BaseSigned
 
     #endregion
 
+    #region RenameAsync Tests
+
+    [Fact]
+    public async Task RenameAsync_OwnCredential_SavesTheNameAndAudits()
+    {
+        SetupAccount(CreateAccount());
+        var credential = TotpTestData.CreateCredential();
+        MockCredentialStore.SetupCredentials(() => [credential]);
+        MockCredentialStore
+            .Setup(x => x.UpdateAsync(credential, It.IsAny<CancellationToken>()))
+            .Returns(ValueTask.CompletedTask)
+            .Verifiable();
+        SetupSaveChanges();
+        MockAuditEventRecorder
+            .Setup(x =>
+                x.RecordSecondFactorRenamedAsync(
+                    MockContext.Object,
+                    PrincipalId,
+                    LocalAccountId,
+                    "totp",
+                    "credential-1"
+                )
+            )
+            .Returns(ValueTask.CompletedTask)
+            .Verifiable();
+
+        Assert.True(
+            await Manager.RenameAsync(
+                MockContext.Object,
+                Principal,
+                "credential-1",
+                "Work phone",
+                CancellationToken.None
+            )
+        );
+        Assert.Equal("Work phone", credential.Name);
+    }
+
+    [Fact]
+    public async Task RenameAsync_UnknownCredential_ReturnsFalseAndAuditsNothing()
+    {
+        SetupAccount(CreateAccount());
+        MockCredentialStore.SetupCredentials(() => []);
+
+        Assert.False(
+            await Manager.RenameAsync(
+                MockContext.Object,
+                Principal,
+                "credential-1",
+                "Work phone",
+                CancellationToken.None
+            )
+        );
+    }
+
+    #endregion
+
     #region RemoveAsync Tests
 
     [Fact]

@@ -47,7 +47,7 @@ public sealed class PersistedLocalAccountCredential : ISupportTenantId, ISupport
     /// Gets the name of the credential as people read it.
     /// </summary>
     [MaxLength(AccountMaxLengths.CredentialName)]
-    public required string Name { get; init; }
+    public required string Name { get; set; }
 
     /// <summary>
     /// Gets the identifier that the kind assigns to the credential, unique for its kind among the tenant's accounts in

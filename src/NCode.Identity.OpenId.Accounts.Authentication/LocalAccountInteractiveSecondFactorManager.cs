@@ -175,6 +175,96 @@ internal sealed class LocalAccountInteractiveSecondFactorManager(
         return (account, subjectId, target);
     }
 
+    /// <summary>
+    /// Renames one of the end user's credentials in a unit of work of its own.
+    /// </summary>
+    /// <param name="openIdContext">The context of the request.</param>
+    /// <param name="principal">The principal of the end user.</param>
+    /// <param name="credentialId">The identifier of the credential.</param>
+    /// <param name="name">The new name of the credential.</param>
+    /// <param name="cancellationToken">The token to monitor for cancellation requests.</param>
+    /// <returns>The account, the identifier of its subject and the renamed credential, or <see langword="null"/> when
+    /// the end user holds no such credential.</returns>
+    private async ValueTask<(
+        PersistedLocalAccount Account,
+        string SubjectId,
+        PersistedLocalAccountCredential Credential
+    )?> RenameOnceOrDefaultAsync(
+        OpenIdContext openIdContext,
+        ClaimsPrincipal principal,
+        string credentialId,
+        string name,
+        CancellationToken cancellationToken
+    )
+    {
+        await using var storeManager = await StoreManagerFactory.CreateAsync(cancellationToken);
+        var found = await SignedInAccountFinder.FindCredentialHolderAsync(
+            storeManager,
+            openIdContext,
+            principal,
+            cancellationToken
+        );
+        if (found is not { Account: var account, Store: var store })
+        {
+            return null;
+        }
+
+        // The identifier is read before the change, so a missing one stops the rename, never its audit record.
+        var subjectId = openIdContext.GetSubjectId(principal);
+        ArgumentException.ThrowIfNullOrEmpty(subjectId);
+
+        var credentials = await store.GetByAccountAsync(account.LocalAccountId, cancellationToken);
+        var target = credentials.FindOrDefault(credentialId);
+        if (target is null)
+        {
+            return null;
+        }
+
+        target.Name = name;
+        await store.UpdateAsync(target, cancellationToken);
+        await storeManager.SaveChangesAsync(cancellationToken);
+        return (account, subjectId, target);
+    }
+
+    /// <inheritdoc />
+    public async ValueTask<bool> RenameAsync(
+        OpenIdContext openIdContext,
+        ClaimsPrincipal principal,
+        string credentialId,
+        string name,
+        CancellationToken cancellationToken
+    )
+    {
+        var renamed = await LocalAccountCredentialSaves.RunAsync(
+            static (state, _, token) =>
+                state.Manager.RenameOnceOrDefaultAsync(
+                    state.openIdContext,
+                    state.principal,
+                    state.credentialId,
+                    state.name,
+                    token
+                ),
+            (Manager: this, openIdContext, principal, credentialId, name),
+            cancellationToken
+        );
+        if (
+            renamed
+            is not { Account: var account, SubjectId: var subjectId, Credential: var credential }
+        )
+        {
+            return false;
+        }
+
+        await AuditEventRecorder.RecordSecondFactorRenamedAsync(
+            openIdContext,
+            subjectId,
+            account.LocalAccountId,
+            credential.Kind,
+            credential.CredentialId
+        );
+        return true;
+    }
+
     /// <inheritdoc />
     public async ValueTask<bool> RemoveAsync(
         OpenIdContext openIdContext,

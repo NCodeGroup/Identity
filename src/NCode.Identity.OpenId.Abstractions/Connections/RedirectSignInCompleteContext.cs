@@ -1,6 +1,7 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: Apache-2.0
 
+using System.Collections.Frozen;
 using System.Text.Json;
 using JetBrains.Annotations;
 using NCode.Identity.OpenId.Contexts;
@@ -37,5 +38,5 @@ public sealed class RedirectSignInCompleteContext
     /// <summary>
     /// Gets the callback's parameters, each present once.
     /// </summary>
-    public required IReadOnlyDictionary<string, string> Parameters { get; init; }
+    public required FrozenDictionary<string, string> Parameters { get; init; }
 }

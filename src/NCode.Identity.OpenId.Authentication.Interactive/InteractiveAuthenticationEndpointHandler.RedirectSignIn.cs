@@ -1,6 +1,7 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: Apache-2.0
 
+using System.Collections.Frozen;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
@@ -386,7 +387,7 @@ internal sealed partial class InteractiveAuthenticationEndpointHandler
             Connection = connection,
             CallbackUri = BuildCallbackUri(openIdContext, connection.Name),
             KeptState = transaction.KeptState,
-            Parameters = parameters,
+            Parameters = parameters.ToFrozenDictionary(StringComparer.Ordinal),
         };
         var result = await strategy.CompleteAsync(completeContext, cancellationToken);
         if (!result.IsSuccess)

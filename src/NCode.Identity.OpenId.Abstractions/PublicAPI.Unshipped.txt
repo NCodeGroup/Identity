@@ -1333,7 +1333,7 @@ NCode.Identity.OpenId.Connections.RedirectSignInCompleteContext.KeptState.get ->
 NCode.Identity.OpenId.Connections.RedirectSignInCompleteContext.KeptState.init -> void
 NCode.Identity.OpenId.Connections.RedirectSignInCompleteContext.OpenIdContext.get -> NCode.Identity.OpenId.Contexts.OpenIdContext!
 NCode.Identity.OpenId.Connections.RedirectSignInCompleteContext.OpenIdContext.init -> void
-NCode.Identity.OpenId.Connections.RedirectSignInCompleteContext.Parameters.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!
+NCode.Identity.OpenId.Connections.RedirectSignInCompleteContext.Parameters.get -> System.Collections.Frozen.FrozenDictionary<string!, string!>!
 NCode.Identity.OpenId.Connections.RedirectSignInCompleteContext.Parameters.init -> void
 NCode.Identity.OpenId.Connections.RedirectSignInCompleteContext.RedirectSignInCompleteContext() -> void
 NCode.Identity.OpenId.Connections.RedirectSignInFailureReasons

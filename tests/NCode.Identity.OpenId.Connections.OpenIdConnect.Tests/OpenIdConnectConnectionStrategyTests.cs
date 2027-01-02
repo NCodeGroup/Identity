@@ -1,6 +1,7 @@
 // Copyright © NCode Group
 // SPDX-License-Identifier: Apache-2.0
 
+using System.Collections.Frozen;
 using System.Security.Cryptography;
 using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
@@ -424,7 +425,7 @@ public class OpenIdConnectConnectionStrategyTests : BaseTests, IAsyncLifetime
             Connection = CreateConnection(Options("")),
             CallbackUri = "https://acme.auth.test/account/connections/corp/callback",
             KeptState = Json(keptState),
-            Parameters = parameters,
+            Parameters = parameters.ToFrozenDictionary(StringComparer.Ordinal),
         };
         var registration = new ClientRegistration(Issuer, "c1", "client_secret_basic");
         return new CompleteScenario

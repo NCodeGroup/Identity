@@ -17,6 +17,7 @@ import { SecurityConfirmPage } from './SecurityConfirmPage.js';
 import { SecurityPage } from './SecurityPage.js';
 import { SessionsPage } from './SessionsPage.js';
 import { SignInCodePage } from './SignInCodePage.js';
+import { SignInEnrollPage } from './SignInEnrollPage.js';
 import {
   describeEmailCodeError,
   describeEnrollError,
@@ -27,6 +28,8 @@ import {
   isConsentPath,
   isEmailPath,
   isLoginCodePath,
+  isLoginEnrollPath,
+  isLoginEnrollSetupPath,
   isLoginSecondFactorPath,
   isLogoutConfirmPath,
   isPasswordForgotPath,
@@ -36,6 +39,7 @@ import {
   isSecurityEnrollPath,
   isSecurityPath,
   isSessionsPath,
+  LOGIN_ENROLL_SETUP_PATH,
   resolveSurfacePath,
   SECURITY_ENROLL_BEGIN_ACTION,
 } from './params.js';
@@ -78,6 +82,27 @@ type Route = {
  */
 function productNameOf(branding: BrandingConfig | undefined): { productName?: string } {
   return branding?.displayName ? { productName: branding.displayName } : {};
+}
+
+/**
+ * The page that sets a second factor up, which posts to the given address, or to the security page's when none is
+ * given. The host writes the setup into every page it serves here, so a page without one is no enrollment.
+ */
+function renderEnroll(context: RouteContext, action?: string): ReactElement {
+  const { antiforgeryToken, errorCode, messages, serverPage = EMPTY_SERVER_PAGE } = context;
+  const { setup } = serverPage.secondFactor;
+  return setup ? (
+    <Suspense fallback={<Waiting testId="security-loading">{messages.security.loading}</Waiting>}>
+      <SecurityEnrollPage
+        antiforgeryToken={antiforgeryToken}
+        setup={setup}
+        errorMessage={describeEnrollError(errorCode ?? null, messages, setup.maxNameLength)}
+        action={action}
+      />
+    </Suspense>
+  ) : (
+    renderLogin(context)
+  );
 }
 
 /**
@@ -177,25 +202,18 @@ const ROUTES: readonly Route[] = [
     },
   },
   {
+    match: isLoginEnrollPath,
+    render: ({ antiforgeryToken, serverPage = EMPTY_SERVER_PAGE }) => (
+      <SignInEnrollPage antiforgeryToken={antiforgeryToken} kinds={serverPage.secondFactor.kinds} />
+    ),
+  },
+  {
+    match: isLoginEnrollSetupPath,
+    render: (context) => renderEnroll(context, resolveSurfacePath(LOGIN_ENROLL_SETUP_PATH)),
+  },
+  {
     match: isSecurityEnrollPath,
-    render: (context) => {
-      const { antiforgeryToken, errorCode, messages, serverPage = EMPTY_SERVER_PAGE } = context;
-      const { setup } = serverPage.secondFactor;
-      // The host writes the setup into every page it serves here, so a page without one is no enrollment.
-      return setup ? (
-        <Suspense
-          fallback={<Waiting testId="security-loading">{messages.security.loading}</Waiting>}
-        >
-          <SecurityEnrollPage
-            antiforgeryToken={antiforgeryToken}
-            setup={setup}
-            errorMessage={describeEnrollError(errorCode ?? null, messages, setup.maxNameLength)}
-          />
-        </Suspense>
-      ) : (
-        renderLogin(context)
-      );
-    },
+    render: (context) => renderEnroll(context),
   },
   {
     match: isSecurityPath,

@@ -29,6 +29,11 @@ export type SecurityEnrollPageProps = {
   readonly setup: ServerSecondFactorSetup;
   /** A human-readable error to show above the form, or `null` when none. */
   readonly errorMessage?: string | null;
+  /**
+   * The address the form posts to. When omitted it is the security page's enrollment address, and the page shows its
+   * back button.
+   */
+  readonly action?: string | undefined;
 };
 
 /**
@@ -41,21 +46,33 @@ export function SecurityEnrollPage({
   antiforgeryToken,
   setup,
   errorMessage,
+  action,
 }: SecurityEnrollPageProps) {
   const error = errorMessage ?? null;
   return setup.webauthnOptions === null ? (
-    <TotpEnrollPage antiforgeryToken={antiforgeryToken} setup={setup} errorMessage={error} />
+    <TotpEnrollPage
+      antiforgeryToken={antiforgeryToken}
+      setup={setup}
+      errorMessage={error}
+      action={action}
+    />
   ) : (
     <PasskeyEnrollPage
       antiforgeryToken={antiforgeryToken}
       setup={setup}
       options={setup.webauthnOptions}
       errorMessage={error}
+      action={action}
     />
   );
 }
 
-function TotpEnrollPage({ antiforgeryToken, setup, errorMessage }: SecurityEnrollPageProps) {
+function TotpEnrollPage({
+  antiforgeryToken,
+  setup,
+  errorMessage,
+  action,
+}: SecurityEnrollPageProps) {
   const { messages } = useLocale();
   const text = messages.security;
   return (
@@ -96,7 +113,7 @@ function TotpEnrollPage({ antiforgeryToken, setup, errorMessage }: SecurityEnrol
         spacing={2}
         component="form"
         method="post"
-        action={resolveSurfacePath(SECURITY_ENROLL_PATH)}
+        action={action ?? resolveSurfacePath(SECURITY_ENROLL_PATH)}
       >
         <HostFields antiforgeryToken={antiforgeryToken} />
         <input type="hidden" name={KIND_FIELD} value={setup.kind} />
@@ -125,9 +142,11 @@ function TotpEnrollPage({ antiforgeryToken, setup, errorMessage }: SecurityEnrol
         </Button>
       </Stack>
 
-      <Button href={resolveSurfacePath(SECURITY_PATH)} variant="text">
-        {text.title}
-      </Button>
+      {action === undefined ? (
+        <Button href={resolveSurfacePath(SECURITY_PATH)} variant="text">
+          {text.title}
+        </Button>
+      ) : null}
     </PageCard>
   );
 }
@@ -137,6 +156,7 @@ function PasskeyEnrollPage({
   setup,
   options,
   errorMessage,
+  action,
 }: SecurityEnrollPageProps & { readonly options: string }) {
   const { messages } = useLocale();
   const text = messages.security;
@@ -175,7 +195,7 @@ function PasskeyEnrollPage({
         spacing={2}
         component="form"
         method="post"
-        action={resolveSurfacePath(SECURITY_ENROLL_PATH)}
+        action={action ?? resolveSurfacePath(SECURITY_ENROLL_PATH)}
       >
         <HostFields antiforgeryToken={antiforgeryToken} />
         <input type="hidden" name={KIND_FIELD} value={setup.kind} />
@@ -202,9 +222,11 @@ function PasskeyEnrollPage({
         </Button>
       </Stack>
 
-      <Button href={resolveSurfacePath(SECURITY_PATH)} variant="text">
-        {text.title}
-      </Button>
+      {action === undefined ? (
+        <Button href={resolveSurfacePath(SECURITY_PATH)} variant="text">
+          {text.title}
+        </Button>
+      ) : null}
     </PageCard>
   );
 }

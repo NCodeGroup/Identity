@@ -213,6 +213,41 @@ describe('resolveRoute', () => {
     expect(screen.getByRole('button', { name: totpKind.displayName })).toHaveValue('totp');
   });
 
+  it('renders the chooser of the enrollment during a sign-in with the kinds the host offers', () => {
+    renderRoute({
+      ...baseContext,
+      pathname: '/account/login/enroll',
+      serverPage: secondFactorPage({ kinds: [totpKind] }),
+    });
+    expect(screen.getByText(en.security.enrollRequiredPrompt)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: totpKind.displayName })).toHaveValue('totp');
+  });
+
+  it('renders the setup of the enrollment during a sign-in posting to its own path', async () => {
+    const serverPage = secondFactorPage({
+      setup: {
+        kind: 'totp',
+        flow: 'flow-1',
+        kindName: totpKind.displayName,
+        setupKey: 'ABCD EFGH',
+        setupUri: 'otpauth://totp/a:b',
+        maxNameLength: 40,
+        webauthnOptions: null,
+      },
+    });
+    const { container } = renderRoute({
+      ...baseContext,
+      pathname: '/account/login/enroll/setup',
+      serverPage,
+    });
+    expect(await screen.findByText('ABCD EFGH')).toBeInTheDocument();
+    expect(container.querySelector('form')).toHaveAttribute(
+      'action',
+      '/account/login/enroll/setup',
+    );
+    expect(screen.queryByRole('link', { name: en.security.title })).not.toBeInTheDocument();
+  });
+
   it('renders the security surface with what the host lists', () => {
     const context = { ...baseContext, pathname: '/account/security' };
     const { unmount } = renderRoute(context);

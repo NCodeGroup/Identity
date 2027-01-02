@@ -110,6 +110,12 @@ export const LOGIN_CODE_PATH = 'login/code';
 /** The page where an end-user whose password is verified chooses a second factor; its form posts to it. */
 export const LOGIN_SECOND_FACTOR_PATH = 'login/second-factor';
 
+/** The page where an end-user whose sign-in requires a second factor chooses the kind to enroll; its form posts to it. */
+export const LOGIN_ENROLL_PATH = 'login/enroll';
+
+/** The page that sets a second factor up during a sign-in; its form posts to it. */
+export const LOGIN_ENROLL_SETUP_PATH = 'login/enroll/setup';
+
 /** The self-service security page, where the end-user lists, adds and removes their second factors. */
 export const SECURITY_PATH = 'security';
 
@@ -233,6 +239,19 @@ export function isLoginSecondFactorPath(
   baseUri: string = document.baseURI,
 ): boolean {
   return isSurfacePath(pathname, LOGIN_SECOND_FACTOR_PATH, baseUri);
+}
+
+/** True when the given path should render the page that chooses the kind to enroll during a sign-in. */
+export function isLoginEnrollPath(pathname: string, baseUri: string = document.baseURI): boolean {
+  return isSurfacePath(pathname, LOGIN_ENROLL_PATH, baseUri);
+}
+
+/** True when the given path should render the page that sets a second factor up during a sign-in. */
+export function isLoginEnrollSetupPath(
+  pathname: string,
+  baseUri: string = document.baseURI,
+): boolean {
+  return isSurfacePath(pathname, LOGIN_ENROLL_SETUP_PATH, baseUri);
 }
 
 /** True when the given path should render the security page. */

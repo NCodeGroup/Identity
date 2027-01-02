@@ -425,6 +425,7 @@ public partial class InteractiveSignInEnrollmentTests
 
         var location = ReadLocation(response);
         Assert.NotEqual(EnrollPath, location.AbsolutePath);
+        Assert.Equal("access_denied", HttpUtility.ParseQueryString(location.Query)["error"]);
         Assert.Null(ReadCookie(response, InteractiveLogin.SessionCookieName));
         Assert.Null(ReadCookie(response, PendingCookieName));
     }

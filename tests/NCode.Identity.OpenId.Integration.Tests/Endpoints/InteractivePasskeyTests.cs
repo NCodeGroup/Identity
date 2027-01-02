@@ -543,7 +543,8 @@ public partial class InteractivePasskeyTests
             cancellationToken
         );
 
-        Assert.DoesNotContain("status=enrolled", refused.Query, StringComparison.Ordinal);
+        Assert.Equal(SecurityPath, refused.AbsolutePath);
+        Assert.Equal("invalid_passkey", HttpUtility.ParseQueryString(refused.Query)["error"]);
         Assert.Empty(await GetCredentialsAsync(factory, localAccountId, cancellationToken));
     }
 

@@ -165,7 +165,13 @@ internal sealed class DefaultInstanceSetupService(
     private static string GetDiscoveryUrl(string issuer) =>
         issuer.TrimEnd('/') + OpenIdConstants.EndpointPaths.Discovery;
 
-    // The path is InteractiveAuthenticationDefaults.SecurityPath, which this package doesn't reference.
+    // The path is InteractiveAuthenticationDefaults.SecurityPath, which this package doesn't reference; a test in the
+    // integration tests compares the two.
+    /// <summary>
+    /// Gets the address of the account security page of the tenant that the issuer names.
+    /// </summary>
+    /// <param name="issuer">The issuer of the tenant.</param>
+    /// <returns>The absolute URL of the account security page.</returns>
     private static string GetSecurityUrl(string issuer) =>
         issuer.TrimEnd('/') + "/account/security";
 
@@ -229,6 +235,13 @@ internal sealed class DefaultInstanceSetupService(
 
     // The administrator enrolls a second factor at the first sign-in, so the tenant requires one unless its settings
     // already decide it (ADR-1566 decision 13).
+    /// <summary>
+    /// Stages the setting that requires a second factor on the tenant, unless the tenant's settings already decide it.
+    /// </summary>
+    /// <param name="storeManager">The store manager of the unit of work that creates the tenant.</param>
+    /// <param name="tenantId">The identifier of the tenant.</param>
+    /// <param name="cancellationToken">The token to monitor for cancellation requests.</param>
+    /// <returns>A task that completes once the setting is staged.</returns>
     private static async ValueTask StageSecondFactorRequirementAsync(
         IStoreManager storeManager,
         string tenantId,
@@ -256,7 +269,12 @@ internal sealed class DefaultInstanceSetupService(
         await store.UpdateSettingsAsync(tenantSettings, cancellationToken);
     }
 
-    // The tenant's cached copy reads the requirement once the commit announces the change.
+    /// <summary>
+    /// Announces that the tenant's settings changed, so the tenant's cached copy reads the requirement.
+    /// </summary>
+    /// <param name="tenantId">The identifier of the tenant.</param>
+    /// <param name="cancellationToken">The token to monitor for cancellation requests.</param>
+    /// <returns>A task that completes once the announcement is sent.</returns>
     private async ValueTask AnnounceTenantChangedAsync(
         string tenantId,
         CancellationToken cancellationToken

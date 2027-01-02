@@ -3,6 +3,7 @@
 
 using System.Buffers;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Testing;
 using Microsoft.Extensions.Time.Testing;
 using Moq;
 using NCode.Buffers;
@@ -69,7 +70,7 @@ public sealed class LocalAccountPasskeyEnrollerTests : BaseSignedInAccountTests
                 MockMailTransport.Object,
                 CreateStrictMock<IUiLocaleCatalog>().Object,
                 new FakeTimeProvider(TotpTestData.Now),
-                new Microsoft.Extensions.Logging.Testing.FakeLogger<LocalAccountSecondFactorNotifier>()
+                new FakeLogger<LocalAccountSecondFactorNotifier>()
             ),
             MockAuditEventRecorder.Object,
             new FakeTimeProvider(TotpTestData.Now)

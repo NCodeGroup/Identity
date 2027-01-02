@@ -53,6 +53,10 @@ internal sealed class LocalAccountEmailCodeSecondFactor(
     /// <inheritdoc />
     public bool RaisesAuthenticationContext => false;
 
+    /// <summary>
+    /// Gets the <c>amr</c> values that a completed email-code second factor reports. The array is shared and never
+    /// mutated.
+    /// </summary>
     private static string[] OtpAuthenticationMethods { get; } =
     [
         OpenIdProtocol.AuthenticationMethods.OneTimePassword,

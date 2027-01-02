@@ -7,6 +7,7 @@ using System.Text.Json;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
 using NCode.Buffers;
+using NCode.Identity.OpenId.Authentication.Interactive;
 using NCode.Identity.OpenId.Integration.Tests.Infrastructure;
 using NCode.Identity.OpenId.Management;
 using NCode.Identity.OpenId.Persistence;
@@ -385,7 +386,7 @@ public class InstanceSetupTests
         var root = await response.Content.ReadFromJsonAsync<CreateRootResponse>();
         Assert.NotNull(root);
         var securityUrl = new Uri(root.SecurityUrl);
-        Assert.Equal("/account/security", securityUrl.AbsolutePath);
+        Assert.Equal(InteractiveAuthenticationDefaults.SecurityPath, securityUrl.AbsolutePath);
 
         using var signIn = await InteractiveLogin.SubmitLoginAsync(
             client,

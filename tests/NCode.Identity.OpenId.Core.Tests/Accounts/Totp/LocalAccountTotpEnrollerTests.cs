@@ -360,7 +360,9 @@ public sealed class LocalAccountTotpEnrollerTests : BaseSignedInAccountTests
         );
 
         Assert.NotNull(setup);
-        Assert.StartsWith(expectedStart, setup.SetupUri!.Reveal().ToString());
+        var setupUri = setup.SetupUri;
+        Assert.NotNull(setupUri);
+        Assert.StartsWith(expectedStart, setupUri.Reveal().ToString());
     }
 
     [Fact]

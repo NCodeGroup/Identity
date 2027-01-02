@@ -44,6 +44,11 @@ public sealed class DefaultInstanceSetupServiceTests : IDisposable
     private const string AutomationPrincipalId = "automation-principal";
     private const string ConsoleJwks = """{"keys":[{"kty":"EC","crv":"P-256","x":"x","y":"y"}]}""";
 
+    // A test that fails or stops before the tenant's settings are read or announced never reaches those calls, so the
+    // setups expect them zero or more times unless the test names how often.
+    private static Times AnyNumberOfTimes { get; } =
+        Times.Between(0, int.MaxValue, Moq.Range.Inclusive);
+
     private MockRepository MockRepository { get; }
     private Mock<IStoreManagerFactory> MockStoreManagerFactory { get; }
     private Mock<IStoreManager> MockStoreManager { get; }
@@ -312,7 +317,11 @@ public sealed class DefaultInstanceSetupServiceTests : IDisposable
             .Verifiable(Times.Once());
     }
 
-    private void SetupTenantScope(string issuer = Issuer)
+    private void SetupTenantScope(
+        string issuer = Issuer,
+        Times? reached = null,
+        Times? updateSettings = null
+    )
     {
         // The tenant is resolved in one scope, and a committed setup announces the tenant's change in another.
         MockServiceScopeFactory
@@ -327,7 +336,8 @@ public sealed class DefaultInstanceSetupServiceTests : IDisposable
 
         MockServiceProvider
             .Setup(x => x.GetService(typeof(IMediator)))
-            .Returns(MockMediator.Object);
+            .Returns(MockMediator.Object)
+            .Verifiable(reached ?? AnyNumberOfTimes);
         MockMediator
             .Setup(x =>
                 x.SendAsync(It.IsAny<TenantChangedCommand>(), It.IsAny<CancellationToken>())
@@ -339,12 +349,17 @@ public sealed class DefaultInstanceSetupServiceTests : IDisposable
                     AnnouncedTokens.Add(token);
                 }
             )
-            .Returns(ValueTask.CompletedTask);
+            .Returns(ValueTask.CompletedTask)
+            .Verifiable(reached ?? AnyNumberOfTimes);
 
-        MockStoreManager.Setup(x => x.GetStore<ITenantStore>()).Returns(MockTenantStore.Object);
+        MockStoreManager
+            .Setup(x => x.GetStore<ITenantStore>())
+            .Returns(MockTenantStore.Object)
+            .Verifiable(reached ?? AnyNumberOfTimes);
         MockTenantStore
             .Setup(x => x.GetSettingsAsync(TenantId, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(() => TenantSettings);
+            .ReturnsAsync(() => TenantSettings)
+            .Verifiable(reached ?? AnyNumberOfTimes);
         MockTenantStore
             .Setup(x =>
                 x.UpdateSettingsAsync(
@@ -352,7 +367,8 @@ public sealed class DefaultInstanceSetupServiceTests : IDisposable
                     It.IsAny<CancellationToken>()
                 )
             )
-            .Returns(ValueTask.CompletedTask);
+            .Returns(ValueTask.CompletedTask)
+            .Verifiable(updateSettings ?? reached ?? AnyNumberOfTimes);
 
         MockTenantResolver
             .Setup(x =>
@@ -784,7 +800,7 @@ public sealed class DefaultInstanceSetupServiceTests : IDisposable
         var state = new Dictionary<string, object?>();
         TenantSettings = CreateTenantSettings("""{"other":"kept"}""");
 
-        SetupTenantScope();
+        SetupTenantScope(reached: Times.AtLeastOnce(), updateSettings: Times.Once());
         SetupStoreManagers(1);
         SetupInstanceSetupStore(1);
         SetupRead(row);
@@ -843,7 +859,7 @@ public sealed class DefaultInstanceSetupServiceTests : IDisposable
         var state = new Dictionary<string, object?>();
         TenantSettings = CreateTenantSettings("""{"mfa_required":false}""");
 
-        SetupTenantScope();
+        SetupTenantScope(reached: Times.AtLeastOnce(), updateSettings: Times.Never());
         SetupStoreManagers(1);
         SetupInstanceSetupStore(1);
         SetupRead(row);

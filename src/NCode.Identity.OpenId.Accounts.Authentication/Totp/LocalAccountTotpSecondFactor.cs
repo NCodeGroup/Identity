@@ -83,6 +83,9 @@ internal sealed class LocalAccountTotpSecondFactor(
     /// <inheritdoc />
     public bool RaisesAuthenticationContext => true;
 
+    /// <summary>
+    /// Gets the <c>amr</c> values that a completed TOTP second factor reports. The array is shared and never mutated.
+    /// </summary>
     private static string[] OtpAuthenticationMethods { get; } =
     [
         OpenIdProtocol.AuthenticationMethods.OneTimePassword,

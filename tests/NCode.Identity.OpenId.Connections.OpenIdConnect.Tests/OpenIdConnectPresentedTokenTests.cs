@@ -5,6 +5,7 @@ using System.Security.Cryptography;
 using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Time.Testing;
 using Moq;
 using NCode.Buffers;
 using NCode.Identity.OpenId.Client;
@@ -29,12 +30,16 @@ public class OpenIdConnectPresentedTokenTests : BaseTests, IAsyncLifetime
 {
     private const string Issuer = "https://idp.example";
     private const string Subject = "user-1";
+    private const string Audience = "https://api.example";
     private const string OptionsJson =
         """{"issuer":"https://idp.example","client_id":"c1","client_authentication_method":"client_secret_basic"}""";
 
     private static JsonElement Json(string json) => JsonSerializer.Deserialize<JsonElement>(json);
 
+    private FakeTimeProvider Clock { get; } =
+        new(new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero));
     private ServiceProvider ServiceProvider { get; }
+    private RecordingJwtValidator Validator { get; }
     private RSA Rsa { get; } = RSA.Create(2048);
     private RSA OtherRsa { get; } = RSA.Create(2048);
     private SecretKey RsaKey { get; }
@@ -49,6 +54,7 @@ public class OpenIdConnectPresentedTokenTests : BaseTests, IAsyncLifetime
     {
         var serviceCollection = new ServiceCollection();
         serviceCollection.AddLogging();
+        serviceCollection.AddSingleton<TimeProvider>(Clock);
         serviceCollection.AddSecretsLibrary().AddJoseLibrary().AddJwtLibrary();
         ServiceProvider = serviceCollection.BuildServiceProvider();
 
@@ -86,15 +92,15 @@ public class OpenIdConnectPresentedTokenTests : BaseTests, IAsyncLifetime
         };
 
         var algorithmProvider = ServiceProvider.GetRequiredService<IAlgorithmCollectionProvider>();
-        var jwtValidator = ServiceProvider.GetRequiredService<IJwtValidator>();
+        Validator = new RecordingJwtValidator(ServiceProvider.GetRequiredService<IJwtValidator>());
         Strategy = new OpenIdConnectConnectionStrategy(
             CreateStrictMock<IConnectionClaimMappingValidator>().Object,
             ProviderMock.Object,
             CreateStrictMock<ITokenClient>().Object,
             CreateStrictMock<IIdTokenValidator>().Object,
             algorithmProvider,
-            jwtValidator,
-            TimeProvider.System
+            Validator,
+            Clock
         );
     }
 
@@ -147,7 +153,7 @@ public class OpenIdConnectPresentedTokenTests : BaseTests, IAsyncLifetime
         CancellationToken cancellationToken = default
     )
     {
-        var issuedAt = DateTimeOffset.UtcNow + issuedOffset;
+        var issuedAt = Clock.GetUtcNow() + issuedOffset;
         var algorithms = ServiceProvider.GetRequiredService<IAlgorithmCollectionProvider>();
         Assert.True(algorithms.Collection.TryGetSignatureAlgorithm("PS256", out var algorithm));
 
@@ -166,7 +172,7 @@ public class OpenIdConnectPresentedTokenTests : BaseTests, IAsyncLifetime
             EnsureTokenLifetime = false,
             TokenType = "JWT",
             Issuer = issuer,
-            Audiences = ["https://api.example"],
+            Audiences = [Audience],
             IssuedAt = issuedAt,
             NotBefore = issuedAt,
             Expires = issuedAt + TimeSpan.FromMinutes(2),
@@ -184,19 +190,25 @@ public class OpenIdConnectPresentedTokenTests : BaseTests, IAsyncLifetime
         return BinaryTextEncoding.EncodeToString(bytes, BinaryTextFormat.Base64UrlStrict);
     }
 
-    private static string BuildManualToken(string algorithm, bool sign)
+    private static Dictionary<string, object> CreateControlClaims(DateTimeOffset issuedAt)
     {
-        var now = DateTimeOffset.UtcNow;
-        var expires = now.AddMinutes(2).ToUnixTimeSeconds();
-        var issuedAt = now.ToUnixTimeSeconds();
-        var header = new Dictionary<string, object> { ["alg"] = algorithm, ["typ"] = "JWT" };
-        var payload = new Dictionary<string, object>
+        var issuedAtSeconds = issuedAt.ToUnixTimeSeconds();
+        var expiresSeconds = issuedAt.AddMinutes(2).ToUnixTimeSeconds();
+        return new Dictionary<string, object>
         {
             ["iss"] = Issuer,
             ["sub"] = Subject,
-            ["iat"] = issuedAt,
-            ["exp"] = expires,
+            ["aud"] = Audience,
+            ["iat"] = issuedAtSeconds,
+            ["nbf"] = issuedAtSeconds,
+            ["exp"] = expiresSeconds,
         };
+    }
+
+    private string BuildManualToken(string algorithm, bool sign)
+    {
+        var header = new Dictionary<string, object> { ["alg"] = algorithm, ["typ"] = "JWT" };
+        var payload = CreateControlClaims(Clock.GetUtcNow());
 
         var encodedHeader = Encode(header);
         var encodedPayload = Encode(payload);
@@ -230,12 +242,38 @@ public class OpenIdConnectPresentedTokenTests : BaseTests, IAsyncLifetime
             cancellationToken
         );
 
+    private void AssertAlgorithmRefused()
+    {
+        var exception = Validator.LastResult?.Exception;
+        var validationException = Assert.IsAssignableFrom<JwtValidationException>(exception);
+        Assert.Equal(
+            JwtValidationFailureCodes.AlgorithmNotPermitted,
+            validationException.FailureCode
+        );
+    }
+
+    private sealed class RecordingJwtValidator(IJwtValidator inner) : IJwtValidator
+    {
+        public JwtValidationResult? LastResult { get; private set; }
+
+        public async ValueTask<JwtValidationResult> ValidateAsync(
+            string token,
+            JwtValidationParameters parameters,
+            CancellationToken cancellationToken = default
+        )
+        {
+            var result = await inner.ValidateAsync(token, parameters, cancellationToken);
+            LastResult = result;
+            return result;
+        }
+    }
+
     #region ValidateAsync Tests
 
     [Fact]
     public async Task ValidateAsync_WhenTheTokenIsValid_ReturnsTheIdentity()
     {
-        var authTime = DateTimeOffset.UtcNow.AddMinutes(-1).ToUnixTimeSeconds();
+        var authTime = Clock.GetUtcNow().AddMinutes(-1).ToUnixTimeSeconds();
         var claims = new Dictionary<string, object> { ["auth_time"] = authTime };
         var token = await IssueAsync(RsaKey, TimeSpan.Zero, extraClaims: claims);
         SetupKeys(CreateKeys(RsaKey));
@@ -263,7 +301,7 @@ public class OpenIdConnectPresentedTokenTests : BaseTests, IAsyncLifetime
         Assert.NotNull(identity);
         var authenticationTime = identity.AuthenticationTime;
         Assert.NotNull(authenticationTime);
-        var age = DateTimeOffset.UtcNow - authenticationTime.Value;
+        var age = Clock.GetUtcNow() - authenticationTime.Value;
         Assert.InRange(age, TimeSpan.FromSeconds(29), TimeSpan.FromSeconds(60));
     }
 
@@ -276,6 +314,7 @@ public class OpenIdConnectPresentedTokenTests : BaseTests, IAsyncLifetime
         var result = await ValidateAsync(token);
 
         Assert.False(result.IsValid);
+        AssertAlgorithmRefused();
     }
 
     [Fact]
@@ -287,6 +326,7 @@ public class OpenIdConnectPresentedTokenTests : BaseTests, IAsyncLifetime
         var result = await ValidateAsync(token);
 
         Assert.False(result.IsValid);
+        AssertAlgorithmRefused();
     }
 
     [Fact]
@@ -304,8 +344,9 @@ public class OpenIdConnectPresentedTokenTests : BaseTests, IAsyncLifetime
     [Fact]
     public async Task ValidateAsync_WhenTheTokenIsExpired_Fails()
     {
-        var token = await IssueAsync(RsaKey, TimeSpan.FromMinutes(-10));
+        var token = await IssueAsync(RsaKey, TimeSpan.Zero);
         SetupKeys(CreateKeys(RsaKey));
+        Clock.Advance(TimeSpan.FromMinutes(10));
 
         var result = await ValidateAsync(token);
 
@@ -358,8 +399,9 @@ public class OpenIdConnectPresentedTokenTests : BaseTests, IAsyncLifetime
     [Fact]
     public async Task ValidateAsync_WhenTheTokenExpiredWithinTheClockSkew_IsValid()
     {
-        var token = await IssueAsync(RsaKey, TimeSpan.FromSeconds(-150));
+        var token = await IssueAsync(RsaKey, TimeSpan.Zero);
         SetupKeys(CreateKeys(RsaKey));
+        Clock.Advance(TimeSpan.FromSeconds(150));
 
         var result = await ValidateAsync(token, TimeSpan.FromSeconds(60));
 
@@ -369,8 +411,9 @@ public class OpenIdConnectPresentedTokenTests : BaseTests, IAsyncLifetime
     [Fact]
     public async Task ValidateAsync_WhenTheTokenExpiredBeyondTheClockSkew_Fails()
     {
-        var token = await IssueAsync(RsaKey, TimeSpan.FromSeconds(-150));
+        var token = await IssueAsync(RsaKey, TimeSpan.Zero);
         SetupKeys(CreateKeys(RsaKey));
+        Clock.Advance(TimeSpan.FromSeconds(150));
 
         var result = await ValidateAsync(token, TimeSpan.FromSeconds(10));
 

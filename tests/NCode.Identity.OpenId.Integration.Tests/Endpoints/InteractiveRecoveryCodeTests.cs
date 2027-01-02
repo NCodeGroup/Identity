@@ -444,6 +444,29 @@ public partial class InteractiveRecoveryCodeTests
     }
 
     [Fact]
+    public async Task Generation_NoAuthenticatorPostedDirectly_IsRefused()
+    {
+        await using var factory = new StandingClockApplicationFactory();
+        await factory.SeedLocalAccountAsync(UserName, Password, CancellationToken.None);
+        var client = CreateClient(factory);
+        var sessionCookie = await SignInAsync(client, CancellationToken.None);
+
+        var location = await PostAsync(
+            client,
+            EnrollBeginPath,
+            sessionCookie,
+            new Dictionary<string, string> { ["kind"] = RecoveryCodeKind },
+            CancellationToken.None
+        );
+
+        Assert.Equal(SecurityPath, location.AbsolutePath);
+        Assert.Equal(
+            "second_factor_unavailable",
+            HttpUtility.ParseQueryString(location.Query)["error"]
+        );
+    }
+
+    [Fact]
     public async Task Generation_NoAuthenticator_IsNotOffered()
     {
         await using var factory = new StandingClockApplicationFactory();

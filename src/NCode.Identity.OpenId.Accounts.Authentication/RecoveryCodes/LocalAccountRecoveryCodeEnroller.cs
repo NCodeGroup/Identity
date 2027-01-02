@@ -122,8 +122,19 @@ internal sealed class LocalAccountRecoveryCodeEnroller(
             return false;
         }
 
-        // A set of codes is a fallback for another second factor, so an account without one holds nothing to replace.
         var credentials = await store.GetByAccountAsync(account.LocalAccountId, cancellationToken);
+        return HoldsOtherKind(credentials);
+    }
+
+    /// <summary>
+    /// Determines whether the credentials include one of another kind. A set of codes is a fallback for another
+    /// second factor and never replaces one, so an account without one can't hold a set.
+    /// </summary>
+    /// <param name="credentials">The credentials of the account.</param>
+    /// <returns><see langword="true"/> when one of them isn't a set of recovery codes; otherwise,
+    /// <see langword="false"/>.</returns>
+    private bool HoldsOtherKind(IReadOnlyList<PersistedLocalAccountCredential> credentials)
+    {
         foreach (var credential in credentials)
         {
             if (!string.Equals(credential.Kind, Kind, StringComparison.Ordinal))
@@ -250,6 +261,11 @@ internal sealed class LocalAccountRecoveryCodeEnroller(
         }
 
         var credentials = await store.GetByAccountAsync(account.LocalAccountId, cancellationToken);
+        if (!HoldsOtherKind(credentials))
+        {
+            return (InteractiveSecondFactorErrors.Unavailable, null);
+        }
+
         foreach (var held in credentials.OfKind(Kind))
         {
             await store.RemoveAsync(held, cancellationToken);

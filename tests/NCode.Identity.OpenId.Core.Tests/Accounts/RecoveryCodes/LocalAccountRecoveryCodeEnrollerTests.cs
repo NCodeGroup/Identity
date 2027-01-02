@@ -212,6 +212,26 @@ public sealed class LocalAccountRecoveryCodeEnrollerTests : BaseSignedInAccountT
     }
 
     [Fact]
+    public async Task BeginAsync_NoAuthenticator_IsRefusedAndStoresNothing()
+    {
+        SetupEnabled();
+        SetupAccount(CreateAccount());
+        MockCredentialStore.SetupCredentials(() =>
+            [CreateCredential("recovery_code", "credential-old")]
+        );
+
+        var result = await Enroller.BeginAsync(Context, CancellationToken.None);
+
+        Assert.False(result.IsAccepted);
+        Assert.Equal(InteractiveSecondFactorErrors.Unavailable, result.Error);
+        Assert.Null(result.IssuedCodes);
+        MockStoreManager.Verify(
+            x => x.SaveChangesAsync(It.IsAny<CancellationToken>()),
+            Times.Never
+        );
+    }
+
+    [Fact]
     public async Task CanEnrollAsync_NoAuthenticator_ReturnsFalse()
     {
         SetupEnabled();

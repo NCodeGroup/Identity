@@ -107,6 +107,8 @@ adds, renames or removes a package, a host, an analyzer or a web app keeps this 
   `NCode.Identity.Events(.Abstractions)`, `NCode.Identity.Mail(.Abstractions)` (outbound mail), its MIME form
   `NCode.Identity.Mail.Mime` and its opt-in `NCode.Identity.Mail.Smtp` and `NCode.Identity.Mail.AmazonSes` adapters
   ([ADR-1532](../../docs/decisions/1532-outbound-mail-is-a-port-that-composes-each-queued-message-at-delivery-for-a-replaceable-transport-with-smtp-and-amazon-ses-adapters.md)),
+  `NCode.Identity.WebAuthn(.Abstractions)` (`AddWebAuthnLibrary()`, a passkey's WebAuthn ceremonies without attestation
+  — [ADR-1568](../../docs/decisions/1568-a-passkey-is-a-second-factor-scoped-to-its-tenants-issuer-host.md)),
   `NCode.Identity.Coordination.Abstractions` (the coordination keys, the tenant keyspaces, their digest and the periodic
   pass's window claim that the packages share) and `NCode.Identity.Coordination` (`AddIdentityCoordination()`, the
   hosts' composition of the NCode.Coordination product, its provider binding and each need's guarantees —

@@ -591,6 +591,8 @@ internal sealed class InteractiveAuthenticationEndpointHandler(
             InteractiveEmailCodeErrors.TooManyCodes => messages.TooManyCodesError,
             InteractivePasswordChangeErrors.InvalidRequest => messages.MissingFieldsError,
             InteractiveEmailCodeErrors.NoEmail => messages.NoEmailError,
+            InteractiveSecondFactorErrors.InvalidPasskey
+            or InteractiveSecondFactorErrors.SignatureCounterNotAdvanced => messages.InvalidPasskeyError,
             _ => messages.EmailCodeFailedError,
         };
 
@@ -2472,6 +2474,50 @@ internal sealed class InteractiveAuthenticationEndpointHandler(
         var isDelivered = string.Equals(deliveredItem, DeliveredValue, StringComparison.Ordinal);
         var offeredKinds = ReadOfferedKinds(pendingProperties);
         var hasOtherKinds = offeredKinds.Count > 1;
+        var pendingKind = ReadPendingItem(pendingProperties, SecondFactorKindItem);
+        string? scriptOptions = null;
+        if (
+            !string.IsNullOrEmpty(pendingKind)
+            && SecondFactorCatalog.TryGet(pendingKind, out var pendingFactor)
+        )
+        {
+            var openIdContext = httpContext.GetOpenIdContext();
+            var connection = await ResolveConnectionAsync(
+                openIdContext,
+                pending.Principal,
+                httpContext.RequestAborted
+            );
+            if (connection is null)
+            {
+                await httpContext.SignOutAsync(
+                    InteractiveAuthenticationDefaults.PendingSignInSchemeName
+                );
+                return RedirectToSurfacePage(
+                    httpContext,
+                    InteractiveAuthenticationDefaults.LoginPath,
+                    languageTag: null
+                );
+            }
+
+            scriptOptions = await pendingFactor.GetScriptOptionsOrDefaultAsync(
+                openIdContext,
+                connection,
+                pending.Principal,
+                pendingFlowId,
+                httpContext.RequestAborted
+            );
+            if (scriptOptions is null && pendingFactor.RequiresScript)
+            {
+                await httpContext.SignOutAsync(
+                    InteractiveAuthenticationDefaults.PendingSignInSchemeName
+                );
+                return RedirectToSurfacePage(
+                    httpContext,
+                    InteractiveAuthenticationDefaults.LoginPath,
+                    languageTag: null
+                );
+            }
+        }
 
         var tokens = IssueAntiforgeryTokens(httpContext);
         var query = httpContext.Request.Query;
@@ -2503,6 +2549,8 @@ internal sealed class InteractiveAuthenticationEndpointHandler(
         {
             IsDelivered = isDelivered,
             OffersOtherKinds = hasOtherKinds,
+            Kind = pendingKind,
+            ScriptOptions = scriptOptions,
         };
         InteractiveAuthenticationPageRenderer.RenderSignInCodePage(html, frame, form, view);
         return new InteractiveHtmlResult(html, security.Policy);
@@ -2563,6 +2611,7 @@ internal sealed class InteractiveAuthenticationEndpointHandler(
             {
                 Kind = factor.Kind,
                 DisplayName = factor.GetDisplayName(frame.Locale),
+                RequiresScript = factor.RequiresScript,
             };
             options.Add(option);
         }

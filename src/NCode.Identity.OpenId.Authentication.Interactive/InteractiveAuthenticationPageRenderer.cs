@@ -381,15 +381,28 @@ internal static class InteractiveAuthenticationPageRenderer
     {
         var locale = frame.Locale;
         var messages = locale.Messages;
+        var isRecoveryCode = string.Equals(
+            view.Kind,
+            SecondFactorKinds.RecoveryCode,
+            StringComparison.Ordinal
+        );
         var title = view.IsDelivered ? messages.SignInCodeTitle : messages.SecondFactorTitle;
         var prompt = view.IsDelivered ? messages.SignInCodePrompt : messages.SecondFactorCodePrompt;
+        if (isRecoveryCode)
+        {
+            prompt = messages.RecoveryCodePrompt;
+        }
+
         WriteHead(writer, frame, title);
-        Write(
-            writer,
-            "<main class=\"auth-card\"><form method=\"post\" action=\""
-                + SignInCodeFormAction
-                + "\"><h1>"
-        );
+        Write(writer, "<main class=\"auth-card\"");
+        if (view.Kind is { } kind)
+        {
+            Write(writer, " data-second-factor-kind=\"");
+            WriteEncoded(writer, kind);
+            Write(writer, "\"");
+        }
+
+        Write(writer, "><form method=\"post\" action=\"" + SignInCodeFormAction + "\"><h1>");
         WriteEncoded(writer, title);
         Write(writer, "</h1>");
         WriteError(writer, form.ErrorMessage);
@@ -397,35 +410,59 @@ internal static class InteractiveAuthenticationPageRenderer
         WriteAntiforgeryField(writer, form);
         Write(writer, "<input type=\"hidden\" name=\"" + UiLocalesFieldName + "\" value=\"");
         WriteEncoded(writer, locale.LanguageTag);
-        Write(writer, "\" /><p>");
-        WriteEncoded(writer, prompt);
-        Write(writer, "</p><p><label for=\"code\">");
-        WriteEncoded(writer, messages.CodeLabel);
-        var pattern = view.IsDelivered ? " pattern=\"[0-9]{6}\" maxlength=\"6\"" : string.Empty;
-        Write(
-            writer,
-            "</label><br />"
-                + "<input id=\"code\" name=\""
-                + CodeFieldName
-                + "\" type=\"text\" inputmode=\"numeric\" autocomplete=\"one-time-code\""
-                + pattern
-                + " autofocus required /></p>"
-                + "<button id=\"verify\" name=\""
-                + ActionFieldName
-                + "\" value=\"verify\" type=\"submit\">"
-        );
-        WriteEncoded(writer, messages.VerifyCodeButton);
-        if (view.IsDelivered)
+        if (view.ScriptOptions is { } scriptOptions)
         {
+            Write(writer, "\" /><p id=\"passkey-prompt\">");
+            WriteEncoded(writer, messages.PasskeySignInPrompt);
+            Write(writer, "</p><p id=\"passkey-requires-script\">");
+            WriteEncoded(writer, messages.PasskeyRequiresScript);
+            Write(writer, "</p><div id=\"webauthn-options\" data-webauthn-options=\"");
+            WriteEncoded(writer, scriptOptions);
             Write(
                 writer,
-                "</button><button id=\"resend\" name=\""
-                    + ActionFieldName
-                    + "\" value=\""
-                    + ResendActionValue
-                    + "\" type=\"submit\" formnovalidate>"
+                "\" hidden></div><input id=\"code\" name=\""
+                    + CodeFieldName
+                    + "\" type=\"hidden\" /><button id=\"verify\" type=\"submit\" disabled>"
             );
-            WriteEncoded(writer, messages.ResendCodeButton);
+            WriteEncoded(writer, messages.PasskeyUseButton);
+        }
+        else
+        {
+            Write(writer, "\" /><p>");
+            WriteEncoded(writer, prompt);
+            Write(writer, "</p><p><label for=\"code\">");
+            WriteEncoded(writer, messages.CodeLabel);
+            var pattern = view.IsDelivered
+                ? " pattern=\"[0-9]{6}\" maxlength=\"6\""
+                : string.Empty;
+            var inputTraits = isRecoveryCode
+                ? " autocomplete=\"off\""
+                : " inputmode=\"numeric\" autocomplete=\"one-time-code\"" + pattern;
+            Write(
+                writer,
+                "</label><br />"
+                    + "<input id=\"code\" name=\""
+                    + CodeFieldName
+                    + "\" type=\"text\""
+                    + inputTraits
+                    + " autofocus required /></p>"
+                    + "<button id=\"verify\" name=\""
+                    + ActionFieldName
+                    + "\" value=\"verify\" type=\"submit\">"
+            );
+            WriteEncoded(writer, messages.VerifyCodeButton);
+            if (view.IsDelivered)
+            {
+                Write(
+                    writer,
+                    "</button><button id=\"resend\" name=\""
+                        + ActionFieldName
+                        + "\" value=\""
+                        + ResendActionValue
+                        + "\" type=\"submit\" formnovalidate>"
+                );
+                WriteEncoded(writer, messages.ResendCodeButton);
+            }
         }
 
         Write(writer, "</button></form>");
@@ -475,7 +512,12 @@ internal static class InteractiveAuthenticationPageRenderer
         Write(writer, "</p>");
         foreach (var option in options)
         {
-            Write(writer, "<p><button name=\"" + KindFieldName + "\" type=\"submit\" value=\"");
+            Write(
+                writer,
+                option.RequiresScript
+                    ? "<p hidden><button name=\"" + KindFieldName + "\" type=\"submit\" value=\""
+                    : "<p><button name=\"" + KindFieldName + "\" type=\"submit\" value=\""
+            );
             WriteEncoded(writer, option.Kind);
             Write(writer, "\">");
             WriteEncoded(writer, option.DisplayName);

@@ -2379,12 +2379,14 @@ public sealed class InteractiveAuthenticationEndpointHandlerTests : IDisposable
             .Returns("Kind one")
             .Verifiable();
         first.SetupGet(x => x.Order).Returns(1).Verifiable();
+        first.SetupGet(x => x.RequiresScript).Returns(false).Verifiable();
         var second = CreateFactor(SecondFactorKinds.Passkey, isStandalone: true, raises: true);
         second
             .Setup(x => x.GetDisplayName(It.IsAny<InteractiveLocale>()))
             .Returns("Kind two")
             .Verifiable();
         second.SetupGet(x => x.Order).Returns(2).Verifiable();
+        second.SetupGet(x => x.RequiresScript).Returns(false).Verifiable();
         var catalog = new DefaultInteractiveSecondFactorCatalog([first.Object, second.Object]);
         var mockAuthentication = SetupPendingAuthentication(
             SecondFactorKinds.Totp,
@@ -2435,6 +2437,7 @@ public sealed class InteractiveAuthenticationEndpointHandlerTests : IDisposable
     public async Task GetSignInCodePageAsync_SeveralOfferedKinds_LinksTheChooser()
     {
         var factor = CreateFactor(SecondFactorKinds.Totp, isStandalone: true, raises: true);
+        SetupScriptOptions(factor, requiresScript: false, scriptOptions: null);
         var catalog = new DefaultInteractiveSecondFactorCatalog([factor.Object]);
         var mockAuthentication = SetupPendingAuthentication(
             SecondFactorKinds.Totp,
@@ -2447,11 +2450,68 @@ public sealed class InteractiveAuthenticationEndpointHandlerTests : IDisposable
             (handler, httpContext) => handler.GetSignInCodePageAsync(httpContext),
             mockAuthentication,
             catalog,
-            rendersPage: true
+            rendersPage: true,
+            connection: CreateConnection()
         );
 
         var html = await ReadHtmlAsync(result);
         Assert.Contains("id=\"other-kinds\"", html, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task GetSignInCodePageAsync_PasskeyFlow_RendersItsOptions()
+    {
+        var factor = CreateFactor(SecondFactorKinds.Passkey, isStandalone: true, raises: true);
+        SetupScriptOptions(factor, requiresScript: true, scriptOptions: "{\"challenge\":\"abc\"}");
+        var catalog = new DefaultInteractiveSecondFactorCatalog([factor.Object]);
+        var mockAuthentication = SetupPendingAuthentication(
+            SecondFactorKinds.Passkey,
+            delivered: false,
+            signsOut: false
+        );
+
+        var result = await GetPageAsync(
+            (handler, httpContext) => handler.GetSignInCodePageAsync(httpContext),
+            mockAuthentication,
+            catalog,
+            rendersPage: true,
+            connection: CreateConnection()
+        );
+
+        var html = await ReadHtmlAsync(result);
+        Assert.Contains("data-second-factor-kind=\"passkey\"", html, StringComparison.Ordinal);
+        Assert.Contains(
+            "data-webauthn-options=\"{&quot;challenge&quot;:&quot;abc&quot;}\"",
+            html,
+            StringComparison.Ordinal
+        );
+    }
+
+    private static void SetupScriptOptions(
+        Mock<IInteractiveSecondFactor> factor,
+        bool requiresScript,
+        string? scriptOptions
+    )
+    {
+        // The handler reads the kind's need for a script only when the kind has no options.
+        var setupRequiresScript = factor.SetupGet(x => x.RequiresScript).Returns(requiresScript);
+        if (scriptOptions is null)
+        {
+            setupRequiresScript.Verifiable();
+        }
+
+        factor
+            .Setup(x =>
+                x.GetScriptOptionsOrDefaultAsync(
+                    It.IsAny<OpenIdContext>(),
+                    It.IsAny<ResolvedConnection>(),
+                    It.IsAny<ClaimsPrincipal>(),
+                    "flow-9",
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .ReturnsAsync(scriptOptions)
+            .Verifiable();
     }
 
     #endregion
@@ -3169,6 +3229,7 @@ public sealed class InteractiveAuthenticationEndpointHandlerTests : IDisposable
         Mock<IAuthenticationService> mockAuthentication,
         IInteractiveSecondFactorCatalog catalog,
         bool rendersPage = false,
+        ResolvedConnection? connection = null,
         CancellationToken cancellationToken = default
     )
     {
@@ -3179,6 +3240,22 @@ public sealed class InteractiveAuthenticationEndpointHandlerTests : IDisposable
         var mockTenant = MockRepository.Create<OpenIdTenant>();
         var mockContext = MockRepository.Create<OpenIdContext>();
         var mockFeature = MockRepository.Create<IOpenIdContextFeature>();
+        var mockConnectionResolver = MockRepository.Create<IConnectionResolver>();
+        if (connection is not null)
+        {
+            mockFeature.SetupGet(x => x.OpenIdContext).Returns(mockContext.Object).Verifiable();
+            mockConnectionResolver
+                .Setup(x =>
+                    x.GetByIdOrDefaultAsync(
+                        mockContext.Object,
+                        "connection-1",
+                        It.IsAny<CancellationToken>()
+                    )
+                )
+                .ReturnsAsync(connection)
+                .Verifiable();
+        }
+
         var mockAntiforgery = MockRepository.Create<IAntiforgery>();
         var mockEnvironments = MockRepository.Create<ITenantEnvironmentCatalog>();
         if (rendersPage)
@@ -3228,6 +3305,7 @@ public sealed class InteractiveAuthenticationEndpointHandlerTests : IDisposable
             mockTenantResolver.Object,
             serviceProvider,
             bundle,
+            connectionResolver: mockConnectionResolver.Object,
             secondFactorCatalog: catalog,
             antiforgery: mockAntiforgery.Object,
             tenantEnvironmentCatalog: mockEnvironments.Object

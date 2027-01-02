@@ -1112,6 +1112,77 @@ public class InteractiveAuthenticationPageRendererTests
         Assert.Contains("id=\"other-kinds\"", html, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void RenderSignInCodePage_ScriptOptions_WritesThemAndThePasskeyPrompt()
+    {
+        var writer = new ArrayBufferWriter<char>();
+        InteractiveAuthenticationPageRenderer.RenderSignInCodePage(
+            writer,
+            CreateFrame(),
+            CreateForm("__RequestVerificationToken", "token-123"),
+            new InteractiveSignInCodeView
+            {
+                IsDelivered = false,
+                OffersOtherKinds = true,
+                Kind = SecondFactorKinds.Passkey,
+                ScriptOptions = "{\"challenge\":\"a<b\"}",
+            }
+        );
+        var html = writer.WrittenSpan.ToString();
+
+        Assert.Contains("data-second-factor-kind=\"passkey\"", html, StringComparison.Ordinal);
+        Assert.Contains(
+            "data-webauthn-options=\"{&quot;challenge&quot;:&quot;a&lt;b&quot;}\"",
+            html,
+            StringComparison.Ordinal
+        );
+        Assert.Contains("id=\"webauthn-options\"", html, StringComparison.Ordinal);
+        Assert.Contains("id=\"passkey-requires-script\"", html, StringComparison.Ordinal);
+        Assert.Contains(
+            "id=\"code\" name=\"code\" type=\"hidden\"",
+            html,
+            StringComparison.Ordinal
+        );
+        Assert.Contains(
+            "<button id=\"verify\" type=\"submit\" disabled>",
+            html,
+            StringComparison.Ordinal
+        );
+        Assert.Contains("id=\"other-kinds\"", html, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void RenderSignInCodePage_RecoveryCode_AsksForARecoveryCode()
+    {
+        var writer = new ArrayBufferWriter<char>();
+        InteractiveAuthenticationPageRenderer.RenderSignInCodePage(
+            writer,
+            CreateFrame(),
+            CreateForm("__RequestVerificationToken", "token-123"),
+            new InteractiveSignInCodeView
+            {
+                IsDelivered = false,
+                OffersOtherKinds = false,
+                Kind = SecondFactorKinds.RecoveryCode,
+            }
+        );
+        var html = writer.WrittenSpan.ToString();
+
+        Assert.Contains(
+            "data-second-factor-kind=\"recovery_code\"",
+            html,
+            StringComparison.Ordinal
+        );
+        Assert.Contains(
+            $"<p>{TestLocales.Xx.Messages.RecoveryCodePrompt}</p>",
+            html,
+            StringComparison.Ordinal
+        );
+        Assert.Contains("autocomplete=\"off\"", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("inputmode=", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("pattern=", html, StringComparison.Ordinal);
+    }
+
     #endregion
 
     #region RenderSecondFactorChooserPage Tests
@@ -1134,6 +1205,31 @@ public class InteractiveAuthenticationPageRendererTests
             StringComparison.Ordinal
         );
         Assert.DoesNotContain("Custom <label>", html, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void RenderSecondFactorChooserPage_KindThatRequiresScript_HidesItsButton()
+    {
+        var writer = new ArrayBufferWriter<char>();
+        InteractiveAuthenticationPageRenderer.RenderSecondFactorChooserPage(
+            writer,
+            CreateFrame(),
+            CreateForm("__RequestVerificationToken", "token-123"),
+            [
+                new InteractiveSecondFactorOption
+                {
+                    Kind = "passkey",
+                    DisplayName = "Passkey",
+                    RequiresScript = true,
+                },
+                new InteractiveSecondFactorOption { Kind = "totp", DisplayName = "Authenticator" },
+            ]
+        );
+        var html = writer.WrittenSpan.ToString();
+
+        Assert.Contains("<p hidden><button name=\"kind\"", html, StringComparison.Ordinal);
+        Assert.Contains("value=\"passkey\">Passkey</button>", html, StringComparison.Ordinal);
+        Assert.Contains("<p><button name=\"kind\"", html, StringComparison.Ordinal);
     }
 
     #endregion

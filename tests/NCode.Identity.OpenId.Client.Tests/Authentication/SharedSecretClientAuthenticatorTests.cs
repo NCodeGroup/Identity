@@ -159,7 +159,8 @@ public class SharedSecretClientAuthenticatorTests : BaseTests, IAsyncLifetime
         var metadata = new KeyMetadata { KeyId = "s2" };
         var secret = "other".AsSpan();
         var key = keyFactory.CreateSymmetric(metadata, secret);
-        var authenticator = new ClientSecretPostClientAuthenticator(CreateKeyRingProvider());
+        var keyRingProvider = CreateKeyRingProvider();
+        var authenticator = new ClientSecretPostClientAuthenticator(keyRingProvider);
         var registration = new ClientRegistration(
             "https://op.example.test",
             "client:1",
@@ -174,20 +175,17 @@ public class SharedSecretClientAuthenticatorTests : BaseTests, IAsyncLifetime
 
         await authenticator.AuthenticateAsync(context, CancellationToken.None);
 
-        Assert.Equal(
-            [
-                new KeyValuePair<string, string>("client_id", "client:1"),
-                new KeyValuePair<string, string>("client_secret", "other"),
-            ],
-            parameters
-        );
+        var clientId = new KeyValuePair<string, string>("client_id", "client:1");
+        var clientSecret = new KeyValuePair<string, string>("client_secret", "other");
+        Assert.Equal([clientId, clientSecret], parameters);
     }
 
     [Fact]
     public async Task AuthenticateAsync_WhenTheCredentialsHoldNoSymmetricKey_ThrowsWithoutReadingTheKeyRing()
     {
         var key = CreateRsaKey(ServiceProvider);
-        var authenticator = new ClientSecretPostClientAuthenticator(CreateKeyRingProvider());
+        var keyRingProvider = CreateKeyRingProvider();
+        var authenticator = new ClientSecretPostClientAuthenticator(keyRingProvider);
         var registration = new ClientRegistration(
             "https://op.example.test",
             "client:1",

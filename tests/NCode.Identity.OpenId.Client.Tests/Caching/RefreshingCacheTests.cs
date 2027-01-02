@@ -179,7 +179,8 @@ public class RefreshingCacheTests : BaseTests
             await Cache.GetAsync(Key, policy, FetchAsync, CancellationToken.None)
         );
         ShouldFail = false;
-        TimeProvider.Advance(TimeSpan.FromMinutes(2));
+        var elapsed = TimeSpan.FromMinutes(2);
+        TimeProvider.Advance(elapsed);
 
         var value = await Cache.GetAsync(Key, policy, FetchAsync, CancellationToken.None);
 

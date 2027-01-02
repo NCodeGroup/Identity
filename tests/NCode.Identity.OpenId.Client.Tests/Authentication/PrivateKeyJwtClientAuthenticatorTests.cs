@@ -101,26 +101,31 @@ public class PrivateKeyJwtClientAuthenticatorTests : BaseTests, IAsyncLifetime
         List<string>? algorithms,
         List<KeyValuePair<string, string>> parameters,
         IReadOnlyList<SecretKey>? credentials = null
-    ) =>
-        new(
-            new ClientRegistration(
-                Issuer,
-                ClientId,
-                OpenIdProtocol.ClientAuthenticationMethods.PrivateKeyJwt
-            )
-            {
-                KeyRing = keyRing,
-                Credentials = credentials,
-            },
-            new OpenIdProviderMetadata
-            {
-                Issuer = Issuer,
-                TokenEndpointAuthSigningAlgValuesSupported = algorithms,
-            },
+    )
+    {
+        var registration = new ClientRegistration(
+            Issuer,
+            ClientId,
+            OpenIdProtocol.ClientAuthenticationMethods.PrivateKeyJwt
+        )
+        {
+            KeyRing = keyRing,
+            Credentials = credentials,
+        };
+        var metadata = new OpenIdProviderMetadata
+        {
+            Issuer = Issuer,
+            TokenEndpointAuthSigningAlgValuesSupported = algorithms,
+        };
+        var request = new HttpRequestMessage(HttpMethod.Post, Endpoint);
+        return new ClientAuthenticationContext(
+            registration,
+            metadata,
             Endpoint,
-            new HttpRequestMessage(HttpMethod.Post, Endpoint),
+            request,
             parameters
         );
+    }
 
     private async ValueTask AssertAssertionValidatesAsync(
         List<KeyValuePair<string, string>> parameters,

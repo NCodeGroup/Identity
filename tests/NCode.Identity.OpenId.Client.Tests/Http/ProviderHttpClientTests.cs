@@ -231,7 +231,8 @@ public class ProviderHttpClientTests : BaseTests
         var inner = new InvalidDataException("The compressed data is corrupt.");
         var pipe = new Pipe();
         await pipe.Writer.CompleteAsync(inner);
-        var content = new StreamContent(pipe.Reader.AsStream());
+        var stream = pipe.Reader.AsStream();
+        var content = new StreamContent(stream);
         content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
         var handler = new StubHttpMessageHandler(
             (_, _) =>

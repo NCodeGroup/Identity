@@ -1186,6 +1186,28 @@ public sealed class DefaultInstanceSetupServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task SetUpAsync_ComputesTheSecurityPageFromTheTenantIssuer()
+    {
+        var result = await SetUpWithIssuer(Issuer, null, CancellationToken.None);
+
+        Assert.True(result.Succeeded);
+        Assert.Equal("https://id.example.test/account/security", result.Root.SecurityUrl);
+    }
+
+    [Fact]
+    public async Task SetUpAsync_WhenTheIssuerHasAPath_KeepsThePathInTheSecurityPage()
+    {
+        var result = await SetUpWithIssuer(
+            "https://id.example.test/t/acme/",
+            null,
+            CancellationToken.None
+        );
+
+        Assert.True(result.Succeeded);
+        Assert.Equal("https://id.example.test/t/acme/account/security", result.Root.SecurityUrl);
+    }
+
+    [Fact]
     public async Task SetUpAsync_WhenTheApiReferenceIsServed_LinksIt()
     {
         var result = await SetUpWithIssuer(Issuer, "/scalar/v1", CancellationToken.None);

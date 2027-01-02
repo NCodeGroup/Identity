@@ -53,6 +53,13 @@ public sealed class CreateRootResponse
     public required string DiscoveryUrl { get; init; }
 
     /// <summary>
+    /// Gets the address of the account's security page, where the administrator enrolls a second factor; the issuer,
+    /// without its trailing <c>/</c>, plus <c>/account/security</c>. It is computed from the tenant that holds the
+    /// administrator, not from the request.
+    /// </summary>
+    public required string SecurityUrl { get; init; }
+
+    /// <summary>
     /// Gets the address of the management API, which sits at the origin of the control-plane tenant's issuer. It is
     /// computed from the control-plane tenant, not from the request.
     /// </summary>

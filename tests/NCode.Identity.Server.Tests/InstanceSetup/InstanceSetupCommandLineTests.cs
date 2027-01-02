@@ -780,6 +780,7 @@ public class InstanceSetupCommandLineTests : BaseTests
                 DisplayName = UserName,
                 Issuer = "https://id.example.test/",
                 DiscoveryUrl = "https://id.example.test/.well-known/openid-configuration",
+                SecurityUrl = "https://id.example.test/account/security",
                 ManagementApiUrl = "https://id.example.test/api",
                 ManagementConsoleClientId = managementConsoleClientId,
             },

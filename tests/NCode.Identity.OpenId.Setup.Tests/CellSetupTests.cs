@@ -253,6 +253,17 @@ public sealed class CellSetupTests
     }
 
     [Fact]
+    public async Task SetUpAsync_InACellWithAManagementTenant_ComputesTheSecurityPageFromItsIssuer()
+    {
+        var service = CreateService(isControlPlane: false, hasManagementTenant: true);
+
+        var result = await service.SetUpAsync(CreateRequest(), CancellationToken.None);
+
+        Assert.True(result.Succeeded);
+        Assert.Equal("https://cell.example.test/account/security", result.Root.SecurityUrl);
+    }
+
+    [Fact]
     public async Task SetUpAsync_InACellWithAManagementTenant_RegistersTheCellConsoleClient()
     {
         var service = CreateService(isControlPlane: false, hasManagementTenant: true);

@@ -162,6 +162,10 @@ internal sealed class DefaultInstanceSetupService(
     private static string GetDiscoveryUrl(string issuer) =>
         issuer.TrimEnd('/') + OpenIdConstants.EndpointPaths.Discovery;
 
+    // The path is InteractiveAuthenticationDefaults.SecurityPath, which this package doesn't reference.
+    private static string GetSecurityUrl(string issuer) =>
+        issuer.TrimEnd('/') + "/account/security";
+
     private static string GetManagementApiUrl(string issuer) =>
         GetOrigin(issuer) + ManagementApiDefaults.RoutePrefix;
 
@@ -538,6 +542,7 @@ internal sealed class DefaultInstanceSetupService(
                 ManagementConsoleBaseUrl = consoleRegistration?.BaseUrl,
                 Issuer = issuer,
                 DiscoveryUrl = GetDiscoveryUrl(issuer),
+                SecurityUrl = GetSecurityUrl(issuer),
                 ManagementApiUrl = GetManagementApiUrl(issuer),
                 ApiReferenceUrl = GetApiReferenceUrl(issuer, InstanceLinksOptions.ApiReferencePath),
             },

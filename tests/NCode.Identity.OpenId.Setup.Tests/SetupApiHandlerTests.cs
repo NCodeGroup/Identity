@@ -148,6 +148,7 @@ public sealed class SetupApiHandlerTests : IDisposable
                 DisplayName = UserName,
                 Issuer = "https://id.example.test/",
                 DiscoveryUrl = "https://id.example.test/.well-known/openid-configuration",
+                SecurityUrl = "https://id.example.test/account/security",
                 ManagementApiUrl = "https://id.example.test/api",
             },
         };
@@ -492,6 +493,7 @@ public sealed class SetupApiHandlerTests : IDisposable
                 DisplayName = UserName,
                 Issuer = "https://id.example.test/",
                 DiscoveryUrl = "https://id.example.test/.well-known/openid-configuration",
+                SecurityUrl = "https://id.example.test/account/security",
                 ManagementApiUrl = "https://id.example.test/api",
                 ApiReferenceUrl = "https://id.example.test/scalar/v1",
                 ManagementConsoleClientId = "console-1",
@@ -550,6 +552,7 @@ public sealed class SetupApiHandlerTests : IDisposable
                         DisplayName = created.DisplayName,
                         Issuer = created.Issuer,
                         DiscoveryUrl = created.DiscoveryUrl,
+                        SecurityUrl = created.SecurityUrl,
                         ManagementApiUrl = created.ManagementApiUrl,
                         ManagementConsoleClientId = "console-1",
                     },

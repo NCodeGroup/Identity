@@ -170,6 +170,23 @@ public class RefreshingCacheTests : BaseTests
         Assert.Equal(1, FetchCount);
     }
 
+    [Fact]
+    public async Task GetAsync_AfterFailureLifetime_FetchesAgain()
+    {
+        var policy = Policy with { FailureLifetime = TimeSpan.FromMinutes(1) };
+        ShouldFail = true;
+        await Assert.ThrowsAsync<OpenIdProviderException>(async () =>
+            await Cache.GetAsync(Key, policy, FetchAsync, CancellationToken.None)
+        );
+        ShouldFail = false;
+        TimeProvider.Advance(TimeSpan.FromMinutes(2));
+
+        var value = await Cache.GetAsync(Key, policy, FetchAsync, CancellationToken.None);
+
+        Assert.Equal(2, FetchCount);
+        Assert.Equal("value-2", value);
+    }
+
     #endregion
 
     #region RefreshAsync Tests

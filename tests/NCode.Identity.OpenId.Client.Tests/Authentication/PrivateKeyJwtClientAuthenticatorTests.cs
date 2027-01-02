@@ -99,7 +99,8 @@ public class PrivateKeyJwtClientAuthenticatorTests : BaseTests, IAsyncLifetime
     private static ClientAuthenticationContext CreateContext(
         string? keyRing,
         List<string>? algorithms,
-        List<KeyValuePair<string, string>> parameters
+        List<KeyValuePair<string, string>> parameters,
+        IReadOnlyList<SecretKey>? credentials = null
     ) =>
         new(
             new ClientRegistration(
@@ -109,6 +110,7 @@ public class PrivateKeyJwtClientAuthenticatorTests : BaseTests, IAsyncLifetime
             )
             {
                 KeyRing = keyRing,
+                Credentials = credentials,
             },
             new OpenIdProviderMetadata
             {
@@ -185,6 +187,35 @@ public class PrivateKeyJwtClientAuthenticatorTests : BaseTests, IAsyncLifetime
     #endregion
 
     #region AuthenticateAsync Tests
+
+    [Fact]
+    public async Task AuthenticateAsync_WithPresentedCredentialsAndNoKeyRing_SignsWithThePresentedKey()
+    {
+        var authenticator = CreateAuthenticator(keyRing: null);
+        var parameters = new List<KeyValuePair<string, string>>();
+        var context = CreateContext(
+            keyRing: null,
+            algorithms: null,
+            parameters,
+            credentials: [RsaKey]
+        );
+
+        await authenticator.AuthenticateAsync(context, CancellationToken.None);
+
+        await AssertAssertionValidatesAsync(parameters, CancellationToken.None);
+    }
+
+    [Fact]
+    public async Task AuthenticateAsync_WithPresentedCredentialsAndAKeyRing_SignsWithThePresentedKeyAndReadsNoKeyRing()
+    {
+        var authenticator = CreateAuthenticator(keyRing: null);
+        var parameters = new List<KeyValuePair<string, string>>();
+        var context = CreateContext("ring", algorithms: null, parameters, credentials: [RsaKey]);
+
+        await authenticator.AuthenticateAsync(context, CancellationToken.None);
+
+        await AssertAssertionValidatesAsync(parameters, CancellationToken.None);
+    }
 
     [Fact]
     public async Task AuthenticateAsync_WithProviderAlgorithms_SignsWithPreferredSupportedAlgorithm()

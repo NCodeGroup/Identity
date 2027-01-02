@@ -83,6 +83,7 @@ query never joins them, and a holder can't mistake it for an item that owns none
 | `ClientSummaryProjection`               | The management lists of a tenant's clients, a resource server's clients and a node's machine clients                |
 | `ResourceServerSummaryProjection`       | The management list of resource servers                                                                             |
 | `ConnectionSummaryProjection`           | The management list of connections and the local accounts' tenant transfer                                          |
+| `AuditStreamSummaryProjection`          | The management list of a tenant's audit streams and the read of one                                                 |
 | `ClientConfigurationProjection`         | `DefaultTenantConfigurationExporter`, whose document carries no secret                                              |
 | `ResourceServerConfigurationProjection` | `DefaultTenantConfigurationExporter`                                                                                |
 | `ConnectionConfigurationProjection`     | `DefaultTenantConfigurationExporter`                                                                                |
@@ -92,9 +93,17 @@ A store answers them from `GetSummaryProjectionPageAsync` and its siblings, and 
 settings document too, except a tenant's, from which a list resolves the tenant's environment
 ([ADR-1289](1289-a-tenant-declares-its-environment-type-which-selects-its-guardrails.md)).
 
+An audit stream's answer shows which secrets sign its deliveries
+([ADR-1534](1534-a-tenants-audit-records-stream-to-its-endpoints-read-forward-from-the-audit-store-and-signed-as-standard-webhooks.md)),
+so `AuditStreamSummaryProjection` holds an `AuditStreamSigningSecretProjection` for each: its identifier, creation and
+expiry, with no member for the protected value. `GetSummaryProjectionPageAsync` answers the list and
+`GetSummaryProjectionOrDefaultAsync` one stream. The delivery, which signs, and an update, a rotation or a removal of a
+stream read the full `PersistedAuditStream` through `GetOrDefaultAsync`, and the rewrap of a master key's data reads the
+protected values through `GetProtectedSigningSecretPageAsync`.
+
 `IClientStore.GetPageAsync`, `IResourceServerStore.GetPageAsync` and `IConnectionStore.GetAllAsync` answer the full
-DTOs, because the tenant transfer exports the secrets they return. `ITenantStore` has no list read that answers a full
-`PersistedTenant`, since no reader uses one.
+DTOs, because the tenant transfer exports the secrets they return. `ITenantStore` and `IAuditStreamStore` have no list
+read that answers a full `PersistedTenant` or `PersistedAuditStream`, since no reader uses one.
 
 ### Evolving criteria
 
@@ -136,7 +145,8 @@ DTOs, because the tenant transfer exports the secrets they return. `ITenantStore
 
 - A new filtered read adds a discrete store method by default, and `GetPageAsync` stays for unfiltered pagination.
 - A list's cost doesn't grow with the secrets its items own, and a list of tenants, clients, resource servers or
-  connections reads their secrets only for a reader that uses them.
+  connections reads their secrets only for a reader that uses them. A page of audit streams reads the metadata of their
+  signing secrets, never a protected value.
 - A resource-server runtime read transfers only the enabled servers and columns it needs, and discovery, the client
   scope service and the scope description service all ignore disabled resource servers.
 - A store interface gains a criterion without breaking implementers or callers once the family ships, because the

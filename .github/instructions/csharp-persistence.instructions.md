@@ -123,9 +123,10 @@ NCode.Identity's rules for Entity Framework Core models, stores, migrations and 
   genuine unfiltered pagination.
 - 👁 **A list read whose caller uses no secret answers a projection without one.** The projection, such as
   `ClientSummaryProjection` or `ClientConfigurationProjection`, has no member for the secrets, and its query selects
-  none. A paged read selects `ProjectionRow<TProjection>` rows and pages them with
-  `CoreBaseStore.GetProjectionPageAsync`. A store that owns secrets answers the full DTO from a list read only for a
-  reader that uses them, such as the tenant transfer. See
+  none. A projection whose reader shows its secrets' metadata holds that metadata and has no member for a secret's
+  value, as `AuditStreamSummaryProjection` does. A paged read selects `ProjectionRow<TProjection>` rows and pages them
+  with `CoreBaseStore.GetProjectionPageAsync`. A store that owns secrets answers the full DTO from a list read only for
+  a reader that uses them, such as the tenant transfer. See
   [ADR-1080](../../docs/decisions/1080-filtered-reads-are-intent-named-store-methods-and-growing-criteria-are-init-only-dtos.md).
 - 👁 **A store that takes an entity from the change tracker loads what it lacks.** The stores of one unit of work share
   one `OpenIdDbContext`, so `GetLocalOrDefault` can answer an entity that another store, or a write that selects its

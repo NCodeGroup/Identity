@@ -22,10 +22,6 @@ internal class OpenIdConnectProvider(
     ILogger<OpenIdConnectProvider> logger
 )
 {
-    private const string InvalidMetadata = "invalid_metadata";
-    private const string IssuerMismatch = "issuer_mismatch";
-    private const string ProviderUnavailable = "provider_unavailable";
-
     private IProviderMetadataResolver MetadataResolver { get; } = metadataResolver;
 
     private IProviderKeySetResolver KeySetResolver { get; } = keySetResolver;
@@ -74,30 +70,24 @@ internal class OpenIdConnectProvider(
         ArgumentNullException.ThrowIfNull(connection);
         ArgumentNullException.ThrowIfNull(options);
 
-        try
-        {
-            var metadata = await MetadataResolver.GetMetadataAsync(
-                options.Issuer,
-                OpenIdClientTransports.Upstream,
-                cancellationToken
-            );
+        return await ReadOrDefaultAsync(
+            connection,
+            async token =>
+            {
+                var metadata = await MetadataResolver.GetMetadataAsync(
+                    options.Issuer,
+                    OpenIdClientTransports.Upstream,
+                    token
+                );
 
-            if (string.Equals(metadata.Issuer, options.Issuer, StringComparison.Ordinal))
-                return metadata;
+                if (string.Equals(metadata.Issuer, options.Issuer, StringComparison.Ordinal))
+                    return metadata;
 
-            LogUnreachable(connection, IssuerMismatch);
-            return null;
-        }
-        catch (OpenIdProviderException)
-        {
-            LogUnreachable(connection, ProviderUnavailable);
-            return null;
-        }
-        catch (ArgumentException)
-        {
-            LogUnreachable(connection, InvalidMetadata);
-            return null;
-        }
+                LogUnreachable(connection, RedirectSignInFailureReasons.IssuerMismatch);
+                return null;
+            },
+            cancellationToken
+        );
     }
 
     /// <summary>
@@ -116,24 +106,16 @@ internal class OpenIdConnectProvider(
         ArgumentNullException.ThrowIfNull(connection);
         ArgumentNullException.ThrowIfNull(options);
 
-        try
-        {
-            return await KeySetResolver.GetSigningKeysAsync(
-                options.Issuer,
-                OpenIdClientTransports.Upstream,
-                cancellationToken
-            );
-        }
-        catch (OpenIdProviderException)
-        {
-            LogUnreachable(connection, ProviderUnavailable);
-            return null;
-        }
-        catch (ArgumentException)
-        {
-            LogUnreachable(connection, InvalidMetadata);
-            return null;
-        }
+        return await ReadOrDefaultAsync(
+            connection,
+            async token =>
+                await KeySetResolver.GetSigningKeysAsync(
+                    options.Issuer,
+                    OpenIdClientTransports.Upstream,
+                    token
+                ),
+            cancellationToken
+        );
     }
 
     /// <summary>
@@ -153,24 +135,16 @@ internal class OpenIdConnectProvider(
         ArgumentNullException.ThrowIfNull(connection);
         ArgumentNullException.ThrowIfNull(options);
 
-        try
-        {
-            return await KeySetResolver.RefreshSigningKeysAsync(
-                options.Issuer,
-                OpenIdClientTransports.Upstream,
-                cancellationToken
-            );
-        }
-        catch (OpenIdProviderException)
-        {
-            LogUnreachable(connection, ProviderUnavailable);
-            return null;
-        }
-        catch (ArgumentException)
-        {
-            LogUnreachable(connection, InvalidMetadata);
-            return null;
-        }
+        return await ReadOrDefaultAsync(
+            connection,
+            async token =>
+                await KeySetResolver.RefreshSigningKeysAsync(
+                    options.Issuer,
+                    OpenIdClientTransports.Upstream,
+                    token
+                ),
+            cancellationToken
+        );
     }
 
     /// <summary>
@@ -187,6 +161,38 @@ internal class OpenIdConnectProvider(
         ArgumentNullException.ThrowIfNull(connection);
 
         return CredentialProvider.GetActiveAsync(connection, cancellationToken);
+    }
+
+    /// <summary>
+    /// Runs a read of the provider and maps its failure to the reason it is logged with: a provider that cannot be
+    /// reached, or a document the client refuses.
+    /// </summary>
+    /// <param name="connection">The connection.</param>
+    /// <param name="read">The read to run, which observes the token.</param>
+    /// <param name="cancellationToken">A token to observe while waiting.</param>
+    /// <typeparam name="T">The type the read returns.</typeparam>
+    /// <returns>The value the read returns, or <see langword="null"/> when it failed.</returns>
+    private async ValueTask<T?> ReadOrDefaultAsync<T>(
+        ResolvedConnection connection,
+        Func<CancellationToken, ValueTask<T?>> read,
+        CancellationToken cancellationToken
+    )
+        where T : class
+    {
+        try
+        {
+            return await read(cancellationToken);
+        }
+        catch (OpenIdProviderException)
+        {
+            LogUnreachable(connection, RedirectSignInFailureReasons.ProviderUnavailable);
+            return null;
+        }
+        catch (ArgumentException)
+        {
+            LogUnreachable(connection, RedirectSignInFailureReasons.InvalidMetadata);
+            return null;
+        }
     }
 
     private void LogUnreachable(ResolvedConnection connection, string reason) =>

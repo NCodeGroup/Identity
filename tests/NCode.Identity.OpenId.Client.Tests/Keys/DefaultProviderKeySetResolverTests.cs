@@ -297,5 +297,27 @@ public class DefaultProviderKeySetResolverTests : BaseTests, IAsyncLifetime
         Assert.Single(handler.Requests);
     }
 
+    [Fact]
+    public async Task RefreshSigningKeysAsync_WhenUpstreamAfterFiveMinutes_FetchesAgain()
+    {
+        var handler = StubHttpMessageHandler.Respond(HttpStatusCode.OK, CreateKeySet());
+        var resolver = CreateResolver(handler, transport: OpenIdClientTransports.Upstream);
+        await resolver.GetSigningKeysAsync(
+            Authority,
+            OpenIdClientTransports.Upstream,
+            CancellationToken.None
+        );
+        var advance = TimeSpan.FromMinutes(5) + TimeSpan.FromSeconds(1);
+        TimeProvider.Advance(advance);
+
+        await resolver.RefreshSigningKeysAsync(
+            Authority,
+            OpenIdClientTransports.Upstream,
+            CancellationToken.None
+        );
+
+        Assert.Equal(2, handler.Requests.Count);
+    }
+
     #endregion
 }

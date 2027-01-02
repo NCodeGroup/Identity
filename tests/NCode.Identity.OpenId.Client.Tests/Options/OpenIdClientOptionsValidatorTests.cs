@@ -294,9 +294,9 @@ public class OpenIdClientOptionsValidatorTests : BaseTests
     }
 
     [Theory]
-    [InlineData("AttemptTimeout", 1)]
-    [InlineData("AttemptTimeout", 600_000)]
-    [InlineData("TotalTimeout", 600_000)]
+    [InlineData("AttemptTimeout", 9)]
+    [InlineData("AttemptTimeout", 300_001)]
+    [InlineData("TotalTimeout", 300_001)]
     public void Validate_WhenAnUpstreamTimeoutIsOutsideTheTimerRange_Fails(
         string member,
         int milliseconds
@@ -312,6 +312,25 @@ public class OpenIdClientOptionsValidatorTests : BaseTests
 
         Assert.True(result.Failed);
         Assert.Contains($"Upstream:{member} must be between", result.FailureMessage);
+    }
+
+    [Fact]
+    public void Validate_WhenTheUpstreamBoundsAreAtTheirLimits_Succeeds()
+    {
+        var result = Validator.Validate(
+            null,
+            new OpenIdClientOptions
+            {
+                Upstream = new OpenIdClientTransportOptions
+                {
+                    AttemptTimeout = TimeSpan.FromMilliseconds(10),
+                    TotalTimeout = TimeSpan.FromMinutes(5),
+                    MaxResponseSizeBytes = 1024,
+                },
+            }
+        );
+
+        Assert.True(result.Succeeded);
     }
 
     [Fact]

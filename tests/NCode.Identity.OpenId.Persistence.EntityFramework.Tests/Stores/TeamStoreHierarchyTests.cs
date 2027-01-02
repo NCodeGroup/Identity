@@ -30,7 +30,7 @@ public sealed class TeamStoreHierarchyTests : IAsyncLifetime
         DbContext.Database.EnsureCreated();
         var keyGenerator = Provider.GetRequiredService<ISurrogateKeyGenerator>();
         Store = new TeamStore(
-            Mock.Of<IStoreProvider>(),
+            new Mock<IStoreProvider>(MockBehavior.Strict).Object,
             keyGenerator,
             TestPageCursorProtector.Instance,
             DbContext,

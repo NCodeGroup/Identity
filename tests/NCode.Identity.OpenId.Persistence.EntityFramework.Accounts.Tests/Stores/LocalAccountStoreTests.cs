@@ -42,7 +42,7 @@ public sealed class LocalAccountStoreTests : IDisposable, IAsyncLifetime
         DbContext.SeedTenant(keyGenerator, TenantId);
         TenantScope = Provider.GetRequiredService<TestAmbientTenantAccessor>().BeginScope(TenantId);
         Store = new LocalAccountStore(
-            Mock.Of<IStoreProvider>(),
+            new Mock<IStoreProvider>(MockBehavior.Strict).Object,
             keyGenerator,
             TestPageCursorProtector.Instance,
             Mock.Of<IPasswordHasher>(),
@@ -101,7 +101,7 @@ public sealed class LocalAccountStoreTests : IDisposable, IAsyncLifetime
 
     private LocalAccountStore CreateStoreWithPasswords() =>
         new(
-            Mock.Of<IStoreProvider>(),
+            new Mock<IStoreProvider>(MockBehavior.Strict).Object,
             Provider.GetRequiredService<ISurrogateKeyGenerator>(),
             TestPageCursorProtector.Instance,
             Hasher,

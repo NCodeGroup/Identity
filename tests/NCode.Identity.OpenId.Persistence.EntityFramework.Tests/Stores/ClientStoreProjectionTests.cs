@@ -41,7 +41,7 @@ public sealed class ClientStoreProjectionTests : IAsyncLifetime
         DbContext = Provider.GetRequiredService<OpenIdDbContext>();
         DbContext.Database.EnsureCreated();
         Store = new ClientStore(
-            Mock.Of<IStoreProvider>(),
+            new Mock<IStoreProvider>(MockBehavior.Strict).Object,
             Provider.GetRequiredService<ISurrogateKeyGenerator>(),
             TestPageCursorProtector.Instance,
             DbContext,
@@ -84,7 +84,7 @@ public sealed class ClientStoreProjectionTests : IAsyncLifetime
         DbContext.SeedTenant(keyGenerator, TenantId);
 
         var resourceServerStore = new ResourceServerStore(
-            Mock.Of<IStoreProvider>(),
+            new Mock<IStoreProvider>(MockBehavior.Strict).Object,
             keyGenerator,
             TestPageCursorProtector.Instance,
             DbContext

@@ -40,13 +40,13 @@ public sealed class ResourceServerStoreQuerySplittingTests : IAsyncLifetime
 
         var keyGenerator = Provider.GetRequiredService<ISurrogateKeyGenerator>();
         TenantStore = new TenantStore(
-            Mock.Of<IStoreProvider>(),
+            new Mock<IStoreProvider>(MockBehavior.Strict).Object,
             keyGenerator,
             TestPageCursorProtector.Instance,
             DbContext
         );
         ResourceServerStore = new ResourceServerStore(
-            Mock.Of<IStoreProvider>(),
+            new Mock<IStoreProvider>(MockBehavior.Strict).Object,
             keyGenerator,
             TestPageCursorProtector.Instance,
             DbContext

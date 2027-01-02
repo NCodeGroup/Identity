@@ -47,7 +47,7 @@ public sealed class TenantStoreTenantScopingTests : IAsyncLifetime
             []
         );
         Store = new TenantStore(
-            Mock.Of<IStoreProvider>(),
+            new Mock<IStoreProvider>(MockBehavior.Strict).Object,
             Provider.GetRequiredService<ISurrogateKeyGenerator>(),
             TestPageCursorProtector.Instance,
             DbContext

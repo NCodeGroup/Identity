@@ -39,7 +39,7 @@ public sealed class DirectoryFeedCheckpointStoreTests : IAsyncLifetime
     #region Helpers
 
     private static DirectoryFeedCheckpointStore CreateStore(OpenIdDbContext context) =>
-        new(Mock.Of<IStoreProvider>(), context);
+        new(new Mock<IStoreProvider>(MockBehavior.Strict).Object, context);
 
     private async ValueTask RecordAsync(long sequence, CancellationToken cancellationToken)
     {

@@ -47,14 +47,14 @@ public sealed class ResourceServerStoreTrackedResourceServerTests : IAsyncLifeti
         DbContext.Database.EnsureCreated();
         var keyGenerator = Provider.GetRequiredService<ISurrogateKeyGenerator>();
         ClientStore = new ClientStore(
-            Mock.Of<IStoreProvider>(),
+            new Mock<IStoreProvider>(MockBehavior.Strict).Object,
             keyGenerator,
             TestPageCursorProtector.Instance,
             DbContext,
             TestCryptoServices.CreateResourceIdGenerator()
         );
         Store = new ResourceServerStore(
-            Mock.Of<IStoreProvider>(),
+            new Mock<IStoreProvider>(MockBehavior.Strict).Object,
             keyGenerator,
             TestPageCursorProtector.Instance,
             DbContext

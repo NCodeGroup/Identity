@@ -55,7 +55,7 @@ public sealed class MasterKeyStoreWrappedByKeyPageTests : IAsyncLifetime
 
     private MasterKeyStore CreateStore(OpenIdDbContext context)
     {
-        var storeProvider = Mock.Of<IStoreProvider>();
+        var storeProvider = new Mock<IStoreProvider>(MockBehavior.Strict).Object;
         var surrogateKeyGenerator = Provider.GetRequiredService<ISurrogateKeyGenerator>();
         return new MasterKeyStore(
             storeProvider,

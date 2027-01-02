@@ -42,7 +42,7 @@ public sealed class InstanceSetupStoreTests : IAsyncLifetime
     #region Helpers
 
     private static InstanceSetupStore CreateStore(OpenIdDbContext context) =>
-        new(Mock.Of<IStoreProvider>(), context);
+        new(new Mock<IStoreProvider>(MockBehavior.Strict).Object, context);
 
     private static PersistedInstanceSetup CreateInstanceSetup() =>
         new()

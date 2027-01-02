@@ -43,7 +43,7 @@ public sealed class DirectoryOutboxStoreTests : IAsyncLifetime
 
     private static DirectoryOutboxStore CreateStore(OpenIdDbContext context) =>
         new(
-            Mock.Of<IStoreProvider>(),
+            new Mock<IStoreProvider>(MockBehavior.Strict).Object,
             context,
             Mock.Of<IDirectoryOutboxPolicy>(policy => policy.ControlPlaneTenantId == "root"),
             new ServiceCollection()

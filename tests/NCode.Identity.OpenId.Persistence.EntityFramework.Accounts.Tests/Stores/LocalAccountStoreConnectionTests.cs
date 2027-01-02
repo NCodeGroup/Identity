@@ -49,7 +49,7 @@ public sealed class LocalAccountStoreConnectionTests : IDisposable, IAsyncLifeti
         DbContext.SeedConnection(keyGenerator, tenant, ConnectionTwo, "second");
         TenantScope = Provider.GetRequiredService<TestAmbientTenantAccessor>().BeginScope(TenantId);
         Store = new LocalAccountStore(
-            Mock.Of<IStoreProvider>(),
+            new Mock<IStoreProvider>(MockBehavior.Strict).Object,
             keyGenerator,
             TestPageCursorProtector.Instance,
             new PlainPasswordHasher(),

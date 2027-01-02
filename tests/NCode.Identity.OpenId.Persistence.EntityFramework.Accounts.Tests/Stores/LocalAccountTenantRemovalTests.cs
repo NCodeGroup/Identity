@@ -44,7 +44,7 @@ public sealed class LocalAccountTenantRemovalTests : IAsyncLifetime
         DbContext.SeedTenant(keyGenerator, TenantOneId);
         DbContext.SeedTenant(keyGenerator, TenantTwoId);
 
-        var storeProvider = Mock.Of<IStoreProvider>();
+        var storeProvider = new Mock<IStoreProvider>(MockBehavior.Strict).Object;
         AccountStore = new LocalAccountStore(
             storeProvider,
             keyGenerator,

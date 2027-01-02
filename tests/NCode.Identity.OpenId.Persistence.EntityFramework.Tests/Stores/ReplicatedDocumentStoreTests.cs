@@ -41,7 +41,7 @@ public sealed class ReplicatedDocumentStoreTests : IAsyncLifetime
     #region Helpers
 
     private static ReplicatedDocumentStore CreateStore(OpenIdDbContext context) =>
-        new(Mock.Of<IStoreProvider>(), context);
+        new(new Mock<IStoreProvider>(MockBehavior.Strict).Object, context);
 
     private static PersistedReplicatedDocument CreateDocument(long revision, string? content) =>
         new()

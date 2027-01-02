@@ -39,7 +39,7 @@ public sealed class TenantUsageStoreInMemoryTests : IAsyncLifetime
 
     private TenantUsageStore CreateStore(OpenIdDbContext context) =>
         new(
-            Mock.Of<IStoreProvider>(),
+            new Mock<IStoreProvider>(MockBehavior.Strict).Object,
             Provider.GetRequiredService<ISurrogateKeyGenerator>(),
             context
         );

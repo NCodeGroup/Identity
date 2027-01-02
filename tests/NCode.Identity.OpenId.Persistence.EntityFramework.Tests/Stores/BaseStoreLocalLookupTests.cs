@@ -42,7 +42,7 @@ public sealed class BaseStoreLocalLookupTests : IAsyncLifetime
             []
         );
         Store = new ClientStore(
-            Mock.Of<IStoreProvider>(),
+            new Mock<IStoreProvider>(MockBehavior.Strict).Object,
             Provider.GetRequiredService<ISurrogateKeyGenerator>(),
             TestPageCursorProtector.Instance,
             DbContext,

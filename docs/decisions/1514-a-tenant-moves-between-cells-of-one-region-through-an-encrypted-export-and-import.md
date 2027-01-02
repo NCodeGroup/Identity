@@ -207,8 +207,9 @@ tenant in the cell it moved to once the move completes.
 - A record that the source's copy of an audit stream has not delivered when the release removes the copy is not
   streamed, and stays in the source's audit store. The records of the export and the release are two of them when the
   move runs through without a pause, because a stream reads a record only after `OpenId:AuditRecords:StreamSettleDelay`.
-  An operator who pauses between the disable and the export lets each stream whose endpoint accepts its deliveries send
-  what the tenant recorded before the move.
+  An operator who pauses between the disable and the export gives each stream whose endpoint accepts its deliveries the
+  time to send what the tenant recorded before the move. A stream that is behind, or that waits to retry a failed
+  delivery, needs a longer pause.
 - The operator who moves a tenant holds the `Update` operation at the platform node in both cells, and each cell
   authenticates to the directory as its own machine client.
 - The transfer key lives in a record of the target cell's coordination, so a node other than the one that issued it can

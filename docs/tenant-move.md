@@ -74,8 +74,9 @@ is enabled with `409`.
 
 The tenant's audit streams deliver what `<source>` recorded until the release removes them. Before you go on, wait for
 `OpenId:AuditRecords:StreamSettleDelay` (one minute by default) and one poll, so that each stream whose endpoint accepts
-its deliveries sends what the tenant recorded before the move. What a stream has not delivered at the release is not
-streamed, and stays in `<source>`'s audit store.
+its deliveries can send what the tenant recorded before the move. A stream that is behind, or that waits to retry a
+failed delivery, needs longer. What a stream has not delivered at the release is not streamed, and stays in `<source>`'s
+audit store.
 
 **Verify:** `GET <source-api>/api/tenants/<tenant>` shows `isDisabled` `true`. The console enables its Move action for
 the tenant at this point.

@@ -655,17 +655,8 @@ public sealed class ClientApiEndpointHandlerTests : IAsyncLifetime
             SettingsConcurrencyToken = "tenant-settings-ct",
         }.Build();
 
-    private static PersistedClientSecrets CreateSecretsCollection(
-        string concurrencyToken,
-        params PersistedSecret[] secrets
-    ) =>
-        new PersistedClientBuilder
-        {
-            TenantId = TenantId,
-            ClientId = ClientId,
-            SecretsConcurrencyToken = concurrencyToken,
-            Secrets = secrets,
-        }.BuildSecrets();
+    private static SecretMetadataProjection CreateSecretProjection() =>
+        new PersistedSecretBuilder { ConcurrencyToken = "secret-ct" }.BuildMetadataProjection();
 
     private static PersistedClientSecret CreateClientSecret(string secretId = "secret-1") =>
         new()
@@ -3439,8 +3430,18 @@ public sealed class ClientApiEndpointHandlerTests : IAsyncLifetime
     {
         SetupStore();
         MockClientStore
-            .Setup(x => x.GetSecretsOrDefaultAsync(ClientId, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(CreateSecretsCollection("secrets-ct", CreatePersistedSecret()))
+            .Setup(x =>
+                x.GetSecretsProjectionOrDefaultAsync(ClientId, It.IsAny<CancellationToken>())
+            )
+            .ReturnsAsync(
+                new ClientSecretsProjection
+                {
+                    TenantId = TenantId,
+                    ClientId = ClientId,
+                    ConcurrencyToken = "secrets-ct",
+                    Secrets = [CreateSecretProjection()],
+                }
+            )
             .Verifiable();
         SetupAuthorization(AuthorizationResult.Success());
 
@@ -3454,8 +3455,11 @@ public sealed class ClientApiEndpointHandlerTests : IAsyncLifetime
         );
 
         var json = Assert.IsType<JsonHttpResult<ClientSecretsResource>>(result);
-        Assert.Equal(ClientId, json.Value?.ClientId);
-        Assert.Single(json.Value!.Secrets);
+        Assert.NotNull(json.Value);
+        Assert.Equal(TenantId, json.Value.TenantId);
+        Assert.Equal(ClientId, json.Value.ClientId);
+        Assert.Equal("secrets-ct", json.Value.ConcurrencyToken);
+        Assert.Equal("secret-1", Assert.Single(json.Value.Secrets).SecretId);
     }
 
     [Fact]
@@ -3463,8 +3467,10 @@ public sealed class ClientApiEndpointHandlerTests : IAsyncLifetime
     {
         SetupStore();
         MockClientStore
-            .Setup(x => x.GetSecretsOrDefaultAsync(ClientId, It.IsAny<CancellationToken>()))
-            .ReturnsAsync((PersistedClientSecrets?)null)
+            .Setup(x =>
+                x.GetSecretsProjectionOrDefaultAsync(ClientId, It.IsAny<CancellationToken>())
+            )
+            .ReturnsAsync((ClientSecretsProjection?)null)
             .Verifiable();
         SetupAuthorization(AuthorizationResult.Success());
 
@@ -4590,9 +4596,13 @@ public sealed class ClientApiEndpointHandlerTests : IAsyncLifetime
         SetupStore();
         MockClientStore
             .Setup(x =>
-                x.GetSecretOrDefaultAsync(ClientId, "secret-1", It.IsAny<CancellationToken>())
+                x.GetSecretProjectionOrDefaultAsync(
+                    ClientId,
+                    "secret-1",
+                    It.IsAny<CancellationToken>()
+                )
             )
-            .ReturnsAsync(CreateClientSecret())
+            .ReturnsAsync(CreateSecretProjection())
             .Verifiable();
         SetupAuthorization(AuthorizationResult.Success());
 
@@ -4616,34 +4626,19 @@ public sealed class ClientApiEndpointHandlerTests : IAsyncLifetime
     {
         // The operator can tell a secret that client_secret_jwt cannot use from one it can. See ADR-1391.
         SetupStore();
-        var stored = CreatePersistedSecret();
         var verifier = new PersistedSecretBuilder
         {
-            SecretId = stored.SecretId,
-            ConcurrencyToken = stored.ConcurrencyToken,
-            Use = stored.Use,
-            Algorithm = stored.Algorithm,
-            CreatedWhen = stored.CreatedWhen,
-            ExpiresWhen = stored.ExpiresWhen,
-            ActivatesWhen = stored.CreatedWhen,
-            RetiresWhen = stored.ExpiresWhen,
-            SecretType = stored.SecretType,
             SecretEncoding = NCode.Secrets.SecretEncodings.Verifier,
-            KeySizeBits = stored.KeySizeBits,
-            EncodedValue = stored.EncodedValue,
-        }.Build();
+        }.BuildMetadataProjection();
         MockClientStore
             .Setup(x =>
-                x.GetSecretOrDefaultAsync(ClientId, "secret-1", It.IsAny<CancellationToken>())
+                x.GetSecretProjectionOrDefaultAsync(
+                    ClientId,
+                    "secret-1",
+                    It.IsAny<CancellationToken>()
+                )
             )
-            .ReturnsAsync(
-                new PersistedClientSecret
-                {
-                    TenantId = TenantId,
-                    ClientId = ClientId,
-                    Value = verifier,
-                }
-            )
+            .ReturnsAsync(verifier)
             .Verifiable();
         SetupAuthorization(AuthorizationResult.Success());
 
@@ -4665,9 +4660,13 @@ public sealed class ClientApiEndpointHandlerTests : IAsyncLifetime
         SetupStore();
         MockClientStore
             .Setup(x =>
-                x.GetSecretOrDefaultAsync(ClientId, "missing", It.IsAny<CancellationToken>())
+                x.GetSecretProjectionOrDefaultAsync(
+                    ClientId,
+                    "missing",
+                    It.IsAny<CancellationToken>()
+                )
             )
-            .ReturnsAsync((PersistedClientSecret?)null)
+            .ReturnsAsync((SecretMetadataProjection?)null)
             .Verifiable();
         SetupAuthorization(AuthorizationResult.Success());
 
@@ -4708,9 +4707,13 @@ public sealed class ClientApiEndpointHandlerTests : IAsyncLifetime
         SetupStore();
         MockClientStore
             .Setup(x =>
-                x.GetSecretOrDefaultAsync(ClientId, "secret-1", It.IsAny<CancellationToken>())
+                x.GetSecretProjectionOrDefaultAsync(
+                    ClientId,
+                    "secret-1",
+                    It.IsAny<CancellationToken>()
+                )
             )
-            .ReturnsAsync(CreateClientSecret())
+            .ReturnsAsync(CreateSecretProjection())
             .Verifiable();
         object? capturedResource = null;
         SetupAuthorizationCapture(resource => capturedResource = resource);

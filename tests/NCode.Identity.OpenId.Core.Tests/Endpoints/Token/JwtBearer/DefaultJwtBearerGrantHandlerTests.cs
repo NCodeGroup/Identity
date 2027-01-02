@@ -102,69 +102,133 @@ public class DefaultJwtBearerGrantHandlerTests : BaseTests
             Settings = CreateStrictMock<IReadOnlySettingCollection>().Object,
         };
 
-    private Mock<OpenIdContext> CreateContext(bool resolvesSubject = true)
+    // The steps of the handler in order, so a test names the last one its request reaches and the fixtures set up
+    // only what the handler reads up to it.
+    private enum Reach
+    {
+        PublicClientCheck,
+        AssertionCheck,
+        Validator,
+        Payload,
+        Subject,
+        Resolved,
+        Scopes,
+        Issued,
+    }
+
+    private Mock<OpenIdContext> CreateContext(
+        Reach reach,
+        bool refuses = false,
+        bool resolvesSubject = true
+    )
     {
         var mockContext = CreateStrictMock<OpenIdContext>();
-        var mockErrorFactory = CreateLooseMock<IOpenIdErrorFactory>();
-        var mockError = CreateLooseMock<IOpenIdError>();
+
+        if (refuses)
+        {
+            var mockErrorFactory = CreateLooseMock<IOpenIdErrorFactory>();
+            var mockError = CreateLooseMock<IOpenIdError>();
+            mockErrorFactory
+                .Setup(x => x.Create(It.IsAny<string>()))
+                .Callback((string errorCode) => CreatedErrorCodes.Add(errorCode))
+                .Returns(mockError.Object)
+                .Verifiable();
+            mockContext.SetupGet(x => x.ErrorFactory).Returns(mockErrorFactory.Object).Verifiable();
+        }
+
+        if (reach >= Reach.Subject)
+        {
+            mockContext
+                .Setup(x => x.GetSubjectId(It.IsAny<ClaimsPrincipal>()))
+                .Returns(resolvesSubject ? "upstream-sub" : null)
+                .Verifiable();
+        }
+
+        if (reach < Reach.Resolved)
+        {
+            return mockContext;
+        }
+
         var mockMediator = CreateStrictMock<IMediator>();
         var mockTenant = CreateStrictMock<OpenIdTenant>();
         var mockEnvironment = CreateLooseMock<OpenIdEnvironment>();
 
-        mockErrorFactory
-            .Setup(x => x.Create(It.IsAny<string>()))
-            .Callback((string errorCode) => CreatedErrorCodes.Add(errorCode))
-            .Returns(mockError.Object);
-        mockTenant.SetupGet(x => x.TenantId).Returns(TenantId);
+        mockTenant.SetupGet(x => x.TenantId).Returns(TenantId).Verifiable();
         mockEnvironment
             .Setup(x => x.GetSubjectIdentity(It.IsAny<ClaimsPrincipal>()))
-            .Returns((ClaimsPrincipal principal) => principal.Identities.First());
+            .Returns((ClaimsPrincipal principal) => principal.Identities.First())
+            .Verifiable();
 
-        mockContext.SetupGet(x => x.ErrorFactory).Returns(mockErrorFactory.Object);
-        mockContext.SetupGet(x => x.Mediator).Returns(mockMediator.Object);
-        mockContext.SetupGet(x => x.Tenant).Returns(mockTenant.Object);
-        mockContext.SetupGet(x => x.Environment).Returns(mockEnvironment.Object);
-        mockContext
-            .Setup(x => x.GetSubjectId(It.IsAny<ClaimsPrincipal>()))
-            .Returns(resolvesSubject ? "upstream-sub" : null);
+        mockContext.SetupGet(x => x.Mediator).Returns(mockMediator.Object).Verifiable();
+        mockContext.SetupGet(x => x.Tenant).Returns(mockTenant.Object).Verifiable();
+        mockContext.SetupGet(x => x.Environment).Returns(mockEnvironment.Object).Verifiable();
         mockContext
             .Setup(x => x.NormalizeSubjectId(It.IsAny<ClaimsPrincipal>(), "principal-1"))
-            .Returns((ClaimsPrincipal subject, string _) => subject);
+            .Returns((ClaimsPrincipal subject, string _) => subject)
+            .Verifiable();
         return mockContext;
     }
 
-    private Mock<OpenIdClient> CreateClient(bool isConfidential = true)
+    private Mock<OpenIdClient> CreateClient(
+        Reach reach,
+        bool isConfidential = true,
+        bool readsClientId = false
+    )
     {
-        var mockSettings = CreateStrictMock<IReadOnlySettingCollection>();
-        mockSettings
-            .Setup(x => x.GetValue(OpenIdSettingKeys.JwtBearerAssertionMaxLifetime))
-            .Returns(MaxLifetime);
-        mockSettings.Setup(x => x.GetValue(OpenIdSettingKeys.ClockSkew)).Returns(ClockSkew);
-
         var mockClient = CreateStrictMock<OpenIdClient>();
-        mockClient.SetupGet(x => x.IsConfidential).Returns(isConfidential);
-        mockClient.SetupGet(x => x.ClientId).Returns(ClientId);
-        mockClient.SetupGet(x => x.Settings).Returns(mockSettings.Object);
+        mockClient.SetupGet(x => x.IsConfidential).Returns(isConfidential).Verifiable();
+
+        if (reach >= Reach.Payload)
+        {
+            var mockSettings = CreateStrictMock<IReadOnlySettingCollection>();
+            mockSettings
+                .Setup(x => x.GetValue(OpenIdSettingKeys.JwtBearerAssertionMaxLifetime))
+                .Returns(MaxLifetime)
+                .Verifiable();
+            if (reach >= Reach.Scopes)
+            {
+                mockSettings
+                    .Setup(x => x.GetValue(OpenIdSettingKeys.ClockSkew))
+                    .Returns(ClockSkew)
+                    .Verifiable();
+            }
+
+            mockClient.SetupGet(x => x.Settings).Returns(mockSettings.Object).Verifiable();
+        }
+
+        if (readsClientId)
+        {
+            mockClient.SetupGet(x => x.ClientId).Returns(ClientId).Verifiable();
+        }
+
         return mockClient;
     }
 
-    private static Mock<ITokenRequest> CreateTokenRequest(
-        Mock<ITokenRequest> mockTokenRequest,
-        string? assertion,
+    private Mock<ITokenRequest> CreateTokenRequest(
+        Reach reach,
+        string? assertion = AssertionValue,
         List<string>? scopes = null
     )
     {
-        mockTokenRequest.SetupGet(x => x.Assertion).Returns(assertion);
-        mockTokenRequest.SetupGet(x => x.Connection).Returns((string?)null);
-        mockTokenRequest.SetupGet(x => x.Scopes).Returns(scopes);
-        mockTokenRequest.SetupGet(x => x.Resources).Returns((List<string>?)null);
+        var mockTokenRequest = CreateStrictMock<ITokenRequest>();
+        mockTokenRequest.SetupGet(x => x.Assertion).Returns(assertion).Verifiable();
+        if (reach >= Reach.Validator)
+        {
+            mockTokenRequest.SetupGet(x => x.Connection).Returns((string?)null).Verifiable();
+        }
+
+        if (reach >= Reach.Scopes)
+        {
+            mockTokenRequest.SetupGet(x => x.Scopes).Returns(scopes).Verifiable();
+        }
+
+        if (reach >= Reach.Issued)
+        {
+            mockTokenRequest.SetupGet(x => x.Resources).Returns((List<string>?)null).Verifiable();
+        }
+
         return mockTokenRequest;
     }
-
-    private Mock<ITokenRequest> CreateTokenRequest(
-        string? assertion = AssertionValue,
-        List<string>? scopes = null
-    ) => CreateTokenRequest(CreateStrictMock<ITokenRequest>(), assertion, scopes);
 
     private void SetupValidatorSuccess(string payloadJson)
     {
@@ -183,7 +247,8 @@ public class DefaultJwtBearerGrantHandlerTests : BaseTests
                     It.IsAny<CancellationToken>()
                 )
             )
-            .Returns(new ValueTask<PresentedTokenValidationResult>(result));
+            .Returns(new ValueTask<PresentedTokenValidationResult>(result))
+            .Verifiable();
     }
 
     private void SetupValidatorFailure()
@@ -201,7 +266,8 @@ public class DefaultJwtBearerGrantHandlerTests : BaseTests
                     It.IsAny<CancellationToken>()
                 )
             )
-            .Returns(new ValueTask<PresentedTokenValidationResult>(result));
+            .Returns(new ValueTask<PresentedTokenValidationResult>(result))
+            .Verifiable();
     }
 
     private void SetupPrincipalResolution() =>
@@ -217,7 +283,8 @@ public class DefaultJwtBearerGrantHandlerTests : BaseTests
                     It.IsAny<CancellationToken>()
                 )
             )
-            .Returns(new ValueTask<string>("principal-1"));
+            .Returns(new ValueTask<string>("principal-1"))
+            .Verifiable();
 
     private static void SetupSubjectValidation(Mock<OpenIdContext> mockContext) =>
         Mock.Get(mockContext.Object.Mediator)
@@ -227,12 +294,14 @@ public class DefaultJwtBearerGrantHandlerTests : BaseTests
                     It.IsAny<CancellationToken>()
                 )
             )
-            .Returns(ValueTask.CompletedTask);
+            .Returns(ValueTask.CompletedTask)
+            .Verifiable();
 
     private void SetupAllowedScopes(params string[] allowedScopes) =>
         MockClientScopeService
             .Setup(x => x.GetAllowedScopesAsync(TenantId, ClientId, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(allowedScopes);
+            .ReturnsAsync(allowedScopes)
+            .Verifiable();
 
     private void SetupReplay(
         bool recorded,
@@ -251,7 +320,8 @@ public class DefaultJwtBearerGrantHandlerTests : BaseTests
                 (string tenantId, string key, DateTimeOffset expires, CancellationToken _) =>
                     capture?.Invoke(tenantId, key, expires)
             )
-            .Returns(new ValueTask<bool>(recorded));
+            .Returns(new ValueTask<bool>(recorded))
+            .Verifiable();
 
     private void SetupAccessToken(Action<CreateSecurityTokenRequest> capture)
     {
@@ -278,7 +348,8 @@ public class DefaultJwtBearerGrantHandlerTests : BaseTests
                     CancellationToken _
                 ) => capture(request)
             )
-            .Returns(new ValueTask<SecurityToken>(token));
+            .Returns(new ValueTask<SecurityToken>(token))
+            .Verifiable();
     }
 
     private ValueTask<IOpenIdResponse> HandleAsync(
@@ -309,9 +380,9 @@ public class DefaultJwtBearerGrantHandlerTests : BaseTests
     [Fact]
     public async Task HandleAsync_WhenTheAssertionIsValid_IssuesAnAccessTokenForThePresentedSubject()
     {
-        var mockContext = CreateContext();
-        var mockClient = CreateClient();
-        var mockTokenRequest = CreateTokenRequest(scopes: ["read"]);
+        var mockContext = CreateContext(Reach.Issued);
+        var mockClient = CreateClient(Reach.Issued, readsClientId: true);
+        var mockTokenRequest = CreateTokenRequest(Reach.Issued, scopes: ["read"]);
         SetupValidatorSuccess(CreatePayloadJson());
         SetupPrincipalResolution();
         SetupSubjectValidation(mockContext);
@@ -365,8 +436,8 @@ public class DefaultJwtBearerGrantHandlerTests : BaseTests
     [Fact]
     public async Task HandleAsync_WhenTheClientIsPublic_ReturnsInvalidGrant()
     {
-        var mockContext = CreateContext();
-        var mockClient = CreateClient(isConfidential: false);
+        var mockContext = CreateContext(Reach.PublicClientCheck, refuses: true);
+        var mockClient = CreateClient(Reach.PublicClientCheck, isConfidential: false);
         var mockTokenRequest = CreateStrictMock<ITokenRequest>();
 
         var response = await HandleAsync(mockContext, mockClient, mockTokenRequest);
@@ -379,10 +450,9 @@ public class DefaultJwtBearerGrantHandlerTests : BaseTests
     [InlineData("")]
     public async Task HandleAsync_WhenTheAssertionIsMissing_ReturnsInvalidGrant(string? assertion)
     {
-        var mockContext = CreateContext();
-        var mockClient = CreateClient();
-        var mockTokenRequest = CreateStrictMock<ITokenRequest>();
-        mockTokenRequest.SetupGet(x => x.Assertion).Returns(assertion);
+        var mockContext = CreateContext(Reach.AssertionCheck, refuses: true);
+        var mockClient = CreateClient(Reach.AssertionCheck);
+        var mockTokenRequest = CreateTokenRequest(Reach.AssertionCheck, assertion);
 
         var response = await HandleAsync(mockContext, mockClient, mockTokenRequest);
 
@@ -392,9 +462,9 @@ public class DefaultJwtBearerGrantHandlerTests : BaseTests
     [Fact]
     public async Task HandleAsync_WhenTheValidatorRefusesTheAssertion_ReturnsInvalidGrant()
     {
-        var mockContext = CreateContext();
-        var mockClient = CreateClient();
-        var mockTokenRequest = CreateTokenRequest();
+        var mockContext = CreateContext(Reach.Validator, refuses: true);
+        var mockClient = CreateClient(Reach.Validator);
+        var mockTokenRequest = CreateTokenRequest(Reach.Validator);
         SetupValidatorFailure();
 
         var response = await HandleAsync(mockContext, mockClient, mockTokenRequest);
@@ -405,9 +475,9 @@ public class DefaultJwtBearerGrantHandlerTests : BaseTests
     [Fact]
     public async Task HandleAsync_WhenTheLifetimeExceedsTheClientsCeiling_ReturnsInvalidGrant()
     {
-        var mockContext = CreateContext();
-        var mockClient = CreateClient();
-        var mockTokenRequest = CreateTokenRequest();
+        var mockContext = CreateContext(Reach.Payload, refuses: true);
+        var mockClient = CreateClient(Reach.Payload);
+        var mockTokenRequest = CreateTokenRequest(Reach.Payload);
         var issuedAt = UtcNowSeconds - 10;
         SetupValidatorSuccess(CreatePayloadJson(issuedAt, expiresAt: issuedAt + 301));
 
@@ -419,9 +489,9 @@ public class DefaultJwtBearerGrantHandlerTests : BaseTests
     [Fact]
     public async Task HandleAsync_WhenTheAssertionHasNoJti_ReturnsInvalidGrant()
     {
-        var mockContext = CreateContext();
-        var mockClient = CreateClient();
-        var mockTokenRequest = CreateTokenRequest();
+        var mockContext = CreateContext(Reach.Payload, refuses: true);
+        var mockClient = CreateClient(Reach.Payload);
+        var mockTokenRequest = CreateTokenRequest(Reach.Payload);
         SetupValidatorSuccess(CreatePayloadJson(jti: null));
 
         var response = await HandleAsync(mockContext, mockClient, mockTokenRequest);
@@ -432,9 +502,9 @@ public class DefaultJwtBearerGrantHandlerTests : BaseTests
     [Fact]
     public async Task HandleAsync_WhenTheAssertionHasBeenPresentedBefore_ReturnsInvalidGrantWithoutIssuing()
     {
-        var mockContext = CreateContext();
-        var mockClient = CreateClient();
-        var mockTokenRequest = CreateTokenRequest(scopes: ["read"]);
+        var mockContext = CreateContext(Reach.Scopes, refuses: true);
+        var mockClient = CreateClient(Reach.Scopes, readsClientId: true);
+        var mockTokenRequest = CreateTokenRequest(Reach.Scopes, scopes: ["read"]);
         SetupValidatorSuccess(CreatePayloadJson());
         SetupPrincipalResolution();
         SetupSubjectValidation(mockContext);
@@ -449,9 +519,9 @@ public class DefaultJwtBearerGrantHandlerTests : BaseTests
     [Fact]
     public async Task HandleAsync_WhenRefused_LeavesTheAssertionUnspent()
     {
-        var mockContext = CreateContext();
-        var mockClient = CreateClient();
-        var mockTokenRequest = CreateTokenRequest();
+        var mockContext = CreateContext(Reach.Resolved);
+        var mockClient = CreateClient(Reach.Resolved);
+        var mockTokenRequest = CreateTokenRequest(Reach.Resolved);
         SetupValidatorSuccess(CreatePayloadJson());
         SetupPrincipalResolution();
 
@@ -464,7 +534,8 @@ public class DefaultJwtBearerGrantHandlerTests : BaseTests
                     It.IsAny<CancellationToken>()
                 )
             )
-            .ThrowsAsync(new OpenIdException(mockError.Object));
+            .ThrowsAsync(new OpenIdException(mockError.Object))
+            .Verifiable();
 
         await Assert.ThrowsAsync<OpenIdException>(async () =>
             await HandleAsync(mockContext, mockClient, mockTokenRequest)
@@ -485,9 +556,9 @@ public class DefaultJwtBearerGrantHandlerTests : BaseTests
     [Fact]
     public async Task HandleAsync_WhenTheSubjectCannotBeRead_ReturnsInvalidGrantWithoutSpendingTheAssertion()
     {
-        var mockContext = CreateContext(resolvesSubject: false);
-        var mockClient = CreateClient();
-        var mockTokenRequest = CreateTokenRequest();
+        var mockContext = CreateContext(Reach.Subject, refuses: true, resolvesSubject: false);
+        var mockClient = CreateClient(Reach.Subject);
+        var mockTokenRequest = CreateTokenRequest(Reach.Subject);
         SetupValidatorSuccess(CreatePayloadJson());
 
         var response = await HandleAsync(mockContext, mockClient, mockTokenRequest);
@@ -498,9 +569,9 @@ public class DefaultJwtBearerGrantHandlerTests : BaseTests
     [Fact]
     public async Task HandleAsync_WhenTheAssertionNamesScopes_NarrowsTheRequestedScopesToThem()
     {
-        var mockContext = CreateContext();
-        var mockClient = CreateClient();
-        var mockTokenRequest = CreateTokenRequest(scopes: ["read", "write", "admin"]);
+        var mockContext = CreateContext(Reach.Issued);
+        var mockClient = CreateClient(Reach.Issued, readsClientId: true);
+        var mockTokenRequest = CreateTokenRequest(Reach.Issued, scopes: ["read", "write", "admin"]);
         SetupValidatorSuccess(CreatePayloadJson(scope: "read write unknown"));
         SetupPrincipalResolution();
         SetupSubjectValidation(mockContext);
@@ -519,9 +590,9 @@ public class DefaultJwtBearerGrantHandlerTests : BaseTests
     [Fact]
     public async Task HandleAsync_WhenTheRequestNamesNoScopes_TakesTheAssertionsScopesTheClientIsAllowed()
     {
-        var mockContext = CreateContext();
-        var mockClient = CreateClient();
-        var mockTokenRequest = CreateTokenRequest();
+        var mockContext = CreateContext(Reach.Issued);
+        var mockClient = CreateClient(Reach.Issued, readsClientId: true);
+        var mockTokenRequest = CreateTokenRequest(Reach.Issued);
         SetupValidatorSuccess(CreatePayloadJson(scope: "read write"));
         SetupPrincipalResolution();
         SetupSubjectValidation(mockContext);

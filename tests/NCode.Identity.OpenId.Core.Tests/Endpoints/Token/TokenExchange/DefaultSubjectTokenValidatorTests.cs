@@ -34,6 +34,7 @@ public class DefaultSubjectTokenValidatorTests : BaseTests
     private Mock<OpenIdContext> MockContext { get; }
     private Mock<OpenIdClient> MockClient { get; }
     private Mock<IOpenIdError> MockError { get; }
+    private Mock<IOpenIdErrorFactory> MockErrorFactory { get; }
     private List<string> CreatedErrorCodes { get; } = [];
     private List<IConnectionStrategy> Strategies { get; } = [];
     private DefaultSubjectTokenValidator Validator { get; }
@@ -43,15 +44,10 @@ public class DefaultSubjectTokenValidatorTests : BaseTests
         MockIssuedTokenValidator = CreateStrictMock<IIssuedTokenValidator>();
         MockPresentedTokenValidator = CreateStrictMock<IPresentedTokenValidator>();
         MockCatalog = CreateStrictMock<IConnectionStrategyCatalog>();
-        MockCatalog.SetupGet(x => x.Strategies).Returns(() => Strategies);
         MockContext = CreateStrictMock<OpenIdContext>();
         MockClient = CreateStrictMock<OpenIdClient>();
         MockError = CreateLooseMock<IOpenIdError>();
-        SetupErrorFactory();
-
-        var mockTenant = CreateStrictMock<OpenIdTenant>();
-        mockTenant.SetupGet(x => x.Issuer).Returns(TenantIssuer);
-        MockContext.SetupGet(x => x.Tenant).Returns(mockTenant.Object);
+        MockErrorFactory = CreateLooseMock<IOpenIdErrorFactory>();
 
         Validator = new DefaultSubjectTokenValidator(
             MockIssuedTokenValidator.Object,
@@ -66,9 +62,26 @@ public class DefaultSubjectTokenValidatorTests : BaseTests
     {
         var mockStrategy = CreateStrictMock<IPresentedTokenStrategy>();
         var readIssuer = issuer;
-        mockStrategy.Setup(x => x.TryReadIssuer(Token, out readIssuer)).Returns(issuer is not null);
+        mockStrategy
+            .Setup(x => x.TryReadIssuer(Token, out readIssuer))
+            .Returns(issuer is not null)
+            .Verifiable();
         Strategies.Add(mockStrategy.Object);
+        if (issuer is not null)
+        {
+            SetupTenant();
+        }
     }
+
+    private void SetupTenant()
+    {
+        var mockTenant = CreateStrictMock<OpenIdTenant>();
+        mockTenant.SetupGet(x => x.Issuer).Returns(TenantIssuer).Verifiable();
+        MockContext.SetupGet(x => x.Tenant).Returns(mockTenant.Object).Verifiable();
+    }
+
+    private void SetupCatalog() =>
+        MockCatalog.SetupGet(x => x.Strategies).Returns(() => Strategies).Verifiable();
 
     private ResolvedConnection CreateConnection()
     {
@@ -108,16 +121,16 @@ public class DefaultSubjectTokenValidatorTests : BaseTests
             .ReturnsAsync(result)
             .Verifiable();
 
-    // The validator reads the error factory only on a path that fails.
-    private void SetupErrorFactory()
-    {
-        var mockErrorFactory = CreateLooseMock<IOpenIdErrorFactory>();
-        mockErrorFactory
+    private void SetupErrorFactory() =>
+        MockContext.SetupGet(x => x.ErrorFactory).Returns(MockErrorFactory.Object).Verifiable();
+
+    // Only a path that fails creates an error.
+    private void SetupErrorCreation() =>
+        MockErrorFactory
             .Setup(x => x.Create(It.IsAny<string>()))
             .Callback((string errorCode) => CreatedErrorCodes.Add(errorCode))
-            .Returns(MockError.Object);
-        MockContext.SetupGet(x => x.ErrorFactory).Returns(mockErrorFactory.Object);
-    }
+            .Returns(MockError.Object)
+            .Verifiable();
 
     private static JwtValidationResult ValidResult() =>
         TestJwtValidationResults.Valid(
@@ -151,8 +164,11 @@ public class DefaultSubjectTokenValidatorTests : BaseTests
     private async ValueTask<SubjectTokenValidationResult> ValidateAsync(
         string tokenTypeIdentifier,
         CancellationToken cancellationToken
-    ) =>
-        await Validator.ValidateAsync(
+    )
+    {
+        SetupCatalog();
+        SetupErrorFactory();
+        return await Validator.ValidateAsync(
             MockContext.Object,
             MockClient.Object,
             Token,
@@ -160,6 +176,7 @@ public class DefaultSubjectTokenValidatorTests : BaseTests
             connectionName: null,
             cancellationToken
         );
+    }
 
     #endregion
 
@@ -168,6 +185,7 @@ public class DefaultSubjectTokenValidatorTests : BaseTests
     [Fact]
     public async Task ValidateAsync_WhenTokenTypeNotJwt_ReturnsFailWithoutValidatingJwt()
     {
+        SetupErrorCreation();
         var result = await ValidateAsync(
             "urn:ietf:params:oauth:token-type:saml2",
             CancellationToken.None
@@ -195,6 +213,7 @@ public class DefaultSubjectTokenValidatorTests : BaseTests
     [Fact]
     public async Task ValidateAsync_WhenAnAccessTokenIsInvalid_FailsWithoutTryingTheIdTokenPolicy()
     {
+        SetupErrorCreation();
         SetupAccessTokenValidation(TestJwtValidationResults.Invalid(Token));
 
         var result = await ValidateAsync(
@@ -210,6 +229,7 @@ public class DefaultSubjectTokenValidatorTests : BaseTests
     [Fact]
     public async Task ValidateAsync_WhenTheTokenIsInvalid_AnswersInvalidRequest()
     {
+        SetupErrorCreation();
         SetupIdTokenValidation(TestJwtValidationResults.Invalid(Token));
 
         await ValidateAsync(OpenIdProtocol.TokenTypeIdentifiers.IdToken, CancellationToken.None);
@@ -265,6 +285,7 @@ public class DefaultSubjectTokenValidatorTests : BaseTests
     [Fact]
     public async Task ValidateAsync_WhenAJwtIsNeitherAnAccessTokenNorAnIdToken_Fails()
     {
+        SetupErrorCreation();
         SetupAccessTokenValidation(TestJwtValidationResults.Invalid(Token));
         SetupIdTokenValidation(TestJwtValidationResults.Invalid(Token));
 
@@ -312,6 +333,7 @@ public class DefaultSubjectTokenValidatorTests : BaseTests
     public async Task ValidateAsync_WhenAnotherIssuerIssuedTheToken_GoesToThePresentedTokenValidator()
     {
         AddStrategyReadingIssuer(UpstreamIssuer);
+        SetupCatalog();
         var connection = CreateConnection();
         var principal = new ClaimsPrincipal(new ClaimsIdentity());
         SetupPresentedValidation(
@@ -340,6 +362,7 @@ public class DefaultSubjectTokenValidatorTests : BaseTests
     public async Task ValidateAsync_WhenThePresentedTokenFails_AnswersTheOneDescription()
     {
         AddStrategyReadingIssuer(UpstreamIssuer);
+        SetupErrorCreation();
         SetupPresentedValidation(
             PresentedTokenValidationResult.Fail("invalid_signature", connection: null),
             connectionName: null
@@ -363,7 +386,9 @@ public class DefaultSubjectTokenValidatorTests : BaseTests
     [Fact]
     public async Task ValidateActorAsync_WhenAnotherIssuerIssuedTheToken_NeverCallsThePresentedTokenValidator()
     {
-        AddStrategyReadingIssuer(UpstreamIssuer);
+        // The catalog has no setup, so a read of it fails the test.
+        SetupErrorFactory();
+        SetupErrorCreation();
         SetupAccessTokenValidation(TestJwtValidationResults.Invalid(Token));
         SetupIdTokenValidation(TestJwtValidationResults.Invalid(Token));
 

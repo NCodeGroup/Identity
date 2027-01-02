@@ -53,6 +53,7 @@ public class DefaultPresentedTokenValidatorTests : BaseTests
     private Mock<OpenIdContext> MockContext { get; }
     private Mock<OpenIdClient> MockClient { get; }
     private Mock<IReadOnlySettingCollection> MockClientSettings { get; }
+    private Mock<OpenIdTenant> MockTenant { get; }
     private List<Mock<IPresentedTokenStrategy>> Strategies { get; } = [];
     private List<ResolvedConnection> Allowed { get; } = [];
     private List<ResolvedConnection> EnabledOnly { get; } = [];
@@ -68,61 +69,7 @@ public class DefaultPresentedTokenValidatorTests : BaseTests
         MockClient = CreateStrictMock<OpenIdClient>();
         MockClientSettings = CreateLooseMock<IReadOnlySettingCollection>();
 
-        MockClient.SetupGet(x => x.ClientId).Returns(ClientId);
-        MockClient.SetupGet(x => x.IsConfidential).Returns(true);
-        MockClient.SetupGet(x => x.Settings).Returns(MockClientSettings.Object);
-
-        var httpContext = new DefaultHttpContext();
-        httpContext.Request.Scheme = "https";
-        httpContext.Request.Host = new HostString("attacker.test");
-        httpContext.Request.PathBase = "/acme";
-        httpContext.Request.Path = "/oauth2/token";
-        MockContext.SetupGet(x => x.Http).Returns(httpContext);
-
-        var baseAddressHost = new HostString("op.test");
-        var baseAddress = new UriDescriptor
-        {
-            Scheme = "https",
-            Host = baseAddressHost,
-            Path = new PathString("/acme"),
-        };
-        var mockTenant = CreateStrictMock<OpenIdTenant>();
-        mockTenant.SetupGet(x => x.Issuer).Returns(TenantIssuer);
-        mockTenant.SetupGet(x => x.MtlsEndpointAliasAuthority).Returns((string?)null);
-        mockTenant.SetupGet(x => x.BaseAddress).Returns(baseAddress);
-        MockContext.SetupGet(x => x.Tenant).Returns(mockTenant.Object);
-
-        MockCatalog
-            .SetupGet(x => x.Strategies)
-            .Returns(() =>
-                Strategies.Select(strategy => (IConnectionStrategy)strategy.Object).ToList()
-            );
-
-        MockConnectionResolver
-            .Setup(x =>
-                x.GetAllowedAsync(
-                    MockContext.Object,
-                    MockClientSettings.Object,
-                    ConnectionSignInMethods.Redirect,
-                    It.IsAny<CancellationToken>()
-                )
-            )
-            .Returns(() => ValueTask.FromResult<IReadOnlyList<ResolvedConnection>>([.. Allowed]));
-
-        MockConnectionResolver
-            .Setup(x =>
-                x.GetEnabledAsync(
-                    MockContext.Object,
-                    ConnectionSignInMethods.Redirect,
-                    It.IsAny<CancellationToken>()
-                )
-            )
-            .Returns(() =>
-                ValueTask.FromResult<IReadOnlyList<ResolvedConnection>>([
-                    .. Allowed,
-                    .. EnabledOnly,
-                ])
-            );
+        MockTenant = CreateStrictMock<OpenIdTenant>();
 
         var mockLogger = CreateLooseMock<ILogger<DefaultPresentedTokenValidator>>();
         Validator = new DefaultPresentedTokenValidator(
@@ -183,25 +130,46 @@ public class DefaultPresentedTokenValidatorTests : BaseTests
         string name,
         PresentedTokenOptions options,
         PresentedTokenValidation? validation = null,
+        string use = PresentedTokenUses.SubjectToken,
         bool readsIssuer = true,
         bool namesIssuer = true,
         bool mfaRequired = false,
-        bool emailMfaRequired = false
+        bool emailMfaRequired = false,
+        bool enabledOnly = false
     )
     {
         var mockStrategy = CreateStrictMock<IPresentedTokenStrategy>();
-        mockStrategy.SetupGet(x => x.SignInMethod).Returns(ConnectionSignInMethods.Redirect);
+        var isFirst = Strategies.Count == 0;
 
-        string? readIssuer = readsIssuer ? UpstreamIssuer : null;
-        mockStrategy
-            .Setup(x => x.TryReadIssuer(It.IsAny<string>(), out readIssuer))
-            .Returns(readsIssuer);
-        mockStrategy
-            .Setup(x => x.NamesIssuer(It.IsAny<JsonElement>(), UpstreamIssuer))
-            .Returns(namesIssuer);
-        mockStrategy
-            .Setup(x => x.GetPresentedTokenOptions(It.IsAny<JsonElement>()))
-            .Returns(options);
+        // The validator asks the strategies in order and stops at the first that reads the issuer.
+        if (isFirst)
+        {
+            string? readIssuer = readsIssuer ? UpstreamIssuer : null;
+            mockStrategy
+                .Setup(x => x.TryReadIssuer(It.IsAny<string>(), out readIssuer))
+                .Returns(readsIssuer)
+                .Verifiable();
+        }
+
+        if (readsIssuer)
+        {
+            mockStrategy
+                .SetupGet(x => x.SignInMethod)
+                .Returns(ConnectionSignInMethods.Redirect)
+                .Verifiable();
+            mockStrategy
+                .Setup(x => x.NamesIssuer(It.IsAny<JsonElement>(), UpstreamIssuer))
+                .Returns(namesIssuer)
+                .Verifiable();
+        }
+
+        if (readsIssuer && namesIssuer)
+        {
+            mockStrategy
+                .Setup(x => x.GetPresentedTokenOptions(It.IsAny<JsonElement>()))
+                .Returns(options)
+                .Verifiable();
+        }
 
         if (validation is not null)
         {
@@ -215,14 +183,26 @@ public class DefaultPresentedTokenValidatorTests : BaseTests
                         It.IsAny<CancellationToken>()
                     )
                 )
-                .ReturnsAsync(validation);
+                .ReturnsAsync(validation)
+                .Verifiable();
         }
 
+        // The validator reads the settings of a connection of the allowed list that names the issuer and lists the use.
         var mockSettings = CreateLooseMock<IReadOnlySettingCollection>();
-        mockSettings.Setup(x => x.GetValue(OpenIdSettingKeys.MfaRequired)).Returns(mfaRequired);
-        mockSettings
-            .Setup(x => x.GetValue(OpenIdSettingKeys.EmailMfaRequired))
-            .Returns(emailMfaRequired);
+        if (readsIssuer && namesIssuer && options.Allows(use) && !enabledOnly)
+        {
+            mockSettings
+                .Setup(x => x.GetValue(OpenIdSettingKeys.MfaRequired))
+                .Returns(mfaRequired)
+                .Verifiable();
+            if (!mfaRequired)
+            {
+                mockSettings
+                    .Setup(x => x.GetValue(OpenIdSettingKeys.EmailMfaRequired))
+                    .Returns(emailMfaRequired)
+                    .Verifiable();
+            }
+        }
 
         var projection = new PersistedConnectionBuilder
         {
@@ -241,8 +221,89 @@ public class DefaultPresentedTokenValidatorTests : BaseTests
         };
 
         Strategies.Add(mockStrategy);
-        Allowed.Add(connection);
+        if (enabledOnly)
+        {
+            EnabledOnly.Add(connection);
+        }
+        else
+        {
+            Allowed.Add(connection);
+        }
+
         return connection;
+    }
+
+    private void SetupCatalog() =>
+        MockCatalog
+            .SetupGet(x => x.Strategies)
+            .Returns(() =>
+                Strategies.Select(strategy => (IConnectionStrategy)strategy.Object).ToList()
+            )
+            .Verifiable();
+
+    private void SetupClientSettings() =>
+        MockClient.SetupGet(x => x.Settings).Returns(MockClientSettings.Object).Verifiable();
+
+    private void SetupClientId() =>
+        MockClient.SetupGet(x => x.ClientId).Returns(ClientId).Verifiable();
+
+    private void SetupClientConfidential(bool isConfidential = true) =>
+        MockClient.SetupGet(x => x.IsConfidential).Returns(isConfidential).Verifiable();
+
+    private void SetupAllowed() =>
+        MockConnectionResolver
+            .Setup(x =>
+                x.GetAllowedAsync(
+                    MockContext.Object,
+                    MockClientSettings.Object,
+                    ConnectionSignInMethods.Redirect,
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .Returns(() => ValueTask.FromResult<IReadOnlyList<ResolvedConnection>>([.. Allowed]))
+            .Verifiable();
+
+    private void SetupEnabled() =>
+        MockConnectionResolver
+            .Setup(x =>
+                x.GetEnabledAsync(
+                    MockContext.Object,
+                    ConnectionSignInMethods.Redirect,
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .Returns(() =>
+                ValueTask.FromResult<IReadOnlyList<ResolvedConnection>>([
+                    .. Allowed,
+                    .. EnabledOnly,
+                ])
+            )
+            .Verifiable();
+
+    private void SetupTenant(bool readsPublishedUris = false)
+    {
+        MockContext.SetupGet(x => x.Tenant).Returns(MockTenant.Object).Verifiable();
+        MockTenant.SetupGet(x => x.Issuer).Returns(TenantIssuer).Verifiable();
+        if (!readsPublishedUris)
+        {
+            return;
+        }
+
+        var httpContext = new DefaultHttpContext();
+        httpContext.Request.Scheme = "https";
+        httpContext.Request.Host = new HostString("attacker.test");
+        httpContext.Request.PathBase = "/acme";
+        httpContext.Request.Path = "/oauth2/token";
+        MockContext.SetupGet(x => x.Http).Returns(httpContext).Verifiable();
+
+        var baseAddress = new UriDescriptor
+        {
+            Scheme = "https",
+            Host = new HostString("op.test"),
+            Path = new PathString("/acme"),
+        };
+        MockTenant.SetupGet(x => x.MtlsEndpointAliasAuthority).Returns((string?)null).Verifiable();
+        MockTenant.SetupGet(x => x.BaseAddress).Returns(baseAddress).Verifiable();
     }
 
     private ValueTask<PresentedTokenValidationResult> ValidateAsync(
@@ -250,9 +311,18 @@ public class DefaultPresentedTokenValidatorTests : BaseTests
         string tokenTypeIdentifier = OpenIdProtocol.TokenTypeIdentifiers.IdToken,
         string? connectionName = null,
         string token = Token,
+        bool readsIssuer = true,
         CancellationToken cancellationToken = default
-    ) =>
-        Validator.ValidateAsync(
+    )
+    {
+        SetupCatalog();
+        if (readsIssuer)
+        {
+            SetupClientSettings();
+            SetupAllowed();
+        }
+
+        return Validator.ValidateAsync(
             MockContext.Object,
             MockClient.Object,
             token,
@@ -261,6 +331,7 @@ public class DefaultPresentedTokenValidatorTests : BaseTests
             connectionName,
             cancellationToken
         );
+    }
 
     private void SetupPrincipal() =>
         MockPrincipalFactory
@@ -273,7 +344,8 @@ public class DefaultPresentedTokenValidatorTests : BaseTests
                     It.IsAny<CancellationToken>()
                 )
             )
-            .ReturnsAsync(Principal);
+            .ReturnsAsync(Principal)
+            .Verifiable();
 
     #region ValidateAsync Tests
 
@@ -282,7 +354,7 @@ public class DefaultPresentedTokenValidatorTests : BaseTests
     {
         AddConnection("corp", SubjectOnly, readsIssuer: false);
 
-        var result = await ValidateAsync();
+        var result = await ValidateAsync(readsIssuer: false);
 
         Assert.False(result.IsValid);
         Assert.Equal("unreadable", result.FailureReason);
@@ -363,6 +435,9 @@ public class DefaultPresentedTokenValidatorTests : BaseTests
         AddConnection("first", SubjectOnly);
         var second = AddConnection("second", SubjectOnly, validation);
         SetupPrincipal();
+        SetupEnabled();
+        SetupTenant();
+        SetupClientConfidential();
 
         var result = await ValidateAsync(connectionName: "SECOND");
 
@@ -375,6 +450,8 @@ public class DefaultPresentedTokenValidatorTests : BaseTests
     {
         AddConnection("first", SubjectOnly);
         AddConnection("second", SubjectOnly);
+        SetupTenant();
+        SetupClientConfidential();
         var token = CompactTokenOf(TenantAudiencePayload);
 
         var result = await ValidateAsync(token: token);
@@ -386,8 +463,8 @@ public class DefaultPresentedTokenValidatorTests : BaseTests
     [Fact]
     public async Task ValidateAsync_WhenTwoConnectionsAcceptAnAssertion_RefusesAsAmbiguousIssuer()
     {
-        AddConnection("first", AssertionOnly);
-        AddConnection("second", AssertionOnly);
+        AddConnection("first", AssertionOnly, use: PresentedTokenUses.Assertion);
+        AddConnection("second", AssertionOnly, use: PresentedTokenUses.Assertion);
 
         var result = await ValidateAsync(use: PresentedTokenUses.Assertion);
 
@@ -406,6 +483,10 @@ public class DefaultPresentedTokenValidatorTests : BaseTests
         AddConnection("other", SubjectOnly);
         var portal = AddConnection("portal", listed, validation);
         SetupPrincipal();
+        SetupEnabled();
+        SetupTenant();
+        SetupClientConfidential();
+        SetupClientId();
         var token = CompactTokenOf(payload);
 
         var result = await ValidateAsync(token: token);
@@ -422,6 +503,8 @@ public class DefaultPresentedTokenValidatorTests : BaseTests
             """;
         AddConnection("first", SubjectOnly);
         AddConnection("second", SubjectOnly);
+        SetupTenant();
+        SetupClientConfidential();
         var token = CompactTokenOf(payload);
 
         var result = await ValidateAsync(token: token);
@@ -448,7 +531,7 @@ public class DefaultPresentedTokenValidatorTests : BaseTests
     {
         var validation = Valid(JwtHeader, TenantAudiencePayload);
         var options = Options(["other_use"], null);
-        AddConnection("corp", options, validation);
+        AddConnection("corp", options, validation, use: "other_use");
 
         var result = await ValidateAsync(use: "other_use");
 
@@ -466,6 +549,9 @@ public class DefaultPresentedTokenValidatorTests : BaseTests
         var validation = Valid(JwtHeader, TenantAudiencePayload);
         var connection = AddConnection("corp", SubjectOnly, validation);
         SetupPrincipal();
+        SetupEnabled();
+        SetupTenant();
+        SetupClientConfidential();
 
         var result = await ValidateAsync();
 
@@ -483,9 +569,13 @@ public class DefaultPresentedTokenValidatorTests : BaseTests
         var validation = Valid(JwtHeader, TenantAudiencePayload);
         var connection = AddConnection("corp", SubjectOnly, validation);
         SetupPrincipal();
+        SetupEnabled();
+        SetupTenant();
+        SetupClientConfidential();
         MockClientSettings
             .Setup(x => x.GetValue(OpenIdSettingKeys.ClockSkew))
-            .Returns(TimeSpan.FromSeconds(42));
+            .Returns(TimeSpan.FromSeconds(42))
+            .Verifiable();
 
         await ValidateAsync();
 
@@ -513,6 +603,10 @@ public class DefaultPresentedTokenValidatorTests : BaseTests
         var validation = Valid(JwtHeader, payload);
         AddConnection("corp", options, validation);
         SetupPrincipal();
+        SetupEnabled();
+        SetupTenant();
+        SetupClientConfidential();
+        SetupClientId();
 
         var result = await ValidateAsync();
 
@@ -526,6 +620,9 @@ public class DefaultPresentedTokenValidatorTests : BaseTests
         var validation = Valid(header, TenantAudiencePayload);
         AddConnection("corp", SubjectOnly, validation);
         SetupPrincipal();
+        SetupEnabled();
+        SetupTenant();
+        SetupClientConfidential();
 
         var result = await ValidateAsync(
             tokenTypeIdentifier: OpenIdProtocol.TokenTypeIdentifiers.AccessToken
@@ -539,6 +636,7 @@ public class DefaultPresentedTokenValidatorTests : BaseTests
     {
         var validation = Valid(AccessTokenHeader, TenantAudiencePayload);
         AddConnection("corp", SubjectOnly, validation);
+        SetupEnabled();
 
         var result = await ValidateAsync();
 
@@ -551,6 +649,7 @@ public class DefaultPresentedTokenValidatorTests : BaseTests
     {
         var validation = Valid(UntypedHeader, TenantAudiencePayload);
         AddConnection("corp", SubjectOnly, validation);
+        SetupEnabled();
 
         var result = await ValidateAsync(
             tokenTypeIdentifier: OpenIdProtocol.TokenTypeIdentifiers.AccessToken
@@ -566,6 +665,7 @@ public class DefaultPresentedTokenValidatorTests : BaseTests
         const string header = """{"alg":"RS256","typ":"logout+jwt"}""";
         var validation = Valid(header, TenantAudiencePayload);
         AddConnection("corp", SubjectOnly, validation);
+        SetupEnabled();
 
         var result = await ValidateAsync(
             tokenTypeIdentifier: OpenIdProtocol.TokenTypeIdentifiers.Jwt
@@ -583,6 +683,7 @@ public class DefaultPresentedTokenValidatorTests : BaseTests
             """;
         var validation = Valid(JwtHeader, payload);
         AddConnection("corp", SubjectOnly, validation);
+        SetupEnabled();
 
         var result = await ValidateAsync();
 
@@ -598,6 +699,7 @@ public class DefaultPresentedTokenValidatorTests : BaseTests
             """;
         var validation = Valid(JwtHeader, payload);
         AddConnection("corp", SubjectOnly, validation);
+        SetupEnabled();
 
         var result = await ValidateAsync();
 
@@ -610,6 +712,8 @@ public class DefaultPresentedTokenValidatorTests : BaseTests
     {
         var validation = Valid(JwtHeader, TenantAudiencePayload);
         AddConnection("corp", BothUses, validation);
+        SetupEnabled();
+        SetupTenant(readsPublishedUris: true);
 
         var result = await ValidateAsync();
 
@@ -622,9 +726,9 @@ public class DefaultPresentedTokenValidatorTests : BaseTests
     {
         var validation = Valid(JwtHeader, TenantAudiencePayload);
         AddConnection("corp", SubjectOnly, validation);
-        var partner = AddConnection("partner", BothUses);
-        Allowed.Remove(partner);
-        EnabledOnly.Add(partner);
+        AddConnection("partner", BothUses, enabledOnly: true);
+        SetupEnabled();
+        SetupTenant(readsPublishedUris: true);
 
         var result = await ValidateAsync();
 
@@ -640,6 +744,7 @@ public class DefaultPresentedTokenValidatorTests : BaseTests
             """;
         var validation = Valid(AccessTokenHeader, payload);
         AddConnection("corp", SubjectOnly, validation);
+        SetupEnabled();
 
         var result = await ValidateAsync(
             tokenTypeIdentifier: OpenIdProtocol.TokenTypeIdentifiers.AccessToken
@@ -657,6 +762,7 @@ public class DefaultPresentedTokenValidatorTests : BaseTests
             """;
         var validation = Valid(JwtHeader, payload);
         AddConnection("corp", SubjectOnly, validation);
+        SetupEnabled();
 
         var result = await ValidateAsync();
 
@@ -672,6 +778,9 @@ public class DefaultPresentedTokenValidatorTests : BaseTests
             """;
         var validation = Valid(JwtHeader, payload);
         AddConnection("corp", SubjectOnly, validation);
+        SetupEnabled();
+        SetupTenant();
+        SetupClientConfidential();
 
         var result = await ValidateAsync();
 
@@ -682,9 +791,10 @@ public class DefaultPresentedTokenValidatorTests : BaseTests
     [Fact]
     public async Task ValidateAsync_WhenTheClientIsPublic_RefusesAsAudience()
     {
-        MockClient.SetupGet(x => x.IsConfidential).Returns(false);
+        SetupClientConfidential(isConfidential: false);
         var validation = Valid(JwtHeader, TenantAudiencePayload);
         AddConnection("corp", SubjectOnly, validation);
+        SetupEnabled();
 
         var result = await ValidateAsync();
 
@@ -703,8 +813,15 @@ public class DefaultPresentedTokenValidatorTests : BaseTests
             {"iss":"https://idp.test","sub":"user-1","aud":["{{TokenEndpointUrl}}","{{TenantIssuer}}"],"client_id":"{{ClientId}}","exp":2000000000,"iat":1700000000,"jti":"j-1"}
             """;
         var validation = Valid(JwtHeader, payload);
-        var connection = AddConnection("corp", AssertionOnly, validation);
+        var connection = AddConnection(
+            "corp",
+            AssertionOnly,
+            validation,
+            use: PresentedTokenUses.Assertion
+        );
         SetupPrincipal();
+        SetupTenant(readsPublishedUris: true);
+        SetupClientId();
 
         var result = await ValidateAsync(use: PresentedTokenUses.Assertion);
 
@@ -719,7 +836,7 @@ public class DefaultPresentedTokenValidatorTests : BaseTests
             {"aud":"https://op.test/acme","exp":2000000000,"iat":1700000000,"jti":"j-1"}
             """;
         var validation = Valid(AccessTokenHeader, payload);
-        AddConnection("corp", AssertionOnly, validation);
+        AddConnection("corp", AssertionOnly, validation, use: PresentedTokenUses.Assertion);
 
         var result = await ValidateAsync(use: PresentedTokenUses.Assertion);
 
@@ -734,7 +851,8 @@ public class DefaultPresentedTokenValidatorTests : BaseTests
             {"aud":["https://op.test/acme","https://other.test"],"exp":2000000000,"iat":1700000000,"jti":"j-1"}
             """;
         var validation = Valid(JwtHeader, payload);
-        AddConnection("corp", AssertionOnly, validation);
+        AddConnection("corp", AssertionOnly, validation, use: PresentedTokenUses.Assertion);
+        SetupTenant(readsPublishedUris: true);
 
         var result = await ValidateAsync(use: PresentedTokenUses.Assertion);
 
@@ -749,7 +867,9 @@ public class DefaultPresentedTokenValidatorTests : BaseTests
             {"aud":"https://op.test/acme","client_id":"other","exp":2000000000,"iat":1700000000,"jti":"j-1"}
             """;
         var validation = Valid(JwtHeader, payload);
-        AddConnection("corp", AssertionOnly, validation);
+        AddConnection("corp", AssertionOnly, validation, use: PresentedTokenUses.Assertion);
+        SetupTenant(readsPublishedUris: true);
+        SetupClientId();
 
         var result = await ValidateAsync(use: PresentedTokenUses.Assertion);
 
@@ -764,7 +884,8 @@ public class DefaultPresentedTokenValidatorTests : BaseTests
             {"aud":"https://op.test/acme","cnf":{"jkt":"x"},"exp":2000000000,"iat":1700000000,"jti":"j-1"}
             """;
         var validation = Valid(JwtHeader, payload);
-        AddConnection("corp", AssertionOnly, validation);
+        AddConnection("corp", AssertionOnly, validation, use: PresentedTokenUses.Assertion);
+        SetupTenant(readsPublishedUris: true);
 
         var result = await ValidateAsync(use: PresentedTokenUses.Assertion);
 
@@ -779,7 +900,8 @@ public class DefaultPresentedTokenValidatorTests : BaseTests
             {"aud":"https://op.test/acme","exp":2000000000,"iat":1700000000}
             """;
         var validation = Valid(JwtHeader, payload);
-        AddConnection("corp", AssertionOnly, validation);
+        AddConnection("corp", AssertionOnly, validation, use: PresentedTokenUses.Assertion);
+        SetupTenant(readsPublishedUris: true);
 
         var result = await ValidateAsync(use: PresentedTokenUses.Assertion);
 

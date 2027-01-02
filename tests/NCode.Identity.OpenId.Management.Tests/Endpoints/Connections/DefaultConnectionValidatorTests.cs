@@ -103,11 +103,7 @@ public sealed class DefaultConnectionValidatorTests : IDisposable
             .ReturnsAsync(tenantSettings)
             .Verifiable();
 
-    private void SetupStrategy(
-        string? optionsError,
-        string? changeError = null,
-        bool hasDependents = false
-    )
+    private void SetupStrategy(string? optionsError)
     {
         SetupTenantSettings(MockTenantSettings.Object);
         var strategy = MockStrategy.Object;
@@ -119,6 +115,10 @@ public sealed class DefaultConnectionValidatorTests : IDisposable
             .Setup(x => x.ValidateOptions(It.IsAny<JsonElement>(), MockTenantSettings.Object))
             .Returns(optionsError)
             .Verifiable();
+    }
+
+    // Only an update compares the options with the stored ones.
+    private void SetupOptionsChange(string? changeError = null, bool hasDependents = false) =>
         MockStrategy
             .Setup(x =>
                 x.ValidateOptionsChange(
@@ -127,8 +127,8 @@ public sealed class DefaultConnectionValidatorTests : IDisposable
                     hasDependents
                 )
             )
-            .Returns(changeError);
-    }
+            .Returns(changeError)
+            .Verifiable();
 
     private async ValueTask<ManagementError?> ValidateIssuerChangeAsync(
         string proposedOptions,
@@ -138,6 +138,7 @@ public sealed class DefaultConnectionValidatorTests : IDisposable
     )
     {
         SetupStrategy(null);
+        SetupOptionsChange();
         // The validator reads the member only for a connection that holds a shared secret.
         if (secrets.Any(secret => secret.SecretType == SecretTypes.Symmetric))
         {
@@ -427,7 +428,8 @@ public sealed class DefaultConnectionValidatorTests : IDisposable
     [Fact]
     public async Task ValidateUpdateAsync_ChangedOptionsTheStrategyRefuses_ReturnsBadRequest()
     {
-        SetupStrategy(null, "The store of a local connection cannot change.");
+        SetupStrategy(null);
+        SetupOptionsChange("The store of a local connection cannot change.");
 
         var result = await Validator.ValidateUpdateAsync(
             CreateConnection(),
@@ -452,7 +454,8 @@ public sealed class DefaultConnectionValidatorTests : IDisposable
             )
             .ReturnsAsync(true)
             .Verifiable();
-        SetupStrategy(null, "The store of a local connection cannot change.", hasDependents: true);
+        SetupStrategy(null);
+        SetupOptionsChange("The store of a local connection cannot change.", hasDependents: true);
 
         var result = await Validator.ValidateUpdateAsync(
             connection,
@@ -469,6 +472,7 @@ public sealed class DefaultConnectionValidatorTests : IDisposable
     public async Task ValidateUpdateAsync_ChangedDisplayName_ReturnsNull()
     {
         SetupStrategy(null);
+        SetupOptionsChange();
 
         var result = await Validator.ValidateUpdateAsync(
             CreateConnection(displayName: "Corporate Sign-in"),

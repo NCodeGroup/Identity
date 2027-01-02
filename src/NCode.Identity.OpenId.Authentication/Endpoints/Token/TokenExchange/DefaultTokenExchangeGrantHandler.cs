@@ -160,22 +160,20 @@ internal class DefaultTokenExchangeGrantHandler(
         var carriesPresentedClaim =
             !isPresentedToken && IsPresentedTokenIssuedByTenant(subjectResult.Payload);
         DateTimeOffset? expiresNoLaterThan = null;
-        if (isPresentedToken || carriesPresentedClaim)
-        {
-            if (
-                string.Equals(
-                    requestedTokenType,
-                    OpenIdProtocol.TokenTypeIdentifiers.RefreshToken,
-                    StringComparison.Ordinal
-                )
+        if (
+            (isPresentedToken || carriesPresentedClaim)
+            && string.Equals(
+                requestedTokenType,
+                OpenIdProtocol.TokenTypeIdentifiers.RefreshToken,
+                StringComparison.Ordinal
             )
-            {
-                return errorFactory
-                    .InvalidRequest(
-                        "Issuing a refresh token via token exchange is not allowed for a presented token."
-                    )
-                    .WithStatusCode(StatusCodes.Status400BadRequest);
-            }
+        )
+        {
+            return errorFactory
+                .InvalidRequest(
+                    "Issuing a refresh token via token exchange is not allowed for a presented token."
+                )
+                .WithStatusCode(StatusCodes.Status400BadRequest);
         }
 
         if (carriesPresentedClaim)

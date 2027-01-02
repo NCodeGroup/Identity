@@ -179,6 +179,11 @@ internal static class InteractiveAuthenticationPageRenderer
     private const string StandaloneHeadEnd = "</title></head><body><div id=\"root\">";
     private const string StandaloneTail = "</div></body></html>";
 
+    /// <summary>
+    /// The id of the element that a browser-automation locator finds on the pages that continue a redirect sign-in.
+    /// </summary>
+    private const string ContinueElementId = "redirect-sign-in-continue";
+
     private const string BrandingStart = "<script type=\"application/json\" id=\"branding\">";
     private const string BrandingEnd = "</script>";
 
@@ -1030,7 +1035,9 @@ internal static class InteractiveAuthenticationPageRenderer
         WriteHead(writer, frame, messages.SignInTitle);
         Write(
             writer,
-            "<main class=\"auth-card\"><form id=\"redirect-sign-in-continue\" method=\"post\" action=\""
+            "<main class=\"auth-card\"><form id=\""
+                + ContinueElementId
+                + "\" method=\"post\" action=\""
         );
         WriteEncoded(writer, action);
         Write(writer, "\">");
@@ -1073,7 +1080,7 @@ internal static class InteractiveAuthenticationPageRenderer
 
         var messages = frame.Locale.Messages;
         WriteHead(writer, frame, messages.SignInTitle, href);
-        Write(writer, "<main class=\"auth-card\"><p><a id=\"redirect-sign-in-continue\" href=\"");
+        Write(writer, "<main class=\"auth-card\"><p><a id=\"" + ContinueElementId + "\" href=\"");
         WriteEncoded(writer, href);
         Write(writer, "\">");
         WriteEncoded(writer, messages.ConnectionContinuePrompt);

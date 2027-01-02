@@ -17,13 +17,30 @@ namespace NCode.Identity.OpenId.Connections;
 [PublicAPI]
 public sealed class PresentedTokenOptions
 {
+    /// <summary>
+    /// The start of every error the parser returns, which names the options member.
+    /// </summary>
     private const string ErrorPrefix = "presented_tokens: ";
+
+    /// <summary>
+    /// The member that lists the uses a connection accepts a presented token for.
+    /// </summary>
+    private const string UsesMember = "uses";
+
+    /// <summary>
+    /// The member that maps an audience to the clients it entitles.
+    /// </summary>
+    private const string AudiencesMember = "audiences";
 
     /// <summary>
     /// Gets the options of a connection that lists no use, which accepts no presented token.
     /// </summary>
     public static PresentedTokenOptions Empty { get; } = CreateEmpty();
 
+    /// <summary>
+    /// Creates the options of a connection that lists no use.
+    /// </summary>
+    /// <returns>The options that accept no presented token.</returns>
     private static PresentedTokenOptions CreateEmpty() =>
         new() { Uses = [], Audiences = FrozenDictionary<string, ImmutableArray<string>>.Empty };
 
@@ -84,23 +101,23 @@ public sealed class PresentedTokenOptions
         {
             switch (property.Name)
             {
-                case "uses":
-                    if (!TryReadStrings(property.Value, "uses", out uses, out error))
+                case UsesMember:
+                    if (!TryReadStrings(property.Value, UsesMember, out uses, out error))
                     {
                         return false;
                     }
                     break;
 
-                case "audiences":
+                case AudiencesMember:
                     if (property.Value.ValueKind != JsonValueKind.Object)
                     {
-                        error = ErrorPrefix + "audiences must be an object.";
+                        error = ErrorPrefix + AudiencesMember + " must be an object.";
                         return false;
                     }
 
                     foreach (var audience in property.Value.EnumerateObject())
                     {
-                        var name = $"audiences.{audience.Name}";
+                        var name = AudiencesMember + "." + audience.Name;
                         if (!TryReadStrings(audience.Value, name, out var clients, out error))
                         {
                             return false;
@@ -125,6 +142,14 @@ public sealed class PresentedTokenOptions
         return true;
     }
 
+    /// <summary>
+    /// Reads a member that is a non-empty array of non-empty strings.
+    /// </summary>
+    /// <param name="element">The value of the member.</param>
+    /// <param name="name">The name that an error gives the member.</param>
+    /// <param name="values">The strings when this method returns <see langword="true"/>.</param>
+    /// <param name="error">Why the value is refused when this method returns <see langword="false"/>.</param>
+    /// <returns><see langword="true"/> when the value is a non-empty array of non-empty strings.</returns>
     private static bool TryReadStrings(
         JsonElement element,
         string name,

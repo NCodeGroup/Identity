@@ -35,7 +35,7 @@ public class ProviderResiliencePipelinesTests : BaseTests, IAsyncLifetime
         using var response = new HttpResponseMessage(statusCode);
         var outcome = Outcome.FromResult(response);
 
-        var result = ProviderResiliencePipelines.IsTransient(outcome);
+        var result = ProviderResiliencePipelines.IsTransient(outcome, isUpstream: false);
 
         Assert.True(result);
     }
@@ -48,19 +48,55 @@ public class ProviderResiliencePipelinesTests : BaseTests, IAsyncLifetime
         using var response = new HttpResponseMessage(statusCode);
         var outcome = Outcome.FromResult(response);
 
-        var result = ProviderResiliencePipelines.IsTransient(outcome);
+        var result = ProviderResiliencePipelines.IsTransient(outcome, isUpstream: false);
 
         Assert.False(result);
     }
 
     [Fact]
-    public void IsTransient_WhenTheConnectionWasRefused_ReturnsTrue()
+    public void IsTransient_WhenTheHostConnectionWasRefused_ReturnsTrue()
     {
         var outcome = Outcome.FromException<HttpResponseMessage>(
             new HttpRequestException(HttpRequestError.ConnectionError, "refused")
         );
 
-        var result = ProviderResiliencePipelines.IsTransient(outcome);
+        var result = ProviderResiliencePipelines.IsTransient(outcome, isUpstream: false);
+
+        Assert.True(result);
+    }
+
+    [Fact]
+    public void IsTransient_WhenTheUpstreamConnectionWasRefused_ReturnsFalse()
+    {
+        var outcome = Outcome.FromException<HttpResponseMessage>(
+            new HttpRequestException(HttpRequestError.ConnectionError, "failed")
+        );
+
+        var result = ProviderResiliencePipelines.IsTransient(outcome, isUpstream: true);
+
+        Assert.False(result);
+    }
+
+    [Fact]
+    public void IsTransient_WhenTheUpstreamNameDidNotResolve_ReturnsFalse()
+    {
+        var outcome = Outcome.FromException<HttpResponseMessage>(
+            new HttpRequestException(HttpRequestError.NameResolutionError, "failed")
+        );
+
+        var result = ProviderResiliencePipelines.IsTransient(outcome, isUpstream: true);
+
+        Assert.False(result);
+    }
+
+    [Fact]
+    public void IsTransient_WhenTheUpstreamResponseEnded_ReturnsTrue()
+    {
+        var outcome = Outcome.FromException<HttpResponseMessage>(
+            new HttpRequestException(HttpRequestError.ResponseEnded, "failed")
+        );
+
+        var result = ProviderResiliencePipelines.IsTransient(outcome, isUpstream: true);
 
         Assert.True(result);
     }
@@ -72,7 +108,7 @@ public class ProviderResiliencePipelinesTests : BaseTests, IAsyncLifetime
             new TimeoutRejectedException("timed out", TimeSpan.FromSeconds(1))
         );
 
-        var result = ProviderResiliencePipelines.IsTransient(outcome);
+        var result = ProviderResiliencePipelines.IsTransient(outcome, isUpstream: false);
 
         Assert.True(result);
     }

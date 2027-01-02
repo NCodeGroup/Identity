@@ -194,6 +194,52 @@ public class ProviderResilienceHandlerTests : BaseTests, IAsyncLifetime
     }
 
     [Fact]
+    public async Task SendAsync_WhenTheHostConnectionFails_RetriesIt()
+    {
+        var calls = 0;
+        var stub = new StubHttpMessageHandler(
+            (_, _) =>
+            {
+                if (Interlocked.Increment(ref calls) == 1)
+                    throw new HttpRequestException(HttpRequestError.ConnectionError, "refused");
+
+                return Task.FromResult(CreateResponse(HttpStatusCode.OK));
+            }
+        );
+        using var handler = CreateHandler(stub);
+        using var invoker = new HttpMessageInvoker(handler);
+        using var request = new HttpRequestMessage(HttpMethod.Get, "https://op.example/jwks");
+
+        using var response = await invoker.SendAsync(request, CancellationToken.None);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(2, stub.Requests.Count);
+        Assert.Equal<string?>(
+            ["connection_error"],
+            Measured(ProviderMetrics.RetriesName, ProviderMetrics.ErrorTypeAttribute)
+        );
+    }
+
+    [Fact]
+    public async Task SendAsync_WhenTheUpstreamConnectionFails_DoesNotRetryIt()
+    {
+        var stub = new StubHttpMessageHandler(
+            (_, _) => throw new HttpRequestException(HttpRequestError.ConnectionError, "refused")
+        );
+        using var handler = CreateHandler(stub, transport: OpenIdClientTransports.Upstream);
+        using var invoker = new HttpMessageInvoker(handler);
+        using var request = new HttpRequestMessage(HttpMethod.Get, "https://op.example/jwks");
+
+        await Assert.ThrowsAsync<HttpRequestException>(async () =>
+        {
+            using var response = await invoker.SendAsync(request, CancellationToken.None);
+        });
+
+        Assert.Single(stub.Requests);
+        Assert.Empty(Measured(ProviderMetrics.RetriesName, ProviderMetrics.ErrorTypeAttribute));
+    }
+
+    [Fact]
     public async Task SendAsync_WhenTheUpstreamAttemptTimeoutElapses_RetriesWithinTheUpstreamTotalTimeout()
     {
         var stub = new StubHttpMessageHandler(
